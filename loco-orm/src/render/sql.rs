@@ -386,7 +386,7 @@ pub(crate) fn normalise_owned(b: Bind, dialect: Dialect) -> Result<(Bind, Option
     }
 }
 
-fn pg_unsupported(kind: crate::pg::PgKind, dialect: Dialect) -> Error {
+fn pg_unsupported(kind: crate::pg_value::PgKind, dialect: Dialect) -> Error {
     Error::Unsupported {
         feature: kind.feature(),
         dialect,

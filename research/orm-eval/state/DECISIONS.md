@@ -1914,3 +1914,10 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D946 | SA | `json_text` becomes a one-line wrapper over `JsonPath::text_at`; `Func::JsonText` removed | decisions/D946.md |
 | D949 | SA | `raw::execute/query(..).portable()`: `?` placeholders rewritten per dialect (`raw::portable_sql`); saas.39 uses one text, still deferred(null-into-not-null) | decisions/D949.md |
 | D950 | SA | Unsaved-owner bucket (11 rows): `Graph::includes` added (`include?` on a new owner); push/size/destroy/replace/draft reads were already typed; tests/unsaved_owner.rs on SQLite and PG; manifest statuses untouched (D960) | decisions/D950.md |
+| D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
+| D962 | RF | schema-qualified enum DDL | decisions/D962.md |
+| D963 | RF | range functions and set operators | decisions/D963.md |
+| D965 | RF | BC dates for Infinitable columns | decisions/D965.md |
+| D966 | RF | SUM over money columns | decisions/D966.md |
+| D967 | RF | serial reflection flag, non-key identity column | decisions/D967.md |
+| D968 | RF | Citext column type | decisions/D968.md |

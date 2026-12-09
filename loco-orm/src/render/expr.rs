@@ -1261,6 +1261,12 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         | Func::DaysBetween => {
             unreachable!("rendered above")
         }
+        Func::Pg(name) => {
+            if D::DIALECT != Dialect::Postgres {
+                return Err(unsupported("PostgreSQL functions", D::DIALECT));
+            }
+            (name, false, usize::MAX)
+        }
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {

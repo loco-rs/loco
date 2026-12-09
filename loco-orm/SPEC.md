@@ -3553,3 +3553,13 @@ Pool keys as values (ST, D1002, guide §174): `PoolSettings::from_pairs` (Rails 
 PostgreSQL value types (RF, D960, guide §172): `loco_orm::pg` holds `PgRange<T>`, `Hstore`, the geometric types, `Money`, `Inet`/`Cidr`/`MacAddr` and `Infinitable<T>` as column types, with typed operators (`RangeOps`, `HstoreOps`, `GeometricOps`, `NetOps`) and `t.int4range(..)`-style migration columns; every one is `Error::Unsupported` on SQLite.
 SQLite config and structure dump (ST, D1003/D1004, guide §175-176): `structure::{dump,load,purge}` with ignore tables/schemas, `charset()`/`collation()`; `ConnectOptions::read_only`, parent-directory creation, `Db::database_exists`.
 Database tasks (ST, D1005, guide §177): create/drop return acted-or-not, Postgres create options, `database_exists`, `charset()`/`collation()` verified on both dialects.
+PostgreSQL intervals (RF, D961, guide section "PostgreSQL intervals"): `loco_orm::pg::PgInterval` (months, days, microseconds) is an `interval` column type with `t.interval(..)`; PostgreSQL only, `Error::Unsupported` on SQLite.
+Schema-qualified enum types (RF, D962, guide section "Schema-qualified enum types"): enum DDL and `enum_native` columns accept `"schema.type"` names; PostgreSQL only, nothing on SQLite.
+Range functions and set operators (RF, D963, guide section "Range functions and set operators"): `RangeOps` adds `is_empty`, `lower_bound`, `upper_bound`, `union`, `intersection`, `difference` and `merge` over any `PgRange<T>` expression; PostgreSQL only, `Unsupported` on SQLite.
+Infinity and BC dates (RF, D965, guide section "Infinity and BC dates"): `Infinitable<Date | NaiveDateTime | Timestamp>` writes years before 1 as `... BC` (chrono year 0 is 1 BC); float infinities and NaN round-trip; `between`, `eq` and `update_all` take `Infinitable` values. PostgreSQL only.
+
+Money sums and defaults (RF, D966, guide section "Money sums and defaults"): `sum(col)` over a `Money` column returns `Option<Money>`; `t.money(..).default(Money(..))` renders a typed default. PostgreSQL only.
+
+Serial and identity columns (RF, D967, guide section "Serial and identity columns"): `t.integer(..).identity()` declares a non-key identity column (PostgreSQL; `Unsupported` on SQLite); schema reflection sets `DbColumn.serial` for `serial`/`bigserial` columns and leaves it false for `IDENTITY`.
+
+Citext (RF, D968, guide section "Citext"): `pg::Citext` and `t.citext(..)` give case-insensitive text; `eq` and unique indexes ignore case, reads keep the stored case. Needs the extension; PostgreSQL only.

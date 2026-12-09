@@ -82,6 +82,9 @@ pub struct DbColumn {
     /// The dump writes `t.id()` for it. Not `auto_increment`, which is Rails' flag and also
     /// true for a SQLite `INTEGER PRIMARY KEY` that is only a rowid alias.
     pub identity: bool,
+    /// A `serial`/`bigserial` column: its default is `nextval(..)`. An `IDENTITY` column is
+    /// `identity` but not `serial`.
+    pub serial: bool,
     /// The catalog's own text of the default, before it is read into `default`.
     pub default_sql: Option<String>,
 }
@@ -568,6 +571,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                     || c.default_expression()
                         .is_some_and(|e| e.starts_with("nextval("));
                 c.identity = !identity.is_empty() || serial;
+                c.serial = serial && identity.is_empty();
                 if !st(r, 6)?.is_empty() {
                     c.generated = Some(default.unwrap_or_default());
                 }
@@ -1554,6 +1558,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         comment: None,
         generated: None,
         identity: false,
+        serial: false,
         default_sql: None,
     }
 }
