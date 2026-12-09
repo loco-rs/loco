@@ -1747,3 +1747,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D842 | AH | D575 R03 associations sweep complete: no new ports; eager L1092/L1365/L1501 and has_many L828/L873/L887 proposed n/a under D118 | decisions/D842.md |
 | D843 | AH | Coordinator rulings on D842: eager L1092/L1365/L1501 and has_many L828/L873/L887 stay na(R03) | decisions/D843.md |
 | D844 | AH | na(R12) re-triage: schema_definitions 5 rows ported via Schema::recorded | decisions/D844.md |
+| D845 | AH | na(R12) re-triage: default_scoping L688 ported; L486/named L443/where_chain L218 proposed na | decisions/D845.md |
