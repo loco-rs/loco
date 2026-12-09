@@ -480,7 +480,7 @@ area = "arel"
 ruby = "test_join takes the full outer join class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(full-join)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -629,8 +629,7 @@ area = "arel"
 ruby = "test_window definition can be empty"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_an_order"
@@ -639,8 +638,7 @@ area = "arel"
 ruby = "test_window definition takes an order"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_an_order_with_multiple_columns"
@@ -649,8 +647,7 @@ area = "arel"
 ruby = "test_window definition takes an order with multiple columns"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_partition"
@@ -659,8 +656,7 @@ area = "arel"
 ruby = "test_window definition takes a partition"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_partition_and_an_order"
@@ -669,8 +665,7 @@ area = "arel"
 ruby = "test_window definition takes a partition and an order"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_partition_with_multiple_columns"
@@ -679,8 +674,7 @@ area = "arel"
 ruby = "test_window definition takes a partition with multiple columns"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_preceding"
@@ -689,8 +683,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, unbounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_preceding"
@@ -699,8 +692,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, bounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_following"
@@ -709,8 +701,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, unbounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_following"
@@ -719,8 +710,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, bounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_current_row"
@@ -729,8 +719,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, current row"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_rows_frame_between_two_delimiters"
@@ -739,8 +728,7 @@ area = "arel"
 ruby = "test_window definition takes a rows frame, between two delimiters"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_preceding"
@@ -749,8 +737,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, unbounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_bounded_preceding"
@@ -759,8 +746,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, bounded preceding"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_following"
@@ -769,8 +755,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, unbounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_bounded_following"
@@ -779,8 +764,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, bounded following"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_current_row"
@@ -789,8 +773,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, current row"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_window_definition_takes_a_range_frame_between_two_delimiters"
@@ -799,8 +782,7 @@ area = "arel"
 ruby = "test_window definition takes a range frame, between two delimiters"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "deferred(named-window)"
-tags = ["t1e:was:port"]
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_delete_copies_from"

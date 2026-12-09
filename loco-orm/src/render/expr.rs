@@ -11,7 +11,7 @@
 use super::dialect::SqlDialect;
 use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
-use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, WindowAst};
+use crate::ast::{BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, WindowAst};
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
 
@@ -273,7 +273,7 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
                 Prec::Atom
             }
         }
-        Node::Scalar(_) => Prec::Atom,
+        Node::Scalar(_) | Node::Grouping(..) => Prec::Atom,
         Node::InQuery { negated, .. } => Prec::Binary(if *negated { Op::NotIn } else { Op::In }),
     }
 }
@@ -424,7 +424,23 @@ fn frame_bound<S: Sink>(out: &mut S, bound: FrameBound) {
 
 fn over<D: SqlDialect, S: Sink>(func: &Node, window: &WindowAst, out: &mut S) -> R {
     expr::<D, S>(func, out)?;
-    out.push(" OVER (");
+    out.push(" OVER ");
+    if let Some((name, quoted)) = window.named {
+        if quoted {
+            out.ident(name);
+        } else {
+            out.push(name);
+        }
+        return Ok(());
+    }
+    out.push_char('(');
+    window_body::<D, S>(window, out)?;
+    out.push_char(')');
+    Ok(())
+}
+
+/// The inside of a window definition: `PARTITION BY .. ORDER BY .. frame`.
+pub(crate) fn window_body<D: SqlDialect, S: Sink>(window: &WindowAst, out: &mut S) -> R {
     let mut any = false;
     if !window.partition.is_empty() {
         out.push("PARTITION BY ");
@@ -450,7 +466,9 @@ fn over<D: SqlDialect, S: Sink>(func: &Node, window: &WindowAst, out: &mut S) ->
     }
     if let Some((unit, start, end)) = window.frame {
         // A frame runs forwards; the databases reject one that cannot.
-        if start == FrameBound::UnboundedFollowing || end == FrameBound::UnboundedPreceding {
+        if start == FrameBound::UnboundedFollowing && end.is_some()
+            || end == Some(FrameBound::UnboundedPreceding)
+        {
             return Err(Error::Configuration(
                 "a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING"
                     .to_string(),
@@ -464,12 +482,19 @@ fn over<D: SqlDialect, S: Sink>(func: &Node, window: &WindowAst, out: &mut S) ->
             FrameUnit::Range => "RANGE",
             FrameUnit::Groups => "GROUPS",
         });
-        out.push(" BETWEEN ");
-        frame_bound(out, start);
-        out.push(" AND ");
-        frame_bound(out, end);
+        match end {
+            Some(end) => {
+                out.push(" BETWEEN ");
+                frame_bound(out, start);
+                out.push(" AND ");
+                frame_bound(out, end);
+            }
+            None => {
+                out.push_char(' ');
+                frame_bound(out, start);
+            }
+        }
     }
-    out.push_char(')');
     Ok(())
 }
 
@@ -890,6 +915,26 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push_char('*');
             Ok(())
         }
+        Node::Grouping(kind, items) => {
+            if D::DIALECT == Dialect::Sqlite {
+                return Err(unsupported(
+                    match kind {
+                        GroupingKind::Cube => "CUBE",
+                        GroupingKind::Rollup => "ROLLUP",
+                        GroupingKind::Sets => "GROUPING SETS",
+                    },
+                    D::DIALECT,
+                ));
+            }
+            out.push(match kind {
+                GroupingKind::Cube => "CUBE (",
+                GroupingKind::Rollup => "ROLLUP (",
+                GroupingKind::Sets => "GROUPING SETS (",
+            });
+            list_w(out, items, |out, item| expr::<D, S>(item, out))?;
+            out.push_char(')');
+            Ok(())
+        }
         Node::Row(items) => {
             out.push_char('(');
             list_w(out, items, |out, item| expr::<D, S>(item, out))?;
@@ -957,7 +1002,36 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     }
 }
 
+fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -> R {
+    let Some(arg) = args.first() else {
+        return Err(Error::Configuration(
+            "function called without an argument".to_string(),
+        ));
+    };
+    // Arel's ToSql renders `EXTRACT(PART FROM x)` on every dialect; SQLite rejects it at run time.
+    out.push("EXTRACT(");
+    out.push(match part {
+        DatePart::Year => "YEAR",
+        DatePart::Month => "MONTH",
+        DatePart::Day => "DAY",
+        DatePart::Hour => "HOUR",
+        DatePart::Minute => "MINUTE",
+        DatePart::Second => "SECOND",
+        DatePart::DayOfWeek => "DOW",
+        DatePart::DayOfYear => "DOY",
+        DatePart::Epoch => "EPOCH",
+        DatePart::Date => "DATE",
+    });
+    out.push(" FROM ");
+    expr::<D, S>(arg, out)?;
+    out.push_char(')');
+    Ok(())
+}
+
 fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
+    if let Func::Extract(part) = func {
+        return extract::<D, S>(part, args, out);
+    }
     let missing = || Error::Configuration("function called without an argument".to_string());
     // Legacy renders every argument, then uses the first (or all, for COALESCE) and
     // drops the rest: the dropped ones are checked for errors and written nowhere.
@@ -979,6 +1053,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
+        Func::Extract(_) => unreachable!("rendered above"),
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {

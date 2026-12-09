@@ -1,0 +1,31 @@
+[[equivalent]]
+test = "finder__test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct"
+key = "L1843"
+dialect = "sqlite"
+reason = "outer-join-spelling+unqualified-column"
+rails = 'SELECT DISTINCT "posts" . "id" FROM "posts" LEFT OUTER JOIN "categorizations" ON "categorizations" . "category_id" = "posts" . "id" LEFT OUTER JOIN "authors" ON "authors" . "id" = "categorizations" . "author_id" LEFT OUTER JOIN "author_addresses" ON "author_addresses" . "id" = "authors" . "author_address_id" WHERE "author_addresses" . "id" IS NOT NULL ORDER BY "author_addresses" . ID DESC LIMIT ?'
+loco = 'SELECT DISTINCT "posts" . "id" FROM "posts" LEFT JOIN "categorizations" ON "categorizations" . "category_id" = "posts" . "id" LEFT JOIN "authors" ON "authors" . "id" = "categorizations" . "author_id" LEFT JOIN "author_addresses" ON "author_addresses" . "id" = "authors" . "author_address_id" WHERE "author_addresses" . "id" IS NOT NULL ORDER BY "author_addresses" . "id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "finder__test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct"
+key = "L1843"
+dialect = "postgres"
+reason = "outer-join-spelling+unqualified-column"
+rails = 'SELECT DISTINCT "author_addresses" . ID AS "alias_0" , "posts" . "id" FROM "posts" LEFT OUTER JOIN "categorizations" ON "categorizations" . "category_id" = "posts" . "id" LEFT OUTER JOIN "authors" ON "authors" . "id" = "categorizations" . "author_id" LEFT OUTER JOIN "author_addresses" ON "author_addresses" . "id" = "authors" . "author_address_id" WHERE "author_addresses" . "id" IS NOT NULL ORDER BY "author_addresses" . ID DESC LIMIT ?'
+loco = 'SELECT DISTINCT "author_addresses" . "id" AS "alias_0" , "posts" . "id" FROM "posts" LEFT JOIN "categorizations" ON "categorizations" . "category_id" = "posts" . "id" LEFT JOIN "authors" ON "authors" . "id" = "categorizations" . "author_id" LEFT JOIN "author_addresses" ON "author_addresses" . "id" = "authors" . "author_address_id" WHERE "author_addresses" . "id" IS NOT NULL ORDER BY "author_addresses" . "id" DESC LIMIT ?'
+
+[[equivalent]]
+test = "associations__eager__test_limited_eager_with_numeric_in_association"
+key = "L1020"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "people" . * FROM "people" WHERE "people" . "id" = ? LIMIT ?'
+loco = 'SELECT "people" . "id" , "people" . "first_name" , "people" . "primary_contact_id" , "people" . "gender" , "people" . "number1_fan_id" , "people" . "lock_version" , "people" . "comments" , "people" . "followers_count" , "people" . "friends_too_count" , "people" . "best_friend_id" , "people" . "best_friend_of_id" , "people" . "insures" , "people" . "born_at" , "people" . "cars_count" , "people" . "created_at" , "people" . "updated_at" FROM "people" WHERE "people" . "id" = ? LIMIT ?'
+
+[[equivalent]]
+test = "associations__eager__test_limited_eager_with_numeric_in_association"
+key = "L1020"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "people" . * FROM "people" WHERE "people" . "id" = ? LIMIT ?'
+loco = 'SELECT "people" . "id" , "people" . "first_name" , "people" . "primary_contact_id" , "people" . "gender" , "people" . "number1_fan_id" , "people" . "lock_version" , "people" . "comments" , "people" . "followers_count" , "people" . "friends_too_count" , "people" . "best_friend_id" , "people" . "best_friend_of_id" , "people" . "insures" , "people" . "born_at" , "people" . "cars_count" , "people" . "created_at" , "people" . "updated_at" FROM "people" WHERE "people" . "id" = ? LIMIT ?'

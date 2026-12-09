@@ -163,7 +163,10 @@ pub mod sql {
         abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce, coalesce_of, concat, greatest, least,
         count, count_distinct, count_of, dense_rank, joined, lag, lead, length, lower, max, min, null,
         rank, row_number, sum, sum_distinct, upper, val, Bound, Frame, Window,
+        cube, grouping_sets, rollup, together, GroupingElement,
+        extract,
     };
+    pub use crate::ast::DatePart;
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
 }
@@ -193,7 +196,7 @@ pub mod __private {
     pub use crate::load::{
         check_inverse, check_single, check_through, check_through_morph, column_name,
         association_primary_key_of, chain_of, habtm_join_table, counter_column, KeyProbe, RelColumn, RelationInfo, ViaKeyed, ViaNone, default_hop_scope, foreign_key_column, hops_of, load_by_keys, load_by_keys_scoped, load_by_column, morph_hop, morph_id_column, morph_source_hop, morph_type_column, same_str,
-        decode_key, first_last, owner_only_last, scope_last, scope_link, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
+        decode_key, first_last, link_scope_ast, owner_only_last, LinkScope, scope_last, scope_link, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
         Hop, HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeyField, Load, LoadSet, LoadedRow, Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith, Under, UnderSet,
         NoInverse, PolymorphicInverse, Reflected, One, OptionalOne, Preload, Reached, Relation, SameSet, Seeded, SingleCard,
         There, With,

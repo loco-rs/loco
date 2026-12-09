@@ -14,7 +14,7 @@
 
 use super::compound::{compound, lock_clause, with_clause};
 use super::dialect::{Postgres, SqlDialect, Sqlite};
-use super::expr::{expr, list_w, table_ref, R};
+use super::expr::{expr, list_w, table_ref, window_body, R};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{Node, Nulls, SelectAst, Statement};
 use crate::error::{Dialect, Error};
@@ -139,7 +139,8 @@ pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, 
 }
 
 fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
-    out.push("SELECT ");
+    let bare = ast.bare && ast.optimizer_hints.is_empty() && !ast.distinct;
+    out.push(if bare { "SELECT" } else { "SELECT " });
     if S::WRITES_SQL && !ast.optimizer_hints.is_empty() {
         // Arel writes the hints between `SELECT` and the quantifier: `SELECT /*+ H */ DISTINCT ..`.
         out.push("/*+ ");
@@ -154,7 +155,8 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     if ast.distinct {
         out.push("DISTINCT ");
     }
-    if ast.columns.is_empty() {
+    if bare {
+    } else if ast.columns.is_empty() {
         out.push(if ast.probe { "1 AS one" } else { "1" });
     } else {
         list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))?;
@@ -180,12 +182,17 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         }
     }
     for join in &ast.joins {
-        out.push(if join.left {
+        out.push(if join.full {
+            " FULL JOIN "
+        } else if join.left {
             " LEFT JOIN "
         } else {
             " INNER JOIN "
         });
         if let Some(inner) = &join.source {
+            if join.lateral {
+                out.push("LATERAL ");
+            }
             out.push("(");
             select_into::<D, S>(inner, out)?;
             out.push(")");
@@ -210,6 +217,16 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     if let Some(having) = &ast.having {
         out.push(" HAVING ");
         expr::<D, S>(having, out)?;
+    }
+    if !ast.windows.is_empty() {
+        out.push(" WINDOW ");
+        list_w(out, &ast.windows, |o, (name, window)| {
+            o.ident(name);
+            o.push(" AS (");
+            window_body::<D, S>(window, o)?;
+            o.push_char(')');
+            Ok(())
+        })?;
     }
     // Arel ends every select core with its comment (`to_sql.rb:163`): nested selects, compound
     // arms and CTE bodies carry their own notes (D166.x).

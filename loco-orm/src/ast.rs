@@ -60,6 +60,28 @@ pub enum Func {
     DenseRank,
     Lag,
     Lead,
+    /// `EXTRACT(<part> FROM expr)`.
+    Extract(DatePart),
+}
+
+/// The field `EXTRACT` reads from a date or timestamp (Arel's `Attribute#extract`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DatePart {
+    Year,
+    Month,
+    Day,
+    Hour,
+    Minute,
+    Second,
+    /// The day of the week, 0 (Sunday) to 6.
+    DayOfWeek,
+    /// The day of the year.
+    DayOfYear,
+    /// Seconds since the Unix epoch.
+    Epoch,
+    /// Arel's `extract("date")`: spelled `EXTRACT(DATE FROM x)`; PostgreSQL has no such field
+    /// and rejects it, SQLite renders `date(x)`.
+    Date,
 }
 
 /// The unit of a window frame.
@@ -85,7 +107,22 @@ pub enum FrameBound {
 pub struct WindowAst {
     pub partition: Vec<Node>,
     pub order: Vec<OrderAst>,
-    pub frame: Option<(FrameUnit, FrameBound, FrameBound)>,
+    /// `unit start` (no end: `ROWS 5 PRECEDING`) or `unit BETWEEN start AND end`.
+    pub frame: Option<(FrameUnit, FrameBound, Option<FrameBound>)>,
+    /// A reference to a window the select defines (`OVER "w"`); the `bool` is whether the name
+    /// is written as an identifier (quoted) or as given. When set, the other fields are unused.
+    pub named: Option<(&'static str, bool)>,
+}
+
+/// Which multi-dimensional grouping a [`Node::Grouping`] is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroupingKind {
+    /// `CUBE (..)`.
+    Cube,
+    /// `ROLLUP (..)`.
+    Rollup,
+    /// `GROUPING SETS (..)`.
+    Sets,
 }
 
 /// An expression node.
@@ -187,6 +224,9 @@ pub enum Node {
     Star,
     /// `(a, b, ..)`: a row value (a composite key, Rails `where([:a, :b] => [[..]])`).
     Row(Vec<Self>),
+    /// `CUBE (a, (b, c))`, `ROLLUP (..)` or `GROUPING SETS (..)` (PostgreSQL, D565): a
+    /// `GROUP BY` element. A [`Node::Row`] among the items is one parenthesised dimension.
+    Grouping(GroupingKind, Vec<Self>),
     /// `(SELECT …)` as a value: a scalar subquery (D79).
     Scalar(Box<SelectAst>),
     /// `expr [NOT] IN (SELECT …)` (D71.3).
@@ -547,12 +587,16 @@ pub struct OrderAst {
 #[derive(Clone, Debug, PartialEq)]
 pub struct JoinAst {
     pub left: bool,
+    /// `FULL JOIN` (both sides keep their unmatched rows); `left` is false when set.
+    pub full: bool,
     pub table: &'static str,
     /// `table AS alias`: the name the joined table goes by (D79).
     pub alias: Option<&'static str>,
     /// A select joined as a derived table (`JOIN (select) AS alias`, D247): `alias` names it and
     /// `table` is unused.
     pub source: Option<Box<SelectAst>>,
+    /// `JOIN LATERAL (select) AS alias` (D562): the derived table may read the tables before it.
+    pub lateral: bool,
     /// The plural name of the relation this join follows, as Rails' `reflection.plural_name`
     /// (`None` for an explicit `join_on`); an alias for a taken table is built from it (D214).
     pub assoc: Option<&'static str>,
@@ -599,6 +643,8 @@ pub struct CteAst {
     pub columns: Vec<&'static str>,
     pub query: SelectAst,
     pub recursive: bool,
+    /// `AS MATERIALIZED (..)` (`Some(true)`) / `AS NOT MATERIALIZED (..)` (`Some(false)`); `None` leaves it to the planner.
+    pub materialized: Option<bool>,
 }
 
 /// A `SELECT`.
@@ -620,10 +666,14 @@ pub struct SelectAst {
     /// so a condition added after `from_alias` is covered too.
     pub alias: Option<&'static str>,
     pub columns: Vec<Node>,
+    /// The select has no projection at all (Arel's `SELECT FROM ..`): `columns` is not read.
+    pub bare: bool,
     pub joins: Vec<JoinAst>,
     pub filter: Option<Node>,
     pub group_by: Vec<Node>,
     pub having: Option<Node>,
+    /// `WINDOW "name" AS (..)` definitions, in the order given (D538).
+    pub windows: Vec<(&'static str, WindowAst)>,
     pub order: Vec<OrderAst>,
     pub limit: Option<u64>,
     pub offset: Option<u64>,
@@ -784,10 +834,12 @@ impl SelectAst {
             from_table: None,
             alias: None,
             columns,
+            bare: false,
             joins: Vec::new(),
             filter: None,
             group_by: Vec::new(),
             having: None,
+            windows: Vec::new(),
             order: Vec::new(),
             limit: None,
             offset: None,

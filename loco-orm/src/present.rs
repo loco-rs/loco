@@ -22,7 +22,7 @@ fn json_empty(value: &Json) -> bool {
 /// Rails `attribute_present?`: not NULL and not an empty string, document, byte string or array.
 fn bind_present(bind: &Bind) -> bool {
     match bind {
-        Bind::Null(_) | Bind::Unencodable(_) => false,
+        Bind::Null(_) | Bind::Unencodable(_) | Bind::Held(_) => false,
         Bind::Text(s) => !s.is_empty(),
         Bind::Bytes(b) => !b.is_empty(),
         Bind::Json(v) => !json_empty(v),
@@ -35,7 +35,7 @@ fn bind_present(bind: &Bind) -> bool {
 /// present and not blank.
 fn bind_predicate(bind: &Bind) -> bool {
     match bind {
-        Bind::Null(_) | Bind::Unencodable(_) => false,
+        Bind::Null(_) | Bind::Unencodable(_) | Bind::Held(_) => false,
         Bind::Bool(b) => *b,
         Bind::I16(n) => *n != 0,
         Bind::I32(n) => *n != 0,
