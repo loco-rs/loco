@@ -1,8 +1,4 @@
 //! Rails `adapters/postgresql/interval_test.rb` (bucket pg-interval, D1061).
-//!
-//! Gap: Rails reads a `legacy_term` string attribute over an interval column back as ISO 8601
-//! (`"P33Y"`), by setting the connection's `intervalstyle`; there is no typed string-over-
-//! interval read, so that one assertion is deferred.
 #![allow(
     clippy::panic,
     clippy::unwrap_used,
@@ -11,7 +7,7 @@
 )]
 
 use loco_orm::migrate::{Migrations, Migrator};
-use loco_orm::pg::{IntervalArray, PgInterval};
+use loco_orm::pg::{IntervalArray, IntervalText, PgInterval};
 use loco_orm::prelude::*;
 use loco_orm::sql::avg_interval;
 
@@ -26,6 +22,7 @@ pub struct IntervalDataType {
     pub minimum_term: Option<PgInterval>,
     pub default_term: Option<PgInterval>,
     pub all_terms: Option<IntervalArray>,
+    pub legacy_term: Option<IntervalText>,
 }
 
 async fn setup(name: &str) -> Option<Db> {
@@ -47,6 +44,7 @@ async fn setup(name: &str) -> Option<Db> {
                         e.interval();
                     })
                     .null();
+                    t.interval("legacy_term").null();
                 });
             }),
         ),
@@ -88,6 +86,7 @@ async fn adapters__postgresql__interval__test_interval_type() {
             PgInterval::years(1),
             PgInterval::hours(1),
         ]))
+        .legacy_term(IntervalText::new("33 years"))
         .create(&db)
         .await
         .unwrap();
@@ -104,6 +103,7 @@ async fn adapters__postgresql__interval__test_interval_type() {
         .map(|t| t.unwrap().iso8601())
         .collect();
     assert_eq!(all, ["P1M", "P1Y", "PT1H"]);
+    assert_eq!(i.legacy_term, Some(IntervalText::new("P33Y")));
 }
 
 #[tokio::test]

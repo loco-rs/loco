@@ -625,6 +625,43 @@ pg_type!(
     }
 );
 
+/// A string attribute over an `interval` column (Rails `attribute :legacy_term, :string`).
+///
+/// A write sends the text for PostgreSQL to parse (`"33 years"`, `"1 day 02:00"`, ISO 8601), and
+/// a read gives the interval back as ISO 8601 (`"P33Y"`), as Rails does with `intervalstyle`
+/// set to `iso_8601`. A string PostgreSQL cannot parse is a database error.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct IntervalText(pub String);
+
+impl IntervalText {
+    /// A text value.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+}
+
+pg_type!(
+    IntervalText,
+    PgKind::Interval,
+    "interval",
+    |v| v.0.clone(),
+    |c| {
+        let b = c.take(8)?;
+        let micros = i64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+        let days = c.i32()?;
+        let months = c.i32()?;
+        Ok::<_, Error>(IntervalText(
+            PgInterval {
+                months,
+                days,
+                micros,
+            }
+            .iso8601(),
+        ))
+    }
+);
+
 /// An `interval[]` column: a one-dimensional array of intervals, each possibly `NULL`.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct IntervalArray(pub Vec<Option<PgInterval>>);
