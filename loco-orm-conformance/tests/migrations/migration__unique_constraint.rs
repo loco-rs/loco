@@ -7,9 +7,9 @@
 //! operations are `Error::Unsupported` there. The schema-scoped row is a gap
 //! (`reflect-schema-qualified`).
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::ser::Ser;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
 
 #[tokio::test]
 async fn migration__unique_constraint__test_unique_constraints() {
@@ -75,9 +75,32 @@ async fn migration__unique_constraint__test_unique_constraints_scoped_to_schemas
     if rails_skipped() {
         return;
     }
-    if known_gap(Dialect::Postgres, "reflect-schema-qualified") {
-        return;
-    }
+    let mut m = sections().await;
+    m.apply(|s| {
+        s.add_unique_constraint("sections", ["position"]);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_unique_constraint: {e}"));
+    // `assert_no_changes { unique_constraints("sections").size }`: the same-named table in
+    // another schema, with its own constraint, is not in `sections`' list.
+    let before = constraints(&m).await.len();
+    let made = m
+        .apply(|s| {
+            s.create_schema("test_schema");
+            s.create_table("test_schema.sections", |t| {
+                t.id();
+                t.integer("position").null();
+            });
+            s.add_unique_constraint("test_schema.sections", ["position"]);
+        })
+        .await;
+    check("L73/0:assert", &made.is_ok());
+    check("L73/1:assert_equal", &before);
+    check("L73/2:assert", &(before == constraints(&m).await.len()));
+    // `ensure drop_schema`.
+    m.apply(|s| s.drop_schema("test_schema"))
+        .await
+        .unwrap_or_else(|e| panic!("drop_schema: {e}"));
 }
 
 // ---- `add_unique_constraint` / `remove_unique_constraint` (D229, PostgreSQL) -------------
@@ -316,8 +339,8 @@ async fn migration__unique_constraint__test_renamed_unique_constraint() {
 }
 
 #[tokio::test]
-async fn migration__unique_constraint__test_added_deferrable_initially_immediate_unique_constraint(
-) {
+async fn migration__unique_constraint__test_added_deferrable_initially_immediate_unique_constraint()
+{
     if rails_skipped() {
         return;
     }
@@ -339,7 +362,13 @@ async fn migration__unique_constraint__test_added_deferrable_initially_immediate
         .db()
         .transaction(async |tx| {
             Section::new().position(1).create(tx).await?;
-            section.clone().change().position(2).update(tx).await.map(|_| ())
+            section
+                .clone()
+                .change()
+                .position(2)
+                .update(tx)
+                .await
+                .map(|_| ())
         })
         .await;
     check_err("L145", &r);

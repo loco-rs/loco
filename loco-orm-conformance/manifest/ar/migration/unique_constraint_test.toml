@@ -24,9 +24,8 @@ ruby = "test_unique_constraints_scoped_to_schemas"
 class = "ActiveRecord::Migration::UniqueConstraintTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D395"
 dialects = ["postgres"]
-tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]
 id = "migration__unique_constraint__test_add_unique_constraint_without_deferrable"

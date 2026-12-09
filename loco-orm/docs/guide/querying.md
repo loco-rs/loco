@@ -5238,7 +5238,7 @@ a small number such as `1` is fine. `Migrator::validate_migration_timestamps(fal
 **Extensions and schemas** (PostgreSQL; `Unsupported` on SQLite): `s.enable_extension("hstore")`,
 `s.disable_extension("hstore")` (`disable_extension_cascade` is `force: :cascade`),
 `s.create_schema("my_schema")`, `s.drop_schema("my_schema")`; each inverts to its pair. A table in a schema is
-named `my_schema.values`; its indexes live in that schema. The dump writes `s.enable_extension(..)`.
+named `my_schema.values`, and so is a constraint added to it (`s.add_check("my_schema.values", ..)`); its indexes live in that schema. Reflection (`check_constraints("values")`, `unique_constraints`, `exclusion_constraints`) reads the current schema only, so a same-named table in `my_schema` is not listed. The dump writes `s.enable_extension(..)`.
 
 ```rust,ignore
 s.enable_extension("citext");
@@ -6356,6 +6356,10 @@ There is no run-time setter and a subclass does not inherit a prefix; an explici
 
 `cast::<T>(e)` (`use loco_orm::sql::cast`) is `CAST(e AS T)`: `cast::<i64, _>(Client::account_id)` joins a 32-bit foreign key to a 64-bit key.
 
+`AsText<Json<T>>` (or `AsText<Serialized<T>>`) is a document in a `text` column, Rails' `serialize :content` over `text`: it binds as the JSON text, so `Topic::content.eq(AsText(Json(doc)))` and `in_list` compare text with text on PostgreSQL (a bare `Json<T>` binds `jsonb`, and `text = jsonb` does not exist).
+
+`loco_orm::after_all_commit(&[&outer, &inner], f)` is Rails' `ActiveRecord.after_all_transactions_commit`: the blocks (a `Transaction` or `Savepoint`, of any `Db`) are named because there is no ambient connection to ask; `f` runs once every one has committed, is dropped if any rolls back, and runs at once for an empty list.
+
 A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_write_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:
 
 ```rust,ignore
@@ -6394,6 +6398,14 @@ empty document (`{}`, `[]`) as NULL and reads NULL back as the empty value.
 Dirty tracking compares binds: a record read from NULL holds `Some(Serialized(default))`, so assigning `None` to it
 counts as a change (NULL against `{}`), where Rails sees none. A model that needs Rails' "nil stays unchanged" keeps
 `Json<T>` for that column.
+
+### Composite keys from strings, readonly relations, module table names (D400)
+
+A string id is parsed at the caller boundary into the key's Rust type, then handed to the writer:
+`author.assoc(CrAuthor::books).set_ids(parsed, &tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
+`(Id<CrAuthor>, i32)`, not `["1", "2"]`. A `readonly` relation yields `Readonly<T>` rows with no write API. A module's
+table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
+an explicit `table = ".."` is used as written.
 
 ## 153. Statement names, cache events and the SQL log (IN, D398)
 
