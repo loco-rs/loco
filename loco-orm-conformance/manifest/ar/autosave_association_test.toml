@@ -989,8 +989,7 @@ ruby = "test_autosave_cpk_association_should_destroy_parent_association_when_mar
 class = "TestDestroyAsPartOfAutosaveAssociation"
 kind = "def"
 status = "port"
-decision = "D164"
-tags = ["was:na(R18)"]
+decision = "D392"
 
 [[test]]
 id = "autosave_association__test_should_skip_validation_on_a_parent_association_if_marked_for_destruction"

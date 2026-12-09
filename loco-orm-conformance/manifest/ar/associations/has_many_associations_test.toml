@@ -1051,8 +1051,7 @@ ruby = "test_transactions_when_adding_to_persisted"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D166"
-tags = ["was:na(R08)", "h3:was:deferred(callback-chain)"]
+decision = "D392"
 
 [[test]]
 id = "associations__has_many_associations__test_transactions_when_adding_to_new_record"

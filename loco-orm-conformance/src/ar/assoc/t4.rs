@@ -141,7 +141,7 @@ pub struct Job {
 crate::ser_model!(Job);
 
 /// `Reference`: `belongs_to :person`, `belongs_to :job`.
-#[model(table = "references")]
+#[model(table = "references", callbacks)]
 #[belongs_to(person: Person)]
 #[belongs_to(job: Job, foreign_key = job_id)]
 pub struct Reference {
@@ -153,6 +153,34 @@ pub struct Reference {
     pub lock_version: Option<i32>,
 }
 crate::ser_model!(Reference);
+
+/// `people` without the `lock_version` column, so the hook's write is one statement and can run on
+/// whichever executor the delete runs on.
+#[model(table = "people")]
+pub struct PersonComments {
+    pub id: Id<PersonComments>,
+    pub comments: Option<String>,
+}
+
+/// `Reference.make_comments` (a class attribute the test switches on).
+pub static MAKE_COMMENTS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `before_destroy :make_comments`: `person.update comments: "Reference destroyed"` when
+/// `Reference.make_comments` is set. The hook writes on the executor the delete runs on.
+impl Callbacks for Reference {
+    async fn before_delete_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
+        if MAKE_COMMENTS.load(std::sync::atomic::Ordering::SeqCst) {
+            if let Some(person) = self.person_id {
+                PersonComments::filter(PersonComments::id.eq(Id::new(*person.get())))
+                    .change()
+                    .comments("Reference destroyed".to_owned())
+                    .update_all(db)
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+}
 
 // ---- companies, contracts, developers ----------------------------------------------------------
 

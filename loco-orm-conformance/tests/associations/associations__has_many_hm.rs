@@ -10,8 +10,9 @@ use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::au::{
-    count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuTire,
+    count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuRaiseClient, AuRaiseFirm, AuTire,
 };
+use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm::validate::{Valid, ValidationContext};
 use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
@@ -721,11 +722,22 @@ async fn associations__has_many_associations__test_select_query_method() {
 
 #[tokio::test]
 async fn associations__has_many_associations__test_transactions_when_adding_to_persisted() {
-    // Rails L1097: callback-chain
-    if gap("callback-chain") {
-        return;
-    }
-    unreachable!("known gap: callback-chain");
+    // `clients_of_firm.concat(good, bad)` saves the new records in one transaction; `bad`
+    // raises, so `good` is rolled back with it. The unsaved pair goes through a graph save.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = AuRaiseFirm::find(1, &tx).await.unwrap();
+    let good = AuRaiseClient::new().type_("Client").name("Good");
+    let bad = AuRaiseClient::new().type_("Client").name("Bad");
+    let saved = Graph::of(&firm)
+        .has_many(AuRaiseFirm::clients_of_firm, Graph::create(good))
+        .has_many(AuRaiseFirm::clients_of_firm, Graph::create(bad))
+        .save(&tx)
+        .await;
+    saved.unwrap_err();
+    let rows = firm.related(AuRaiseFirm::clients_of_firm).all(&tx).await.unwrap();
+    let rows: Vec<AsRails<'_, AuRaiseClient>> = rows.iter().map(AsRails).collect();
+    check("L1106", &relation("Client", &Ok(rows)));
 }
 
 #[tokio::test]
