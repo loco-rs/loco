@@ -1,0 +1,41 @@
+// strict_loading_test.rb:630 with `strict_loading_by_default`, `developer.projects.first` (a habtm) raises. Every record is "strict" here: the habtm
+// accessor is on a developer loaded `.with(Developer::projects)` only, so a lazy read does not compile.
+
+use loco_orm::prelude::*;
+
+#[model(table = "developers")]
+#[has_many(contracts: Contract)]
+#[has_one(ship: Ship)]
+#[has_and_belongs_to_many(projects: Project, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id")]
+pub struct Developer {
+    pub id: Id<Developer>,
+    pub name: Option<String>,
+}
+
+#[model(table = "contracts")]
+#[belongs_to(developer: Developer)]
+pub struct Contract {
+    pub id: Id<Contract>,
+    pub developer_id: Id<Developer>,
+}
+
+#[model(table = "ships")]
+#[belongs_to(developer: Developer)]
+pub struct Ship {
+    pub id: Id<Ship>,
+    pub developer_id: Option<Id<Developer>>,
+}
+
+#[model(table = "projects")]
+pub struct Project {
+    pub id: Id<Project>,
+    pub name: Option<String>,
+}
+
+async fn lazy(db: &Db) -> Result<()> {
+    let dev = Developer::query().with(Developer::contracts).first(db).await?.unwrap();
+    let _ = dev.projects();
+    Ok(())
+}
+
+fn main() {}

@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_sqlite3"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__sqlite3__dbconsole__test_sqlite3_mode"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_sqlite3_mode"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__sqlite3__dbconsole__test_sqlite3_header"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_sqlite3_header"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__sqlite3__dbconsole__test_sqlite3_db_absolute_path"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_sqlite3_db_absolute_path"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__sqlite3__dbconsole__test_sqlite3_db_with_defined_rails_root"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_sqlite3_db_with_defined_rails_root"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__sqlite3__dbconsole__test_sqlite3_can_use_alternative_cli"
@@ -56,4 +56,4 @@ area = "adapters"
 ruby = "test_sqlite3_can_use_alternative_cli"
 class = "ActiveRecord::ConnectionAdapters::SQLite3DbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"

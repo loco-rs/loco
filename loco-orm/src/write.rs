@@ -277,6 +277,30 @@ fn scope_defaults<M: Model>(given: &mut Vec<(&'static str, Bind)>) {
     }
 }
 
+/// Start a new row from a query's scope values: a column the row did not set takes the
+/// scope's value, and so does one still holding its `new()` default (Rails applies the
+/// scope over the column defaults, and the row's own attributes over the scope).
+pub(crate) fn apply_scope<M: Model>(
+    given: &mut Vec<(&'static str, Bind)>,
+    scope: &[(&'static str, Bind)],
+) {
+    let initial = M::__initial();
+    for (column, bind) in scope {
+        match given.iter().position(|(name, _)| name == column) {
+            None => given.push((column, bind.clone())),
+            Some(at) => {
+                let untouched = initial
+                    .iter()
+                    .find(|(name, _)| name == column)
+                    .is_some_and(|(_, was)| same_bind(was, &given[at].1));
+                if untouched {
+                    given[at].1 = bind.clone();
+                }
+            }
+        }
+    }
+}
+
 /// The column values a filter pins down (Rails `where_values_hash`): every top-level
 /// `AND`ed `column = value` and `column IS NULL` on `M`'s own table. Where a column is
 /// pinned twice the later condition wins. `IN`, ranges and `OR` pin nothing.
@@ -3002,6 +3026,7 @@ async fn delete_body<M: Keyed, E: Executor>(
     message = "`{Self}` is not a list of timestamp columns of `{M}`",
     label = "`touch_columns` takes one column, or a tuple of columns, of `{M}` that are `Timestamp` or `NaiveDateTime`"
 )]
+#[doc(hidden)]
 pub trait StampColumns<M: Model> {
     /// The column names.
     #[doc(hidden)]

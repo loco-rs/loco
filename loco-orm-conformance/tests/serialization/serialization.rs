@@ -381,6 +381,90 @@ async fn json_serialization__test_serializable_hash_with_default_except_option_a
     check_match("L160", &json, "ContactSti");
 }
 
+/// `def @contact.label; "Has cheezburger"; end` then `to_json(only: :name, methods: :label)`: a
+/// computed key is a typed closure on the model, written after the columns and kept by `only`.
+#[tokio::test]
+async fn json_serialization__test_methods_are_called_on_object() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let contact = konata();
+    let single = Serializable::new(&contact)
+        .only(BmcContact::name)
+        .method("label", |_| "Has cheezburger")
+        .and_then(|s| s.to_json())
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L97", &single, r#""label":"Has cheezburger""#);
+    let both = Serializable::new(&contact)
+        .only(BmcContact::name)
+        .method("label", |_| "Has cheezburger")
+        .and_then(|s| s.method("favorite_quote", |_| "Constraints are liberating"))
+        .and_then(|s| s.to_json())
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L101", &both, r#""label":"Has cheezburger""#);
+    check_match(
+        "L102",
+        &both,
+        r#""favorite_quote":"Constraints are liberating""#,
+    );
+}
+
+/// `serializable_hash` overridden to call `super({ only: %w(name) }.freeze)`: the options are a
+/// builder value, so a frozen options hash is just the `only` view.
+#[tokio::test]
+async fn json_serialization__test_uses_serializable_hash_with_frozen_hash() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let json = Serializable::new(&konata())
+        .only(BmcContact::name)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L111", &json, r#""name":"Konata Izumi""#);
+    check_match("L112", &json, "awesome");
+    check_match("L113", &json, "age");
+}
+
+/// `serializable_hash` overridden to apply `only: %w(name)` by default.
+#[tokio::test]
+async fn json_serialization__test_uses_serializable_hash_with_only_option() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let json = Serializable::new(&konata())
+        .only(BmcContact::name)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L122", &json, r#""name":"Konata Izumi""#);
+    check_match("L123", &json, "awesome");
+    check_match("L124", &json, "age");
+}
+
+/// `serializable_hash` overridden to apply `except: %w(age)` by default.
+#[tokio::test]
+async fn json_serialization__test_uses_serializable_hash_with_except_option() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let json = Serializable::new(&konata())
+        .except(BmcContact::age)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L133", &json, r#""name":"Konata Izumi""#);
+    check_match("L134", &json, r#""awesome":true"#);
+    check_match("L135", &json, "age");
+}
+
+/// A frozen options hash is not modified: the view takes its options by value and `to_json`
+/// borrows it, so rendering twice gives the same text and nothing can be mutated.
+#[tokio::test]
+async fn json_serialization__test_serializable_hash_should_not_modify_options_in_argument() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let contact = konata();
+    let view = Serializable::new(&contact).only(BmcContact::name);
+    let first = view.to_json().unwrap_or_else(|e| panic!("to_json: {e}"));
+    check("L165", &read_back(&first));
+    // A second render of the same view still works (nothing was consumed or changed).
+    view.to_json().unwrap_or_else(|e| panic!("to_json: {e}"));
+}
+
 #[tokio::test]
 async fn json_serialization__test_includes_uses_association_name_and_applies_attribute_filters() {
     let cx = Cx::new(JSON_FIXTURES).await;
@@ -634,6 +718,22 @@ macro_rules! changed_names {
     ($c:expr) => {
         $c.changed().iter().map(|c| c.name()).collect::<Vec<_>>()
     };
+}
+
+/// `klass.columns_hash["payload"]`: the column reports the JSON type the database gives it, and
+/// its attribute type is not binary (`type_for_attribute("payload")`, a `Json<Value>` field).
+#[tokio::test]
+async fn json_shared_test_cases__test_column() {
+    let mut m = table().await;
+    let column = m.catalog().column("json_data_type", "payload").await;
+    let sql_type = column.map(|c| c.sql_type).unwrap_or_default();
+    let ty = sql_type
+        .split(|c: char| !c.is_alphanumeric())
+        .next()
+        .unwrap_or("");
+    check("L26", &loco_orm_conformance::mig::Sym::new(ty));
+    check_match("L289", &sql_type, r"\Ajson");
+    check("L30", &!ty.eq_ignore_ascii_case("blob"));
 }
 
 /// A `Json<Value>` column added by `change_table`; its type is what the database reports.
@@ -944,4 +1044,107 @@ async fn json_shared_test_cases__test_schema_dumping() {
         .render();
     // `t.json "settings"` is `t.json("settings")` in the migration DSL (`jsonb` is `json` there).
     check_match("L45", &out, r#"t\.json\("settings"\)"#);
+}
+
+// ---- adapters/{postgresql,sqlite3}/json_test.rb ------------------------------------------------
+
+/// The text a JSON column stores, before any cast: `with_defaults_before_type_cast`.
+async fn raw_text(m: &Mig, sql: &str) -> String {
+    loco_orm::raw::query::<(String,)>(sql)
+        .one(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("raw: {e}"))
+        .0
+}
+
+/// The document inside a column default such as `'{"a":1}'::jsonb`.
+fn default_document(text: &str) -> serde_json::Value {
+    let doc = match (text.find('\''), text.rfind('\'')) {
+        (Some(a), Some(b)) if a < b => &text[a + 1..b],
+        _ => text,
+    };
+    serde_json::from_str(doc).unwrap_or_else(|e| panic!("default {text}: {e}"))
+}
+
+async fn permissions_default(m: &mut Mig, lines: [&str; 2]) {
+    // `add_column "json_data_type", "permissions", :json, default: {...}`.
+    let ty = if Dialect::current() == Dialect::Sqlite {
+        "json"
+    } else {
+        "jsonb"
+    };
+    m.execute(&format!(
+        "ALTER TABLE json_data_type ADD COLUMN permissions {ty} \
+         DEFAULT '{{\"users\": \"read\", \"posts\": [\"read\", \"write\"]}}'"
+    ))
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    let column = m.catalog().column("json_data_type", "permissions").await;
+    let text = column.and_then(|c| c.default).unwrap_or_default();
+    // `klass.column_defaults["permissions"]`, then `klass.new.permissions`: the same document.
+    for line in lines {
+        check(line, &default_document(&text));
+    }
+}
+
+#[tokio::test]
+async fn adapters__postgresql__json__test_default() {
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let mut m = table().await;
+    permissions_default(&mut m, ["L25", "L26"]).await;
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__json__test_default() {
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let mut m = table().await;
+    permissions_default(&mut m, ["L22", "L23"]).await;
+}
+
+async fn check_with_defaults(line: &str) {
+    let m = table().await;
+    m.execute("INSERT INTO json_data_type DEFAULT VALUES")
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"));
+    let text = raw_text(&m, "SELECT CAST(with_defaults AS text) FROM json_data_type").await;
+    check(line, &text.replace(' ', ""));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__json__test_default_before_type_cast() {
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    check_with_defaults("L30").await;
+}
+
+#[tokio::test]
+async fn adapters__sqlite3__json__test_default_before_type_cast() {
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    check_with_defaults("L27").await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__json__test_noname_columns_of_different_types() {
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let m = table().await;
+    m.execute(r#"INSERT INTO json_data_type (payload) VALUES ('{"a": {}, "b": "b"}')"#)
+        .await
+        .unwrap_or_else(|e| panic!("insert: {e}"));
+    let rows = loco_orm::raw::query::<(Json<serde_json::Value>, String)>(
+        "SELECT payload->'a', payload->>'b' FROM json_data_type",
+    )
+    .all(m.db())
+    .await
+    .unwrap_or_else(|e| panic!("raw: {e}"));
+    let rows: Vec<_> = rows.into_iter().map(|(a, b)| (a.0, b)).collect();
+    check("L44", &rows);
 }

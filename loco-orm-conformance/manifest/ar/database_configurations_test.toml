@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_empty_returns_true_when_db_configs_are_empty"
 class = "DatabaseConfigurationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_configurations__test_configs_for_getter_with_env_name"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_configs_for_getter_with_env_name"
 class = "DatabaseConfigurationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_configurations__test_configs_for_getter_with_name"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_configs_for_getter_with_name"
 class = "DatabaseConfigurationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_configurations__test_configs_for_with_name_symbol"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_configs_for_with_name_symbol"
 class = "DatabaseConfigurationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_configurations__test_configs_for_getter_with_env_and_name"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_configs_for_getter_with_env_and_name"
 class = "DatabaseConfigurationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_configurations__test_find_db_config_returns_first_config_for_env"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_find_db_config_returns_first_config_for_env"
 class = "DatabaseConfigurationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_configurations__test_find_db_config_returns_a_db_config_object_for_the_given_env"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_find_db_config_returns_a_db_config_object_for_the_given_env"
 class = "DatabaseConfigurationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_configurations__test_find_db_config_prioritize_db_config_object_for_the_current_env"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_find_db_config_prioritize_db_config_object_for_the_current_env"
 class = "DatabaseConfigurationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "database_configurations__test_registering_a_custom_config_object"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_registering_a_custom_config_object"
 class = "DatabaseConfigurationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "database_configurations__test_configs_for_with_custom_key"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_configs_for_with_custom_key"
 class = "DatabaseConfigurationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "database_configurations__test_configs_for_with_include_hidden"
@@ -101,4 +101,4 @@ area = "adapters"
 ruby = "test_configs_for_with_include_hidden"
 class = "DatabaseConfigurationsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"

@@ -214,6 +214,7 @@ impl<'a, T> Member<'a, T> {
     }
 
     /// The values of a record that has no row yet.
+    #[doc(hidden)]
     #[must_use]
     pub const fn new_values(&self) -> Option<NewValues<'a, T>> {
         match self {
@@ -390,6 +391,7 @@ pub struct GraphMark;
 pub struct DestroyMark;
 
 /// What can be attached: a create shape (a new record), a nested [`Graph`], or a [`Destroy`].
+#[doc(hidden)]
 pub trait IntoChild<T: Keyed + Writable, I = ()> {
     /// The attachable form.
     type Child: Pending<T>;
@@ -1228,6 +1230,7 @@ impl ValidationErrors {
 // ---- the attached records ---------------------------------------------------------------------
 
 /// The cons list of what is attached to a graph.
+#[doc(hidden)]
 pub trait Kids<M: Keyed + Writable>: Send {
     /// Take the first new record attached under `name` with exactly these columns off the graph.
     #[doc(hidden)]
@@ -1461,6 +1464,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Interleaved<M> for Hook<'_, K> {
 }
 
 /// One attachment.
+#[doc(hidden)]
 pub trait Kid<M: Keyed + Writable>: Send {
     /// See [`Kids::__detach`].
     #[doc(hidden)]
@@ -1632,6 +1636,7 @@ fn leaves_invalid_unsaved<R: Relation>(error: &Error) -> bool {
 }
 
 /// A `has_one` / `has_many` attachment: saved after the parent, with the parent's key.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct Has<R, G> {
     child: Option<G>,
@@ -1820,6 +1825,7 @@ where
 }
 
 /// A `belongs_to` attachment: saved before the child, its key becomes the foreign key.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct Belongs<R, G> {
     parent: Option<G>,
@@ -1927,6 +1933,7 @@ where
 
 /// One parent record attached to two `belongs_to` relations of the same model: saved once, its
 /// key written to both foreign keys.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct BelongsBoth<R1, R2, G> {
     parent: Option<G>,
@@ -1998,6 +2005,7 @@ where
 }
 
 /// A polymorphic parent: saved before the child, its kind and key written to the field's columns.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct BelongsMorph<F, G, T> {
     parent: Option<G>,
@@ -2055,6 +2063,7 @@ where
 }
 
 /// A `has_and_belongs_to_many` attachment: saved after the parent, then linked by a join row.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct HabtmKid<R, G> {
     child: Option<G>,
@@ -2370,6 +2379,7 @@ where
 }
 
 /// A collection set from keys, after the parent is written.
+#[doc(hidden)]
 #[derive(Clone)]
 pub struct SetIds<R: Relation>
 where

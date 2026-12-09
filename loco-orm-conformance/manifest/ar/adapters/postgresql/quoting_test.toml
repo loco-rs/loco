@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_type_cast_true"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_type_cast_false"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_type_cast_false"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_float_nan"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_quote_float_nan"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_float_infinity"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_quote_float_infinity"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_integer"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_quote_integer"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_big_decimal"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_quote_big_decimal"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_rational"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_quote_rational"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_range"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_quote_range"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-range)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_bit_string"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_quote_bit_string"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-bit-string)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_table_name_with_spaces"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_quote_table_name_with_spaces"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_string"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_quote_string"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_column_name"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_quote_column_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_table_name"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_quote_table_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_raise_when_int_is_wider_than_64bit"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_raise_when_int_is_wider_than_64bit"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_do_not_raise_when_int_is_not_wider_than_64bit"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_do_not_raise_when_int_is_not_wider_than_64bit"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__quoting__test_do_not_raise_when_raise_int_wider_than_64bit_is_false"
@@ -146,4 +146,4 @@ area = "adapters"
 ruby = "test_do_not_raise_when_raise_int_wider_than_64bit_is_false"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"

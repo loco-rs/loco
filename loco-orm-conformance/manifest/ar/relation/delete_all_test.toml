@@ -42,7 +42,7 @@ area = "querying"
 ruby = "test_delete_all_with_index_hint"
 class = "DeleteAllTest"
 kind = "def"
-status = "na(R15)"
+status = "deferred(raw-from)"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_loaded"

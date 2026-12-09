@@ -723,3 +723,81 @@ async fn associations__has_one_associations__test_has_one_with_touch_option_on_c
     saved.unwrap();
     check("L808/1:assert_equal", &(sql.statements.len() + 2));
 }
+
+// A value has no inverse slot to go stale, so "clearing clears the inverse" is read back through
+// the query: after the clear neither side finds the other, and a later update of the owner does
+// not bring the link back.
+#[tokio::test]
+async fn associations__has_one_associations__test_clearing_an_association_clears_the_associations_inverse(
+) {
+    use loco_orm_conformance::ar::assoc::mp::{MpAuthor, MpPost};
+    // Rails loads no `posts` fixtures for this class, so the created post is id 1.
+    let cx = Cx::new(&[
+        "accounts",
+        "companies",
+        "developers",
+        "projects",
+        "developers_projects",
+        "authors",
+        "author_addresses",
+    ])
+    .await;
+    let tx = cx.tx().await;
+    let author = MpAuthor::new()
+        .name("Jimmy Tolkien")
+        .create(&tx)
+        .await
+        .unwrap();
+    let post = author
+        .assoc(MpAuthor::post)
+        .create(MpPost::new().title("The silly medallion").body(""), &tx)
+        .await
+        .unwrap();
+    check(
+        "L377",
+        &author.related(MpAuthor::post).first(&tx).await.unwrap(),
+    );
+    check(
+        "L378",
+        &post.related(MpPost::author).first(&tx).await.unwrap(),
+    );
+    let post = post.assoc(MpPost::author).clear(&tx).await.unwrap();
+    check(
+        "L381",
+        &post.related(MpPost::author).first(&tx).await.unwrap(),
+    );
+    author
+        .change()
+        .name("J.R.R. Tolkien")
+        .update(&tx)
+        .await
+        .unwrap();
+    check(
+        "L384",
+        &post.related(MpPost::author).first(&tx).await.unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn associations__has_one_associations__test_finding_with_interpolated_condition() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `has_many :clients_with_interpolated_conditions, ->(firm) { where "rating > #{firm.rating}" }`:
+    // the owner-dependent string is the typed `rating > firm.rating` (D784).
+    let firm = Company::find(1, &tx).await.unwrap();
+    loco_orm_conformance::ar::assoc::Client::new()
+        .name("SuperiorCo")
+        .firm_id(firm.id)
+        .rating(10)
+        .create(&tx)
+        .await
+        .unwrap();
+    let superior = firm
+        .related(Company::clients)
+        .filter(loco_orm_conformance::ar::assoc::Client::rating.gt(firm.rating.unwrap_or(0)))
+        .order_by(loco_orm_conformance::ar::assoc::Client::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L513", &superior.and_then(|c| c.rating));
+}

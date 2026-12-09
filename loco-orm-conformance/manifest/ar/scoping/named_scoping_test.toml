@@ -508,6 +508,7 @@ ruby = "test_should_not_duplicates_where_values"
 class = "NamedScopingTest"
 kind = "def"
 status = "na(R12)"
+decision = "D846"
 
 [[test]]
 id = "scoping__named_scoping__test_chaining_with_duplicate_joins"

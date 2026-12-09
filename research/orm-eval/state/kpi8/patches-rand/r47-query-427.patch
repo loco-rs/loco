@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/query.rs b/loco-orm/src/query.rs
+index 2ab26a1ca..0f3bc9b5f 100644
+--- a/loco-orm/src/query.rs
++++ b/loco-orm/src/query.rs
+@@ -424,7 +424,7 @@ pub trait Unscope {
+ 
+ impl Unscope for Clause {
+     fn apply(self, ast: &mut SelectAst) {
+-        if !ast.unscoped.contains(&self) {
++        if ast.unscoped.contains(&self) {
+             ast.unscoped.push(self);
+         }
+         match self {

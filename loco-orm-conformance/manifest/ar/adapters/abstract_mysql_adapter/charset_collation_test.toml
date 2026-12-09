@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_string_column_with_charset_and_collation"
 class = "CharsetCollationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__charset_collation__test_text_column_with_charset_and_collation"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_text_column_with_charset_and_collation"
 class = "CharsetCollationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__charset_collation__test_add_column_with_charset_and_collation"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_add_column_with_charset_and_collation"
 class = "CharsetCollationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__charset_collation__test_change_column_with_charset_and_collation"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_change_column_with_charset_and_collation"
 class = "CharsetCollationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__charset_collation__test_change_column_doesn_t_preserve_collation_for_string_to_binary_types"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_change_column_doesn't_preserve_collation_for_string_to_binary_types"
 class = "CharsetCollationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__charset_collation__test_change_column_doesn_t_preserve_collation_for_string_to_non_string_types"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_change_column_doesn't_preserve_collation_for_string_to_non-string_types"
 class = "CharsetCollationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__charset_collation__test_change_column_preserves_collation_for_string_to_text"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_change_column_preserves_collation_for_string_to_text"
 class = "CharsetCollationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__charset_collation__test_schema_dump_includes_collation"
@@ -74,4 +74,4 @@ area = "adapters"
 ruby = "test_schema_dump_includes_collation"
 class = "CharsetCollationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"

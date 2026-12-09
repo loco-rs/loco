@@ -362,3 +362,71 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = '"users" . "id" IN ( 1 , 2 , 3 )'
 loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" IN ( ? , ? , ? )'
+
+# D601 R12 batch 8: multi-predicate ON (a & b & c) and right_join_as
+
+[[equivalent]]
+test = "arel__select_manager__test_on_takes_two_params"
+key = "L452"
+dialect = "sqlite"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_on_takes_two_params"
+key = "L452"
+dialect = "postgres"
+reason = "empty-projection+explicit-as"
+rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_on_takes_three_params"
+key = "L472"
+dialect = "sqlite"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id" AND "users"."name" = "users_2"."name"'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id" AND "users"."name" = "users_2"."name"'
+
+[[equivalent]]
+test = "arel__select_manager__test_on_takes_three_params"
+key = "L472"
+dialect = "postgres"
+reason = "empty-projection+explicit-as"
+rails = 'SELECT FROM "users" INNER JOIN "users" "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id" AND "users"."name" = "users_2"."name"'
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id" AND "users"."id" = "users_2"."id" AND "users"."name" = "users_2"."name"'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_takes_the_right_outer_join_class"
+key = "L587"
+dialect = "sqlite"
+reason = "empty-projection+outer-join-spelling"
+rails = 'SELECT FROM "users" RIGHT OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" RIGHT JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_join_takes_the_right_outer_join_class"
+key = "L587"
+dialect = "postgres"
+reason = "empty-projection+outer-join-spelling+explicit-as"
+rails = 'SELECT FROM "users" RIGHT OUTER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" RIGHT JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+# D603 R12 batch 9b: select_manager where_sql; Rails records the WHERE clause alone with inline literals, loco binds.
+
+[[equivalent]]
+test = "arel__select_manager__test_where_sql_gives_me_back_the_where_sql"
+key = "L954"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '"users" . "id" = 10'
+loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" = ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_where_sql_joins_wheres_with_and"
+key = "L963"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '"users" . "id" = 10 AND "users" . "id" = 11'
+loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" = ? AND "users" . "id" = ?'

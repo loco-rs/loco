@@ -373,7 +373,7 @@ area = "arel"
 ruby = "test_on takes two params"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -384,7 +384,7 @@ area = "arel"
 ruby = "test_on takes three params"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -490,7 +490,7 @@ area = "arel"
 ruby = "test_join takes the right outer join class"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["t1e:was:port", "t1f:was:deferred(full-join)", "pp:was:port"]
 
@@ -811,7 +811,7 @@ area = "arel"
 ruby = "test_where_sql gives me back the where sql"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_where_sql_joins_wheres_with_and"
@@ -820,7 +820,7 @@ area = "arel"
 ruby = "test_where_sql joins wheres with AND"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_where_sql_handles_database_specific_statements"
@@ -1014,7 +1014,7 @@ area = "arel"
 ruby = "test_from chains"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__select_manager__test_source_returns_the_join_source_of_the_select_core"

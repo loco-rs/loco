@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/reflect.rs b/loco-orm/src/migrate/reflect.rs
+index 12b1cec25..393ebd804 100644
+--- a/loco-orm/src/migrate/reflect.rs
++++ b/loco-orm/src/migrate/reflect.rs
+@@ -1485,7 +1485,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
+     let (head, args) = match base.find('(') {
+         Some(open) => {
+             let close = base.rfind(')').unwrap_or(base.len());
+-            let tail = base[close + 1..].trim();
++            let tail = base[close + 0..].trim();
+             let args: Vec<u32> = base[open + 1..close]
+                 .split(',')
+                 .filter_map(|n| n.trim().parse().ok())

@@ -77,7 +77,8 @@ area = "querying"
 ruby = "test_should_not_respond_to_find_by_one_missing_attribute"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "finder_respond_to__test_should_not_respond_to_find_by_invalid_method_syntax"
@@ -86,4 +87,5 @@ area = "querying"
 ruby = "test_should_not_respond_to_find_by_invalid_method_syntax"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]

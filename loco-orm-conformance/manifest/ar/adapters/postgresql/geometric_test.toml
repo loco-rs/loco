@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_default"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_default"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_schema_dumping"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_schema_dumping"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_roundtrip"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_roundtrip"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_mutation"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_mutation"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_array_assignment"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_array_assignment"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_hash_assignment"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_hash_assignment"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_string_assignment"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_string_assignment"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_empty_string_assignment"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_empty_string_assignment"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_array_of_points_round_trip"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_array_of_points_round_trip"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_legacy_column"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_legacy_column"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_legacy_default"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_legacy_default"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_legacy_schema_dumping"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_legacy_schema_dumping"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_legacy_roundtrip"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_legacy_roundtrip"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_legacy_mutation"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_legacy_mutation"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_geometric_types"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_geometric_types"
 class = "PostgresqlGeometricTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_alternative_format"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_alternative_format"
 class = "PostgresqlGeometricTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_geometric_function"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_geometric_function"
 class = "PostgresqlGeometricTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_schema_dumping_2"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_schema_dumping"
 class = "PostgresqlGeometricTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_geometric_line_type"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_geometric_line_type"
 class = "PostgreSQLGeometricLineTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_alternative_format_line_type"
@@ -191,7 +191,7 @@ area = "adapters"
 ruby = "test_alternative_format_line_type"
 class = "PostgreSQLGeometricLineTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_schema_dumping_for_line_type"
@@ -200,7 +200,7 @@ area = "adapters"
 ruby = "test_schema_dumping_for_line_type"
 class = "PostgreSQLGeometricLineTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_creating_column_with_point_type"
@@ -209,7 +209,7 @@ area = "adapters"
 ruby = "test_creating_column_with_point_type"
 class = "PostgreSQLGeometricTypesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_creating_column_with_line_type"
@@ -218,7 +218,7 @@ area = "adapters"
 ruby = "test_creating_column_with_line_type"
 class = "PostgreSQLGeometricTypesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_creating_column_with_lseg_type"
@@ -227,7 +227,7 @@ area = "adapters"
 ruby = "test_creating_column_with_lseg_type"
 class = "PostgreSQLGeometricTypesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_creating_column_with_box_type"
@@ -236,7 +236,7 @@ area = "adapters"
 ruby = "test_creating_column_with_box_type"
 class = "PostgreSQLGeometricTypesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_creating_column_with_path_type"
@@ -245,7 +245,7 @@ area = "adapters"
 ruby = "test_creating_column_with_path_type"
 class = "PostgreSQLGeometricTypesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_creating_column_with_polygon_type"
@@ -254,7 +254,7 @@ area = "adapters"
 ruby = "test_creating_column_with_polygon_type"
 class = "PostgreSQLGeometricTypesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_creating_column_with_circle_type"
@@ -263,4 +263,4 @@ area = "adapters"
 ruby = "test_creating_column_with_circle_type"
 class = "PostgreSQLGeometricTypesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-geometric)"

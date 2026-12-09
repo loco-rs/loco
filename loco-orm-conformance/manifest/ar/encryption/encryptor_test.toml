@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_encrypt_and_decrypt_a_string"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptor__test_trying_to_decrypt_something_else_than_a_string_will_raise_a_decryption_error"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_trying_to_decrypt_something_else_than_a_string_will_raise_a_Decryption_error"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptor__test_decrypt_an_invalid_string_will_raise_a_decryption_error"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_decrypt_an_invalid_string_will_raise_a_Decryption_error"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptor__test_decrypt_an_encrypted_text_with_an_invalid_key_will_raise_a_decryption_error"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_decrypt_an_encrypted_text_with_an_invalid_key_will_raise_a_Decryption_error"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptor__test_if_an_encryption_error_happens_when_encrypting_an_encrypted_text_it_should_raise"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_if_an_encryption_error_happens_when_encrypting_an_encrypted_text_it_should_raise"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptor__test_content_is_compressed"
@@ -56,7 +56,7 @@ area = "encryption"
 ruby = "test_content_is_compressed"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptor__test_content_is_not_compressed_when_disabled"
@@ -65,7 +65,7 @@ area = "encryption"
 ruby = "test_content_is_not_compressed,_when_disabled"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptor__test_trying_to_encrypt_custom_classes_raises_a_forbiddenclass_exception"
@@ -74,7 +74,7 @@ area = "encryption"
 ruby = "test_trying_to_encrypt_custom_classes_raises_a_ForbiddenClass_exception"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptor__test_store_custom_metadata_with_the_encrypted_data_accessible_by_the_key_provider"
@@ -83,7 +83,7 @@ area = "encryption"
 ruby = "test_store_custom_metadata_with_the_encrypted_data,_accessible_by_the_key_provider"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptor__test_encrypted_returns_whether_the_passed_text_is_encrypted"
@@ -92,7 +92,7 @@ area = "encryption"
 ruby = "test_encrypted?_returns_whether_the_passed_text_is_encrypted"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptor__test_decrypt_respects_encoding_even_when_compression_is_used"
@@ -101,7 +101,7 @@ area = "encryption"
 ruby = "test_decrypt_respects_encoding_even_when_compression_is_used"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryptor__test_accept_a_custom_compressor"
@@ -110,4 +110,4 @@ area = "encryption"
 ruby = "test_accept_a_custom_compressor"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"

@@ -3,7 +3,7 @@
 
 use loco_orm::__private::{arithmetic, Arith};
 use loco_orm_conformance::ar::Account;
-use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::models::{Company, Post, Topic};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["companies", "accounts", "topics"];
@@ -256,4 +256,111 @@ async fn calculations__test_pluck_functions_without_alias() {
         .all(&tx)
         .await;
     check("L1353", &rows);
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_multiple_fields_having_functions() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let c = Topic::query()
+        .group_by((Topic::author_name, coalesce_of(Topic::type_, Topic::title)))
+        .select((
+            Topic::author_name,
+            coalesce_of(Topic::type_, Topic::title),
+            count(),
+        ))
+        .all(&tx)
+        .await
+        .map(|rows| grouped::map(rows.into_iter().map(|(a, t, n)| ((a, t), n))));
+    check(
+        "L201",
+        &at!(c, "[\"Carl\", \"The Third Topic of the day\"]"),
+    );
+    check("L202", &at!(c, "[\"Mary\", \"Reply\"]"));
+    check("L203", &at!(c, "[\"David\", \"The First Topic\"]"));
+    check("L204", &at!(c, "[\"Carl\", \"Reply\"]"));
+}
+
+async fn grouped_by_upper_type(lines: [&str; 4]) {
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let c = Company::query()
+        .group_by(upper(Company::type_))
+        .select((upper(Company::type_), count()))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check(lines[0], &at!(c, "nil"));
+    check(lines[1], &at!(c, "DEPENDENTFIRM"));
+    check(lines[2], &at!(c, "CLIENT"));
+    check(lines[3], &at!(c, "FIRM"));
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_grouped_by_function() {
+    grouped_by_upper_type(["L587", "L588", "L589", "L590"]).await;
+}
+
+#[tokio::test]
+async fn calculations__test_should_calculate_grouped_by_function_with_table_alias() {
+    grouped_by_upper_type(["L595", "L596", "L597", "L598"]).await;
+}
+
+#[tokio::test]
+async fn calculations__test_distinct_count_with_group_by_and_order_and_limit() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `order("1 DESC")` is the first selected column, the count.
+    let c = Account::query()
+        .group_by(Account::firm_id)
+        .select((Account::firm_id, count()))
+        .distinct()
+        .order_by(count().desc())
+        .limit(1)
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check("L445", &c.ok());
+}
+
+#[tokio::test]
+async fn calculations__test_should_group_by_summed_field_through_association_and_having() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `companies(:rails_core).companies` is the companies whose `client_of` is the firm (id 6).
+    let c = Company::filter(Company::client_of.eq(6))
+        .group_by(Company::name)
+        .having(sum(Company::id.raw()).gt(7))
+        .select((Company::name, sum(Company::id.raw())))
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check("L633", &at!(c, "Leetsoft"));
+    check("L634", &at!(c, "Jadedpixel"));
+}
+
+#[tokio::test]
+async fn calculations__test_should_count_manual_select_with_include() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let n = Account::query()
+        .select(Account::id)
+        .distinct()
+        .count_values(&tx)
+        .await;
+    check("L669", &n);
+}
+
+#[tokio::test]
+async fn calculations__test_group_by_with_quoted_count_and_order_by_alias() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let c = Post::query()
+        .group_by(Post::type_)
+        .select((Post::type_, count_of(Post::id)))
+        .order_by(count_of(Post::id).asc())
+        .all(&tx)
+        .await
+        .map(grouped::map);
+    check("L1260", &c.ok());
 }

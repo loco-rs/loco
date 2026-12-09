@@ -12,6 +12,7 @@ ruby = "test_registering_new_handlers"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__predicate_builder__test_registering_new_handlers_for_association"
@@ -21,6 +22,7 @@ ruby = "test_registering_new_handlers_for_association"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__predicate_builder__test_registering_new_handlers_for_joins"
@@ -30,6 +32,7 @@ ruby = "test_registering_new_handlers_for_joins"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__predicate_builder__test_references_with_schema"
@@ -39,6 +42,7 @@ ruby = "test_references_with_schema"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__predicate_builder__test_build_from_hash_with_schema"
@@ -48,6 +52,7 @@ ruby = "test_build_from_hash_with_schema"
 class = "ActiveRecord::PredicateBuilderTest"
 kind = "def"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__predicate_builder__test_does_not_mutate"

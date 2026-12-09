@@ -5,7 +5,7 @@
 use std::fmt;
 use std::future::Future;
 use std::marker::PhantomData;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex as StdMutex, MutexGuard};
 use std::time::Duration;
 
@@ -90,6 +90,7 @@ pub struct ConnectOptions {
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     copy_threshold: Option<Option<usize>>,
+    client_timeout: Option<Duration>,
     replica_url: Option<String>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
@@ -117,6 +118,7 @@ impl ConnectOptions {
             statement_cache_capacity: 100,
             row_buffer_size: None,
             copy_threshold: None,
+            client_timeout: None,
             replica_url: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
@@ -143,7 +145,9 @@ impl ConnectOptions {
                 }
             }
             Dialect::Sqlite => {
-                if self.copy_threshold.is_some() {
+                if self.client_timeout.is_some() {
+                    Some("client_timeout")
+                } else if self.copy_threshold.is_some() {
                     Some("copy_threshold")
                 } else if self.statement_timeout.is_some() {
                     Some("statement_timeout")
@@ -277,6 +281,20 @@ impl ConnectOptions {
     #[must_use]
     pub const fn row_buffer_size(mut self, n: usize) -> Self {
         self.row_buffer_size = Some(n);
+        self
+    }
+
+    /// PostgreSQL: end any statement round-trip that takes longer than `d` with
+    /// `Error::ConnectionLost` and discard its connection instead of returning it to the pool,
+    /// so a blackholed network ends by this deadline and never by waiting for TCP (D629).
+    /// The phase says what is known: a read or a statement that never reached a transaction
+    /// is `BeforeSend` (retryable), a statement inside a transaction is `InTransaction`
+    /// (retry the block), an autocommit write is `AutocommitWrite` (outcome unknown). Off by
+    /// default. Unlike `statement_timeout` (the server stops the statement) this also covers a
+    /// server that cannot answer. `Error::Unsupported` on SQLite.
+    #[must_use]
+    pub const fn client_timeout(mut self, d: Duration) -> Self {
+        self.client_timeout = Some(d);
         self
     }
 
@@ -984,6 +1002,7 @@ impl Db {
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(1000)),
+            client_timeout: options.client_timeout,
         };
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config).await?;
@@ -1271,6 +1290,7 @@ impl Db {
                 fixture: AtomicBool::new(false),
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
+                state: Arc::new(AtomicU8::new(0)),
                 deferred: StdMutex::new(Vec::new()),
                 callback_error: StdMutex::new(None),
                 deleting: StdMutex::new(Vec::new()),
@@ -1674,6 +1694,8 @@ pub(crate) struct TxCore {
     fixture: AtomicBool,
     counter: AtomicU64,
     rollback_only: AtomicBool,
+    /// `Open` until the transaction ends (D622); shared with every [`TransactionHandle`].
+    state: Arc<AtomicU8>,
     deferred: StdMutex<Vec<Deferred>>,
     /// The first error an `after_rollback` callback of a rolled-back savepoint returned; the
     /// transaction's own end returns it (nothing else can: the savepoint's callbacks are gone).
@@ -2198,7 +2220,48 @@ pub struct Transaction<'a> {
     _db: PhantomData<&'a Db>,
 }
 
+/// Where a transaction is in its life (Rails `TransactionState`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransactionState {
+    /// Still open: statements can run on it.
+    Open,
+    /// `COMMIT` went out.
+    Committed,
+    /// Rolled back, by choice or because the commit failed.
+    RolledBack,
+}
+
+/// A cheap, cloneable view of one transaction's [`TransactionState`] that outlives the
+/// transaction: `commit` and `rollback` consume it, the handle still reads the end state.
+#[derive(Clone, Debug)]
+pub struct TransactionHandle(Arc<AtomicU8>);
+
+impl TransactionHandle {
+    /// The state now.
+    #[must_use]
+    pub fn state(&self) -> TransactionState {
+        match self.0.load(Ordering::Relaxed) {
+            0 => TransactionState::Open,
+            1 => TransactionState::Committed,
+            _ => TransactionState::RolledBack,
+        }
+    }
+}
+
 impl Transaction<'_> {
+    /// The state of this transaction: always `Open` while you hold it.
+    #[must_use]
+    pub fn state(&self) -> TransactionState {
+        self.handle().state()
+    }
+
+    /// A handle that keeps reading the state after `commit` / `rollback` consumed the
+    /// transaction.
+    #[must_use]
+    pub fn handle(&self) -> TransactionHandle {
+        TransactionHandle(Arc::clone(&self.core.state))
+    }
+
     /// Mark this transaction as a harness's fixture transaction (Rails' non-joinable test
     /// transaction): a savepoint opened directly on it flushes its `touch_later`s when it is
     /// released. Any other transaction flushes them when it commits.
@@ -2349,6 +2412,7 @@ impl Transaction<'_> {
             events,
             dialect,
             pool,
+            state,
             ..
         } = self.core;
         let mut tx = tx.into_inner();
@@ -2410,6 +2474,7 @@ impl Transaction<'_> {
                 Err(e)
             }
         };
+        state.store(if outcome.is_ok() { 1 } else { 2 }, Ordering::Relaxed);
         events.close(
             0,
             if outcome.is_ok() {
@@ -2463,8 +2528,10 @@ impl Transaction<'_> {
             deferred,
             callback_error,
             events,
+            state,
             ..
         } = self.core;
+        state.store(2, Ordering::Relaxed);
         let tx = tx.into_inner();
         let outcome = if tx.is_pending() {
             tx.rollback().await
@@ -2594,6 +2661,19 @@ pub struct Savepoint<'a> {
 }
 
 impl Savepoint<'_> {
+    /// The savepoint's name as Rails reports it (`current_transaction.savepoint_name`): a
+    /// block savepoint is `active_record_<depth>`, 1 for the first inside the transaction; a
+    /// savepoint opened with a name keeps that name. The `SAVEPOINT` the driver sends uses
+    /// its own unique identifier.
+    #[must_use]
+    pub fn savepoint_name(&self) -> String {
+        if self.name.starts_with("loco_sp_") {
+            format!("active_record_{}", self.depth)
+        } else {
+            self.name.clone()
+        }
+    }
+
     /// Open a nested savepoint and return its guard.
     pub async fn begin_savepoint(&self) -> Result<Savepoint<'_>> {
         self.core.begin_savepoint(self.depth + 1).await
