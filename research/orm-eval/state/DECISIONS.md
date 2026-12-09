@@ -1482,6 +1482,9 @@ See `research/orm-eval/state/decisions/D393.md` (AH, wave 2): closed 4 gap rows 
 
 Outcome: the four `table-name-prefix` rows stay gapped (D395); the habtm strict_loading rows are gapped as `oracle-fixture-physical-order` (rowid/ctid ordering tried and reverted); a multi-level preload plan exists for `Preloader`, but a tuple-wide plan for `Query::with` regressed through/instance-scoped rows and was reverted, so the two second-level grouping rows stay gapped (`preload-grouped-levels`).
 
+- `relation-unloaded-sql` nested_through STI x2 (`test_has_many_through_with_sti_on_through_reflection` / `..._on_nested_through_reflection`): CLOSED. Ported with a Post/SpecialComment(STI, default scope)/Rating/Tagging model set (`ah.rs`); each `check_relation_sql` key (L479-L481, L489, L490) sends the link-by-link join (a typed filter on `comments.type` is not expressible on a through join) and compares it with the recorded unloaded SQL; the recorded relation values L475/L486 go through `check`. Per-dialect equivalences in `sql-equivalences.d/ah.toml`; `on-term-order` now also holds when `redundant-parentheses` is claimed (the scope's `AND (..)` group is flattened first).
+- Still gapped: `eager-load-self-join` x1 (limit over a windowed has_many plus a condition on the self-joined `number1_fans_people`; no cheap path), `preload-loaded-rows` x2 (a `Preloader` over rows that already carry a loaded relation is a type-level API change; coordinator ruling r7).
+
 ## D395
 
 See `research/orm-eval/state/decisions/D395.md` (unit BE): `Model::new_from` and a `Clone` create shape (Rails `dup` / `clone`), initial-aware new-record dirty tracking, and `#[model(table_prefix, table_suffix, singular)]`.
