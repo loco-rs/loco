@@ -2522,6 +2522,10 @@ let cat: Cat = rex.becomes()?;                               // keeps kind = 'Do
 let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
 ```
 
+`rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
+`kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
+`(Dog, Cat)` (Rails `cat.kind_change`).
+
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/t2_features.rs`.
 

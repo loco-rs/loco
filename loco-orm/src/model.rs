@@ -489,6 +489,20 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         })
     }
 
+    /// Rails `becomes!` with its change tracking: the target read from this row, the source's
+    /// discriminator still the stored value and the target's own discriminator pending, so
+    /// `attribute_change(Target::kind)` reads `(source, target)` (`cabbage.custom_type_change`).
+    /// A target without `sti(..)` is `Error::Configuration`, as for `becomes`.
+    fn becomes_as_changes<T: Writable + Keyed>(&self) -> Result<T::Changes<OneRow>> {
+        let Some((column, value)) = T::__sti_default() else {
+            return Err(Error::Configuration(
+                "`becomes_as_changes` needs a target that declares `sti(..)`".to_string(),
+            ));
+        };
+        let record: T = self.becomes()?;
+        Ok(Changes::for_record(record).set_named(column, value).into())
+    }
+
     /// The record together with the relations `L` loaded (SPEC §5.3).
     type Loaded<L: LoadSet<Self>>: Clone + Debug + Send + Sync + 'static;
 

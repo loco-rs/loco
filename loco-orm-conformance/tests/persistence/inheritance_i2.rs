@@ -140,11 +140,18 @@ async fn inheritance__test_class_with_blank_sti_name() {
 
 #[tokio::test]
 async fn inheritance__test_becomes_and_change_tracking_for_inheritance_columns() {
-    if gap("becomes-dirty") {
-        return;
-    }
+    use loco_orm::__private::DbEnum;
     let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
+    let tx = cx.tx().await;
+    // `cucumber = Vegetable.find(1); cabbage = cucumber.becomes!(Cabbage)`
+    let cucumber = Vegetable::find(Id::new(1), &tx).await.unwrap();
+    let cabbage = cucumber.becomes_as_changes::<Cabbage>().unwrap();
+    // `cabbage.custom_type_change`
+    let (was, now) = cabbage.attribute_change(Cabbage::custom_type).unwrap();
+    check(
+        "L237",
+        &[was.unwrap().as_db(), now.unwrap().as_db()].to_vec(),
+    );
 }
 
 /// A `companies` record as Rails prints it: the `metadata` attribute no column backs is `nil`.

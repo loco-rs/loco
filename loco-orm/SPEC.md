@@ -3175,7 +3175,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `insert` without validations or callbacks | `insert`, `insert_only` | shipped | one row, the values as given, no callbacks; `insert_only` skips the read-back |
 | `insert_all returning: [:id]` | `Post::insert_many(rows).returning_keys(&db)` | shipped | keys in row order |
 | `create_with` / `scope.create_with(..)` | `rel.create_with(new, join, &db)`, `q.create_with(..)` | shipped | the scope's values seed the new row |
-| `becomes`, `becomes!` | `record.becomes::<T>()`, `becomes_as` | shipped | rows of one table read as a sibling model (D131) |
+| `becomes`, `becomes!` | `record.becomes::<T>()`, `becomes_as`, `becomes_as_changes` | shipped | rows of one table read as a sibling model (D131); `becomes_as_changes` keeps the discriminator change pending (D445) |
 | `find_or_create_by` (relation) | `rel.first_or_create(new, &db)`, `rel.find_or_create_by(by, new, &db)`, `Post::create_or_find_by` | shipped | `(row, created)` |
 | `find_or_create_by` / `firstOrCreate` | `.first_or_create(new, &db)` | shipped | returns `(M, bool)`, §6.1 |
 | `create_or_find_by` / `createOrFirst` | `new.create_or_find(by, &db)` | shipped |  |

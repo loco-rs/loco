@@ -1849,6 +1849,12 @@ impl<M: Model, T> Changes<M, T> {
         self
     }
 
+    /// Set a column by name to a bound value (`becomes_as_changes`, which knows the discriminator
+    /// column only as a name).
+    pub(crate) fn set_named(self, column: &'static str, bind: crate::types::Bind) -> Self {
+        self.set(column, Node::Bind(bind))
+    }
+
     /// Set the column to a bound value (`set_some`): the PATCH setter's single write
     /// path. A later call for the same column replaces the earlier one.
     #[doc(hidden)]
