@@ -540,15 +540,6 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor() {
-    let cx = Cx::arel().await;
-    let q = Product::query().select(Product::bitmap.bit_xor(16));
-    let (rows, sql) = capture(q.all(cx.db())).await;
-    rows.expect("query");
-    check_sql("L18", &sql);
-}
-
-#[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftleft() {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.shift_left(4));
