@@ -158,7 +158,13 @@ pub struct Account {
     pub currency: String,
     pub parent_id: Option<i64>,
     pub is_header: bool,
+    pub allow_negative: bool,
+    pub overdraft_group: Option<String>,
     pub balance: Decimal,
+    pub entries_count: i32,
+    pub closed_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -180,6 +186,8 @@ pub struct Journal {
     pub effective_date: Date,
     pub status: String,
     pub posted_at: Option<Timestamp>,
+    pub reverses_id: Option<i64>,
+    pub created_at: Timestamp,
 }
 
 #[model]
@@ -200,6 +208,9 @@ pub struct Hold {
     pub amount: Decimal,
     pub status: String,
     pub expires_at: Timestamp,
+    pub journal_id: Option<i64>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model(key = (account_id, as_of))]
@@ -216,4 +227,12 @@ pub struct ExchangeRate {
     pub quote: String,
     pub as_of: Date,
     pub rate: Decimal,
+}
+
+#[model]
+pub struct Currency {
+    #[key]
+    pub code: String,
+    pub name: String,
+    pub minor_units: i16,
 }

@@ -3,6 +3,10 @@
 require "active_record"
 require "json"
 require "bigdecimal"
+require "active_support/testing/time_helpers"
+include ActiveSupport::Testing::TimeHelpers
+
+NOW = Time.utc(2026, 3, 1, 12, 0, 0)
 
 path, *wanted = ARGV
 ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path)
@@ -16,6 +20,9 @@ class Period < ActiveRecord::Base; end
 class Journal < ActiveRecord::Base; end
 class Entry < ActiveRecord::Base; end
 class Hold < ActiveRecord::Base; end
+class Currency < ActiveRecord::Base
+  self.primary_key = :code
+end
 class BalanceSnapshot < ActiveRecord::Base
   self.primary_key = %i[account_id as_of]
 end
@@ -211,7 +218,99 @@ STEPS["G15"] = lambda do
                     .map { |h| { reference: h.reference, amount: dec(h.amount, 4), expires_at: ts(h.expires_at) } }
 end
 
+class ValidationError < StandardError; end
+
+# Posting rule (SPEC section 6), the caller's transaction. legs = [[code, BigDecimal]].
+# Returns [journal_id, created].
+def post(book, ext_ref, date, desc, legs, reverses: nil)
+  if ext_ref && (j = Journal.find_by(book_id: book, external_ref: ext_ref))
+    return [j.id, false]
+  end
+  accts = accounts(book).values.index_by(&:code)
+  acc = legs.map { |code, _| accts.fetch(code) }.uniq
+  per = Hash.new(BigDecimal("0"))
+  legs.each { |code, amt| per[accts[code].currency] += amt }
+  raise ValidationError, "unbalanced" if per.values.any? { |v| !v.zero? }
+  period = Period.where(book_id: book).where("starts_on <= ? AND ends_on >= ?", date, date).first
+  raise ValidationError, "period_closed" if period.nil? || period.status == "closed"
+  acc.each do |a|
+    raise ValidationError, "account_closed" if a.closed_at
+    raise ValidationError, "header_account" if a.is_header
+  end
+  legs.each do |code, amt|
+    minor = Currency.find_by(code: accts[code].currency)&.minor_units || 2
+    frac = (amt.to_s("F").split(".")[1] || "").sub(/0+\z/, "").length
+    raise ValidationError, "precision" if frac > minor
+  end
+  delta = Hash.new(BigDecimal("0"))
+  count = Hash.new(0)
+  legs.each { |code, amt| delta[accts[code].id] += amt; count[accts[code].id] += 1 }
+  acc.sort_by(&:id).each do |a|
+    next if a.allow_negative && a.overdraft_group.nil?
+    new_display = display(a.kind, a.balance + delta[a.id])
+    if !a.allow_negative && new_display - active_holds(a.id).sum(&:amount) < 0
+      raise ValidationError, "insufficient_funds"
+    end
+    if a.overdraft_group
+      total = Account.where(book_id: book, overdraft_group: a.overdraft_group)
+                     .sum { |m| display(m.kind, m.balance + delta[m.id]) }
+      raise ValidationError, "insufficient_funds" if total < 0
+    end
+  end
+  j = Journal.create!(book_id: book, period_id: period.id, external_ref: ext_ref, description: desc,
+                      effective_date: date, status: "posted", posted_at: NOW, reverses_id: reverses)
+  legs.each_with_index do |(code, amt), i|
+    Entry.create!(journal_id: j.id, line_no: i + 1, account_id: accts[code].id, amount: amt,
+                  currency: accts[code].currency)
+  end
+  acc.each do |a|
+    a.update!(balance: a.balance + delta[a.id], entries_count: a.entries_count + count[a.id])
+  end
+  [j.id, true]
+end
+
+def post_tx(book, ext_ref, date, legs)
+  ActiveRecord::Base.transaction { post(book, ext_ref, date, "step", legs) }
+rescue ValidationError => e
+  { error: "validation:#{e.message}" }
+rescue ActiveRecord::RecordNotUnique
+  { error: "unique_violation" }
+end
+
+def balances(book, codes, counts)
+  by = accounts(book).values.index_by(&:code)
+  codes.map do |c|
+    h = { code: c, balance: dec(by[c].balance, 4) }
+    h[:entries_count] = by[c].entries_count if counts
+    h
+  end
+end
+
+def d(s) = BigDecimal(s)
+
+STEPS["G16"] = lambda do
+  book = book_id("acme-us")
+  r = post_tx(book, "step-g16", "2026-03-01", [["1000", d("125.5000")], ["4000", d("-125.5000")]])
+  return r if r.is_a?(Hash)
+  j = Journal.find(r[0])
+  { status: j.status, posted_at: ts(j.posted_at), balances: balances(book, %w[1000 4000], true) }
+end
+
+STEPS["G17"] = lambda do
+  post_tx(book_id("acme-us"), "step-g17", "2026-03-01", [["1000", d("100.00")], ["4000", d("-99.99")]]).then { |r| r.is_a?(Hash) ? r : "posted" }
+end
+
+STEPS["G18"] = lambda do
+  post_tx(book_id("acme-us"), "step-g18", "2025-12-15", [["1000", d("10.00")], ["4000", d("-10.00")]]).then { |r| r.is_a?(Hash) ? r : "posted" }
+end
+
+STEPS["G19"] = lambda do
+  r = post_tx(book_id("acme-us"), "anchor-j-1", "2026-03-01", [["1000", d("7.00")], ["4000", d("-7.00")]])
+  r.is_a?(Hash) ? r : { created: r[1], journal_id: r[0] }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
+  travel_to(NOW)
   puts JSON.generate({ step: id, value: f.call })
 end
