@@ -47,8 +47,8 @@ area = "querying"
 ruby = "test_multivalue_where"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_scoped"
@@ -119,9 +119,9 @@ area = "querying"
 ruby = "test_scoped_first"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R03)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_loaded_first"
@@ -130,9 +130,9 @@ area = "querying"
 ruby = "test_loaded_first"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R03)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_loaded_first_with_limit"
@@ -141,9 +141,9 @@ area = "querying"
 ruby = "test_loaded_first_with_limit"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R03)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_first_get_more_than_available"
@@ -152,9 +152,9 @@ area = "querying"
 ruby = "test_first_get_more_than_available"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
 decision = "D61"
-tags = ["was:na(R01)", "t1e:was:port"]
+tags = ["was:na(R03)", "was:na(R01)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_reload"
@@ -316,8 +316,8 @@ area = "querying"
 ruby = "test_finding_with_conditions"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
 id = "relations__test_finding_with_order"

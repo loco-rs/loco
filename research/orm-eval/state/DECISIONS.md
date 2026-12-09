@@ -1744,3 +1744,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D584 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D578.md |
 | D600 | AR | R12 batch 7: seven arel/visitors/to_sql_test rows (and, or, in/notin array+subselect, notequal nil) ported with typed forms; bind-vs-literal equivalences in ar.toml |
 | D661 | PY | R09 in associations*: 68 rows read; 5 ported (has_many block forms), 23 moved to deferred(unsaved-owner/reflection-inverse/stale-target) per D205, 39 stay n/a(R09), 1 with IN | decisions/D661.md |
+| D662 | PY | R03 n-z batch 1: 6 relations_test rows with an incidental SQL string moved na(R03) to port (L337) | decisions/D662.md |
