@@ -41,13 +41,18 @@ def norm(v):
     return v
 
 
-def dump(path):
+def dump(path, unordered=()):
     c = sqlite3.connect(path)
     res = {}
     for (t,) in c.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like 'schema_%' and name not like 'ar_internal%' order by 1"):
         cols = [r[1] for r in c.execute(f'pragma table_info("{t}")')]
         pk = [r[1] for r in sorted(c.execute(f'pragma table_info("{t}")'), key=lambda r: r[5]) if r[5]] or cols[:1]
-        rows = c.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
+        if t in unordered:  # concurrent steps: surrogate ids follow scheduling, so compare content
+            keep = [k for k in cols if k not in pk]
+            q = ",".join(f'"{k}"' for k in keep)
+            rows = c.execute(f'select {q} from "{t}" order by {q}').fetchall()
+        else:
+            rows = c.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
         res[t] = canon([[norm(x) for x in r] for r in rows])
     return res
 
@@ -57,6 +62,7 @@ def main():
     ap.add_argument("app")
     ap.add_argument("--steps", default="")
     ap.add_argument("--workdir", default=None)
+    ap.add_argument("--unordered", default="", help="comma list of tables compared without their surrogate pk (concurrent steps)")
     a = ap.parse_args()
     steps = [s for s in a.steps.split(",") if s]
     wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")
@@ -80,7 +86,8 @@ def main():
             print(f"DIFF {s}\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
         else:
             print(f"ok   {s}")
-    dl, da = dump(loco_db), dump(ar_db)
+    unordered = {t for t in a.unordered.split(",") if t}
+    dl, da = dump(loco_db, unordered), dump(ar_db, unordered)
     for t in sorted(set(dl) | set(da)):
         if dl.get(t) != da.get(t):
             bad += 1
