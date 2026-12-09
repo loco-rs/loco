@@ -27,7 +27,7 @@ sqlx = { version = "0.9.1", default-features = false, features = [
     "rust_decimal",
     "json",
 ] }
-tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "time"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std", "serde"] }
 bigdecimal = { version = "0.4", default-features = false, optional = true }
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std", "serde"] }
