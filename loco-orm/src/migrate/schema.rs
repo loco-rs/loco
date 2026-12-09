@@ -769,7 +769,10 @@ impl ForeignKeyBuilder {
 /// index name stands in for the columns with `using_index`).
 #[must_use]
 pub fn unique_constraint_name(table: &str, columns: &[String]) -> String {
-    hashed_name("uniq_rails_", &format!("{table}_{}_unique", columns.join("_and_")))
+    hashed_name(
+        "uniq_rails_",
+        &format!("{table}_{}_unique", columns.join("_and_")),
+    )
 }
 
 /// Rails' default name of an exclusion constraint: `excl_rails_` and the first ten hex
@@ -838,7 +841,11 @@ impl UniqueBuilder {
     /// was given.
     fn finish(&self) -> (UniqueDef, bool) {
         let by_index = self.using_index.iter().cloned().collect::<Vec<_>>();
-        let key = if self.using_index.is_some() { &by_index } else { &self.columns };
+        let key = if self.using_index.is_some() {
+            &by_index
+        } else {
+            &self.columns
+        };
         let name = self
             .name
             .clone()
@@ -946,7 +953,11 @@ fn unique_op(b: &UniqueBuilder, add: bool, by_name: bool) -> Op {
     let target = format!("{}.{}", def.table, def.name);
     // A removal by columns (no name given) finds the constraint on those columns.
     let removal = UniqueDef {
-        name: if named { def.name.clone() } else { String::new() },
+        name: if named {
+            def.name.clone()
+        } else {
+            String::new()
+        },
         ..def.clone()
     };
     if add {
@@ -1000,7 +1011,11 @@ fn exclusion_op(b: &ExclusionBuilder, add: bool, by_name: bool) -> Op {
     };
     let target = format!("{}.{}", def.table, def.name);
     let removal = ExclusionDef {
-        name: if named { def.name.clone() } else { String::new() },
+        name: if named {
+            def.name.clone()
+        } else {
+            String::new()
+        },
         ..def.clone()
     };
     if add {
@@ -1917,7 +1932,10 @@ fn add_column_op(table: &str, column: ColumnDef, index: Option<IndexDef>, skip: 
     inverse.push(DdlOp::RemoveColumn {
         table: table.to_owned(),
         name: name.clone(),
-        cond: Presence { skip: false, undo: skip },
+        cond: Presence {
+            skip: false,
+            undo: skip,
+        },
     });
     Op::new(
         RecordedOp::AddColumn {
@@ -1970,7 +1988,9 @@ pub(super) fn modes_swapped(mut op: Op) -> Op {
                 DdlOp::CreateTable { cond, .. }
                 | DdlOp::DropTable { cond, .. }
                 | DdlOp::AddColumn { cond, .. }
-                | DdlOp::RemoveColumn { cond, .. } => std::mem::swap(&mut cond.skip, &mut cond.undo),
+                | DdlOp::RemoveColumn { cond, .. } => {
+                    std::mem::swap(&mut cond.skip, &mut cond.undo)
+                }
                 DdlOp::AddIndex(i) | DdlOp::RemoveIndex(i) => {
                     std::mem::swap(&mut i.if_exists, &mut i.undo);
                 }
@@ -2339,7 +2359,10 @@ impl<S, T> SelectSource for crate::query::Select<S, T> {
 
 fn table_as_op(name: &str, postgres: Option<String>, sqlite: Option<String>) -> Op {
     // The recorded text: PostgreSQL's, else SQLite's (callers pass at least one).
-    let sql = postgres.clone().or_else(|| sqlite.clone()).unwrap_or_default();
+    let sql = postgres
+        .clone()
+        .or_else(|| sqlite.clone())
+        .unwrap_or_default();
     Op::new(
         RecordedOp::CreateTableAs {
             name: name.to_owned(),
@@ -2449,7 +2472,12 @@ fn rename_enum_value_op(name: &str, from: &str, to: &str) -> Op {
         )
     };
     let (recorded, steps) = rename(from, to);
-    Op::new(recorded, format!("{name}.{from}"), steps, Some(rename(to, from)))
+    Op::new(
+        recorded,
+        format!("{name}.{from}"),
+        steps,
+        Some(rename(to, from)),
+    )
 }
 
 fn change_default_op(table: &str, name: &str, from: &DefaultValue, to: &DefaultValue) -> Op {
@@ -2778,7 +2806,11 @@ impl Schema {
     /// query's, so the replayed catalog knows none of them (a later change of the table
     /// reads the database). The inverse is `drop_table`.
     pub fn create_table_as(&mut self, name: &str, sql: &str) {
-        self.push(table_as_op(name, Some(sql.to_owned()), Some(sql.to_owned())));
+        self.push(table_as_op(
+            name,
+            Some(sql.to_owned()),
+            Some(sql.to_owned()),
+        ));
     }
 
     /// `create_table(name, as: relation)`: the table of a typed query's rows, written with
@@ -2799,7 +2831,9 @@ impl Schema {
         }
         let [postgres, sqlite] = sql;
         if postgres.is_none() && sqlite.is_none() {
-            self.error(format!("create_table_as {name}: no dialect renders the query"));
+            self.error(format!(
+                "create_table_as {name}: no dialect renders the query"
+            ));
             return;
         }
         self.push(table_as_op(name, postgres, sqlite));
@@ -3213,8 +3247,16 @@ impl Schema {
 
     /// `add_unique_constraint(table, [cols])` (PostgreSQL): `ADD CONSTRAINT .. UNIQUE
     /// (cols)`; inverse `remove_unique_constraint`.
-    pub fn add_unique_constraint(&mut self, table: &str, columns: impl Columns) -> &mut UniqueBuilder {
-        self.push_unique(UniqueBuilder::new(table, columns.__columns(), None), true, false)
+    pub fn add_unique_constraint(
+        &mut self,
+        table: &str,
+        columns: impl Columns,
+    ) -> &mut UniqueBuilder {
+        self.push_unique(
+            UniqueBuilder::new(table, columns.__columns(), None),
+            true,
+            false,
+        )
     }
 
     /// `add_unique_constraint(table, using_index: "idx")`: promote an existing unique
@@ -3240,7 +3282,11 @@ impl Schema {
         table: &str,
         columns: impl Columns,
     ) -> &mut UniqueBuilder {
-        self.push_unique(UniqueBuilder::new(table, columns.__columns(), None), false, false)
+        self.push_unique(
+            UniqueBuilder::new(table, columns.__columns(), None),
+            false,
+            false,
+        )
     }
 
     /// `remove_unique_constraint(table, name: "..")`: no columns, so no inverse.
@@ -3261,7 +3307,11 @@ impl Schema {
 
     /// `add_exclusion_constraint(table, expression, using: :gist, ..)` (PostgreSQL);
     /// inverse `remove_exclusion_constraint`.
-    pub fn add_exclusion_constraint(&mut self, table: &str, expression: &str) -> &mut ExclusionBuilder {
+    pub fn add_exclusion_constraint(
+        &mut self,
+        table: &str,
+        expression: &str,
+    ) -> &mut ExclusionBuilder {
         self.push_exclusion(ExclusionBuilder::new(table, expression), true, false)
     }
 
@@ -3429,7 +3479,11 @@ impl Schema {
         I::Item: Into<String>,
     {
         let values: Vec<String> = values.into_iter().map(Into::into).collect();
-        self.push(virtual_table_op(name, Some((module.to_owned(), values)), true));
+        self.push(virtual_table_op(
+            name,
+            Some((module.to_owned(), values)),
+            true,
+        ));
     }
 
     /// Drop a virtual table. Without its definition it cannot be reversed (Rails'
@@ -3448,7 +3502,11 @@ impl Schema {
         I::Item: Into<String>,
     {
         let values: Vec<String> = values.into_iter().map(Into::into).collect();
-        self.push(virtual_table_op(name, Some((module.to_owned(), values)), false));
+        self.push(virtual_table_op(
+            name,
+            Some((module.to_owned(), values)),
+            false,
+        ));
     }
 
     /// Rename an enum type (PostgreSQL `ALTER TYPE .. RENAME TO`; nothing on SQLite); the

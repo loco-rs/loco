@@ -25,7 +25,9 @@ async fn arel__table__test_skip_should_add_an_offset() {
 #[tokio::test]
 async fn arel__table__test_having_adds_a_having_clause() {
     let cx = Cx::arel().await;
-    let q = User::query().having(User::id.eq(Id::<User>::new(10))).select(User::id);
+    let q = User::query()
+        .having(User::id.eq(Id::<User>::new(10)))
+        .select(User::id);
     // Rails only compiles this; SQLite refuses a bare HAVING at run time, so only the SQL is judged.
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L49", &sql);
@@ -65,7 +67,9 @@ async fn arel__table__test_group_should_create_a_group() {
 #[tokio::test]
 async fn arel__table__test_where_returns_a_tree_manager() {
     let cx = Cx::arel().await;
-    let q = User::query().filter(User::id.eq(Id::<User>::new(1))).select(User::id);
+    let q = User::query()
+        .filter(User::id.eq(Id::<User>::new(1)))
+        .select(User::id);
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L169", &sql);

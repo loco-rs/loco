@@ -1,6 +1,6 @@
 {
  "verify": 104,
- "asof": "2026-12-09 19:05 UTC · batches 123–127 pushed (93411124b); v107 on 271651515 red at V3: fmt + 6 seeded snapshots (fixed in batch 126), 4 instance-dependent preload tests (IN fixing). v108 running on 93411124b. Phase: D575 n/a re-triage — units port every n/a row that has a typed form.",
+ "asof": "2026-12-09 19:10 UTC · pixel map from v104 (last run with Postgres results; v107 stopped before Postgres) · batches 123–127 pushed (93411124b); v107 on 271651515 red at V3: fmt + 6 seeded snapshots (fixed in batch 126), 4 instance-dependent preload tests (IN fixing). v108 running on 93411124b. Phase: D575 n/a re-triage — units port every n/a row that has a typed form.",
  "hist": [
   [
    16,

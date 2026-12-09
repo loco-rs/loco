@@ -1069,7 +1069,9 @@ async fn enum__test_enum_on_custom_attribute_with_default() {
     // `attribute :status, default: 2`: a new record already holds `published`.
     check(
         "L839",
-        &DefaultedBook::new().attribute(DefaultedBook::status).map(BStatus::name),
+        &DefaultedBook::new()
+            .attribute(DefaultedBook::status)
+            .map(BStatus::name),
     );
 }
 
@@ -1079,7 +1081,9 @@ async fn enum__test_overloaded_default_by_default() {
     // `enum :status, .., default: :published`.
     check(
         "L848",
-        &DefaultedBook::new().attribute(DefaultedBook::status).map(BStatus::name),
+        &DefaultedBook::new()
+            .attribute(DefaultedBook::status)
+            .map(BStatus::name),
     );
 }
 

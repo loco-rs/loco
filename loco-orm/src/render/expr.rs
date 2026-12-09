@@ -11,7 +11,9 @@
 use super::dialect::SqlDialect;
 use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
-use crate::ast::{BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, WindowAst};
+use crate::ast::{
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, WindowAst,
+};
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
 

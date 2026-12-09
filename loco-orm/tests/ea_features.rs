@@ -62,7 +62,11 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let north = Shop::new().name("North").create(db).await?;
-    let south = Shop::new().name("South").parent_id(Some(north.id)).create(db).await?;
+    let south = Shop::new()
+        .name("South")
+        .parent_id(Some(north.id))
+        .create(db)
+        .await?;
     for (shop, name) in [(north.id, "Tea"), (north.id, "Coffee"), (south.id, "Mug")] {
         Item::new().shop_id(shop).name(name).create(db).await?;
     }

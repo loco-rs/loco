@@ -10,7 +10,7 @@ use loco_orm_conformance::ar::assoc::r1::{Author, Post};
 use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as ReplyTopic, WhichTopic};
 use loco_orm_conformance::ar::assoc::{j1, t3, Account, AsRails, Client, Company};
 use loco_orm_conformance::fixtures;
-use loco_orm_conformance::models::{Customer, CpkBook, Developer, Topic};
+use loco_orm_conformance::models::{CpkBook, Customer, Developer, Topic};
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;

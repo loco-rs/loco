@@ -17,11 +17,13 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use loco_orm::{raw, Clock, ConnectOptions, Db, FixedClock, MessageVerifiers, Timestamp, Transaction};
-use std::sync::atomic::{AtomicI64, Ordering};
-use std::sync::Arc;
+use loco_orm::{
+    raw, Clock, ConnectOptions, Db, FixedClock, MessageVerifiers, Timestamp, Transaction,
+};
 use serde_json::Value;
 use sqlx::{Connection as _, Executor as _};
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::Arc;
 
 use crate::oracle::{self, Dialect};
 
@@ -175,7 +177,14 @@ impl Cx {
             millis: AtomicI64::new(0),
             anchor: None,
         });
-        let mut cx = Self::open_with(fixtures, false, false, false, ClockChoice::Travel(clock.clone())).await;
+        let mut cx = Self::open_with(
+            fixtures,
+            false,
+            false,
+            false,
+            ClockChoice::Travel(clock.clone()),
+        )
+        .await;
         cx.travel = Some(clock);
         cx
     }
@@ -189,9 +198,18 @@ impl Cx {
     pub async fn frozen_travelling(fixtures: &[&str]) -> Self {
         let clock = Arc::new(TravelClock {
             millis: AtomicI64::new(0),
-            anchor: Some(Timestamp::from_timestamp(chrono::Utc::now().timestamp(), 0).unwrap_or_default()),
+            anchor: Some(
+                Timestamp::from_timestamp(chrono::Utc::now().timestamp(), 0).unwrap_or_default(),
+            ),
         });
-        let mut cx = Self::open_with(fixtures, false, false, false, ClockChoice::Travel(clock.clone())).await;
+        let mut cx = Self::open_with(
+            fixtures,
+            false,
+            false,
+            false,
+            ClockChoice::Travel(clock.clone()),
+        )
+        .await;
         cx.travel = Some(clock);
         cx
     }
@@ -205,7 +223,9 @@ impl Cx {
             .travel
             .as_ref()
             .unwrap_or_else(|| panic!("oracle: `travel` needs `Cx::travelling`"));
-        clock.millis.fetch_add(by.num_milliseconds(), Ordering::SeqCst);
+        clock
+            .millis
+            .fetch_add(by.num_milliseconds(), Ordering::SeqCst);
     }
 
     /// An ActiveRecord-area test whose clock stands at `now` (Rails `travel_to`): every
@@ -445,8 +465,8 @@ async fn sqlite(arel: bool, fixtures: &[Fixture], clock: &ClockChoice, file: Opt
     let options = match file {
         None => ConnectOptions::new("sqlite::memory:"),
         Some(id) => {
-            let path = std::env::temp_dir()
-                .join(format!("loco-orm-cx-{}-{id}.db", std::process::id()));
+            let path =
+                std::env::temp_dir().join(format!("loco-orm-cx-{}-{id}.db", std::process::id()));
             for suffix in ["", "-wal", "-shm", "-journal"] {
                 let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
             }
@@ -454,8 +474,8 @@ async fn sqlite(arel: bool, fixtures: &[Fixture], clock: &ClockChoice, file: Opt
         }
     };
     let db = Db::connect_with(with_clock(options, clock))
-    .await
-    .unwrap_or_else(|e| panic!("oracle: cannot open SQLite: {e}"));
+        .await
+        .unwrap_or_else(|e| panic!("oracle: cannot open SQLite: {e}"));
     let schema: &str = if arel { AREL_SCHEMA } else { sqlite_schema() };
     for s in sqlite_statements(schema) {
         run(&db, s).await;
@@ -557,8 +577,8 @@ async fn postgres(arel: bool, clock: &ClockChoice) -> Db {
     };
     let options = ConnectOptions::new(pg_url(&name, extra)).max_connections(2);
     Db::connect_with(with_clock(options, clock))
-    .await
-    .unwrap_or_else(|e| panic!("oracle: cannot connect to {name}: {e}"))
+        .await
+        .unwrap_or_else(|e| panic!("oracle: cannot connect to {name}: {e}"))
 }
 
 /// The schema template of this process, once `build_pg` has made sure it exists.

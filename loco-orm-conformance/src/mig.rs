@@ -538,7 +538,8 @@ impl Drop for FixtureTree {
 
 fn copy_tree(from: &std::path::Path, to: &std::path::Path) {
     std::fs::create_dir_all(to).unwrap_or_else(|e| panic!("mkdir {}: {e}", to.display()));
-    for entry in std::fs::read_dir(from).unwrap_or_else(|e| panic!("read {}: {e}", from.display())) {
+    for entry in std::fs::read_dir(from).unwrap_or_else(|e| panic!("read {}: {e}", from.display()))
+    {
         let path = entry.unwrap_or_else(|e| panic!("entry: {e}")).path();
         let target = to.join(path.file_name().unwrap_or_default());
         if path.is_dir() {

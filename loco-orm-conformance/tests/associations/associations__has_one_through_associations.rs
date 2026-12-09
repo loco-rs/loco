@@ -9,17 +9,17 @@
 //! The rows that go through `current_membership` (`has_one :current_membership` is an STI
 //! subclass, `type = 1`) or carry a lambda on the association (`favorite_club`, `hairy_club`,
 //! `general_club`) need a condition on the relation itself: GAPS-PP `association-scope`.
+use loco_orm_conformance::ar::assoc::t1::Member as TMember;
 use loco_orm_conformance::ar::assoc::t1::{
     Club, Dashboard, Member, MemberDetail, MemberType, Minivan, Organization,
 };
-use loco_orm_conformance::ar::assoc::t1::Member as TMember;
 use loco_orm_conformance::ar::assoc::t4::{Category, Owner};
+use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
+use loco_orm_conformance::ar::kq::KqBookWithOrderAgreements;
 use loco_orm_conformance::ar::na::{
     Author as NaAuthor, Club as NaClub, Member as Na, Membership as NaMembership,
 };
 use loco_orm_conformance::fixtures::{clubs, memberships};
-use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
-use loco_orm_conformance::ar::kq::KqBookWithOrderAgreements;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :member_types, :members, :clubs, :memberships, :sponsors, :organizations,
@@ -49,10 +49,7 @@ async fn associations__has_one_through_associations__test_has_one_through_with_h
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = Na::find(1, &tx).await.unwrap();
-    check(
-        "L38",
-        &member.related(Na::club).first(&tx).await.unwrap(),
-    );
+    check("L38", &member.related(Na::club).first(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -110,7 +107,8 @@ async fn associations__has_one_through_associations__test_has_one_through_eager_
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_with_conditions_eager_loading() {
+async fn associations__has_one_through_associations__test_has_one_through_with_conditions_eager_loading(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // conditions on the through table
@@ -242,7 +240,8 @@ async fn associations__has_one_through_associations__test_value_is_properly_quot
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_polymorphic_with_primary_key_option() {
+async fn associations__has_one_through_associations__test_has_one_through_polymorphic_with_primary_key_option(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = NaAuthor::find(1, &tx).await.unwrap();
@@ -254,7 +253,11 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
         .unwrap();
     check(
         "L349",
-        &david.related(NaAuthor::essay_category).first(&tx).await.unwrap(),
+        &david
+            .related(NaAuthor::essay_category)
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     let by_category = NaAuthor::query()
         .join(NaAuthor::essay_category)
@@ -266,7 +269,11 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
     check("L352", &by_category);
     check(
         "L354",
-        &david.related(NaAuthor::essay_owner).first(&tx).await.unwrap(),
+        &david
+            .related(NaAuthor::essay_owner)
+            .first(&tx)
+            .await
+            .unwrap(),
     );
     let by_owner = NaAuthor::query()
         .join(NaAuthor::essay_owner)
@@ -279,7 +286,8 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_with_primary_key_option() {
+async fn associations__has_one_through_associations__test_has_one_through_with_primary_key_option()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = NaAuthor::find(1, &tx).await.unwrap();
@@ -419,7 +427,8 @@ async fn associations__has_one_through_associations__test_reassigning_has_one_th
 // ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_creating_association_creates_through_record() {
+async fn associations__has_one_through_associations__test_creating_association_creates_through_record(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = Na::new().name("Chris").create(&tx).await.unwrap();
@@ -448,7 +457,8 @@ async fn associations__has_one_through_associations__test_replace_target_record(
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_replacing_target_record_deletes_old_association() {
+async fn associations__has_one_through_associations__test_replacing_target_record_deletes_old_association(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = Na::find(1, &tx).await.unwrap();
@@ -460,7 +470,8 @@ async fn associations__has_one_through_associations__test_replacing_target_recor
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_set_record_to_nil_should_delete_association() {
+async fn associations__has_one_through_associations__test_set_record_to_nil_should_delete_association(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = Na::find(1, &tx).await.unwrap();
@@ -490,7 +501,8 @@ async fn associations__has_one_through_associations__test_set_record_after_delet
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_assigning_association_correctly_assigns_target() {
+async fn associations__has_one_through_associations__test_assigning_association_correctly_assigns_target(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = Na::new().name("Chris").create(&tx).await.unwrap();
@@ -551,7 +563,8 @@ async fn associations__has_one_through_associations__test_creating_multiple_asso
 // statement. The typed spelling is `eager_load` plus an `order_by` on the joined column.
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eagerloading() {
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eagerloading()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (members, sql) = capture(
@@ -569,7 +582,8 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic() {
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (members, sql) = capture(
@@ -587,7 +601,8 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record() {
+async fn associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let groucho = Member::query()
@@ -618,7 +633,8 @@ async fn associations__has_one_through_associations__test_has_one_through_nonpre
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner() {
+async fn associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner(
+) {
     let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
     let tx = cx.tx().await;
     let order = CrOrder::new().shop_id(1).id(1).create(&tx).await.unwrap();

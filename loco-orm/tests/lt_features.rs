@@ -107,41 +107,42 @@ const POSTGRES_DDL: [&str; 12] = [
 async fn guide_lt_page(db: &Db) -> Result<()> {
     let clock = "2026-01-01T00:00:00".parse::<NaiveDateTime>().unwrap();
     let before = "2000-01-01T00:00:00".parse::<NaiveDateTime>().unwrap();
-    let car_id = db.transaction(async |tx| {
-        // `car.lock_version = 42; car.save`: the row holds 0, so the write is stale.
-        let car = Car::new().name("honda").create(tx).await?;
-        let stale = car
-            .clone()
-            .change()
-            .name("zyke")
-            .expect_lock_version(42)
-            .update(tx)
-            .await
-            .unwrap_err();
-        assert_eq!(stale.label(), "stale");
-        // The version the row does hold writes, and moves it up by one.
-        let written = car
-            .change()
-            .name("zyke")
-            .expect_lock_version(0)
-            .update(tx)
-            .await?;
-        assert_eq!((written.name.as_str(), written.lock_version), ("zyke", 1));
+    let car_id = db
+        .transaction(async |tx| {
+            // `car.lock_version = 42; car.save`: the row holds 0, so the write is stale.
+            let car = Car::new().name("honda").create(tx).await?;
+            let stale = car
+                .clone()
+                .change()
+                .name("zyke")
+                .expect_lock_version(42)
+                .update(tx)
+                .await
+                .unwrap_err();
+            assert_eq!(stale.label(), "stale");
+            // The version the row does hold writes, and moves it up by one.
+            let written = car
+                .change()
+                .name("zyke")
+                .expect_lock_version(0)
+                .update(tx)
+                .await?;
+            assert_eq!((written.name.as_str(), written.lock_version), ("zyke", 1));
 
-        // An out-of-range version is one no row holds.
-        let wide = written
-            .clone()
-            .change()
-            .name("zyke")
-            .expect_lock_version(i64::from(i32::MAX) + 1)
-            .update(tx)
-            .await
-            .unwrap_err();
-        assert_eq!(wide.label(), "stale");
+            // An out-of-range version is one no row holds.
+            let wide = written
+                .clone()
+                .change()
+                .name("zyke")
+                .expect_lock_version(i64::from(i32::MAX) + 1)
+                .update(tx)
+                .await
+                .unwrap_err();
+            assert_eq!(wide.label(), "stale");
 
-        Ok::<_, Error>(written.id)
-    })
-    .await?;
+            Ok::<_, Error>(written.id)
+        })
+        .await?;
 
     // `belongs_to :wheelable, polymorphic: true, touch: true`. Rails queues the touch with
     // `touch_later` and sends it before the commit (D262), so each scenario is its own
@@ -149,11 +150,17 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
     // stamp the clock did not write, so a stamp equal to the clock is the touch's.
     let past = "2000-01-01 00:00:00";
     let reset = async || -> Result<()> {
-        raw::execute(&format!("UPDATE lt_cars SET updated_at = '{past}'")).run(db).await?;
-        raw::execute(&format!("UPDATE lt_toys SET updated_at = '{past}'")).run(db).await?;
+        raw::execute(&format!("UPDATE lt_cars SET updated_at = '{past}'"))
+            .run(db)
+            .await?;
+        raw::execute(&format!("UPDATE lt_toys SET updated_at = '{past}'"))
+            .run(db)
+            .await?;
         Ok(())
     };
-    let toy = db.transaction(async |tx| Toy::new().create(tx).await).await?;
+    let toy = db
+        .transaction(async |tx| Toy::new().create(tx).await)
+        .await?;
     reset().await?;
     assert_eq!(Car::find(car_id, db).await?.updated_at, before);
     let wheel = db
@@ -184,7 +191,8 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
 
     // A delete touches its target too (Rails touches on destroy).
     reset().await?;
-    db.transaction(async |tx| wheel.clone().delete(tx).await).await?;
+    db.transaction(async |tx| wheel.clone().delete(tx).await)
+        .await?;
     assert_eq!(Toy::find(toy.id, db).await?.updated_at, clock);
     assert_eq!(Car::find(car_id, db).await?.updated_at, before);
 

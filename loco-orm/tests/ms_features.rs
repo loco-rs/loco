@@ -83,13 +83,19 @@ const POSTGRES_DDL: [&str; 4] = [
 ];
 
 fn tagged() -> Query<Tagged, Tagged, ()> {
-    Query::<Tagged>::cte(Post::filter(Post::tags_count.gt(0)).select((Post::id, Post::title, Post::tags_count)))
+    Query::<Tagged>::cte(Post::filter(Post::tags_count.gt(0)).select((
+        Post::id,
+        Post::title,
+        Post::tags_count,
+    )))
 }
 
 fn popular() -> Query<Popular, Popular, ()> {
-    Query::<Popular>::cte(
-        Post::filter(Post::tags_count.gt(1)).select((Post::id, Post::title, Post::tags_count)),
-    )
+    Query::<Popular>::cte(Post::filter(Post::tags_count.gt(1)).select((
+        Post::id,
+        Post::title,
+        Post::tags_count,
+    )))
 }
 
 #[track_caller]
@@ -193,7 +199,9 @@ fn counts_select() -> loco_orm::Select<impl Sized, (i64, Id<Post>)> {
 #[test]
 fn join_derived_joins_a_select_under_the_shape_models_name() {
     let inner = r#"(SELECT COUNT(*) AS "n", "ms_comments"."post_id" AS "post" FROM "ms_comments" GROUP BY "ms_comments"."post_id") AS "ms_tally""#;
-    let inner_sqlite = format!(r#"SELECT "ms_posts"."title" FROM "ms_posts" INNER JOIN {inner} ON "ms_tally"."post" = "ms_posts"."id" ORDER BY "ms_posts"."id" ASC"#);
+    let inner_sqlite = format!(
+        r#"SELECT "ms_posts"."title" FROM "ms_posts" INNER JOIN {inner} ON "ms_tally"."post" = "ms_posts"."id" ORDER BY "ms_posts"."id" ASC"#
+    );
     snap(
         "join_derived",
         |d| {
@@ -206,7 +214,9 @@ fn join_derived_joins_a_select_under_the_shape_models_name() {
         &inner_sqlite,
         &inner_sqlite,
     );
-    let left = format!(r#"SELECT "ms_posts"."title" FROM "ms_posts" LEFT JOIN {inner} ON "ms_tally"."post" = "ms_posts"."id" ORDER BY "ms_posts"."id" ASC"#);
+    let left = format!(
+        r#"SELECT "ms_posts"."title" FROM "ms_posts" LEFT JOIN {inner} ON "ms_tally"."post" = "ms_posts"."id" ORDER BY "ms_posts"."id" ASC"#
+    );
     snap(
         "left_join_derived",
         |d| {
@@ -226,18 +236,39 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let one = Post::new().title("one").tags_count(0).create(db).await?;
-    let two = Post::new().title("two").tags_count(2).note("n").create(db).await?;
+    let two = Post::new()
+        .title("two")
+        .tags_count(2)
+        .note("n")
+        .create(db)
+        .await?;
     let three = Post::new().title("three").tags_count(1).create(db).await?;
-    Comment::new().post_id(one.id).body("first").create(db).await?;
-    Comment::new().post_id(one.id).body("second").create(db).await?;
-    Comment::new().post_id(two.id).body("third").create(db).await?;
+    Comment::new()
+        .post_id(one.id)
+        .body("first")
+        .create(db)
+        .await?;
+    Comment::new()
+        .post_id(one.id)
+        .body("second")
+        .create(db)
+        .await?;
+    Comment::new()
+        .post_id(two.id)
+        .body("third")
+        .create(db)
+        .await?;
     let _ = three;
     Ok(())
 }
 
 /// Rails `post.comments.select(:id, :body).first.attributes.keys`.
 async fn guide_partial_records(db: &Db) -> Result<()> {
-    let one = Post::query().order_by(Post::id.asc()).first(db).await?.unwrap();
+    let one = Post::query()
+        .order_by(Post::id.asc())
+        .first(db)
+        .await?
+        .unwrap();
     let rows = one
         .related(Post::comments)
         .order_by(Comment::id.asc())
@@ -252,7 +283,10 @@ async fn guide_partial_records(db: &Db) -> Result<()> {
     // Rails raises `MissingAttributeError`; here the error names the model and the column.
     assert!(matches!(
         rows[0].get(Comment::post_id),
-        Err(Error::MissingAttribute { model: "Comment", column: "post_id" })
+        Err(Error::MissingAttribute {
+            model: "Comment",
+            column: "post_id"
+        })
     ));
     Ok(())
 }
@@ -292,8 +326,22 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let wide = Post::query()
         .order_by(Post::id.asc())
         .select((
-            Post::id, Post::id, Post::id, Post::id, Post::id, Post::id, Post::id, Post::id,
-            Post::id, Post::id, Post::id, Post::id, Post::id, Post::id, Post::id, Post::tags_count,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::id,
+            Post::tags_count,
         ))
         .all(db)
         .await?;
@@ -301,12 +349,23 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(wide[0].0 == wide[0].14);
     assert_eq!(wide[1].15, 2);
     // A loaded relation answers `pluck` / `pick` from its rows, and sends nothing.
-    let loaded = Post::query().order_by(Post::id.asc()).limit(2).load(db).await?;
-    assert_eq!(loaded.pluck(Post::title)?, vec!["one".to_owned(), "two".to_owned()]);
+    let loaded = Post::query()
+        .order_by(Post::id.asc())
+        .limit(2)
+        .load(db)
+        .await?;
+    assert_eq!(
+        loaded.pluck(Post::title)?,
+        vec!["one".to_owned(), "two".to_owned()]
+    );
     assert_eq!(loaded.pluck(Post::note)?, vec![None, Some("n".to_owned())]);
     assert_eq!(loaded.pick(Post::tags_count)?, Some(0));
     // `Comment.from(counts)` reading columns only the derived table has.
-    let top = tally().order_by(Tally::n.desc()).select(Tally::n).all(db).await?;
+    let top = tally()
+        .order_by(Tally::n.desc())
+        .select(Tally::n)
+        .all(db)
+        .await?;
     assert_eq!(top, vec![2, 1]);
     let total = tally().select(sum(Tally::n)).one(db).await?;
     assert_eq!(total, Some(3));
@@ -334,9 +393,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     // Two CTEs of one name with different definitions reach the database, which refuses them.
-    let clash = Query::<Popular>::cte(
-        Post::filter(Post::tags_count.gt(5)).select((Post::id, Post::title, Post::tags_count)),
-    );
+    let clash = Query::<Popular>::cte(Post::filter(Post::tags_count.gt(5)).select((
+        Post::id,
+        Post::title,
+        Post::tags_count,
+    )));
     let refused = Post::query()
         .from_cte(&popular())
         .merge(Post::query().from_cte(&clash))

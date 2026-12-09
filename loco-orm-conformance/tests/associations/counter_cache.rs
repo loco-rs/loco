@@ -6,11 +6,11 @@
 
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::ck::CkOrder;
-use loco_orm_conformance::ar::cr::CrOrder;
 use loco_orm_conformance::ar::assoc::i2::*;
 use loco_orm_conformance::ar::cd::{
     CdAircraft, CdBulb, CdCar, CdEngine, CdWheel, CdWheelWheelable,
 };
+use loco_orm_conformance::ar::cr::CrOrder;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :categories, :categorizations, :cars, :dogs, :dog_lovers, :people,
@@ -430,10 +430,7 @@ async fn counter_cache__test_reset_counter_with_belongs_to_which_has_class_name(
         .unwrap();
     let car = CdCar::find(honda, &tx).await.unwrap();
     let engines = car.related(CdCar::engines).count(&tx).await.unwrap();
-    check(
-        "L150",
-        &(car.engines_count.map(i64::from) == Some(engines)),
-    );
+    check("L150", &(car.engines_count.map(i64::from) == Some(engines)));
     CdCar::counters([honda])
         .reset(CdCar::wheels)
         .update(&tx)
@@ -1119,8 +1116,14 @@ async fn counter_cache__test_update_counters_of_multiple_records_with_touch_true
 #[tokio::test]
 async fn counter_cache__test_counter_cache_column() {
     let _cx = Cx::new(&[]).await;
-    check("L473", &Person::counter_cache_columns().contains(&"cars_count"));
-    check("L474", &Car::counter_cache_columns().contains(&"cars_count"));
+    check(
+        "L473",
+        &Person::counter_cache_columns().contains(&"cars_count"),
+    );
+    check(
+        "L474",
+        &Car::counter_cache_columns().contains(&"cars_count"),
+    );
 }
 
 /// `counter_cache: { active: false }`: the column is kept (L482) but `size`, `count`, `empty?`,
