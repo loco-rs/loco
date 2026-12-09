@@ -6680,7 +6680,7 @@ let posts = Post::query()
 Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still
 `fn(Query<Shop>) -> Query<Shop>`; it narrows with `narrow_select`:
 
-```rust
+```rust,ignore
 fn names_only(q: Query<Shop>) -> Query<Shop> {
     q.narrow_select(Shop::name)
 }
@@ -6706,7 +6706,7 @@ polymorphic: true`: true when the changeset sets the reference's key column(s) o
 write answers. Moving from an `Author` to a `Company` with the same id still changes the kind column,
 so both answer true.
 
-```rust
+```rust,ignore
 let assigned = comment.change().author(Some(CommentAuthor::Company(id)));
 assert!(assigned.morph_changed(Comment::author));
 let saved = assigned.update_saved(&db).await?;
