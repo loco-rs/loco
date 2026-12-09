@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_application_record_is_used_if_no_primary_class_is_set"
 class = "PrimaryClassTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "primary_class__test_primary_class_and_primary_abstract_class_behavior"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_primary_class_and_primary_abstract_class_behavior"
 class = "PrimaryClassTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "primary_class__test_primary_abstract_class_cannot_be_reset"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_primary_abstract_class_cannot_be_reset"
 class = "PrimaryClassTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "primary_class__test_primary_abstract_class_is_used_over_application_record_if_set"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_primary_abstract_class_is_used_over_application_record_if_set"
 class = "PrimaryClassTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "primary_class__test_setting_primary_abstract_class_explicitly_wins_over_application_record_set_implicitly"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_setting_primary_abstract_class_explicitly_wins_over_application_record_set_implicitly"
 class = "PrimaryClassTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "primary_class__test_application_record_shares_a_connection_with_active_record_by_default"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_application_record_shares_a_connection_with_active_record_by_default"
 class = "PrimaryClassTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "primary_class__test_application_record_shares_a_connection_with_the_primary_abstract_class_if_set"
@@ -65,4 +65,4 @@ area = "adapters"
 ruby = "test_application_record_shares_a_connection_with_the_primary_abstract_class_if_set"
 class = "PrimaryClassTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
