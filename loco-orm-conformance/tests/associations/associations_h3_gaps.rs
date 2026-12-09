@@ -510,6 +510,7 @@ async fn associations__test_preload_with_instance_dependent_scope() {
     })
     .await;
     if let Err(e) = &loaded { eprintln!("PRELOAD ERR {e:?}"); }
+    eprintln!("STMTS {:?}", sql.statements);
     check("L960/1:assert_equal", &sql.statements.len());
     let loaded = loaded.unwrap();
     let (found, reads) = capture(async {
