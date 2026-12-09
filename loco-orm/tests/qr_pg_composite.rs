@@ -6,7 +6,7 @@
     non_snake_case
 )]
 
-use loco_orm::migrate::{Migrations, Migrator};
+use loco_orm::migrate::{ColType, Migrations, Migrator};
 use loco_orm::pg::{composite_text, Composite, CompositeType};
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -66,17 +66,19 @@ pub struct TypedAddress {
 
 async fn setup(name: &str) -> Option<Db> {
     let db = common::pg(name).await?;
-    // gap: no typed `create_type` for composites; raw DDL, deferred.
-    raw::execute("CREATE TYPE full_address AS (city VARCHAR(90), street VARCHAR(90))")
-        .run(&db)
-        .await
-        .unwrap();
     Migrator::new(
         &db,
         Migrations::new().add(
             1,
             "m",
             UpOnly(|s| {
+                s.create_type(
+                    "full_address",
+                    [
+                        ("city", ColType::String(Some(90))),
+                        ("street", ColType::String(Some(90))),
+                    ],
+                );
                 s.create_table("postgresql_composites", |t| {
                     t.id();
                     t.composite("address", "full_address").null();
@@ -185,4 +187,38 @@ async fn adapters__postgresql__composite__test_composite_mapping_2() {
     let r = TypedAddress::find(Id::new(1), &db).await.unwrap();
     let a = r.address.unwrap().0;
     assert_eq!((a.city.as_str(), a.street.as_str()), ("Paris", "Rue Basse"));
+}
+
+#[tokio::test]
+async fn create_type_is_reversible_and_pg_only() {
+    if let Some(db) = common::pg("qr_ct_down").await {
+        let m = || {
+            Migrations::new().add(
+                1,
+                "m",
+                common::F(|s: &mut loco_orm::migrate::Schema| {
+                    s.create_type("pair_t", [("a", ColType::Integer)]);
+                }),
+            )
+        };
+        Migrator::new(&db, m()).up().await.unwrap();
+        let q = "SELECT count(*) FROM pg_type WHERE typname = 'pair_t'";
+        let n: (i64,) = raw::query::<(i64,)>(q).one(&db).await.unwrap();
+        assert_eq!(n.0, 1);
+        Migrator::new(&db, m()).down(1).await.unwrap();
+        let n: (i64,) = raw::query::<(i64,)>(q).one(&db).await.unwrap();
+        assert_eq!(n.0, 0);
+    }
+    let lite = common::sqlite().await;
+    let r = Migrator::new(
+        &lite,
+        Migrations::new().add(
+            1,
+            "m",
+            UpOnly(|s| s.create_type("pair_t", [("a", ColType::Integer)])),
+        ),
+    )
+    .up()
+    .await;
+    assert!(r.is_err());
 }

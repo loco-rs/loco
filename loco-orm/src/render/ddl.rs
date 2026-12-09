@@ -1119,6 +1119,22 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 list.join(", ")
             )]
         }
+        DdlOp::CreateType { name, fields } => {
+            pg_only("create_type", dialect)?;
+            let list = fields
+                .iter()
+                .map(|(n, t)| Ok(format!("{} {}", quote(n), type_sql(t, Precision::Default, dialect)?)))
+                .collect::<Result<Vec<_>>>()?;
+            vec![format!(
+                "CREATE TYPE {} AS ({})",
+                quote_table(name),
+                list.join(", ")
+            )]
+        }
+        DdlOp::DropType { name } => {
+            pg_only("drop_type", dialect)?;
+            vec![format!("DROP TYPE {}", quote_table(name))]
+        }
         DdlOp::DropEnum { name } if pg => vec![format!("DROP TYPE {}", quote_table(name))],
         DdlOp::AddEnumValue { name, value } if pg => vec![format!(
             "ALTER TYPE {} ADD VALUE {}",

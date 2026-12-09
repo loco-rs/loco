@@ -3667,6 +3667,26 @@ impl Schema {
         self.push(enum_op(name, values, false));
     }
 
+    /// A PostgreSQL composite type, `CREATE TYPE name AS (field type, ..)`
+    /// (`Error::Unsupported` on SQLite); inverse `drop_type`. Use it as a column with
+    /// `t.composite(col, name)`.
+    pub fn create_type<'a, I>(&mut self, name: &str, fields: I)
+    where
+        I: IntoIterator<Item = (&'a str, ColType)>,
+    {
+        let fields = fields.into_iter().map(|(n, t)| (n.to_owned(), t)).collect();
+        self.push(type_op(name, fields, true));
+    }
+
+    /// Drop a composite type (give its fields); inverse `create_type`.
+    pub fn drop_type<'a, I>(&mut self, name: &str, fields: I)
+    where
+        I: IntoIterator<Item = (&'a str, ColType)>,
+    {
+        let fields = fields.into_iter().map(|(n, t)| (n.to_owned(), t)).collect();
+        self.push(type_op(name, fields, false));
+    }
+
     /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL; `Error::Unsupported` on SQLite); the
     /// inverse is `disable_extension`.
     pub fn enable_extension(&mut self, name: &str) {
@@ -3942,6 +3962,39 @@ fn enum_op(name: &str, values: Vec<String>, create: bool) -> Op {
     }
 }
 
+fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateType {
+        name: name.to_owned(),
+        fields: fields.clone(),
+    };
+    let recorded_drop = RecordedOp::DropType {
+        name: name.to_owned(),
+        fields: fields.clone(),
+    };
+    let created = DdlOp::CreateType {
+        name: name.to_owned(),
+        fields,
+    };
+    let dropped = DdlOp::DropType {
+        name: name.to_owned(),
+    };
+    if create {
+        Op::new(
+            recorded_create,
+            name,
+            vec![created],
+            Some((recorded_drop, vec![dropped])),
+        )
+    } else {
+        Op::new(
+            recorded_drop,
+            name,
+            vec![dropped],
+            Some((recorded_create, vec![created])),
+        )
+    }
+}
+
 fn view_op(name: &str, sql: &str, create: bool) -> Op {
     let recorded_create = RecordedOp::CreateView {
         name: name.to_owned(),
@@ -4047,6 +4100,8 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         | DdlOp::CreateTableAs { name, .. } => check_name(name, errors),
         DdlOp::CreateEnum { name, .. }
         | DdlOp::DropEnum { name }
+        | DdlOp::CreateType { name, .. }
+        | DdlOp::DropType { name }
         | DdlOp::AddEnumValue { name, .. }
         | DdlOp::CreateView { name, .. }
         | DdlOp::DropView { name } => check_ident(name, errors),

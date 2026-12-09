@@ -413,6 +413,14 @@ pub enum DdlOp {
     DropEnum {
         name: String,
     },
+    /// `CREATE TYPE .. AS (field type, ..)`, a composite type (PostgreSQL only).
+    CreateType {
+        name: String,
+        fields: Vec<(String, ColType)>,
+    },
+    DropType {
+        name: String,
+    },
     AddEnumValue {
         name: String,
         value: String,
