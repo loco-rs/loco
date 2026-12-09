@@ -3529,6 +3529,10 @@ pub fn hops_of<R: Relation>(_relation: R) -> Vec<Hop> {
 /// key, and its `<field>_type` holds `S`'s stored name.
 #[doc(hidden)]
 pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
+    assert!(
+        P::ID_COLUMNS.len() == 1,
+        "a `has_many(as = ..)` over a composite-key `#[morph_to(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
+    );
     let table = <P::Model as Model>::TABLE;
     Hop {
         from_table: S::TABLE,
@@ -3588,6 +3592,10 @@ pub fn foreign_key_of<P: Morph>(_field: P) -> RelColumn {
 /// of a `through` with `source_type = T`).
 #[doc(hidden)]
 pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
+    assert!(
+        P::ID_COLUMNS.len() == 1,
+        "a `through` over a composite-key `#[morph_to(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"
+    );
     let table = <P::Model as Model>::TABLE;
     Hop {
         from_table: table,

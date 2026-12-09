@@ -1227,6 +1227,9 @@ pub trait Morph: Copy + Send + Sync + 'static {
     const TYPE_COLUMN: &'static str;
     /// The column holding the target's key.
     const ID_COLUMN: &'static str;
+    /// Every column of the key. One for an ordinary field; the tuple of
+    /// `#[morph_to(.., id = (a, b))]` (D394): the target's composite key.
+    const ID_COLUMNS: &'static [&'static str] = &[Self::ID_COLUMN];
 }
 
 /// A `#[morph_to]` field declared `Option<..>`: kind and key may both be NULL (D207).

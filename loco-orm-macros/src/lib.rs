@@ -1416,6 +1416,9 @@ struct MorphInfo {
     foreign_type: Option<String>,
     /// `foreign_key = col`: the column holding the target's key; `<field>_id` otherwise.
     foreign_key: Option<String>,
+    /// `id = (a, b)`: the target's composite key spread over these columns (D394); empty for a
+    /// single key column.
+    id_columns: Vec<String>,
     /// `required` (`Some(false)`) or `required = always` (`Some(true)`): the target must exist
     /// (D260, Rails `belongs_to :x, polymorphic: true, required: true`).
     required: Option<bool>,
@@ -1426,8 +1429,21 @@ impl MorphInfo {
     fn columns(&self, column: &str) -> (String, String) {
         (
             self.foreign_type.clone().unwrap_or_else(|| format!("{column}_type")),
-            self.foreign_key.clone().unwrap_or_else(|| format!("{column}_id")),
+            self.id_columns
+                .first()
+                .cloned()
+                .or_else(|| self.foreign_key.clone())
+                .unwrap_or_else(|| format!("{column}_id")),
         )
+    }
+
+    /// Every key column of the field named `column`: the `id = (..)` tuple, or the one key.
+    fn key_columns(&self, column: &str) -> Vec<String> {
+        if self.id_columns.is_empty() {
+            vec![self.columns(column).1]
+        } else {
+            self.id_columns.clone()
+        }
     }
 }
 
@@ -1528,10 +1544,10 @@ impl FieldInfo {
             && self.secure_token.is_none()
     }
 
-    const fn width(&self) -> usize {
-        match self.kind {
+    fn width(&self) -> usize {
+        match &self.kind {
             FieldKind::Plain => 1,
-            FieldKind::Morph(_) => 2,
+            FieldKind::Morph(morph) => 1 + morph.id_columns.len().max(1),
         }
     }
 }
@@ -1958,6 +1974,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut counter_cache = None;
     let mut foreign_type = None;
     let mut foreign_key = None;
+    let mut id_columns: Vec<String> = Vec::new();
     let mut required = None;
     for meta in metas {
         let (path, stored) = match &meta {
@@ -1998,6 +2015,25 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
                     foreign_type = Some(column);
                 } else {
                     foreign_key = Some(column);
+                }
+                continue;
+            }
+            // `id = (title, author)`: the composite key of the targets, one column each (D394).
+            Meta::NameValue(pair) if pair.path.is_ident("id") => {
+                let Expr::Tuple(tuple) = &pair.value else {
+                    return Err(Error::new(pair.value.span(), "`id` names the key columns as a tuple: `id = (a, b)`"));
+                };
+                for element in &tuple.elems {
+                    let Expr::Path(path) = element else {
+                        return Err(Error::new(element.span(), "`id = (..)` holds column names"));
+                    };
+                    let Some(column) = path.path.get_ident() else {
+                        return Err(Error::new(element.span(), "`id = (..)` holds column names"));
+                    };
+                    id_columns.push(column.unraw().to_string());
+                }
+                if id_columns.len() < 2 {
+                    return Err(Error::new(tuple.span(), "`id = (..)` names two or more key columns"));
                 }
                 continue;
             }
@@ -2049,6 +2085,20 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
             "a `#[morph_to]` field needs a named enum type",
         ));
     };
+    if !id_columns.is_empty() {
+        let unsupported = [
+            (foreign_key.is_some(), "foreign_key"),
+            (counter_cache.is_some(), "counter_cache"),
+            (touch, "touch"),
+            (required.is_some(), "required"),
+        ];
+        if let Some((_, option)) = unsupported.iter().find(|(set, _)| *set) {
+            return Err(Error::new(
+                attr.span(),
+                format!("`id = (..)` does not combine with `{option}` yet: a composite-key reference only reads, writes and filters"),
+            ));
+        }
+    }
     let key_enum = Ident::new(&name, field_ty.span());
     let record_enum = format_ident!("{}Record", name);
     Ok(MorphInfo {
@@ -2061,6 +2111,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         counter_cache,
         foreign_type,
         foreign_key,
+        id_columns,
         required,
     })
 }
@@ -3163,6 +3214,7 @@ impl<'a> Generator<'a> {
                     let (type_column, id_column) = morph.columns(&column);
                     let key_enum = &morph.key_enum;
                     let first = &morph.targets[0].ty;
+                    let id_columns = morph.key_columns(&column);
                     infos.push(quote! {
                         #p::ColumnInfo {
                             name: #type_column,
@@ -3174,17 +3226,19 @@ impl<'a> Generator<'a> {
                             readonly: false,
                         }
                     });
-                    infos.push(quote! {
-                        #p::ColumnInfo {
-                            name: #id_column,
-                            field: #field_name,
-                            logical: <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
-                            nullable: #nullable,
-                            has_default: false,
-                            primary_key: false,
-                            readonly: false,
-                        }
-                    });
+                    for name in &id_columns {
+                        infos.push(quote! {
+                            #p::ColumnInfo {
+                                name: #name,
+                                field: #field_name,
+                                logical: <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
+                                nullable: #nullable,
+                                has_default: false,
+                                primary_key: false,
+                                readonly: false,
+                            }
+                        });
+                    }
                     let id_offset = offset + 1;
                     let arms = morph.targets.iter().map(|target| {
                         let stored = &target.stored;
@@ -3271,10 +3325,23 @@ impl<'a> Generator<'a> {
                             }
                         }
                     });
-                    let id_arms = morph.targets.iter().map(|target| {
-                        let variant = &target.variant;
-                        quote! { #key_enum::#variant(id) => #p::SqlType::to_bind(id) }
-                    });
+                    let id_arms: Vec<Tokens> = morph
+                        .targets
+                        .iter()
+                        .map(|target| {
+                            let variant = &target.variant;
+                            quote! { #key_enum::#variant(id) => #p::SqlType::to_bind(id) }
+                        })
+                        .collect();
+                    let composite = !morph.id_columns.is_empty();
+                    // A composite key binds as one row: the field's key columns take its parts.
+                    let part = |bind: Tokens, at: usize| {
+                        if composite {
+                            quote!(#p::morph_key_part(#bind, #at))
+                        } else {
+                            bind
+                        }
+                    };
                     if nullable {
                         binds.push(quote! {
                             match &self.#ident {
@@ -3282,17 +3349,38 @@ impl<'a> Generator<'a> {
                                 ::core::option::Option::None => #p::Bind::Null(#p::LogicalType::Text),
                             }
                         });
-                        binds.push(quote! {
-                            match &self.#ident {
-                                ::core::option::Option::Some(__morph) => match __morph { #(#id_arms,)* },
-                                ::core::option::Option::None => #p::Bind::Null(
-                                    <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
-                                ),
-                            }
-                        });
+                        for at in 0..id_columns.len() {
+                            let bind = part(
+                                quote! {
+                                    match __morph { #(#id_arms,)* }
+                                },
+                                at,
+                            );
+                            binds.push(quote! {
+                                match &self.#ident {
+                                    ::core::option::Option::Some(__morph) => #bind,
+                                    ::core::option::Option::None => #p::Bind::Null(
+                                        <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
+                                    ),
+                                }
+                            });
+                        }
                     } else {
                         binds.push(quote! { match &self.#ident { #(#type_arms,)* } });
-                        binds.push(quote! { match &self.#ident { #(#id_arms,)* } });
+                        for at in 0..id_columns.len() {
+                            let bind = part(
+                                quote! {
+                                    match __morph { #(#id_arms,)* }
+                                },
+                                at,
+                            );
+                            binds.push(quote! {
+                                {
+                                    let __morph = &self.#ident;
+                                    #bind
+                                }
+                            });
+                        }
                     }
                 }
             }
@@ -5843,6 +5931,7 @@ impl<'a> Generator<'a> {
         let model = self.model;
         let ident = &field.ident;
         let (type_column, id_column) = morph.columns(&field.column);
+        let id_columns = morph.key_columns(&field.column);
         let key_enum = &morph.key_enum;
         let record_enum = &morph.record_enum;
         let target_trait = format_ident!("__{}_target", ident.unraw());
@@ -6080,6 +6169,7 @@ impl<'a> Generator<'a> {
                 type Model = #model;
                 const TYPE_COLUMN: &'static str = #type_column;
                 const ID_COLUMN: &'static str = #id_column;
+                const ID_COLUMNS: &'static [&'static str] = &[#(#id_columns),*];
             }
 
             impl #ident {
@@ -6894,7 +6984,8 @@ impl<'a> Generator<'a> {
                 }
                 FieldKind::Morph(morph) => {
                     let key_enum = &morph.key_enum;
-                    let (type_column, id_column) = morph.columns(&field.column);
+                    let id_columns = morph.key_columns(&field.column);
+                    let type_column = morph.columns(&field.column).0;
                     let arms = morph.targets.iter().map(|target| {
                         let variant = &target.variant;
                         let stored = &target.stored;
@@ -6912,7 +7003,7 @@ impl<'a> Generator<'a> {
                                 #type_column,
                                 #p::Bind::Text(::std::string::String::from(stored)),
                             ));
-                            self.values.push((#id_column, id));
+                            self.values.extend(#p::split_key(&[#(#id_columns),*], id));
                             #new_shape { values: self.values, state: ::core::marker::PhantomData }
                         }
                     }
@@ -6934,7 +7025,8 @@ impl<'a> Generator<'a> {
                 // An optional `#[morph_to]`: the key enum, a model key, `Some(..)` or `None`.
                 let key_enum = &morph.key_enum;
                 let first = &morph.targets[0].ty;
-                let (type_column, id_column) = morph.columns(&field.column);
+                let id_columns = morph.key_columns(&field.column);
+                let type_column = morph.columns(&field.column).0;
                 let arms = morph.targets.iter().map(|target| {
                     let variant = &target.variant;
                     let stored = &target.stored;
@@ -6951,19 +7043,21 @@ impl<'a> Generator<'a> {
                                     #type_column,
                                     #p::Bind::Text(::std::string::String::from(stored)),
                                 ));
-                                self.values.push((#id_column, id));
+                                self.values.extend(#p::split_key(&[#(#id_columns),*], id));
                             }
                             ::core::option::Option::None => {
                                 self.values.push((
                                     #type_column,
                                     #p::Bind::Null(#p::LogicalType::Text),
                                 ));
-                                self.values.push((
-                                    #id_column,
-                                    #p::Bind::Null(
-                                        <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
-                                    ),
-                                ));
+                                for __column in [#(#id_columns),*] {
+                                    self.values.push((
+                                        __column,
+                                        #p::Bind::Null(
+                                            <<#first as #p::Keyed>::Key as #p::SqlType>::LOGICAL,
+                                        ),
+                                    ));
+                                }
                             }
                         }
                         self
