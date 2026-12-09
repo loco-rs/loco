@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "verify 99 green (AG batch 5 65dd75e6f, IN D414 9973fee1d) + D418 verify.sh --only fix; next: verify 100 with SR (full verify pending), QR D410, AH D415 part 1 35c102ff, BE D411 as their GREENs land; D407 n/a batch pending (SR draft 33b7c4af5)",
+ "step": "verify 100 green (D407 n/a batch: 10 rows; QR D410 f06fa782b); next: verify 101 with SR 318d2a505 (D408 + protected-env ports) and QR D419 549c81159, pre-merged in wt94 0ca8a4408; then AH D415, BE D411, AG D416, IN D417 as GREENs land; QR D422 preload planner, SR D420 in progress",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 99,
+ "last_green": 100,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {

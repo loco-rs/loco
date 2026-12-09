@@ -110,8 +110,8 @@ area = "associations"
 ruby = "test_report_warns_in_:warn_mode"
 class = "AssociationDeprecationTest::WarnModeTest"
 kind = "test"
-status = "port"
-decision = "D131"
+status = "na(R13)"
+decision = "D407"
 tags = ["was:na(R13)"]
 
 [[test]]
@@ -121,8 +121,8 @@ area = "associations"
 ruby = "test_report_warns_in_:warn_mode"
 class = "AssociationDeprecationTest::WarnBacktraceModeTest"
 kind = "test"
-status = "port"
-decision = "D131"
+status = "na(R13)"
+decision = "D407"
 tags = ["was:na(R13)"]
 
 [[test]]

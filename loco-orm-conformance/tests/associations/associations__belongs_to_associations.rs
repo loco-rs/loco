@@ -8,7 +8,7 @@ use loco_orm_conformance::ar::assoc::{
     Account, AsRails, Author, Client, ColumnRow, Company, Invoice, LineItem, Post, RecordRow, Ship,
     Treasure,
 };
-use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrOrder};
+use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrCpkMorphComment, CrCpkPost, CrOrder};
 use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
 use loco_orm_conformance::schema::e::Essay;
@@ -320,10 +320,12 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
 #[tokio::test]
 async fn associations__belongs_to_associations__test_where_on_polymorphic_association_with_cpk() {
     // Rails L74
-    if gap("composite-key-polymorphic") {
-        return;
-    }
-    unreachable!("known gap: composite-key-polymorphic");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let post = CrCpkPost::new().title("Welcome").author("Mary").create(&tx).await.unwrap();
+    CrCpkMorphComment::new().commentable(post.key()).create(&tx).await.unwrap();
+    let count = CrCpkMorphComment::filter(CrCpkMorphComment::commentable.eq(post.key())).count(&tx).await.unwrap();
+    check("L77", &count);
 }
 
 #[tokio::test]
