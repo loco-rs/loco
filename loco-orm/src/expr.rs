@@ -929,6 +929,27 @@ pub trait Text: IntoExpr<Type = String> {
         Cond::from_node(pattern.into().node(self, true, true))
     }
 
+    /// `self ~ pattern`: POSIX regular-expression match (PostgreSQL; rendering on
+    /// SQLite is `Error::Unsupported`, as Arel raises there).
+    fn regexp(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), false, false))
+    }
+
+    /// Case-insensitive `regexp`: `self ~* pattern`.
+    fn regexp_ci(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), false, true))
+    }
+
+    /// `self !~ pattern`.
+    fn not_regexp(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), true, false))
+    }
+
+    /// Case-insensitive `not_regexp`: `self !~* pattern`.
+    fn not_regexp_ci(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), true, true))
+    }
+
     /// The text contains `literal` (no wildcards).
     fn contains(self, literal: impl Into<String>) -> Cond<Self::Scope> {
         Cond::from_node(Node::Contains {
@@ -955,6 +976,15 @@ pub trait Text: IntoExpr<Type = String> {
 }
 
 impl<X: IntoExpr<Type = String>> Text for X {}
+
+fn regexp_node(expr: Node, pattern: String, negated: bool, case_insensitive: bool) -> Node {
+    Node::Regexp {
+        expr: Box::new(expr),
+        pattern: Box::new(Node::Bind(Bind::Text(pattern))),
+        negated,
+        case_insensitive,
+    }
+}
 
 /// Naming a select-list entry, available on every expression.
 pub trait Alias: IntoExpr {

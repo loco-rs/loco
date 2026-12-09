@@ -124,6 +124,13 @@ pub enum Node {
         /// The `ESCAPE` character, when the pattern names one.
         escape: Option<char>,
     },
+    /// POSIX regular-expression match: `~`, `~*`, `!~`, `!~*` (PostgreSQL only).
+    Regexp {
+        expr: Box<Self>,
+        pattern: Box<Self>,
+        negated: bool,
+        case_insensitive: bool,
+    },
     StartsWith {
         expr: Box<Self>,
         literal: String,
@@ -279,6 +286,17 @@ impl Node {
                 case_insensitive: *case_insensitive,
                 escape: *escape,
             },
+            Self::Regexp {
+                expr,
+                pattern,
+                negated,
+                case_insensitive,
+            } => Self::Regexp {
+                expr: sub(expr)?,
+                pattern: sub(pattern)?,
+                negated: *negated,
+                case_insensitive: *case_insensitive,
+            },
             Self::StartsWith { expr, literal } => Self::StartsWith {
                 expr: sub(expr)?,
                 literal: literal.clone(),
@@ -338,6 +356,7 @@ impl Node {
             | Self::InQuery { expr, .. }
             | Self::Between { expr, .. }
             | Self::Like { expr, .. }
+            | Self::Regexp { expr, .. }
             | Self::StartsWith { expr, .. }
             | Self::EndsWith { expr, .. }
             | Self::Contains { expr, .. } => is(expr),
@@ -419,7 +438,7 @@ impl Node {
                 low.collect_columns(out);
                 high.collect_columns(out);
             }
-            Self::Like { expr, pattern, .. } => {
+            Self::Like { expr, pattern, .. } | Self::Regexp { expr, pattern, .. } => {
                 expr.collect_columns(out);
                 pattern.collect_columns(out);
             }
