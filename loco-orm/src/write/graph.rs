@@ -857,6 +857,22 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             .collect()
     }
 
+    /// The keys [`set_ids`](Self::set_ids) named for `relation`, in the order given (Rails
+    /// `company.contract_ids` on a record that is not saved, after `company.contract_ids = [..]`):
+    /// empty when none were set. Nothing is read from the database (D872).
+    #[must_use]
+    pub fn ids<R: Relation<Source = M>>(&self, _relation: R) -> Vec<<R::Target as Keyed>::Key>
+    where
+        R::Target: Keyed,
+    {
+        let mut binds = Vec::new();
+        self.kids.__ids(R::NAME, &mut binds);
+        binds
+            .iter()
+            .filter_map(<<R::Target as Keyed>::Key as SqlType>::from_bind)
+            .collect()
+    }
+
     /// Save the record and what is attached, atomically: a transaction on a pool, a savepoint
     /// inside an open transaction.
     ///
@@ -1250,6 +1266,9 @@ pub trait Kids<M: Keyed + Writable>: Send {
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
+    /// The keys a [`Graph::set_ids`] names for the relation called `name` (D872).
+    #[doc(hidden)]
+    fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
     /// See [`Kid::__attach`].
     #[doc(hidden)]
     fn __attach(&mut self) -> Result<()> {
@@ -1427,6 +1446,11 @@ where
         self.0.__targets(name, out);
     }
 
+    fn __ids(&self, name: &str, out: &mut Vec<Bind>) {
+        self.1.__ids(name, out);
+        self.0.__ids(name, out);
+    }
+
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
         self.0.__detach(name, shape) || self.1.__detach(name, shape)
     }
@@ -1484,6 +1508,9 @@ pub trait Kid<M: Keyed + Writable>: Send {
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
+    /// See [`Kids::__ids`].
+    #[doc(hidden)]
+    fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
     /// The owner is new: run the add callbacks now, as Rails does at `build` (D209).
     #[doc(hidden)]
     fn __attach(&mut self) -> Result<()> {
@@ -2414,6 +2441,12 @@ where
                     marked: false,
                 });
             }
+        }
+    }
+
+    fn __ids(&self, name: &str, out: &mut Vec<Bind>) {
+        if name == R::NAME {
+            out.extend(self.ids.iter().flatten().map(SqlType::to_bind));
         }
     }
 

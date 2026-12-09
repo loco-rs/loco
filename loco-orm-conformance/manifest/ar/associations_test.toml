@@ -480,8 +480,8 @@ area = "associations"
 ruby = "test_push_does_not_lose_additions_to_new_record"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
-decision = "D115"
+status = "port"
+decision = "D872"
 tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
@@ -491,8 +491,8 @@ area = "associations"
 ruby = "test_append_behaves_like_push"
 class = "AssociationProxyTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
-decision = "D115"
+status = "port"
+decision = "D872"
 tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
@@ -1169,8 +1169,8 @@ area = "associations"
 ruby = "test_preload_with_unpersisted_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
-decision = "D115"
+status = "port"
+decision = "D872"
 tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
