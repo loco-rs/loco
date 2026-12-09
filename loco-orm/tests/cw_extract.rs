@@ -34,7 +34,7 @@ async fn guide_extract(db: &Db) -> Result<()> {
     Ok(())
 }
 
-async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
+async fn every_check_postgres(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
     }
@@ -76,7 +76,16 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    every_check(&db, &SQLITE_DDL).await
+    for statement in SQLITE_DDL {
+        raw::execute(statement).run(&db).await?;
+    }
+    // The statement is the Rails text; SQLite has no EXTRACT and says so.
+    let out = Event::query()
+        .select(extract(DatePart::Year, Event::at))
+        .first(&db)
+        .await;
+    assert!(out.is_err(), "SQLite has no EXTRACT");
+    Ok(())
 }
 
 #[tokio::test]
@@ -86,7 +95,7 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    every_check(&db, &POSTGRES_DDL).await?;
+    every_check_postgres(&db, &POSTGRES_DDL).await?;
     raw::execute("DROP TABLE cwx_events").run(&db).await?;
     Ok(())
 }

@@ -6694,7 +6694,8 @@ let years = Event::query()
 ```
 
 Rails' Arel `Arel::Nodes::Extract` (`attr.extract("year")`, `.as("y")`). `extract(DatePart::Year, col)` renders
-`EXTRACT(YEAR FROM "events"."at")` on PostgreSQL and `CAST(strftime('%Y', "events"."at") AS INTEGER)` on SQLite
-(`DatePart::Date` is `date(..)`). The part is a closed enum (`Year`, `Month`, `Day`, `Hour`, `Minute`, `Second`,
-`DayOfWeek`, `DayOfYear`, `Epoch`, `Date`), never a string. The expression is `i64` and nullable, as sent: PostgreSQL 14+
-answers `numeric`, so wrap it in `cast::<i64, _>(..)` when you read it into an integer.
+`EXTRACT(YEAR FROM "events"."at")` on every dialect, the text Arel's ToSql writes. PostgreSQL runs it; SQLite has no
+`EXTRACT` and rejects the statement when it runs, as it does in Rails. The part is a closed enum (`Year`, `Month`,
+`Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`, `DayOfYear`, `Epoch`, `Date`), never a string. The expression is `i64`
+and nullable, as sent: PostgreSQL 14+ answers `numeric`, so wrap it in `cast::<i64, _>(..)` when you read it into an
+integer.

@@ -939,48 +939,23 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
             "function called without an argument".to_string(),
         ));
     };
-    if D::DIALECT == Dialect::Postgres {
-        out.push("EXTRACT(");
-        out.push(match part {
-            DatePart::Year => "YEAR",
-            DatePart::Month => "MONTH",
-            DatePart::Day => "DAY",
-            DatePart::Hour => "HOUR",
-            DatePart::Minute => "MINUTE",
-            DatePart::Second => "SECOND",
-            DatePart::DayOfWeek => "DOW",
-            DatePart::DayOfYear => "DOY",
-            DatePart::Epoch => "EPOCH",
-            DatePart::Date => "DATE",
-        });
-        out.push(" FROM ");
-        expr::<D, S>(arg, out)?;
-        out.push_char(')');
-        return Ok(());
-    }
-    // SQLite has no EXTRACT: `strftime` reads the field as text, cast to an integer.
-    let format = match part {
-        DatePart::Year => "%Y",
-        DatePart::Month => "%m",
-        DatePart::Day => "%d",
-        DatePart::Hour => "%H",
-        DatePart::Minute => "%M",
-        DatePart::Second => "%S",
-        DatePart::DayOfWeek => "%w",
-        DatePart::DayOfYear => "%j",
-        DatePart::Epoch => "%s",
-        DatePart::Date => {
-            out.push("date(");
-            expr::<D, S>(arg, out)?;
-            out.push_char(')');
-            return Ok(());
-        }
-    };
-    out.push("CAST(strftime('");
-    out.push(format);
-    out.push("', ");
+    // Arel's ToSql renders `EXTRACT(PART FROM x)` on every dialect; SQLite rejects it at run time.
+    out.push("EXTRACT(");
+    out.push(match part {
+        DatePart::Year => "YEAR",
+        DatePart::Month => "MONTH",
+        DatePart::Day => "DAY",
+        DatePart::Hour => "HOUR",
+        DatePart::Minute => "MINUTE",
+        DatePart::Second => "SECOND",
+        DatePart::DayOfWeek => "DOW",
+        DatePart::DayOfYear => "DOY",
+        DatePart::Epoch => "EPOCH",
+        DatePart::Date => "DATE",
+    });
+    out.push(" FROM ");
     expr::<D, S>(arg, out)?;
-    out.push(") AS INTEGER)");
+    out.push_char(')');
     Ok(())
 }
 

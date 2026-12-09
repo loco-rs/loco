@@ -12,7 +12,6 @@ ruby = "test_should extract field"
 class = "Arel::Nodes::ExtractTest"
 kind = "it"
 status = "port"
-dialects = ["postgres"]
 
 [[test]]
 id = "arel__nodes__extract__test_as_should_alias_the_extract"
@@ -22,7 +21,6 @@ ruby = "test_as should alias the extract"
 class = "Arel::Nodes::ExtractTest"
 kind = "it"
 status = "port"
-dialects = ["postgres"]
 
 [[test]]
 id = "arel__nodes__extract__test_as_should_not_mutate_the_extract"
