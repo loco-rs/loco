@@ -833,6 +833,48 @@ fn date_function_is_pinned_per_dialect() {
 }
 
 #[test]
+fn json_text_is_pinned_per_dialect() {
+    // D945: one JSON key as text; the key is a bind.
+    let doc = Node::Column {
+        table: "ev",
+        column: "props",
+    };
+    let key = Node::Bind(crate::types::Bind::Text("a.b".to_string()));
+    let node = Node::Func(Func::JsonText, vec![doc, key]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, node.clone()).as_deref(),
+        Some(r#"json_extract("ev"."props", @)"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, node).as_deref(),
+        Some(r#""ev"."props" ->> CAST(@ AS text)"#)
+    );
+}
+
+#[test]
+fn date_trunc_is_pinned_per_dialect() {
+    // D944: a timestamp cut to the start of its unit.
+    let at = Node::Column {
+        table: "hits",
+        column: "at",
+    };
+    let hour = Node::Func(Func::DateTrunc(crate::ast::TruncUnit::Hour), vec![at.clone()]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, hour.clone()).as_deref(),
+        Some(r#"strftime('%Y-%m-%d %H:00:00', "hits"."at")"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, hour).as_deref(),
+        Some(r#"date_trunc('hour', "hits"."at")"#)
+    );
+    let month = Node::Func(Func::DateTrunc(crate::ast::TruncUnit::Month), vec![at]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, month).as_deref(),
+        Some(r#"strftime('%Y-%m-01 00:00:00', "hits"."at")"#)
+    );
+}
+
+#[test]
 fn cast_to_decimal_is_pinned_per_dialect() {
     // D943: a typed cast to Decimal; SQLite has no exact decimal, so it is REAL there.
     let cents = Node::Column {

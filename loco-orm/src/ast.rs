@@ -77,6 +77,20 @@ pub enum Func {
     Lead,
     /// `EXTRACT(<part> FROM expr)`.
     Extract(DatePart),
+    /// A timestamp cut down to the start of its unit: `date_trunc('<unit>', x)` on PostgreSQL,
+    /// `strftime(..)` of the unit's fields on SQLite.
+    DateTrunc(TruncUnit),
+    /// `doc ->> key` (PG) / `json_extract(doc, '$."key"')` (SQLite); the key is the second argument.
+    JsonText,
+}
+
+/// The unit [`Func::DateTrunc`] cuts a timestamp to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TruncUnit {
+    Hour,
+    Day,
+    Month,
+    Year,
 }
 
 /// The field `EXTRACT` reads from a date or timestamp (Arel's `Attribute#extract`).
