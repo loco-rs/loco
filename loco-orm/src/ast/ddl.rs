@@ -41,6 +41,11 @@ pub enum ColType {
         values: Vec<String>,
     },
     Array(Box<Self>),
+    /// PostgreSQL `bit(n)` / `bit varying(n)` (D794); `Error::Unsupported` on SQLite.
+    Bits {
+        varying: bool,
+        len: Option<u32>,
+    },
     /// A PostgreSQL value type (range, geometric, money, network, hstore); `Error::Unsupported`
     /// on SQLite.
     Pg(crate::pg::PgKind),

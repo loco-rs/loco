@@ -7392,3 +7392,18 @@ point[]")`. `dump_schema` writes a `point`, `polygon`, `inet`, `macaddr`, range,
 or `hstore` column as its migration method with its default (`t.point("spot").default_sql("'(1,2)'")`)
 instead of an `ALTER TABLE`. Arrays of these types are still written as `s.execute`. PostgreSQL only;
 `Error::Unsupported` on SQLite. Rails: `t.point`, `t.inet`, `t.macaddr` and `array: true`.
+
+## 186. Bit strings: `bit(n)` and `bit varying(n)` (SR, D794)
+
+```rust
+s.create_table("flags", |t| {
+    t.bit("a_bit").limit(8).default_sql("'00000011'");   // bit(8)
+    t.bit_varying("a_bit_varying").limit(4);             // bit varying(4)
+    t.bit("another_bit").null();                         // bit(1)
+});
+```
+
+The Rust value is `loco_orm::pg::BitString`, a string of `0` and `1`. It parses `"0101"`, `"0xF"` and `"xF"` (hex, four bits a digit)
+and prints as `0`/`1`. A value whose length is not the column's `n` is refused by the server (the `StatementInvalid` of Rails),
+not cut or padded. `bit(1)` is what `t.bit` without a limit gives, as in PostgreSQL. The schema dump keeps `t.bit(..).limit(n)`.
+PostgreSQL only; on SQLite a bit column is `Error::Unsupported`.

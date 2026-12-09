@@ -323,6 +323,10 @@ column_types! {
     cidr => ColType::Pg(PgKind::Cidr);
     /// PostgreSQL `macaddr`.
     macaddr => ColType::Pg(PgKind::MacAddr);
+    /// PostgreSQL `bit`; `limit(n)` makes it `bit(n)` (`BitString`).
+    bit => ColType::Bits { varying: false, len: None };
+    /// PostgreSQL `bit varying`; `limit(n)` makes it `bit varying(n)` (`BitString`).
+    bit_varying => ColType::Bits { varying: true, len: None };
 }
 
 impl ColumnBuilder {
@@ -407,13 +411,19 @@ impl ColumnBuilder {
         self
     }
 
-    /// The length of a `string` or `char` column.
+    /// The length of a `string`, `char`, `bit` or `bit_varying` column.
     pub fn limit(&mut self, length: u32) -> &mut Self {
         match self.def.ty {
             ColType::String(_) => self.def.ty = ColType::String(Some(length)),
             ColType::Char(_) => self.def.ty = ColType::Char(length),
+            ColType::Bits { varying, .. } => {
+                self.def.ty = ColType::Bits {
+                    varying,
+                    len: Some(length),
+                };
+            }
             _ => self.errors.push(format!(
-                "column {}: limit() applies to string and char columns",
+                "column {}: limit() applies to string, char and bit columns",
                 self.def.name
             )),
         }

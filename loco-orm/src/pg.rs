@@ -44,6 +44,9 @@ pub enum PgKind {
     Date,
     Timestamp,
     Timestamptz,
+    /// A `bit(n)` or `bit varying(n)` value (D794). Both are sent as `varbit`, so a value whose
+    /// length is not the column's `n` is refused by the server, as Rails' `StatementInvalid`.
+    Bit,
     /// An array of the kind (`point[]`, `inet[]`); the geometric, network and interval kinds.
     Array(&'static PgKind),
 }
@@ -60,6 +63,7 @@ impl PgKind {
             Self::TsRange => "tsrange",
             Self::TstzRange => "tstzrange",
             Self::Hstore => "hstore",
+            Self::Bit => "varbit",
             Self::Point => "point",
             Self::Line => "line",
             Self::LSeg => "lseg",
@@ -116,6 +120,7 @@ impl PgKind {
             Self::Money => "money columns",
             Self::Interval => "interval columns",
             Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
+            Self::Bit => "bit string columns",
             Self::Date | Self::Timestamp | Self::Timestamptz => "infinite dates",
             Self::Array(inner) => inner.feature(),
         }
@@ -134,6 +139,7 @@ impl PgKind {
             Self::Inet => "inet",
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
+            Self::Bit => return ty == "bit" || ty == "bit varying",
             Self::Point => "point",
             Self::Line => "line",
             Self::LSeg => "lseg",
@@ -694,6 +700,57 @@ pg_type!(
     }
 );
 
+// ----- bit strings -----------------------------------------------------------------------
+
+/// A `bit(n)` or `bit varying(n)` value: a string of `0` and `1` (D794). `t.bit(..)` and
+/// `t.bit_varying(..)` declare the column and `.limit(n)` its length.
+///
+/// ```
+/// # use loco_orm::pg::BitString;
+/// let bits: BitString = "0xF".parse().unwrap();
+/// assert_eq!(bits.to_string(), "1111");
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct BitString(String);
+
+impl BitString {
+    /// The bits, as `0` and `1` characters.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The number of bits.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether there are no bits.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl fmt::Display for BitString {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+pg_type!(BitString, PgKind::Bit, "bit string", |v| v.0.clone(), |c| {
+    let nbits = c.i32()?;
+    let nbits = usize::try_from(nbits).map_err(|_| bad(c.index, c.what))?;
+    let bytes = c.take(nbits.div_ceil(8))?;
+    let mut out = String::with_capacity(nbits);
+    for i in 0..nbits {
+        let set = bytes[i / 8] & (0x80 >> (i % 8)) != 0;
+        out.push(if set { '1' } else { '0' });
+    }
+    Ok::<_, Error>(BitString(out))
+});
+
 // ----- hstore ----------------------------------------------------------------------------
 
 /// An `hstore`: text keys, each with a text value or `NULL`. The `hstore` extension must be
@@ -1215,7 +1272,7 @@ column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
     [] Vec<Point>; [] Vec<Line>; [] Vec<LSeg>; [] Vec<Box2D>; [] Vec<Path>; [] Vec<Polygon>;
     [] Vec<Circle>; [] Vec<PgInterval>; [] Vec<Inet>; [] Vec<Cidr>; [] Vec<MacAddr>;
-    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore;
+    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] BitString;
     [T: RangeBound] PgRange<T>;
     [T] Infinitable<T>;
 }
@@ -1782,5 +1839,32 @@ impl std::str::FromStr for MacAddr {
                 .map_err(|_| refused("macaddr", s))?;
         }
         Ok(Self(bytes))
+    }
+}
+
+impl std::str::FromStr for BitString {
+    type Err = ParseError;
+    /// `0101`, or hex as `0xF` / `xF` (four bits a digit). Anything else is refused here
+    /// rather than by the server.
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let t = s.trim();
+        let hex = t
+            .strip_prefix("0x")
+            .or_else(|| t.strip_prefix("0X"))
+            .or_else(|| t.strip_prefix('x'))
+            .or_else(|| t.strip_prefix('X'));
+        let bits = if let Some(hex) = hex {
+            let mut out = String::with_capacity(hex.len() * 4);
+            for c in hex.chars() {
+                let d = c.to_digit(16).ok_or_else(|| refused("bit string", s))?;
+                out.push_str(&format!("{d:04b}"));
+            }
+            out
+        } else if t.chars().all(|c| matches!(c, '0' | '1')) {
+            t.to_owned()
+        } else {
+            return Err(refused("bit string", s));
+        };
+        Ok(Self(bits))
     }
 }
