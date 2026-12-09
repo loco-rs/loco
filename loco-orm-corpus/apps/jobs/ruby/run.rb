@@ -4,9 +4,8 @@ require "active_record"
 require "json"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 60_000,
-                                        default_transaction_mode: :immediate)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path)
 
 NOW = Time.utc(2026, 3, 1, 12, 0, 0)
 require "active_support/testing/time_helpers"
@@ -248,7 +247,11 @@ def claim(worker, queues, limit)
     q = qs.find { |x| x.id == j.queue_id }
     next if q.max_concurrency && Job.where(queue_id: j.queue_id, status: "claimed").count >= q.max_concurrency
     attempt = j.attempts + 1
-    j.update!(status: "claimed", locked_by: worker, locked_at: NOW, attempts: attempt)
+    begin
+      j.update!(status: "claimed", locked_by: worker, locked_at: NOW, attempts: attempt)
+    rescue ActiveRecord::StaleObjectError
+      next # another worker claimed it first (READ COMMITTED on PG; SQLite serialises writers)
+    end
     JobExecution.create!(job_id: j.id, attempt: attempt, worker_name: worker, started_at: NOW, outcome: "running")
     out << [j, q.name]
   end
