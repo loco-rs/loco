@@ -41,10 +41,20 @@ def norm(v):
     return v
 
 
-def dump(path, unordered=()):
+# D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
+# multisets of rows without the id column (the step's own output stays scheduling-independent).
+SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
+
+
+# D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
+RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
+                                              "messages": ["seq"], "reactions": ["user_id"]})}
+
+
+def dump(path, unordered=(), mask=None):
     for attempt in range(6):
         try:
-            return _dump(path, unordered)
+            return _dump(path, unordered, mask or {})
         except sqlite3.DatabaseError:
             if attempt == 5:
                 raise
@@ -55,19 +65,19 @@ def dump(path, unordered=()):
 # issue number, so the title/number pairing is scheduling dependent; the numbers are not.
 SCHEDULE_DEPENDENT = re.compile(r"Concurrent \d+")
 
-# D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
-# multisets of rows without the id column (the step's own output stays scheduling-independent).
-SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
 
-
-def _dump(path, unordered=()):
+def _dump(path, unordered=(), mask=None):
+    mask = mask or {}
     c = sqlite3.connect(path)
     res = {}
     for (t,) in c.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like 'schema_%' and name not like 'ar_internal%' order by 1"):
         cols = [r[1] for r in c.execute(f'pragma table_info("{t}")')]
         pk = [r[1] for r in sorted(c.execute(f'pragma table_info("{t}")'), key=lambda r: r[5]) if r[5]] or cols[:1]
         rows = c.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
-        if t in unordered:
+        if t in mask:
+            idx = [cols.index(m) for m in mask[t]]
+            rows = sorted((tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows), key=repr)
+        elif t in unordered:
             rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
         res[t] = SCHEDULE_DEPENDENT.sub("Concurrent #", canon([[norm(x) for x in r] for r in rows]))
     return res
@@ -102,7 +112,9 @@ def main():
         else:
             print(f"ok   {s}")
     un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
-    dl, da = dump(loco_db, un), dump(ar_db, un)
+    racy, mask = RACY.get(a.app, (set(), {}))
+    mask = mask if (racy & set(steps) or (not steps and racy)) else {}
+    dl, da = dump(loco_db, un, mask), dump(ar_db, un, mask)
     for t in sorted(set(dl) | set(da)):
         if dl.get(t) != da.get(t):
             bad += 1

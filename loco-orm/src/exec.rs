@@ -87,8 +87,9 @@ pub struct ConnectOptions {
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
-    read_only: bool,
     shared_cache: bool,
+    strict_strings: bool,
+    read_only: bool,
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     copy_threshold: Option<Option<usize>>,
@@ -117,8 +118,9 @@ impl ConnectOptions {
             journal_mode: None,
             synchronous: None,
             pragmas: Vec::new(),
-            read_only: false,
             shared_cache: false,
+            strict_strings: false,
+            read_only: false,
             statement_cache_capacity: 100,
             row_buffer_size: None,
             copy_threshold: None,
@@ -142,10 +144,10 @@ impl ConnectOptions {
                     Some("synchronous")
                 } else if !self.pragmas.is_empty() {
                     Some("pragma")
-                } else if self.read_only {
-                    Some("read_only")
                 } else if self.shared_cache {
                     Some("shared_cache")
+                } else if self.read_only {
+                    Some("read_only")
                 } else if self.row_buffer_size.is_some() {
                     Some("row_buffer_size")
                 } else {
@@ -272,21 +274,48 @@ impl ConnectOptions {
         self
     }
 
+    /// SQLite shared-cache mode (`cache=shared`): the pool's connections share one page cache
+    /// and table-level locks, which is what `PRAGMA read_uncommitted` needs. Off by default
+    /// (SQLite discourages it). `Error::Unsupported` on PostgreSQL. Rails: the `cache=shared`
+    /// URI flag of `SQLite3Adapter`; read it back with [`Db::shared_cache`].
+    #[must_use]
+    pub const fn shared_cache(mut self, on: bool) -> Self {
+        self.shared_cache = on;
+        self
+    }
+
+    /// SQLite strict strings (Rails `strict: true`, D668): a double-quoted token that names no
+    /// column is an error (`no such column`) instead of a string literal, for DML and DDL, on
+    /// every connection of the pool. Off by default, as in SQLite and Rails. A no-op on
+    /// PostgreSQL, which never reads a double-quoted token as a string. Set through
+    /// `sqlite3_db_config` in the `loco-orm-sqlite-ffi` crate.
+    #[must_use]
+    pub const fn strict_strings(mut self, on: bool) -> Self {
+        self.strict_strings = on;
+        self
+    }
+
+    /// Whether the database file exists: `true` for an in-memory SQLite database (it exists
+    /// once opened), the file's presence otherwise (Rails `database_exists?` for SQLite).
+    /// The check reads no connection, so it works before the first [`Db::connect_with`].
+    ///
+    /// # Errors
+    /// `Error::Unsupported` on PostgreSQL (asking the server needs a connection).
+    pub fn database_exists(&self) -> Result<bool> {
+        match driver::dialect_of(&self.url)? {
+            Dialect::Sqlite => Ok(driver::sqlite_file_exists(&self.url)),
+            dialect => Err(Error::Unsupported {
+                feature: "database_exists",
+                dialect,
+            }),
+        }
+    }
+
     /// Open the SQLite database read only (Rails `readonly: true`): every write fails in the
     /// database itself. `Error::Unsupported` on PostgreSQL (use `Replica` or `preventing_writes()`).
     #[must_use]
     pub const fn read_only(mut self, on: bool) -> Self {
         self.read_only = on;
-        self
-    }
-
-    /// Open the SQLite database in shared-cache mode (Rails `shared_cache?`): connections of
-    /// the pool share one page cache. Only then does a `read_uncommitted` transaction
-    /// (`Isolation::ReadUncommitted`) run; without it that level is `Error::TransactionIsolation`.
-    /// `Error::Unsupported` on PostgreSQL.
-    #[must_use]
-    pub const fn shared_cache(mut self, on: bool) -> Self {
-        self.shared_cache = on;
         self
     }
 
@@ -1046,8 +1075,9 @@ impl Db {
             journal_mode: options.journal_mode,
             synchronous: options.synchronous,
             pragmas: options.pragmas,
-            read_only: options.read_only,
             shared_cache: options.shared_cache,
+            strict_strings: options.strict_strings,
+            read_only: options.read_only,
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -2083,10 +2113,7 @@ impl TxCore {
             // The `BEGIN` carries the query-log comment, as Rails comments it (D250).
             let begin = self.control(self.plan.sql.clone()).sql.as_str().to_owned();
             let traced = self.open.hooks.start_control(&begin, self.dialect);
-            instrument::opened(
-                traced,
-                tx.materialize(begin, self.plan.read_uncommitted).await,
-            )?;
+            instrument::opened(traced, tx.materialize(begin).await)?;
             self.open.open.store(true, Ordering::Relaxed);
             for sql in &self.plan.setup {
                 self.traced_execute(tx, bare(sql.clone())).await?;
@@ -2483,6 +2510,7 @@ impl Transaction<'_> {
             dialect,
             pool,
             state,
+            plan,
             ..
         } = self.core;
         let mut tx = tx.into_inner();
@@ -2534,6 +2562,11 @@ impl Transaction<'_> {
         }
         // A transaction whose `BEGIN` never went out ends without a word.
         let begun = !tx.is_pending();
+        if begun {
+            for sql in &plan.teardown {
+                tx.execute(bare(sql.clone())).await.ok();
+            }
+        }
         let outcome = match sent {
             Ok(()) if begun => open.close("COMMIT", tx.commit()).await,
             Ok(()) => tx.commit().await,
@@ -2599,10 +2632,16 @@ impl Transaction<'_> {
             callback_error,
             events,
             state,
+            plan,
             ..
         } = self.core;
         state.store(2, Ordering::Relaxed);
-        let tx = tx.into_inner();
+        let mut tx = tx.into_inner();
+        if !tx.is_pending() {
+            for sql in &plan.teardown {
+                tx.execute(bare(sql.clone())).await.ok();
+            }
+        }
         let outcome = if tx.is_pending() {
             tx.rollback().await
         } else {

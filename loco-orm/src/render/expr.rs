@@ -12,7 +12,7 @@ use super::dialect::SqlDialect;
 use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{
-    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, WindowAst,
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, TruncUnit, WindowAst,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
@@ -1115,6 +1115,83 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         return json_at::<D, S>(func == Func::JsonNumberAt, args, out);
     }
     let missing = || Error::Configuration("function called without an argument".to_string());
+    if matches!(func, Func::JsonText) {
+        let (Some(doc), Some(Node::Bind(Bind::Text(key)))) = (args.first(), args.get(1)) else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                if key.contains('"') {
+                    return Err(Error::Configuration(
+                        "json_text: a key with a double quote cannot be a SQLite JSON path"
+                            .to_string(),
+                    ));
+                }
+                out.push("json_extract(");
+                expr::<D, S>(doc, out)?;
+                out.push(", ");
+                out.bind_owned(Bind::Text(format!("$.\"{key}\"")))?;
+                out.push_char(')');
+            }
+            Dialect::Postgres => {
+                expr::<D, S>(doc, out)?;
+                out.push(" ->> CAST(");
+                out.bind(&Bind::Text(key.clone()))?;
+                out.push(" AS text)");
+            }
+        }
+        return Ok(());
+    }
+    if func == Func::SecondsBetween {
+        let (Some(later), Some(earlier)) = (args.first(), args.get(1)) else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                out.push("CAST((julianday(");
+                expr::<D, S>(later, out)?;
+                out.push(") - julianday(");
+                expr::<D, S>(earlier, out)?;
+                out.push(")) * 86400 AS INTEGER)");
+            }
+            Dialect::Postgres => {
+                out.push("CAST(FLOOR(EXTRACT(EPOCH FROM (");
+                expr::<D, S>(later, out)?;
+                out.push(" - ");
+                expr::<D, S>(earlier, out)?;
+                out.push("))) AS BIGINT)");
+            }
+        }
+        return Ok(());
+    }
+    if let Func::DateTrunc(unit) = func {
+        let Some(arg) = args.first() else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                out.push(match unit {
+                    TruncUnit::Hour => "strftime('%Y-%m-%d %H:00:00', ",
+                    TruncUnit::Day => "strftime('%Y-%m-%d 00:00:00', ",
+                    TruncUnit::Month => "strftime('%Y-%m-01 00:00:00', ",
+                    TruncUnit::Year => "strftime('%Y-01-01 00:00:00', ",
+                });
+                expr::<D, S>(arg, out)?;
+                out.push_char(')');
+            }
+            Dialect::Postgres => {
+                out.push(match unit {
+                    TruncUnit::Hour => "date_trunc('hour', ",
+                    TruncUnit::Day => "date_trunc('day', ",
+                    TruncUnit::Month => "date_trunc('month', ",
+                    TruncUnit::Year => "date_trunc('year', ",
+                });
+                expr::<D, S>(arg, out)?;
+                out.push_char(')');
+            }
+        }
+        return Ok(());
+    }
     if func == Func::Date {
         let Some(arg) = args.first() else {
             return Err(missing());
@@ -1163,7 +1240,13 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
             }
             (name, false, usize::MAX)
         }
-        Func::Date | Func::Extract(_) | Func::JsonNumberAt | Func::JsonTextAt => {
+        Func::Date
+        | Func::Extract(_)
+        | Func::JsonNumberAt
+        | Func::JsonTextAt
+        | Func::DateTrunc(_)
+        | Func::JsonText
+        | Func::SecondsBetween => {
             unreachable!("rendered above")
         }
         Func::Coalesce => ("COALESCE", false, usize::MAX),

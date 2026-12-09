@@ -7340,6 +7340,22 @@ Rust. A bit string binds as `varbit`, so the column decides the type, and Postgr
 whose length a `bit(n)` column does not take (Rails: `PostgresqlBitStringTest`, `CitextTest`,
 `HstoreTest`).
 
+## 179. SQLite connection options: directories, `database_exists`, shared cache (PY, D664)
+
+A file database whose parent directories are missing is still opened: they are created first
+(`Error::Configuration` if that fails), as Rails does for `sqlite3_create_folder`.
+
+```rust,ignore
+let opts = ConnectOptions::new("sqlite://tmp/data/app.sqlite3");
+assert!(!opts.database_exists()?);          // true for sqlite::memory:, Unsupported on PostgreSQL
+let db = Db::connect_with(opts.shared_cache(true)).await?;
+assert!(db.shared_cache());
+```
+
+Pragmas stay `.pragma("cache_size", "1000")`, `.journal_mode(..)`, `.synchronous(..)`; a file database starts
+from Rails 8's defaults and each option overrides one. A name or value that is not a plain word is an
+`Error::Configuration`. `shared_cache` and `database_exists` are `Error::Unsupported` on PostgreSQL.
+
 ## 180. Structure dump, load and purge (ST, D1003)
 
 `structure::dump(url, path, &StructureDump::default())` writes the schema as SQL (`db:structure:dump`),
@@ -7359,7 +7375,7 @@ plain words is `Error::Configuration`. `ConnectOptions::read_only(true)` opens t
 create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error::Unsupported`, use
 `preventing_writes()` there. `Db::database_exists(url)` answers without creating anything.
 
-## 177. Database tasks, create and drop (ST, D1005)
+## 182. Database tasks, create and drop (ST, D1005)
 
 `Db::create_database(url, options)` / `Db::drop_database(url)` answer `true` when they acted and
 `false` when the database was already there / already gone. On Postgres `options` is the
@@ -7382,18 +7398,99 @@ Store::filter(Store::name.eq("a")).change()
     .update_all(&db).await?;
 ```
 
-## SQLite shared cache and read uncommitted (RF, D970)
+## SQLite connection settings (RF, D970)
 
-`ConnectOptions::shared_cache(true)` opens the SQLite pool in shared-cache mode (`db.shared_cache()`
-reads it back). Only then does `TxOptions::new().isolation(Isolation::ReadUncommitted)` run on SQLite:
-the transaction sets `PRAGMA read_uncommitted = 1` when its `BEGIN` goes out and puts the previous
-value back before the commit or rollback. Without shared cache, or with any other level, the result is
-`Error::TransactionIsolation`. PostgreSQL refuses `shared_cache` with `Unsupported`. Rails' strict
-strings (`"name"` that is no column is an error) is a SQLite compile-time setting, `SQLITE_DQS=0`,
-that this crate cannot change (`forbid(unsafe_code)`); the typed API always quotes identifiers and
-binds values, so it never writes a double-quoted literal.
+`ConnectOptions` carries the SQLite settings Rails' `database.yml` has: `shared_cache`, `read_only`,
+`journal_mode`, `synchronous`, `pragma`, `lock_timeout` (SQLite `busy_timeout`) and `strict_strings`
+(sections 183 to 185 above). The pool always uses UTF-8. `Isolation::ReadUncommitted` runs only on a
+shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
 
-```rust
-let db = Db::connect_with(ConnectOptions::new(url).shared_cache(true)).await?;
-db.transaction_with(TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx| { /* .. */ Ok::<_, Error>(()) }).await?;
+## Truncate a timestamp (SA, D944)
+
+```rust,ignore
+// Event.group("date_trunc('hour', occurred_at)").count   # per-hour buckets
+use loco_orm::sql::{count, date_trunc, TruncUnit};
+
+let buckets: Vec<(Timestamp, i64)> = Event::query()
+    .group_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+    .select((date_trunc(TruncUnit::Hour, Event::occurred_at), count()))
+    .order_by(date_trunc(TruncUnit::Hour, Event::occurred_at))
+    .all(db)
+    .await?;
 ```
+
+`date_trunc(unit, expr)` cuts a timestamp to the start of its `Hour`, `Day`, `Month` or `Year` and reads back as a
+`Timestamp`. It renders `date_trunc('hour', x)` on PostgreSQL and `strftime('%Y-%m-%d %H:00:00', x)` on SQLite. The
+cut is made on the stored (UTC) value, so a local-time bucket needs the bounds computed in the application. NULL in,
+NULL out. (`extract` is Arel's `EXTRACT` and SQLite rejects it; use `date_trunc` or `date` for SQLite buckets.)
+
+## Read a JSON key (SA, D945)
+
+```rust,ignore
+// Event.where("properties->>'plan' = ?", "pro").count
+use loco_orm::sql::json_text;
+
+let pro: i64 = Event::filter(json_text(Event::properties, "plan").eq("pro")).count(db).await?;
+let dotted: i64 = Event::filter(json_text(Event::properties, "a.b").eq("x")).count(db).await?;
+```
+
+`json_text(doc, key)` is the text of one top-level key of a JSON column: `doc ->> 'key'` on PostgreSQL,
+`json_extract(doc, '$."key"')` on SQLite. The key is a literal, not a path, so `a.b` names one key (the SQLite path
+is quoted for you). It is NULL when the key is absent, the value is JSON null, or the document is NULL. A key that
+holds a double quote is `Error::Configuration` on SQLite. It returns the text of a scalar; a nested object comes back
+as its JSON text.
+
+## Set a column from a subquery (SA, D947)
+
+```rust,ignore
+// Visit.where(ended_at: nil).update_all("ended_at = (SELECT MAX(at) FROM events WHERE visit_id = visits.id),
+//                                        duration_s = <seconds between>")
+use loco_orm::sql::{max, seconds_between};
+
+let last_event = || {
+    Event::query()
+        .correlate::<Visit>()
+        .filter(Event::visit_id.eq(Visit::id))
+        .scalar(max(Event::occurred_at))
+};
+Visit::filter(Visit::ended_at.is_null())
+    .change()
+    .ended_at(last_event())
+    .duration_s(seconds_between(last_event(), Visit::started_at))
+    .update_all(db)
+    .await?;
+```
+
+`Query::correlate::<Outer>()` opens a subquery that may read the outer table; `.scalar(expr)` closes it as one value,
+`(SELECT expr FROM child WHERE ..)`, of the expression's type and always nullable (NULL when no row matches). Call
+`correlate` before `filter`, since the filter is what reads the outer table. `seconds_between(later, earlier)` is whole
+seconds: `CAST((julianday(later) - julianday(earlier)) * 86400 AS INTEGER)` on SQLite (floating, truncating toward
+zero) and `CAST(FLOOR(EXTRACT(EPOCH FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
+
+## 184. `Isolation::ReadUncommitted` on SQLite (PY, D666)
+
+```rust,ignore
+let db = Db::connect_with(ConnectOptions::new(url).shared_cache(true).max_connections(2)).await?;
+db.transaction_with(TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx| {
+    // sees rows another connection has written but not committed
+    Ok(())
+}).await?;
+```
+
+SQLite offers only this level, as Rails' `transaction_isolation_levels` does; it sets `PRAGMA read_uncommitted = 1`
+for the transaction and resets it to 0 before the `COMMIT` or `ROLLBACK`, so the pooled connection is clean afterwards.
+Without `shared_cache(true)` the call is `Error::TransactionIsolation` ("enable shared_cache .."), and any other level
+is `Error::TransactionIsolation` too. `default_isolation` stays PostgreSQL only.
+
+## 185. `strict_strings`: SQLite without double-quoted string literals (PY, D668)
+
+```rust,ignore
+let db = Db::connect_with(ConnectOptions::new("sqlite://app.db").strict_strings(true)).await?;
+// SELECT "nosuchcolumn"  -> Error (no such column), not the string 'nosuchcolumn'
+```
+
+Rails' `strict: true` for SQLite. It turns off `SQLITE_DBCONFIG_DQS_DML` and `_DDL` on every pooled connection as it
+is opened, so a misspelt double-quoted identifier is an error instead of a silent string. Quoted identifiers that name a
+real column and single-quoted literals are untouched. The default is off, as in Rails. On PostgreSQL the option is a
+documented no-op. The only `unsafe` is one `sqlite3_db_config` call in the tiny `loco-orm-sqlite-ffi` crate; `loco-orm`
+itself keeps `forbid(unsafe_code)`.
