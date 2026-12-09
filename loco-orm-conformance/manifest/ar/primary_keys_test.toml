@@ -278,7 +278,7 @@ area = "persistence"
 ruby = "test_quoted_primary_key_after_set_primary_key"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R03)"
+status = "na(R10)"
 decision = "D61"
 tags = ["was:na(R10)", "t1e:was:port"]
 
