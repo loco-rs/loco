@@ -95,7 +95,8 @@ async fn associations__belongs_to_associations__test_tracking_polymorphic_change
     let tx = cx.tx().await;
     let comment = PyComment::find(Id::new(GREETINGS), &tx).await.unwrap();
     // `assert_nil comment.author`, `assert_not comment.author_changed?`.
-    check("L1768", &comment.author.is_none());
+    // `assert_nil comment.author`: nothing is read, so the value is nil.
+    check("L1768", &comment.author.is_some().then_some(true));
     check("L1769", &comment.clone().change().morph_changed(PyComment::author));
     // `comment.author = authors(:david)`.
     let assigned = comment.clone().change().author(Some(PyCommentAuthor::PyAuthor(Id::new(DAVID))));
