@@ -89,9 +89,61 @@ pub enum Bind {
     /// A value that could not be encoded; executing a statement that carries it fails
     /// with `Error::Configuration` before anything is sent.
     Unencodable(String),
+    /// A value the column's type refuses, kept as the model's value so it can be read back and
+    /// reassigned; writing it fails like [`Unencodable`](Self::Unencodable) (Rails serialises at
+    /// save, not at assignment, D531).
+    Held(Held),
     /// A row value `(a, b)`: the value of a composite key (§2.2). The renderer writes one
     /// placeholder per component inside parentheses, so a driver never sees it.
     Row(Vec<Self>),
+}
+
+/// The typed value behind a [`Bind::Held`], and why it cannot be written.
+#[derive(Clone)]
+#[doc(hidden)]
+pub struct Held {
+    message: String,
+    value: std::sync::Arc<dyn HeldValue>,
+}
+
+/// What a [`Held`] keeps: a thread-safe value, read back by its type.
+trait HeldValue: Send + Sync {
+    fn as_any(&self) -> &dyn std::any::Any;
+}
+impl<T: Send + Sync + 'static> HeldValue for T {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+impl Held {
+    pub(crate) fn new<V: Send + Sync + 'static>(message: String, value: V) -> Self {
+        Self {
+            message,
+            value: std::sync::Arc::new(value),
+        }
+    }
+
+    /// Why the value cannot be written.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    pub(crate) fn get<V: 'static>(&self) -> Option<&V> {
+        (*self.value).as_any().downcast_ref::<V>()
+    }
+}
+
+impl std::fmt::Debug for Held {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Held").field(&self.message).finish()
+    }
+}
+impl PartialEq for Held {
+    fn eq(&self, other: &Self) -> bool {
+        self.message == other.message && std::sync::Arc::ptr_eq(&self.value, &other.value)
+    }
 }
 
 /// A value bound to a statement, as the database receives it: what
@@ -188,7 +240,7 @@ impl Bind {
             Self::Array(_, items) => {
                 Value::Array(items.iter().map(Self::to_value).collect::<Option<_>>()?)
             }
-            Self::Unencodable(_) | Self::Row(_) => return None,
+            Self::Unencodable(_) | Self::Held(_) | Self::Row(_) => return None,
         })
     }
 }
@@ -274,7 +326,10 @@ impl Numeric {
         let body = text.strip_prefix(['-', '+']).unwrap_or(text);
         let (int, frac) = body.split_once('.').map_or((body, ""), |(i, f)| (i, f));
         let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
-        if int.is_empty() || !digits(int) || !digits(frac) || (body.contains('.') && frac.is_empty())
+        if int.is_empty()
+            || !digits(int)
+            || !digits(frac)
+            || (body.contains('.') && frac.is_empty())
         {
             return Err(Error::Configuration(format!(
                 "`{text}` is not a decimal number"
@@ -929,6 +984,12 @@ pub trait AttributeType: 'static {
     fn deserialize(db: Self::Db) -> Self::Value;
     /// What the column stores for the model's value.
     fn serialize(value: &Self::Value) -> Self::Db;
+    /// [`serialize`](Self::serialize) for a type whose value may not fit the column. An `Err`
+    /// does not fail the assignment: the model holds the value and the write fails (Rails'
+    /// `serialize` raising at save, D531).
+    fn try_serialize(value: &Self::Value) -> std::result::Result<Self::Db, String> {
+        Ok(Self::serialize(value))
+    }
 }
 
 /// A column read and written through an [`AttributeType`]: `overloaded_float: Attr<IntegerAttr<f64>>`
@@ -980,12 +1041,18 @@ impl<T: AttributeType> PartialEq for Attr<T> {
 impl<T: AttributeType> SqlType for Attr<T> {
     const LOGICAL: LogicalType = <T::Db as SqlType>::LOGICAL;
     fn to_bind(&self) -> Bind {
-        T::serialize(&self.0).to_bind()
+        match T::try_serialize(&self.0) {
+            Ok(db) => db.to_bind(),
+            Err(message) => Bind::Held(Held::new(message, self.clone())),
+        }
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         Ok(<T::Db as SqlType>::decode(row, index)?.map(|db| Self(T::deserialize(db))))
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
+        if let Bind::Held(held) = bind {
+            return held.get::<Self>().cloned();
+        }
         <T::Db as SqlType>::from_bind(bind).map(|db| Self(T::deserialize(db)))
     }
 }
@@ -1023,24 +1090,43 @@ fn ruby_float_text(f: f64) -> String {
     if abs != 0.0 && !(1e-4..1e16).contains(&abs) {
         let text = format!("{f:e}");
         let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-        let mantissa = if mantissa.contains('.') { mantissa.to_owned() } else { format!("{mantissa}.0") };
+        let mantissa = if mantissa.contains('.') {
+            mantissa.to_owned()
+        } else {
+            format!("{mantissa}.0")
+        };
         let exponent: i32 = exponent.parse().unwrap_or(0);
-        return format!("{mantissa}e{}{:02}", if exponent < 0 { '-' } else { '+' }, exponent.abs());
+        return format!(
+            "{mantissa}e{}{:02}",
+            if exponent < 0 { '-' } else { '+' },
+            exponent.abs()
+        );
     }
     let text = f.to_string();
-    if text.contains('.') { text } else { format!("{text}.0") }
+    if text.contains('.') {
+        text
+    } else {
+        format!("{text}.0")
+    }
 }
 
 /// A datetime as Rails' `string_to_time` reads it: `2020-01-01 10:00:00[.fff]` or the `T` form.
 fn parse_datetime(text: &str) -> Option<NaiveDateTime> {
     let t = text.trim();
-    ["%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M", "%Y-%m-%d"]
-        .iter()
-        .find_map(|f| {
-            NaiveDateTime::parse_from_str(t, f)
+    [
+        "%Y-%m-%d %H:%M:%S%.f",
+        "%Y-%m-%dT%H:%M:%S%.f",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%d",
+    ]
+    .iter()
+    .find_map(|f| {
+        NaiveDateTime::parse_from_str(t, f).ok().or_else(|| {
+            Date::parse_from_str(t, f)
                 .ok()
-                .or_else(|| Date::parse_from_str(t, f).ok().and_then(|d| d.and_hms_opt(0, 0, 0)))
+                .and_then(|d| d.and_hms_opt(0, 0, 0))
         })
+    })
 }
 
 /// `attribute :x, :integer`: an `Integer`, over a column of type `Db` (`f64`, `i64`, ..).

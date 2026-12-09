@@ -30,3 +30,35 @@ pub struct PyComment {
     pub author: Option<PyCommentAuthor>,
 }
 crate::ser_model!(PyComment);
+
+/// `Class.new(Type::Value) { def serialize(_) = raise }` (`types_test.rb:8`): a user type that
+/// accepts any value and refuses to serialise it, so the value can be held, reassigned and read
+/// back, and only the write fails (D531).
+pub struct InvalidForDatabase;
+
+impl loco_orm::types::AttributeType for InvalidForDatabase {
+    type Value = String;
+    type Db = String;
+    fn cast(input: loco_orm::types::AttributeInput) -> loco_orm::Result<Option<String>> {
+        Ok(match input {
+            loco_orm::types::AttributeInput::Text(text) => Some(text),
+            _ => None,
+        })
+    }
+    fn deserialize(db: String) -> String {
+        db
+    }
+    fn serialize(value: &String) -> String {
+        value.clone()
+    }
+    fn try_serialize(_: &String) -> Result<String, String> {
+        Err("serialize raised".to_owned())
+    }
+}
+
+/// `attribute :foo, invalid_type`, over a string column.
+#[model(table = "overloaded_types")]
+pub struct PyInvalid {
+    pub id: Id<PyInvalid>,
+    pub inferred_string: Option<loco_orm::types::Attr<InvalidForDatabase>>,
+}

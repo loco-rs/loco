@@ -245,10 +245,17 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
                 && rest.trim_start().len() >= 3
                 && rest.trim_start()[..2].eq_ignore_ascii_case("on")
                 && !rest.trim_start().as_bytes()[2].is_ascii_alphanumeric();
+            // A bare alias after a subselect (`LATERAL (..) bar`, D563) is `AS "bar"` without the `AS`.
+            let after_paren = out.last() == Some(&Tok::Op(")".into()))
+                && c[i..]
+                    .iter()
+                    .find(|x| !x.is_whitespace())
+                    .is_none_or(|x| matches!(x, ')' | ','));
             let alias = lower
                 && !RESERVED.contains(&text.to_uppercase().as_str())
                 && ((out.last() == Some(&Tok::Word("AS".into())) && casts.last() != Some(&true))
                     || before_on
+                    || after_paren
                     || c.get(i) == Some(&'.'));
             out.push(if alias {
                 Tok::Ident(text)
@@ -276,11 +283,55 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
 
 /// Words PostgreSQL never reads as a bare name: they are not folded to a quoted identifier (D273).
 const RESERVED: &[&str] = &[
-    "ALL", "AND", "ANY", "AS", "ASC", "BETWEEN", "BY", "CASE", "CAST", "CROSS", "DESC", "DISTINCT",
-    "ELSE", "END", "EXCEPT", "EXISTS", "FALSE", "FETCH", "FOR", "FROM", "FULL", "GROUP", "HAVING",
-    "IN", "INNER", "INTERSECT", "IS", "JOIN", "LEFT", "LIKE", "LIMIT", "NATURAL", "NOT", "NULL",
-    "OFFSET", "ON", "OR", "ORDER", "OUTER", "RIGHT", "SELECT", "THEN", "TRUE", "UNION", "USING",
-    "WHEN", "WHERE", "WINDOW", "WITH",
+    "ALL",
+    "AND",
+    "ANY",
+    "AS",
+    "ASC",
+    "BETWEEN",
+    "BY",
+    "CASE",
+    "CAST",
+    "CROSS",
+    "DESC",
+    "DISTINCT",
+    "ELSE",
+    "END",
+    "EXCEPT",
+    "EXISTS",
+    "FALSE",
+    "FETCH",
+    "FOR",
+    "FROM",
+    "FULL",
+    "GROUP",
+    "HAVING",
+    "IN",
+    "INNER",
+    "INTERSECT",
+    "IS",
+    "JOIN",
+    "LEFT",
+    "LIKE",
+    "LIMIT",
+    "NATURAL",
+    "NOT",
+    "NULL",
+    "OFFSET",
+    "ON",
+    "OR",
+    "ORDER",
+    "OUTER",
+    "RIGHT",
+    "SELECT",
+    "THEN",
+    "TRUE",
+    "UNION",
+    "USING",
+    "WHEN",
+    "WHERE",
+    "WINDOW",
+    "WITH",
 ];
 
 /// The normalised form, for messages.
@@ -328,7 +379,9 @@ fn canon_join_aliases(toks: &[Tok]) -> (Vec<Tok>, Vec<String>) {
     };
     for w in toks.windows(4) {
         match w {
-            [Tok::Word(j), Tok::Ident(_), Tok::Word(a), Tok::Ident(alias)] if j == "JOIN" && a == "AS" => {
+            [Tok::Word(j), Tok::Ident(_), Tok::Word(a), Tok::Ident(alias)]
+                if j == "JOIN" && a == "AS" =>
+            {
                 note(alias);
             }
             [Tok::Word(j), Tok::Ident(_), Tok::Ident(alias), _] if j == "JOIN" => note(alias),
@@ -396,6 +449,7 @@ pub fn reason_holds(
     let mut term_order = false;
     let mut derived_names = false;
     let mut empty_projection = false;
+    let mut unbounded_limit = false;
     for r in reason.split('+') {
         match r.trim() {
             "redundant-parentheses" => drop_paren = true,
@@ -413,11 +467,27 @@ pub fn reason_holds(
             "on-term-order" => term_order = true,
             "derived-alias-names" => derived_names = true,
             "empty-projection" => empty_projection = true,
+            "unbounded-limit" => unbounded_limit = true,
             _ => return None,
         }
     }
     let mut rails = rails.to_vec();
     let mut loco = loco.to_vec();
+    let mut owned_binds: Vec<Value> = binds.to_vec();
+    if unbounded_limit {
+        // An `OFFSET` with no `LIMIT`: Rails spells the missing limit per dialect (`LIMIT -1` on
+        // SQLite, `LIMIT 18446744073709551615` on MySQL, nothing on Postgres); loco-orm binds
+        // `LIMIT ?` with `i64::MAX`. Fold both to no limit.
+        match fold_unbounded_limit(&rails, &loco, &owned_binds) {
+            Some((r, l, b)) => {
+                rails = r;
+                loco = l;
+                owned_binds = b;
+            }
+            None => return Some(false),
+        }
+    }
+    let binds: &[Value] = &owned_binds;
     if empty_projection {
         match drop_listed_columns(&rails, &loco) {
             Some(l) => loco = l,
@@ -944,6 +1014,38 @@ fn expand_stars(toks: &[Tok], schema: &Schema) -> Option<(Vec<Tok>, usize)> {
 /// which states no columns) against loco-orm's `SELECT "t"."a", .. FROM "t" ..`. Holds only where
 /// Rails' statement has `FROM` straight after `SELECT` and loco-orm's list is plain columns of the
 /// table Rails reads from; the loco list is then dropped and the rest must be identical.
+/// See `unbounded-limit` in `reason_holds`.
+fn fold_unbounded_limit(
+    rails: &[Tok],
+    loco: &[Tok],
+    binds: &[Value],
+) -> Option<(Vec<Tok>, Vec<Tok>, Vec<Value>)> {
+    let at = loco
+        .windows(2)
+        .position(|w| word(&w[0], "LIMIT") && w[1] == Tok::Placeholder)?;
+    let ordinal = loco[..at]
+        .iter()
+        .filter(|t| **t == Tok::Placeholder)
+        .count();
+    if binds.get(ordinal) != Some(&Value::I64(i64::MAX)) {
+        return None;
+    }
+    let mut l = loco.to_vec();
+    l.drain(at..at + 2);
+    let mut b = binds.to_vec();
+    b.remove(ordinal);
+    let mut r = rails.to_vec();
+    if let Some(p) = r.iter().position(|t| word(t, "LIMIT")) {
+        let end = match (r.get(p + 1), r.get(p + 2)) {
+            (Some(Tok::Op(m)), Some(Tok::Num(n))) if m == "-" && n == "1" => p + 3,
+            (Some(Tok::Num(n)), _) if n == "18446744073709551615" => p + 2,
+            _ => return None,
+        };
+        r.drain(p..end);
+    }
+    Some((r, l, b))
+}
+
 fn drop_listed_columns(rails: &[Tok], loco: &[Tok]) -> Option<Vec<Tok>> {
     if !(rails.first().is_some_and(|t| word(t, "SELECT"))
         && rails.get(1).is_some_and(|t| word(t, "FROM")))
@@ -989,7 +1091,11 @@ fn fold_derived_names(toks: &[Tok], schema: &Schema) -> Option<Vec<Tok>> {
         return None;
     }
     // The inner select: `( SELECT * FROM <table> )`, no deeper nesting.
-    let close = toks.iter().skip(from + 2).position(|t| op(t, ")")).map(|k| k + from + 2)?;
+    let close = toks
+        .iter()
+        .skip(from + 2)
+        .position(|t| op(t, ")"))
+        .map(|k| k + from + 2)?;
     let inner = &toks[from + 2..close];
     let [Tok::Word(select), Tok::Op(star), Tok::Word(inner_from), table] = inner else {
         return None;
@@ -1506,9 +1612,15 @@ mod tests {
     fn and_terms_reorder_only_when_the_order_is_free() {
         let re = |r: &str, l: &str| reorder_and_terms(&tokens(r), &tokens(l)).is_some();
         // Plain `AND` terms: any order.
-        assert!(re("SELECT 1 WHERE a = 1 AND b = 2", "SELECT 1 WHERE b = 2 AND a = 1"));
+        assert!(re(
+            "SELECT 1 WHERE a = 1 AND b = 2",
+            "SELECT 1 WHERE b = 2 AND a = 1"
+        ));
         // A top-level `OR` binds looser than `AND`: `a AND b OR c` is not `b OR c AND a`.
-        assert!(!re("SELECT 1 WHERE a = 1 AND b = 2 OR c = 3", "SELECT 1 WHERE b = 2 OR c = 3 AND a = 1"));
+        assert!(!re(
+            "SELECT 1 WHERE a = 1 AND b = 2 OR c = 3",
+            "SELECT 1 WHERE b = 2 OR c = 3 AND a = 1"
+        ));
         // The `AND` of a `BETWEEN` stays in its term, and the term still moves as one.
         let toks = tokens("SELECT 1 WHERE x BETWEEN 1 AND 2 AND y = 3");
         let span = condition_spans(&toks)[0];
@@ -1518,21 +1630,37 @@ mod tests {
             "SELECT 1 WHERE y = 3 AND x BETWEEN 1 AND 2"
         ));
         // A parenthesised `OR` is one term.
-        assert!(re("SELECT 1 WHERE (a = 1 OR b = 2) AND c = 3", "SELECT 1 WHERE c = 3 AND (a = 1 OR b = 2)"));
+        assert!(re(
+            "SELECT 1 WHERE (a = 1 OR b = 2) AND c = 3",
+            "SELECT 1 WHERE c = 3 AND (a = 1 OR b = 2)"
+        ));
     }
 
     /// `on-term-order` with `redundant-parentheses` flattens a pure-`AND` group only.
     #[test]
     fn and_groups_flatten_but_or_groups_do_not() {
         let holds = |r: &str, l: &str| {
-            reason_holds("redundant-parentheses+on-term-order", &tokens(r), &tokens(l), &[], false, S)
+            reason_holds(
+                "redundant-parentheses+on-term-order",
+                &tokens(r),
+                &tokens(l),
+                &[],
+                false,
+                S,
+            )
         };
         assert_eq!(
-            holds("SELECT 1 WHERE y = 2 AND z = 3 AND x = 1", "SELECT 1 WHERE x = 1 AND (y = 2 AND z = 3)"),
+            holds(
+                "SELECT 1 WHERE y = 2 AND z = 3 AND x = 1",
+                "SELECT 1 WHERE x = 1 AND (y = 2 AND z = 3)"
+            ),
             Some(true)
         );
         assert_eq!(
-            holds("SELECT 1 WHERE (a = 1 OR b = 2) AND c = 3", "SELECT 1 WHERE a = 1 OR (b = 2 AND c = 3)"),
+            holds(
+                "SELECT 1 WHERE (a = 1 OR b = 2) AND c = 3",
+                "SELECT 1 WHERE a = 1 OR (b = 2 AND c = 3)"
+            ),
             Some(false)
         );
     }
@@ -1546,15 +1674,33 @@ mod tests {
 
     #[test]
     fn a_bare_lower_case_qualifier_is_the_quoted_one() {
-        assert_eq!(tokens("counts.\"user_id\" = 1"), tokens("\"counts\".\"user_id\" = 1"));
-        assert_eq!(tokens("JOIN (SELECT 1) counts ON x"), tokens("JOIN (SELECT 1) \"counts\" ON x"));
+        assert_eq!(
+            tokens("counts.\"user_id\" = 1"),
+            tokens("\"counts\".\"user_id\" = 1")
+        );
+        assert_eq!(
+            tokens("JOIN (SELECT 1) counts ON x"),
+            tokens("JOIN (SELECT 1) \"counts\" ON x")
+        );
         // PostgreSQL folds `Counts` to `counts`, which is not `"Counts"`.
-        assert_ne!(tokens("Counts.\"user_id\""), tokens("\"Counts\".\"user_id\""));
-        assert_ne!(tokens("COUNTS.\"user_id\""), tokens("\"counts\".\"user_id\""));
-        assert_ne!(tokens("JOIN (SELECT 1) Counts ON x"), tokens("JOIN (SELECT 1) \"Counts\" ON x"));
+        assert_ne!(
+            tokens("Counts.\"user_id\""),
+            tokens("\"Counts\".\"user_id\"")
+        );
+        assert_ne!(
+            tokens("COUNTS.\"user_id\""),
+            tokens("\"counts\".\"user_id\"")
+        );
+        assert_ne!(
+            tokens("JOIN (SELECT 1) Counts ON x"),
+            tokens("JOIN (SELECT 1) \"Counts\" ON x")
+        );
         // A reserved word is never folded, in a fold position: `AS limit` is not `AS "limit"`.
         assert_ne!(tokens("SELECT 1 AS limit"), tokens("SELECT 1 AS \"limit\""));
-        assert_ne!(tokens("JOIN (SELECT 1) order ON x"), tokens("JOIN (SELECT 1) \"order\" ON x"));
+        assert_ne!(
+            tokens("JOIN (SELECT 1) order ON x"),
+            tokens("JOIN (SELECT 1) \"order\" ON x")
+        );
         assert_ne!(tokens("limit.\"id\""), tokens("\"limit\".\"id\""));
     }
 
@@ -1565,9 +1711,15 @@ mod tests {
             reason_holds("unqualified-column", &tokens(r), &tokens(l), &[], false, s)
         };
         let l = "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"name\" DESC";
-        assert_eq!(holds(&l.replace("\"users\".\"name\"", "users.name"), l), Some(true));
+        assert_eq!(
+            holds(&l.replace("\"users\".\"name\"", "users.name"), l),
+            Some(true)
+        );
         // `"Users".name` is a different table than `users`: not folded.
-        assert_eq!(holds(&l.replace("\"users\".\"name\"", "\"Users\".name"), l), Some(false));
+        assert_eq!(
+            holds(&l.replace("\"users\".\"name\"", "\"Users\".name"), l),
+            Some(false)
+        );
     }
 
     #[test]
@@ -1577,15 +1729,25 @@ mod tests {
             reason_holds("empty-projection", &tokens(r), &tokens(l), &[], false, s)
         };
         let r = "SELECT FROM \"users\" WHERE \"users\".\"id\" = 1";
-        let l = "SELECT \"users\".\"id\", \"users\".\"name\" FROM \"users\" WHERE \"users\".\"id\" = 1";
+        let l =
+            "SELECT \"users\".\"id\", \"users\".\"name\" FROM \"users\" WHERE \"users\".\"id\" = 1";
         assert_eq!(holds(r, l), Some(true));
         // The rest must be identical.
         assert_eq!(holds(r, &l.replace("= 1", "= 2")), Some(false));
         // A Rails statement with a list is never rewritten by it.
-        assert_eq!(holds(&r.replace("SELECT FROM", "SELECT \"users\".\"id\" FROM"), l), Some(false));
+        assert_eq!(
+            holds(&r.replace("SELECT FROM", "SELECT \"users\".\"id\" FROM"), l),
+            Some(false)
+        );
         // The list names columns of the source only, and plain columns only.
-        assert_eq!(holds(r, &l.replace("\"users\".\"name\"", "\"posts\".\"name\"")), Some(false));
-        assert_eq!(holds(r, &l.replace("\"users\".\"name\"", "COUNT(*)")), Some(false));
+        assert_eq!(
+            holds(r, &l.replace("\"users\".\"name\"", "\"posts\".\"name\"")),
+            Some(false)
+        );
+        assert_eq!(
+            holds(r, &l.replace("\"users\".\"name\"", "COUNT(*)")),
+            Some(false)
+        );
         // An empty list on both sides rewrites nothing.
         assert_eq!(holds(r, r), Some(false));
     }
@@ -1831,8 +1993,14 @@ mod tests {
                 "age"
             ]
         );
-        assert_eq!(names("products"), ["id", "price", "tags", "metadata"]);
-        assert_eq!(names("comments"), ["id", "parent_id", "author_id", "user_id"]);
+        assert_eq!(
+            names("products"),
+            ["id", "price", "tags", "metadata", "bitmap"]
+        );
+        assert_eq!(
+            names("comments"),
+            ["id", "parent_id", "author_id", "user_id"]
+        );
         assert_eq!(names("bar"), ["id", "score"]);
         assert_eq!(names("currency_rates"), ["id", "product_id", "rate"]);
         let class = |t: &str, c: &str| {
@@ -1860,21 +2028,48 @@ mod tests {
             )
         };
         let l = r#"SELECT "foo"."name" FROM (SELECT "zomg"."name" FROM "zomg") AS "foo""#;
-        assert_eq!(holds("SELECT name FROM (SELECT * FROM zomg) foo", l), Some(true));
-        assert_eq!(holds("SELECT name FROM (SELECT * FROM zomg) AS foo", l), Some(true));
+        assert_eq!(
+            holds("SELECT name FROM (SELECT * FROM zomg) foo", l),
+            Some(true)
+        );
+        assert_eq!(
+            holds("SELECT name FROM (SELECT * FROM zomg) AS foo", l),
+            Some(true)
+        );
         // Another alias, another table, a column the table lacks, a join, a WHERE: no.
         let other_alias = l.replace("\"foo\"", "\"bar\"");
-        assert_eq!(holds("SELECT name FROM (SELECT * FROM zomg) foo", &other_alias), Some(false));
-        // A name the table lacks is folded all the same; it must be the port's own name.
-        assert_eq!(holds("SELECT nope FROM (SELECT * FROM zomg) foo", l), Some(false));
-        let nope = l.replace("\"foo\".\"name\"", "\"foo\".\"nope\"");
-        assert_eq!(holds("SELECT nope FROM (SELECT * FROM zomg) foo", &nope), Some(true));
-        // A quoted inner table, and an inner list that is not `*`.
-        assert_eq!(holds("SELECT name FROM (SELECT * FROM \"zomg\") foo", l), Some(true));
-        assert_eq!(holds("SELECT name FROM (SELECT name FROM zomg) foo", l), Some(false));
-        assert_eq!(holds("SELECT name FROM (SELECT * FROM missing) foo", l), Some(false));
         assert_eq!(
-            holds("SELECT name FROM (SELECT * FROM zomg) foo WHERE name = 1", l),
+            holds("SELECT name FROM (SELECT * FROM zomg) foo", &other_alias),
+            Some(false)
+        );
+        // A name the table lacks is folded all the same; it must be the port's own name.
+        assert_eq!(
+            holds("SELECT nope FROM (SELECT * FROM zomg) foo", l),
+            Some(false)
+        );
+        let nope = l.replace("\"foo\".\"name\"", "\"foo\".\"nope\"");
+        assert_eq!(
+            holds("SELECT nope FROM (SELECT * FROM zomg) foo", &nope),
+            Some(true)
+        );
+        // A quoted inner table, and an inner list that is not `*`.
+        assert_eq!(
+            holds("SELECT name FROM (SELECT * FROM \"zomg\") foo", l),
+            Some(true)
+        );
+        assert_eq!(
+            holds("SELECT name FROM (SELECT name FROM zomg) foo", l),
+            Some(false)
+        );
+        assert_eq!(
+            holds("SELECT name FROM (SELECT * FROM missing) foo", l),
+            Some(false)
+        );
+        assert_eq!(
+            holds(
+                "SELECT name FROM (SELECT * FROM zomg) foo WHERE name = 1",
+                l
+            ),
             Some(false)
         );
         // Nothing bare to fold: the reason does not hold.
@@ -2161,8 +2356,22 @@ fn condition_spans(toks: &[Tok]) -> Vec<(usize, usize)> {
     let stop = |w: &str| {
         matches!(
             w,
-            "JOIN" | "INNER" | "LEFT" | "RIGHT" | "FULL" | "CROSS" | "WHERE" | "GROUP" | "HAVING"
-                | "ORDER" | "LIMIT" | "OFFSET" | "UNION" | "RETURNING" | "WINDOW" | "FOR"
+            "JOIN"
+                | "INNER"
+                | "LEFT"
+                | "RIGHT"
+                | "FULL"
+                | "CROSS"
+                | "WHERE"
+                | "GROUP"
+                | "HAVING"
+                | "ORDER"
+                | "LIMIT"
+                | "OFFSET"
+                | "UNION"
+                | "RETURNING"
+                | "WINDOW"
+                | "FOR"
         )
     };
     let mut spans = Vec::new();
@@ -2244,7 +2453,9 @@ fn drop_and_groups(toks: &[Tok]) -> Vec<Tok> {
         match t {
             Tok::Op(o) if o == "(" => {
                 let after = i > 0
-                    && (is(&toks[i - 1], "ON") || is(&toks[i - 1], "WHERE") || is(&toks[i - 1], "AND"))
+                    && (is(&toks[i - 1], "ON")
+                        || is(&toks[i - 1], "WHERE")
+                        || is(&toks[i - 1], "AND"))
                     && !toks.get(i + 1).is_some_and(|n| is(n, "SELECT"));
                 open.push((i, after, false));
             }
@@ -2264,9 +2475,12 @@ fn drop_and_groups(toks: &[Tok]) -> Vec<Tok> {
             _ => {}
         }
     }
-    toks.iter().zip(&drop).filter(|(_, d)| !**d).map(|(t, _)| t.clone()).collect()
+    toks.iter()
+        .zip(&drop)
+        .filter(|(_, d)| !**d)
+        .map(|(t, _)| t.clone())
+        .collect()
 }
-
 
 /// `rails` with the `AND` terms of each `WHERE` / `ON` put in the order `loco` has them; `None`
 /// unless every condition holds the same terms (literals read as placeholders) in both.

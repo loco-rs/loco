@@ -47,7 +47,7 @@ area = "arel"
 ruby = "test_skip should add an offset"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
@@ -58,7 +58,7 @@ area = "arel"
 ruby = "test_having adds a having clause"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
@@ -89,7 +89,7 @@ area = "arel"
 ruby = "test_backwards compat join takes a second argument for join type"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
@@ -100,7 +100,7 @@ area = "arel"
 ruby = "test_backwards compat join creates an outer join"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
@@ -111,7 +111,7 @@ area = "arel"
 ruby = "test_group should create a group"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port"]
 
@@ -208,7 +208,7 @@ area = "arel"
 ruby = "test_where returns a tree manager"
 class = "Arel::TableTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

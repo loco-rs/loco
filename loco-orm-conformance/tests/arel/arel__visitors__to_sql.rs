@@ -515,7 +515,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime()
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides(
+) {
     let cx = Cx::arel().await;
     let q = User::query().select(User::first_name.is_not_distinct_from(User::last_name));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -524,7 +525,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_column_names_on_both_sides() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_column_names_on_both_sides(
+) {
     let cx = Cx::arel().await;
     let q = User::query().select(User::first_name.is_distinct_from(User::last_name));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -542,7 +544,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_sh
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseand() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseand(
+) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.bit_and(16));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -551,7 +554,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseor() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseor(
+) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.bit_or(16));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -560,7 +564,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftleft() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftleft(
+) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.shift_left(4));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -569,7 +574,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftright() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftright(
+) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.shift_right(4));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -578,10 +584,87 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_sh
 }
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_bitwisenot() {
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_bitwisenot(
+) {
     let cx = Cx::arel().await;
     let q = Product::query().select(Product::bitmap.bit_not());
     let (rows, sql) = capture(q.all(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
+}
+
+// ---- D575: rows once n/a(R12), whose node has a typed form ------------------------------------
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_handle_nil() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::name.is_null()).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_apply_not_to_the_whole_expression()
+{
+    let cx = Cx::arel().await;
+    let both = User::id.eq(Id::<User>::new(10)) & User::id.eq(Id::<User>::new(11));
+    let (rows, sql) = capture(User::filter(!both).select(User::id).all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+/// Runs `cond` as `SELECT users.id FROM users WHERE <cond>` and judges the SQL against `key`.
+async fn id_where(cond: Cond<User>, key: &str) {
+    let cx = Cx::arel().await;
+    let q = User::filter(cond).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql(key, &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_and() {
+    id_where(
+        User::id.eq(Id::<User>::new(10)) & User::id.eq(Id::<User>::new(11)),
+        "L18",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_or() {
+    id_where(
+        User::id.eq(Id::<User>::new(10)) | User::id.eq(Id::<User>::new(11)),
+        "L18",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_not_preparable_when_an_array()
+{
+    id_where(User::id.in_list([1, 2, 3].map(Id::<User>::new)), "L548").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_preparable_when_a_subselect() {
+    id_in_users_where(User::name.eq("Aaron"), false, "L558").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_not_preparable_when_an_array(
+) {
+    id_where(User::id.not_in_list([1, 2, 3].map(Id::<User>::new)), "L744").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_preparable_when_a_subselect(
+) {
+    id_in_users_where(User::name.eq("Aaron"), true, "L754").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_nil() {
+    id_where(User::name.is_not_null(), "L18").await;
 }

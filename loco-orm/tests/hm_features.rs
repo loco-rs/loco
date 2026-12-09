@@ -153,7 +153,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(ids(car.related(Car::other_bulbs).all(db).await?), [two.id]);
     assert_eq!(ids(car.related(Car::old_bulbs).all(db).await?), [three.id]);
     assert_eq!(
-        ids(car.related(Car::bare_bulbs).order_by(Bulb::id.asc()).all(db).await?),
+        ids(car
+            .related(Car::bare_bulbs)
+            .order_by(Bulb::id.asc())
+            .all(db)
+            .await?),
         [one.id, two.id, three.id]
     );
     // A preload reads the same scope.

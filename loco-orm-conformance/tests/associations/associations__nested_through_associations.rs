@@ -17,13 +17,13 @@
 //! `as: :writer`) is `relation-primary-key`.
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::ah::*;
-use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail};
 use loco_orm_conformance::ar::assoc::f1::{Author as F1Author, Comment, Post as F1Post, Tag};
 use loco_orm_conformance::ar::assoc::n1::*;
 use loco_orm_conformance::ar::pk::{PkAuthor, PkMember};
 use loco_orm_conformance::fixtures::{
     categories, jobs, member_details, organizations, people, posts, references, sponsors,
 };
+use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :books, :posts, :subscriptions, :subscribers, :tags,
@@ -881,7 +881,11 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     let tx = cx.tx().await;
     let nsa = Organization::find(organizations::NSA, &tx).await.unwrap();
     let general = Id::<Category>::new(categories::GENERAL);
-    let categories = nsa.related(Organization::author_essay_categories).order_by(Category::id).all(&tx).await;
+    let categories = nsa
+        .related(Organization::author_essay_categories)
+        .order_by(Category::id)
+        .all(&tx)
+        .await;
     check("L589", &relation("Category", &categories));
     let orgs = Organization::query()
         .join(Organization::author_essay_categories)
@@ -890,7 +894,11 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         .all(&tx)
         .await;
     check("L593", &relation("Organization", &orgs));
-    let owned = nsa.related(Organization::author_owned_essay_category).first(&tx).await.unwrap();
+    let owned = nsa
+        .related(Organization::author_owned_essay_category)
+        .first(&tx)
+        .await
+        .unwrap();
     check("L595", &owned);
     let orgs = Organization::query()
         .join(Organization::author_owned_essay_category)
@@ -1005,7 +1013,11 @@ async fn associations__nested_through_associations__test_has_many_through_polymo
         .create(&tx)
         .await
         .unwrap();
-    let category = SrNCategory::new().name("Anything").create(&tx).await.unwrap();
+    let category = SrNCategory::new()
+        .name("Anything")
+        .create(&tx)
+        .await
+        .unwrap();
     SrNCategoryPost::new()
         .category_id(category.id)
         .post_id(post.id)
@@ -1131,7 +1143,8 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
 }
 
 #[tokio::test]
-async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload() {
+async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Author.includes(:misc_post_first_blue_tags_2).third`: the scope on `posts` sits on an
@@ -1148,11 +1161,15 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     let author = author.unwrap().unwrap();
     let tags = no_queries!("L566", author.misc_post_first_blue_tags_2().to_vec());
     // `assert_equal [blue], ..` sits inside `assert_no_queries`: the oracle records only the count.
-    same(tags.iter().map(|t| *t.id.get()).collect::<Vec<_>>(), vec![3]);
+    same(
+        tags.iter().map(|t| *t.id.get()).collect::<Vec<_>>(),
+        vec![3],
+    );
 }
 
 #[tokio::test]
-async fn associations__nested_through_associations__test_through_association_preload_doesnt_reset_source_association_if_already_preloaded() {
+async fn associations__nested_through_associations__test_through_association_preload_doesnt_reset_source_association_if_already_preloaded(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Author::query()
@@ -1167,11 +1184,15 @@ async fn associations__nested_through_associations__test_through_association_pre
         "L575",
         author.posts().first().unwrap().first_blue_tags_2().to_vec()
     );
-    same(tags.iter().map(|t| *t.id.get()).collect::<Vec<_>>(), vec![3]);
+    same(
+        tags.iter().map(|t| *t.id.get()).collect::<Vec<_>>(),
+        vec![3],
+    );
 }
 
 #[tokio::test]
-async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload_via_joins() {
+async fn associations__nested_through_associations__test_nested_has_many_through_with_conditions_on_source_associations_preload_via_joins(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // Rails adds a pointless `tags.id = tags.id` to force `includes` to join; it only matters to

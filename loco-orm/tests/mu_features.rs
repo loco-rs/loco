@@ -137,8 +137,18 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // A composite key is compared component by component in declaration order: `(1, 2)` and
     // `(2, 1)` are two rows, and each is found by its own key.
-    CpkBook::new().author_id(1).id(2).title("one-two").create(db).await?;
-    CpkBook::new().author_id(2).id(1).title("two-one").create(db).await?;
+    CpkBook::new()
+        .author_id(1)
+        .id(2)
+        .title("one-two")
+        .create(db)
+        .await?;
+    CpkBook::new()
+        .author_id(2)
+        .id(1)
+        .title("two-one")
+        .create(db)
+        .await?;
     assert_eq!(CpkBook::find((1, 2), db).await?.title, "one-two");
     assert_eq!(CpkBook::find((2, 1), db).await?.title, "two-one");
     assert!(matches!(
@@ -157,7 +167,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .find_each(1, db, async |book| {
             walked.push((book.author_id, book.id));
             if walked.len() > 6 {
-                return Err(Error::Configuration("the batch walk did not end".to_owned()));
+                return Err(Error::Configuration(
+                    "the batch walk did not end".to_owned(),
+                ));
             }
             Ok(())
         })

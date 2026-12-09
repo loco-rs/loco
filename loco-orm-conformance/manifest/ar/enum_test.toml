@@ -493,7 +493,7 @@ area = "attributes"
 ruby = "test_attributes_for_database"
 class = "EnumTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -759,7 +759,7 @@ area = "attributes"
 ruby = "test_data_type_of_Enum_type"
 class = "EnumTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -1005,7 +1005,7 @@ area = "attributes"
 ruby = "test_supports_attributes_declared_with_a_explicit_type"
 class = "EnumTest"
 kind = "test"
-status = "na(R10)"
+status = "port"
 decision = "D254"
 
 [[test]]

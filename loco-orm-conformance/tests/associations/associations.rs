@@ -186,3 +186,60 @@ async fn associations__test_reset_unloads_target() {
     check("L684", &!posts.is_loaded());
 }
 
+#[tokio::test]
+async fn associations__test_include_with_order_works() {
+    // `order: "id"` and `order: :id` are both the typed `order_by(Account::id)`; with `includes(:firm)` the
+    // first account loads with its firm in one extra statement.
+    use loco_orm_conformance::ar::assoc::a5::Account as A5Account;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let first = A5Account::query()
+        .order_by(A5Account::id)
+        .with(A5Account::firm)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L99", &*first);
+    let again = A5Account::query()
+        .order_by(A5Account::id)
+        .with(A5Account::firm)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L100", &*again);
+}
+
+#[tokio::test]
+async fn associations__test_eager_loading_should_not_change_count_of_children() {
+    // `includes(molecules: :electrons).references(:molecules).where("molecules.id is not null")` is a nested
+    // `eager_load` with a typed `is_not_null` on the joined table: the two electrons must not multiply the
+    // molecule.
+    use loco_orm_conformance::ar::ql::{QlElectron, QlLiquid, QlMolecule};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let liquid = QlLiquid::new().name("salty").create(&tx).await.unwrap();
+    let molecule = QlMolecule::new()
+        .liquid_id(*liquid.id.get() as i32)
+        .name("molecule_1")
+        .create(&tx)
+        .await
+        .unwrap();
+    for name in ["electron_1", "electron_2"] {
+        QlElectron::new()
+            .molecule_id(*molecule.id.get() as i32)
+            .name(name)
+            .create(&tx)
+            .await
+            .unwrap();
+    }
+    let liquids = QlLiquid::query()
+        .eager_load(QlLiquid::molecules.with(QlMolecule::electrons))
+        .filter(QlMolecule::id.is_not_null())
+        .order_by(QlLiquid::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L59", &liquids[0].molecules().len());
+}

@@ -2398,6 +2398,7 @@ started. `#[has_many(.., deprecated)]` (any relation kind) reports each use as a
 `Db::on_deprecated_association`, or fails it with `Error::DeprecatedAssociation`, per
 `Db::set_deprecated_associations(DeprecatedAssociations { mode: Warn | Raise | Notify, backtrace })`.
 `assoc(Rel).build_on(new, &db)` (has_one, belongs_to; D540) is `build` that first reports `MethodKind::Build` (`build_<name>`).
+A through preload reads hop by hop in include order (D542): one owner binds `= ?`, a polymorphic link tests its type column on the table it reads, the relation's `annotate` rides every stage, and the middle table is read as `t.*` (keys by column name, `Node::TableStar`); the second hop is skipped when the first is empty.
 `StatementEvent::transaction() -> Option<u64>` (D395, Rails `payload[:transaction]`) is the `id` of the
 `Started` event of the innermost open block (a savepoint that restarted its parent reports the parent's id),
 `None` outside a transaction; it is filled only while an `on_transaction` hook is registered.
@@ -3512,11 +3513,21 @@ A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the dr
 Built rows (D459): `Built::read(col)` reads an unsaved built row as a record: the value the shape sets, else the zero of a `NOT NULL` column with a database default (`#[column(default)]`), else `None`; `get` answers only the set values (guide §159).
 
 Scoped nested create (D495): `Query::create_with_nested(Parent::children, params)` is Rails `create_with(children_attributes: [..])`; `.create(new, db)` merges the relation's pinned values under `new` and saves the parent with its children, `.find_or_create_by(cond, new, db)` creates only on a miss (guide §158).
+
+Date parts (D561): `sql::extract(DatePart::Year, col)` is Arel `Extract`; it renders `EXTRACT(<PART> FROM x)` on every dialect, as Arel's ToSql does. PostgreSQL runs it; SQLite rejects it at run time, as in Rails. Typed `i64` nullable and sent as written, so PostgreSQL's `numeric` needs `cast::<i64, _>(..)` to read (guide §166).
+
+Lateral joins (D562): `Query::join_lateral::<N>(select, cond)` / `left_join_lateral` render `JOIN LATERAL (select) AS "<N::TABLE>" ON cond` on every dialect, as Arel's ToSql does. PostgreSQL runs it; SQLite rejects it at run time, as in Rails (guide §167).
 `Query::narrow_select` / `Query::reselect` / `Select::merge_select` (D458, guide §169): a scope may narrow the select list; `select` appends to it, `reselect` replaces it, `count` counts its single column, whole-record reads of a narrowed query are `Error::Configuration`; `merge_select` appends the merged projection and reads `(T, T2)`.
 `Select::eager_load` / `Select::with` (D458): a projected select may join a relation (`eager_load`); `with` is a documented no-op on a projection.
 - Polymorphic change tracking (D530, guide §162): `change.morph_changed(Model::field)` and `saved.morph_previously_changed(Model::field)` answer Rails' `author_changed?` / `author_previously_changed?` over a `#[morph_to]` field's key and kind columns.
+- Values a column type refuses (D531, guide §162): `AttributeType::try_serialize` (default `Ok(serialize(..))`) may return `Err`; the value is then held as the model's value (`Bind::Held`), so it can be reassigned and read back by `Changes::attribute`, and only the write (or a rendered query) fails with `Error::Configuration`.
 `Query::reads_alias::<A>()` (EA, D525, guide §161) declares that the statement reads an auto-aliased second visit of an eager-loaded table as the `alias!` handle `A`, so `A::col(..)` may filter and order on it; it adds no join and fails the query when no eager join of that table carries the alias.
 `Query::group_by_relation(relation, db)` (EA, D526, guide §161) groups by the foreign key of a `belongs_to` (every column of a composite key) and answers `Vec<(Target, i64)>`: the grouped `COUNT(*)`, then the target records the keys name (Rails `Model.group(:association).count`); a `through` relation is `Unsupported`.
+
+### 4.6.2 An extra projection beside eager-loaded records (D567)
+
+`Query::all_with(projection, db)` on an `eager_load` query reads `projection` first, then the records and their loaded targets, in one statement, and answers `(record, value)`: the value is that of the parent's first joined row. A `limit`/`offset` window cuts parents (the usual distinct-key pre-read).
+
 ### 4.6.1 `CUBE`, `ROLLUP` and `GROUPING SETS` (D566)
 
 `group_by(cube((a, b)))`, `rollup(..)` and `grouping_sets(..)` (in `loco_orm::sql`) group by several dimensions at once; `together((a, b))` is one parenthesised dimension (`CUBE ((a, b), c)`). PostgreSQL only: SQLite fails with `Error::Unsupported` naming the clause.

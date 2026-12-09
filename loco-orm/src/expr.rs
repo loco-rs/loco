@@ -3,7 +3,9 @@
 use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
 
-use crate::ast::{BinOp, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, WindowAst};
+use crate::ast::{
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, WindowAst,
+};
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
@@ -679,7 +681,16 @@ macro_rules! order_tuples {
     };
 }
 
-order_tuples!((O1, I1), (O2, I2), (O3, I3), (O4, I4), (O5, I5), (O6, I6), (O7, I7), (O8, I8));
+order_tuples!(
+    (O1, I1),
+    (O2, I2),
+    (O3, I3),
+    (O4, I4),
+    (O5, I5),
+    (O6, I6),
+    (O7, I7),
+    (O8, I8)
+);
 
 /// Comparison and ordering methods, available on every expression.
 pub trait Compare: IntoExpr {
@@ -929,6 +940,27 @@ pub trait Text: IntoExpr<Type = String> {
         Cond::from_node(pattern.into().node(self, true, true))
     }
 
+    /// `self ~ pattern`: POSIX regular-expression match (PostgreSQL; rendering on
+    /// SQLite is `Error::Unsupported`, as Arel raises there).
+    fn regexp(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), false, false))
+    }
+
+    /// Case-insensitive `regexp`: `self ~* pattern`.
+    fn regexp_ci(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), false, true))
+    }
+
+    /// `self !~ pattern`.
+    fn not_regexp(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), true, false))
+    }
+
+    /// Case-insensitive `not_regexp`: `self !~* pattern`.
+    fn not_regexp_ci(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), true, true))
+    }
+
     /// The text contains `literal` (no wildcards).
     fn contains(self, literal: impl Into<String>) -> Cond<Self::Scope> {
         Cond::from_node(Node::Contains {
@@ -955,6 +987,15 @@ pub trait Text: IntoExpr<Type = String> {
 }
 
 impl<X: IntoExpr<Type = String>> Text for X {}
+
+fn regexp_node(expr: Node, pattern: String, negated: bool, case_insensitive: bool) -> Node {
+    Node::Regexp {
+        expr: Box::new(expr),
+        pattern: Box::new(Node::Bind(Bind::Text(pattern))),
+        negated,
+        case_insensitive,
+    }
+}
 
 /// Naming a select-list entry, available on every expression.
 pub trait Alias: IntoExpr {
@@ -1533,17 +1574,55 @@ impl Bound {
 pub struct Frame {
     unit: FrameUnit,
     start: Bound,
-    end: Bound,
+    /// `None`: the frame is just `unit start` (`ROWS 5 PRECEDING`), which runs to the current row.
+    end: Option<Bound>,
 }
 
 impl Frame {
+    const fn end_ast(self) -> Option<FrameBound> {
+        match self.end {
+            Some(end) => Some(end.ast()),
+            None => None,
+        }
+    }
+
+    /// `ROWS start`: from `start` to the current row.
+    #[must_use]
+    pub const fn rows_from(start: Bound) -> Self {
+        Self {
+            unit: FrameUnit::Rows,
+            start,
+            end: None,
+        }
+    }
+
+    /// `RANGE start`: from `start` to the current row.
+    #[must_use]
+    pub const fn range_from(start: Bound) -> Self {
+        Self {
+            unit: FrameUnit::Range,
+            start,
+            end: None,
+        }
+    }
+
+    /// `GROUPS start`: from `start` to the current row.
+    #[must_use]
+    pub const fn groups_from(start: Bound) -> Self {
+        Self {
+            unit: FrameUnit::Groups,
+            start,
+            end: None,
+        }
+    }
+
     /// `ROWS BETWEEN start AND end`: bounds count rows.
     #[must_use]
     pub const fn rows(start: Bound, end: Bound) -> Self {
         Self {
             unit: FrameUnit::Rows,
             start,
-            end,
+            end: Some(end),
         }
     }
 
@@ -1554,7 +1633,7 @@ impl Frame {
         Self {
             unit: FrameUnit::Range,
             start,
-            end,
+            end: Some(end),
         }
     }
 
@@ -1564,7 +1643,7 @@ impl Frame {
         Self {
             unit: FrameUnit::Groups,
             start,
-            end,
+            end: Some(end),
         }
     }
 }
@@ -1626,8 +1705,37 @@ impl<S> Window<S> {
     /// from the start of the partition through the current row and its ties.
     #[must_use]
     pub const fn frame(mut self, frame: Frame) -> Self {
-        self.ast.frame = Some((frame.unit, frame.start.ast(), frame.end.ast()));
+        self.ast.frame = Some((frame.unit, frame.start.ast(), frame.end_ast()));
         self
+    }
+
+    /// A reference to a window the query defines with `window(name, ..)`: `OVER "name"`.
+    #[must_use]
+    pub fn named(name: &'static str) -> Self {
+        Self {
+            ast: WindowAst {
+                named: Some((name, true)),
+                ..WindowAst::default()
+            },
+            _marker: PhantomData,
+        }
+    }
+
+    /// Like [`Window::named`], with the name written as given instead of quoted: `OVER name`
+    /// (Arel's `over(Arel.sql("name"))`).
+    #[must_use]
+    pub fn named_unquoted(name: &'static str) -> Self {
+        Self {
+            ast: WindowAst {
+                named: Some((name, false)),
+                ..WindowAst::default()
+            },
+            _marker: PhantomData,
+        }
+    }
+
+    pub(crate) fn into_ast(self) -> WindowAst {
+        self.ast
     }
 }
 
@@ -1902,6 +2010,13 @@ pub fn upper<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::N
     Expr::from_node(Node::Func(Func::Upper, vec![expr.into_node()]))
 }
 
+/// `EXTRACT(part FROM expr)`: Arel's `Attribute#extract`. SQLite, which has no `EXTRACT`,
+/// reads the field with `strftime` (`date(..)` for [`DatePart::Date`]). NULL for a NULL
+/// argument.
+pub fn extract<X: IntoExpr>(part: DatePart, expr: X) -> Expr<X::Scope, i64, Nullable> {
+    Expr::from_node(Node::Func(Func::Extract(part), vec![expr.into_node()]))
+}
+
 /// `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the
 /// argument's.
 pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {
@@ -1967,7 +2082,12 @@ fn morph_id_node<P: Morph>() -> Node {
     let table = <P::Model as Model>::TABLE;
     match P::ID_COLUMNS {
         [only] => Node::column(table, only),
-        columns => Node::Row(columns.iter().map(|column| Node::column(table, column)).collect()),
+        columns => Node::Row(
+            columns
+                .iter()
+                .map(|column| Node::column(table, column))
+                .collect(),
+        ),
     }
 }
 
@@ -1988,7 +2108,10 @@ pub fn split_key(columns: &[&'static str], id: Bind) -> Vec<(&'static str, Bind)
         (columns, Bind::Row(parts)) if columns.len() == parts.len() => {
             columns.iter().copied().zip(parts).collect()
         }
-        (columns, _) => unreachable!("a key of {} columns binds as a row of as many parts", columns.len()),
+        (columns, _) => unreachable!(
+            "a key of {} columns binds as a row of as many parts",
+            columns.len()
+        ),
     }
 }
 

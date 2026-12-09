@@ -11,33 +11,85 @@ use loco_orm_conformance::prelude::*;
 async fn associations__belongs_to_associations__test_default() {
     let cx = Cx::new(&["developers", "ships"]).await;
     let tx = cx.tx().await;
-    let jamis = SrDeveloper::filter(SrDeveloper::name.eq("Jamis")).first(&tx).await.unwrap().unwrap();
+    let jamis = SrDeveloper::filter(SrDeveloper::name.eq("Jamis"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
 
     let ship = SrShipDefault::new().create(&tx).await.unwrap();
-    check("L208", &ship.related(SrShipDefault::developer).first(&tx).await.unwrap());
+    check(
+        "L208",
+        &ship
+            .related(SrShipDefault::developer)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
 
-    let ship = SrShipDefault::new().developer_id(jamis.id).create(&tx).await.unwrap();
-    check("L211", &ship.related(SrShipDefault::developer).first(&tx).await.unwrap());
+    let ship = SrShipDefault::new()
+        .developer_id(jamis.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L211",
+        &ship
+            .related(SrShipDefault::developer)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
 
     let ship = ship.change().developer_id(None).update(&tx).await.unwrap();
-    check("L214", &ship.related(SrShipDefault::developer).first(&tx).await.unwrap());
+    check(
+        "L214",
+        &ship
+            .related(SrShipDefault::developer)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_default_with_lambda() {
     let cx = Cx::new(&["developers", "ships"]).await;
     let tx = cx.tx().await;
-    let jamis = SrDeveloper::filter(SrDeveloper::name.eq("Jamis")).first(&tx).await.unwrap().unwrap();
+    let jamis = SrDeveloper::filter(SrDeveloper::name.eq("Jamis"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
 
     let ship = SrShipDefaultFirst::new().create(&tx).await.unwrap();
-    check("L229", &ship.related(SrShipDefaultFirst::developer).first(&tx).await.unwrap());
+    check(
+        "L229",
+        &ship
+            .related(SrShipDefaultFirst::developer)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
 
-    let ship = SrShipDefaultFirst::new().developer_id(jamis.id).create(&tx).await.unwrap();
-    check("L232", &ship.related(SrShipDefaultFirst::developer).first(&tx).await.unwrap());
+    let ship = SrShipDefaultFirst::new()
+        .developer_id(jamis.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    check(
+        "L232",
+        &ship
+            .related(SrShipDefaultFirst::developer)
+            .first(&tx)
+            .await
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
-async fn associations__eager__test_eager_with_has_many_through_join_model_ignores_default_includes() {
+async fn associations__eager__test_eager_with_has_many_through_join_model_ignores_default_includes()
+{
     let cx = Cx::new(&["authors", "posts", "comments"]).await;
     let tx = cx.tx().await;
     let david = ScAuthor::find(Id::new(1), &tx).await.unwrap();
@@ -54,11 +106,12 @@ async fn associations__eager__test_eager_with_has_many_through_join_model_ignore
 async fn associations__eager__test_eager_with_default_scope() {
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
-    let developer = EagerDeveloperWithDefaultScope::filter(EagerDeveloperWithDefaultScope::name.eq("David"))
-        .first(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let developer =
+        EagerDeveloperWithDefaultScope::filter(EagerDeveloperWithDefaultScope::name.eq("David"))
+            .first(&tx)
+            .await
+            .unwrap()
+            .unwrap();
     check(
         "L929/0:assert_equal",
         &Relation("Project", developer.projects().to_vec()),
@@ -69,11 +122,13 @@ async fn associations__eager__test_eager_with_default_scope() {
 async fn associations__eager__test_eager_with_default_scope_as_class_method() {
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
-    let developer = EagerDeveloperWithClassMethodDefaultScope::filter(EagerDeveloperWithClassMethodDefaultScope::name.eq("David"))
-        .first(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let developer = EagerDeveloperWithClassMethodDefaultScope::filter(
+        EagerDeveloperWithClassMethodDefaultScope::name.eq("David"),
+    )
+    .first(&tx)
+    .await
+    .unwrap()
+    .unwrap();
     check(
         "L937/0:assert_equal",
         &Relation("Project", developer.projects().to_vec()),
@@ -99,7 +154,10 @@ async fn associations__eager__test_eager_with_default_scope_as_class_method_usin
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
     let developer = EagerDeveloperWithClassMethodDefaultScope::query()
-        .find_by(EagerDeveloperWithClassMethodDefaultScope::name.eq("David"), &tx)
+        .find_by(
+            EagerDeveloperWithClassMethodDefaultScope::name.eq("David"),
+            &tx,
+        )
         .await
         .unwrap()
         .unwrap();
@@ -113,11 +171,13 @@ async fn associations__eager__test_eager_with_default_scope_as_class_method_usin
 async fn associations__eager__test_eager_with_default_scope_as_lambda() {
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
-    let developer = EagerDeveloperWithLambdaDefaultScope::filter(EagerDeveloperWithLambdaDefaultScope::name.eq("David"))
-        .first(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let developer = EagerDeveloperWithLambdaDefaultScope::filter(
+        EagerDeveloperWithLambdaDefaultScope::name.eq("David"),
+    )
+    .first(&tx)
+    .await
+    .unwrap()
+    .unwrap();
     check(
         "L962/0:assert_equal",
         &Relation("Project", developer.projects().to_vec()),
@@ -128,11 +188,13 @@ async fn associations__eager__test_eager_with_default_scope_as_lambda() {
 async fn associations__eager__test_eager_with_default_scope_as_block() {
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
-    let developer = EagerDeveloperWithBlockDefaultScope::filter(EagerDeveloperWithBlockDefaultScope::name.eq("David"))
-        .first(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let developer = EagerDeveloperWithBlockDefaultScope::filter(
+        EagerDeveloperWithBlockDefaultScope::name.eq("David"),
+    )
+    .first(&tx)
+    .await
+    .unwrap()
+    .unwrap();
     check(
         "L972/0:assert_equal",
         &Relation("Project", developer.projects().to_vec()),
@@ -143,11 +205,13 @@ async fn associations__eager__test_eager_with_default_scope_as_block() {
 async fn associations__eager__test_eager_with_default_scope_as_callable() {
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
-    let developer = EagerDeveloperWithCallableDefaultScope::filter(EagerDeveloperWithCallableDefaultScope::name.eq("David"))
-        .first(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let developer = EagerDeveloperWithCallableDefaultScope::filter(
+        EagerDeveloperWithCallableDefaultScope::name.eq("David"),
+    )
+    .first(&tx)
+    .await
+    .unwrap()
+    .unwrap();
     check(
         "L980/0:assert_equal",
         &Relation("Project", developer.projects().to_vec()),
@@ -155,7 +219,8 @@ async fn associations__eager__test_eager_with_default_scope_as_callable() {
 }
 
 #[tokio::test]
-async fn associations__nested_through_associations__test_joins_and_includes_from_through_models_not_included_in_association() {
+async fn associations__nested_through_associations__test_joins_and_includes_from_through_models_not_included_in_association(
+) {
     // Rails loops `[:includes, :preload, :joins, :eager_load]`, replacing `Club.default_scopes`
     // each time. `includes`/`preload` are `default_load = [category]` (D246); a default scope that
     // joins widens the query's table scope, which `default_scope` cannot (D451), so the
@@ -163,28 +228,49 @@ async fn associations__nested_through_associations__test_joins_and_includes_from
     let cx = Cx::new(&["categories", "clubs", "members", "memberships"]).await;
     let tx = cx.tx().await;
     let groucho = SxMember::find(1, &tx).await.unwrap();
-    check("L404", &groucho.related(SxMember::club_category).first(&tx).await);
-    check("L404#1", &groucho.related(SxMember::club_category).first(&tx).await);
+    check(
+        "L404",
+        &groucho.related(SxMember::club_category).first(&tx).await,
+    );
+    check(
+        "L404#1",
+        &groucho.related(SxMember::club_category).first(&tx).await,
+    );
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_with_custom_select_on_join_model_default_scope() {
+async fn associations__has_one_through_associations__test_has_one_through_with_custom_select_on_join_model_default_scope(
+) {
     let cx = Cx::new(&["members", "clubs", "memberships"]).await;
     let tx = cx.tx().await;
     // `members(:groucho).selected_club`: the join model's default scope narrows its select
     // list; the join reads `clubs.*` and the scope's condition only.
     let groucho = MgMember::find(1, &tx).await.unwrap();
-    let club = groucho.related(MgMember::selected_club).first(&tx).await.unwrap();
+    let club = groucho
+        .related(MgMember::selected_club)
+        .first(&tx)
+        .await
+        .unwrap();
     check("L421", &club);
 }
 
 #[tokio::test]
-async fn associations__inner_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations() {
+async fn associations__inner_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations(
+) {
     let cx = Cx::new(&["authors", "categorizations"]).await;
     let tx = cx.tx().await;
     let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
-    ScCategorization::new().author_id(Some(author.id)).create(&tx).await.unwrap();
-    ScCategorization::new().author_id(Some(author.id)).special(Some(true)).create(&tx).await.unwrap();
+    ScCategorization::new()
+        .author_id(Some(author.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    ScCategorization::new()
+        .author_id(Some(author.id))
+        .special(Some(true))
+        .create(&tx)
+        .await
+        .unwrap();
     let joined = ScAuthor::filter(ScAuthor::id.eq(author.id))
         .join(ScAuthor::special_categorizations)
         .all(&tx)
@@ -194,7 +280,8 @@ async fn associations__inner_join_association__test_the_default_scope_of_the_tar
 }
 
 #[tokio::test]
-async fn associations__inner_join_association__test_the_default_scope_of_the_target_is_correctly_aliased_when_joining_associations() {
+async fn associations__inner_join_association__test_the_default_scope_of_the_target_is_correctly_aliased_when_joining_associations(
+) {
     let cx = Cx::new(&["authors", "categorizations", "categories"]).await;
     let tx = cx.tx().await;
     let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
@@ -210,7 +297,9 @@ async fn associations__inner_join_association__test_the_default_scope_of_the_tar
         .unwrap();
     let categories = author
         .related(ScAuthor::categories)
-        .eager_load_as::<SpecialCategorizationsCategories, _, _>(ScCategory::special_categorizations)
+        .eager_load_as::<SpecialCategorizationsCategories, _, _>(
+            ScCategory::special_categorizations,
+        )
         .all(&tx)
         .await
         .unwrap();
@@ -218,7 +307,8 @@ async fn associations__inner_join_association__test_the_default_scope_of_the_tar
 }
 
 #[tokio::test]
-async fn associations__inner_join_association__test_the_correct_records_are_loaded_when_including_an_aliased_association() {
+async fn associations__inner_join_association__test_the_correct_records_are_loaded_when_including_an_aliased_association(
+) {
     let cx = Cx::new(&["authors", "categorizations", "categories"]).await;
     let tx = cx.tx().await;
     let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
@@ -234,7 +324,9 @@ async fn associations__inner_join_association__test_the_correct_records_are_load
         .unwrap();
     let categories = author
         .related(ScAuthor::categories)
-        .eager_load_as::<SpecialCategorizationsCategories, _, _>(ScCategory::special_categorizations)
+        .eager_load_as::<SpecialCategorizationsCategories, _, _>(
+            ScCategory::special_categorizations,
+        )
         .order_by(ScCategory::name.asc())
         .all(&tx)
         .await
@@ -244,12 +336,22 @@ async fn associations__inner_join_association__test_the_correct_records_are_load
 }
 
 #[tokio::test]
-async fn associations__left_outer_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations() {
+async fn associations__left_outer_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations(
+) {
     let cx = Cx::new(&["authors", "categorizations"]).await;
     let tx = cx.tx().await;
     let author = ScAuthor::new().name("Jon").create(&tx).await.unwrap();
-    ScCategorization::new().author_id(Some(author.id)).create(&tx).await.unwrap();
-    ScCategorization::new().author_id(Some(author.id)).special(Some(true)).create(&tx).await.unwrap();
+    ScCategorization::new()
+        .author_id(Some(author.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    ScCategorization::new()
+        .author_id(Some(author.id))
+        .special(Some(true))
+        .create(&tx)
+        .await
+        .unwrap();
     let joined = ScAuthor::filter(ScAuthor::id.eq(author.id))
         .left_join(ScAuthor::special_categorizations)
         .all(&tx)
@@ -261,19 +363,26 @@ async fn associations__left_outer_join_association__test_the_default_scope_of_th
 // ---- ported rows ---------------------------------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::mg::MgMember;
+use loco_orm_conformance::ar::assoc::q3::Relation;
 use loco_orm_conformance::ar::assoc::t4::LazyReader;
 use loco_orm_conformance::ar::assoc::{Comment, Post};
-use loco_orm_conformance::ar::assoc::q3::Relation;
-use loco_orm_conformance::ar::sc::{
-    EagerDeveloperWithBlockDefaultScope, EagerDeveloperWithCallableDefaultScope,
-    EagerDeveloperWithClassMethodDefaultScope, EagerDeveloperWithDefaultScope,
-    EagerDeveloperWithLambdaDefaultScope,
-    DefaultIncludeComment, ScAuthor, ScCategorization, ScCategory, SpecialCategorizationsCategories,
-};
 use loco_orm_conformance::ar::ds::{DsAuthor, DsLazyPost, FirstComment, FirstPost};
+use loco_orm_conformance::ar::sc::{
+    DefaultIncludeComment, EagerDeveloperWithBlockDefaultScope,
+    EagerDeveloperWithCallableDefaultScope, EagerDeveloperWithClassMethodDefaultScope,
+    EagerDeveloperWithDefaultScope, EagerDeveloperWithLambdaDefaultScope, ScAuthor,
+    ScCategorization, ScCategory, SpecialCategorizationsCategories,
+};
 use loco_orm_conformance::prelude::*;
 
-const FIXTURES: &[&str] = &["posts", "comments", "authors", "author_addresses", "people", "readers"];
+const FIXTURES: &[&str] = &[
+    "posts",
+    "comments",
+    "authors",
+    "author_addresses",
+    "people",
+    "readers",
+];
 
 #[tokio::test]
 async fn associations__eager__test_preload_has_many_with_association_condition_and_default_scope() {
@@ -301,7 +410,11 @@ async fn associations__eager__test_preload_has_many_with_association_condition_a
         .create(&tx)
         .await
         .unwrap();
-    let lazy = post.related(DsLazyPost::lazy_readers).all(&tx).await.unwrap();
+    let lazy = post
+        .related(DsLazyPost::lazy_readers)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L1214", &lazy.len());
     let both = post
         .related(DsLazyPost::lazy_readers_skimmers_or_not)
@@ -319,7 +432,8 @@ async fn associations__eager__test_preload_has_many_with_association_condition_a
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_with_default_scope_on_join_model() {
+async fn associations__has_one_through_associations__test_has_one_through_with_default_scope_on_join_model(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `authors(:david).comment_on_first_post`: through `FirstPost`, whose default scope is
@@ -385,7 +499,11 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_scope_ca
     let project = DsProject::new().create(&tx).await.unwrap();
     // `LazyBlockDeveloperCalledDavid.new(name: "Not David")`: the row's own name wins over the
     // default scope's.
-    let developer = CalledDavid::new().name("Not David").create(&tx).await.unwrap();
+    let developer = CalledDavid::new()
+        .name("Not David")
+        .create(&tx)
+        .await
+        .unwrap();
     project
         .assoc(DsProject::developers)
         .push(&developer, &tx)

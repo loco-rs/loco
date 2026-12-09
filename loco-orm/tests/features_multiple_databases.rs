@@ -14,7 +14,11 @@ pub struct Note {
 }
 
 async fn bodies(db: &Db) -> Result<Vec<String>> {
-    Note::query().order_by(Note::id).select(Note::body).all(db).await
+    Note::query()
+        .order_by(Note::id)
+        .select(Note::body)
+        .all(db)
+        .await
 }
 
 async fn every_check(a: &Db, b: &Db) -> Result<()> {
@@ -61,9 +65,11 @@ async fn two_databases_stay_apart() -> Result<()> {
     let a = Db::connect(&format!("sqlite://{}", paths[0].display())).await?;
     let b = Db::connect(&format!("sqlite://{}", paths[1].display())).await?;
     for db in [&a, &b] {
-        raw::execute("CREATE TABLE fmd_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)")
-            .run(db)
-            .await?;
+        raw::execute(
+            "CREATE TABLE fmd_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL)",
+        )
+        .run(db)
+        .await?;
     }
     let result = every_check(&a, &b).await;
     a.close().await;
@@ -79,10 +85,14 @@ async fn two_databases_stay_apart() -> Result<()> {
         // Two PostgreSQL databases would do; two schemas on separate pools behave the same.
         let joiner = if url.contains('?') { '&' } else { '?' };
         let a = Db::connect(&url).await?;
-        raw::execute("DROP SCHEMA IF EXISTS fmd_b CASCADE").run(&a).await?;
+        raw::execute("DROP SCHEMA IF EXISTS fmd_b CASCADE")
+            .run(&a)
+            .await?;
         raw::execute("CREATE SCHEMA fmd_b").run(&a).await?;
         let b = Db::connect(&format!("{url}{joiner}options=-c%20search_path%3Dfmd_b")).await?;
-        raw::execute("DROP TABLE IF EXISTS fmd_notes").run(&a).await?;
+        raw::execute("DROP TABLE IF EXISTS fmd_notes")
+            .run(&a)
+            .await?;
         for db in [&a, &b] {
             raw::execute("CREATE TABLE fmd_notes (id bigserial PRIMARY KEY, body text NOT NULL)")
                 .run(db)

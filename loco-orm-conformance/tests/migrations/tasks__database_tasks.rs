@@ -7,7 +7,8 @@
 //! `SchemaDumper.dump` is the real dump of one small table. The schema file is migration
 //! source, so Rails' `schema.rb` is `schema.rs`.
 use loco_orm::migrate::{
-    InternalMetadata, DatabaseTasks, DbConfig, DumpOptions, MigrateOptions, Migrations, SchemaFile, SchemaFormat,
+    DatabaseTasks, DbConfig, DumpOptions, InternalMetadata, MigrateOptions, Migrations, SchemaFile,
+    SchemaFormat,
 };
 use loco_orm::{ConnectOptions, Db};
 use loco_orm_conformance::mig::{Mig, Step};
@@ -586,13 +587,16 @@ async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_
     let tasks = tasks.protected_environments(&["default_env"]);
     check_err(
         "L115",
-        &tasks.check_protected_environments(m.db(), "default_env").await,
+        &tasks
+            .check_protected_environments(m.db(), "default_env")
+            .await,
     );
 }
 
 /// Rails' `[current_env.to_sym]`: a symbol and a string name the same environment.
 #[tokio::test]
-async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol() {
+async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_environment_which_name_is_a_symbol(
+) {
     if rails_skipped() {
         return;
     }
@@ -606,7 +610,9 @@ async fn tasks__database_tasks__test_raises_an_error_when_called_with_protected_
     let tasks = tasks.protected_environments(&["default_env"]);
     check_err(
         "L140",
-        &tasks.check_protected_environments(m.db(), "default_env").await,
+        &tasks
+            .check_protected_environments(m.db(), "default_env")
+            .await,
     );
 }
 
@@ -698,6 +704,8 @@ async fn tasks__database_tasks__test_raises_an_error_if_no_migrations_have_been_
     let tasks = DatabaseTasks::new(tmp("no_migrations"));
     check_err(
         "L159",
-        &tasks.check_protected_environments(m.db(), "default_env").await,
+        &tasks
+            .check_protected_environments(m.db(), "default_env")
+            .await,
     );
 }

@@ -5,8 +5,8 @@
 //! (`tests/querying/<module>.rs`) when porting its first test.
 #![allow(non_snake_case)]
 
-mod rr;
 mod hb;
+mod rr;
 mod s2_gaps;
 
 /// `annotate_test.rb`: 2 manifest rows, 2 `port`.
@@ -15,19 +15,22 @@ mod annotate;
 mod asynchronous_queries {}
 /// `batches_test.rb`: 110 manifest rows, 27 `port`.
 mod batches;
-mod batches_g2;
 mod batches_bx;
-mod bx_from;
+mod batches_g2;
 /// `bind_parameter_test.rb`: 17 manifest rows, 2 `port`.
 mod bind_parameter;
+mod bx_from;
 /// `calculations_test.rb`: 236 manifest rows, 168 `port`.
 mod calculations;
-mod calculations_q4;
-mod calculations_q5;
 mod calculations_c3;
 mod calculations_fc;
-mod finder_fc;
+mod calculations_q4;
+mod calculations_q5;
+mod calculations_sr;
 mod finder_ep;
+mod finder_fc;
+mod finder_qr;
+mod relations_qr;
 /// `column_alias_test.rb`: 1 manifest rows, 0 `port`.
 mod column_alias {}
 /// `excluding_test.rb`: 13 manifest rows, 12 `port`.
@@ -42,9 +45,11 @@ mod finder_q3;
 mod finder_q4;
 mod finder_q5;
 mod finder_q6;
+mod finder_sr;
 mod q3_gaps;
 /// `finder_respond_to_test.rb`: 9 manifest rows, 0 `port`.
 mod finder_respond_to {}
+mod dy;
 /// `null_relation_test.rb`: 14 manifest rows, 7 `port`.
 mod null_relation;
 /// `query_cache_test.rb`: 67 manifest rows, 0 `port`.
@@ -53,7 +58,6 @@ mod query_cache;
 mod query_logs;
 /// `relation_test.rb`: 59 manifest rows, 7 `port`.
 mod relation;
-mod dy;
 /// `relation/and_test.rb`: 3 manifest rows, 1 `port`.
 mod relation__and;
 /// `relation/delegation_test.rb`: 4 manifest rows, 0 `port`.
@@ -86,13 +90,14 @@ mod relation__where;
 mod relation__where_chain;
 /// `relation/where_clause_test.rb`: 22 manifest rows, 0 `port`.
 mod relation__where_clause {}
-/// `relation/with_test.rb`: 17 manifest rows, 11 `port`.
-mod relation__with;
 mod relation__update_all_r2;
 mod relation__update_all_r4;
+/// `relation/with_test.rb`: 17 manifest rows, 11 `port`.
+mod relation__with;
 /// `relations_test.rb`: 310 manifest rows, 111 `port`.
 mod relations;
 mod relations_q3;
+mod relations_r12;
 mod relations_r2;
 mod relations_r2_create;
 mod relations_r2_find;
@@ -115,9 +120,9 @@ mod statement_cache {}
 mod ql;
 /// `table_metadata_test.rb`: 1 manifest rows, 0 `port`.
 mod table_metadata {}
+/// Unit DS (D217): default-scope, `create_with` and `unscope` rows that wait on a framework limit.
+mod relation_ds;
 /// `unsafe_raw_sql_test.rb`: 37 manifest rows, 10 `port`.
 mod unsafe_raw_sql;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
-/// Unit DS (D217): default-scope, `create_with` and `unscope` rows that wait on a framework limit.
-mod relation_ds;

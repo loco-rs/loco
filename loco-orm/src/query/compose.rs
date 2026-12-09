@@ -26,6 +26,7 @@ fn sql_with_binds(ast: &SelectAst, dialect: Dialect) -> Result<(String, Vec<Valu
         .iter()
         .map(|b| match b {
             Bind::Unencodable(message) => Err(Error::Configuration(message.clone())),
+            Bind::Held(held) => Err(Error::Configuration(held.message().to_owned())),
             other => other
                 .to_value()
                 .ok_or_else(|| Error::Configuration("a bound value cannot be encoded".to_owned())),
@@ -97,7 +98,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn to_sql_inline(&self, dialect: Dialect) -> Result<String> {
         let mut ast = self.ast.clone();
         let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
-        if !M::ENUMERATE_COLUMNS && !M::IGNORED_COLUMNS && ast.columns == super::model_columns::<M>() {
+        if !M::ENUMERATE_COLUMNS
+            && !M::IGNORED_COLUMNS
+            && ast.columns == super::model_columns::<M>()
+        {
             ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
         }
         Ok(crate::render::select_inline(&ast, dialect)?

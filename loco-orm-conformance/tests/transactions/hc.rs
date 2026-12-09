@@ -49,3 +49,18 @@ async fn transactions__test_update_should_rollback_on_failure_2() {
         &author.related(hc::Author::posts).count(&tx).await.unwrap(),
     );
 }
+
+/// `Author.create!(name: "foo")`, then `name = nil; save`: the save fails validation and the
+/// record is still a persisted one. A persisted row is a value of the model type, so
+/// "not new_record?" is that the row is still there (D575).
+#[tokio::test]
+async fn transactions__test_transaction_state_is_cleared_when_record_is_persisted() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = hc::Author::new().name("foo").create(&tx).await.unwrap();
+    let id = author.id;
+    let saved = author.change().name(None::<String>).update(&tx).await;
+    check("L650", &saved.is_ok());
+    let found = hc::Author::find(id, &tx).await;
+    check("L651", &found.is_ok());
+}

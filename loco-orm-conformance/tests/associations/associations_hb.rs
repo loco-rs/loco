@@ -8,7 +8,6 @@ use loco_orm::load::chain_of;
 use loco_orm::{RelColumn, RelationInfo};
 use loco_orm_conformance::ar::assoc::a2;
 use loco_orm_conformance::ar::assoc::f1::Comment;
-use std::sync::atomic::Ordering;
 use loco_orm_conformance::ar::assoc::hb::*;
 use loco_orm_conformance::ar::assoc::n1;
 use loco_orm_conformance::ar::assoc::n1::Hotel;
@@ -20,6 +19,7 @@ use loco_orm_conformance::fixtures::{
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
+use std::sync::atomic::Ordering;
 
 fn info<R: loco_orm::Relation>(r: R) -> RelationInfo {
     RelationInfo::describe(r)
@@ -95,17 +95,41 @@ async fn reflection__test_nested() {
 #[tokio::test]
 async fn reflection__test_association_primary_key() {
     let _cx = Cx::new(&[]).await;
-    check("L445", &info(Author::posts).association_primary_key.map(RelColumn::name));
-    check("L446", &info(Author::essay).association_primary_key.map(RelColumn::name));
-    check("L447", &info(Essay::writer).association_primary_key.map(RelColumn::name));
-    check("L450", &info(Author::subscribers).association_primary_key.map(RelColumn::name));
+    check(
+        "L445",
+        &info(Author::posts)
+            .association_primary_key
+            .map(RelColumn::name),
+    );
+    check(
+        "L446",
+        &info(Author::essay)
+            .association_primary_key
+            .map(RelColumn::name),
+    );
+    check(
+        "L447",
+        &info(Essay::writer)
+            .association_primary_key
+            .map(RelColumn::name),
+    );
+    check(
+        "L450",
+        &info(Author::subscribers)
+            .association_primary_key
+            .map(RelColumn::name),
+    );
     check(
         "L451",
-        &info(Author::essay_category).association_primary_key.map(RelColumn::name),
+        &info(Author::essay_category)
+            .association_primary_key
+            .map(RelColumn::name),
     );
     check(
         "L452",
-        &info(Author::tags_with_primary_key).association_primary_key.map(RelColumn::name),
+        &info(Author::tags_with_primary_key)
+            .association_primary_key
+            .map(RelColumn::name),
     );
 }
 
@@ -114,9 +138,16 @@ async fn reflection__test_active_record_primary_key() {
     let _cx = Cx::new(&[]).await;
     check(
         "L466",
-        &info(Subscriber::subscriptions).active_record_primary_key.map(RelColumn::name),
+        &info(Subscriber::subscriptions)
+            .active_record_primary_key
+            .map(RelColumn::name),
     );
-    check("L467", &info(Author::essay).active_record_primary_key.map(RelColumn::name));
+    check(
+        "L467",
+        &info(Author::essay)
+            .active_record_primary_key
+            .map(RelColumn::name),
+    );
 }
 
 #[tokio::test]
@@ -131,15 +162,29 @@ async fn reflection__test_collection_association() {
 #[tokio::test]
 async fn reflection__test_foreign_key() {
     let _cx = Cx::new(&[]).await;
-    check("L521", &info(Author::posts).foreign_key.map(RelColumn::name));
-    check("L522", &info(Post::categorizations).foreign_key.map(RelColumn::name));
-    check("L523", &info(FirstPost::comment_with_inverse).foreign_key.map(RelColumn::name));
+    check(
+        "L521",
+        &info(Author::posts).foreign_key.map(RelColumn::name),
+    );
+    check(
+        "L522",
+        &info(Post::categorizations).foreign_key.map(RelColumn::name),
+    );
+    check(
+        "L523",
+        &info(FirstPost::comment_with_inverse)
+            .foreign_key
+            .map(RelColumn::name),
+    );
 }
 
 #[tokio::test]
 async fn reflection__test_foreign_key_is_inferred_from_model_name() {
     let _cx = Cx::new(&[]).await;
-    check("L527", &info(Post::comments).foreign_key.map(RelColumn::name));
+    check(
+        "L527",
+        &info(Post::comments).foreign_key.map(RelColumn::name),
+    );
 }
 
 #[tokio::test]
@@ -554,8 +599,14 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     let post = HtPost::find(THINKING, &tx).await.unwrap();
     let tag = HtTag::new().name("doomed").create(&tx).await.unwrap();
     post.assoc(HtPost::tags).push(&tag, &tx).await.unwrap();
-    check("L578", &post.related(HtPost::taggings).count(&tx).await.unwrap());
-    check("L579", &post.related(HtPost::tags).count(&tx).await.unwrap());
+    check(
+        "L578",
+        &post.related(HtPost::taggings).count(&tx).await.unwrap(),
+    );
+    check(
+        "L579",
+        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+    );
     let with_doomed = tags_of(&post, &tx).await;
     check("L580", &with_doomed.ser());
     let unlinked = post.assoc(HtPost::tags).delete(&tag, &tx).await.unwrap();
@@ -569,8 +620,14 @@ async fn associations__join_model__test_delete_associate_when_deleting_from_has_
     }
     check("L582", &removed.ser());
     check("L583", &remaining.len());
-    check("L584", &post.related(HtPost::tags).count(&tx).await.unwrap());
-    check("L585", &post.related(HtPost::taggings).count(&tx).await.unwrap());
+    check(
+        "L584",
+        &post.related(HtPost::tags).count(&tx).await.unwrap(),
+    );
+    check(
+        "L585",
+        &post.related(HtPost::taggings).count(&tx).await.unwrap(),
+    );
     check("L586", &remaining.ser());
 }
 
@@ -680,8 +737,8 @@ async fn associations__eager__test_associations_with_extensions_are_not_instance
 
 // ---- belongs_to_associations_test.rb: the RecordInvalid half of `create_account!` -----------------
 //
-// `client.account` read back as the unsaved account (L485, L486) is an in-memory record on an
-// owner (SPEC §12.7) and is not checked.
+// `client.account` read back as the unsaved account is the owner's pending `has_one` target
+// (a `Graph` draft, D519): L486 is checked, the attribute list of L485 has no typed read.
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_failing_create() {
@@ -693,6 +750,13 @@ async fn associations__belongs_to_associations__test_failing_create() {
         .create(a2::Account::new(), &tx)
         .await;
     check_err("L484", &account);
+    // `client.account` is the unsaved draft the failed create leaves (L485, L486): it is the
+    // owner's pending `has_one` target, a new record. Its attribute list (L485, nothing set
+    // and the columns this model does not carry) has no typed read, so only L486 is checked.
+    let graph = Graph::of(&client).has_one(a2::Firm::account, a2::Account::new());
+    let targets = graph.targets(a2::Firm::account);
+    let draft = targets.first().expect("the draft is attached");
+    check("L486", &draft.is_new());
 }
 
 // ---- has_many_associations_test.rb: a raising destroy rolls both back ---------------------------
@@ -739,11 +803,7 @@ async fn associations__has_many_associations__test_transaction_when_deleting_per
     ) {
         panic!("the destroy of the raising client ended with {failure:?}, not an aborted delete");
     }
-    let clients = firm
-        .related(RFirm::clients_of_firm)
-        .all(&tx)
-        .await
-        .unwrap();
+    let clients = firm.related(RFirm::clients_of_firm).all(&tx).await.unwrap();
     check("L1589", &rel("Client", &clients));
 }
 

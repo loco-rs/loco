@@ -731,7 +731,10 @@ async fn query_cache__test_exec_query_clear_cache() {
     // the cache goes.
     let _ = Post::query().first(&cache).await;
     check("L64", &size(&cache));
-    let _ = raw::select_all("SELECT 1").dirties_cache().run(&cache).await;
+    let _ = raw::select_all("SELECT 1")
+        .dirties_cache()
+        .run(&cache)
+        .await;
     check("L67", &size(&cache));
 }
 

@@ -12,18 +12,22 @@ mod merge;
 mod partial;
 pub use partial::Partial;
 mod readonly;
-pub use readonly::{Readonly, ReadonlyQuery};
 pub(crate) use merge::merge_terms;
+pub use readonly::{Readonly, ReadonlyQuery};
 mod scoping;
 pub use scoping::Scoped;
 
 pub use batches::{
-    loaded_batches, loaded_batches_by, Batch, BatchOrder, Cursor, InBatches, LoadedBatches, PrimaryKey,
+    loaded_batches, loaded_batches_by, Batch, BatchOrder, Cursor, InBatches, LoadedBatches,
+    PrimaryKey,
 };
 pub use load_async::Loading;
 
 pub use alias::TableAlias;
-pub use compose::{aggregate_of, exists, not_exists, select, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Correlated, InQuery, Locked, Part};
+pub use compose::{
+    aggregate_of, exists, not_exists, select, AggregateInfo, Composed, ComposedNil, ComposedWrite,
+    Convert, ConvertNil, Correlated, InQuery, Locked, Part,
+};
 #[doc(hidden)]
 pub use compose::{Exact, Lockable, Optional, Shaped, Subquery, ValuesOf};
 
@@ -61,7 +65,11 @@ pub(crate) fn default_order<M: Model>(ast: &mut SelectAst) {
             });
         }
         let mut keys: Vec<&'static str> = if M::COMPOSITE_ORDER.is_empty() {
-            M::COLUMNS.iter().filter(|c| c.primary_key).map(|c| c.name).collect()
+            M::COLUMNS
+                .iter()
+                .filter(|c| c.primary_key)
+                .map(|c| c.name)
+                .collect()
         } else {
             M::COMPOSITE_ORDER.to_vec()
         };
@@ -153,7 +161,9 @@ impl<M, S, L> Query<M, S, L> {
 }
 
 pub(crate) async fn resolve_disabled<E: Executor>(ast: &mut SelectAst, db: &E) -> Result<()> {
-    disabled::resolve(ast, db, disabled::Window::Sql).await.map(|_| ())
+    disabled::resolve(ast, db, disabled::Window::Sql)
+        .await
+        .map(|_| ())
 }
 
 pub(crate) use model_columns as model_columns_of;
@@ -549,11 +559,7 @@ impl<M: Model> Query<M, M, ()> {
             _marker: PhantomData,
         };
         // A single-table-inheritance subtype keeps its `type` condition even unscoped (D116).
-        let mut query = if M::STI {
-            M::__sti_scope(query)
-        } else {
-            query
-        };
+        let mut query = if M::STI { M::__sti_scope(query) } else { query };
         // A soft-delete model keeps `deleted_at IS NULL` even unscoped: only `with_deleted`
         // and `only_deleted` lift it (D215).
         if let Some(term) = soft_term::<M>() {
@@ -565,8 +571,7 @@ impl<M: Model> Query<M, M, ()> {
 
 /// `deleted_at IS NULL`, the condition every query of a `#[soft_delete]` model carries (D215).
 pub(crate) fn soft_term<M: Model>() -> Option<Node> {
-    M::SOFT_DELETE
-        .map(|column| Node::IsNull(Box::new(Node::column(M::TABLE, column))))
+    M::SOFT_DELETE.map(|column| Node::IsNull(Box::new(Node::column(M::TABLE, column))))
 }
 
 /// A join's `ON` with the soft-delete term of the joined model `N` read under `name` (an
@@ -737,7 +742,10 @@ impl<M: Model, S, L> Query<M, S, L> {
     #[must_use]
     pub fn filter_link<K: Model>(mut self, condition: Cond<K>) -> Self {
         assert!(
-            self.ast.joins.iter().any(|j| j.alias.unwrap_or(j.table) == K::TABLE),
+            self.ast
+                .joins
+                .iter()
+                .any(|j| j.alias.unwrap_or(j.table) == K::TABLE),
             "`filter_link` names a model no link of the relation joins"
         );
         self.ast.and_filter(condition.node());
@@ -787,6 +795,22 @@ impl<M: Model, S, L> Query<M, S, L> {
         C: IntoCond<S, I>,
     {
         self.ast.and_having(condition.into_cond_node());
+        self
+    }
+
+    /// Define a named window (Rails/Arel `window(name)`): `WINDOW "name" AS (..)`. Reference it
+    /// from a column with `Window::named(name)` (D538).
+    #[must_use]
+    pub fn window(mut self, name: &'static str, window: crate::expr::Window<S>) -> Self {
+        self.ast.windows.push((name, window.into_ast()));
+        self
+    }
+
+    /// Render the select with no projection at all (`SELECT FROM ..`), as Arel does for a
+    /// manager that never had `project` called (D538). Compile-only: databases reject it.
+    #[must_use]
+    pub fn bare_select(mut self) -> Self {
+        self.ast.bare = true;
         self
     }
 
@@ -1003,6 +1027,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
+            lateral: false,
             source: Some(Box::new(select.ast)),
             left: false,
             full: false,
@@ -1027,6 +1052,59 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<Opt<N>>, I>,
     {
         self.ast.joins.push(JoinAst {
+            lateral: false,
+            source: Some(Box::new(select.ast)),
+            left: true,
+            full: false,
+            assoc: None,
+            table: N::TABLE,
+            alias: Some(N::TABLE),
+            on: condition.node(),
+        });
+        self.rescope()
+    }
+
+    /// `INNER JOIN LATERAL (select) AS <N::TABLE> ON <condition>` (D562, Arel `Nodes::Lateral`): as
+    /// [`join_derived`](Self::join_derived), and the select may read the tables joined before it.
+    /// Arel writes `LATERAL (..)` on every dialect; PostgreSQL runs it and SQLite rejects it when
+    /// the statement runs, as in Rails.
+    pub fn join_lateral<N, S2, T, I>(
+        mut self,
+        select: Select<S2, N::Row>,
+        condition: Cond<T>,
+    ) -> Query<M, S::Plus<N>, L>
+    where
+        N: Model + compose::Shaped,
+        S: Scope,
+        T: Within<S::Plus<N>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            lateral: true,
+            source: Some(Box::new(select.ast)),
+            left: false,
+            full: false,
+            assoc: None,
+            table: N::TABLE,
+            alias: Some(N::TABLE),
+            on: condition.node(),
+        });
+        self.rescope()
+    }
+
+    /// `LEFT JOIN LATERAL (select) AS <N::TABLE> ON <condition>`: as
+    /// [`join_lateral`](Self::join_lateral), and the derived table's columns are nullable.
+    pub fn left_join_lateral<N, S2, T, I>(
+        mut self,
+        select: Select<S2, N::Row>,
+        condition: Cond<T>,
+    ) -> Query<M, S::Plus<Opt<N>>, L>
+    where
+        N: Model + compose::Shaped,
+        S: Scope,
+        T: Within<S::Plus<Opt<N>>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            lateral: true,
             source: Some(Box::new(select.ast)),
             left: true,
             full: false,
@@ -1047,6 +1125,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
+            lateral: false,
             source: None,
             left: false,
             full: false,
@@ -1066,6 +1145,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
+            lateral: false,
             source: None,
             left: true,
             full: false,
@@ -1143,11 +1223,17 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
         if ast.narrowed {
+            // The scope's columns come first in the row; the projection reads after them.
+            let skip = ast.columns.len();
             ast.columns.extend(nodes);
             ast.narrowed = false;
+            let inner = decoder::<S, I, P>();
             return Select {
                 ast,
-                decode: decoder::<S, I, P>(),
+                decode: std::sync::Arc::new(move |row: &Row, index: &mut usize| {
+                    *index += skip;
+                    inner(row, index)
+                }),
                 _marker: PhantomData,
             };
         }
@@ -1182,7 +1268,11 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// by each of its columns. The relation's key must be the target's key (a `belongs_to`
     /// with `primary_key = ..` pointing elsewhere is not supported); a group whose key is
     /// NULL or names no record is left out.
-    pub async fn group_by_relation<R, E>(self, _relation: R, db: &E) -> Result<Vec<(R::Target, i64)>>
+    pub async fn group_by_relation<R, E>(
+        self,
+        _relation: R,
+        db: &E,
+    ) -> Result<Vec<(R::Target, i64)>>
     where
         R: Relation<Source = M>,
         R::Target: Keyed + Clone,
@@ -1242,7 +1332,10 @@ impl<M: Model, S, L> Query<M, S, L> {
             hop.to_node(<R::Target as Model>::TABLE),
             groups.iter().map(|(key, _)| key.clone()),
         );
-        let targets = Query::<R::Target>::new().filter_node(filter).all(db).await?;
+        let targets = Query::<R::Target>::new()
+            .filter_node(filter)
+            .all(db)
+            .await?;
         let mut out = Vec::with_capacity(groups.len());
         for (key, n) in groups {
             if let Some(found) = targets.iter().find(|t| t.key().to_bind() == key) {
@@ -1297,7 +1390,11 @@ impl<M: Model, S, L> Query<M, S, L> {
             })
             .await?;
         let plan = plan_text(db.dialect(), &rows)?;
-        Ok(crate::exec::exec_explain(db.dialect(), &[(sql, binds)], |_, _| plan.clone()))
+        Ok(crate::exec::exec_explain(
+            db.dialect(),
+            &[(sql, binds)],
+            |_, _| plan.clone(),
+        ))
     }
 
     /// Do not answer this query, or the relations it loads, from a query cache, and do not
@@ -1321,12 +1418,17 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         let extra = self.loads.eager_columns();
         if !extra.is_empty() {
-            return self.all_joined(extra, db).await;
+            let rows = self
+                .all_joined(extra, Vec::new(), &|_, _| Ok(()), db)
+                .await?;
+            return Ok(rows.into_iter().map(|(out, ())| out).collect());
         }
         let skip = self.ast.skip_cache;
         let models = fetch_models::<M, E>(self.ast, db).await?;
         let values = if skip {
-            self.loads.load_together(&models, &crate::exec::Skipping(db)).await?
+            self.loads
+                .load_together(&models, &crate::exec::Skipping(db))
+                .await?
         } else {
             self.loads.load_together(&models, db).await?
         };
@@ -1346,15 +1448,26 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let values = self.loads.load_together(&rows, db).await?;
-        Ok(rows.into_iter().zip(values).map(|(m, v)| L::wrap(m, v)).collect())
+        Ok(rows
+            .into_iter()
+            .zip(values)
+            .map(|(m, v)| L::wrap(m, v))
+            .collect())
     }
 
     /// `all` for a query with `eager_load`s: one statement whose rows carry the parent and
     /// the joined targets; a parent that appears on several rows is one record.
-    async fn all_joined<E: Executor>(mut self, extra: Vec<Node>, db: &E) -> Result<Vec<L::Output>>
+    async fn all_joined<E: Executor, T>(
+        mut self,
+        extra: Vec<Node>,
+        lead: Vec<Node>,
+        read_lead: &(dyn Fn(&Row, &mut usize) -> Result<T> + Sync),
+        db: &E,
+    ) -> Result<Vec<(L::Output, T)>>
     where
         L: LoadSet<M>,
     {
+        let lead_len = lead.len();
         if self.ast.is_empty_set() {
             return Ok(Vec::new());
         }
@@ -1373,12 +1486,19 @@ impl<M: Model, S, L> Query<M, S, L> {
                 let key = Node::column(M::TABLE, name);
                 // `limited_ids_for`: the key and the order's columns, `DISTINCT` (never the whole row,
                 // which a `json` column cannot be compared in).
-                let (statement, key_at) = crate::render::limited_ids(&self.ast, key.clone(), db.dialect())?;
-                let logical = M::COLUMNS.iter().find(|c| c.name == name).map(|c| c.logical);
+                let (statement, key_at) =
+                    crate::render::limited_ids(&self.ast, key.clone(), db.dialect())?;
+                let logical = M::COLUMNS
+                    .iter()
+                    .find(|c| c.name == name)
+                    .map(|c| c.logical);
                 let mut ids: Vec<crate::types::Bind> = Vec::new();
                 let mut seen = std::collections::HashSet::new();
                 for row in db.__fetch(statement).await? {
-                    if let Some(bind) = logical.and_then(|l| key_bind_of(&row, key_at, l).transpose()).transpose()? {
+                    if let Some(bind) = logical
+                        .and_then(|l| key_bind_of(&row, key_at, l).transpose())
+                        .transpose()?
+                    {
                         if seen.insert(format!("{bind:?}")) {
                             ids.push(bind);
                         }
@@ -1400,7 +1520,8 @@ impl<M: Model, S, L> Query<M, S, L> {
                 );
             }
         }
-        let mut columns = model_columns::<M>();
+        let mut columns = lead;
+        columns.extend(model_columns::<M>());
         columns.extend(extra);
         self.ast.columns = columns;
         self.ast.kind = crate::ast::StatementKind::EagerLoad;
@@ -1412,7 +1533,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         let mut keys: Vec<crate::types::Bind> = Vec::new();
         let mut slots: Vec<usize> = Vec::new();
         for (index, row) in rows.iter().enumerate() {
-            let parent = M::__found(row, 0)?;
+            let parent = M::__found(row, lead_len)?;
             let slot = match parent.__key_bind().map(|(_, bind)| bind) {
                 Some(key) => match keys.iter().position(|k| *k == key) {
                     Some(at) => slots[at],
@@ -1434,13 +1555,41 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
         let values = self
             .loads
-            .load_rows(&parents, &groups, &rows, M::COLUMNS.len(), db)
+            .load_rows(&parents, &groups, &rows, lead_len + M::COLUMNS.len(), db)
             .await?;
-        Ok(parents
-            .into_iter()
-            .zip(values)
-            .map(|(m, v)| L::wrap(m, v))
-            .collect())
+        let mut out = Vec::with_capacity(parents.len());
+        for ((m, v), group) in parents.into_iter().zip(values).zip(&groups) {
+            let first = group.first().and_then(|i| rows.get(*i));
+            let read = match first {
+                Some(row) => read_lead(row, &mut 0)?,
+                None => return Err(Error::decode(0, "a joined parent has no row")),
+            };
+            out.push((L::wrap(m, v), read));
+        }
+        Ok(out)
+    }
+
+    /// `all` with an extra projection read beside each record (Rails
+    /// `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries
+    /// the extra attribute): the projection leads the select list, the records and their
+    /// `eager_load`ed targets follow, and each result is the loaded record with the projected
+    /// value of its first row. Needs an `eager_load` (the joined statement is the one that
+    /// carries both).
+    pub async fn all_with<P, I, E>(
+        self,
+        projection: P,
+        db: &E,
+    ) -> Result<Vec<(L::Output, P::Output)>>
+    where
+        L: LoadSet<M>,
+        P: Projection<S, I>,
+        E: Executor,
+    {
+        let extra = self.loads.eager_columns();
+        let mut lead = Vec::new();
+        projection.nodes(&mut lead);
+        let read: DecodeFn<P::Output> = decoder::<S, I, P>();
+        self.all_joined(extra, lead, &*read, db).await
     }
 
     /// `LEFT JOIN` the target of a relation and read it from the same statement, so the
@@ -2026,8 +2175,9 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                     }
                 }
                 Ok(None) => {
-                    return Err(Error::decode(0, "NULL primary key")
-                        .in_column(M::NAME, M::KEY_COLUMNS[0]));
+                    return Err(
+                        Error::decode(0, "NULL primary key").in_column(M::NAME, M::KEY_COLUMNS[0])
+                    );
                 }
                 Err(e) => return Err(e.in_column(M::NAME, M::KEY_COLUMNS[0])),
             }
@@ -2104,7 +2254,11 @@ pub(crate) fn related_query_of_values<R: Relation>(
             _ => return unowned_related_query::<R>(&hops, owner),
         }
     }
-    let bind = if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) };
+    let bind = if parts.len() == 1 {
+        parts.remove(0)
+    } else {
+        Bind::Row(parts)
+    };
     // The link's own key type reads the values back, so a `disable_joins` relation (one statement per
     // link) is read as it is from a record.
     match <R::Key as SqlType>::from_bind(&bind) {
@@ -2135,7 +2289,10 @@ fn unowned_related_query<R: Relation>(
         one => vec![one],
     };
     let key_terms = items.into_iter().enumerate().map(|(at, item)| {
-        match names.get(at).and_then(|n| owner.iter().find(|(name, _)| name == n)) {
+        match names
+            .get(at)
+            .and_then(|n| owner.iter().find(|(name, _)| name == n))
+        {
             Some((_, bind)) if !matches!(bind, Bind::Null(_)) => {
                 item.binary(BinOp::Eq, Node::Bind(bind.clone()))
             }
@@ -2161,7 +2318,10 @@ fn unowned_related_query<R: Relation>(
 
 /// A `disable_joins` relation (D231): the target's rows, found by the ids the links before the
 /// last produce when the query runs (`query/disabled.rs`).
-fn disabled_related_query<R: Relation>(key: &R::Key, hops: &[crate::load::Hop]) -> Query<R::Target> {
+fn disabled_related_query<R: Relation>(
+    key: &R::Key,
+    hops: &[crate::load::Hop],
+) -> Query<R::Target> {
     let disabled = crate::load::disabled_joins(hops, key.to_bind());
     let mut ast = SelectAst::new(<R::Target as Model>::TABLE, model_columns::<R::Target>());
     if let Some(last) = disabled.links.last() {
@@ -2211,7 +2371,11 @@ pub(crate) async fn owner_scope_rows<R: Relation, E: Executor>(
 }
 
 /// A key cell of `row` as a bind, by the column's logical type (the window's key read, EP, D248).
-fn key_bind_of(row: &Row, index: usize, logical: crate::types::LogicalType) -> Result<Option<Bind>> {
+fn key_bind_of(
+    row: &Row,
+    index: usize,
+    logical: crate::types::LogicalType,
+) -> Result<Option<Bind>> {
     use crate::types::LogicalType as L;
     Ok(match logical {
         L::SmallInt => row.get_i16(index)?.map(Bind::I16),
@@ -2223,11 +2387,10 @@ fn key_bind_of(row: &Row, index: usize, logical: crate::types::LogicalType) -> R
         L::Decimal => row.get_decimal(index)?.map(Bind::Decimal),
         L::Timestamp => row.get_timestamp(index)?.map(Bind::Timestamp),
         L::NaiveDateTime => row.get_naive_datetime(index)?.map(Bind::NaiveDateTime),
-        _ => {
-            return Err(Error::Configuration(
-                "an `eager_load` window needs an integer, text, uuid, date, decimal or timestamp key".into(),
-            ))
-        }
+        _ => return Err(Error::Configuration(
+            "an `eager_load` window needs an integer, text, uuid, date, decimal or timestamp key"
+                .into(),
+        )),
     })
 }
 
@@ -2328,7 +2491,24 @@ macro_rules! projection_tuples {
     };
 }
 
-projection_tuples!((P1, I1), (P2, I2), (P3, I3), (P4, I4), (P5, I5), (P6, I6), (P7, I7), (P8, I8), (P9, I9), (P10, I10), (P11, I11), (P12, I12), (P13, I13), (P14, I14), (P15, I15), (P16, I16));
+projection_tuples!(
+    (P1, I1),
+    (P2, I2),
+    (P3, I3),
+    (P4, I4),
+    (P5, I5),
+    (P6, I6),
+    (P7, I7),
+    (P8, I8),
+    (P9, I9),
+    (P10, I10),
+    (P11, I11),
+    (P12, I12),
+    (P13, I13),
+    (P14, I14),
+    (P15, I15),
+    (P16, I16)
+);
 
 fn decoder<S, I, P: Projection<S, I>>() -> DecodeFn<P::Output> {
     let f: fn(&Row, &mut usize) -> Result<P::Output> = decode_row::<S, I, P>;
@@ -2470,7 +2650,10 @@ impl<S, T> Select<S, T> {
     /// record to hold the loaded target, so the join only joins: the target's columns join the
     /// scope, nullable, for conditions and order, and the rows are the projection's.
     #[must_use]
-    pub fn eager_load<E, I>(mut self, spec: E) -> Select<S::Plus<Opt<<E::Rel as Relation>::Target>>, T>
+    pub fn eager_load<E, I>(
+        mut self,
+        spec: E,
+    ) -> Select<S::Plus<Opt<<E::Rel as Relation>::Target>>, T>
     where
         E: crate::load::EagerSpec,
         <E::Rel as Relation>::Source: Within<S, I>,
@@ -3119,7 +3302,12 @@ impl crate::exec::Db {
     /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`), and run `f` with the
     /// transaction and the row it got back. `Ok` commits, `Err` rolls back. A lock on SQLite
     /// is the write lock the transaction already holds (SPEC §4).
-    pub async fn with_lock<M, F, T, Er>(&self, record: &M, options: crate::exec::TxOptions, f: F) -> Result<T, Er>
+    pub async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        f: F,
+    ) -> Result<T, Er>
     where
         M: crate::model::Keyed + Send + Sync,
         F: AsyncFnOnce(&crate::exec::Transaction<'_>, M) -> Result<T, Er>,
@@ -3179,7 +3367,6 @@ impl crate::exec::Db {
     }
 }
 
-
 /// The bind a collected [`Value`] was; `None` for `NULL` and the nested forms (a collected
 /// statement keeps only the value, and a typed `NULL` needs its type).
 fn bind_of(value: &crate::types::Value) -> Option<crate::types::Bind> {
@@ -3227,7 +3414,10 @@ pub async fn explain_collected<E: crate::exec::Executor>(
                 feature: "explain over a bound NULL or array",
                 dialect,
             })?);
-            named.push(crate::exec::ExplainBind::new(format!("${}", i + 1), value.clone()));
+            named.push(crate::exec::ExplainBind::new(
+                format!("${}", i + 1),
+                value.clone(),
+            ));
         }
         let prefix = match dialect {
             crate::exec::Dialect::Sqlite => "EXPLAIN QUERY PLAN ",
@@ -3311,7 +3501,10 @@ pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
     }
     // `also_changed`: columns that choose the parent table (a polymorphic type), not values.
     let changed = draft.record().is_none()
-        || columns.iter().chain(also_changed).any(|c| draft.__changes(c));
+        || columns
+            .iter()
+            .chain(also_changed)
+            .any(|c| draft.__changes(c));
     if !changed && !always {
         return Ok(false);
     }

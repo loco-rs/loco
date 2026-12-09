@@ -11,10 +11,33 @@ use loco_orm_conformance::prelude::*;
 /// :owners, :pets, :toys, :jobs, :references, :companies, :members, :author_addresses,
 /// :subscribers, :books, :subscriptions, :developers, :categorizations, :essays, ..`
 const FIXTURES: &[&str] = &[
-    "posts", "readers", "people", "comments", "authors", "categories", "taggings", "tags", "owners",
-    "pets", "toys", "jobs", "references", "companies", "members", "author_addresses", "subscribers",
-    "books", "subscriptions", "developers", "categorizations", "essays", "categories_posts",
-    "clubs", "memberships", "organizations", "author_favorites",
+    "posts",
+    "readers",
+    "people",
+    "comments",
+    "authors",
+    "categories",
+    "taggings",
+    "tags",
+    "owners",
+    "pets",
+    "toys",
+    "jobs",
+    "references",
+    "companies",
+    "members",
+    "author_addresses",
+    "subscribers",
+    "books",
+    "subscriptions",
+    "developers",
+    "categorizations",
+    "essays",
+    "categories_posts",
+    "clubs",
+    "memberships",
+    "organizations",
+    "author_favorites",
 ];
 
 async fn thinking(tx: &Transaction<'_>) -> f1::Post {
@@ -54,23 +77,34 @@ async fn associations__has_many_through_associations__test_has_many_through_crea
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_associate_existing_with_nonstandard_primary_key_on_belongs_to() {
+async fn associations__has_many_through_associations__test_associate_existing_with_nonstandard_primary_key_on_belongs_to(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mary = t4::Author::find(2, &tx).await.unwrap();
-    let general = t4::Category::query().filter(t4::Category::name.eq("General")).first(&tx).await.unwrap().unwrap();
+    let general = t4::Category::query()
+        .filter(t4::Category::name.eq("General"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     t4::Categorization::new()
         .author_id(mary.id)
         .named_category_name(general.name.clone())
         .create(&tx)
         .await
         .unwrap();
-    let first = mary.related(t4::Author::named_categories).first(&tx).await.unwrap();
+    let first = mary
+        .related(t4::Author::named_categories)
+        .first(&tx)
+        .await
+        .unwrap();
     check("L991", &first);
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_collection_create_with_nonstandard_primary_key_on_belongs_to() {
+async fn associations__has_many_through_associations__test_collection_create_with_nonstandard_primary_key_on_belongs_to(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mary = t4::Author::find(2, &tx).await.unwrap();
@@ -86,12 +120,17 @@ async fn associations__has_many_through_associations__test_collection_create_wit
         .await
         .unwrap();
     check("L1005", &joined);
-    let all = mary.related(t4::Author::named_categories).order_by(t4::Category::id).all(&tx).await;
+    let all = mary
+        .related(t4::Author::named_categories)
+        .order_by(t4::Category::id)
+        .all(&tx)
+        .await;
     check("L1006", &relation("Category", &all));
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_collection_delete_with_nonstandard_primary_key_on_belongs_to() {
+async fn associations__has_many_through_associations__test_collection_delete_with_nonstandard_primary_key_on_belongs_to(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mary = t4::Author::find(2, &tx).await.unwrap();
@@ -100,7 +139,10 @@ async fn associations__has_many_through_associations__test_collection_delete_wit
         .create(t4::Category::new().name("Primary"), &tx)
         .await
         .unwrap();
-    mary.assoc(t4::Author::named_categories).delete(&category, &tx).await.unwrap();
+    mary.assoc(t4::Author::named_categories)
+        .delete(&category, &tx)
+        .await
+        .unwrap();
     let joined = t4::Categorization::query()
         .filter(t4::Categorization::author_id.eq(mary.id))
         .filter(t4::Categorization::named_category_name.eq(category.name.clone()))
@@ -113,17 +155,29 @@ async fn associations__has_many_through_associations__test_collection_delete_wit
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_collection_singular_ids_setter_with_string_primary_keys() {
+async fn associations__has_many_through_associations__test_collection_singular_ids_setter_with_string_primary_keys(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let awdr = t4::Book::find(1, &tx).await.unwrap();
-    let second = t4::Subscriber::find("webster132".to_owned(), &tx).await.unwrap();
-    awdr.assoc(t4::Book::subscribers).set_ids(["webster132".to_owned()], &tx).await.unwrap();
+    let second = t4::Subscriber::find("webster132".to_owned(), &tx)
+        .await
+        .unwrap();
+    awdr.assoc(t4::Book::subscribers)
+        .set_ids(["webster132".to_owned()], &tx)
+        .await
+        .unwrap();
     let after_set = awdr.related(t4::Book::subscribers).all(&tx).await.unwrap();
-    awdr.assoc(t4::Book::subscribers).set_ids(Vec::<String>::new(), &tx).await.unwrap();
+    awdr.assoc(t4::Book::subscribers)
+        .set_ids(Vec::<String>::new(), &tx)
+        .await
+        .unwrap();
     let after_clear = awdr.related(t4::Book::subscribers).all(&tx).await.unwrap();
     if !after_clear.is_empty() {
-        panic!("`subscriber_ids = []` left {} subscribers", after_clear.len());
+        panic!(
+            "`subscriber_ids = []` left {} subscribers",
+            after_clear.len()
+        );
     }
     check("L1047", &(after_set == vec![second]));
 }
@@ -134,23 +188,35 @@ async fn associations__has_many_through_associations__test_has_many_through_has_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = t3::Author::find(1, &tx).await.unwrap();
-    let comments = david.related(t3::Author::very_special_comments).all(&tx).await;
+    let comments = david
+        .related(t3::Author::very_special_comments)
+        .all(&tx)
+        .await;
     check("L971", &relation("VerySpecialComment", &comments));
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_associate_with_create_with_through_having_conditions() {
+async fn associations__has_many_through_associations__test_associate_with_create_with_through_having_conditions(
+) {
     // `impatient_people` is through `skimmers` (`where skimmer: true`): the join row carries it.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let thinking = t4::Post::find(2, &tx).await.unwrap();
-    let before = thinking.related(t4::Post::impatient_people).count(&tx).await.unwrap();
+    let before = thinking
+        .related(t4::Post::impatient_people)
+        .count(&tx)
+        .await
+        .unwrap();
     thinking
         .assoc(t4::Post::impatient_people)
         .create(t4::ReaderPerson::new().first_name("foo"), &tx)
         .await
         .unwrap();
-    let after = thinking.related(t4::Post::impatient_people).count(&tx).await.unwrap();
+    let after = thinking
+        .related(t4::Post::impatient_people)
+        .count(&tx)
+        .await
+        .unwrap();
     if after != before + 1 {
         panic!("impatient_people went from {before} to {after}");
     }
@@ -158,30 +224,55 @@ async fn associations__has_many_through_associations__test_associate_with_create
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_associate_with_create_and_invalid_options() {
+async fn associations__has_many_through_associations__test_associate_with_create_and_invalid_options(
+) {
     // `create` raises nothing and answers the unsaved record: the invalid row comes back as a
     // value that is read, and the association is unchanged.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = t4::Company::find(1, &tx).await.unwrap();
-    let before = firm.related(t4::Company::developers).count(&tx).await.unwrap();
-    let outcome = firm.assoc(t4::Company::developers).create(t4::Developer::new().name("0"), &tx).await;
+    let before = firm
+        .related(t4::Company::developers)
+        .count(&tx)
+        .await
+        .unwrap();
+    let outcome = firm
+        .assoc(t4::Company::developers)
+        .create(t4::Developer::new().name("0"), &tx)
+        .await;
     if outcome.is_ok() {
         panic!("a developer named `0` was saved");
     }
-    let after = firm.related(t4::Company::developers).count(&tx).await.unwrap();
+    let after = firm
+        .related(t4::Company::developers)
+        .count(&tx)
+        .await
+        .unwrap();
     check("L774", &(after as i64 - before as i64));
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_associate_with_create_bang_and_invalid_options() {
+async fn associations__has_many_through_associations__test_associate_with_create_bang_and_invalid_options(
+) {
     // `create!` raises `RecordInvalid`, which is `Error::Validation` and nothing else.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = t4::Company::find(1, &tx).await.unwrap();
-    let before = firm.related(t4::Company::developers).count(&tx).await.unwrap();
-    let raised = firm.assoc(t4::Company::developers).create(t4::Developer::new().name("0"), &tx).await.unwrap_err();
-    let after = firm.related(t4::Company::developers).count(&tx).await.unwrap();
+    let before = firm
+        .related(t4::Company::developers)
+        .count(&tx)
+        .await
+        .unwrap();
+    let raised = firm
+        .assoc(t4::Company::developers)
+        .create(t4::Developer::new().name("0"), &tx)
+        .await
+        .unwrap_err();
+    let after = firm
+        .related(t4::Company::developers)
+        .count(&tx)
+        .await
+        .unwrap();
     if !matches!(raised, loco_orm::Error::Validation(_)) {
         panic!("expected a validation error, got {raised:?}");
     }
@@ -193,7 +284,10 @@ async fn associations__has_many_through_associations__test_push_with_invalid_rec
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = t4::Company::find(1, &tx).await.unwrap();
-    let pushed = firm.assoc(t4::Company::developers).create(t4::Developer::new().name("0"), &tx).await;
+    let pushed = firm
+        .assoc(t4::Company::developers)
+        .create(t4::Developer::new().name("0"), &tx)
+        .await;
     check_err("L794", &pushed);
 }
 
@@ -203,19 +297,31 @@ async fn associations__has_many_through_associations__test_push_with_invalid_joi
     let tx = cx.tx().await;
     let firm = t4::Company::find(1, &tx).await.unwrap();
     // A new developer, then a stored one: both fail on the join row.
-    let created = firm.assoc(t4::Company::strict_developers).create(t4::Developer::new().name("lifo"), &tx).await;
+    let created = firm
+        .assoc(t4::Company::strict_developers)
+        .create(t4::Developer::new().name("lifo"), &tx)
+        .await;
     check_err("L803", &created);
     let lifo = t4::Developer::new().name("lifo").create(&tx).await.unwrap();
-    let pushed = firm.assoc(t4::Company::strict_developers).push(&lifo, &tx).await;
+    let pushed = firm
+        .assoc(t4::Company::strict_developers)
+        .push(&lifo, &tx)
+        .await;
     check_err("L808", &pushed);
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_polymorphic_with_primary_key_option() {
+async fn associations__has_many_through_associations__test_has_many_through_polymorphic_with_primary_key_option(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = t4::Author::find(1, &tx).await.unwrap();
-    let general = t4::Category::query().filter(t4::Category::name.eq("General")).first(&tx).await.unwrap().unwrap();
+    let general = t4::Category::query()
+        .filter(t4::Category::name.eq("General"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let categories = david.related(t4::Author::essay_categories).all(&tx).await;
     check("L1154", &relation("Category", &categories));
     let joined = t4::Author::query()
@@ -240,8 +346,16 @@ async fn associations__has_many_through_associations__test_has_many_through_poly
 async fn associations__has_many_through_associations__test_has_many_through_with_source_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = t4::Author::query().order_by(t4::Author::id).first(&tx).await.unwrap().unwrap();
-    let read = first.related(t4::Author::lazy_readers_skimmers_or_not).all(&tx).await;
+    let first = t4::Author::query()
+        .order_by(t4::Author::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let read = first
+        .related(t4::Author::lazy_readers_skimmers_or_not)
+        .all(&tx)
+        .await;
     check("L1115", &relation("LazyReader", &read));
     let preloaded = t4::Author::query()
         .with(t4::Author::lazy_readers_skimmers_or_not)
@@ -250,7 +364,13 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .await
         .unwrap()
         .unwrap();
-    check("L1116", &relation("LazyReader", &Ok::<_, loco_orm::Error>(preloaded.lazy_readers_skimmers_or_not().to_vec())));
+    check(
+        "L1116",
+        &relation(
+            "LazyReader",
+            &Ok::<_, loco_orm::Error>(preloaded.lazy_readers_skimmers_or_not().to_vec()),
+        ),
+    );
     let eager = t4::Author::query()
         .eager_load(t4::Author::lazy_readers_skimmers_or_not)
         .order_by(t4::Author::id)
@@ -258,19 +378,52 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .await
         .unwrap()
         .unwrap();
-    check("L1117", &relation("LazyReader", &Ok::<_, loco_orm::Error>(eager.lazy_readers_skimmers_or_not().to_vec())));
+    check(
+        "L1117",
+        &relation(
+            "LazyReader",
+            &Ok::<_, loco_orm::Error>(eager.lazy_readers_skimmers_or_not().to_vec()),
+        ),
+    );
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_has_many_through_polymorphic_with_rewhere() {
+async fn associations__has_many_through_associations__test_has_many_through_polymorphic_with_rewhere(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = t4::TaggedPost::new().title("Tagged").body("Post").create(&tx).await.unwrap();
-    post.assoc(t4::TaggedPost::tags).create(t4::Tag::new().name("Tag"), &tx).await.unwrap();
-    let preloaded = t4::TaggedPost::query().with(t4::TaggedPost::tags).order_by(t4::TaggedPost::id).last(&tx).await.unwrap().unwrap();
-    check("L1149", &relation("Tag", &Ok::<_, loco_orm::Error>(preloaded.tags().to_vec())));
-    let eager = t4::TaggedPost::query().eager_load(t4::TaggedPost::tags).order_by(t4::TaggedPost::id).last(&tx).await.unwrap().unwrap();
-    check("L1150", &relation("Tag", &Ok::<_, loco_orm::Error>(eager.tags().to_vec())));
+    let post = t4::TaggedPost::new()
+        .title("Tagged")
+        .body("Post")
+        .create(&tx)
+        .await
+        .unwrap();
+    post.assoc(t4::TaggedPost::tags)
+        .create(t4::Tag::new().name("Tag"), &tx)
+        .await
+        .unwrap();
+    let preloaded = t4::TaggedPost::query()
+        .with(t4::TaggedPost::tags)
+        .order_by(t4::TaggedPost::id)
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1149",
+        &relation("Tag", &Ok::<_, loco_orm::Error>(preloaded.tags().to_vec())),
+    );
+    let eager = t4::TaggedPost::query()
+        .eager_load(t4::TaggedPost::tags)
+        .order_by(t4::TaggedPost::id)
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L1150",
+        &relation("Tag", &Ok::<_, loco_orm::Error>(eager.tags().to_vec())),
+    );
 }
 
 #[tokio::test]
@@ -278,13 +431,25 @@ async fn associations__has_many_through_associations__test_associating_new() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // Rails' `setup` creates a dummy `Person` to force the column loads; the recorded ids follow it.
-    HmtPerson::new().first_name("gummy").create(&tx).await.unwrap();
+    HmtPerson::new()
+        .first_name("gummy")
+        .create(&tx)
+        .await
+        .unwrap();
     let thinking = CPost::find(2, &tx).await.unwrap();
     // `posts(:thinking).people << new_person` saves the person and its join row. Rails' query
     // counts (`assert_queries_count(1, 0, 4, 1)`) include a savepoint and its release, which a
     // plain pair of inserts here does not send, so only the association read is asserted.
-    thinking.assoc(CPost::people).create(HmtPerson::new().first_name("bob"), &tx).await.unwrap();
-    let people = thinking.related(CPost::people).order_by(HmtPerson::id).all(&tx).await;
+    thinking
+        .assoc(CPost::people)
+        .create(HmtPerson::new().first_name("bob"), &tx)
+        .await
+        .unwrap();
+    let people = thinking
+        .related(CPost::people)
+        .order_by(HmtPerson::id)
+        .all(&tx)
+        .await;
     check("L346", &relation("Person", &people));
 }
 
@@ -303,7 +468,10 @@ async fn associations__has_many_through_associations__test_preload_with_nested_a
         .await
         .unwrap();
     // Inside `assert_no_queries`: `assert_equal 1, posts[0].author_favorites_with_scope.length`.
-    check("L93/0:assert_equal", &posts[0].author_favorites_with_scope().len());
+    check(
+        "L93/0:assert_equal",
+        &posts[0].author_favorites_with_scope().len(),
+    );
 }
 
 #[tokio::test]
@@ -383,9 +551,22 @@ async fn associations__has_many_through_associations__test_association_callback_
     f1::reset_pwc_log();
     let post = thinking(&tx).await;
     let rel = || post.assoc(f1::Post::people_with_callbacks);
-    let last = |n: usize| -> Vec<(loco_orm_conformance::mig::Sym, loco_orm_conformance::mig::Sym, String)> {
+    let last = |n: usize| -> Vec<(
+        loco_orm_conformance::mig::Sym,
+        loco_orm_conformance::mig::Sym,
+        String,
+    )> {
         let log = f1::pwc_log();
-        log[log.len() - n..].iter().map(|(a, b, c)| (loco_orm_conformance::mig::Sym::new(a), loco_orm_conformance::mig::Sym::new(b), c.clone())).collect()
+        log[log.len() - n..]
+            .iter()
+            .map(|(a, b, c)| {
+                (
+                    loco_orm_conformance::mig::Sym::new(a),
+                    loco_orm_conformance::mig::Sym::new(b),
+                    c.clone(),
+                )
+            })
+            .collect()
     };
     let person = |name: &str| f1::Person::new().first_name(name);
 
@@ -410,9 +591,15 @@ async fn associations__has_many_through_associations__test_association_callback_
     let roger = person("Roger").create(&tx).await.unwrap();
     // the unsaved `Ted` is in Rails' in-memory target, so `=` removes it too
     rel().discard_built(&ted).unwrap();
-    rel().replace(&[michael, david, julian, roger], &tx).await.unwrap();
+    rel()
+        .replace(&[michael, david, julian, roger], &tx)
+        .await
+        .unwrap();
     let log = f1::pwc_log();
-    let mut removed: Vec<String> = log[log.len() - 12..log.len() - 4].iter().map(|e| e.2.clone()).collect();
+    let mut removed: Vec<String> = log[log.len() - 12..log.len() - 4]
+        .iter()
+        .map(|e| e.2.clone())
+        .collect();
     removed.sort();
     check("L862", &removed);
     check("L863", &last(4));
@@ -425,7 +612,8 @@ async fn associations__has_many_through_associations__test_association_callback_
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_through_association_readonly_should_be_false() {
+async fn associations__has_many_through_associations__test_through_association_readonly_should_be_false(
+) {
     // `readonly?` is the row's type: a through association is a plain `Post` unless the relation
     // is declared `readonly` (which loads `Readonly<Post>`), so both reads answer `false`.
     let cx = Cx::new(FIXTURES).await;
@@ -519,14 +707,19 @@ async fn associations__has_many_through_associations__test_build_then_remove_the
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_collection_singular_ids_through_setter_raises_exception_when_invalid_ids_set() {
+async fn associations__has_many_through_associations__test_collection_singular_ids_through_setter_raises_exception_when_invalid_ids_set(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = t4::Author::find(1, &tx).await.unwrap();
     // `essay_category_ids = [general.name, "Unknown"]`: ids are the source's `primary_key: :name`.
     let set = david
         .assoc(t4::Author::essay_categories)
-        .set_ids_by(t4::Category::name, ["General".to_owned(), "Unknown".to_owned()], &tx)
+        .set_ids_by(
+            t4::Category::name,
+            ["General".to_owned(), "Unknown".to_owned()],
+            &tx,
+        )
         .await;
     check_err("L1068", &set);
 }

@@ -14,7 +14,9 @@ use loco_orm_conformance::ar::assoc::bm_b::{
 };
 use loco_orm_conformance::ar::assoc::sr;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_relation_sql, check_instants, check_today, known_gap, Dialect as OracleDialect, Instants};
+use loco_orm_conformance::oracle::{
+    check_instants, check_relation_sql, check_today, known_gap, Dialect as OracleDialect, Instants,
+};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -545,7 +547,10 @@ async fn statement_invalid__test_statement_and_binds_are_set_on_select() {
     let tx = cx.tx().await;
     // Rails raises `StatementInvalid` from inside `log(sql, ...)` and reads `error.sql` back: the
     // statement here fails at the database (the table is gone), after the same `Book` select.
-    loco_orm::raw::execute("DROP TABLE books").run(&tx).await.ok();
+    loco_orm::raw::execute("DROP TABLE books")
+        .run(&tx)
+        .await
+        .ok();
     let (failed, sent) = loco_orm_conformance::sql::capture(
         Book::query()
             .filter(Book::author_id.eq(96))
@@ -821,4 +826,15 @@ async fn modules__test_nested_models_should_not_raise_exception_when_using_nulli
     let shown = product.clone();
     let destroyed = product.delete(&tx).await.map(|()| shown);
     check("L170", &destroyed);
+}
+
+#[tokio::test]
+async fn reserved_word__test_activerecord_introspection() {
+    let m = reserved().await;
+    check(
+        "L119",
+        &m.db().schema().table_exists("group").await.unwrap(),
+    );
+    let columns: Vec<&str> = <RwGroup as Model>::COLUMNS.iter().map(|c| c.name).collect();
+    check("L120", &columns);
 }

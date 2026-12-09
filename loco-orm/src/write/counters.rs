@@ -187,7 +187,15 @@ where
 {
     // The caller is a through writer whose public method already requires `Suits<M::Write>`
     // (the guard that a replica cannot write); the transaction it runs in is a primary.
-    write_unchecked::<M, E>(&[(column, by)], &[], None, db.now(), Some(key_filter::<M>(key)), db).await
+    write_unchecked::<M, E>(
+        &[(column, by)],
+        &[],
+        None,
+        db.now(),
+        Some(key_filter::<M>(key)),
+        db,
+    )
+    .await
 }
 
 async fn write<M: Writable, E>(

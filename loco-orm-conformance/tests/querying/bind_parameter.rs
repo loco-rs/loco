@@ -111,3 +111,102 @@ async fn bind_parameter__test_bind_params_to_sql_with_prepared_statements() {
 
 // ---- more binds than a statement takes (unit HY, D242) -------------------------------------------
 
+// ---- the adapter's prepared-statement registry (D407) -------------------------------------------
+//
+// Rails' `statement_cache` is the adapter's registry of prepared statements, keyed by the SQL as
+// sent; `Db::prepared_statements()` is that registry and `Db::clear_statement_cache()` is
+// `clear_cache!`. `to_sql_key(relation.arel)` is the statement the relation sent, which the
+// capture gives; the registry holds it exactly when the statement was sent since the last clear.
+
+/// The registry as one line per statement, to look a statement up with `check_match`.
+fn registry(cx: &Cx) -> String {
+    cx.db().prepared_statements().join("\n")
+}
+
+/// `to_sql_key(...)`: the whole statement, as a pattern.
+fn key(sql: &str) -> String {
+    format!("^{}$", regex::escape(sql))
+}
+
+#[tokio::test]
+async fn bind_parameter__test_statement_cache() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    cx.db().clear_statement_cache().await;
+
+    let topics = Topic::filter(Topic::id.eq(Id::new(topics::FIRST)));
+    let (rows, sql) = capture(topics.clone().all(&tx)).await;
+    let ids: Vec<i64> = rows.unwrap().iter().map(|t| *t.id.get()).collect();
+    check("L41", &ids);
+    check_match("L42", &registry(&cx), &key(sql.only()));
+
+    cx.db().clear_statement_cache().await;
+    check_match("L46", &registry(&cx), &key(sql.only()));
+}
+
+#[tokio::test]
+async fn bind_parameter__test_statement_cache_with_query_cache() {
+    // `enable_query_cache!`: the reads go through `Cached`, which still sends the first one.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cached = loco_orm::Cached::new(&tx);
+    cx.db().clear_statement_cache().await;
+
+    let topics = Topic::filter(Topic::id.eq(Id::new(topics::FIRST)));
+    let (rows, sql) = capture(topics.clone().all(&cached)).await;
+    let ids: Vec<i64> = rows.unwrap().iter().map(|t| *t.id.get()).collect();
+    check("L54", &ids);
+    check_match("L55", &registry(&cx), &key(sql.only()));
+}
+
+#[tokio::test]
+async fn bind_parameter__test_statement_cache_with_find() {
+    use loco_orm_conformance::ar::mi::MiSillyReply;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    cx.db().clear_statement_cache().await;
+
+    let (found, topic_sql) = capture(Topic::find(Id::new(topics::FIRST), &tx)).await;
+    check("L63", found.unwrap().id.get());
+    let (missing, reply_sql) = capture(MiSillyReply::find(Id::new(2), &tx)).await;
+    check_err("L64", &missing);
+
+    check_match("L67", &registry(&cx), &key(topic_sql.only()));
+    check_match("L70", &registry(&cx), &key(reply_sql.only()));
+    // `SillyReply.where(id: 2).limit(1)` is the same statement `find` sent.
+    let (_, replies) = capture(
+        MiSillyReply::filter(MiSillyReply::id.eq(Id::new(2)))
+            .limit(1)
+            .all(&tx),
+    )
+    .await;
+    check_match("L73", &registry(&cx), &key(replies.only()));
+}
+
+#[tokio::test]
+async fn bind_parameter__test_statement_cache_with_find_by() {
+    use loco_orm_conformance::ar::mi::MiSillyReply;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    cx.db().clear_statement_cache().await;
+
+    let (found, topic_sql) =
+        capture(Topic::find_by(Topic::id.eq(Id::new(topics::FIRST)), &tx)).await;
+    check("L79", &found.unwrap().map(|t| *t.id.get()));
+    let (missing, reply_sql) =
+        capture(MiSillyReply::find_by(MiSillyReply::id.eq(Id::new(2)), &tx)).await;
+    // `find_by!`: the record, or `RecordNotFound`.
+    let missing =
+        missing.and_then(|row| row.ok_or_else(|| loco_orm::Error::not_found("SillyReply")));
+    check_err("L80", &missing);
+
+    check_match("L83", &registry(&cx), &key(topic_sql.only()));
+    check_match("L86", &registry(&cx), &key(reply_sql.only()));
+    let (_, replies) = capture(
+        MiSillyReply::filter(MiSillyReply::id.eq(Id::new(2)))
+            .limit(1)
+            .all(&tx),
+    )
+    .await;
+    check_match("L89", &registry(&cx), &key(replies.only()));
+}
