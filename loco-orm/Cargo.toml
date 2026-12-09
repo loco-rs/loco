@@ -27,13 +27,15 @@ sqlx = { version = "0.9.1", default-features = false, features = [
     "rust_decimal",
     "json",
 ] }
-tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "time"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std", "serde"] }
 bigdecimal = { version = "0.4", default-features = false, optional = true }
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std", "serde"] }
 uuid = { version = "1.29.3", features = ["serde", "v4"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.154" }
+# D802: fixtures are YAML, one file per table (the maintained serde_yaml; in the lock through loco-rs).
+serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 # D241: signed ids. Both are in the lock already through sqlx.
 hmac = "0.13.0"
 sha2 = "0.11.3"

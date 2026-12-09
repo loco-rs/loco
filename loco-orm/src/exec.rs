@@ -71,6 +71,50 @@ impl Clock for FixedClock {
     }
 }
 
+/// The value of a PostgreSQL session variable (see [`ConnectOptions::session_variable`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SessionValue {
+    /// `on`.
+    On,
+    /// `off`.
+    Off,
+    /// The server's own value (Rails' `:default`).
+    Default,
+    /// Not set at all (Rails' `nil`): a no-op.
+    Unset,
+    /// Any other value, sent as text.
+    Text(String),
+}
+
+impl SessionValue {
+    /// A text value.
+    pub fn text(value: impl Into<String>) -> Self {
+        Self::Text(value.into())
+    }
+
+    /// The right-hand side of `SET name TO ..`; `None` for a no-op.
+    fn set_rhs(&self) -> Option<String> {
+        let quoted = |t: &str| format!("'{}'", t.replace('\'', "''"));
+        match self {
+            Self::On => Some("'on'".to_owned()),
+            Self::Off => Some("'off'".to_owned()),
+            Self::Text(t) => Some(quoted(t)),
+            Self::Default => Some("DEFAULT".to_owned()),
+            Self::Unset => None,
+        }
+    }
+}
+
+impl From<bool> for SessionValue {
+    fn from(on: bool) -> Self {
+        if on {
+            Self::On
+        } else {
+            Self::Off
+        }
+    }
+}
+
 /// How to open a database.
 #[derive(Clone)]
 pub struct ConnectOptions {
@@ -87,7 +131,9 @@ pub struct ConnectOptions {
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
+    session_variables: Vec<(String, String)>,
     read_only: bool,
+    shared_cache: bool,
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     copy_threshold: Option<Option<usize>>,
@@ -116,7 +162,9 @@ impl ConnectOptions {
             journal_mode: None,
             synchronous: None,
             pragmas: Vec::new(),
+            session_variables: Vec::new(),
             read_only: false,
+            shared_cache: false,
             statement_cache_capacity: 100,
             row_buffer_size: None,
             copy_threshold: None,
@@ -142,6 +190,8 @@ impl ConnectOptions {
                     Some("pragma")
                 } else if self.read_only {
                     Some("read_only")
+                } else if self.shared_cache {
+                    Some("shared_cache")
                 } else if self.row_buffer_size.is_some() {
                     Some("row_buffer_size")
                 } else {
@@ -149,7 +199,9 @@ impl ConnectOptions {
                 }
             }
             Dialect::Sqlite => {
-                if self.client_timeout.is_some() {
+                if !self.session_variables.is_empty() {
+                    Some("session_variable")
+                } else if self.client_timeout.is_some() {
                     Some("client_timeout")
                 } else if self.copy_threshold.is_some() {
                     Some("copy_threshold")
@@ -259,6 +311,20 @@ impl ConnectOptions {
         self
     }
 
+    /// A PostgreSQL session variable every new connection starts with (Rails' `variables:`
+    /// database option): `.session_variable("timezone", SessionValue::text("America/New_York"))`.
+    /// It is `SET` on every new connection before the pool hands it out, so `SHOW` reads it
+    /// back on every pooled connection. `SessionValue::Default` sends `SET .. TO DEFAULT`;
+    /// `SessionValue::Unset` sends nothing. A name outside `[A-Za-z0-9_.]` is `Error::Configuration` at connect.
+    /// `Error::Unsupported` on SQLite.
+    #[must_use]
+    pub fn session_variable(mut self, name: impl Into<String>, value: SessionValue) -> Self {
+        if let Some(rhs) = value.set_rhs() {
+            self.session_variables.push((name.into(), rhs));
+        }
+        self
+    }
+
     /// An extra SQLite pragma, run on every new connection after the defaults
     /// (`.pragma("mmap_size", "0")`). Names and values are plain words.
     /// `Error::Unsupported` on PostgreSQL.
@@ -274,6 +340,32 @@ impl ConnectOptions {
     pub const fn read_only(mut self, on: bool) -> Self {
         self.read_only = on;
         self
+    }
+
+    /// SQLite shared-cache mode (`cache=shared`): the pool's connections share one page cache
+    /// and table-level locks, which is what `PRAGMA read_uncommitted` needs. Off by default
+    /// (SQLite discourages it). `Error::Unsupported` on PostgreSQL. Rails: the `cache=shared`
+    /// URI flag of `SQLite3Adapter`; read it back with [`Db::shared_cache`].
+    #[must_use]
+    pub const fn shared_cache(mut self, on: bool) -> Self {
+        self.shared_cache = on;
+        self
+    }
+
+    /// Whether the database file exists: `true` for an in-memory SQLite database (it exists
+    /// once opened), the file's presence otherwise (Rails `database_exists?` for SQLite).
+    /// The check reads no connection, so it works before the first [`Db::connect_with`].
+    ///
+    /// # Errors
+    /// `Error::Unsupported` on PostgreSQL (asking the server needs a connection).
+    pub fn database_exists(&self) -> Result<bool> {
+        match driver::dialect_of(&self.url)? {
+            Dialect::Sqlite => Ok(driver::sqlite_file_exists(&self.url)),
+            dialect => Err(Error::Unsupported {
+                feature: "database_exists",
+                dialect,
+            }),
+        }
     }
 
     /// Prepared statements each connection keeps (least recently used out; default 100).
@@ -806,6 +898,9 @@ struct DbInner {
     /// More than one connection can be open at once (not an in-memory SQLite database,
     /// not a pool of one): `load_async` can run in the background.
     concurrent: bool,
+    shared_cache: bool,
+    /// The pool's `min_connections`, which [`Db::prepopulate`] opens.
+    min_connections: u32,
     /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
     /// `disable_lazy_transactions!`, D240).
     eager_transactions: std::sync::atomic::AtomicBool,
@@ -845,6 +940,14 @@ pub struct PoolStatus {
     pub size: u32,
     /// Open connections not in use.
     pub idle: usize,
+}
+
+impl PoolStatus {
+    /// Open connections in use (`size - idle`; Rails' `busy`).
+    #[must_use]
+    pub fn busy(&self) -> usize {
+        (self.size as usize).saturating_sub(self.idle)
+    }
 }
 
 impl fmt::Debug for Db {
@@ -1031,7 +1134,9 @@ impl Db {
             journal_mode: options.journal_mode,
             synchronous: options.synchronous,
             pragmas: options.pragmas,
+            session_variables: options.session_variables,
             read_only: options.read_only,
+            shared_cache: options.shared_cache,
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -1068,6 +1173,8 @@ impl Db {
                 dialect,
                 hooks,
                 concurrent,
+                shared_cache: options.shared_cache,
+                min_connections: config.min_connections,
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
             }),
         })
@@ -1097,6 +1204,12 @@ impl Db {
     #[must_use]
     pub fn supports_concurrent_connections(&self) -> bool {
         self.inner.concurrent
+    }
+
+    /// Whether this pool opened SQLite in shared-cache mode ([`ConnectOptions::shared_cache`]).
+    #[must_use]
+    pub fn shared_cache(&self) -> bool {
+        self.inner.shared_cache
     }
 
     /// The dialect.
@@ -1267,7 +1380,12 @@ impl Db {
     /// its own default, and a transaction already open never changes level.
     /// `Error::TransactionIsolation` on SQLite.
     pub fn with_default_isolation(&self, level: Isolation) -> Result<Db> {
-        TxOptions::new().plan(self.inner.dialect, Some(level), true)?;
+        TxOptions::new().plan(
+            self.inner.dialect,
+            Some(level),
+            true,
+            self.inner.shared_cache,
+        )?;
         Ok(Db {
             inner: self.inner.clone(),
             default_isolation: Some(level),
@@ -1309,7 +1427,12 @@ impl Db {
     ) -> Result<Transaction<'_>> {
         let inner = &self.inner;
         let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
-        let plan = options.plan(inner.dialect, self.default_isolation, lazy)?;
+        let plan = options.plan(
+            inner.dialect,
+            self.default_isolation,
+            lazy,
+            inner.shared_cache,
+        )?;
         let tx = inner.pool.begin_pending().await?;
         let eager = !plan.lazy;
         let tx = Transaction {
@@ -1492,6 +1615,24 @@ impl Db {
         PoolStatus { size, idle }
     }
 
+    /// Close idle connections down to `keep` open ones; connections in use stay (Rails
+    /// `flush!`, which keeps `min_connections`). Returns how many it closed.
+    pub async fn flush_idle(&self, keep: usize) -> usize {
+        self.inner.pool.flush(keep).await
+    }
+
+    /// Open connections up to the pool's `min_connections` (Rails `prepopulate`) and return
+    /// the pool size. A pool with no minimum stays as it is.
+    ///
+    /// # Errors
+    /// The first connect failure.
+    pub async fn prepopulate(&self) -> Result<u32> {
+        self.inner
+            .pool
+            .prepopulate(self.inner.min_connections)
+            .await
+    }
+
     /// Close the pool.
     pub async fn close(&self) {
         self.inner.pool.close().await;
@@ -1654,6 +1795,14 @@ pub struct Connection {
     dialect: Dialect,
     hooks: Arc<Hooks>,
     context: Option<Arc<crate::query_logs::ContextSlot>>,
+}
+
+impl Connection {
+    /// Retire the connection: it is closed when dropped instead of returning to the pool
+    /// (Rails `pool.recycle!` with `retire_old_connections`).
+    pub async fn retire(&self) {
+        self.conn.lock().await.retire();
+    }
 }
 
 impl sealed::Sealed for Connection {}
@@ -2511,6 +2660,7 @@ impl Transaction<'_> {
             dialect,
             pool,
             state,
+            plan,
             ..
         } = self.core;
         let mut tx = tx.into_inner();
@@ -2562,6 +2712,11 @@ impl Transaction<'_> {
         }
         // A transaction whose `BEGIN` never went out ends without a word.
         let begun = !tx.is_pending();
+        if begun {
+            for sql in &plan.teardown {
+                tx.execute(bare(sql.clone())).await.ok();
+            }
+        }
         let outcome = match sent {
             Ok(()) if begun => open.close("COMMIT", tx.commit()).await,
             Ok(()) => tx.commit().await,
@@ -2627,10 +2782,16 @@ impl Transaction<'_> {
             callback_error,
             events,
             state,
+            plan,
             ..
         } = self.core;
         state.store(2, Ordering::Relaxed);
-        let tx = tx.into_inner();
+        let mut tx = tx.into_inner();
+        if !tx.is_pending() {
+            for sql in &plan.teardown {
+                tx.execute(bare(sql.clone())).await.ok();
+            }
+        }
         let outcome = if tx.is_pending() {
             tx.rollback().await
         } else {

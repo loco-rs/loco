@@ -736,7 +736,8 @@ was built, so a second `save_ref` writes it, as Rails keeps the objects across a
 `save!`); `Graph::save_saved(db)` also says what the write changed. That answer is a `Saved<M>`:
 `saved.saved_change_to_attribute(Car::name)` is Rails' `saved_change_to_attribute?`, each changed
 column is an `AttributeChange` (the value it held and the value it holds), and `saved.into_record()`
-is the record as stored. `InsertMany::returning_with(projection, db)` inserts the rows and returns
+is the record as stored. `saved.parent(Client::firm)` is the parent a `belongs_to` built, kept so
+reading it sends no query. `InsertMany::returning_with(projection, db)` inserts the rows and returns
 expressions over what was stored, in input order (`INSERT … RETURNING UPPER("name")`).
 
 ### Patching a record

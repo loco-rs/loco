@@ -1,15 +1,19 @@
-error[E0308]: mismatched types
+error[E0277]: a query over `Comment` cannot be combined with a query over `Post`
  --> tests/ui/w1_union_other_model.rs:6:33
   |
 6 |     let _ = Post::query().union(Comment::query());
-  |                           ----- ^^^^^^^^^^^^^^^^ expected `Query<Post, _, _>`, found `Query<Comment>`
+  |                           ----- ^^^^^^^^^^^^^^^^ ranges over `Comment`, not `Post`
   |                           |
-  |                           arguments to this method are incorrect
+  |                           required by a bound introduced by this call
   |
-  = note: expected struct `Query<Post, _, _>`
-             found struct `Query<Comment, Comment, ()>`
-note: method defined here
+help: the trait `query::compose::SameModel<Post>` is not implemented for `Comment`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct Comment {
+  | ^^^^^^^^^^^^^^^^^^
+  = note: a set operation takes a query over the same model
+note: required by a bound in `query::compose::<impl Query<M, S, L>>::union`
  --> src/query/compose.rs
   |
-  |     pub fn union<S2, L2>(self, other: Query<M, S2, L2>) -> Query<M, M, L> {
-  |            ^^^^^
+  |     pub fn union<N: SameModel<M>, S2, L2>(self, other: Query<N, S2, L2>) -> Query<M, M, L> {
+  |                     ^^^^^^^^^^^^ required by this bound in `query::compose::<impl Query<M, S, L>>::union`

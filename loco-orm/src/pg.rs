@@ -37,6 +37,7 @@ pub enum PgKind {
     Polygon,
     Circle,
     Money,
+    Interval,
     Inet,
     Cidr,
     MacAddr,
@@ -66,6 +67,7 @@ impl PgKind {
             Self::Circle => "circle",
             // Sent as `CAST(CAST($n AS numeric) AS money)`: `money` parses text by `lc_monetary`.
             Self::Money => "money",
+            Self::Interval => "interval",
             Self::Inet => "inet",
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
@@ -96,6 +98,7 @@ impl PgKind {
             | Self::Polygon
             | Self::Circle => "geometric columns",
             Self::Money => "money columns",
+            Self::Interval => "interval columns",
             Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
             Self::Date | Self::Timestamp | Self::Timestamptz => "infinite dates",
         }
@@ -109,6 +112,7 @@ impl PgKind {
             Self::Timestamp => "timestamp without time zone",
             Self::Timestamptz => "timestamp with time zone",
             Self::Money => "money",
+            Self::Interval => "interval",
             Self::Inet => "inet",
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
@@ -397,6 +401,105 @@ pg_type!(Money, PgKind::Money, "money", |v| v.0.to_string(), |c| {
     let cents = i64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
     Ok::<_, Error>(Money(Decimal::new(cents, 2)))
 });
+
+// ----- interval --------------------------------------------------------------------------
+
+/// An `interval`, PostgreSQL's three-part duration: months, days and microseconds. The parts
+/// are kept apart because a month or a day has no fixed length (daylight saving, 28-31 day
+/// months); `PgInterval::days(1)` is not `hours(24)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub struct PgInterval {
+    /// Whole months (a year is twelve).
+    pub months: i32,
+    /// Whole days.
+    pub days: i32,
+    /// Microseconds below a day.
+    pub micros: i64,
+}
+
+impl PgInterval {
+    /// An interval of the three parts.
+    #[must_use]
+    pub const fn new(months: i32, days: i32, micros: i64) -> Self {
+        Self {
+            months,
+            days,
+            micros,
+        }
+    }
+    /// `n` months.
+    #[must_use]
+    pub const fn months(n: i32) -> Self {
+        Self::new(n, 0, 0)
+    }
+    /// `n` years.
+    #[must_use]
+    pub const fn years(n: i32) -> Self {
+        Self::new(n * 12, 0, 0)
+    }
+    /// `n` days.
+    #[must_use]
+    pub const fn days(n: i32) -> Self {
+        Self::new(0, n, 0)
+    }
+    /// `n` hours.
+    #[must_use]
+    pub const fn hours(n: i64) -> Self {
+        Self::new(0, 0, n * 3_600_000_000)
+    }
+    /// `n` minutes.
+    #[must_use]
+    pub const fn minutes(n: i64) -> Self {
+        Self::new(0, 0, n * 60_000_000)
+    }
+    /// `n` seconds.
+    #[must_use]
+    pub const fn seconds(n: i64) -> Self {
+        Self::new(0, 0, n * 1_000_000)
+    }
+    /// The sum of two intervals, part by part.
+    #[must_use]
+    pub const fn plus(self, other: Self) -> Self {
+        Self::new(
+            self.months + other.months,
+            self.days + other.days,
+            self.micros + other.micros,
+        )
+    }
+    /// The microsecond part as a `chrono::Duration`.
+    #[must_use]
+    pub fn time(self) -> Duration {
+        Duration::microseconds(self.micros)
+    }
+}
+
+impl From<Duration> for PgInterval {
+    /// A duration is time only: it lands in the microsecond part.
+    fn from(d: Duration) -> Self {
+        Self::new(0, 0, d.num_microseconds().unwrap_or(i64::MAX))
+    }
+}
+
+pg_type!(
+    PgInterval,
+    PgKind::Interval,
+    "interval",
+    |v| format!(
+        "{} months {} days {} microseconds",
+        v.months, v.days, v.micros
+    ),
+    |c| {
+        let b = c.take(8)?;
+        let micros = i64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+        let days = c.i32()?;
+        let months = c.i32()?;
+        Ok::<_, Error>(PgInterval {
+            months,
+            days,
+            micros,
+        })
+    }
+);
 
 // ----- network addresses -----------------------------------------------------------------
 
@@ -1000,14 +1103,14 @@ macro_rules! column_values {
 
 column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
-    [] Money; [] Inet; [] Cidr; [] MacAddr; [] Hstore;
+    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore;
     [T: RangeBound] PgRange<T>;
     [T] Infinitable<T>;
 }
 
 // ----- operators -------------------------------------------------------------------------
 
-use crate::ast::{BinOp, Node};
+use crate::ast::{BinOp, Func, Node};
 use crate::expr::{Cond, Expr, IntoExpr, Operand};
 use crate::types::Nullable;
 
@@ -1070,6 +1173,52 @@ where
     /// `self -|- other`: the ranges touch without overlapping.
     fn adjacent_to<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
         op(self, "-|-", other)
+    }
+    /// `self + other`: the union of two ranges that touch or overlap.
+    fn union<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("+"), other.operand_node().0),
+        )
+    }
+    /// `self * other`: the part both ranges share.
+    fn intersection<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("*"), other.operand_node().0),
+        )
+    }
+    /// `self - other`: this range without the part `other` covers.
+    fn difference<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("-"), other.operand_node().0),
+        )
+    }
+    /// `range_merge(self, other)`: the smallest range holding both.
+    fn merge<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("range_merge"),
+            vec![self.into_node(), other.operand_node().0],
+        ))
+    }
+    /// `isempty(self)`: the range holds no point.
+    fn is_empty(self) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Func(Func::Pg("isempty"), vec![self.into_node()]))
+    }
+    /// `lower(self)`: the lower bound, NULL when unbounded or empty.
+    fn lower_bound(self) -> Expr<Self::Scope, <Self::Type as RangeType>::Item, Nullable> {
+        Expr::from_node(Node::Func(Func::Pg("lower"), vec![self.into_node()]))
+    }
+    /// `upper(self)`: the upper bound, NULL when unbounded or empty.
+    fn upper_bound(self) -> Expr<Self::Scope, <Self::Type as RangeType>::Item, Nullable> {
+        Expr::from_node(Node::Func(Func::Pg("upper"), vec![self.into_node()]))
     }
 }
 impl<X: IntoExpr> RangeOps for X where X::Type: RangeType {}
