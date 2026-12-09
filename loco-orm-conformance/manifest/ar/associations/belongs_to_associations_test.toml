@@ -954,6 +954,7 @@ class = "BelongsToAssociationsTest"
 kind = "def"
 status = "port"
 tags = ["t1e:was:port"]
+decision = "D415"
 
 [[test]]
 id = "associations__belongs_to_associations__test_polymorphic_assignment_foreign_type_field_updating"

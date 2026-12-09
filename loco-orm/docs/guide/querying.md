@@ -6482,3 +6482,15 @@ table prefix or suffix is written on the model: `#[model(table_prefix = "global_
 an explicit `table = ".."` is used as written.
 
 Addendum to §153 (D405): `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`; the binds stay on the statement event). `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
+
+## 155. A morph over a string id column (`id_text`, AH, D415)
+
+```rust
+#[morph_to(Author, AhMember, id_text)]
+```
+
+`id_text` stores the target's key as text, for a `varchar` id column (Rails' `comments.resource_id` string
+column). Reads parse the text back into the key (a value that does not parse is `Error::Decode`); filters
+(`eq`, `any_of`) and preloads use the same text form.
+
+Not supported: `has_many(.., as = ..)` over an `id_text` morph.
