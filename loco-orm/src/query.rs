@@ -1950,7 +1950,7 @@ pub(crate) fn related_query_of_values<R: Relation>(
     for column in first.from_cols() {
         match owner.iter().find(|(name, _)| *name == column) {
             Some((_, bind)) if !matches!(bind, Bind::Null(_)) => parts.push(bind.clone()),
-            _ => return unowned_related_query::<R>(&hops),
+            _ => return unowned_related_query::<R>(&hops, owner),
         }
     }
     let bind = if parts.len() == 1 { parts.remove(0) } else { Bind::Row(parts) };
@@ -1963,8 +1963,12 @@ pub(crate) fn related_query_of_values<R: Relation>(
 }
 
 /// The relation of an owner that has no key yet (Rails `Car.new.tires`): the link's column
-/// `IS NULL` and `1=0`, so it reads nothing and `to_sql` shows what Rails shows.
-fn unowned_related_query<R: Relation>(hops: &[crate::load::Hop]) -> Query<R::Target> {
+/// `IS NULL` and `1=0`, so it reads nothing and `to_sql` shows what Rails shows. A composite link
+/// binds the columns the draft sets and `IS NULL`s the others (`author_id = 1 AND book_id IS NULL`).
+fn unowned_related_query<R: Relation>(
+    hops: &[crate::load::Hop],
+    owner: &[(&'static str, Bind)],
+) -> Query<R::Target> {
     if R::DISABLE_JOINS {
         return Query::<R::Target>::new().none();
     }
@@ -1973,10 +1977,23 @@ fn unowned_related_query<R: Relation>(hops: &[crate::load::Hop]) -> Query<R::Tar
     let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
     ast.joins = chain.joins;
     ast.pending = chain.pending;
-    if matches!(first, Node::Row(_)) {
-        return Query::<R::Target>::new().none();
+    let names = hops.first().map(|hop| hop.from_cols()).unwrap_or_default();
+    let items = match first {
+        Node::Row(items) if items.len() == names.len() => items,
+        Node::Row(_) => return Query::<R::Target>::new().none(),
+        one => vec![one],
+    };
+    let key_terms = items.into_iter().enumerate().map(|(at, item)| {
+        match names.get(at).and_then(|n| owner.iter().find(|(name, _)| name == n)) {
+            Some((_, bind)) if !matches!(bind, Bind::Null(_)) => {
+                item.binary(BinOp::Eq, Node::Bind(bind.clone()))
+            }
+            _ => Node::IsNull(Box::new(item)),
+        }
+    });
+    if let Some(key) = key_terms.reduce(Node::and) {
+        ast.and_filter(key);
     }
-    ast.and_filter(Node::IsNull(Box::new(first)));
     if let Some(scopes) = chain.filter {
         ast.and_filter(scopes);
     }

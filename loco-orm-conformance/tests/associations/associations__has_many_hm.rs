@@ -5,6 +5,8 @@
 //! is `post.related(..)`. A relation read whose statement Rails writes with the scope before
 //! the owner key (`WHERE bulbs.name = ? AND bulbs.car_id = ?`) is checked by value (D195 note
 //! on term order).
+use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::sql::Sql;
 use crate::common::{gap, relation};
 use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
@@ -929,12 +931,12 @@ async fn associations__has_many_associations__test_included_in_collection_for_co
 #[tokio::test]
 async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_missing(
 ) {
-    // Rails L2057 `assert_empty new_book.chapters` records the unloaded relation (its SQL text with
-    // `AND (1=0)`), and a draft without its key sends no statement.
-    if gap("collection-for-new-record-owner-cpk") {
-        return;
-    }
-    unreachable!("known gap: collection-for-new-record-owner-cpk");
+    // Rails L2057 `assert_empty new_book.chapters`: the unloaded relation of a `Cpk::Book.new(author_id: 1)`.
+    let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let relation = CrBook::new().author_id(Id::new(1)).related(CrBook::chapters);
+    let text = relation.to_sql_inline(cx.db().dialect()).unwrap();
+    let sql = Sql { statements: vec![text], binds: vec![Vec::new()] };
+    check_relation_sql("L2057", &sql);
 }
 
 #[tokio::test]
