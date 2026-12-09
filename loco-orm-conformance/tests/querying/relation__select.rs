@@ -85,7 +85,6 @@ async fn relation__select__test_reselect_with_one_level_hash_argument() {
 
 use loco_orm::sql::upper;
 use loco_orm_conformance::ar::assoc::hy::{CommentsWithExtend, HyFew, HyReserved, HySel, HyTwo};
-use loco_orm_conformance::ar::assoc::Comment;
 
 #[tokio::test]
 async fn relation__select__test_select_with_hash_argument() {
