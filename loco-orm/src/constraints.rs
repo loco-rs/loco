@@ -29,7 +29,11 @@ pub fn set_constraints_sql(mode: ConstraintMode, names: &[&str]) -> String {
     let which = if names.is_empty() {
         "ALL".to_owned()
     } else {
-        names.iter().map(|n| quote(n)).collect::<Vec<_>>().join(", ")
+        names
+            .iter()
+            .map(|n| quote(n))
+            .collect::<Vec<_>>()
+            .join(", ")
     };
     let mode = match mode {
         ConstraintMode::Deferred => "DEFERRED",
@@ -57,6 +61,8 @@ pub async fn set_constraints<E: Primary>(
             dialect: db.dialect(),
         });
     }
-    raw::execute(&set_constraints_sql(mode, names)).run(db).await?;
+    raw::execute(&set_constraints_sql(mode, names))
+        .run(db)
+        .await?;
     Ok(())
 }

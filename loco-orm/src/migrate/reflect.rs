@@ -78,10 +78,15 @@ pub struct DbColumn {
     /// A generated column's expression (PostgreSQL). SQLite's pragmas do not report it,
     /// so a generated SQLite column is `Some("")`.
     pub generated: Option<String>,
+    /// The generated column is `VIRTUAL` (computed on read), not stored.
+    pub generated_virtual: bool,
     /// The database fills the column: PostgreSQL identity or `serial`, SQLite `AUTOINCREMENT`.
     /// The dump writes `t.id()` for it. Not `auto_increment`, which is Rails' flag and also
     /// true for a SQLite `INTEGER PRIMARY KEY` that is only a rowid alias.
     pub identity: bool,
+    /// A `serial`/`bigserial` column: its default is `nextval(..)`. An `IDENTITY` column is
+    /// `identity` but not `serial`.
+    pub serial: bool,
     /// The catalog's own text of the default, before it is read into `default`.
     pub default_sql: Option<String>,
 }
@@ -421,7 +426,10 @@ impl<E: Executor> SchemaReader<'_, E> {
         if !self.postgres() {
             return Ok(false);
         }
-        Ok(!self.rows(Read::HasForeignTable, &[Some(name)]).await?.is_empty())
+        Ok(!self
+            .rows(Read::HasForeignTable, &[Some(name)])
+            .await?
+            .is_empty())
     }
 
     /// Rails' `data_source_exists?`: a table, a view or a foreign table.
@@ -600,8 +608,11 @@ impl<E: Executor> SchemaReader<'_, E> {
                     || c.default_expression()
                         .is_some_and(|e| e.starts_with("nextval("));
                 c.identity = !identity.is_empty() || serial;
-                if !st(r, 6)?.is_empty() {
+                c.serial = serial && identity.is_empty();
+                let kind = st(r, 6)?;
+                if !kind.is_empty() {
                     c.generated = Some(default.unwrap_or_default());
+                    c.generated_virtual = kind == "v";
                 }
                 if !identity.is_empty() {
                     c.default = None;
@@ -627,7 +638,9 @@ impl<E: Executor> SchemaReader<'_, E> {
                     && r.get_string(8)?
                         .is_some_and(|sql| sql.to_ascii_uppercase().contains("AUTOINCREMENT"));
                 if hidden >= 2 {
-                    c.generated = Some(String::new());
+                    let sql = r.get_string(8)?.unwrap_or_default();
+                    c.generated = Some(sqlite_generated_expr(&sql, &c.name).unwrap_or_default());
+                    c.generated_virtual = hidden == 2;
                 }
                 out.push((table, c));
             }
@@ -1585,7 +1598,9 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         auto_increment: false,
         comment: None,
         generated: None,
+        generated_virtual: false,
         identity: false,
+        serial: false,
         default_sql: None,
     }
 }
@@ -1647,4 +1662,61 @@ fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
     } else {
         DbDefault::Expression(s.to_owned())
     })
+}
+
+/// The expression of a generated column, read from the table's `CREATE TABLE` text: the
+/// balanced `( .. )` after the column's `AS` (`GENERATED ALWAYS` is optional). SQLite's
+/// pragmas do not report it.
+fn sqlite_generated_expr(sql: &str, column: &str) -> Option<String> {
+    let lower = sql.to_ascii_lowercase();
+    let bytes = sql.as_bytes();
+    let mut from = 0;
+    let at = loop {
+        let i = lower[from..].find(&column.to_ascii_lowercase())? + from;
+        let before = i.checked_sub(1).map_or(b' ', |p| bytes[p]);
+        let after = bytes.get(i + column.len()).copied().unwrap_or(b' ');
+        let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+        if !word(before) && !word(after) {
+            break i + column.len();
+        }
+        from = i + column.len();
+    };
+    let rest = &lower[at..];
+    let a = rest.find(" as ").or_else(|| rest.find(" as("))? + at;
+    let open = sql[a..].find('(')? + a;
+    let mut depth = 0usize;
+    let mut quote: Option<u8> = None;
+    for (i, &b) in bytes.iter().enumerate().skip(open) {
+        if let Some(q) = quote {
+            if b == q {
+                quote = None;
+            }
+            continue;
+        }
+        match b {
+            b'\'' | b'"' => quote = Some(b),
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(sql[open + 1..i].trim().to_owned());
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod column_of_tests {
+    use super::*;
+
+    #[test]
+    fn a_type_suffix_after_the_arguments_stays_in_the_type_name() {
+        // KPI 8 (r05): the text after `)` is the rest of the name, without the `)`.
+        let c = column_of("t".into(), "timestamp(3) with time zone", true, None);
+        assert_eq!(c.precision, Some(3));
+        assert!(matches!(c.ty, DbColumnType::MomentTz), "{:?}", c.ty);
+    }
 }

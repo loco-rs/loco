@@ -6,18 +6,20 @@ require "time"
 
 path, *wanted = ARGV
 ActiveRecord.default_timezone = :utc
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 5000, default_transaction_mode: :immediate)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
-ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path, timeout_ms: 5000)
+IS_PG = DIALECT == :postgres
 require "bigdecimal"
 
 # SQLite timestamps are text; the corpus stores the fixed 6-digit form (CONVENTIONS section 13.3),
 # and AR omits ".000000" when usec = 0.
-module ActiveRecord::ConnectionAdapters::Quoting
-  def quoted_date(value)
-    value = value.getutc if value.acts_like?(:time) && !value.utc?
-    result = value.to_fs(:db)
-    value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
+unless IS_PG
+  module ActiveRecord::ConnectionAdapters::Quoting
+    def quoted_date(value)
+      value = value.getutc if value.acts_like?(:time) && !value.utc?
+      result = value.to_fs(:db)
+      value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
+    end
   end
 end
 
@@ -81,7 +83,7 @@ STEPS["A02"] = lambda do
   events_in_r.where(name: "pageview")
     .group(Arel.sql("date(occurred_at)")).order(Arel.sql("date(occurred_at)"))
     .pluck(Arel.sql("date(occurred_at)"), Arel.sql("COUNT(*)"), Arel.sql("COUNT(DISTINCT visitor_id)"))
-    .map { |d, pv, v| { day: d, pageviews: pv, visitors: v } }
+    .map { |d, pv, v| { day: d.to_s, pageviews: pv, visitors: v } }
 end
 
 # A07 analytics.07 top_pages.
@@ -129,7 +131,11 @@ STEPS["A23"] = lambda do
   col = Event.arel_table[:properties]
   count_for = lambda do |key|
     path = Arel::Nodes.build_quoted(%($."#{key}"))
-    Event.where(Arel::Nodes::NamedFunction.new("json_extract", [col, path]).eq("pro")).count
+    if IS_PG
+      Event.where(Event.sanitize_sql(["properties ->> ? = 'pro'", key])).count
+    else
+      Event.where(Arel::Nodes::NamedFunction.new("json_extract", [col, path]).eq("pro")).count
+    end
   end
   { plan: count_for.call("plan"), dotted: count_for.call("a.b") }
 end
@@ -366,7 +372,7 @@ end
 # A04 analytics.04 hourly_buckets.
 STEPS["A04"] = lambda do
   from = Time.utc(2024, 12, 31)
-  expr = Arel.sql("strftime('%Y-%m-%d %H:00:00', occurred_at)")
+  expr = Arel.sql(IS_PG ? "to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:00:00')" : "strftime('%Y-%m-%d %H:00:00', occurred_at)")
   Event.where(property_id: 1, is_bot: false, occurred_at: from...NOW).group(expr).order(expr).count.map do |h, n|
     { hour: h.sub(" ", "T").sub(/\z/, ".000000Z"), events: n }
   end
@@ -452,7 +458,7 @@ STEPS["A32"] = lambda do
       created_at: NOW, updated_at: NOW }
   end
   Visitor.upsert_all(rows, unique_by: %i[property_id anonymous_id], record_timestamps: false,
-                           on_duplicate: Arel.sql("last_seen_at = max(visitors.last_seen_at, excluded.last_seen_at), updated_at = excluded.updated_at"))
+                           on_duplicate: Arel.sql("last_seen_at = #{IS_PG ? "GREATEST" : "max"}(visitors.last_seen_at, excluded.last_seen_at), updated_at = excluded.updated_at"))
   { inserted: 20 - existing, updated: existing }
 end
 
@@ -516,7 +522,7 @@ STEPS["A36"] = lambda do
   cutoff = NOW - 30 * 60
   closed = Visit.where(ended_at: nil).where("#{last} < ?", cutoff).update_all([
     "ended_at = #{last}, " \
-    "duration_s = CAST((julianday(#{last}) - julianday(visits.started_at)) * 86400 AS INTEGER), " \
+    "duration_s = #{IS_PG ? "CAST(TRUNC(EXTRACT(EPOCH FROM (#{last} - visits.started_at))) AS BIGINT)" : "CAST((julianday(#{last}) - julianday(visits.started_at)) * 86400 AS INTEGER)"}, " \
     "bounced = (pageviews = 1 AND events_count = 1), updated_at = ?", NOW
   ])
   { closed: closed }

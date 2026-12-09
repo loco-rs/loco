@@ -11,7 +11,6 @@ GRID = 900
 path, *wanted = ARGV
 require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path, pool: 40, timeout_ms: 5000)
-ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000") if DIALECT == :sqlite
 
 # Every timestamp a step writes equals NOW exactly.
 module FrozenNow
@@ -719,7 +718,7 @@ class Gate
 end
 
 def busy?(e)
-  (defined?(SQLite3) && e.is_a?(SQLite3::BusyException)) || (defined?(PG) && (e.is_a?(PG::LockNotAvailable) || e.is_a?(PG::TRDeadlockDetected))) || (e.cause && busy?(e.cause))
+  (defined?(SQLite3::BusyException) && e.is_a?(SQLite3::BusyException)) || e.is_a?(ActiveRecord::LockWaitTimeout) || (e.cause && busy?(e.cause))
 end
 
 def racer(gate, r, z, s, cid, date, tsec, ext)
@@ -831,7 +830,7 @@ STEPS["B43"] = lambda do
   end
   b = Thread.new do
     ActiveRecord::Base.connection_pool.with_connection do |conn|
-      conn.execute(DIALECT == :sqlite ? "PRAGMA busy_timeout = 200" : "SET lock_timeout = 200")
+      DIALECT == :sqlite ? conn.execute("PRAGMA busy_timeout = 200") : conn.execute("SET lock_timeout = '200ms'")
       inserted.wait
       begin
         ActiveRecord::Base.transaction { book!(r, z, s, cb, d(2026, 3, 12), 10 * 3600, "step-b43-b") }
@@ -843,7 +842,7 @@ STEPS["B43"] = lambda do
 
         { error: "lock_timeout" }
       ensure
-        conn.execute(DIALECT == :sqlite ? "PRAGMA busy_timeout = 5000" : "SET lock_timeout = 5000")
+        DIALECT == :sqlite ? conn.execute("PRAGMA busy_timeout = 5000") : conn.execute("SET lock_timeout = 0")
         done.wait
       end
     end
