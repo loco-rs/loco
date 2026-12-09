@@ -31,3 +31,37 @@ pub struct HsSink {
     pub kitchen_id: Option<Id<HsKitchen>>,
 }
 crate::ser_model!(HsSink);
+
+// ---- D110: `inverse_associations_test.rb:1070`, `Interest` with both `belongs_to :human` and
+// `belongs_to :zine`, each inverse named `interests` ------------------------------------------
+
+/// `Human`: `has_many :interests, inverse_of: :human`.
+#[model(table = "humans")]
+#[has_many(interests: HsInterest, foreign_key = human_id, inverse_of = human)]
+pub struct HsHuman {
+    pub id: Id<HsHuman>,
+    pub name: Option<String>,
+}
+crate::ser_model!(HsHuman);
+
+/// `Zine`: `has_many :interests, inverse_of: :zine`.
+#[model(table = "zines")]
+#[has_many(interests: HsInterest, foreign_key = zine_id, inverse_of = zine)]
+pub struct HsZine {
+    pub id: Id<HsZine>,
+    pub title: Option<String>,
+}
+crate::ser_model!(HsZine);
+
+/// `Interest`: `belongs_to :human, inverse_of: :interests` and `belongs_to :zine, inverse_of:
+/// :interests`. The polymorphic columns are not read by the port.
+#[model(table = "interests")]
+#[belongs_to(human: HsHuman, foreign_key = human_id, inverse_of = interests)]
+#[belongs_to(zine: HsZine, foreign_key = zine_id, inverse_of = interests)]
+pub struct HsInterest {
+    pub id: Id<HsInterest>,
+    pub topic: Option<String>,
+    pub human_id: Option<Id<HsHuman>>,
+    pub zine_id: Option<Id<HsZine>>,
+}
+crate::ser_model!(HsInterest);
