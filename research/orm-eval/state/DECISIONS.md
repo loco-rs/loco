@@ -1662,6 +1662,7 @@ IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_exten
 | D459 | CW | `Built::read`: an unsaved built row reads set values, then the zero of a NOT NULL defaulted column (slug built-record-value) | decisions/D459.md |
 | D495 | CW | `Query::create_with_nested`: nested attributes through a scoped create (slugs create-with-nested, create-with-nested-attributes) | decisions/D495.md |
 | D560 | CW | sqlite-rebuild-statement-count-divergence ruled an intentional divergence (R17): loco's SQLite rebuild is CREATE __new/INSERT/DROP/RENAME and keeps indexes and views; Rails' 14 is its own table copy. The count half (L425, L442) is dropped from `test_remove_columns_single_statement` / `test_add_timestamps_single_statement` with no gap call; the column checks L430/L447 stay; rows stay `port` | decision |
+| D575 | coord | n/a re-triage of feature-reason rows (R01 lazy load 50, R02 dynamic finder 48, R05 STI 7, R08 implicit tx 5, R10 schema reflection 34, R11 attribute API/serialized/store 71, R13 instrumentation/explain/cache/async 34, R18 autosave/nested 10): many were ruled before the feature landed. Under D205 a row whose feature now exists is not n/a. SR re-checks each against the current API; where a typed form exists the row flips to port with a passing test, citing the original D id; otherwise it stays. Units propose, coordinator rules. Root cause of the flattening curve: the port pool was nearly drained (~70 real rows left), while 2621 in-scope n/a rows were never revisited | decision |
 
 ## D515
 
