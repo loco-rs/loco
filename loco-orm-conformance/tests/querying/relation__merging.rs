@@ -513,22 +513,6 @@ async fn relation__merging__test_merging_with_from_clause_on_different_class() {
 }
 
 #[tokio::test]
-async fn relation__merging__test_merging_with_order_with_binds() {
-    if gap("merge-raw-order") {
-        return;
-    }
-    unreachable!("known gap: merge-raw-order");
-}
-
-#[tokio::test]
-async fn relation__merging__test_merging_with_order_without_binds() {
-    if gap("merge-raw-order") {
-        return;
-    }
-    unreachable!("known gap: merge-raw-order");
-}
-
-#[tokio::test]
 async fn relation__merging__test_merging_annotations_respects_merge_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

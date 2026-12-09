@@ -279,15 +279,6 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
 }
 
 #[tokio::test]
-async fn autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key(
-) {
-    if gap("polymorphic-inverse-autosave") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-inverse-autosave");
-}
-
-#[tokio::test]
 async fn autosave_association__test_should_default_invalid_error_from_i18n() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;

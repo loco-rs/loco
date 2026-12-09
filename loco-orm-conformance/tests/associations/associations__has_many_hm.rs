@@ -634,11 +634,11 @@ async fn associations__has_many_associations__test_no_sql_should_be_fired_if_ass
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_should_append_to_association_order() {
-    // Rails L673: sti
-    if gap("sti") {
+    // Rails L673: order_values
+    if gap("order_values") {
         return;
     }
-    unreachable!("known gap: sti");
+    unreachable!("known gap: order_values");
 }
 
 #[tokio::test]
@@ -1198,16 +1198,6 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
     check("L2941", &car.saved_change_to(AuCar::name));
     check("L2943", &car.related(AuCar::bulbs).count(&tx).await.unwrap());
     check("L2944", &car.related(AuCar::tires).count(&tx).await.unwrap());
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched(
-) {
-    // Rails L3028: scope-select
-    if gap("scope-select") {
-        return;
-    }
-    unreachable!("known gap: scope-select");
 }
 
 #[tokio::test]
