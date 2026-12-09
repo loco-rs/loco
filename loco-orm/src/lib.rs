@@ -27,6 +27,7 @@ mod driver;
 mod render;
 
 pub mod coded;
+pub mod constraints;
 pub mod crypto;
 pub mod database_url;
 pub mod encryption;
@@ -38,13 +39,20 @@ pub mod filter;
 pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
+pub mod integrity;
 pub mod key_provider;
 pub mod load;
 pub mod migrate;
 pub mod model;
 pub mod msgpack;
 pub mod password;
-pub mod pg;
+mod pg_func;
+mod pg_value;
+/// PostgreSQL value types and their operators (D960).
+pub mod pg {
+    pub use crate::pg_func::*;
+    pub use crate::pg_value::*;
+}
 pub mod pool_settings;
 pub mod present;
 pub mod query;
@@ -95,8 +103,9 @@ pub use exec::{
     Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
     ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
     MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
-    Savepoint, Signing, StatementEvent, Suppressed, SystemClock, Transact, Transaction,
-    TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
+    Savepoint, SessionValue, Signing, StatementEvent, Suppressed, SystemClock, Transact,
+    Transaction, TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome,
+    TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
@@ -124,10 +133,10 @@ pub use query::{
     ConvertNil, Part, Writes,
 };
 pub use query::{
-    exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause,
-    Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked, OrNew, Page, Partial,
-    PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
-    Unscope,
+    correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
+    BatchOrder, Clause, Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked,
+    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped,
+    Select, TableAlias, Unscope,
 };
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
@@ -181,7 +190,9 @@ pub mod prelude {
         Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
     };
     pub use crate::password::{password, SecurePassword as _};
-    pub use crate::pg::{GeometricOps as _, HstoreOps as _, NetOps as _, RangeOps as _};
+    pub use crate::pg::{
+        GeometricOps as _, HstoreEdit as _, HstoreOps as _, NetOps as _, RangeOps as _,
+    };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::validate::Holding as _;

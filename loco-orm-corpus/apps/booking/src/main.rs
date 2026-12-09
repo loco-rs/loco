@@ -35,7 +35,20 @@ async fn main() {
                 .expect("connect");
             schema::migrate(&db).await;
             drop(db);
-            r#gen::seed(&url, 1, 1).await.expect("seed");
+            let scale = std::env::var("CORPUS_SCALE")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1);
+            let shapes: Vec<String> = std::env::var("CORPUS_SHAPES")
+                .unwrap_or_default()
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .collect();
+            r#gen::seed_with(&url, 1, scale, &shapes)
+                .await
+                .expect("seed");
         }
         "run" => {
             use loco_orm::{ConnectOptions, Db, FixedClock};

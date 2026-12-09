@@ -40,7 +40,7 @@ impl Change for Create {
             t.big_integer("price");
             t.big_integer("qty");
             if self.virtual_total {
-                t.big_integer("total").generated_virtual("price * qty");
+                t.big_integer("total").virtual_as("price * qty");
             } else {
                 t.big_integer("total").generated("price * qty");
             }

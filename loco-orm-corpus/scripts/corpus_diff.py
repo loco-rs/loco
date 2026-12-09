@@ -113,6 +113,9 @@ def pg_val(v, u):
         if isinstance(v, float) and v in (float("inf"), float("-inf")):
             return "1e400" if v > 0 else "-1e400"
         return repr(v) if isinstance(v, float) else str(v)
+    if u in ("json", "jsonb") and isinstance(v, str):
+        # jsonb cannot hold U+0000 (the cms "json-nul" seed row); replace it for the PG tier only.
+        return v.replace("\\u0000", "\\ufffd")
     return v
 
 
