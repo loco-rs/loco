@@ -1616,3 +1616,16 @@ fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
         DbDefault::Expression(s.to_owned())
     })
 }
+
+#[cfg(test)]
+mod column_of_tests {
+    use super::*;
+
+    #[test]
+    fn a_type_suffix_after_the_arguments_stays_in_the_type_name() {
+        // KPI 8 (r05): the text after `)` is the rest of the name, without the `)`.
+        let c = column_of("t".into(), "timestamp(3) with time zone", true, None);
+        assert_eq!(c.precision, Some(3));
+        assert!(matches!(c.ty, DbColumnType::MomentTz), "{:?}", c.ty);
+    }
+}

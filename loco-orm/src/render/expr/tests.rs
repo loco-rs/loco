@@ -991,3 +991,20 @@ fn ltrim_and_trim_render_on_both_dialects() {
         }
     }
 }
+
+#[test]
+fn greatest_and_least_are_plain_calls_per_dialect() {
+    // KPI 8 (r08): `LEAST`/`GREATEST` take no `DISTINCT` and, on SQLite, are scalar `MIN`/`MAX`.
+    let args = vec![col("a"), col("b")];
+    for (func, sqlite, pg) in [
+        (Func::Least, "MIN", "LEAST"),
+        (Func::Greatest, "MAX", "GREATEST"),
+    ] {
+        let node = Node::Func(func, args.clone());
+        for (d, name) in [(Dialect::Sqlite, sqlite), (Dialect::Postgres, pg)] {
+            let got = where_of(d, node.clone()).unwrap();
+            assert!(got.starts_with(&format!("{name}(")), "{got}");
+            assert!(!got.contains("DISTINCT"), "{got}");
+        }
+    }
+}
