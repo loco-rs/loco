@@ -87,3 +87,19 @@ dialect = "all"
 reason = "bind-vs-literal"
 rails = "NOT ( \"users\" . \"id\" = 10 AND \"users\" . \"id\" = 11 )"
 loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE NOT ( \"users\" . \"id\" = ? AND \"users\" . \"id\" = ? )"
+
+[[equivalent]]
+test = "arel__select_manager__test_group_takes_an_attribute"
+key = "L697"
+dialect = "all"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" GROUP BY "users" . "id"'
+loco = 'SELECT "users" . "id" FROM "users" GROUP BY "users" . "id"'
+
+[[equivalent]]
+test = "arel__select_manager__test_group_takes_multiple_args"
+key = "L713"
+dialect = "all"
+reason = "empty-projection"
+rails = 'SELECT FROM "users" GROUP BY "users" . "id" , "users" . "name"'
+loco = 'SELECT "users" . "id" FROM "users" GROUP BY "users" . "id" , "users" . "name"'

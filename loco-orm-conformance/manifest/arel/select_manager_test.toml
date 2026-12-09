@@ -589,7 +589,7 @@ area = "arel"
 ruby = "test_group takes an attribute"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -609,7 +609,7 @@ area = "arel"
 ruby = "test_group takes multiple args"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
