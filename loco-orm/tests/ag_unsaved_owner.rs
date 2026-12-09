@@ -1,4 +1,4 @@
-//! D872 (D960): a record that is not stored yet. Reading a relation of a create shape
+//! D1350 (D960): a record that is not stored yet. Reading a relation of a create shape
 //! sends one statement when the link's key is set and none when it is not; a `Graph`
 //! holds attached records and `set_ids` keys for the save (`attached`, `targets`, `ids`
 //! read them back, nothing is sent), and the save links them. SQLite always, Postgres

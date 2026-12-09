@@ -859,7 +859,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
 
     /// The keys [`set_ids`](Self::set_ids) named for `relation`, in the order given (Rails
     /// `company.contract_ids` on a record that is not saved, after `company.contract_ids = [..]`):
-    /// empty when none were set. Nothing is read from the database (D872).
+    /// empty when none were set. Nothing is read from the database (D1350).
     #[must_use]
     pub fn ids<R: Relation<Source = M>>(&self, _relation: R) -> Vec<<R::Target as Keyed>::Key>
     where
@@ -1266,7 +1266,7 @@ pub trait Kids<M: Keyed + Writable>: Send {
     /// The records attached under the relation called `name`, oldest first (D264).
     #[doc(hidden)]
     fn __targets<'a>(&'a self, _name: &str, _out: &mut Vec<RawTarget<'a>>) {}
-    /// The keys a [`Graph::set_ids`] names for the relation called `name` (D872).
+    /// The keys a [`Graph::set_ids`] names for the relation called `name` (D1350).
     #[doc(hidden)]
     fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
     /// See [`Kid::__attach`].

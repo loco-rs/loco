@@ -244,7 +244,7 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
     check("L59", &liquids[0].molecules().len());
 }
 
-// ---- unsaved owners (D872): records attached to an owner that is not stored ----------------------
+// ---- unsaved owners (D1350): records attached to an owner that is not stored ----------------------
 //
 // Rails' `josh.posts << Post.new` on `Author.new` holds the post in the proxy; here the post is
 // attached to the owner's `Graph` and written with it. `loaded?` has no counterpart (R01), so the

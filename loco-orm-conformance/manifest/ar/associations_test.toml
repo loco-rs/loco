@@ -481,7 +481,7 @@ ruby = "test_push_does_not_lose_additions_to_new_record"
 class = "AssociationProxyTest"
 kind = "def"
 status = "port"
-decision = "D872"
+decision = "D1350"
 tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
@@ -492,7 +492,7 @@ ruby = "test_append_behaves_like_push"
 class = "AssociationProxyTest"
 kind = "def"
 status = "port"
-decision = "D872"
+decision = "D1350"
 tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
@@ -1170,7 +1170,7 @@ ruby = "test_preload_with_unpersisted_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D872"
+decision = "D1350"
 tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]

@@ -2357,7 +2357,7 @@ async fn associations__has_many_associations__test_association_with_rewhere_does
     check("L2738", &ids);
 }
 
-// ---- unsaved owners (D872): a relation read from a record that is not stored ------------------
+// ---- unsaved owners (D1350): a relation read from a record that is not stored ------------------
 //
 // `Model::new()` is a create shape (SPEC §12.7), and `shape.related(Rel)` reads what the database
 // holds for the values the shape sets: one statement when the link's key is set, none when it is
