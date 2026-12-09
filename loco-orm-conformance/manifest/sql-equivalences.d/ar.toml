@@ -412,3 +412,21 @@ dialect = "postgres"
 reason = "empty-projection+outer-join-spelling+explicit-as"
 rails = 'SELECT FROM "users" RIGHT OUTER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
 loco = 'SELECT "users"."id" FROM "users" RIGHT JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+
+# D603 R12 batch 9b: select_manager where_sql; Rails records the WHERE clause alone with inline literals, loco binds.
+
+[[equivalent]]
+test = "arel__select_manager__test_where_sql_gives_me_back_the_where_sql"
+key = "L954"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '"users" . "id" = 10'
+loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" = ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_where_sql_joins_wheres_with_and"
+key = "L963"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '"users" . "id" = 10 AND "users" . "id" = 11'
+loco = 'SELECT "users" . "id" FROM "users" WHERE "users" . "id" = ? AND "users" . "id" = ?'
