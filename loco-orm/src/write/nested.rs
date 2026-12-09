@@ -26,7 +26,7 @@ use serde::Deserialize;
 use super::assoc::{
     habtm_link, habtm_unlink, link_values, with_scope_defaults, null_bind, one_hop, through_hops, write_columns,
 };
-use super::graph::{after_add, before_add, Kid, Member, NewValues, RawTarget};
+use super::graph::{after_add, before_add, Kid, Member, NewValues, RawTarget, Sized};
 use super::{delete_record, insert_in, validate_new, Dependent, Graph};
 use crate::ast::Node;
 use crate::load::Hop;
@@ -643,6 +643,36 @@ where
 {
     fn __reads(&self) -> bool {
         true
+    }
+
+    /// `size(..)` over the entries: one that is marked for destruction does not count.
+    fn __sizes(&self, out: &mut Vec<Sized>) {
+        if R::SIZE_MIN.is_some() || R::SIZE_MAX.is_some() {
+            out.extend(
+                self.drafts
+                    .iter()
+                    .map(|d| (R::NAME, R::SIZE_MIN, R::SIZE_MAX, !d.marked)),
+            );
+        }
+    }
+
+    /// For a stored owner: the rows the table holds, and the entries that name one of them.
+    async fn __rest<E: Executor>(
+        &mut self,
+        owner: &M,
+        db: &E,
+        out: &mut Vec<(&'static str, usize, usize)>,
+    ) -> Result<()> {
+        if R::KIND == "belongs_to" || (R::SIZE_MIN.is_none() && R::SIZE_MAX.is_none()) {
+            return Ok(());
+        }
+        let Some(key) = R::source_key(owner) else {
+            return Ok(());
+        };
+        let total = crate::query::related_query::<R>(&key).count(db).await?;
+        let named = self.drafts.iter().filter(|d| d.key.is_some()).count();
+        out.push((R::NAME, usize::try_from(total).unwrap_or(0), named));
+        Ok(())
     }
 
     fn __precheck(&self) -> Result<()> {
