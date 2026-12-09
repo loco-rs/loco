@@ -3,8 +3,8 @@
 #![allow(non_snake_case)]
 
 mod base_test;
-mod r10;
-mod quoting;
-mod small;
-mod instrumentation;
 mod cache_key;
+mod instrumentation;
+mod quoting;
+mod r10;
+mod small;

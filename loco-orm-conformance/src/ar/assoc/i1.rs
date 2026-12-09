@@ -34,7 +34,9 @@ pub fn reflection(info: Option<RelationInfo>) -> serde_json::Value {
 /// module then the class (`AdminUser` is `Admin::User`), as a Rust struct has no `::`.
 fn rails_class(model: &str) -> String {
     match model.strip_prefix("Admin") {
-        Some(rest) if rest.starts_with(|c: char| c.is_ascii_uppercase()) => format!("Admin::{rest}"),
+        Some(rest) if rest.starts_with(|c: char| c.is_ascii_uppercase()) => {
+            format!("Admin::{rest}")
+        }
         _ => model.to_string(),
     }
 }

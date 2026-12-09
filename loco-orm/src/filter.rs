@@ -243,13 +243,25 @@ impl<M: Model> Active<M> {
     #[doc(hidden)]
     #[must_use]
     pub fn show<'a, T: Debug>(&'a self, field: &'a str, value: &'a T) -> Show<'a, M, T> {
-        Show { active: self, field, value }
+        Show {
+            active: self,
+            field,
+            value,
+        }
     }
 
     #[doc(hidden)]
     #[must_use]
-    pub fn show_opt<'a, T: Debug>(&'a self, field: &'a str, value: &'a Option<T>) -> ShowOpt<'a, M, T> {
-        ShowOpt { active: self, field, value }
+    pub fn show_opt<'a, T: Debug>(
+        &'a self,
+        field: &'a str,
+        value: &'a Option<T>,
+    ) -> ShowOpt<'a, M, T> {
+        ShowOpt {
+            active: self,
+            field,
+            value,
+        }
     }
 }
 

@@ -28,12 +28,9 @@ fn mine() -> MyObject {
     MyObject("value1".to_owned(), "value2".to_owned())
 }
 
-
 /// The members of a `MyObject` Struct, as Rails' oracle keeps them (`["value1", "value2"]`).
 fn members(content: &Option<Json<MyObject>>) -> Option<[String; 2]> {
-    content
-        .as_ref()
-        .map(|o| [o.0 .0.clone(), o.0 .1.clone()])
+    content.as_ref().map(|o| [o.0 .0.clone(), o.0 .1.clone()])
 }
 
 #[tokio::test]
@@ -362,7 +359,10 @@ async fn serialized_attribute__test_where_by_serialized_attribute_with_hash_in_a
         .unwrap();
     let other = hash_of([("herring", json!("red"))]);
     let topic = TextHashTopic::query()
-        .filter(TextHashTopic::content.in_list([AsText(Serialized(settings)), AsText(Serialized(other))]))
+        .filter(
+            TextHashTopic::content
+                .in_list([AsText(Serialized(settings)), AsText(Serialized(other))]),
+        )
         .first(&tx)
         .await
         .unwrap();
@@ -619,7 +619,12 @@ async fn serialized_attribute__test_serialized_attribute_can_be_defined_in_abstr
         .unwrap();
     let topics: Vec<Value> = topics
         .iter()
-        .map(|t| view(t.ser(), &[("content", sym_hash(&t.content.clone().map(|c| c.0), false))]))
+        .map(|t| {
+            view(
+                t.ser(),
+                &[("content", sym_hash(&t.content.clone().map(|c| c.0), false))],
+            )
+        })
         .collect();
     check("L460", &topics);
 }

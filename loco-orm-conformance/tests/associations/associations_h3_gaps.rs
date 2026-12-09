@@ -3,10 +3,10 @@
 //! whose slug has a row in GAPS-PP.md; the KPIs count it as not passing.
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::bk::BkDeveloper;
+use loco_orm_conformance::ar::assoc::f3::AuthorFavorite;
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
-use loco_orm_conformance::ar::assoc::f3::AuthorFavorite;
 use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::ar::ij::{Author as IjAuthor, Comment as IjComment, Post as IjPost};
 use loco_orm_conformance::oracle::check_relation_sql;
@@ -111,12 +111,28 @@ async fn associations__has_many_through_associations__test_child_is_visible_to_j
     let cx = Cx::new(&["pets", "owners"]).await;
     let tx = cx.tx().await;
     let mochi = CbPet::find(3, &tx).await.unwrap();
-    let before = CbTreasure::new().name("sentient").create(&tx).await.unwrap();
-    before.assoc(CbTreasure::pets).push(&mochi, &tx).await.unwrap();
+    let before = CbTreasure::new()
+        .name("sentient")
+        .create(&tx)
+        .await
+        .unwrap();
+    before
+        .assoc(CbTreasure::pets)
+        .push(&mochi, &tx)
+        .await
+        .unwrap();
     let pets = before.related(CbTreasure::pets).all(&tx).await;
     check("L1652", &relation("Pet", &pets));
-    let after = CbTreasureAfter::new().name("sentient").create(&tx).await.unwrap();
-    after.assoc(CbTreasureAfter::pets).push(&mochi, &tx).await.unwrap();
+    let after = CbTreasureAfter::new()
+        .name("sentient")
+        .create(&tx)
+        .await
+        .unwrap();
+    after
+        .assoc(CbTreasureAfter::pets)
+        .push(&mochi, &tx)
+        .await
+        .unwrap();
     let pets = after.related(CbTreasureAfter::pets).all(&tx).await;
     check("L1652", &relation("Pet", &pets));
 }
@@ -588,7 +604,12 @@ async fn associations__test_preload_through_records_with_already_loaded_middle_r
     let cx = Cx::new(&["members", "member_details", "member_types", "organizations"]).await;
     let tx = cx.tx().await;
     let member = Member::find(1, &tx).await.unwrap();
-    let organization = member.related(Member::organization).first(&tx).await.unwrap().unwrap();
+    let organization = member
+        .related(Member::organization)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let (loaded, sql) = capture(async {
         Preloader::on(vec![member.clone()])
             .with(Member::organization_member_details_2.via_loaded(&member, &organization))
@@ -599,7 +620,11 @@ async fn associations__test_preload_through_records_with_already_loaded_middle_r
     check("L936/1:assert_equal", &sql.statements.len());
     let members = loaded.unwrap();
     let (mut ids, reads) = capture(async {
-        members[0].organization_member_details_2().iter().map(|d: &MemberDetail| d.id).collect::<Vec<_>>()
+        members[0]
+            .organization_member_details_2()
+            .iter()
+            .map(|d: &MemberDetail| d.id)
+            .collect::<Vec<_>>()
     })
     .await;
     ids.sort();
@@ -797,15 +822,24 @@ async fn associations__test_some_already_loaded_associations() {
     let item_discount = PlDiscount::new().amount(5).create(&tx).await.unwrap();
     let shipping_discount = PlDiscount::new().amount(20).create(&tx).await.unwrap();
     let invoice = PlInvoice::new().create(&tx).await.unwrap();
-    let line_item = PlLineItem::new().amount(20).invoice_id(invoice.id).create(&tx).await.unwrap();
+    let line_item = PlLineItem::new()
+        .amount(20)
+        .invoice_id(invoice.id)
+        .create(&tx)
+        .await
+        .unwrap();
     PlLineItemDiscountApplication::new()
         .line_item_id(line_item.id)
         .discount_id(item_discount.id)
         .create(&tx)
         .await
         .unwrap();
-    let shipping_line =
-        PlShippingLine::new().amount(50).invoice_id(invoice.id).create(&tx).await.unwrap();
+    let shipping_line = PlShippingLine::new()
+        .amount(50)
+        .invoice_id(invoice.id)
+        .create(&tx)
+        .await
+        .unwrap();
     PlShippingLineDiscountApplication::new()
         .shipping_line_id(shipping_line.id)
         .discount_id(shipping_discount.id)
@@ -818,9 +852,12 @@ async fn associations__test_some_already_loaded_associations() {
             .with(PlInvoice::line_items.with(
                 PlLineItem::discount_applications.with(PlLineItemDiscountApplication::discount),
             ))
-            .with(PlInvoice::shipping_lines.with(
-                PlShippingLine::discount_applications.with(PlShippingLineDiscountApplication::discount),
-            ))
+            .with(
+                PlInvoice::shipping_lines.with(
+                    PlShippingLine::discount_applications
+                        .with(PlShippingLineDiscountApplication::discount),
+                ),
+            )
             .run(&tx),
     )
     .await;
@@ -828,8 +865,12 @@ async fn associations__test_some_already_loaded_associations() {
     let loaded = loaded.unwrap();
     let (none, reads) = capture(async {
         let invoice = &loaded[0];
-        invoice.line_items()[0].discount_applications()[0].discount().is_some()
-            && invoice.shipping_lines()[0].discount_applications()[0].discount().is_some()
+        invoice.line_items()[0].discount_applications()[0]
+            .discount()
+            .is_some()
+            && invoice.shipping_lines()[0].discount_applications()[0]
+                .discount()
+                .is_some()
     })
     .await;
     if !none {
@@ -849,9 +890,12 @@ async fn associations__test_some_already_loaded_associations() {
     .await;
     let (loaded, sql) = capture(
         Preloader::loaded(rows.unwrap())
-            .with(PlInvoice::shipping_lines.with(
-                PlShippingLine::discount_applications.with(PlShippingLineDiscountApplication::discount),
-            ))
+            .with(
+                PlInvoice::shipping_lines.with(
+                    PlShippingLine::discount_applications
+                        .with(PlShippingLineDiscountApplication::discount),
+                ),
+            )
             .run(&tx),
     )
     .await;
@@ -859,8 +903,12 @@ async fn associations__test_some_already_loaded_associations() {
     let loaded = loaded.unwrap();
     let (none, reads) = capture(async {
         let invoice = &loaded[0];
-        invoice.line_items()[0].discount_applications()[0].discount().is_some()
-            && invoice.shipping_lines()[0].discount_applications()[0].discount().is_some()
+        invoice.line_items()[0].discount_applications()[0]
+            .discount()
+            .is_some()
+            && invoice.shipping_lines()[0].discount_applications()[0]
+                .discount()
+                .is_some()
     })
     .await;
     if !none {
@@ -942,7 +990,11 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
 async fn associations__test_preload_with_grouping_sets_inverse_association() {
     let cx = Cx::new(&["author_favorites", "authors"]).await;
     let tx = cx.tx().await;
-    let favorites = AuthorFavorite::query().order_by(AuthorFavorite::id).all(&tx).await.unwrap();
+    let favorites = AuthorFavorite::query()
+        .order_by(AuthorFavorite::id)
+        .all(&tx)
+        .await
+        .unwrap();
     // `Preloader.new(records: favorites, associations: [:author, :favorite_author])`: both
     // `belongs_to` read the one `authors` table, so one statement serves the pair.
     let (favorites, sql) = capture(async {
@@ -992,7 +1044,10 @@ async fn associations__test_preload_can_group_separate_levels() {
     let (_, reads) = capture(async {
         let mary = loaded.first().unwrap();
         let _ = mary.posts();
-        mary.favorite_authors().iter().map(|author| author.posts().len()).sum::<usize>()
+        mary.favorite_authors()
+            .iter()
+            .map(|author| author.posts().len())
+            .sum::<usize>()
     })
     .await;
     check("L1173", &reads.statements.len());

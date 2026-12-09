@@ -3,7 +3,12 @@
 //! `validate()` and `validate_with(db)`. `guide_page` below is the page's example.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 
-#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
 
 use loco_orm::error::{ErrorKind, ValidationErrors};
 use loco_orm::prelude::*;
@@ -113,7 +118,9 @@ impl Spec {
 
 /// `good!(db)` or `good!(db, Spec { title: "ab", ..Spec::ok() })`: the create shape.
 macro_rules! good {
-    ($db:expr) => { good!($db, Spec::ok()) };
+    ($db:expr) => {
+        good!($db, Spec::ok())
+    };
     ($db:expr, $spec:expr) => {{
         let spec = $spec;
         let now = $db.now();
@@ -147,9 +154,12 @@ async fn guide_page(db: &Db) -> Result<()> {
             ..Spec::ok()
         }
     )
-        .validate()
-        .unwrap_err();
-    assert_eq!(kinds_in(&bad, Event::title), [ErrorKind::TooShort { count: 3 }]);
+    .validate()
+    .unwrap_err();
+    assert_eq!(
+        kinds_in(&bad, Event::title),
+        [ErrorKind::TooShort { count: 3 }]
+    );
     assert_eq!(
         kinds_in(&bad, Event::seats),
         [ErrorKind::GreaterThanOrEqualTo { count: "1".into() }]
@@ -168,29 +178,65 @@ async fn guide_page(db: &Db) -> Result<()> {
         .contains(&"Title is too short (minimum is 3 characters)".to_owned()));
 
     // A rule over two columns, added by the chain's `validate`.
-    let backwards = good!(db, Spec { hours: -1, ..Spec::ok() }).validate();
+    let backwards = good!(
+        db,
+        Spec {
+            hours: -1,
+            ..Spec::ok()
+        }
+    )
+    .validate();
     assert_eq!(
-        backwards.unwrap_err().on(Event::ends_at).collect::<Vec<_>>(),
+        backwards
+            .unwrap_err()
+            .on(Event::ends_at)
+            .collect::<Vec<_>>(),
         ["must be after starts_at"]
     );
 
     // A write validates before any statement; nothing was stored.
-    let blank = good!(db, Spec { title: "", ..Spec::ok() }).create(db).await;
+    let blank = good!(
+        db,
+        Spec {
+            title: "",
+            ..Spec::ok()
+        }
+    )
+    .create(db)
+    .await;
     assert!(matches!(blank, Err(Error::Validation(_))), "{blank:?}");
     assert_eq!(Event::count(db).await?, 0);
 
     // `unique` is a SELECT, so it runs in the write (or `validate_with`), case-insensitively.
     let first = good!(db).create(db).await?;
-    let again = good!(db, Spec { slug: "RUST-NIGHT", ..Spec::ok() }).validate_with(db).await.unwrap_err();
+    let again = good!(
+        db,
+        Spec {
+            slug: "RUST-NIGHT",
+            ..Spec::ok()
+        }
+    )
+    .validate_with(db)
+    .await
+    .unwrap_err();
     assert_eq!(kinds(&again, Event::slug), [ErrorKind::Taken]);
     let Error::Validation(taken) = &again else {
         panic!("not a validation error");
     };
-    assert_eq!(taken.on(Event::slug).collect::<Vec<_>>(), ["is already booked"]);
+    assert_eq!(
+        taken.on(Event::slug).collect::<Vec<_>>(),
+        ["is already booked"]
+    );
 
     // A rule limited to updates does not run on create (`good!` set no note), and does on
     // update, which checks the columns it sets: clearing the note fails.
-    let cleared = first.clone().change().note(None).update(db).await.unwrap_err();
+    let cleared = first
+        .clone()
+        .change()
+        .note(None)
+        .update(db)
+        .await
+        .unwrap_err();
     assert_eq!(kinds(&cleared, Event::note), [ErrorKind::Blank]);
     let reseated = first.clone().change().seats(41).update(db).await?;
     assert_eq!(reseated.seats, 41);
@@ -203,7 +249,17 @@ async fn guide_page(db: &Db) -> Result<()> {
     assert_eq!(noted.note.as_deref(), Some("moved to room B"));
 
     // `save(validate: false)`.
-    let skipped = good!(db, Spec { slug: "skipped", title: "x", ..Spec::ok() }).skip_validation().create(db).await?;
+    let skipped = good!(
+        db,
+        Spec {
+            slug: "skipped",
+            title: "x",
+            ..Spec::ok()
+        }
+    )
+    .skip_validation()
+    .create(db)
+    .await?;
     assert_eq!(skipped.title, "x");
     Ok(())
 }

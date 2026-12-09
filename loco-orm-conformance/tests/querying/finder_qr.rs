@@ -3,8 +3,8 @@
 //! `Topic.find_by_title(x)` is `Topic::find_by(Topic::title.eq(x), db)`: the column is a typed
 //! constant, so a missing column or a bad method name is a compile error, not a `NoMethodError`.
 
-use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::ar::assoc::q3::AliasedAccount as Account;
+use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::models::Dog;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
@@ -13,7 +13,11 @@ use loco_orm_conformance::prelude::*;
 /// SQLite, cut to 63 by PostgreSQL): added, NULL, under the dialect's own name.
 fn recorded(cx: &Cx, found: loco_orm::Result<Option<Account>>) -> serde_json::Value {
     let mut value = loco_orm_conformance::ser::Ser::ser(&found.unwrap());
-    let width = if matches!(cx.dialect(), OracleDialect::Sqlite) { 64 } else { 63 };
+    let width = if matches!(cx.dialect(), OracleDialect::Sqlite) {
+        64
+    } else {
+        63
+    };
     if !value.is_null() {
         value["__record"] = serde_json::Value::from("Account");
         value["attributes"][&"a".repeat(width)] = serde_json::Value::Null;
@@ -134,7 +138,9 @@ async fn finder__test_find_by_two_attributes() {
 async fn finder__test_find_by_nil_attribute() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let topic = Topic::find_by(Topic::last_read.is_null(), &tx).await.unwrap();
+    let topic = Topic::find_by(Topic::last_read.is_null(), &tx)
+        .await
+        .unwrap();
     check("L1766", &topic);
     check("L1767", &topic.and_then(|t| t.last_read));
 }

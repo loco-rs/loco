@@ -7,6 +7,7 @@
 //! a time column holds one UTC instant, so those blocks are plain statements here.
 #![allow(unused_imports)]
 use chrono::{Datelike, FixedOffset, TimeZone, Timelike};
+use loco_orm::NewRow;
 use loco_orm_conformance::ar::assoc::bm_a::*;
 use loco_orm_conformance::ar::assoc::t3;
 use loco_orm_conformance::ar::hm::{topic_written_on, TOPIC_EMAIL};
@@ -16,7 +17,6 @@ use loco_orm_conformance::models::{
 };
 use loco_orm_conformance::oracle::check_sequence_ids;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
-use loco_orm::NewRow;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -548,8 +548,16 @@ async fn base__test_equality_of_new_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic`'s `after_initialize` fills the address, as `new_topic!` does.
-    let one = Topic::new().author_email_address(TOPIC_EMAIL).unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
-    let two = Topic::new().author_email_address(TOPIC_EMAIL).unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
+    let one = Topic::new()
+        .author_email_address(TOPIC_EMAIL)
+        .unsaved(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    let two = Topic::new()
+        .author_email_address(TOPIC_EMAIL)
+        .unsaved(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
     check("L602", &one);
     check("L603", &(one == two));
 }
@@ -578,8 +586,16 @@ async fn base__test_equality_with_blank_ids() {
     // `Subscriber.new(id: "")` twice: two unsaved records with a blank, non-nil key.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let one = BmSubscriber::new().nick("").unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
-    let _two = BmSubscriber::new().nick("").unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
+    let one = BmSubscriber::new()
+        .nick("")
+        .unsaved(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    let _two = BmSubscriber::new()
+        .nick("")
+        .unsaved(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
     check("L618", &one);
 }
 
@@ -1444,4 +1460,3 @@ async fn base__test_attribute_names() {
         &<loco_orm_conformance::ar::be::BeAttrCompany as Model>::ATTRIBUTES.to_vec(),
     );
 }
-

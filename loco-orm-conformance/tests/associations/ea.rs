@@ -49,8 +49,8 @@ async fn associations__left_outer_join_association__test_construct_finder_sql_ig
 
 /// `Author.joins([]).to_sql` has no `JOIN`.
 #[tokio::test]
-async fn associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_array(
-) {
+async fn associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_array()
+{
     let cx = Cx::new(JOIN_FIXTURES).await;
     let dialect = cx.db().dialect();
     check_relation_sql("L111", &Sql::of(&Author::query().join(()), dialect));

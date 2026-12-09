@@ -65,3 +65,36 @@ pub struct HsInterest {
     pub zine_id: Option<Id<HsZine>>,
 }
 crate::ser_model!(HsInterest);
+
+// ---- D401: `autosave_association_test.rb:1842`, a `Chef` that belongs to either designer ----------
+
+/// `CakeDesigner`: `has_one :chef, as: :employable`.
+#[model(table = "cake_designers")]
+#[has_one(chef: HsChef, as = employable)]
+pub struct HsCakeDesigner {
+    pub id: Id<HsCakeDesigner>,
+}
+crate::ser_model!(HsCakeDesigner);
+
+/// `DrinkDesigner`: `has_one :chef, as: :employable`.
+#[model(table = "drink_designers")]
+#[has_one(chef: HsChef, as = employable)]
+pub struct HsDrinkDesigner {
+    pub id: Id<HsDrinkDesigner>,
+    pub name: Option<String>,
+}
+crate::ser_model!(HsDrinkDesigner);
+
+/// `Chef`: `belongs_to :employable, polymorphic: true`, closed over both designers.
+#[model(table = "chefs")]
+pub struct HsChef {
+    pub id: Id<HsChef>,
+    pub department_id: Option<i32>,
+    #[morph_to(HsCakeDesigner, HsDrinkDesigner)]
+    pub employable: Option<HsChefEmployable>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(HsChef);

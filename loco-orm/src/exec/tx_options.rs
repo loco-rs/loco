@@ -248,7 +248,12 @@ impl TxOptions {
                     }
                 }
                 Ok(BeginPlan {
-                    sql: if self.deferred { "BEGIN" } else { "BEGIN IMMEDIATE" }.to_owned(),
+                    sql: if self.deferred {
+                        "BEGIN"
+                    } else {
+                        "BEGIN IMMEDIATE"
+                    }
+                    .to_owned(),
                     setup: Vec::new(),
                     isolation: None,
                     lazy,

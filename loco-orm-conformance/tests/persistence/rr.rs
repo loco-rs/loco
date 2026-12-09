@@ -3,9 +3,9 @@
 //!
 //! A test's id is its function name, so the rows of several Rails files live in this one module.
 use loco_orm_conformance::ar::assoc::c2::CPost;
-use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as FullPerson;
+use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::hm::HmWelcomePost;
 use loco_orm_conformance::ar::lt::{LtOwner, LtPet};
 use loco_orm_conformance::ar::mi::{MiOwner, MiPet};
@@ -661,11 +661,21 @@ async fn readonly__test_association_collection_method_missing_scoping_not_readon
     let post = ExtPost::find(Id::new(1), &tx).await.unwrap();
     let projects = || developer.assoc(ExtDeveloper::projects).query();
     let comments = || post.assoc(ExtPost::comments).query();
-    let via_method = projects().all_as_method().first(&tx).await.unwrap().unwrap();
+    let via_method = projects()
+        .all_as_method()
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L152", &not_readonly(&via_method));
     let via_scope = projects().all_as_scope().first(&tx).await.unwrap().unwrap();
     check("L153", &not_readonly(&via_scope));
-    let comment_method = comments().all_as_method().first(&tx).await.unwrap().unwrap();
+    let comment_method = comments()
+        .all_as_method()
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L155", &not_readonly(&comment_method));
     let comment_scope = comments().all_as_scope().first(&tx).await.unwrap().unwrap();
     check("L156", &not_readonly(&comment_scope));

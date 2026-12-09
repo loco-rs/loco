@@ -234,7 +234,12 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(ids, [all[0].id, all[1].id]);
     let plucked = ordered().select(Comment::id).limit(2).all(db).await?;
     assert_eq!(plucked, [all[0].id, all[1].id]);
-    let paged = ordered().select(Comment::id).limit(1).offset(1).all(db).await?;
+    let paged = ordered()
+        .select(Comment::id)
+        .limit(1)
+        .offset(1)
+        .all(db)
+        .await?;
     assert_eq!(paged, [all[1].id]);
     let rows = ordered().limit(1).offset(1).all(db).await?;
     assert_eq!(rows.iter().map(|c| c.id).collect::<Vec<_>>(), [all[1].id]);

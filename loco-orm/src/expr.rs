@@ -3,7 +3,9 @@
 use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
 
-use crate::ast::{BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, WindowAst};
+use crate::ast::{
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, WindowAst,
+};
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
@@ -679,7 +681,16 @@ macro_rules! order_tuples {
     };
 }
 
-order_tuples!((O1, I1), (O2, I2), (O3, I3), (O4, I4), (O5, I5), (O6, I6), (O7, I7), (O8, I8));
+order_tuples!(
+    (O1, I1),
+    (O2, I2),
+    (O3, I3),
+    (O4, I4),
+    (O5, I5),
+    (O6, I6),
+    (O7, I7),
+    (O8, I8)
+);
 
 /// Comparison and ordering methods, available on every expression.
 pub trait Compare: IntoExpr {
@@ -1578,19 +1589,31 @@ impl Frame {
     /// `ROWS start`: from `start` to the current row.
     #[must_use]
     pub const fn rows_from(start: Bound) -> Self {
-        Self { unit: FrameUnit::Rows, start, end: None }
+        Self {
+            unit: FrameUnit::Rows,
+            start,
+            end: None,
+        }
     }
 
     /// `RANGE start`: from `start` to the current row.
     #[must_use]
     pub const fn range_from(start: Bound) -> Self {
-        Self { unit: FrameUnit::Range, start, end: None }
+        Self {
+            unit: FrameUnit::Range,
+            start,
+            end: None,
+        }
     }
 
     /// `GROUPS start`: from `start` to the current row.
     #[must_use]
     pub const fn groups_from(start: Bound) -> Self {
-        Self { unit: FrameUnit::Groups, start, end: None }
+        Self {
+            unit: FrameUnit::Groups,
+            start,
+            end: None,
+        }
     }
 
     /// `ROWS BETWEEN start AND end`: bounds count rows.
@@ -2059,7 +2082,12 @@ fn morph_id_node<P: Morph>() -> Node {
     let table = <P::Model as Model>::TABLE;
     match P::ID_COLUMNS {
         [only] => Node::column(table, only),
-        columns => Node::Row(columns.iter().map(|column| Node::column(table, column)).collect()),
+        columns => Node::Row(
+            columns
+                .iter()
+                .map(|column| Node::column(table, column))
+                .collect(),
+        ),
     }
 }
 
@@ -2080,7 +2108,10 @@ pub fn split_key(columns: &[&'static str], id: Bind) -> Vec<(&'static str, Bind)
         (columns, Bind::Row(parts)) if columns.len() == parts.len() => {
             columns.iter().copied().zip(parts).collect()
         }
-        (columns, _) => unreachable!("a key of {} columns binds as a row of as many parts", columns.len()),
+        (columns, _) => unreachable!(
+            "a key of {} columns binds as a row of as many parts",
+            columns.len()
+        ),
     }
 }
 

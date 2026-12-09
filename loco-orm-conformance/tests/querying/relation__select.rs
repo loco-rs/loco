@@ -27,7 +27,11 @@ async fn relation__select__test_merging_select_from_different_model() {
             .await
             .unwrap()
             .unwrap();
-        let sfx = if n == 0 { String::new() } else { format!("#{n}") };
+        let sfx = if n == 0 {
+            String::new()
+        } else {
+            format!("#{n}")
+        };
         check(&format!("L166{sfx}"), &id);
         check(&format!("L167{sfx}"), &title);
         check(&format!("L168{sfx}"), &body);

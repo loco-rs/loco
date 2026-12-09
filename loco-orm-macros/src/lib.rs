@@ -2883,7 +2883,10 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         let FieldKind::Morph(morph) = &fields[at].kind else {
             continue;
         };
-        let pair = (morph.columns(&fields[at].column).0, morph.key_columns(&fields[at].column));
+        let pair = (
+            morph.columns(&fields[at].column).0,
+            morph.key_columns(&fields[at].column),
+        );
         let primary = (0..at).find(|&earlier| {
             fields[earlier].alias_of.is_none()
                 && matches!(&fields[earlier].kind, FieldKind::Morph(other)
@@ -3620,34 +3623,34 @@ impl<'a> Generator<'a> {
                     let alias = field.alias_of.is_some();
                     let offset = field.alias_of.map_or(offset, |primary| offsets[primary]);
                     if !alias {
-                    infos.push(quote! {
-                        #p::ColumnInfo {
-                            name: #type_column,
-                            field: #field_name,
-                            logical: #p::LogicalType::Text,
-                            nullable: #nullable,
-                            has_default: false,
-                            primary_key: false,
-                            readonly: false,
-                        }
-                    });
-                    let mask = morph.shared_mask();
-                    for (at, name) in id_columns.iter().enumerate() {
-                        if mask.get(at).copied().unwrap_or(false) {
-                            continue;
-                        }
                         infos.push(quote! {
                             #p::ColumnInfo {
-                                name: #name,
+                                name: #type_column,
                                 field: #field_name,
-                                logical: #id_logical,
+                                logical: #p::LogicalType::Text,
                                 nullable: #nullable,
                                 has_default: false,
                                 primary_key: false,
                                 readonly: false,
                             }
                         });
-                    }
+                        let mask = morph.shared_mask();
+                        for (at, name) in id_columns.iter().enumerate() {
+                            if mask.get(at).copied().unwrap_or(false) {
+                                continue;
+                            }
+                            infos.push(quote! {
+                                #p::ColumnInfo {
+                                    name: #name,
+                                    field: #field_name,
+                                    logical: #id_logical,
+                                    nullable: #nullable,
+                                    has_default: false,
+                                    primary_key: false,
+                                    readonly: false,
+                                }
+                            });
+                        }
                     }
                     let id_offset = offset + 1;
                     let mask = morph.shared_mask();
@@ -6667,39 +6670,39 @@ impl<'a> Generator<'a> {
             let variant = &target.variant;
             quote! { #key_enum::#variant(__id) => #list.push(::core::clone::Clone::clone(__id)) }
         }).collect();
-        let fetch: Vec<Tokens> =
-            morph
-                .targets
-                .iter()
-                .zip(key_lists.iter().zip(&maps))
-                .map(|(target, (list, map))| {
-                    let ty = &target.ty;
-                    if let Some(column) = &target.primary_key {
-                        let column_name = column.unraw().to_string();
-                        return quote! {
-                            let #map = #p::load_by_column::<#ty, E>(
-                                <#ty as #p::Model>::TABLE,
-                                #column_name,
-                                |__row: &#ty| -> ::std::string::String {
-                                    let __value: &::std::string::String = &__row.#column;
-                                    ::std::string::String::clone(__value)
-                                },
-                                #list,
-                                __db,
-                            ).await?;
-                        };
-                    }
-                    if let Some(scope) = &morph.scope {
-                        return quote! {
-                            let #map = #p::load_by_keys_scoped::<#ty, E>(
-                                #list,
-                                { let __s: fn(#p::Query<#ty>) -> #p::Query<#ty> = #scope; __s },
-                                __db,
-                            ).await?;
-                        };
-                    }
-                    quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
-                }).collect();
+        let fetch: Vec<Tokens> = morph
+            .targets
+            .iter()
+            .zip(key_lists.iter().zip(&maps))
+            .map(|(target, (list, map))| {
+                let ty = &target.ty;
+                if let Some(column) = &target.primary_key {
+                    let column_name = column.unraw().to_string();
+                    return quote! {
+                        let #map = #p::load_by_column::<#ty, E>(
+                            <#ty as #p::Model>::TABLE,
+                            #column_name,
+                            |__row: &#ty| -> ::std::string::String {
+                                let __value: &::std::string::String = &__row.#column;
+                                ::std::string::String::clone(__value)
+                            },
+                            #list,
+                            __db,
+                        ).await?;
+                    };
+                }
+                if let Some(scope) = &morph.scope {
+                    return quote! {
+                        let #map = #p::load_by_keys_scoped::<#ty, E>(
+                            #list,
+                            { let __s: fn(#p::Query<#ty>) -> #p::Query<#ty> = #scope; __s },
+                            __db,
+                        ).await?;
+                    };
+                }
+                quote! { let #map = #p::load_by_keys::<#ty, E>(#list, __db).await?; }
+            })
+            .collect();
         let attach = morph.targets.iter().zip(&maps).map(|(target, map)| {
             let variant = &target.variant;
             let ty = &target.ty;

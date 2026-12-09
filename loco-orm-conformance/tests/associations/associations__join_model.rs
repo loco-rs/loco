@@ -92,7 +92,10 @@ async fn associations__join_model__test_has_many() {
     let (found, sql) = capture(async {
         let david = Author::find(DAVID, &tx).await?;
         let general = Category::find(GENERAL_CATEGORY, &tx).await?;
-        david.related(Author::categories).contains(general.id, &tx).await
+        david
+            .related(Author::categories)
+            .contains(general.id, &tx)
+            .await
     })
     .await;
     same(found.unwrap(), true);
@@ -426,7 +429,12 @@ async fn associations__join_model__test_has_many_with_piggyback() {
         .all(&tx)
         .await
         .unwrap();
-    check("L235", &rows.first().and_then(|(_, post)| post.map(|id| id.to_string())));
+    check(
+        "L235",
+        &rows
+            .first()
+            .and_then(|(_, post)| post.map(|id| id.to_string())),
+    );
 }
 
 // ---- eager loading --------------------------------------------------------------------------
@@ -1141,7 +1149,9 @@ mod sti {
     async fn associations__join_model__test_inherited_has_many() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let sti_test = Category::find(Id::new(categories::STI_TEST), &tx).await.unwrap();
+        let sti_test = Category::find(Id::new(categories::STI_TEST), &tx)
+            .await
+            .unwrap();
         let (authors_of, sql) = capture(sti_test.related(Category::authors).all(&tx)).await;
         check_relation_sql("L37", &sql);
         let authors_of = authors_of.unwrap();

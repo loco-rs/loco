@@ -4,7 +4,12 @@
 //! is set. `docs/guide/querying.md` §162 is `guide_held_value`.
 
 // Tests fail by panicking.
-#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used, clippy::too_many_lines)]
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -44,7 +49,8 @@ pub struct Note {
     pub body: Option<Attr<Picky>>,
 }
 
-const SQLITE_DDL: [&str; 1] = ["CREATE TABLE py_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT)"];
+const SQLITE_DDL: [&str; 1] =
+    ["CREATE TABLE py_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT)"];
 
 const POSTGRES_DDL: [&str; 2] = [
     "DROP TABLE IF EXISTS py_notes",
@@ -75,7 +81,10 @@ fn held_value_fails_when_rendered() {
 /// `note.body = "!first"; note.body = "!second"; note.body` — then the write fails.
 async fn guide_held_value(db: &Db) -> Result<()> {
     let note = Note::new().body(picky("!first")).body(picky("!second"));
-    assert_eq!(note.attribute(Note::body).map(|a| a.0), Some("!second".to_owned()));
+    assert_eq!(
+        note.attribute(Note::body).map(|a| a.0),
+        Some("!second".to_owned())
+    );
     assert!(note.create(db).await.is_err());
     Ok(())
 }
@@ -87,7 +96,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_held_value(db).await?;
     // Nothing was written, and a value the type accepts afterwards writes normally.
     assert_eq!(Note::query().count(db).await?, 0);
-    let saved = Note::new().body(picky("!bad")).body(picky("good")).create(db).await?;
+    let saved = Note::new()
+        .body(picky("!bad"))
+        .body(picky("good"))
+        .create(db)
+        .await?;
     assert_eq!(saved.body.map(|a| a.0), Some("good".to_owned()));
     assert_eq!(Note::query().count(db).await?, 1);
     Ok(())
