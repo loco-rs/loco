@@ -70,6 +70,8 @@ pub enum Func {
     JsonTextAt,
     /// `ROUND(expr, digits)`: the second argument is an `i32` bind.
     Round,
+    /// Like [`Func::JsonNumberAt`], the value as a boolean (NULL unless it is a JSON `true` or `false`).
+    JsonBoolAt,
     /// The calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL.
     Date,
     RowNumber,
@@ -86,6 +88,10 @@ pub enum Func {
     DateTrunc(TruncUnit),
     /// `doc ->> key` (PG) / `json_extract(doc, '$."key"')` (SQLite); the key is the second argument.
     JsonText,
+    /// Whole seconds from the second argument to the first (D947).
+    SecondsBetween,
+    /// A date moved by a whole number of days (D948).
+    AddDays(i32),
 }
 
 /// The unit [`Func::DateTrunc`] cuts a timestamp to.
@@ -259,6 +265,8 @@ pub enum Node {
     },
     /// `CAST(expr AS type)`; only the types `render` knows are cast.
     Cast(Box<Self>, LogicalType),
+    /// `expr COLLATE collation` (an expression collation, D791).
+    Collate(Box<Self>, crate::ast::ddl::CollationDef),
     /// `*`: every column of a derived table.
     Star,
     /// `"table".*`: every column of a table whose model the statement has not got; a reader

@@ -315,6 +315,8 @@ column_types! {
     circle => ColType::Pg(PgKind::Circle);
     /// PostgreSQL `money`.
     money => ColType::Pg(PgKind::Money);
+    /// PostgreSQL `interval`.
+    interval => ColType::Pg(PgKind::Interval);
     /// PostgreSQL `inet`.
     inet => ColType::Pg(PgKind::Inet);
     /// PostgreSQL `cidr`.
@@ -477,6 +479,15 @@ impl ColumnBuilder {
     /// A stored generated column.
     pub fn generated(&mut self, sql: impl Into<String>) -> &mut Self {
         self.def.generated = Some(sql.into());
+        self.def.generated_virtual = false;
+        self
+    }
+
+    /// A virtual generated column, computed when read (SQLite). PostgreSQL 16 has only stored
+    /// generated columns, so the migration is an `Error` there.
+    pub fn generated_virtual(&mut self, sql: impl Into<String>) -> &mut Self {
+        self.def.generated = Some(sql.into());
+        self.def.generated_virtual = true;
         self
     }
 
@@ -2514,6 +2525,23 @@ fn rename_index_op(table: &str, from: &str, to: &str) -> Op {
     )
 }
 
+fn rename_schema_op(from: &str, to: &str) -> Op {
+    let rename = |from: &str, to: &str| {
+        (
+            RecordedOp::RenameSchema {
+                from: from.to_owned(),
+                to: to.to_owned(),
+            },
+            vec![DdlOp::RenameSchema {
+                from: from.to_owned(),
+                to: to.to_owned(),
+            }],
+        )
+    };
+    let (recorded, steps) = rename(from, to);
+    Op::new(recorded, from, steps, Some(rename(to, from)))
+}
+
 fn rename_enum_op(from: &str, to: &str) -> Op {
     let rename = |from: &str, to: &str| {
         (
@@ -3559,6 +3587,12 @@ impl Schema {
         self.push(schema_op(name, true));
     }
 
+    /// `ALTER SCHEMA from RENAME TO to` (PostgreSQL); the inverse swaps the names. Tables
+    /// in the schema move with it.
+    pub fn rename_schema(&mut self, from: &str, to: &str) {
+        self.push(rename_schema_op(from, to));
+    }
+
     /// `DROP SCHEMA .. CASCADE` (PostgreSQL); the inverse is `create_schema`.
     pub fn drop_schema(&mut self, name: &str) {
         self.push(schema_op(name, false));
@@ -3894,7 +3928,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         | DdlOp::DisableExtension { name, .. }
         | DdlOp::CreateSchema { name }
         | DdlOp::DropSchema { name } => check_ident(name, errors),
-        DdlOp::RenameEnum { from, to } => {
+        DdlOp::RenameSchema { from, to } | DdlOp::RenameEnum { from, to } => {
             check_ident(from, errors);
             check_ident(to, errors);
         }

@@ -89,11 +89,19 @@ fn names_its_columns(query: &SelectAst, names: &[&'static str]) -> bool {
 
 /// `WITH [RECURSIVE] "n" [("c", ..)] AS (<query>) [, ..] ` (the trailing space is sea-query's).
 pub(crate) fn with_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+    with_clause_of::<D, S>(&ast.ctes, out)
+}
+
+/// The same `WITH` for a list of definitions, so a `DELETE` can carry one.
+pub(crate) fn with_clause_of<D: SqlDialect, S: Sink>(
+    ctes: &[crate::ast::CteAst],
+    out: &mut S,
+) -> R {
     out.push("WITH ");
-    if ast.ctes.iter().any(|cte| cte.recursive) {
+    if ctes.iter().any(|cte| cte.recursive) {
         out.push("RECURSIVE ");
     }
-    for (i, cte) in ast.ctes.iter().enumerate() {
+    for (i, cte) in ctes.iter().enumerate() {
         if i > 0 {
             out.push(", ");
         }

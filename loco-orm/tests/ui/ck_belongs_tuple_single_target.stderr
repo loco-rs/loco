@@ -6,6 +6,42 @@ error[E0080]: index out of bounds: the length is 1 but the index is 1
    |
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
+error[E0277]: the trait bound `loco_orm::Id<Order>: loco_orm::load::KeyComponent<0>` is not satisfied
+  --> tests/ui/ck_belongs_tuple_single_target.rs:11:43
+   |
+11 | #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]
+   |                                           ^^^^^^^ the trait `loco_orm::load::KeyComponent<0>` is not implemented for `loco_orm::Id<Order>`
+   |
+help: the following other types implement trait `loco_orm::load::KeyComponent<I>`
+  --> src/load.rs
+   |
+   | impl<A, B> KeyComponent<0> for CompositeKey<(A, B)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B)>`
+...
+   | impl<A, B, C> KeyComponent<0> for CompositeKey<(A, B, C)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B, C)>`
+...
+   | impl<A, B, C, D> KeyComponent<0> for CompositeKey<(A, B, C, D)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B, C, D)>`
+
+error[E0277]: the trait bound `loco_orm::Id<Order>: loco_orm::load::KeyComponent<1>` is not satisfied
+  --> tests/ui/ck_belongs_tuple_single_target.rs:11:52
+   |
+11 | #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]
+   |                                                    ^^^^^^^^ the trait `loco_orm::load::KeyComponent<1>` is not implemented for `loco_orm::Id<Order>`
+   |
+help: the following other types implement trait `loco_orm::load::KeyComponent<I>`
+  --> src/load.rs
+   |
+   | impl<A, B> KeyComponent<1> for CompositeKey<(A, B)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B)>`
+...
+   | impl<A, B, C> KeyComponent<1> for CompositeKey<(A, B, C)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B, C)>`
+...
+   | impl<A, B, C, D> KeyComponent<1> for CompositeKey<(A, B, C, D)> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `CompositeKey<(A, B, C, D)>`
+
 error[E0308]: mismatched types
   --> tests/ui/ck_belongs_tuple_single_target.rs:10:1
    |

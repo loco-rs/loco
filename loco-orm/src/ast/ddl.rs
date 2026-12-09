@@ -99,6 +99,8 @@ pub struct ColumnDef {
     pub comment: Option<String>,
     /// A stored generated column's expression.
     pub generated: Option<String>,
+    /// The generated column is `VIRTUAL` (computed on read), not `STORED`.
+    pub generated_virtual: bool,
     /// Fractional-second digits (temporal types only).
     pub precision: Precision,
 }
@@ -117,6 +119,7 @@ impl ColumnDef {
             check: None,
             comment: None,
             generated: None,
+            generated_virtual: false,
             precision: Precision::Default,
         }
     }
@@ -425,6 +428,11 @@ pub enum DdlOp {
     /// `DROP SCHEMA .. CASCADE` (PostgreSQL only).
     DropSchema {
         name: String,
+    },
+    /// `ALTER SCHEMA from RENAME TO to` (PostgreSQL only).
+    RenameSchema {
+        from: String,
+        to: String,
     },
     /// `CREATE VIRTUAL TABLE name USING module(args)` (SQLite only).
     CreateVirtualTable {

@@ -1,5 +1,5 @@
 //! Jobs, Loco side (PLAN 5A.3). `jobs setup <sqlite-path>` runs the migrations and gen.rs;
-//! `jobs run <sqlite-path> [J01 ..]` prints one `{"step","value"}` line per step.
+//! `jobs schema <pg-url>` runs the migrations only (PG tier); `jobs run <sqlite-path|pg-url> [J01 ..]` prints one `{"step","value"}` line per step.
 
 #[path = "../gen.rs"]
 mod r#gen;
@@ -14,8 +14,18 @@ async fn main() {
         eprintln!("usage: jobs setup|run <sqlite-path> [steps..]");
         std::process::exit(2);
     };
-    let url = format!("sqlite:{path}");
+    let pg = path.starts_with("postgres");
+    let url = if pg {
+        path.clone()
+    } else {
+        format!("sqlite:{path}")
+    };
     match cmd {
+        "schema" => {
+            // PG tier (D646): migrations only; corpus_diff --pg loads the seeded rows.
+            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
+            schema::migrate(&db).await;
+        }
         "setup" => {
             let _ = std::fs::remove_file(path);
             let url_rwc = format!("{url}?mode=rwc");
