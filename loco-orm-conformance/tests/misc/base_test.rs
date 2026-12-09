@@ -1529,3 +1529,47 @@ async fn base__test_dup_does_not_copy_associations() {
         .unwrap_or_default();
     check("L1038", &relation("Post", &none));
 }
+
+/// `Company.find(3).clone` keeps the row's class: row 3 is a `Client`, so it is found through the
+/// subtype (`type IN ('Client', ..)`) and a draft started from it keeps the discriminator (D205).
+#[tokio::test]
+async fn base__test_clone_preserves_subtype() {
+    use loco_orm_conformance::ar::eg::EgClient;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = EgClient::find(Id::new(3), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    check("L1043", &client);
+    let copy = EgClient::new_from(&client)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let reloaded = Company::find(Id::new(copy.id.into_inner()), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find copy: {e}"));
+    check(
+        "L1044",
+        &json!({ "__class": reloaded.type_.as_deref().unwrap_or("Company") }),
+    );
+}
+
+/// `book.dup` of a composite-key model keeps the title and carries no key: both parts are NULL.
+#[tokio::test]
+async fn base__test_dup_for_a_composite_primary_key_model() {
+    use loco_orm_conformance::models::CpkBook;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let book = CpkBook::find((550_090_038, 342_015_473), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    let draft = CpkBook::new_from(&book);
+    check("L1002", &draft.attribute(CpkBook::title));
+    check(
+        "L1003",
+        &json!([
+            draft.attribute(CpkBook::author_id),
+            draft.attribute(CpkBook::id)
+        ]),
+    );
+}
