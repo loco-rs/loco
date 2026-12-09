@@ -459,7 +459,7 @@ async fn associations__test_save_on_parent_saves_children() {
         .await
         .expect("saved");
     let logs = developer.related(BkDeveloper::audit_logs).all(&tx).await;
-    check("L596", &logs.map(|l| l.len()));
+    check("L594", &logs.map(|l| l.len()));
 }
 #[tokio::test]
 async fn associations__test_preload_grouped_queries_with_already_loaded_records() {

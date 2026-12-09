@@ -33,11 +33,15 @@ async fn autosave_association__test_parent_should_save_children_record_with_fore
     // the child's `company_id` presence rule passes because the save inserts it with the owner's key.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let company = Graph::create(BkCompany::new().name("test")).save(&tx).await;
-    check("L913", &company.as_ref().map(|c| c.name.clone()).map_err(|e| e.clone()));
+    let company = Graph::create(BkCompany::new().id(Id::new(16)).name("test")).save(&tx).await;
+    check("L914", &company.is_ok());
     let company = company.expect("saved");
-    let contracts = company.related(BkCompany::new_contracts).all(&tx).await;
-    check("L914", &contracts.map(|c| !c.is_empty()));
+    // L915 `assert_not_empty company.reload.new_contracts` records the relation and its SQL.
+    let (rows, sql) = capture(company.related(BkCompany::new_contracts).all(&tx)).await;
+    check_relation_sql("L915", &sql);
+    if rows.expect("read").is_empty() {
+        panic!("the company has no new contracts");
+    }
 }
 
 #[tokio::test]

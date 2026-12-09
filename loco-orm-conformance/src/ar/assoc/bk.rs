@@ -17,8 +17,12 @@ crate::ser_model!(BkCompany);
 #[model(table = "contracts")]
 pub struct BkNewContract {
     pub id: Id<BkNewContract>,
+    pub developer_id: Option<i64>,
     #[validate(presence)]
     pub company_id: Option<Id<BkCompany>>,
+    pub metadata: Option<String>,
+    #[column(name = "count")]
+    pub tally: Option<i32>,
 }
 crate::ser_model!(BkNewContract);
 
