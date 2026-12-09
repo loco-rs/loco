@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Updated `validator` to 0.21 (the release only swaps its macro-error dependency and moves to edition 2024). Apps that use `validator` directly should move to `validator = "0.21"` in their `Cargo.toml`; new apps generated with `loco new` already do.
+
 ## 1.4.0 - 2026-11-30
 
 ### Security
