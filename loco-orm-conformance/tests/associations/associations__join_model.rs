@@ -1471,3 +1471,25 @@ async fn associations__join_model__test_create_through_has_many_with_piggyback()
     same(found.map(|(id, _)| *id), Some(ernie.id));
     check("L241", &found.is_some());
 }
+
+/// `Author.where(name = 'David').includes(:comments).order("comments.id").first`; the string
+/// `where`/`order` are incidental (typed filter and order), the subject is the eager-loaded
+/// has_many-through-has_many being readable without queries (D841).
+#[tokio::test]
+async fn associations__join_model__test_eager_load_has_many_through_has_many() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = Author::query()
+        .filter(Author::name.eq("David"))
+        .eager_load(Author::comments)
+        .order_by(Comment::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let ids: Vec<_> = no_queries!(
+        "L432",
+        author.comments().iter().map(|c| c.id).collect::<Vec<_>>()
+    );
+    let _ = ids;
+}

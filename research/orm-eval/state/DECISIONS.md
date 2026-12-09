@@ -1776,3 +1776,7 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D603 | AR | R12 batch 10: select_manager where_sql x2 and from_chains ported (bind-vs-literal equivalences); rest stay na(R12) with reasons |
 | D840 | AH | D575 R03 string-join rows with a typed alias/left join: user_supplied_joins_order, eager_load_with_string_joins, left_outer_joins_with_string_join (3 rows); 3 proposed n/a under D118 | decisions/D840.md |
 | D622 | HP | `TransactionState` {Open, Committed, RolledBack} + `Transaction::state()` / `handle()` (`TransactionHandle` outlives commit/rollback); ports transaction_open, blank, state_from_rollback/commit; record.transaction_state() and mark_state rows deferred D205 | decisions/D622.md |
+| D841 | AH | D575 R03 join_model eager_load_has_many_through_has_many (1 row) + records the n/a rulings for has_many_through/has_one/cascaded rows; 6 join_model rows proposed n/a | decisions/D841.md |
+| D842 | AH | D575 R03 associations sweep complete: no new ports; eager L1092/L1365/L1501 and has_many L828/L873/L887 proposed n/a under D118 | decisions/D842.md |
+| D843 | AH | Coordinator rulings on D842: eager L1092/L1365/L1501 and has_many L828/L873/L887 stay na(R03) | decisions/D843.md |
+| D844 | AH | na(R12) re-triage: schema_definitions 5 rows ported via Schema::recorded | decisions/D844.md |

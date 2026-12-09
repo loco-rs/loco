@@ -748,6 +748,7 @@ ruby = "test_find_all"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R03)"
+decision = "D843"
 tags = ["t1e:was:port", "t1f:was:deferred(sti)"]
 
 [[test]]
@@ -788,6 +789,7 @@ ruby = "test_find_all_sanitized"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R03)"
+decision = "D843"
 tags = ["t1e:was:port", "t1f:was:deferred(sti)"]
 
 [[test]]
@@ -808,6 +810,7 @@ ruby = "test_find_first_sanitized"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R03)"
+decision = "D843"
 tags = ["t1e:was:port", "t1f:was:deferred(sti)"]
 
 [[test]]

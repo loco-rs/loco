@@ -11,7 +11,9 @@ area = "migrations"
 ruby = "test_build_create_table_definition_with_block"
 class = "ActiveRecord::Migration::SchemaDefinitionsTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D844"
+tags = ["t1f:was:na(R12)"]
 
 [[test]]
 id = "migration__schema_definitions__test_build_create_table_definition_without_block"
@@ -20,7 +22,9 @@ area = "migrations"
 ruby = "test_build_create_table_definition_without_block"
 class = "ActiveRecord::Migration::SchemaDefinitionsTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D844"
+tags = ["t1f:was:na(R12)"]
 
 [[test]]
 id = "migration__schema_definitions__test_build_create_join_table_definition_with_block"
@@ -29,7 +33,9 @@ area = "migrations"
 ruby = "test_build_create_join_table_definition_with_block"
 class = "ActiveRecord::Migration::SchemaDefinitionsTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D844"
+tags = ["t1f:was:na(R12)"]
 
 [[test]]
 id = "migration__schema_definitions__test_build_create_join_table_definition_without_block"
@@ -38,7 +44,9 @@ area = "migrations"
 ruby = "test_build_create_join_table_definition_without_block"
 class = "ActiveRecord::Migration::SchemaDefinitionsTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D844"
+tags = ["t1f:was:na(R12)"]
 
 [[test]]
 id = "migration__schema_definitions__test_build_create_index_definition"
@@ -47,7 +55,9 @@ area = "migrations"
 ruby = "test_build_create_index_definition"
 class = "ActiveRecord::Migration::SchemaDefinitionsTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D844"
+tags = ["t1f:was:na(R12)"]
 
 [[test]]
 id = "migration__schema_definitions__test_build_create_index_definition_for_existing_index"
@@ -56,7 +66,8 @@ area = "migrations"
 ruby = "test_build_create_index_definition_for_existing_index"
 class = "ActiveRecord::Migration::SchemaDefinitionsTest"
 kind = "def"
-status = "na(R12)"
+status = "na(R15)"
+decision = "D844"
 
 [[test]]
 id = "migration__schema_definitions__test_build_change_column_definition"
@@ -65,7 +76,9 @@ area = "migrations"
 ruby = "test_build_change_column_definition"
 class = "ActiveRecord::Migration::SchemaDefinitionsTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D844"
+tags = ["t1f:was:na(R12)"]
 
 [[test]]
 id = "migration__schema_definitions__test_build_change_column_default_definition"
@@ -74,4 +87,6 @@ area = "migrations"
 ruby = "test_build_change_column_default_definition"
 class = "ActiveRecord::Migration::SchemaDefinitionsTest"
 kind = "def"
-status = "na(R12)"
+status = "port"
+decision = "D844"
+tags = ["t1f:was:na(R12)"]

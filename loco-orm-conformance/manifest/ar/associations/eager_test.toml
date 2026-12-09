@@ -1185,6 +1185,7 @@ ruby = "test_eager_with_floating_point_numbers"
 class = "EagerAssociationTest"
 kind = "def"
 status = "na(R03)"
+decision = "D843"
 
 [[test]]
 id = "associations__eager__test_preconfigured_includes_with_belongs_to"
@@ -1508,6 +1509,7 @@ ruby = "test_join_eager_with_empty_order_should_generate_valid_sql"
 class = "EagerAssociationTest"
 kind = "def"
 status = "na(R03)"
+decision = "D843"
 
 [[test]]
 id = "associations__eager__test_deep_including_through_habtm"
@@ -1676,6 +1678,7 @@ ruby = "test_including_association_based_on_sql_condition_and_no_database_column
 class = "EagerAssociationTest"
 kind = "test"
 status = "na(R03)"
+decision = "D843"
 tags = ["t1e:was:port"]
 
 [[test]]
