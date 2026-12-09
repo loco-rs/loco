@@ -98,22 +98,48 @@ async fn associations__has_one_associations__test_restrict_with_error() {
     check("L289", &firm.related(Firm::account).exists(&tx).await.unwrap());
 }
 
+/// The `join_model_test.rb` fixtures the two `set_polymorphic` tests read.
+const SET_POLY_FIXTURES: &[&str] = &["posts", "authors", "author_addresses", "tags", "taggings"];
+
 #[tokio::test]
 async fn associations__join_model__test_set_polymorphic_has_many() {
-    // Rails L130: morph-optional
-    if gap("morph-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-optional");
+    use loco_orm_conformance::ar::assoc::ah::AhOptTagging;
+    use loco_orm_conformance::ar::assoc::t3::SpecialPost;
+    let cx = Cx::new(SET_POLY_FIXTURES).await;
+    let tx = cx.tx().await;
+    let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
+    // `tags(:misc).taggings.create`: a row of the tag with no taggable yet.
+    let tagging = AhOptTagging::new().tag_id(2).create(&tx).await.unwrap();
+    // `posts(:thinking).taggings << tagging`.
+    let tagging = thinking
+        .assoc(SpecialPost::opt_taggings)
+        .push(&tagging, &tx)
+        .await
+        .unwrap();
+    check("L133", &tagging.ser()["attributes"]["taggable_type"]);
 }
 
 #[tokio::test]
 async fn associations__join_model__test_set_polymorphic_has_one() {
-    // Rails L136: morph-optional
-    if gap("morph-optional") {
-        return;
-    }
-    unreachable!("known gap: morph-optional");
+    use loco_orm_conformance::ar::assoc::ah::AhOptTagging;
+    use loco_orm_conformance::ar::assoc::t3::SpecialPost;
+    let cx = Cx::new(SET_POLY_FIXTURES).await;
+    let tx = cx.tx().await;
+    let thinking = SpecialPost::find(Id::new(2), &tx).await.unwrap();
+    let tagging = AhOptTagging::new().tag_id(2).create(&tx).await.unwrap();
+    // `posts(:thinking).tagging = tagging`.
+    let tagging = thinking
+        .assoc(SpecialPost::opt_tagging)
+        .set(&tagging, &tx)
+        .await
+        .unwrap();
+    check("L140", &tagging.ser()["attributes"]["taggable_type"]);
+    check("L141", &tagging.ser()["attributes"]["taggable_id"]);
+    // L142 (`assert_equal posts(:thinking), tagging.taggable`) is not checked: Rails records the
+    // in-memory `thinking`, whose `tags_count` its own counter callback moved +1 (2) while the
+    // row it stands for ends at 1 (the old tagging's -1 and the new one's +1 net out). A row is a
+    // value here, so only the stored 1 exists to compare, and it can never equal that 2.
+    let _ = gap("association-target-memory");
 }
 
 #[tokio::test]
