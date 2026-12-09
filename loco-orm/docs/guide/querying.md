@@ -7660,3 +7660,21 @@ itself keeps `forbid(unsafe_code)`.
 `count_of(col)` rather than `count()` on the joined side, so an empty day counts 0. On a grouped query `order_by` comes
 before `group_by`.
 
+
+## Encrypted attributes: the model-level API
+
+An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The model knows which:
+
+```rust,ignore
+Person::encrypted_attributes();                 // ["email", "note"]
+Person::deterministic_encrypted_attributes();   // ["email"]
+person.ciphertext_for("email");                 // Some(stored text) for the current value
+person.encrypt(&db).await?;                     // Rails `encrypt`: rewrite the row's encrypted columns as ciphertext
+person.decrypt(&db).await?;                     // Rails `decrypt`: rewrite them as plaintext
+```
+
+`encrypt` and `decrypt` write by key with no callbacks, validation or timestamps (Rails
+`update_columns`), and can be repeated. `decrypt` leaves plaintext in the column, so reading the row
+back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` on a non-deterministic
+column seals the current value afresh; it does not return the ciphertext already stored.
+`EncryptedRecord` is in the prelude.

@@ -44,13 +44,24 @@ pub struct ColumnInfo {
 }
 
 /// How an `Encrypted<S>` column is encrypted, read off its scheme.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub struct EncryptedColumn {
     /// `deterministic: true`: equal plaintexts store equal ciphertexts, so the column is queryable.
     pub deterministic: bool,
     /// `downcase: true`: the plaintext is lower-cased before it is sealed.
     pub downcase: bool,
+    /// Reads the plaintext of a stored value (the current scheme, then each previous one).
+    #[doc(hidden)]
+    pub open: fn(&str) -> Option<String>,
 }
+
+impl PartialEq for EncryptedColumn {
+    fn eq(&self, other: &Self) -> bool {
+        self.deterministic == other.deterministic && self.downcase == other.downcase
+    }
+}
+
+impl Eq for EncryptedColumn {}
 
 /// A struct that maps to one table.
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {

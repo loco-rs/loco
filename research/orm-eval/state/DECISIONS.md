@@ -1966,3 +1966,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D909 | CM | ENCRYPTION-MAP.md: 206 deferred(encryption) rows mapped to AR (key providers, contexts, MessagePack, uniqueness, fixtures: 46) and CM (primitives 63, attributes 97) | decisions/D909.md |
 | D910 | CM | Encryption primitives (`loco_orm::crypto`): Cipher, Key/KeyGenerator, Message/Properties, JSON serializer, zlib compression, Null/EncryptingOnly/ReadOnly encryptors; ErrorKind on EncryptionError | decisions/D910.md |
 | D911 | CM | Encrypted attribute options: downcase, previous schemes, ciphertext_for/is_encrypted/decrypt_text, extended deterministic queries via candidates() | decisions/D911.md |
+| D1034 | BE | Model-level encryption API: ColumnInfo.encryption, Model::encrypted_attributes, EncryptedRecord encrypt/decrypt/ciphertext_for | decisions/D1034.md |

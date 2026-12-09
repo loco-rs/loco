@@ -154,6 +154,7 @@ pub use write::{
 /// (`use loco_orm::sql::*`); everything else is at the crate root (`loco_orm::Savepoint`).
 pub mod prelude {
     pub use crate::coded::{Codec, Coded};
+    pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
         Db, Executor, Isolation, Transaction, TransactionHandle, TransactionState, TxOptions,
