@@ -381,6 +381,90 @@ async fn json_serialization__test_serializable_hash_with_default_except_option_a
     check_match("L160", &json, "ContactSti");
 }
 
+/// `def @contact.label; "Has cheezburger"; end` then `to_json(only: :name, methods: :label)`: a
+/// computed key is a typed closure on the model, written after the columns and kept by `only`.
+#[tokio::test]
+async fn json_serialization__test_methods_are_called_on_object() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let contact = konata();
+    let single = Serializable::new(&contact)
+        .only(BmcContact::name)
+        .method("label", |_| "Has cheezburger")
+        .and_then(|s| s.to_json())
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L97", &single, r#""label":"Has cheezburger""#);
+    let both = Serializable::new(&contact)
+        .only(BmcContact::name)
+        .method("label", |_| "Has cheezburger")
+        .and_then(|s| s.method("favorite_quote", |_| "Constraints are liberating"))
+        .and_then(|s| s.to_json())
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L101", &both, r#""label":"Has cheezburger""#);
+    check_match(
+        "L102",
+        &both,
+        r#""favorite_quote":"Constraints are liberating""#,
+    );
+}
+
+/// `serializable_hash` overridden to call `super({ only: %w(name) }.freeze)`: the options are a
+/// builder value, so a frozen options hash is just the `only` view.
+#[tokio::test]
+async fn json_serialization__test_uses_serializable_hash_with_frozen_hash() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let json = Serializable::new(&konata())
+        .only(BmcContact::name)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L111", &json, r#""name":"Konata Izumi""#);
+    check_match("L112", &json, "awesome");
+    check_match("L113", &json, "age");
+}
+
+/// `serializable_hash` overridden to apply `only: %w(name)` by default.
+#[tokio::test]
+async fn json_serialization__test_uses_serializable_hash_with_only_option() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let json = Serializable::new(&konata())
+        .only(BmcContact::name)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L122", &json, r#""name":"Konata Izumi""#);
+    check_match("L123", &json, "awesome");
+    check_match("L124", &json, "age");
+}
+
+/// `serializable_hash` overridden to apply `except: %w(age)` by default.
+#[tokio::test]
+async fn json_serialization__test_uses_serializable_hash_with_except_option() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let json = Serializable::new(&konata())
+        .except(BmcContact::age)
+        .to_json()
+        .unwrap_or_else(|e| panic!("to_json: {e}"));
+    check_match("L133", &json, r#""name":"Konata Izumi""#);
+    check_match("L134", &json, r#""awesome":true"#);
+    check_match("L135", &json, "age");
+}
+
+/// A frozen options hash is not modified: the view takes its options by value and `to_json`
+/// borrows it, so rendering twice gives the same text and nothing can be mutated.
+#[tokio::test]
+async fn json_serialization__test_serializable_hash_should_not_modify_options_in_argument() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let contact = konata();
+    let view = Serializable::new(&contact).only(BmcContact::name);
+    let first = view.to_json().unwrap_or_else(|e| panic!("to_json: {e}"));
+    check("L165", &read_back(&first));
+    // A second render of the same view still works (nothing was consumed or changed).
+    view.to_json().unwrap_or_else(|e| panic!("to_json: {e}"));
+}
+
 #[tokio::test]
 async fn json_serialization__test_includes_uses_association_name_and_applies_attribute_filters() {
     let cx = Cx::new(JSON_FIXTURES).await;
