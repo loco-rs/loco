@@ -33,6 +33,34 @@ class Item < ActiveRecord::Base
   self.primary_key = "ITEMNO"
 end
 
+class WhseStock < ActiveRecord::Base
+  self.table_name = "WHSE_STOCK"
+  self.primary_key = %w[ITEMNO WHSE BIN]
+end
+class Group < ActiveRecord::Base
+  self.table_name = "group"
+  self.primary_key = "code"
+end
+class SalesRep < ActiveRecord::Base
+  self.table_name = "SalesRep"
+  self.primary_key = "RepCode"
+end
+class PriceLevel < ActiveRecord::Base
+  self.table_name = "PriceLevel"
+  self.primary_key = "Level"
+end
+class Note < ActiveRecord::Base
+  self.table_name = "NOTES"
+  self.primary_key = %w[NOTE_TYPE NOTE_KEY SEQ]
+end
+class AuditLog < ActiveRecord::Base
+  self.table_name = "AUDITLOG"
+end
+class CustOpen < ActiveRecord::Base
+  self.table_name = "V_CUST_OPEN"
+  self.primary_key = "CUSTNO"
+end
+
 STEPS = {}
 
 # L01 find_customer_padded_key
@@ -218,6 +246,137 @@ end
 # L10
 STEPS["L10"] = lambda do
   Order.where("\"desc\" LIKE ? ESCAPE '\\'", "%50\\%%").order(:order_no).pluck(:order_no)
+end
+
+def stock_json(s) = { ITEMNO: s.ITEMNO, WHSE: trim(s.WHSE), BIN: trim(s.BIN), QTY: dec(s.QTY, 3) }
+
+# L11
+STEPS["L11"] = lambda do
+  s = WhseStock.find(["BOLT-M6x20", "MAI".ljust(3), "A01-03".ljust(6)])
+  { ITEMNO: s.ITEMNO, WHSE: trim(s.WHSE), BIN: trim(s.BIN), QTY: dec(s.QTY, 3), LASTCOUNT: s.LASTCOUNT&.to_s }
+end
+
+# L12
+STEPS["L12"] = lambda do
+  keys = [["WIDGET-01", "MAI", "A01-01"], ["GADGET-10", "WST", "C04-02"], ["GADGET-10", "EST", "ZZZ-99"]]
+  rows = keys.filter_map { |i, w, b| WhseStock.find_by(ITEMNO: i, WHSE: w.ljust(3), BIN: b.ljust(6)) }
+  rows.sort_by { |r| [r.ITEMNO, r.WHSE, r.BIN] }.map { |r| stock_json(r) }
+end
+
+# L13
+STEPS["L13"] = lambda do
+  codes = ActiveRecord::Base.connection.select_values(
+    'WITH RECURSIVE w(code) AS (SELECT code FROM "group" WHERE code = \'HARDWARE\' UNION SELECT g.code FROM "group" g JOIN w ON g.parent = w.code) SELECT code FROM w')
+  q = Item.where(ACTIVE: "Y", group: codes)
+  { count: q.count, first: q.order(:ITEMNO).limit(25).pluck(:ITEMNO) }
+end
+
+# L14
+STEPS["L14"] = lambda do
+  path = []
+  cur = Group.find("BOLTM6")
+  loop do
+    path.unshift(cur.code)
+    break if cur.parent.nil?
+    cur = Group.find(cur.parent)
+  end
+  path
+end
+
+# L15
+STEPS["L15"] = lambda do
+  out = []
+  frontier = ["JMS".ljust(3)]
+  depth = 1
+  until frontier.empty? || depth >= 50
+    reps = SalesRep.where(Manager: frontier).order(:RepCode).pluck(:RepCode).reject { |r| trim(r) == "JMS" }
+    reps.each { |r| out << { RepCode: trim(r), depth: depth } }
+    frontier = reps
+    depth += 1
+  end
+  out
+end
+
+# L16
+STEPS["L16"] = lambda do
+  q = Customer.where.not(CUSTNO: Order.where.not(CustNo: nil).select(:CustNo))
+  { count: q.count, first: q.order(:CUSTNO).limit(10).pluck(:CUSTNO).map { |c| trim(c) } }
+end
+
+# L17
+STEPS["L17"] = lambda do
+  CustOpen.where("OPEN_TOTAL > CREDLIM").order(:CUSTNO).map do |r|
+    { CUSTNO: trim(r.CUSTNO), OPEN_TOTAL: dec(r.OPEN_TOTAL, 2), CREDLIM: dec(r.CREDLIM, 2), OPEN_ORDERS: r.OPEN_ORDERS }
+  end
+end
+
+# L18
+STEPS["L18"] = lambda do
+  r = CustOpen.find_by(CUSTNO: "ACME".ljust(8))
+  { CUSTNO: trim(r.CUSTNO), CUSTNAME: r.CUSTNAME, OPEN_TOTAL: dec(r.OPEN_TOTAL, 2), OPEN_ORDERS: r.OPEN_ORDERS, STATUS: trim(r.STATUS) }
+end
+
+# L19
+STEPS["L19"] = lambda do
+  Note.where(NOTE_TYPE: "C", NOTE_KEY: "ACME").order(:SEQ).map { |n| { SEQ: n.SEQ, TEXT: n.TEXT, NoteDate: n.NoteDate.to_s } }
+end
+
+# L20
+STEPS["L20"] = lambda do
+  nos = Order.where(CustNo: "ACME".ljust(8)).order(:order_no).pluck(:order_no)
+  notes = Note.where(NOTE_TYPE: "O", NOTE_KEY: nos.map(&:to_s)).order(:NOTE_KEY, :SEQ).to_a
+  nos.filter_map do |o|
+    ns = notes.select { |n| n.NOTE_KEY == o.to_s }.map { |n| { SEQ: n.SEQ, TEXT: n.TEXT } }
+    { order_no: o, notes: ns } unless ns.empty?
+  end
+end
+
+# L21
+STEPS["L21"] = lambda do
+  AuditLog.where(TABLE_NAME: "CUSTMAST", KEYVAL: "ACME").map do |r|
+    { TS_DATE: r.TS_DATE.to_s, TS_TIME: trim(r.TS_TIME), UserID: r.UserID, ACTION: trim(r.ACTION) }
+  end.sort_by { |h| JSON.generate(h) }
+end
+
+# L22
+STEPS["L22"] = lambda do
+  { null_weight: Item.where(WEIGHT: nil).count, zero: Item.where(WEIGHT: 0).count,
+    light: Item.where("WEIGHT > 0 AND WEIGHT <= 10").count, heavy: Item.where("WEIGHT > 10").count }
+end
+
+# L23
+STEPS["L23"] = lambda do
+  c = Customer.find_by(CUSTNO: "ACME".ljust(8))
+  disc = PriceLevel.find(c.PRICELVL).Discount.to_d
+  ids = OrdLine.where(order_no: 100001).pluck(:ITEMNO)
+  Item.where(ITEMNO: ids).order(:ITEMNO).map do |i|
+    { ITEMNO: i.ITEMNO, LISTPRICE: dec(i.LISTPRICE, 4), net: dec(i.LISTPRICE.to_d * (1 - disc), 4) }
+  end
+end
+
+# L24
+STEPS["L24"] = lambda do
+  Customer.distinct.order(:STATE).pluck(:STATE).map { |s| trim(s) }
+end
+
+# L25
+STEPS["L25"] = lambda do
+  Item.group(:group).order(Arel.sql('"group" IS NOT NULL, "group"')).count.map { |g, n| { group: g, count: n } }
+end
+
+# L26
+STEPS["L26"] = lambda do
+  rows = Order.where(OrderDate: "2025-01-01".."2025-12-31").where.not(ShipDate: nil).order(:order_no).to_a
+  late = rows.select { |o| (Date.parse(o.ShipDate.to_s) - Date.parse(o.OrderDate.to_s)).to_i > 14 }.map(&:order_no)
+  { count: late.size, first: late.first(10) }
+end
+
+# L27
+STEPS["L27"] = lambda do
+  SalesRep.where(Active: "Y").order(:RepCode).map do |r|
+    y = Customer.where(REP: r.RepCode).sum("SLS01 + SLS02")
+    { RepCode: trim(r.RepCode), ytd: dec(y, 2) }
+  end
 end
 
 STEPS.each do |id, f|

@@ -22,6 +22,23 @@ pub const ALL: &[(&str, Step)] = &[
     ("L08", |db| Box::pin(l08(db))),
     ("L09", |db| Box::pin(l09(db))),
     ("L10", |db| Box::pin(l10(db))),
+    ("L11", |db| Box::pin(l11(db))),
+    ("L12", |db| Box::pin(l12(db))),
+    ("L13", |db| Box::pin(l13(db))),
+    ("L14", |db| Box::pin(l14(db))),
+    ("L15", |db| Box::pin(l15(db))),
+    ("L16", |db| Box::pin(l16(db))),
+    ("L17", |db| Box::pin(l17(db))),
+    ("L18", |db| Box::pin(l18(db))),
+    ("L19", |db| Box::pin(l19(db))),
+    ("L20", |db| Box::pin(l20(db))),
+    ("L21", |db| Box::pin(l21(db))),
+    ("L22", |db| Box::pin(l22(db))),
+    ("L23", |db| Box::pin(l23(db))),
+    ("L24", |db| Box::pin(l24(db))),
+    ("L25", |db| Box::pin(l25(db))),
+    ("L26", |db| Box::pin(l26(db))),
+    ("L27", |db| Box::pin(l27(db))),
 ];
 
 fn trim(s: &str) -> &str {
@@ -274,4 +291,219 @@ async fn l10(db: &Db) -> Value {
         .await
         .unwrap();
     json!(rows)
+}
+
+fn stock_json(s: &WhseStock) -> Value {
+    json!({"ITEMNO": s.itemno, "WHSE": trim(&s.whse), "BIN": trim(&s.bin), "QTY": format!("{:.3}", s.qty)})
+}
+
+/// L11 stock_by_triple.
+async fn l11(db: &Db) -> Value {
+    let s = WhseStock::find(("BOLT-M6x20".to_owned(), format!("{:<3}", "MAI"), format!("{:<6}", "A01-03")), db)
+        .await
+        .unwrap();
+    json!({"ITEMNO": s.itemno, "WHSE": trim(&s.whse), "BIN": trim(&s.bin), "QTY": format!("{:.3}", s.qty),
+        "LASTCOUNT": s.lastcount.map(date)})
+}
+
+/// L12 stock_by_triple_list (row-value IN).
+async fn l12(db: &Db) -> Value {
+    let k = |i: &str, w: &str, b: &str| (i.to_owned(), format!("{w:<3}"), format!("{b:<6}"));
+    let keys = vec![k("WIDGET-01", "MAI", "A01-01"), k("GADGET-10", "WST", "C04-02"), k("GADGET-10", "EST", "ZZZ-99")];
+    let rows = WhseStock::filter((WhseStock::itemno, WhseStock::whse, WhseStock::bin).in_list(keys))
+        .order_by(WhseStock::itemno)
+        .order_by(WhseStock::whse)
+        .order_by(WhseStock::bin)
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(rows.iter().map(stock_json).collect())
+}
+
+/// L13 group_subtree_items: recursive CTE of the subtree, then items in it.
+async fn l13(db: &Db) -> Value {
+    let walk = Query::<GroupWalk>::recursive_cte_distinct(
+        Group::filter(Group::code.eq("HARDWARE")).select((Group::code, Group::parent)),
+        |w| w.join_on::<Group, _, _>(Group::parent.eq(GroupWalk::code)).select((Group::code, Group::parent)),
+    );
+    let q = Item::filter(Item::active.eq("Y") & Item::group_code.in_query(GroupWalk::query().select(GroupWalk::code)))
+        .with_cte(&walk);
+    let count = q.clone().count(db).await.unwrap();
+    let first: Vec<String> = q.select(Item::itemno).order_by(Item::itemno).limit(25).all(db).await.unwrap();
+    json!({"count": count, "first": first})
+}
+
+/// L14 group_path: ancestors by recursive CTE, ordered root first in the app.
+async fn l14(db: &Db) -> Value {
+    let up = Query::<GroupWalk>::recursive_cte_distinct(
+        Group::filter(Group::code.eq("BOLTM6")).select((Group::code, Group::parent)),
+        |w| w.join_on::<Group, _, _>(Group::code.eq(GroupWalk::parent)).select((Group::code, Group::parent)),
+    );
+    let rows: Vec<(String, Option<String>)> =
+        GroupWalk::query().with_cte(&up).select((GroupWalk::code, GroupWalk::parent)).all(db).await.unwrap();
+    let mut path = Vec::new();
+    let mut cur = rows.iter().find(|r| r.1.is_none()).map(|r| r.0.clone());
+    while let Some(c) = cur {
+        path.push(c.clone());
+        cur = rows.iter().find(|r| r.1.as_deref() == Some(c.as_str())).map(|r| r.0.clone());
+    }
+    json!(path)
+}
+
+/// L15 rep_hierarchy: breadth-first, one typed query per level (no tree helper; see gap G-TREE).
+async fn l15(db: &Db) -> Value {
+    let mut out = Vec::new();
+    let mut frontier = vec![format!("{:<3}", "JMS")];
+    let mut depth = 1;
+    while !frontier.is_empty() && depth < 50 {
+        let mut reps: Vec<String> = SalesRep::filter(SalesRep::manager.in_list(frontier.clone()))
+            .select(SalesRep::rep_code)
+            .order_by(SalesRep::rep_code)
+            .all(db)
+            .await
+            .unwrap();
+        reps.retain(|r| trim(r) != "JMS");
+        for r in &reps {
+            out.push(json!({"RepCode": trim(r), "depth": depth}));
+        }
+        frontier = reps;
+        depth += 1;
+    }
+    Value::Array(out)
+}
+
+/// L16 customers_without_orders.
+async fn l16(db: &Db) -> Value {
+    let q = Customer::filter(Customer::custno.not_in_query(Order::filter(Order::cust_no.is_not_null()).select(Order::cust_no)));
+    let count = q.clone().count(db).await.unwrap();
+    let first: Vec<String> = q.select(Customer::custno).order_by(Customer::custno).limit(10).all(db).await.unwrap();
+    json!({"count": count, "first": first.iter().map(|s| trim(s)).collect::<Vec<_>>()})
+}
+
+/// L17 view_over_credit.
+async fn l17(db: &Db) -> Value {
+    let rows = CustOpen::filter(CustOpen::open_total.gt(CustOpen::credlim)).order_by(CustOpen::custno).all(db).await.unwrap();
+    Value::Array(rows.iter().map(|r| json!({"CUSTNO": trim(&r.custno), "OPEN_TOTAL": dec2(r.open_total),
+        "CREDLIM": dec2(r.credlim), "OPEN_ORDERS": r.open_orders})).collect())
+}
+
+/// L18 view_single.
+async fn l18(db: &Db) -> Value {
+    let r = CustOpen::filter(CustOpen::custno.eq(format!("{:<8}", "ACME"))).one(db).await.unwrap();
+    json!({"CUSTNO": trim(&r.custno), "CUSTNAME": r.custname, "OPEN_TOTAL": dec2(r.open_total),
+        "OPEN_ORDERS": r.open_orders, "STATUS": trim(&r.status)})
+}
+
+/// L19 notes_for_customer.
+async fn l19(db: &Db) -> Value {
+    let rows = Note::filter(Note::note_type.eq("C") & Note::note_key.eq("ACME")).order_by(Note::seq).all(db).await.unwrap();
+    Value::Array(rows.iter().map(|n| json!({"SEQ": n.seq, "TEXT": n.text, "NoteDate": date(n.note_date)})).collect())
+}
+
+/// L20 notes_for_customer_orders.
+async fn l20(db: &Db) -> Value {
+    let orders: Vec<i32> = Order::filter(Order::cust_no.eq(format!("{:<8}", "ACME")))
+        .select(Order::order_no)
+        .order_by(Order::order_no)
+        .all(db)
+        .await
+        .unwrap();
+    let notes = Note::filter(Note::note_type.eq("O") & Note::note_key.in_list(orders.iter().map(|o| o.to_string())))
+        .order_by(Note::note_key)
+        .order_by(Note::seq)
+        .all(db)
+        .await
+        .unwrap();
+    let mut out = Vec::new();
+    for o in orders {
+        let ns: Vec<Value> = notes.iter().filter(|n| n.note_key == o.to_string()).map(|n| json!({"SEQ": n.seq, "TEXT": n.text})).collect();
+        if !ns.is_empty() {
+            out.push(json!({"order_no": o, "notes": ns}));
+        }
+    }
+    Value::Array(out)
+}
+
+/// L21 audit_trail_no_pk (multiset: sorted by its JSON text).
+async fn l21(db: &Db) -> Value {
+    let rows = AuditLog::filter(AuditLog::table_name.eq("CUSTMAST") & AuditLog::keyval.eq("ACME")).all(db).await.unwrap();
+    let mut out: Vec<Value> = rows
+        .iter()
+        .map(|r| json!({"TS_DATE": date(r.ts_date), "TS_TIME": trim(&r.ts_time), "UserID": r.user_id, "ACTION": trim(&r.action)}))
+        .collect();
+    out.sort_by_key(|v| v.to_string());
+    Value::Array(out)
+}
+
+/// L22 weight_buckets.
+async fn l22(db: &Db) -> Value {
+    let (n, z, l, h): (i64, i64, i64, i64) = Item::query()
+        .select((
+            count().filter(Item::weight.is_null()),
+            count().filter(Item::weight.eq(0.0)),
+            count().filter(Item::weight.gt(0.0) & Item::weight.le(10.0)),
+            count().filter(Item::weight.gt(10.0)),
+        ))
+        .one(db)
+        .await
+        .unwrap();
+    json!({"null_weight": n, "zero": z, "light": l, "heavy": h})
+}
+
+/// L23 customer_prices.
+async fn l23(db: &Db) -> Value {
+    let c = Customer::find(format!("{:<8}", "ACME"), db).await.unwrap();
+    let disc = PriceLevel::find(c.pricelvl.unwrap(), db).await.unwrap().discount;
+    let ids: Vec<String> = OrdLine::filter(OrdLine::order_no.eq(100001)).select(OrdLine::itemno).all(db).await.unwrap();
+    let items = Item::filter(Item::itemno.in_list(ids)).order_by(Item::itemno).all(db).await.unwrap();
+    Value::Array(
+        items
+            .iter()
+            .map(|i| {
+                let net = (i.listprice * (Decimal::ONE - disc) + Decimal::new(5, 5)).trunc_with_scale(4);
+                json!({"ITEMNO": i.itemno, "LISTPRICE": dec4(i.listprice), "net": dec4(net)})
+            })
+            .collect(),
+    )
+}
+
+/// L24 distinct_states.
+async fn l24(db: &Db) -> Value {
+    let s: Vec<String> = Customer::query().select(Customer::state).distinct().order_by(Customer::state).all(db).await.unwrap();
+    json!(s.iter().map(|s| trim(s)).collect::<Vec<_>>())
+}
+
+/// L25 items_by_group_nulls_first.
+async fn l25(db: &Db) -> Value {
+    let rows: Vec<(Option<String>, i64)> = Item::query()
+        .group_by(Item::group_code)
+        .select((Item::group_code, count()))
+        .order_by(Item::group_code.asc().nulls_first())
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(rows.into_iter().map(|(g, n)| json!({"group": g, "count": n})).collect())
+}
+
+/// L26 late_shipments_2025 (gap G2: day difference computed in the application, as the step allows).
+async fn l26(db: &Db) -> Value {
+    let lo = Date::from_ymd_opt(2025, 1, 1).unwrap();
+    let hi = Date::from_ymd_opt(2025, 12, 31).unwrap();
+    let rows = Order::filter(Order::order_date.between(lo, hi) & Order::ship_date.is_not_null()).order_by(Order::order_no).all(db).await.unwrap();
+    let late: Vec<i32> = rows.iter().filter(|o| (o.ship_date.unwrap() - o.order_date).num_days() > 14).map(|o| o.order_no).collect();
+    json!({"count": late.len(), "first": late.iter().take(10).collect::<Vec<_>>()})
+}
+
+/// L27 rep_sales_ytd.
+async fn l27(db: &Db) -> Value {
+    let reps: Vec<(String, Option<Decimal>)> = SalesRep::query()
+        .left_join_on::<Customer, _, _>(Customer::rep.eq(SalesRep::rep_code))
+        .filter(SalesRep::active.eq("Y"))
+        .group_by(SalesRep::rep_code)
+        .select((SalesRep::rep_code, sum(Customer::sls01 + Customer::sls02)))
+        .order_by(SalesRep::rep_code)
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(reps.into_iter().map(|(r, y)| json!({"RepCode": trim(&r), "ytd": dec2(y.unwrap_or(Decimal::ZERO))})).collect())
 }

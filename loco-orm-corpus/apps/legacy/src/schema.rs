@@ -618,3 +618,11 @@ pub struct CustOpen {
     #[column(name = "OPEN_ORDERS")]
     pub open_orders: i64,
 }
+
+/// CTE models for the group / rep trees (L13-L15): `recursive_cte` walks them.
+#[model(table = "group_walk")]
+pub struct GroupWalk {
+    #[key]
+    pub code: String,
+    pub parent: Option<String>,
+}
