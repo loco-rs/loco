@@ -70,9 +70,12 @@ async fn unsaved_owner(db: &Db, ddl: &[&str]) -> Result<()> {
     take(&sent);
 
     // A shape with no key reads nothing: the null relation.
-    let none = UoCompany::new().related(UoCompany::clients);
-    assert_eq!(none.count(db).await?, 0);
-    assert!(none.all(db).await?.is_empty());
+    let shape = UoCompany::new();
+    assert_eq!(
+        shape.clone().related(UoCompany::clients).count(db).await?,
+        0
+    );
+    assert!(shape.related(UoCompany::clients).all(db).await?.is_empty());
     assert!(UoCompany::new()
         .related(UoCompany::contracts)
         .first(db)
