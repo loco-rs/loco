@@ -120,7 +120,10 @@ impl Plan {
             for follower in &followers {
                 follower(&fetched, &mut self);
             }
+            // A follower may ask for followers of its own (the third level of a nest): keep them.
+            let added = std::mem::take(&mut self.followers);
             self.followers = followers;
+            self.followers.extend(added);
             out = fetched.entries;
             if self.entries.len() == before {
                 break;
@@ -4269,6 +4272,114 @@ impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
     #[must_use]
     pub const fn also<P: Participant>(self, other: P) -> Group<Self, P> {
         Group { first: self, second: other }
+    }
+}
+
+/// A loaded row (`post::With<(post::author,)>`) taken apart: the record and what is loaded.
+#[doc(hidden)]
+pub trait LoadedRow: Sized {
+    /// The record.
+    type Model: Model;
+    /// The relations the row carries.
+    type Set: LoadSet<Self::Model>;
+    /// The record and its loaded values.
+    fn split(self) -> (Self::Model, <Self::Set as LoadSet<Self::Model>>::Values);
+}
+
+/// Two load sets side by side: `Self` first, then `B` (the type [`Extending`] returns).
+#[doc(hidden)]
+pub trait JoinSet<M: Model, B: LoadSet<M>>: LoadSet<M> {
+    /// `Self`'s relations followed by `B`'s.
+    type Out: LoadSet<M>;
+    /// The values of both, in that order.
+    fn join(a: Self::Values, b: B::Values) -> <Self::Out as LoadSet<M>>::Values;
+}
+
+impl<M: Model, B: LoadSet<M>> JoinSet<M, B> for () {
+    type Out = B;
+    fn join((): (), b: B::Values) -> B::Values {
+        b
+    }
+}
+
+impl<M: Model, B: LoadSet<M>, H: Load<M>, T: JoinSet<M, B>> JoinSet<M, B> for (H, T) {
+    type Out = (H, T::Out);
+    fn join(a: Self::Values, b: B::Values) -> <Self::Out as LoadSet<M>>::Values {
+        (a.0, T::join(a.1, b))
+    }
+}
+
+impl<M: Model> Preloader<M, ()> {
+    /// Preload more relations on rows that already carry some (Rails' `Preloader` skips an
+    /// association a record has loaded, D431): `Preloader::loaded(rows).with(Invoice::shipping_lines)`.
+    /// The relations in the rows' type are not read again; the ones named here are planned
+    /// together, so those that read the same target, key and scope share one statement. The
+    /// result type carries both, so a level is skipped by not naming it again.
+    #[must_use]
+    pub fn loaded<R: LoadedRow<Model = M>>(rows: Vec<R>) -> Extending<M, R::Set, ()> {
+        let (models, olds) = rows.into_iter().map(LoadedRow::split).unzip();
+        Extending { models, olds, loads: () }
+    }
+}
+
+/// A [`Preloader`] over rows that already carry the relations `Old`: it loads `L` and returns
+/// rows carrying both.
+pub struct Extending<M: Model, Old: LoadSet<M>, L: LoadSet<M>> {
+    models: Vec<M>,
+    olds: Vec<Old::Values>,
+    loads: L,
+}
+
+impl<M: Model, Old: LoadSet<M>, L: LoadSet<M>> Extending<M, Old, L> {
+    /// Load one more relation (see [`Preloader::with`]).
+    #[must_use]
+    pub fn with<P: Preload<M>>(self, preload: P) -> Extending<M, Old, (P::Spec, L)> {
+        Extending { models: self.models, olds: self.olds, loads: (preload.into_load(), self.loads) }
+    }
+}
+
+impl<M: Model, Old: LoadSet<M>, L: JoinSet<M, Old>> Extending<M, Old, L> {
+    /// Load the new relations; the old ones come back as they were, with no statement for them.
+    ///
+    /// # Errors
+    ///
+    /// As [`Preloader::run`].
+    pub async fn run<E: Executor>(self, db: &E) -> Result<Vec<<L::Out as LoadSet<M>>::Output>> {
+        let mut plan = Plan::default();
+        self.plan(&mut plan);
+        let fetched = plan.run(db).await?;
+        self.fill(&fetched, db).await
+    }
+
+    /// Load this preloader's relations together with another's (see [`Preloader::also`]).
+    #[must_use]
+    pub const fn also<P: Participant>(self, other: P) -> Group<Self, P> {
+        Group { first: self, second: other }
+    }
+}
+
+impl<M: Model, Old: LoadSet<M>, L: JoinSet<M, Old>> Participant for Extending<M, Old, L> {
+    type Output = Vec<<L::Out as LoadSet<M>>::Output>;
+
+    fn plan(&self, plan: &mut Plan) {
+        self.loads.plan(&self.models, plan);
+    }
+
+    fn fill<E: Executor>(
+        self,
+        fetched: &Fetched,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<<L::Out as LoadSet<M>>::Output>>> + Send {
+        async move {
+            let values = self.loads.load_planned(&self.models, fetched, db).await?;
+            Ok(self
+                .models
+                .into_iter()
+                .zip(values)
+                .zip(self.olds)
+                .map(|((model, new), old)| <L::Out as LoadSet<M>>::wrap(model, L::join(new, old)))
+                .collect())
+        }
     }
 }
 

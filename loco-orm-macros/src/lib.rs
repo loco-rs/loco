@@ -4804,6 +4804,14 @@ impl<'a> Generator<'a> {
                 const MODEL: &'static str = #model_name;
             }
 
+            impl<L: #p::LoadSet<#model>> #p::LoadedRow for #loaded<L> {
+                type Model = #model;
+                type Set = L;
+                fn split(self) -> (#model, L::Values) {
+                    (self.model, self.values)
+                }
+            }
+
             impl #p::Model for #model {
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;

@@ -50,3 +50,6 @@ pub mod bk;
 /// Unit QR (D449): nested preloads under a polymorphic reference (`src/ar/assoc/mp.rs`).
 #[path = "../../../src/ar/assoc/mp.rs"]
 pub mod mp;
+/// Unit QR (D449c): rows that already carry loaded levels (`src/ar/assoc/pl.rs`).
+#[path = "../../../src/ar/assoc/pl.rs"]
+pub mod pl;
