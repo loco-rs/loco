@@ -12,7 +12,8 @@ No row has an oracle trace (oracle/inscope.tsv lists no fixtures file), so none 
 
 ## (c) chunking (3)
 - adapters__postgresql__virtual_column__test_build_fixture_sql
-- adapters__sqlite3__virtual_column__test_build_fixture_sql- fixtures__test_bulk_insert
+- adapters__sqlite3__virtual_column__test_build_fixture_sql
+- fixtures__test_bulk_insert
 
 ## D650-652 built: refs/habtm/composite/STI/timestamps/sequences (32)
 - fixtures__test_auto_value_on_primary_key
