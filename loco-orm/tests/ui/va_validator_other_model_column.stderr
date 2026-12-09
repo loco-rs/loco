@@ -14,5 +14,5 @@ note: expected this to be `Note`
 note: required by a bound in `Validator::<'a, M>::error`
   --> src/validate.rs
    |
-   |     pub fn error<C: crate::model::Column<Model = M>>(
+   |     pub fn error<C: crate::model::Column<Model = M>>(&self, column: C, message: impl Into<String>) {
    |                                          ^^^^^^^^^ required by this bound in `Validator::<'a, M>::error`

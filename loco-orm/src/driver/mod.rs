@@ -44,6 +44,9 @@ pub struct PoolConfig {
     pub statement_cache_capacity: usize,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
     pub copy_threshold: Option<usize>,
+    /// PostgreSQL: a statement round-trip that takes longer than this fails with
+    /// `ConnectionLost` and its connection is discarded (D629); `None` waits.
+    pub client_timeout: Option<Duration>,
     /// SQLite: rows buffered between a connection's worker thread and the caller.
     pub row_buffer_size: usize,
 }
@@ -121,7 +124,81 @@ pub enum Pool {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::SqlitePool),
     #[cfg(feature = "postgres")]
-    Postgres(sqlx::PgPool, Option<usize>),
+    Postgres(sqlx::PgPool, PgOpts),
+}
+
+/// Per-pool PostgreSQL settings every call site needs.
+#[cfg(feature = "postgres")]
+#[derive(Clone, Debug)]
+pub struct PgOpts {
+    pub(crate) copy_at: Option<usize>,
+    pub(crate) timeout: Option<Duration>,
+    /// Set when a returned connection failed its deadline ping, cleared by the next acquire
+    /// that gets a connection: the next connect is then bounded by the deadline (D631).
+    pub(crate) lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+/// A connection that lost its peer, or was cut short by the deadline, is closed on release.
+#[cfg(feature = "postgres")]
+fn discard_if_lost<T>(conn: &mut sqlx::pool::PoolConnection<sqlx::Postgres>, out: &Result<T>) {
+    if matches!(out, Err(Error::ConnectionLost { .. })) {
+        conn.close_on_drop();
+    }
+}
+
+/// Run one statement round-trip under the client deadline. On expiry the future is dropped
+/// (its connection goes through the pool's release check, which discards it) and the caller
+/// gets the connection-lost error of `phase`.
+#[cfg(feature = "postgres")]
+async fn bounded<T>(
+    limit: Option<Duration>,
+    phase: crate::error::Phase,
+    work: impl std::future::Future<Output = Result<T>>,
+) -> Result<T> {
+    match limit {
+        None => work.await,
+        Some(d) => tokio::time::timeout(d, work)
+            .await
+            .unwrap_or(Err(Error::ConnectionLost { phase })),
+    }
+}
+
+/// A connection from the pool. With a client deadline, once a returned connection has failed
+/// its ping (the path is dead) the next acquire is bounded by the deadline, so a reconnect into
+/// a blackhole is `ConnectionLost` too (D631). Otherwise the wait is `acquire_timeout`: a
+/// saturated pool is waiting for a free connection, not for the network.
+#[cfg(feature = "postgres")]
+async fn pg_acquire(
+    pool: &sqlx::PgPool,
+    opts: &PgOpts,
+) -> Result<sqlx::pool::PoolConnection<sqlx::Postgres>> {
+    use std::sync::atomic::Ordering;
+    let work = async {
+        pool.acquire()
+            .await
+            .map_err(|e| translate(e, Dialect::Postgres))
+    };
+    let out = match opts.timeout {
+        // The ping that sets the flag runs after the release, so an acquire already waiting
+        // watches for it: once the path is known dead it has one more deadline to connect.
+        Some(d) => {
+            let dead = async {
+                while !opts.lost.load(Ordering::Acquire) {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                tokio::time::sleep(d).await;
+            };
+            tokio::select! {
+                out = work => out,
+                () = dead => Err(Error::ConnectionLost { phase: crate::error::Phase::BeforeSend }),
+            }
+        }
+        None => work.await,
+    };
+    if out.is_ok() {
+        opts.lost.store(false, Ordering::Release);
+    }
+    out
 }
 
 /// One pooled connection.
@@ -129,10 +206,7 @@ pub enum Conn {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::pool::PoolConnection<sqlx::Sqlite>),
     #[cfg(feature = "postgres")]
-    Postgres(
-        Option<sqlx::pool::PoolConnection<sqlx::Postgres>>,
-        Option<usize>,
-    ),
+    Postgres(Option<sqlx::pool::PoolConnection<sqlx::Postgres>>, PgOpts),
 }
 
 /// An open transaction. Dropping it rolls back.
@@ -140,10 +214,7 @@ pub enum Tx {
     #[cfg(feature = "sqlite")]
     Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>),
     #[cfg(feature = "postgres")]
-    Postgres(
-        Option<sqlx::Transaction<'static, sqlx::Postgres>>,
-        Option<usize>,
-    ),
+    Postgres(Option<sqlx::Transaction<'static, sqlx::Postgres>>, PgOpts),
     /// A connection taken out of the pool whose `BEGIN` has not been sent: nothing is open
     /// on the database yet (lazy transactions, SPEC §7.3). Dropping it sends nothing.
     Pending(Conn),
@@ -159,10 +230,17 @@ impl Pool {
             #[cfg(not(feature = "sqlite"))]
             Dialect::Sqlite => Err(disabled("sqlite")),
             #[cfg(feature = "postgres")]
-            Dialect::Postgres => Ok(Self::Postgres(
-                postgres::connect(config).await?,
-                config.copy_threshold,
-            )),
+            Dialect::Postgres => {
+                let lost = std::sync::Arc::<std::sync::atomic::AtomicBool>::default();
+                Ok(Self::Postgres(
+                    postgres::connect(config, lost.clone()).await?,
+                    PgOpts {
+                        copy_at: config.copy_threshold,
+                        timeout: config.client_timeout,
+                        lost,
+                    },
+                ))
+            }
             #[cfg(not(feature = "postgres"))]
             Dialect::Postgres => Err(disabled("postgres")),
         }
@@ -173,7 +251,17 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => sqlite::fetch(pool, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool, _) => postgres::fetch(pool, statement).await,
+            Self::Postgres(pool, o) => {
+                let mut conn = pg_acquire(pool, &o).await?;
+                let out = bounded(
+                    o.timeout,
+                    Phase::BeforeSend,
+                    postgres::fetch(&mut *conn, statement),
+                )
+                .await;
+                discard_if_lost(&mut conn, &out);
+                out
+            }
         }
     }
 
@@ -192,13 +280,17 @@ impl Pool {
                 Ok((sqlite::fetch(&mut *conn, statement).await?, waited))
             }
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool, _) => {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Postgres))?;
+            Self::Postgres(pool, o) => {
+                let mut conn = pg_acquire(pool, &o).await?;
                 let waited = started.elapsed();
-                Ok((postgres::fetch(&mut *conn, statement).await?, waited))
+                let out = bounded(
+                    o.timeout,
+                    Phase::BeforeSend,
+                    postgres::fetch(&mut *conn, statement),
+                )
+                .await;
+                discard_if_lost(&mut conn, &out);
+                Ok((out?, waited))
             }
         }
     }
@@ -208,7 +300,17 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => sqlite::fetch_first(pool, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool, _) => postgres::fetch_first(pool, statement).await,
+            Self::Postgres(pool, o) => {
+                let mut conn = pg_acquire(pool, &o).await?;
+                let out = bounded(
+                    o.timeout,
+                    Phase::BeforeSend,
+                    postgres::fetch_first(&mut *conn, statement),
+                )
+                .await;
+                discard_if_lost(&mut conn, &out);
+                out
+            }
         }
     }
 
@@ -217,19 +319,28 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => sqlite::execute(pool, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(pool, copy_at) => match postgres::copy_plan(&statement, *copy_at) {
+            Self::Postgres(pool, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
+            {
                 Some(plan) => {
                     let pool = pool.clone();
+                    let opts = copy_at.clone();
                     detached(async move {
-                        let mut conn = pool
-                            .acquire()
-                            .await
-                            .map_err(|e| translate(e, Dialect::Postgres))?;
+                        let mut conn = pg_acquire(&pool, &opts).await?;
                         postgres::copy_or_run(&mut conn, plan, statement).await
                     })
                     .await?
                 }
-                None => postgres::execute(pool, statement).await,
+                None => {
+                    let mut conn = pg_acquire(pool, &copy_at).await?;
+                    let out = bounded(
+                        copy_at.timeout,
+                        Phase::AutocommitWrite,
+                        postgres::execute(&mut *conn, statement),
+                    )
+                    .await;
+                    discard_if_lost(&mut conn, &out);
+                    out
+                }
             },
         }
     }
@@ -244,12 +355,8 @@ impl Pool {
             )),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
-                Some(
-                    pool.acquire()
-                        .await
-                        .map_err(|e| translate(e, Dialect::Postgres))?,
-                ),
-                *copy_at,
+                Some(pg_acquire(pool, &copy_at).await?),
+                copy_at.clone(),
             )),
         }
     }
@@ -313,7 +420,18 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => sqlite::fetch(&mut **conn, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(conn, _) => postgres::fetch(&mut **live(conn)?, statement).await,
+            Self::Postgres(conn, o) => {
+                let out = bounded(
+                    o.timeout,
+                    Phase::BeforeSend,
+                    postgres::fetch(&mut **live(conn)?, statement),
+                )
+                .await;
+                if let (Err(Error::ConnectionLost { .. }), Some(c)) = (&out, conn.as_mut()) {
+                    c.close_on_drop();
+                }
+                out
+            }
         }
     }
 
@@ -322,7 +440,8 @@ impl Conn {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn) => sqlite::execute(&mut **conn, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, *copy_at) {
+            Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
+            {
                 Some(plan) => {
                     let mut conn = slot.take().ok_or_else(gone)?;
                     let (conn, result) = detached(async move {
@@ -333,7 +452,14 @@ impl Conn {
                     *slot = Some(conn);
                     result
                 }
-                None => postgres::execute(&mut **live(slot)?, statement).await,
+                None => {
+                    bounded(
+                        copy_at.timeout,
+                        Phase::AutocommitWrite,
+                        postgres::execute(&mut **live(slot)?, statement),
+                    )
+                    .await
+                }
             },
         }
     }
@@ -379,7 +505,21 @@ impl Tx {
     }
 
     pub(crate) async fn fetch(&mut self, statement: Statement) -> Result<Vec<Row>> {
-        in_transaction(self.fetch_inner(statement).await)
+        let out = in_transaction(self.fetch_inner(statement).await);
+        self.abandon_if_lost(&out);
+        out
+    }
+
+    /// A transaction whose connection was lost has nothing left to commit or roll back: drop
+    /// it now, so the later rollback does not wait on a dead socket. The pool's release check
+    /// closes the connection.
+    fn abandon_if_lost<T>(&mut self, out: &Result<T>) {
+        #[cfg(feature = "postgres")]
+        if let (Err(Error::ConnectionLost { .. }), Self::Postgres(slot, _)) = (out, &mut *self) {
+            slot.take();
+        }
+        #[cfg(not(feature = "postgres"))]
+        let _ = out;
     }
 
     async fn fetch_inner(&mut self, statement: Statement) -> Result<Vec<Row>> {
@@ -388,12 +528,21 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => sqlite::fetch(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(tx, _) => postgres::fetch(&mut **live(tx)?, statement).await,
+            Self::Postgres(tx, o) => {
+                bounded(
+                    o.timeout,
+                    Phase::InTransaction,
+                    postgres::fetch(&mut **live(tx)?, statement),
+                )
+                .await
+            }
         }
     }
 
     pub(crate) async fn execute(&mut self, statement: Statement) -> Result<u64> {
-        in_transaction(self.execute_inner(statement).await)
+        let out = in_transaction(self.execute_inner(statement).await);
+        self.abandon_if_lost(&out);
+        out
     }
 
     async fn execute_inner(&mut self, statement: Statement) -> Result<u64> {
@@ -402,7 +551,8 @@ impl Tx {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(tx) => sqlite::execute(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
-            Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, *copy_at) {
+            Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
+            {
                 Some(plan) => {
                     let mut tx = slot.take().ok_or_else(gone)?;
                     let (tx, result) = detached(async move {
@@ -413,7 +563,14 @@ impl Tx {
                     *slot = Some(tx);
                     result
                 }
-                None => postgres::execute(&mut **live(slot)?, statement).await,
+                None => {
+                    bounded(
+                        copy_at.timeout,
+                        Phase::InTransaction,
+                        postgres::execute(&mut **live(slot)?, statement),
+                    )
+                    .await
+                }
             },
         }
     }
@@ -428,11 +585,15 @@ impl Tx {
                 .await
                 .map_err(|e| commit_error(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
-            Self::Postgres(tx, _) => tx
-                .ok_or_else(gone)?
-                .commit()
+            Self::Postgres(tx, o) => {
+                bounded(o.timeout, Phase::Commit, async move {
+                    tx.ok_or_else(gone)?
+                        .commit()
+                        .await
+                        .map_err(|e| commit_error(e, Dialect::Postgres))
+                })
                 .await
-                .map_err(|e| commit_error(e, Dialect::Postgres)),
+            }
         }
     }
 
@@ -446,11 +607,15 @@ impl Tx {
                 .await
                 .map_err(|e| translate(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
-            Self::Postgres(tx, _) => tx
-                .ok_or_else(gone)?
-                .rollback()
+            Self::Postgres(tx, o) => {
+                bounded(o.timeout, Phase::InTransaction, async move {
+                    tx.ok_or_else(gone)?
+                        .rollback()
+                        .await
+                        .map_err(|e| translate(e, Dialect::Postgres))
+                })
                 .await
-                .map_err(|e| translate(e, Dialect::Postgres)),
+            }
         }
     }
 }
@@ -580,6 +745,14 @@ pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) ->
                 }
                 sqlx::error::ErrorKind::CheckViolation => Error::CheckViolation(violation),
                 sqlx::error::ErrorKind::ExclusionViolation => Error::ExclusionViolation(violation),
+                // SQLite reports the refusal of an `ON DELETE RESTRICT` foreign key as the
+                // constraint-trigger code (1811), which sqlx does not classify as a foreign key.
+                _ if dialect == Dialect::Sqlite
+                    && code.as_deref() == Some("1811")
+                    && violation.message.starts_with("FOREIGN KEY") =>
+                {
+                    Error::ForeignKeyViolation(violation)
+                }
                 _ => by_code(code, violation.message, dialect),
             }
         }

@@ -2969,6 +2969,10 @@ for does not compile. The tested versions are `guide_in_batches` and `guide_load
 a block; transactions and explainable statements are events you subscribe to. The tested version is
 `guide_section_66` in `loco-orm/tests/z1_features.rs`.
 
+The hook's first argument is an `AssociationUse`: the `model` the association is declared on, its
+`association` name and the `context` (`UseContext`) that reached it. `used.message()` is Rails' report
+text, `The association Shop#old_items is deprecated, ...`.
+
 ```rust,ignore
 #[model(table = "shops")]
 #[has_many(items: Item)]
@@ -6595,6 +6599,22 @@ let pirate = SpacePirate::query()
 One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type column on the table it reads, and
 the relation's `annotate` comment rides every statement of the chain. The through hop's middle table is read as
 `t.*` and its keys are found by column name (`through-annotation-sql`, D542).
+
+### A client deadline for a silent server (`ConnectOptions::client_timeout`, HP, D629)
+
+PostgreSQL only; off by default. When the server stops answering (a dropped route, a stalled proxy), a statement
+otherwise waits for the OS. With a deadline each statement round-trip, commit and rollback ends in `ConnectionLost`
+and the connection is discarded, so the pool serves the next query:
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new("postgres://app@db/app").client_timeout(Duration::from_secs(5)),
+)
+.await?;
+// a read: ConnectionLost { phase: BeforeSend }, retryable
+// an autocommit write: ConnectionLost { phase: AutocommitWrite }, outcome unknown, not retryable
+// in a transaction: ConnectionLost { phase: InTransaction }, retryable, nothing applied
+```
 
 ### Savepoint names (D621)
 

@@ -5377,6 +5377,7 @@ impl<'a> Generator<'a> {
                             (quote!(Sub), quote!(sub), quote!(Sub)),
                             (quote!(Mul), quote!(mul), quote!(Mul)),
                             (quote!(Div), quote!(div), quote!(Div)),
+                            (quote!(Rem), quote!(rem), quote!(Mod)),
                         ] {
                             items.push(quote! {
                                 impl<R: #p::Operand<#ident, #ty>> ::core::ops::#op_trait<R> for #ident {
@@ -7723,6 +7724,7 @@ impl<'a> Generator<'a> {
                 /// in each column that differs from a fresh `new()`.
                 #[must_use]
                 pub fn new_from(record: &#model) -> #new_shape<(#(#set_state,)*)> {
+                    #init
                     // Start from what `new()` holds, so a column the copy leaves out (the lock
                     // version) keeps its default instead of going missing.
                     let mut values: ::std::vec::Vec<(&'static str, #p::Bind)> = Self::column_defaults();

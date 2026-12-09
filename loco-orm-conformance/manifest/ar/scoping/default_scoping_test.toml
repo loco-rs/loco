@@ -662,7 +662,7 @@ ruby = "test_unscope_merging"
 class = "DefaultScopingTest"
 kind = "def"
 status = "na(R12)"
-decision = "D246"
+decision = "D846"
 tags = ["spec-gap:11:unscope", "covered-by:loco-orm/tests/r3_features.rs::guide_composition"]
 
 [[test]]
