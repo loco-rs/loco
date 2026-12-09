@@ -1025,6 +1025,8 @@ pub(crate) fn push_forward_joins<R: Relation>(
         }
     }
     let mut used: Vec<&'static str> = vec![ast.table];
+    // The name the query reads its own table under (`from_alias`) is taken too.
+    used.extend(ast.alias);
     used.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
     // The target keeps its own name; going back from it, a link's table that is taken by the
     // source, an earlier join or a later link is read under an alias, as Rails aliases the
@@ -1052,7 +1054,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         if used.contains(&hops[at].to_table) {
             // An eager load names a chain link as Rails does, `<table>_<parent>_join`
             // (`developers_projects_projects_join`); the other joins keep `table_n`.
-            names[at] = if target_alias.is_some() {
+            names[at] = if target_alias.is_some() || ast.alias == Some(hops[at].to_table) {
                 chain_link_alias(hops[at].to_table, hops[0].from_table, &used)
             } else {
                 fresh_alias(hops[at].to_table, &used)
