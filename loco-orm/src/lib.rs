@@ -113,7 +113,7 @@ pub use query::{
     ConvertNil, Part, Writes,
 };
 pub use query::{
-    exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause,
+    correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause,
     Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked, OrNew, Page, Partial,
     PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,

@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use loco_orm::exec::{MultiStatement, Suits};
 use loco_orm::prelude::*;
 use loco_orm::sql::*;
-use loco_orm::Primary;
+use loco_orm::{alias, correlate_alias, Primary};
 use serde_json::{json, Value};
 
 use crate::schema::{
@@ -714,29 +714,21 @@ pub async fn s40(db: &Db) -> Value {
             .posts_count(cast::<i32, _>(coalesce(posts, 0i64)))
             .updated_at(User::updated_at)
             .update_all(&tx).await?;
-        // likes: one correlated COUNT (D947). replies/reposts count the posts table against
-        // itself, which a correlated subquery cannot say (GAPS-PP D926), so they stay a tally.
+        // likes, replies and reposts: one UPDATE, each a correlated COUNT (D947). replies and
+        // reposts read `posts` against itself, so the inner side goes through the `Child` alias (D928).
+        let replies = correlate_alias::<Child, Post>()
+            .filter(Child::col(Post::reply_to_id).eq(Post::id) & Child::col(Post::deleted_at).is_null())
+            .scalar(count());
+        let reposts = correlate_alias::<Child, Post>()
+            .filter(Child::col(Post::repost_of_id).eq(Post::id))
+            .scalar(count());
         Post::query().all_rows().change()
             .likes_count(cast::<i32, _>(coalesce(
                 Like::query().correlate::<Post>().filter(Like::post_id.eq(Post::id)).scalar(count()), 0i64)))
+            .replies_count(cast::<i32, _>(coalesce(replies, 0i64)))
+            .reposts_count(cast::<i32, _>(coalesce(reposts, 0i64)))
             .updated_at(Post::updated_at)
             .update_all(&tx).await?;
-        let mut replies: BTreeMap<i64, i32> = BTreeMap::new();
-        for r in Post::filter(Post::reply_to_id.is_not_null() & Post::deleted_at.is_null()).select(Post::reply_to_id).all(&tx).await? {
-            if let Some(r) = r { *replies.entry(*r.get()).or_default() += 1; }
-        }
-        let mut reposts: BTreeMap<i64, i32> = BTreeMap::new();
-        for r in Post::filter(Post::repost_of_id.is_not_null()).select(Post::repost_of_id).all(&tx).await? {
-            if let Some(r) = r { *reposts.entry(*r.get()).or_default() += 1; }
-        }
-        for id in Post::query().select(Post::id).order_by(Post::id).all(&tx).await? {
-            let k = *id.get();
-            Post::filter(Post::id.eq(id)).change()
-                .replies_count(replies.get(&k).copied().unwrap_or(0))
-                .reposts_count(reposts.get(&k).copied().unwrap_or(0))
-                .updated_at(Post::updated_at)
-                .update_all(&tx).await?;
-        }
         Ok(json!(null))
     });
     let (u1, p1) = (user_snapshot(db).await, post_snapshot(db).await);
@@ -764,6 +756,8 @@ pub struct PostChild {
     pub repost_of_id: Option<Id<Post>>,
     pub deleted_at: Option<Timestamp>,
 }
+
+alias!(Child = Post as "child");
 
 /// 41 trim_timelines.
 pub async fn s41(db: &Db) -> Value {
