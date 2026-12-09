@@ -1655,8 +1655,13 @@ IN queue slug 3 `extension-override`: `extension_test.rb:84 test_association_wit
 IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_extend_affects_nested_attributes` ported (D205: built, not kept as a closed gap). The association extension is a typed trait (`PostTreasuresExtension::build`) on the nested params type of a `SuperPirate` model (`has_many treasures, as: looter, nested`); it merges its defaults under the given attributes before they become the nested params, so the saved child carries `from extension`. The gap row is removed.
 | D472 | SR | association-scope-limit closed: gate was stale (scopes carry limit since K1); `Project.limited_developers` declared and `test_find_with_merged_options` ported; no new public API | decisions/D472.md |
 | D473 | SR | habtm-join-alias-name kept as a candidate with a written reason: needs a typed handle for the habtm link alias in a filter plus a raw group, both only to spell a generated alias by string (D214: no string table names) | decisions/D473.md |
+| D550 | coord | habtm-join-alias-name (habtm test_join_table_alias, test_join_with_group) ruled na(R03) under D118/D247/D214: both only spell a generated join alias by string in a filter and a raw group | decision |
 | D459 | CW | `Built::read`: an unsaved built row reads set values, then the zero of a NOT NULL defaulted column (slug built-record-value) | decisions/D459.md |
 
 ## D515
 
 IN queue slug 5 `async-load`: `has_many_associations_test.rb:3295 test_async_load_has_many` ported with the existing `Query::load_async` (D130/D235), as the has_one and belongs_to ports do: `firm.related(clients).order_by(id).load_async(db)`, read twice (second read: no statement), and the statement subscriber sees one SELECT whose `is_async()` is true. `async_load_target` is the relation's `load_async`; no new API. The gap row is removed.
+
+## D550
+
+Coordinator ruling: the habtm rows `test_join_table_alias` and `test_join_with_group` assert the generated alias `developers_projects_projects_join` / `developers_projects_2` by writing it as a string, in a string condition and a raw `group`. D214 rules out string table names and D118/D247 rule out raw string terms, so the subject of both tests is excluded by design: na(R03), not a missing feature (D205 does not apply). SR's D473 written reason is superseded. The two gap tests and the GAPS-PP row are removed.
