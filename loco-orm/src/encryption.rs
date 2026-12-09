@@ -373,3 +373,173 @@ pub trait EncryptedRecord: crate::model::Keyed + crate::model::Writable {
 }
 
 impl<M: crate::model::Keyed + crate::model::Writable> EncryptedRecord for M {}
+
+// ---- binary columns (Rails `encrypts :logo` on a `binary` column) --------------------------------
+
+impl Encryptor {
+    /// Encrypt raw bytes; the stored value is the message text as bytes (a `bytea`/`blob` column
+    /// holds Rails' JSON message, not the ciphertext alone).
+    pub fn encrypt_bytes(&self, clear: &[u8], deterministic: bool) -> Res<Vec<u8>> {
+        let key = self
+            .keys(deterministic)
+            .first()
+            .ok_or_else(|| EncryptionError::new("no key configured"))?;
+        self.content
+            .encrypt(clear, key, deterministic)
+            .map(String::into_bytes)
+    }
+
+    /// The bytes a stored message holds. With `support_unencrypted_data`, a value that is not a
+    /// message is returned as is.
+    pub fn decrypt_bytes(&self, stored: &[u8], deterministic: bool) -> Res<Vec<u8>> {
+        let message = std::str::from_utf8(stored)
+            .ok()
+            .filter(|text| JsonSerializer::load(text).is_ok());
+        match message {
+            Some(text) => self.content.decrypt(text, self.keys(deterministic)),
+            None if self.support_unencrypted => Ok(stored.to_vec()),
+            None => Err(EncryptionError::of(
+                ErrorKind::Decryption,
+                "value is not an encrypted message",
+            )),
+        }
+    }
+}
+
+fn open_bytes<S: Scheme>(stored: &[u8]) -> Res<Vec<u8>> {
+    let current = S::encryptor().decrypt_bytes(stored, S::DETERMINISTIC);
+    if current.is_ok() {
+        return current;
+    }
+    for prev in S::previous() {
+        if let Ok(clear) = (prev.encryptor)().decrypt_bytes(stored, prev.deterministic) {
+            return Ok(clear);
+        }
+    }
+    current
+}
+
+fn seal_bytes<S: Scheme>(clear: &[u8]) -> Bind {
+    match S::encryptor().encrypt_bytes(clear, S::DETERMINISTIC) {
+        Ok(stored) => Bind::Bytes(stored),
+        // As for text: an unencryptable value binds as an invalid message, never as NULL.
+        Err(_) => Bind::Bytes(Vec::new()),
+    }
+}
+
+/// A `bytea`/`blob` column holding encrypted bytes (Rails `encrypts :logo` on a binary column).
+/// The model field is `Option<EncryptedBytes<S>>`; the plaintext is `.0`.
+pub struct EncryptedBytes<S: Scheme>(pub Vec<u8>, PhantomData<S>);
+
+impl<S: Scheme> EncryptedBytes<S> {
+    /// Wrap plaintext for a write.
+    pub fn new(plaintext: impl Into<Vec<u8>>) -> Self {
+        Self(plaintext.into(), PhantomData)
+    }
+
+    /// The bytes stored for `plaintext` (Rails `ciphertext_for`).
+    pub fn ciphertext_for(plaintext: &[u8]) -> Res<Vec<u8>> {
+        S::encryptor().encrypt_bytes(plaintext, S::DETERMINISTIC)
+    }
+}
+
+impl<S: Scheme> Clone for EncryptedBytes<S> {
+    fn clone(&self) -> Self {
+        Self::new(self.0.clone())
+    }
+}
+
+impl<S: Scheme> std::fmt::Debug for EncryptedBytes<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("EncryptedBytes([FILTERED])")
+    }
+}
+
+impl<S: Scheme> PartialEq for EncryptedBytes<S> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl<S: Scheme> SqlType for EncryptedBytes<S> {
+    const LOGICAL: LogicalType = LogicalType::Bytes;
+    fn to_bind(&self) -> Bind {
+        seal_bytes::<S>(&self.0)
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        match row.get_bytes(index)? {
+            None => Ok(None),
+            Some(stored) => open_bytes::<S>(&stored)
+                .map(|p| Some(Self::new(p)))
+                .map_err(|e| Error::decode(index, e.to_string())),
+        }
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Bytes(stored) => open_bytes::<S>(stored).ok().map(Self::new),
+            _ => None,
+        }
+    }
+}
+
+/// A `bytea`/`blob` column holding an encrypted, serialized value (Rails
+/// `serialize :logo, coder: JSON` with `encrypts :logo` on a binary column): `T` is written as
+/// JSON, and the JSON is encrypted.
+pub struct EncryptedJson<T, S: Scheme>(pub T, PhantomData<S>);
+
+impl<T, S: Scheme> EncryptedJson<T, S> {
+    /// Wrap a value for a write.
+    pub fn new(value: T) -> Self {
+        Self(value, PhantomData)
+    }
+}
+
+impl<T: Clone, S: Scheme> Clone for EncryptedJson<T, S> {
+    fn clone(&self) -> Self {
+        Self::new(self.0.clone())
+    }
+}
+
+impl<T, S: Scheme> std::fmt::Debug for EncryptedJson<T, S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("EncryptedJson([FILTERED])")
+    }
+}
+
+impl<T: PartialEq, S: Scheme> PartialEq for EncryptedJson<T, S> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl<T, S: Scheme> SqlType for EncryptedJson<T, S>
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    const LOGICAL: LogicalType = LogicalType::Bytes;
+    fn to_bind(&self) -> Bind {
+        match serde_json::to_vec(&self.0) {
+            Ok(json) => seal_bytes::<S>(&json),
+            Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+        }
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        match row.get_bytes(index)? {
+            None => Ok(None),
+            Some(stored) => open_bytes::<S>(&stored)
+                .map_err(|e| e.to_string())
+                .and_then(|json| serde_json::from_slice(&json).map_err(|e| e.to_string()))
+                .map(|v| Some(Self::new(v)))
+                .map_err(|e| Error::decode(index, e)),
+        }
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Bytes(stored) => {
+                let json = open_bytes::<S>(stored).ok()?;
+                serde_json::from_slice(&json).ok().map(Self::new)
+            }
+            _ => None,
+        }
+    }
+}
