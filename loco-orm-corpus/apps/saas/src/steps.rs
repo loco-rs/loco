@@ -1213,17 +1213,12 @@ async fn s39(db: &Db) -> Value {
                                     .for_update()
                                     .one(sp)
                                     .await?;
-                                // Raw SQL speaks the dialect's own placeholders.
-                                let sql = if sp.dialect() == loco_orm::Dialect::Postgres {
-                                    "INSERT INTO issues (account_id, project_id, number, title, status, priority, \
+                                // One `?` spelling on both dialects (`portable`).
+                                let sql = "INSERT INTO issues (account_id, project_id, number, title, status, priority, \
                                      reporter_id, lock_version, created_at, updated_at) \
-                                     VALUES ($1, $2, $3, $4, 'open', 2, NULL, 0, $5, $6)"
-                                } else {
-                                    "INSERT INTO issues (account_id, project_id, number, title, status, priority, \
-                                     reporter_id, lock_version, created_at, updated_at) \
-                                     VALUES (?, ?, ?, ?, 'open', 2, NULL, 0, ?, ?)"
-                                };
+                                     VALUES (?, ?, ?, ?, 'open', 2, NULL, 0, ?, ?)";
                                 loco_orm::raw::execute(sql)
+                                .portable()
                                 .bind(*project.account_id.get())
                                 .bind(*project.id.get())
                                 .bind(project.next_issue_number)

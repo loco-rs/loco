@@ -1072,6 +1072,24 @@ and `run`. The text is sent as written, with the dialect's own placeholders (`?`
 SQLite, `$1` on PostgreSQL). `run` needs the primary, so it does not compile on a
 replica; `raw::query` runs on any executor.
 
+**Portable placeholders.** Call `.portable()` on either builder and write `?` for every
+bind: on PostgreSQL each `?` is numbered `$1`, `$2`, ... when the statement runs, so one
+text serves both dialects. A `?` inside a quoted string, a quoted identifier or a `--`
+comment is left alone, and `??` is a literal `?` (PostgreSQL's JSON operators).
+
+```rust
+# use loco_orm::{prelude::*, raw, guide::bookstore::*};
+# async fn guide_raw_portable(db: &Db) -> Result<()> {
+let n = raw::execute("UPDATE books SET year_published = ? WHERE title = ?")
+    .portable()
+    .bind(1999_i32)
+    .bind("Dune".to_owned())
+    .run(db)
+    .await?;
+# let _ = n;
+# Ok(()) }
+```
+
 > Not yet implemented — planned (deferred: raw-typed).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
