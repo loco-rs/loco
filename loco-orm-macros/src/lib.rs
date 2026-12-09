@@ -5936,6 +5936,20 @@ impl<'a> Generator<'a> {
         let record_enum = &morph.record_enum;
         let target_trait = format_ident!("__{}_target", ident.unraw());
 
+        let id_arity = id_columns.len();
+        let arity_message = format!(
+            "`{}`: `id = (..)` names {id_arity} columns, but a target has a different number of key columns",
+            field.ident
+        );
+        let arity_checks = morph.targets.iter().map(|target| {
+            let ty = &target.ty;
+            quote! {
+                const _: () = ::core::assert!(
+                    <#ty as #p::Keyed>::KEY_COLUMNS.len() == #id_arity,
+                    #arity_message
+                );
+            }
+        });
         let target_impls = morph.targets.iter().map(|target| {
             let ty = &target.ty;
             let stored = &target.stored;
@@ -6160,6 +6174,7 @@ impl<'a> Generator<'a> {
                 const STORED: &'static str;
             }
             #(#target_impls)*
+            #(#arity_checks)*
 
             #(#morph_to_impls)*
 
