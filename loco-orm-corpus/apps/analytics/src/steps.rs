@@ -38,6 +38,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("A15", |db| Box::pin(a15(db))),
     ("A17", |db| Box::pin(a17(db))),
     ("A18", |db| Box::pin(a18(db))),
+    ("A23", |db| Box::pin(a23(db))),
     ("A24", |db| Box::pin(a24(db))),
     ("A25", |db| Box::pin(a25(db))),
     ("A26", |db| Box::pin(a26(db))),
@@ -212,6 +213,20 @@ async fn a09(db: &Db) -> Value {
             .map(|(s, m, c, n)| json!({"source": s, "medium": m, "campaign": c, "visits": n}))
             .collect(),
     )
+}
+
+/// analytics.23 json_property_filter: events whose `properties` has a string value for a key;
+/// the dotted key `a.b` is one key (D945 `json_text`).
+async fn a23(db: &Db) -> Value {
+    let plan = Event::filter(json_text(Event::properties, "plan").eq("pro"))
+        .count(db)
+        .await
+        .unwrap();
+    let dotted = Event::filter(json_text(Event::properties, "a.b").eq("pro"))
+        .count(db)
+        .await
+        .unwrap();
+    json!({"plan": plan, "dotted": dotted})
 }
 
 /// analytics.24 exists_and_count.

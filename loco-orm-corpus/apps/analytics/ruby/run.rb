@@ -106,6 +106,16 @@ STEPS["A18"] = lambda do
   { pageviews: scope.count, paths: scope.distinct.order(:path).pluck(:path) }
 end
 
+# A23 analytics.23 json_property_filter.
+STEPS["A23"] = lambda do
+  col = Event.arel_table[:properties]
+  count_for = lambda do |key|
+    path = Arel::Nodes.build_quoted(%($."#{key}"))
+    Event.where(Arel::Nodes::NamedFunction.new("json_extract", [col, path]).eq("pro")).count
+  end
+  { plan: count_for.call("plan"), dotted: count_for.call("a.b") }
+end
+
 # A24 analytics.24 exists_and_count.
 STEPS["A24"] = lambda do
   one = lambda do |pid|

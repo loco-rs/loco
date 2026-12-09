@@ -1051,6 +1051,32 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         return extract::<D, S>(part, args, out);
     }
     let missing = || Error::Configuration("function called without an argument".to_string());
+    if matches!(func, Func::JsonText) {
+        let (Some(doc), Some(Node::Bind(Bind::Text(key)))) = (args.first(), args.get(1)) else {
+            return Err(missing());
+        };
+        match D::DIALECT {
+            Dialect::Sqlite => {
+                if key.contains('"') {
+                    return Err(Error::Configuration(
+                        "json_text: a key with a double quote cannot be a SQLite JSON path".to_string(),
+                    ));
+                }
+                out.push("json_extract(");
+                expr::<D, S>(doc, out)?;
+                out.push(", ");
+                out.bind_owned(Bind::Text(format!("$.\"{key}\"")))?;
+                out.push_char(')');
+            }
+            Dialect::Postgres => {
+                expr::<D, S>(doc, out)?;
+                out.push(" ->> CAST(");
+                out.bind(&Bind::Text(key.clone()))?;
+                out.push(" AS text)");
+            }
+        }
+        return Ok(());
+    }
     if let Func::DateTrunc(unit) = func {
         let Some(arg) = args.first() else {
             return Err(missing());
@@ -1119,7 +1145,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
         Func::Date => unreachable!("rendered above"),
-        Func::Extract(_) | Func::DateTrunc(_) => unreachable!("rendered above"),
+        Func::Extract(_) | Func::DateTrunc(_) | Func::JsonText => unreachable!("rendered above"),
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {

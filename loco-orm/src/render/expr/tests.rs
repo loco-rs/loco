@@ -833,6 +833,25 @@ fn date_function_is_pinned_per_dialect() {
 }
 
 #[test]
+fn json_text_is_pinned_per_dialect() {
+    // D945: one JSON key as text; the key is a bind.
+    let doc = Node::Column {
+        table: "ev",
+        column: "props",
+    };
+    let key = Node::Bind(crate::types::Bind::Text("a.b".to_string()));
+    let node = Node::Func(Func::JsonText, vec![doc, key]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, node.clone()).as_deref(),
+        Some(r#"json_extract("ev"."props", @)"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, node).as_deref(),
+        Some(r#""ev"."props" ->> CAST(@ AS text)"#)
+    );
+}
+
+#[test]
 fn date_trunc_is_pinned_per_dialect() {
     // D944: a timestamp cut to the start of its unit.
     let at = Node::Column {

@@ -2049,6 +2049,21 @@ pub fn date_trunc<X: IntoExpr<Type = Timestamp>>(
     Expr::from_node(Node::Func(Func::DateTrunc(unit), vec![expr.into_node()]))
 }
 
+/// The text of one top-level key of a JSON document (D945): `doc ->> 'key'` on PostgreSQL,
+/// `json_extract(doc, '$."key"')` on SQLite. The key is a literal, never a path, so a dotted
+/// key such as `a.b` names one key. NULL when the key is absent or the value is JSON null;
+/// compare it with `.eq("pro")`. A key holding a double quote is `Error::Configuration` on SQLite.
+pub fn json_text<X>(doc: X, key: &str) -> Expr<X::Scope, String, Nullable>
+where
+    X: IntoExpr,
+    X::Type: JsonType,
+{
+    Expr::from_node(Node::Func(
+        Func::JsonText,
+        vec![doc.into_node(), Node::Bind(Bind::Text(key.to_string()))],
+    ))
+}
+
 /// `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the
 /// argument's.
 pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {

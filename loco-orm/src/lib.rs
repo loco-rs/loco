@@ -178,7 +178,7 @@ pub mod sql {
     pub use crate::ast::{DatePart, TruncUnit};
     pub use crate::expr::{
         abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce, coalesce_joined, coalesce_of,
-        concat, count, count_distinct, count_of, cube, date, date_trunc, dense_rank, extract, greatest,
+        concat, count, count_distinct, count_of, cube, date, date_trunc, json_text, dense_rank, extract, greatest,
         grouping_sets, joined, lag, lead, least, length, lower, max, min, null, rank, rollup,
         row_number, sum, sum_distinct, together, upper, val, Bound, Frame, GroupingElement, Window,
     };

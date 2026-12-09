@@ -69,6 +69,8 @@ pub enum Func {
     /// A timestamp cut down to the start of its unit: `date_trunc('<unit>', x)` on PostgreSQL,
     /// `strftime(..)` of the unit's fields on SQLite.
     DateTrunc(TruncUnit),
+    /// `doc ->> key` (PG) / `json_extract(doc, '$."key"')` (SQLite); the key is the second argument.
+    JsonText,
 }
 
 /// The unit [`Func::DateTrunc`] cuts a timestamp to.
