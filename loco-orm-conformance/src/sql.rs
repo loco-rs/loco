@@ -170,6 +170,24 @@ impl Tok {
     }
 }
 
+/// Whether the `)` that ends `toks` closes a parenthesis opened right after `LATERAL`.
+fn closes_lateral(toks: &[Tok]) -> bool {
+    let mut depth = 0usize;
+    for (at, tok) in toks.iter().enumerate().rev() {
+        match tok {
+            Tok::Op(op) if op == ")" => depth += 1,
+            Tok::Op(op) if op == "(" => {
+                depth -= 1;
+                if depth == 0 {
+                    return at > 0 && toks[at - 1] == Tok::Word("LATERAL".into());
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 /// Tokenise and normalise: whitespace, keyword case, quote style and placeholder
 /// style no longer matter.
 ///
@@ -245,8 +263,10 @@ pub fn tokens(sql: &str) -> Vec<Tok> {
                 && rest.trim_start().len() >= 3
                 && rest.trim_start()[..2].eq_ignore_ascii_case("on")
                 && !rest.trim_start().as_bytes()[2].is_ascii_alphanumeric();
-            // A bare alias after a subselect (`LATERAL (..) bar`, D563) is `AS "bar"` without the `AS`.
+            // A bare alias after a `LATERAL` subselect (`LATERAL (..) bar`, D563; the alias of a
+            // derived table such as Rails' `) subquery_for_count` stays a word) is `AS "bar"` without the `AS`.
             let after_paren = out.last() == Some(&Tok::Op(")".into()))
+                && closes_lateral(&out)
                 && c[i..]
                     .iter()
                     .find(|x| !x.is_whitespace())
