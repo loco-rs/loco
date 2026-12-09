@@ -586,7 +586,7 @@ async fn base__test_equality_with_blank_ids() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let one = BmSubscriber::new().nick("").unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
-    let two = BmSubscriber::new().nick("").unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
+    let _two = BmSubscriber::new().nick("").unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
     check("L618", &one);
 }
 
