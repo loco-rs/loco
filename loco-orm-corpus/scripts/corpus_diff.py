@@ -165,7 +165,7 @@ def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
             bad += 1
             print(f"DIFF {s}\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
         else:
-            print(f"ok   {s}")
+            print(f"ok   {s}" + (f"  {loco.get(s)}" if os.environ.get("CORPUS_DIFF_SHOW") else ""))
     for t in sorted(set(dl) | set(da)):
         if dl.get(t) != da.get(t):
             bad += 1
