@@ -3928,6 +3928,13 @@ pub struct Preloader<M: Model, L: LoadSet<M> = ()> {
 }
 
 impl<M: Model> Preloader<M, ()> {
+    /// The relations first, the rows after: `Preloader::spec(Post::author).over(rows)` takes rows
+    /// of which some already carry what is loaded (`Row::Loaded`).
+    #[must_use]
+    pub fn spec<P: Preload<M>>(preload: P) -> Preloader<M, (P::Spec, ())> {
+        Self::on(Vec::new()).with(preload)
+    }
+
     /// Preload for `rows`. The loaded rows come back in the order given.
     #[must_use]
     pub const fn on(rows: Vec<M>) -> Self {
@@ -3958,13 +3965,6 @@ impl<M: Model, L: LoadSet<M>> Preloader<M, L> {
         self.plan(&mut plan);
         let fetched = plan.run(db).await?;
         self.fill(&fetched, db).await
-    }
-
-    /// The relations first, the rows after: `Preloader::spec(Post::author).over(rows)` takes rows
-    /// of which some already carry what is loaded (`Row::Loaded`).
-    #[must_use]
-    pub fn spec<P: Preload<M>>(preload: P) -> Preloader<M, (P::Spec, ())> {
-        Preloader::<M, ()>::on(Vec::new()).with(preload)
     }
 
     /// Preload for `rows`, of which some already carry every relation of this preloader
