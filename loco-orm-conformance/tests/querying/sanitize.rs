@@ -1,6 +1,6 @@
 //! `sanitize_test.rb` (unit HY, D242): `sanitize_sql_like` is `loco_orm::sanitize_like` with Rails' default `\\`.
 
-use loco_orm::{LikePattern, sanitize_like};
+use loco_orm::{sanitize_like, LikePattern};
 use loco_orm_conformance::ar::assoc::Post;
 use loco_orm_conformance::oracle::check_match;
 use loco_orm_conformance::prelude::*;
