@@ -95,7 +95,10 @@ async fn guide_composition(db: &Db) -> Result<()> {
         Item::new().name(name).delta(delta).create(db).await?;
     }
     // `round` to zero digits keeps whole numbers: every row matches its own value.
-    assert_eq!(Item::filter(round(Item::delta, 0).eq(5)).count(db).await?, 1);
+    assert_eq!(
+        Item::filter(round(Item::delta, 0).eq(5)).count(db).await?,
+        1
+    );
     // `abs` reads the magnitude: both signs match.
     let mut deltas: Vec<i32> = Item::filter(abs(Item::delta).eq(5))
         .all(db)

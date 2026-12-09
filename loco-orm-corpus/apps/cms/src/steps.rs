@@ -6,8 +6,8 @@ use std::pin::Pin;
 
 use chrono::TimeZone;
 use loco_orm::prelude::*;
-use loco_orm::raw::{execute, query, RawQuery};
 use loco_orm::raw::FromRow;
+use loco_orm::raw::{execute, query, RawQuery};
 use loco_orm::Primary;
 use serde_json::{json, Value};
 use unicode_normalization::UnicodeNormalization;
@@ -68,7 +68,9 @@ pub const ALL: &[(&str, Step)] = &[
 
 /// NOW of the workload (CONVENTIONS section 1): the only clock a step may use.
 pub fn now() -> Timestamp {
-    chrono::Utc.with_ymd_and_hms(2024, 10, 27, 1, 30, 0).unwrap()
+    chrono::Utc
+        .with_ymd_and_hms(2024, 10, 27, 1, 30, 0)
+        .unwrap()
 }
 
 fn fmt(t: Timestamp) -> String {
@@ -98,7 +100,9 @@ fn err(e: &loco_orm::Error) -> Value {
 
 /// `LIKE` pattern text for user input: escape `\`, `%`, `_` (SPEC 2.11).
 fn like_escape(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+    s.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
 }
 
 fn in_list(n: usize) -> String {
@@ -247,12 +251,13 @@ async fn s04(db: &Db) -> Value {
 
 /// cms.05 post_index_with_tags.
 async fn s05(db: &Db) -> Value {
-    let total = query::<(i64,)>("SELECT COUNT(*) FROM posts WHERE site_id = ? AND status = 'published'")
-        .bind(1i64)
-        .one(db)
-        .await
-        .unwrap()
-        .0;
+    let total =
+        query::<(i64,)>("SELECT COUNT(*) FROM posts WHERE site_id = ? AND status = 'published'")
+            .bind(1i64)
+            .one(db)
+            .await
+            .unwrap()
+            .0;
     let posts = query::<(i64, String, String, Option<i64>, Option<Timestamp>)>(
         "SELECT id, slug, title, author_id, published_at FROM posts
          WHERE site_id = ? AND status = 'published' ORDER BY published_at DESC, id DESC LIMIT 10 OFFSET 0",
@@ -265,7 +270,10 @@ async fn s05(db: &Db) -> Value {
     let authors: Vec<i64> = posts.iter().filter_map(|p| p.3).collect();
     let mut names: BTreeMap<i64, String> = BTreeMap::new();
     if !authors.is_empty() {
-        let sql = format!("SELECT id, display_name FROM authors WHERE id IN ({})", in_list(authors.len()));
+        let sql = format!(
+            "SELECT id, display_name FROM authors WHERE id IN ({})",
+            in_list(authors.len())
+        );
         let mut q = query::<(i64, String)>(&sql);
         for a in &authors {
             q = q.bind(*a);
@@ -353,7 +361,11 @@ async fn s08(db: &Db) -> Value {
     .all(db)
     .await
     .unwrap();
-    Value::Array(rows.into_iter().map(|(s, c)| json!({"slug": s, "count": c})).collect())
+    Value::Array(
+        rows.into_iter()
+            .map(|(s, c)| json!({"slug": s, "count": c}))
+            .collect(),
+    )
 }
 
 /// cms.09 featured_posts_json (SQLite JSON form).
@@ -392,7 +404,11 @@ async fn s11(db: &Db) -> Value {
     .all(db)
     .await
     .unwrap();
-    Value::Array(rows.into_iter().map(|(s, p)| json!({"slug": s, "part": p})).collect())
+    Value::Array(
+        rows.into_iter()
+            .map(|(s, p)| json!({"slug": s, "part": p}))
+            .collect(),
+    )
 }
 
 /// cms.12 version_history_digest.
@@ -513,7 +529,11 @@ async fn s17(db: &Db) -> Value {
                 break;
             }
         }
-        out.push(result.unwrap_or_else(|| json!({"final": path, "hops": codes.len(), "status_codes": codes})));
+        out.push(
+            result.unwrap_or_else(
+                || json!({"final": path, "hops": codes.len(), "status_codes": codes}),
+            ),
+        );
     }
     Value::Array(out)
 }
@@ -562,7 +582,11 @@ async fn s20(db: &Db) -> Value {
     .all(db)
     .await
     .unwrap();
-    Value::Array(rows.into_iter().map(|(p, c)| json!({"path": p, "children": c})).collect())
+    Value::Array(
+        rows.into_iter()
+            .map(|(p, c)| json!({"path": p, "children": c}))
+            .collect(),
+    )
 }
 
 // ---------------------------------------------------------------- writes
@@ -608,11 +632,15 @@ async fn create_page(
         None => (format!("/{slug}"), 0),
     };
     let (maxpos,) = match parent {
-        Some(pid) => query::<(Option<i64>,)>("SELECT MAX(position) FROM pages WHERE site_id = ? AND parent_id = ?")
-            .bind(site)
-            .bind(pid),
-        None => query::<(Option<i64>,)>("SELECT MAX(position) FROM pages WHERE site_id = ? AND parent_id IS NULL")
-            .bind(site),
+        Some(pid) => query::<(Option<i64>,)>(
+            "SELECT MAX(position) FROM pages WHERE site_id = ? AND parent_id = ?",
+        )
+        .bind(site)
+        .bind(pid),
+        None => query::<(Option<i64>,)>(
+            "SELECT MAX(position) FROM pages WHERE site_id = ? AND parent_id IS NULL",
+        )
+        .bind(site),
     }
     .one(tx)
     .await?;
@@ -727,7 +755,12 @@ async fn edit_page(db: &Db, page: i64, loaded: i64, title: &str, body: &str, aut
 }
 
 async fn loaded_lock(db: &Db, page: i64) -> i64 {
-    query::<(i64,)>("SELECT lock_version FROM pages WHERE id = ?").bind(page).one(db).await.unwrap().0
+    query::<(i64,)>("SELECT lock_version FROM pages WHERE id = ?")
+        .bind(page)
+        .one(db)
+        .await
+        .unwrap()
+        .0
 }
 
 /// cms.24 edit_page_new_version.
@@ -766,12 +799,16 @@ async fn relocate(
     new_slug: Option<&str>,
     new_position: Option<i64>,
 ) -> Result<Vec<Moved>, E> {
-    let tree = query::<(i64, String, i64)>(SUBTREE).bind(root).all(tx).await?;
-    let (_, old_root, old_depth) = tree[0].clone();
-    let (cur_parent, cur_slug) = query::<(Option<i64>, String)>("SELECT parent_id, slug FROM pages WHERE id = ?")
+    let tree = query::<(i64, String, i64)>(SUBTREE)
         .bind(root)
-        .one(tx)
+        .all(tx)
         .await?;
+    let (_, old_root, old_depth) = tree[0].clone();
+    let (cur_parent, cur_slug) =
+        query::<(Option<i64>, String)>("SELECT parent_id, slug FROM pages WHERE id = ?")
+            .bind(root)
+            .one(tx)
+            .await?;
     let parent = new_parent.or(cur_parent);
     if let Some(np) = new_parent {
         if tree.iter().any(|(id, _, _)| *id == np) {
@@ -806,7 +843,13 @@ async fn relocate(
                 Some(p) => q.bind(p),
                 None => q.bind_null::<i64>(),
             };
-            q.bind(new.clone()).bind(digest(&new)).bind(d).bind(now()).bind(*id).run(tx).await?;
+            q.bind(new.clone())
+                .bind(digest(&new))
+                .bind(d)
+                .bind(now())
+                .bind(*id)
+                .run(tx)
+                .await?;
         } else {
             execute("UPDATE pages SET path = ?, path_digest = ?, depth = ?, updated_at = ?, lock_version = lock_version + 1 WHERE id = ?")
                 .bind(new.clone())
@@ -817,7 +860,12 @@ async fn relocate(
                 .run(tx)
                 .await?;
         }
-        moved.push(Moved { id: *id, old: path.clone(), new, depth: d });
+        moved.push(Moved {
+            id: *id,
+            old: path.clone(),
+            new,
+            depth: d,
+        });
     }
     Ok(moved)
 }
@@ -869,7 +917,11 @@ async fn s27(db: &Db) -> Value {
 
 /// cms.28 delete_page_with_children.
 async fn s28(db: &Db) -> Value {
-    match execute("DELETE FROM pages WHERE id = ?").bind(2i64).run(db).await {
+    match execute("DELETE FROM pages WHERE id = ?")
+        .bind(2i64)
+        .run(db)
+        .await
+    {
         Ok(_) => json!({"deleted": true}),
         Err(e) => err(&e),
     }
@@ -970,23 +1022,34 @@ async fn s32(db: &Db) -> Value {
     use chrono::{Duration, LocalResult, NaiveDateTime, Utc};
     let tz = chrono_tz::Europe::Berlin;
     let mut out = Vec::new();
-    for local in ["2024-10-27T02:30:00", "2025-03-30T02:30:00", "2024-12-24T18:00:00"] {
+    for local in [
+        "2024-10-27T02:30:00",
+        "2025-03-30T02:30:00",
+        "2024-12-24T18:00:00",
+    ] {
         let naive = NaiveDateTime::parse_from_str(local, "%Y-%m-%dT%H:%M:%S").unwrap();
         let utc = match tz.from_local_datetime(&naive) {
             LocalResult::Single(t) => t,
             LocalResult::Ambiguous(first, _) => first,
-            LocalResult::None => tz.from_local_datetime(&(naive + Duration::hours(1))).unwrap(),
+            LocalResult::None => tz
+                .from_local_datetime(&(naive + Duration::hours(1)))
+                .unwrap(),
         }
         .with_timezone(&Utc);
-        let r = execute("UPDATE posts SET status = 'scheduled', publish_at = ?, updated_at = ? WHERE id = 3")
-            .bind(utc)
-            .bind(now())
-            .run(db)
-            .await;
+        let r = execute(
+            "UPDATE posts SET status = 'scheduled', publish_at = ?, updated_at = ? WHERE id = 3",
+        )
+        .bind(utc)
+        .bind(now())
+        .run(db)
+        .await;
         if let Err(e) = r {
             return err(&e);
         }
-        let (p,) = query::<(Timestamp,)>("SELECT publish_at FROM posts WHERE id = 3").one(db).await.unwrap();
+        let (p,) = query::<(Timestamp,)>("SELECT publish_at FROM posts WHERE id = 3")
+            .one(db)
+            .await
+            .unwrap();
         out.push(Value::String(fmt(p)));
     }
     Value::Array(out)
@@ -1071,7 +1134,10 @@ async fn s35(db: &Db) -> Value {
 
 /// Tag slug per SPEC 2.11: NFC, Unicode lowercase, trim, whitespace runs to `-`.
 fn tag_slug(name: &str) -> String {
-    nfc(&nfc(name).to_lowercase()).split_whitespace().collect::<Vec<_>>().join("-")
+    nfc(&nfc(name).to_lowercase())
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join("-")
 }
 
 /// Attach tag `tag` to a taggable unless present (taggings_count + 1).
@@ -1092,7 +1158,10 @@ async fn attach_tag(tx: &(impl Executor + Primary), tag: i64, ty: &str, id: i64)
             .bind(now())
             .run(tx)
             .await?;
-        execute("UPDATE tags SET taggings_count = taggings_count + 1 WHERE id = ?").bind(tag).run(tx).await?;
+        execute("UPDATE tags SET taggings_count = taggings_count + 1 WHERE id = ?")
+            .bind(tag)
+            .run(tx)
+            .await?;
     }
     Ok(())
 }
@@ -1137,7 +1206,12 @@ async fn s36(db: &Db) -> Value {
 async fn s38(db: &Db) -> Value {
     let empty_sum = sha_hex(b"");
     let uploads: [(&str, &str, Option<Vec<u8>>, i64); 3] = [
-        ("a.png", "image/png", Some(crate::r#gen::PNG_1X1.to_vec()), 1),
+        (
+            "a.png",
+            "image/png",
+            Some(crate::r#gen::PNG_1X1.to_vec()),
+            1,
+        ),
         ("empty.txt", "text/plain", Some(vec![]), 0),
         ("none.txt", "text/plain", None, 0),
     ];
@@ -1175,12 +1249,18 @@ async fn s38(db: &Db) -> Value {
 async fn s39(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let (text,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1").one(tx).await?;
+            let (text,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1")
+                .one(tx)
+                .await?;
             let mut doc: Value = serde_json::from_str(&text).unwrap();
             {
                 let obj = doc.as_object_mut().unwrap();
                 obj.entry("seo").or_insert_with(|| json!({}));
-                obj.get_mut("seo").unwrap().as_object_mut().unwrap().insert("description".into(), json!("Café & more"));
+                obj.get_mut("seo")
+                    .unwrap()
+                    .as_object_mut()
+                    .unwrap()
+                    .insert("description".into(), json!("Café & more"));
                 obj.insert("big".into(), json!(9007199254740993i64));
                 obj.remove("nav");
             }
@@ -1189,7 +1269,9 @@ async fn s39(db: &Db) -> Value {
                 .bind(now())
                 .run(tx)
                 .await?;
-            let (back,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1").one(tx).await?;
+            let (back,) = query::<(String,)>("SELECT metadata FROM pages WHERE id = 1")
+                .one(tx)
+                .await?;
             Ok(json!({"metadata": parse_json(&back)}))
         })
         .await;
@@ -1265,9 +1347,11 @@ async fn s41(db: &Db) -> Value {
             s3.rollback().await?;
             s2.release().await?;
             s1.release().await?;
-            let tags = query::<(String,)>("SELECT slug FROM tags WHERE slug LIKE 'sp-%' ESCAPE '\\' ORDER BY slug")
-                .all(tx)
-                .await?;
+            let tags = query::<(String,)>(
+                "SELECT slug FROM tags WHERE slug LIKE 'sp-%' ESCAPE '\\' ORDER BY slug",
+            )
+            .all(tx)
+            .await?;
             Ok(json!({"tags": tags.into_iter().map(|t| t.0).collect::<Vec<_>>()}))
         })
         .await;
@@ -1285,7 +1369,9 @@ async fn s44(db: &Db) -> Value {
             .all(db)
             .await
             .unwrap();
-        let Some(hi) = ids.last().map(|r| r.0) else { break };
+        let Some(hi) = ids.last().map(|r| r.0) else {
+            break;
+        };
         let r: Result<u64, E> = db
             .transaction(async |tx| {
                 Ok(execute(
@@ -1315,14 +1401,20 @@ async fn s45(db: &Db) -> Value {
     let mut rows = 0u64;
     let mut buf: Vec<u8> = Vec::new();
     loop {
-        let batch = query::<(i64, String, String)>("SELECT id, slug, body FROM posts WHERE id > ? ORDER BY id LIMIT 500")
-            .bind(last)
-            .all(db)
-            .await
-            .unwrap();
-        let Some(l) = batch.last().map(|r| r.0) else { break };
+        let batch = query::<(i64, String, String)>(
+            "SELECT id, slug, body FROM posts WHERE id > ? ORDER BY id LIMIT 500",
+        )
+        .bind(last)
+        .all(db)
+        .await
+        .unwrap();
+        let Some(l) = batch.last().map(|r| r.0) else {
+            break;
+        };
         for (id, slug, body) in &batch {
-            buf.extend_from_slice(format!("{id}\t{slug}\t{}\n", sha_hex(body.as_bytes())).as_bytes());
+            buf.extend_from_slice(
+                format!("{id}\t{slug}\t{}\n", sha_hex(body.as_bytes())).as_bytes(),
+            );
             rows += 1;
         }
         last = l;
@@ -1347,7 +1439,8 @@ async fn retrying<T>(unit: impl AsyncFn() -> Result<T, E>) -> Result<T, E> {
         match unit().await {
             Err(e) if retryable(&e) && attempt < RETRIES => {
                 attempt += 1;
-                tokio::time::sleep(std::time::Duration::from_millis(2 + u64::from(attempt % 7))).await;
+                tokio::time::sleep(std::time::Duration::from_millis(2 + u64::from(attempt % 7)))
+                    .await;
             }
             other => return other,
         }
@@ -1384,8 +1477,16 @@ async fn s31(db: &Db) -> Value {
 
 /// cms.37 concurrent_tag_create.
 async fn s37(db: &Db) -> Value {
-    let targets: [(&str, i64); 8] =
-        [("Post", 1), ("Post", 2), ("Post", 3), ("Post", 4), ("Post", 5), ("Post", 6), ("Post", 8), ("Page", 1)];
+    let targets: [(&str, i64); 8] = [
+        ("Post", 1),
+        ("Post", 2),
+        ("Post", 3),
+        ("Post", 4),
+        ("Post", 5),
+        ("Post", 6),
+        ("Post", 8),
+        ("Page", 1),
+    ];
     let results = together(8, async |i| {
         let (ty, id) = targets[i];
         retrying(async || {
@@ -1428,17 +1529,23 @@ async fn s37(db: &Db) -> Value {
             return eval(e);
         }
     }
-    let (tags,) = query::<(i64,)>("SELECT COUNT(*) FROM tags WHERE site_id = 1 AND slug = 'concurrency'").one(db).await.unwrap();
+    let (tags,) =
+        query::<(i64,)>("SELECT COUNT(*) FROM tags WHERE site_id = 1 AND slug = 'concurrency'")
+            .one(db)
+            .await
+            .unwrap();
     let (taggings,) = query::<(i64,)>(
         "SELECT COUNT(*) FROM taggings WHERE tag_id IN (SELECT id FROM tags WHERE site_id = 1 AND slug = 'concurrency')",
     )
     .one(db)
     .await
     .unwrap();
-    let (count,) = query::<(i64,)>("SELECT taggings_count FROM tags WHERE site_id = 1 AND slug = 'concurrency'")
-        .one(db)
-        .await
-        .unwrap();
+    let (count,) = query::<(i64,)>(
+        "SELECT taggings_count FROM tags WHERE site_id = 1 AND slug = 'concurrency'",
+    )
+    .one(db)
+    .await
+    .unwrap();
     json!({"tags_with_slug": tags, "taggings": taggings, "taggings_count": count})
 }
 
@@ -1447,10 +1554,12 @@ async fn s42(db: &Db) -> Value {
     let results = together(32, async |_| {
         for _ in 0..10 {
             retrying(async || {
-                Ok(execute("UPDATE redirects SET hits = hits + 1, last_hit_at = ? WHERE id = 7")
-                    .bind(now())
-                    .run(db)
-                    .await?)
+                Ok(
+                    execute("UPDATE redirects SET hits = hits + 1, last_hit_at = ? WHERE id = 7")
+                        .bind(now())
+                        .run(db)
+                        .await?,
+                )
             })
             .await?;
         }
@@ -1462,6 +1571,9 @@ async fn s42(db: &Db) -> Value {
             return eval(e);
         }
     }
-    let (hits,) = query::<(i64,)>("SELECT hits FROM redirects WHERE id = 7").one(db).await.unwrap();
+    let (hits,) = query::<(i64,)>("SELECT hits FROM redirects WHERE id = 7")
+        .one(db)
+        .await
+        .unwrap();
     json!({"hits": hits})
 }

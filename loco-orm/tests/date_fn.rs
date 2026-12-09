@@ -5,8 +5,8 @@
 // Tests fail by panicking.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-use loco_orm::prelude::*;
 use chrono::NaiveDate;
+use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::sql::{count, date};
 

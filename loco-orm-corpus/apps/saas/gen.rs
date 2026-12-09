@@ -51,18 +51,96 @@ fn project_account(p: i64) -> i64 {
 
 pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys=ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys=ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
 
     // accounts
-    let a_rows: [(i64, &str, &str, &str, i64, Option<i64>, Option<&str>, Option<&str>, &str, &str); 6] = [
-        (1, "Acme Corp", "acme", "business", 0, Some(50), None, None,
-         r#"{"features":{"beta_board":false,"sso":true},"legacy_theme":"dark","week_start":1}"#, "2019-04-02T09:00"),
-        (2, "Globex", "globex", "team", 0, Some(10), None, None, "{}", "2020-01-15T12:00"),
-        (3, "Solo Studio", "solo", "free", 0, Some(3), Some("2025-03-24T00:00"), None, r#"{"features":{}}"#, "2025-02-24T08:00"),
-        (4, "Defunct Ltd", "defunct", "team", 2, Some(5), None, Some("2025-02-08T15:30"), "{}", "2021-05-05T05:05:05"),
-        (5, "Suspended Inc", "suspended", "team", 1, Some(5), None, None, "{}", "2022-02-22T22:22:22"),
-        (6, "Overflow Labs", "overflow", "enterprise", 0, None, None, None, "{}", "2023-07-01"),
+    let a_rows: [(
+        i64,
+        &str,
+        &str,
+        &str,
+        i64,
+        Option<i64>,
+        Option<&str>,
+        Option<&str>,
+        &str,
+        &str,
+    ); 6] = [
+        (
+            1,
+            "Acme Corp",
+            "acme",
+            "business",
+            0,
+            Some(50),
+            None,
+            None,
+            r#"{"features":{"beta_board":false,"sso":true},"legacy_theme":"dark","week_start":1}"#,
+            "2019-04-02T09:00",
+        ),
+        (
+            2,
+            "Globex",
+            "globex",
+            "team",
+            0,
+            Some(10),
+            None,
+            None,
+            "{}",
+            "2020-01-15T12:00",
+        ),
+        (
+            3,
+            "Solo Studio",
+            "solo",
+            "free",
+            0,
+            Some(3),
+            Some("2025-03-24T00:00"),
+            None,
+            r#"{"features":{}}"#,
+            "2025-02-24T08:00",
+        ),
+        (
+            4,
+            "Defunct Ltd",
+            "defunct",
+            "team",
+            2,
+            Some(5),
+            None,
+            Some("2025-02-08T15:30"),
+            "{}",
+            "2021-05-05T05:05:05",
+        ),
+        (
+            5,
+            "Suspended Inc",
+            "suspended",
+            "team",
+            1,
+            Some(5),
+            None,
+            None,
+            "{}",
+            "2022-02-22T22:22:22",
+        ),
+        (
+            6,
+            "Overflow Labs",
+            "overflow",
+            "enterprise",
+            0,
+            None,
+            None,
+            None,
+            "{}",
+            "2023-07-01",
+        ),
     ];
     for (id, name, sub, plan, status, seats, trial, deleted, settings, created) in a_rows {
         sqlx::query("INSERT INTO accounts (id,name,subdomain,plan,status,seats_limit,trial_ends_at,billing_email,settings,deleted_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,NULL,?,?,?,?)")
@@ -94,7 +172,10 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
             .execute(&mut *tx).await?;
     }
     // shape users: case-folding pair (SQLite lower() is ASCII-only)
-    for (id, email, name) in [(100i64, "JOSÉ@acme.test", "José Upper"), (101, "josé@acme.test", "José Lower")] {
+    for (id, email, name) in [
+        (100i64, "JOSÉ@acme.test", "José Upper"),
+        (101, "josé@acme.test", "José Lower"),
+    ] {
         sqlx::query("INSERT INTO users (id,email,name,password_digest,locale,time_zone,last_sign_in_at,sign_in_count,created_at,updated_at) VALUES (?,?,?,NULL,NULL,'Etc/UTC',NULL,0,?,?)")
             .bind(id).bind(email).bind(name).bind(t("2024-01-01")).bind(t("2024-01-01"))
             .execute(&mut *tx).await?;
@@ -125,10 +206,28 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     }
 
     // projects: (id, account, key, name, lead, position, archived, deleted)
-    let p: [(i64, i64, &str, &str, Option<i64>, i64, Option<&str>, Option<&str>); 9] = [
+    let p: [(
+        i64,
+        i64,
+        &str,
+        &str,
+        Option<i64>,
+        i64,
+        Option<&str>,
+        Option<&str>,
+    ); 9] = [
         (1, 1, "OPS", "Operations", Some(2), 1, None, None),
         (2, 1, "WEB", "Website", None, 2, None, None),
-        (3, 1, "OLD", "Legacy", Some(1), 9, None, Some("2024-06-01T00:00")),
+        (
+            3,
+            1,
+            "OLD",
+            "Legacy",
+            Some(1),
+            9,
+            None,
+            Some("2024-06-01T00:00"),
+        ),
         (4, 1, "OLD", "Old Reboot", Some(1), 3, None, None),
         (5, 2, "OPS", "Globex Ops", Some(3), 1, None, None),
         (6, 3, "SOLO", "Only Project", Some(5), 1, None, None),
@@ -147,28 +246,261 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     // issues
     let mut issues: Vec<Iss> = Vec::new();
     #[allow(clippy::too_many_arguments)]
-    let mut a = |id: i64, project: i64, number: i64, title: &str, status: &'static str, pri: i64,
-                 assignee: Option<i64>, reporter: i64, due: Option<&'static str>, est: Option<&'static str>,
-                 closed: Option<&str>, lock: i64, deleted: Option<&str>, created: &str| {
+    let mut a = |id: i64,
+                 project: i64,
+                 number: i64,
+                 title: &str,
+                 status: &'static str,
+                 pri: i64,
+                 assignee: Option<i64>,
+                 reporter: i64,
+                 due: Option<&'static str>,
+                 est: Option<&'static str>,
+                 closed: Option<&str>,
+                 lock: i64,
+                 deleted: Option<&str>,
+                 created: &str| {
         issues.push(Iss {
-            id, project, number, title: title.to_string(), status, pri, assignee, reporter, due, est,
-            closed: closed.map(t), lock, deleted: deleted.map(t), created: t(created),
+            id,
+            project,
+            number,
+            title: title.to_string(),
+            status,
+            pri,
+            assignee,
+            reporter,
+            due,
+            est,
+            closed: closed.map(t),
+            lock,
+            deleted: deleted.map(t),
+            created: t(created),
         });
     };
-    a(1, 1, 1, "Login fails with SSO", "open", 0, Some(2), 1, Some("2025-03-07"), Some("3.0"), None, 0, None, "2025-03-01T10:00:00");
-    a(2, 1, 2, "Upgrade database", "done", 2, Some(2), 1, None, Some("5.0"), Some("2025-03-05T12:00"), 2, None, "2025-02-20T09:00");
-    a(3, 1, 3, "Write runbook", "in_progress", 1, Some(4), 2, Some("2025-03-20"), Some("2.5"), None, 3, None, "2025-02-21T09:00");
-    a(4, 1, 4, "Duplicate of OPS-1", "wontfix", 2, None, 2, None, None, Some("2025-03-02T08:00"), 1, Some("2025-03-02T08:00"), "2025-03-01T11:00");
-    a(5, 5, 1, "Login fails with SSO", "open", 0, Some(3), 3, None, None, None, 0, None, "2025-03-01T10:00");
-    a(6, 6, 1, "Only issue", "open", 2, None, 5, None, None, None, 0, None, "2025-02-25T08:00");
-    a(7, 3, 1, "Old thing", "open", 2, None, 1, None, None, None, 0, Some("2024-06-01T00:00"), "2024-02-10");
-    a(8, 1, 5, "Get 50%_off coupon", "open", 3, None, 1, Some("2025-03-09"), None, None, 0, None, "2025-03-09T06:30");
-    a(9, 1, 6, "Get 50 percent off", "open", 3, None, 1, Some("2025-03-08"), None, None, 0, None, "2025-03-09T07:30");
-    a(10, 1, 7, "50x off banner", "blocked", 2, None, 2, None, Some("1.0"), None, 0, None, "2025-03-10T04:30");
-    a(11, 2, 1, "Edge of day", "open", 2, Some(1), 1, None, None, None, 0, None, "2025-03-10T03:59:59.999999");
-    a(12, 2, 2, "Before the day", "open", 2, Some(1), 1, None, None, None, 0, None, "2025-03-09T04:59:59.999999");
-    a(13, 4, 1, "Reboot plan", "open", 1, Some(2), 1, None, Some("0.0"), None, 0, None, "2025-01-05");
-    a(14, 9, 1, "Defunct issue", "open", 2, Some(7), 7, None, None, None, 0, None, "2023-01-01");
+    a(
+        1,
+        1,
+        1,
+        "Login fails with SSO",
+        "open",
+        0,
+        Some(2),
+        1,
+        Some("2025-03-07"),
+        Some("3.0"),
+        None,
+        0,
+        None,
+        "2025-03-01T10:00:00",
+    );
+    a(
+        2,
+        1,
+        2,
+        "Upgrade database",
+        "done",
+        2,
+        Some(2),
+        1,
+        None,
+        Some("5.0"),
+        Some("2025-03-05T12:00"),
+        2,
+        None,
+        "2025-02-20T09:00",
+    );
+    a(
+        3,
+        1,
+        3,
+        "Write runbook",
+        "in_progress",
+        1,
+        Some(4),
+        2,
+        Some("2025-03-20"),
+        Some("2.5"),
+        None,
+        3,
+        None,
+        "2025-02-21T09:00",
+    );
+    a(
+        4,
+        1,
+        4,
+        "Duplicate of OPS-1",
+        "wontfix",
+        2,
+        None,
+        2,
+        None,
+        None,
+        Some("2025-03-02T08:00"),
+        1,
+        Some("2025-03-02T08:00"),
+        "2025-03-01T11:00",
+    );
+    a(
+        5,
+        5,
+        1,
+        "Login fails with SSO",
+        "open",
+        0,
+        Some(3),
+        3,
+        None,
+        None,
+        None,
+        0,
+        None,
+        "2025-03-01T10:00",
+    );
+    a(
+        6,
+        6,
+        1,
+        "Only issue",
+        "open",
+        2,
+        None,
+        5,
+        None,
+        None,
+        None,
+        0,
+        None,
+        "2025-02-25T08:00",
+    );
+    a(
+        7,
+        3,
+        1,
+        "Old thing",
+        "open",
+        2,
+        None,
+        1,
+        None,
+        None,
+        None,
+        0,
+        Some("2024-06-01T00:00"),
+        "2024-02-10",
+    );
+    a(
+        8,
+        1,
+        5,
+        "Get 50%_off coupon",
+        "open",
+        3,
+        None,
+        1,
+        Some("2025-03-09"),
+        None,
+        None,
+        0,
+        None,
+        "2025-03-09T06:30",
+    );
+    a(
+        9,
+        1,
+        6,
+        "Get 50 percent off",
+        "open",
+        3,
+        None,
+        1,
+        Some("2025-03-08"),
+        None,
+        None,
+        0,
+        None,
+        "2025-03-09T07:30",
+    );
+    a(
+        10,
+        1,
+        7,
+        "50x off banner",
+        "blocked",
+        2,
+        None,
+        2,
+        None,
+        Some("1.0"),
+        None,
+        0,
+        None,
+        "2025-03-10T04:30",
+    );
+    a(
+        11,
+        2,
+        1,
+        "Edge of day",
+        "open",
+        2,
+        Some(1),
+        1,
+        None,
+        None,
+        None,
+        0,
+        None,
+        "2025-03-10T03:59:59.999999",
+    );
+    a(
+        12,
+        2,
+        2,
+        "Before the day",
+        "open",
+        2,
+        Some(1),
+        1,
+        None,
+        None,
+        None,
+        0,
+        None,
+        "2025-03-09T04:59:59.999999",
+    );
+    a(
+        13,
+        4,
+        1,
+        "Reboot plan",
+        "open",
+        1,
+        Some(2),
+        1,
+        None,
+        Some("0.0"),
+        None,
+        0,
+        None,
+        "2025-01-05",
+    );
+    a(
+        14,
+        9,
+        1,
+        "Defunct issue",
+        "open",
+        2,
+        Some(7),
+        7,
+        None,
+        None,
+        None,
+        0,
+        None,
+        "2023-01-01",
+    );
 
     // shape issues in A1 project 2 (ids 100..): strings, decimals, dates, microseconds
     let long500 = "x".repeat(500);
@@ -186,32 +518,110 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
         ("Edge dates", "open", None, "2025-11-02T06:00:00"),
     ];
     for (i, (title, status, est, created)) in shapes.iter().enumerate() {
-        a(100 + i as i64, 2, 3 + i as i64, title, status, 2, None, 1, None, *est, None, 0, None, created);
+        a(
+            100 + i as i64,
+            2,
+            3 + i as i64,
+            title,
+            status,
+            2,
+            None,
+            1,
+            None,
+            *est,
+            None,
+            0,
+            None,
+            created,
+        );
     }
 
     // bulk A1 issues (ids 1000..1119): tie groups of 10 by created_at
     let pri_cycle = [2, 2, 3, 1, 2, 0, 2, 4, 2, 3];
     let st_cycle: [&'static str; 20] = [
-        "open", "open", "in_progress", "done", "open", "blocked", "open", "wontfix", "done", "in_progress",
-        "open", "open", "done", "open", "in_progress", "open", "done", "wontfix", "open", "open",
+        "open",
+        "open",
+        "in_progress",
+        "done",
+        "open",
+        "blocked",
+        "open",
+        "wontfix",
+        "done",
+        "in_progress",
+        "open",
+        "open",
+        "done",
+        "open",
+        "in_progress",
+        "open",
+        "done",
+        "wontfix",
+        "open",
+        "open",
     ];
-    let assg = [Some(1), Some(2), None, Some(4), Some(8), None, Some(2), Some(1)];
+    let assg = [
+        Some(1),
+        Some(2),
+        None,
+        Some(4),
+        Some(8),
+        None,
+        Some(2),
+        Some(1),
+    ];
     let mut next = [(1i64, 8i64), (2, 14), (4, 2)];
     for i in 0..120i64 {
-        let (proj, slot) = match i % 5 { 0 | 1 | 2 => (1, 0), 3 => (2, 1), _ => (4, 2) };
+        let (proj, slot) = match i % 5 {
+            0 | 1 | 2 => (1, 0),
+            3 => (2, 1),
+            _ => (4, 2),
+        };
         let number = next[slot].1;
         next[slot].1 += 1;
         let status = st_cycle[(i % 20) as usize];
         let group = i / 10;
-        let created = format!("2024-06-{:02} {:02}:00:00.000000", 1 + group, 8 + (group % 8));
-        let closed = if status == "done" || status == "wontfix" { Some(created.clone()) } else { None };
-        let deleted = if i % 25 == 24 { Some(created.clone()) } else { None };
-        let due = match i % 7 { 0 => Some("2025-03-01"), 3 => Some("2025-03-12"), 5 => Some("2024-12-31"), _ => None };
-        let est = match i % 4 { 0 => Some("1.5"), 2 => Some("8.0"), _ => None };
+        let created = format!(
+            "2024-06-{:02} {:02}:00:00.000000",
+            1 + group,
+            8 + (group % 8)
+        );
+        let closed = if status == "done" || status == "wontfix" {
+            Some(created.clone())
+        } else {
+            None
+        };
+        let deleted = if i % 25 == 24 {
+            Some(created.clone())
+        } else {
+            None
+        };
+        let due = match i % 7 {
+            0 => Some("2025-03-01"),
+            3 => Some("2025-03-12"),
+            5 => Some("2024-12-31"),
+            _ => None,
+        };
+        let est = match i % 4 {
+            0 => Some("1.5"),
+            2 => Some("8.0"),
+            _ => None,
+        };
         issues.push(Iss {
-            id: 1000 + i, project: proj, number, title: format!("Bulk issue {i}"), status,
-            pri: pri_cycle[(i % 10) as usize], assignee: assg[(i % 8) as usize], reporter: 1 + (i % 2),
-            due, est, closed, lock: 0, deleted, created,
+            id: 1000 + i,
+            project: proj,
+            number,
+            title: format!("Bulk issue {i}"),
+            status,
+            pri: pri_cycle[(i % 10) as usize],
+            assignee: assg[(i % 8) as usize],
+            reporter: 1 + (i % 2),
+            due,
+            est,
+            closed,
+            lock: 0,
+            deleted,
+            created,
         });
     }
     let _ = next;
@@ -240,8 +650,11 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     }
     for (iss, lab) in [(1i64, 1i64), (1, 4), (3, 2), (8, 2), (5, 3)] {
         sqlx::query("INSERT INTO issue_labels (issue_id,label_id,created_at) VALUES (?,?,?)")
-            .bind(iss).bind(lab).bind(t("2025-03-01T10:00"))
-            .execute(&mut *tx).await?;
+            .bind(iss)
+            .bind(lab)
+            .bind(t("2025-03-01T10:00"))
+            .execute(&mut *tx)
+            .await?;
     }
     // bulk labels on A1 bulk issues (labels 1, 2, 4, 5)
     for i in 0..120i64 {
@@ -256,11 +669,46 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
 
     // comments: (id, issue, author, body, deleted, created)
     let cm: [(i64, i64, Option<i64>, &str, Option<&str>, &str); 5] = [
-        (1, 1, Some(1), "Seeing this on Safari.", None, "2025-03-01T10:05"),
-        (2, 1, Some(2), "Repro'd — it's the \"SameSite\" cookie.", None, "2025-03-01T10:05"),
-        (3, 1, None, "(author account removed)", None, "2025-03-01T11:00"),
-        (4, 1, Some(1), "wrong thread", Some("2025-03-01T11:01"), "2025-03-01T11:00:30"),
-        (5, 3, Some(2), "Draft in the wiki.", None, "2025-02-22T09:00"),
+        (
+            1,
+            1,
+            Some(1),
+            "Seeing this on Safari.",
+            None,
+            "2025-03-01T10:05",
+        ),
+        (
+            2,
+            1,
+            Some(2),
+            "Repro'd — it's the \"SameSite\" cookie.",
+            None,
+            "2025-03-01T10:05",
+        ),
+        (
+            3,
+            1,
+            None,
+            "(author account removed)",
+            None,
+            "2025-03-01T11:00",
+        ),
+        (
+            4,
+            1,
+            Some(1),
+            "wrong thread",
+            Some("2025-03-01T11:01"),
+            "2025-03-01T11:00:30",
+        ),
+        (
+            5,
+            3,
+            Some(2),
+            "Draft in the wiki.",
+            None,
+            "2025-02-22T09:00",
+        ),
     ];
     for (id, issue, author, body, del, created) in cm {
         sqlx::query("INSERT INTO comments (id,account_id,issue_id,author_id,body,edited_at,deleted_at,created_at,updated_at) VALUES (?,1,?,?,?,NULL,?,?,?)")
@@ -269,14 +717,84 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     }
 
     // api_keys: (id, account, name, digit, scopes, last_used, expires, revoked, created)
-    let keys: [(i64, i64, &str, char, &str, Option<&str>, Option<&str>, Option<&str>, &str); 8] = [
-        (1, 1, "CI", '1', "read, write ,admin", Some("2025-03-09T15:30"), None, None, "2024-01-01"),
-        (2, 1, "Old", '2', "read", None, None, Some("2024-12-01"), "2024-01-01"),
-        (3, 1, "Expiring", '3', "read,write", None, Some("2025-03-10T15:30"), None, "2024-01-01"),
+    let keys: [(
+        i64,
+        i64,
+        &str,
+        char,
+        &str,
+        Option<&str>,
+        Option<&str>,
+        Option<&str>,
+        &str,
+    ); 8] = [
+        (
+            1,
+            1,
+            "CI",
+            '1',
+            "read, write ,admin",
+            Some("2025-03-09T15:30"),
+            None,
+            None,
+            "2024-01-01",
+        ),
+        (
+            2,
+            1,
+            "Old",
+            '2',
+            "read",
+            None,
+            None,
+            Some("2024-12-01"),
+            "2024-01-01",
+        ),
+        (
+            3,
+            1,
+            "Expiring",
+            '3',
+            "read,write",
+            None,
+            Some("2025-03-10T15:30"),
+            None,
+            "2024-01-01",
+        ),
         (4, 5, "Susp", '4', "read", None, None, None, "2024-01-01"),
-        (5, 2, "stale", '5', "read", Some("2024-11-10T15:30"), None, None, "2024-01-01"),
-        (6, 2, "never used", '6', "read", None, None, None, "2024-06-01"),
-        (7, 2, "fresh", '7', "write,read", Some("2025-03-05T15:30"), None, None, "2024-01-01"),
+        (
+            5,
+            2,
+            "stale",
+            '5',
+            "read",
+            Some("2024-11-10T15:30"),
+            None,
+            None,
+            "2024-01-01",
+        ),
+        (
+            6,
+            2,
+            "never used",
+            '6',
+            "read",
+            None,
+            None,
+            None,
+            "2024-06-01",
+        ),
+        (
+            7,
+            2,
+            "fresh",
+            '7',
+            "write,read",
+            Some("2025-03-05T15:30"),
+            None,
+            None,
+            "2024-01-01",
+        ),
         (8, 4, "dead", '8', "read", None, None, None, "2024-01-01"),
     ];
     for (id, acc, name, ch, scopes, last, exp, rev, created) in keys {
@@ -289,10 +807,34 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
 
     // invitations
     let inv: [(i64, i64, &str, &str, char, i64, &str); 4] = [
-        (1, 1, "newbie@acme.test", "member", 'a', 1, "2025-03-17T15:30"),
+        (
+            1,
+            1,
+            "newbie@acme.test",
+            "member",
+            'a',
+            1,
+            "2025-03-17T15:30",
+        ),
         (2, 1, "late@acme.test", "member", 'b', 1, "2025-03-09T15:30"),
-        (3, 2, "racer@globex.test", "member", 'c', 3, "2025-03-17T15:30"),
-        (4, 2, "dave@example.test", "guest", 'd', 3, "2025-03-17T15:30"),
+        (
+            3,
+            2,
+            "racer@globex.test",
+            "member",
+            'c',
+            3,
+            "2025-03-17T15:30",
+        ),
+        (
+            4,
+            2,
+            "dave@example.test",
+            "guest",
+            'd',
+            3,
+            "2025-03-17T15:30",
+        ),
     ];
     for (id, acc, email, role, ch, by, exp) in inv {
         sqlx::query("INSERT INTO invitations (id,account_id,email,role,token,invited_by_id,expires_at,accepted_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,NULL,?,?)")
@@ -302,13 +844,73 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     }
 
     // audit events: (id, account, actor_type, actor_id, action, type, id, changes, created)
-    type Ev = (i64, Option<i64>, &'static str, Option<i64>, &'static str, Option<&'static str>, Option<i64>, Option<&'static str>, &'static str);
+    type Ev = (
+        i64,
+        Option<i64>,
+        &'static str,
+        Option<i64>,
+        &'static str,
+        Option<&'static str>,
+        Option<i64>,
+        Option<&'static str>,
+        &'static str,
+    );
     let ev: [Ev; 5] = [
-        (1, Some(1), "User", Some(1), "issue.created", Some("Issue"), Some(1), Some(r#"{"title":[null,"Login fails with SSO"]}"#), "2025-03-01T10:00"),
-        (2, Some(1), "ApiKey", Some(1), "issue.updated", Some("Issue"), Some(1), Some(r#"{"priority":[2,0]}"#), "2025-03-01T10:30"),
-        (3, Some(1), "System", None, "issue.labeled", Some("Issue"), Some(1), None, "2025-03-01T10:30"),
-        (4, None, "System", None, "platform.maintenance", None, None, Some(r#"{"window":null}"#), "2025-03-02T00:00"),
-        (5, Some(1), "User", Some(2), "membership.removed", Some("Membership"), Some(4), Some(r#"{"deleted_at":[null,"2025-01-15T10:00:00.000000Z"]}"#), "2025-01-15T10:00"),
+        (
+            1,
+            Some(1),
+            "User",
+            Some(1),
+            "issue.created",
+            Some("Issue"),
+            Some(1),
+            Some(r#"{"title":[null,"Login fails with SSO"]}"#),
+            "2025-03-01T10:00",
+        ),
+        (
+            2,
+            Some(1),
+            "ApiKey",
+            Some(1),
+            "issue.updated",
+            Some("Issue"),
+            Some(1),
+            Some(r#"{"priority":[2,0]}"#),
+            "2025-03-01T10:30",
+        ),
+        (
+            3,
+            Some(1),
+            "System",
+            None,
+            "issue.labeled",
+            Some("Issue"),
+            Some(1),
+            None,
+            "2025-03-01T10:30",
+        ),
+        (
+            4,
+            None,
+            "System",
+            None,
+            "platform.maintenance",
+            None,
+            None,
+            Some(r#"{"window":null}"#),
+            "2025-03-02T00:00",
+        ),
+        (
+            5,
+            Some(1),
+            "User",
+            Some(2),
+            "membership.removed",
+            Some("Membership"),
+            Some(4),
+            Some(r#"{"deleted_at":[null,"2025-01-15T10:00:00.000000Z"]}"#),
+            "2025-01-15T10:00",
+        ),
     ];
     for (id, acc, at, aid, action, ty, tid, ch, created) in ev {
         sqlx::query("INSERT INTO audit_events (id,account_id,actor_type,actor_id,action,auditable_type,auditable_id,audited_changes,ip_address,request_id,created_at) VALUES (?,?,?,?,?,?,?,?,NULL,NULL,?)")
@@ -329,7 +931,11 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
         aid += 1;
     }
     for i in 0..30i64 {
-        let (acc, action) = if i % 6 == 5 { (None, "platform.legacy") } else { (Some(1i64), "legacy.event") };
+        let (acc, action) = if i % 6 == 5 {
+            (None, "platform.legacy")
+        } else {
+            (Some(1i64), "legacy.event")
+        };
         sqlx::query("INSERT INTO audit_events (id,account_id,actor_type,actor_id,action,auditable_type,auditable_id,audited_changes,ip_address,request_id,created_at) VALUES (?,?,'User',?,?,NULL,NULL,NULL,NULL,NULL,?)")
             .bind(aid).bind(acc).bind(1i64 + (i % 2)).bind(action)
             .bind(t(&format!("2023-{:02}-{:02}T12:00", 1 + (i % 12), 1 + (i % 28))))
@@ -340,7 +946,9 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     // counters last (invariants 04, 05); project 8 sits at the int maximum
     sqlx::query("UPDATE projects SET issues_count = (SELECT COUNT(*) FROM issues i WHERE i.project_id = projects.id AND i.deleted_at IS NULL), next_issue_number = COALESCE((SELECT MAX(i.number) FROM issues i WHERE i.project_id = projects.id), 0) + 1")
         .execute(&mut *tx).await?;
-    sqlx::query("UPDATE projects SET next_issue_number = 2147483647 WHERE id = 8").execute(&mut *tx).await?;
+    sqlx::query("UPDATE projects SET next_issue_number = 2147483647 WHERE id = 8")
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
     Ok(())
 }

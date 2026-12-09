@@ -148,7 +148,11 @@ async fn s04(db: &Db) -> Value {
 async fn s05(db: &Db) -> Value {
     let cond = Issue::account_id.eq(Id::new(1))
         & Issue::project_id.eq(Id::new(1))
-        & Issue::status.in_list([IssueStatus::Open, IssueStatus::InProgress, IssueStatus::Blocked]);
+        & Issue::status.in_list([
+            IssueStatus::Open,
+            IssueStatus::InProgress,
+            IssueStatus::Blocked,
+        ]);
     let total = Issue::filter(cond.clone()).count(db).await.unwrap();
     let items = Issue::filter(cond)
         .order_by(Issue::priority)
@@ -168,7 +172,9 @@ async fn s06(db: &Db) -> Value {
     let mut out = Vec::new();
     for q in ["50%_off", "50% ", "OFF"] {
         let issues = Issue::filter(
-            Issue::account_id.eq(Id::new(1)) & Issue::title.ilike(LikePattern::new(format!("%{}%", escape_like(q))).escape('\\')),
+            Issue::account_id.eq(Id::new(1))
+                & Issue::title
+                    .ilike(LikePattern::new(format!("%{}%", escape_like(q))).escape('\\')),
         )
         .with(Issue::project)
         .order_by(Issue::id)
@@ -176,14 +182,19 @@ async fn s06(db: &Db) -> Value {
         .await
         .unwrap();
         out.push(Value::Array(
-            issues.iter().map(|i| json!([i.project().pkey, i.number])).collect(),
+            issues
+                .iter()
+                .map(|i| json!([i.project().pkey, i.number]))
+                .collect(),
         ));
     }
     Value::Array(out)
 }
 
 fn escape_like(q: &str) -> String {
-    q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+    q.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
 }
 
 async fn s07(db: &Db) -> Value {
@@ -192,15 +203,22 @@ async fn s07(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    let i = Issue::filter(Issue::account_id.eq(Id::new(1)) & Issue::project_id.eq(p.id) & Issue::number.eq(1))
-        .with(Issue::reporter)
-        .with(Issue::assignee)
-        .with(Issue::labels.order_by(Label::id))
-        .with(Issue::comments.order_by(Comment::created_at).order_by(Comment::id).with(Comment::author))
-        .first(db)
-        .await
-        .unwrap()
-        .unwrap();
+    let i = Issue::filter(
+        Issue::account_id.eq(Id::new(1)) & Issue::project_id.eq(p.id) & Issue::number.eq(1),
+    )
+    .with(Issue::reporter)
+    .with(Issue::assignee)
+    .with(Issue::labels.order_by(Label::id))
+    .with(
+        Issue::comments
+            .order_by(Comment::created_at)
+            .order_by(Comment::id)
+            .with(Comment::author),
+    )
+    .first(db)
+    .await
+    .unwrap()
+    .unwrap();
     json!({"id": i.id.get(), "key": p.pkey, "number": i.number, "title": i.title,
         "status": i.status.as_db(), "priority": i.priority, "lock_version": i.lock_version,
         "reporter": person(i.reporter()), "assignee": i.assignee().map(person),
@@ -241,24 +259,37 @@ async fn s09(db: &Db) -> Value {
         .unwrap();
     let mut m = serde_json::Map::new();
     for s in ["open", "in_progress", "blocked", "done", "wontfix"] {
-        let n = rows.iter().find(|(st, _)| st.as_db() == s).map(|(_, n)| *n).unwrap_or(0);
+        let n = rows
+            .iter()
+            .find(|(st, _)| st.as_db() == s)
+            .map(|(_, n)| *n)
+            .unwrap_or(0);
         m.insert(s.to_string(), json!(n));
     }
     Value::Object(m)
 }
 
 async fn s10(db: &Db) -> Value {
-    let labels = Label::filter(Label::account_id.eq(Id::new(1))).order_by(Label::id).all(db).await.unwrap();
+    let labels = Label::filter(Label::account_id.eq(Id::new(1)))
+        .order_by(Label::id)
+        .all(db)
+        .await
+        .unwrap();
     let mut out = Vec::new();
     for l in &labels {
-        let n = Issue::filter(Issue::account_id.eq(Id::new(1)) & Issue::labels.any(Label::id.eq(l.id)))
-            .count(db)
-            .await
-            .unwrap();
+        let n =
+            Issue::filter(Issue::account_id.eq(Id::new(1)) & Issue::labels.any(Label::id.eq(l.id)))
+                .count(db)
+                .await
+                .unwrap();
         out.push((l.id, l.name.clone(), n));
     }
     out.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.get().cmp(b.0.get())));
-    Value::Array(out.iter().map(|(id, name, n)| json!({"label_id": id.get(), "name": name, "issues": n})).collect())
+    Value::Array(
+        out.iter()
+            .map(|(id, name, n)| json!({"label_id": id.get(), "name": name, "issues": n}))
+            .collect(),
+    )
 }
 
 async fn s11(db: &Db) -> Value {
@@ -266,7 +297,11 @@ async fn s11(db: &Db) -> Value {
     let rows: Vec<(Option<Id<User>>, i64, Option<Date>)> = Issue::filter(
         Issue::account_id.eq(Id::new(1))
             & Issue::due_on.lt(today)
-            & Issue::status.in_list([IssueStatus::Open, IssueStatus::InProgress, IssueStatus::Blocked]),
+            & Issue::status.in_list([
+                IssueStatus::Open,
+                IssueStatus::InProgress,
+                IssueStatus::Blocked,
+            ]),
     )
     .group_by(Issue::assignee_id)
     .having(count().ge(1))
@@ -276,8 +311,11 @@ async fn s11(db: &Db) -> Value {
     .unwrap();
     let mut rows = rows;
     rows.sort_by(|a, b| {
-        b.1.cmp(&a.1)
-            .then(a.0.as_ref().map(|i| *i.get()).cmp(&b.0.as_ref().map(|i| *i.get())))
+        b.1.cmp(&a.1).then(
+            a.0.as_ref()
+                .map(|i| *i.get())
+                .cmp(&b.0.as_ref().map(|i| *i.get())),
+        )
     });
     Value::Array(
         rows.iter()
@@ -288,9 +326,20 @@ async fn s11(db: &Db) -> Value {
 
 async fn s22(db: &Db) -> Value {
     let a = Id::new(1);
-    let live = Project::filter(Project::account_id.eq(a)).count(db).await.unwrap();
-    let all = Project::filter(Project::account_id.eq(a)).with_deleted().count(db).await.unwrap();
-    let only = Project::filter(Project::account_id.eq(a)).only_deleted().count(db).await.unwrap();
+    let live = Project::filter(Project::account_id.eq(a))
+        .count(db)
+        .await
+        .unwrap();
+    let all = Project::filter(Project::account_id.eq(a))
+        .with_deleted()
+        .count(db)
+        .await
+        .unwrap();
+    let only = Project::filter(Project::account_id.eq(a))
+        .only_deleted()
+        .count(db)
+        .await
+        .unwrap();
     json!({"live": live, "with_deleted": all, "only_deleted": only})
 }
 
@@ -333,16 +382,39 @@ async fn s12(db: &Db) -> Value {
 }
 
 async fn s13(db: &Db) -> Value {
-    let events = AuditEvent::filter(AuditEvent::auditable_type.eq("Issue") & AuditEvent::auditable_id.eq(1i64))
-        .order_by(AuditEvent::created_at)
-        .order_by(AuditEvent::id)
-        .all(db)
-        .await
-        .unwrap();
-    let uids: Vec<Id<User>> = events.iter().filter(|e| e.actor_type == "User").filter_map(|e| e.actor_id).map(Id::new).collect();
-    let kids: Vec<Id<ApiKey>> = events.iter().filter(|e| e.actor_type == "ApiKey").filter_map(|e| e.actor_id).map(Id::new).collect();
-    let users = if uids.is_empty() { vec![] } else { User::filter(User::id.in_list(uids)).all(db).await.unwrap() };
-    let keys = if kids.is_empty() { vec![] } else { ApiKey::filter(ApiKey::id.in_list(kids)).all(db).await.unwrap() };
+    let events = AuditEvent::filter(
+        AuditEvent::auditable_type.eq("Issue") & AuditEvent::auditable_id.eq(1i64),
+    )
+    .order_by(AuditEvent::created_at)
+    .order_by(AuditEvent::id)
+    .all(db)
+    .await
+    .unwrap();
+    let uids: Vec<Id<User>> = events
+        .iter()
+        .filter(|e| e.actor_type == "User")
+        .filter_map(|e| e.actor_id)
+        .map(Id::new)
+        .collect();
+    let kids: Vec<Id<ApiKey>> = events
+        .iter()
+        .filter(|e| e.actor_type == "ApiKey")
+        .filter_map(|e| e.actor_id)
+        .map(Id::new)
+        .collect();
+    let users = if uids.is_empty() {
+        vec![]
+    } else {
+        User::filter(User::id.in_list(uids)).all(db).await.unwrap()
+    };
+    let keys = if kids.is_empty() {
+        vec![]
+    } else {
+        ApiKey::filter(ApiKey::id.in_list(kids))
+            .all(db)
+            .await
+            .unwrap()
+    };
     Value::Array(
         events
             .iter()
@@ -374,8 +446,10 @@ async fn s14(db: &Db) -> Value {
         .unwrap();
     Value::Array(
         ms.iter()
-            .map(|m| json!({"user_id": m.user_id.get(), "email": m.user().email, "role": m.role.as_db(),
-                            "accepted": m.accepted_at.is_some()}))
+            .map(|m| {
+                json!({"user_id": m.user_id.get(), "email": m.user().email, "role": m.role.as_db(),
+                            "accepted": m.accepted_at.is_some()})
+            })
             .collect(),
     )
 }
@@ -390,7 +464,9 @@ async fn s15(db: &Db) -> Value {
     let mut out = Vec::new();
     for a in &accts {
         let used = Membership::filter(
-            Membership::account_id.eq(a.id) & Membership::accepted_at.is_not_null() & Membership::role.ne(Role::Guest),
+            Membership::account_id.eq(a.id)
+                & Membership::accepted_at.is_not_null()
+                & Membership::role.ne(Role::Guest),
         )
         .count(db)
         .await
@@ -403,12 +479,19 @@ async fn s15(db: &Db) -> Value {
 
 async fn s16(db: &Db) -> Value {
     let a = Id::new(1);
-    let empty = Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list(Vec::<Id<Issue>>::new())).count(db).await.unwrap();
-    let one = Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list([Id::new(1)])).count(db).await.unwrap();
-    let huge = Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list((1000..=70999).map(Id::new)))
+    let empty = Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list(Vec::<Id<Issue>>::new()))
         .count(db)
         .await
         .unwrap();
+    let one = Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list([Id::new(1)]))
+        .count(db)
+        .await
+        .unwrap();
+    let huge =
+        Issue::filter(Issue::account_id.eq(a) & Issue::id.in_list((1000..=70999).map(Id::new)))
+            .count(db)
+            .await
+            .unwrap();
     json!({"empty": empty, "one": one, "huge": huge})
 }
 
@@ -416,9 +499,14 @@ async fn s17(db: &Db) -> Value {
     let mut out = Vec::new();
     for d in ['1', '2', '3', '4', '8', '0'] {
         let digest: String = std::iter::repeat(d).take(64).collect();
-        let k = ApiKey::filter(ApiKey::token_digest.eq(digest)).first(db).await.unwrap();
+        let k = ApiKey::filter(ApiKey::token_digest.eq(digest))
+            .first(db)
+            .await
+            .unwrap();
         let ok = match k {
-            Some(k) if k.revoked_at.is_none() && k.expires_at.map(|e| e > now()).unwrap_or(true) => {
+            Some(k)
+                if k.revoked_at.is_none() && k.expires_at.map(|e| e > now()).unwrap_or(true) =>
+            {
                 let acct = Account::find(k.account_id, db).await.ok();
                 match acct {
                     Some(a) if a.status == AccountStatus::Active => Some((k, a)),
@@ -429,7 +517,12 @@ async fn s17(db: &Db) -> Value {
         };
         out.push(match ok {
             Some((k, a)) => {
-                let mut sc: Vec<String> = k.scopes.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+                let mut sc: Vec<String> = k
+                    .scopes
+                    .split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect();
                 sc.sort();
                 json!({"account_id": a.id.get(), "key_id": k.id.get(), "scopes": sc})
             }
@@ -447,23 +540,34 @@ async fn s18(db: &Db) -> Value {
         let overdue = Issue::filter(
             Issue::account_id.eq(a)
                 & Issue::due_on.lt(today)
-                & Issue::status.in_list([IssueStatus::Open, IssueStatus::InProgress, IssueStatus::Blocked]),
+                & Issue::status.in_list([
+                    IssueStatus::Open,
+                    IssueStatus::InProgress,
+                    IssueStatus::Blocked,
+                ]),
         )
         .exists(db)
         .await
         .unwrap();
-        let urgent = Issue::filter(Issue::account_id.eq(a) & Issue::assignee_id.is_null() & Issue::priority.eq(0i16))
-            .exists(db)
-            .await
-            .unwrap();
-        out.push(json!({"account_id": aid, "has_overdue": overdue, "has_unassigned_urgent": urgent}));
+        let urgent = Issue::filter(
+            Issue::account_id.eq(a) & Issue::assignee_id.is_null() & Issue::priority.eq(0i16),
+        )
+        .exists(db)
+        .await
+        .unwrap();
+        out.push(
+            json!({"account_id": aid, "has_overdue": overdue, "has_unassigned_urgent": urgent}),
+        );
     }
     Value::Array(out)
 }
 
 async fn s19(db: &Db) -> Value {
     let (r, a): (i64, i64) = Issue::filter(Issue::account_id.eq(Id::new(1)))
-        .select((count_distinct(Issue::reporter_id), count_distinct(Issue::assignee_id)))
+        .select((
+            count_distinct(Issue::reporter_id),
+            count_distinct(Issue::assignee_id),
+        ))
         .one(db)
         .await
         .unwrap();
@@ -480,7 +584,11 @@ async fn s20(db: &Db) -> Value {
             & Issue::closed_at.lt(to),
     )
     .group_by(date(Issue::closed_at))
-    .select((date(Issue::closed_at), count(), coalesce(sum(Issue::estimate_points), Decimal::from(0))))
+    .select((
+        date(Issue::closed_at),
+        count(),
+        coalesce(sum(Issue::estimate_points), Decimal::from(0)),
+    ))
     .order_by(date(Issue::closed_at))
     .all(db)
     .await
@@ -495,11 +603,13 @@ async fn s20(db: &Db) -> Value {
 async fn s21(db: &Db) -> Value {
     let from = parse_ts("2025-03-09T05:00:00Z");
     let to = parse_ts("2025-03-10T04:00:00Z");
-    let ids = Issue::filter(Issue::account_id.eq(Id::new(1)) & Issue::created_at.ge(from) & Issue::created_at.lt(to))
-        .order_by(Issue::id)
-        .all(db)
-        .await
-        .unwrap();
+    let ids = Issue::filter(
+        Issue::account_id.eq(Id::new(1)) & Issue::created_at.ge(from) & Issue::created_at.lt(to),
+    )
+    .order_by(Issue::id)
+    .all(db)
+    .await
+    .unwrap();
     json!({"from": ts(&from), "to": ts(&to), "issue_ids": ids.iter().map(|i| i.id.get()).collect::<Vec<_>>()})
 }
 
@@ -701,7 +811,11 @@ async fn s27(db: &Db) -> Value {
         Ok(i) => json!({"lock_version": i.lock_version}),
         Err(e) => json!({"error": e.label()}),
     };
-    let first = one(a.change().title("Write runbook v2".to_string()).update(db).await);
+    let first = one(a
+        .change()
+        .title("Write runbook v2".to_string())
+        .update(db)
+        .await);
     let second = one(b.change().priority(0).update(db).await);
     json!({"first": first, "second": second})
 }
@@ -754,13 +868,12 @@ async fn s30(db: &Db) -> Value {
 
 async fn s31(db: &Db) -> Value {
     let r: Result<Value, E> = async {
-        let open: Vec<Id<Issue>> = Issue::filter(
-            Issue::project_id.eq(Id::new(1)) & Issue::status.eq(IssueStatus::Open),
-        )
-        .order_by(Issue::id)
-        .select(Issue::id)
-        .all(db)
-        .await?;
+        let open: Vec<Id<Issue>> =
+            Issue::filter(Issue::project_id.eq(Id::new(1)) & Issue::status.eq(IssueStatus::Open))
+                .order_by(Issue::id)
+                .select(Issue::id)
+                .all(db)
+                .await?;
         let have: Vec<Id<Issue>> = IssueLabel::filter(
             IssueLabel::label_id.eq(Id::new(2)) & IssueLabel::issue_id.in_list(open.clone()),
         )
@@ -787,14 +900,13 @@ async fn s32(db: &Db) -> Value {
         .transaction_with(imm(), async |tx| {
             let m = Membership::find(Id::new(2), tx).await?;
             m.change().deleted_at(Some(now())).update(tx).await?;
-            let unassigned = Issue::filter(
-                Issue::account_id.eq(Id::new(1)) & Issue::assignee_id.eq(Id::new(2)),
-            )
-            .change()
-            .assignee_id(None)
-            .bump_lock_version()
-            .update_all(tx)
-            .await?;
+            let unassigned =
+                Issue::filter(Issue::account_id.eq(Id::new(1)) & Issue::assignee_id.eq(Id::new(2)))
+                    .change()
+                    .assignee_id(None)
+                    .bump_lock_version()
+                    .update_all(tx)
+                    .await?;
             let unled = Project::filter(
                 Project::account_id.eq(Id::new(1)) & Project::lead_id.eq(Id::new(2)),
             )
@@ -849,7 +961,10 @@ where
         match f().await {
             Err(e)
                 if tries < 3
-                    && matches!(e.label(), "deadlock" | "serialization_failure" | "lock_timeout") =>
+                    && matches!(
+                        e.label(),
+                        "deadlock" | "serialization_failure" | "lock_timeout"
+                    ) =>
             {
                 tries += 1;
             }
@@ -968,7 +1083,9 @@ async fn accept(db: &Db, token: &str) -> Result<Value, E> {
             None,
         )
         .await?;
-        Ok::<_, E>(json!({"user_id": user.id.get(), "membership_id": m.id.get(), "created_user": created}))
+        Ok::<_, E>(
+            json!({"user_id": user.id.get(), "membership_id": m.id.get(), "created_user": created}),
+        )
     })
     .await
 }
@@ -1059,7 +1176,9 @@ async fn s38(db: &Db) -> Value {
             .filter(Account::id.eq(Id::new(4)))
             .force_delete_all(db)
             .await?;
-        let left = AuditEvent::filter(AuditEvent::account_id.eq(4i64)).count(db).await?;
+        let left = AuditEvent::filter(AuditEvent::account_id.eq(4i64))
+            .count(db)
+            .await?;
         Ok(json!({"deleted": n, "audit_rows_remaining": left}))
     }
     .await;
@@ -1238,7 +1357,11 @@ async fn s44(db: &Db) -> Value {
         let rounded = ((d * ten) + Decimal::new(5, 1)).floor() / ten;
         let r: Result<Value, E> = async {
             let issue = Issue::find(Id::new(id), db).await?;
-            issue.change().estimate_points(Some(rounded)).update(db).await?;
+            issue
+                .change()
+                .estimate_points(Some(rounded))
+                .update(db)
+                .await?;
             let back = Issue::find(Id::new(id), db).await?;
             Ok(json!({
                 "issue_id": id,
@@ -1260,16 +1383,19 @@ async fn s45(db: &Db) -> Value {
     loop {
         let r: Result<u64, E> = db
             .transaction(async |tx| {
-                let ids: Vec<Id<AuditEvent>> = AuditEvent::filter(AuditEvent::created_at.lt(cutoff))
-                    .order_by(AuditEvent::id)
-                    .limit(1000)
-                    .select(AuditEvent::id)
-                    .all(tx)
-                    .await?;
+                let ids: Vec<Id<AuditEvent>> =
+                    AuditEvent::filter(AuditEvent::created_at.lt(cutoff))
+                        .order_by(AuditEvent::id)
+                        .limit(1000)
+                        .select(AuditEvent::id)
+                        .all(tx)
+                        .await?;
                 if ids.is_empty() {
                     return Ok::<_, E>(0);
                 }
-                Ok(AuditEvent::filter(AuditEvent::id.in_list(ids)).delete_all(tx).await?)
+                Ok(AuditEvent::filter(AuditEvent::id.in_list(ids))
+                    .delete_all(tx)
+                    .await?)
             })
             .await;
         match r {
@@ -1303,7 +1429,11 @@ async fn s46(db: &Db) -> Value {
         batches += 1;
         for i in &b {
             // saas.28 titles depend on task scheduling; their numbers do not
-            let title = if i.title.starts_with("Concurrent ") { "Concurrent #" } else { i.title.as_str() };
+            let title = if i.title.starts_with("Concurrent ") {
+                "Concurrent #"
+            } else {
+                i.title.as_str()
+            };
             hasher.update(format!("{}\t{}\t{}\n", i.id.get(), i.number, title).as_bytes());
             rows += 1;
             sum += i64::from(i.number);
