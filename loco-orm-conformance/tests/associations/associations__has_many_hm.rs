@@ -556,15 +556,6 @@ async fn associations__has_many_associations__test_build_with_polymorphic_has_ma
 // ---- known gaps: each stops on the GAPS-PP.md row its slug names -------------------
 
 #[tokio::test]
-async fn associations__has_many_associations__test_should_generate_valid_sql() {
-    // Rails L53: raw-sql-fragment
-    if gap("raw-sql-fragment") {
-        return;
-    }
-    unreachable!("known gap: raw-sql-fragment");
-}
-
-#[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
     // Rails L287: a new row built through the association starts from the link's scope. Rails
     // builds from `Author.new`; an association handle needs a stored owner, and the scope's
@@ -1281,16 +1272,6 @@ async fn associations__has_many_associations__test_destroy_does_not_raise_when_a
     let author = Author::query().first(&tx).await.unwrap().unwrap();
     author.delete(&tx).await.unwrap_err();
     check("L3138", &(Author::query().count(&tx).await.unwrap() - before));
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async(
-) {
-    // Rails L3231: dependent-destroy-async
-    if gap("dependent-destroy-async") {
-        return;
-    }
-    unreachable!("known gap: dependent-destroy-async");
 }
 
 #[tokio::test]

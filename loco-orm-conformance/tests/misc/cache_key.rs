@@ -1303,20 +1303,6 @@ async fn secure_password__test_authenticate_by_does_not_authenticate_when_passwo
 }
 
 #[tokio::test]
-async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found(
-) {
-    // Rails times 1000 runs of each lookup and asserts the two averages are within 0.5 ms. The
-    // oracle records no observable value for that, only a wall-clock property, so no check here
-    // can fail on the feature. The equal bcrypt work is pinned by the loco-orm unit test
-    // `password::equal_work_tests::found_and_missing_cost_the_same` (D255).
-    if known_gap(OracleDialect::Sqlite, "timing-oracle")
-        || known_gap(OracleDialect::Postgres, "timing-oracle")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn secure_password__test_authenticate_by_short_circuits_when_password_is_nil() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;

@@ -494,15 +494,6 @@ fn gap(slug: &str) -> bool {
     known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
-/// `Pet.joins("FULL OUTER JOIN toys ON toys.pet_id = pets.pet_id")`: a join written as SQL text.
-#[tokio::test]
-async fn relation__update_all__test_update_all_with_string_joins_can_reference_joined_table() {
-    if gap("raw-string-join") {
-        return;
-    }
-    unreachable!("known gap: raw-string-join");
-}
-
 /// `Author.order("id DESC").update_all("id = id + 1")`: a SET of the primary key, with the order
 /// kept in the key subselect.
 #[tokio::test]

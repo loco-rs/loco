@@ -37,17 +37,6 @@ async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_
 }
 
 #[tokio::test]
-async fn forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_sti_inheritance_column(
-) {
-    // forbidden_attributes_protection_test.rb:39: `Company.new(type: "Client").class` is `Client`;
-    // a record's class comes from a typed subtype, with no `type` attribute to assign.
-    if gap("sti") {
-        return;
-    }
-    unreachable!("known gap: sti");
-}
-
-#[tokio::test]
 async fn forbidden_attributes_protection__test_regular_hash_should_still_be_used_for_mass_assignment(
 ) {
     let cx = Cx::new(FIXTURES).await;

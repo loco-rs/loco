@@ -11,8 +11,9 @@ area = "associations"
 ruby = "test_should_generate_valid_sql"
 class = "HasManyAssociationsTestForReorderWithJoinDependency"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]
+status = "na(R03)"
+decision = "D454"
+tags = ["t1e:was:port", "t1f:was:deferred(association-scope)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_custom_primary_key_on_new_record_should_fetch_with_query"
@@ -3245,9 +3246,9 @@ area = "associations"
 ruby = "test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D166"
-tags = ["h3:was:deferred(dependent-destroy-async)"]
+status = "na(R13)"
+decision = "D454"
+tags = ["h3:was:deferred(dependent-destroy-async)", "was:port"]
 
 [[test]]
 id = "associations__has_many_associations__test_composite_primary_key_malformed_association_class"

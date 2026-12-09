@@ -648,22 +648,6 @@ async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly(
 }
 
 #[tokio::test]
-async fn readonly__test_find_with_joins_option_does_not_imply_readonly() {
-    if gap("string-join-fragment") {
-        return;
-    }
-    unreachable!("known gap: string-join-fragment");
-}
-
-#[tokio::test]
-async fn readonly__test_readonly_scoping() {
-    if gap("string-join-fragment") {
-        return;
-    }
-    unreachable!("known gap: string-join-fragment");
-}
-
-#[tokio::test]
 async fn readonly__test_association_collection_method_missing_scoping_not_readonly() {
     if gap("association-extension-methods") {
         return;

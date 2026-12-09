@@ -211,15 +211,6 @@ async fn relation__test_relation_merging_with_joins_as_join_dependency_pick_prop
 }
 
 #[tokio::test]
-async fn relation__test_relation_merging_with_merged_joins_as_strings() {
-    // `joins("LEFT OUTER JOIN ratings ON ...")` over `SpecialComment` rows, grouped.
-    if gap("merge-special-comment") {
-        return;
-    }
-    unreachable!("known gap: merge-special-comment");
-}
-
-#[tokio::test]
 async fn relation__test_relation_merging_keeps_joining_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

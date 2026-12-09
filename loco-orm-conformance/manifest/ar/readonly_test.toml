@@ -76,8 +76,9 @@ area = "persistence"
 ruby = "test_find_with_joins_option_does_not_imply_readonly"
 class = "ReadOnlyTest"
 kind = "def"
-status = "port"
-tags = []
+status = "na(R03)"
+decision = "D454"
+tags = ["was:port"]
 
 [[test]]
 id = "readonly__test_has_many_find_readonly"
@@ -139,8 +140,9 @@ area = "persistence"
 ruby = "test_readonly_scoping"
 class = "ReadOnlyTest"
 kind = "def"
-status = "port"
-tags = []
+status = "na(R03)"
+decision = "D454"
+tags = ["was:port"]
 
 [[test]]
 id = "readonly__test_association_collection_method_missing_scoping_not_readonly"

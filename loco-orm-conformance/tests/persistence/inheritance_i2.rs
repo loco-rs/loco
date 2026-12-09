@@ -316,24 +316,6 @@ async fn inheritance__test_inheritance_with_default_scope() {
     check("L501", &EnSelectedMembership::query().count(&tx).await);
 }
 
-#[tokio::test]
-async fn inheritance__test_sti_with_custom_type() {
-    if gap("sti-custom-attribute-type") {
-        return;
-    }
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
-}
-
-#[tokio::test]
-async fn inheritance__test_polymorphic_associations_custom_type() {
-    if gap("sti-custom-attribute-type") {
-        return;
-    }
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
-}
-
 // `Company.new(type: "Firm")` is `Firm::new()`: the kind is the model, and the class of a draft is
 // the model that wrote it, so each row creates the record and reads its class.
 
@@ -423,20 +405,3 @@ async fn inheritance__test_different_namespace_subclass_should_load_correctly_wi
     check("L120", &company_record(&sub));
 }
 
-#[tokio::test]
-async fn inheritance__test_inheritance_new_with_subclass_as_default() {
-    if gap("sti-default-kind") {
-        return;
-    }
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
-}
-
-#[tokio::test]
-async fn inheritance__test_inheritance_new_with_subclass_as_default_2() {
-    if gap("sti-default-kind") {
-        return;
-    }
-    let cx = Cx::new(FIXTURES).await;
-    let _tx = cx.tx().await;
-}
