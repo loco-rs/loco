@@ -1140,7 +1140,7 @@ async fn migration__test_internal_metadata_create_table_wont_be_affected_by_sche
 // ---- table name prefix and suffix (D229) ------------------------------------------------
 
 use loco_orm::migrate::TableNames;
-use loco_orm_conformance::ar::mg::{AwesomeThing, Reminder, Thing};
+use loco_orm_conformance::ar::mg::{pm_reminder_affixed, pm_reminder_plain, AwesomeThing, Reminder, Thing};
 
 #[tokio::test]
 async fn migration__test_schema_migrations_table_name() {
@@ -2172,10 +2172,9 @@ async fn migration__test_copied_migrations_at_timestamp_boundary_are_valid() {
     check("L1947", &pending);
 }
 
-/// `proper_table_name(name)` through `TableNames`. Only the model-class form
-/// (`proper_table_name(reminder_class)`, which reads the model's own `table_name_prefix`) is a gap
-/// (`model-table-name-affixes`): a loco-orm model names its table in full, so L848, L850 and L858
-/// have no equivalent call and stay unchecked.
+/// `proper_table_name(name)` through `TableNames`; the model-class form
+/// (`proper_table_name(reminder_class)`) reads the model's own `table_name_prefix` and
+/// `table_name_suffix`, which `#[model(table_prefix, table_suffix)]` bakes into `Model::TABLE`.
 #[tokio::test]
 async fn migration__test_proper_table_name_on_migration() {
     let _cx = Cx::new(&[]).await;
@@ -2183,6 +2182,11 @@ async fn migration__test_proper_table_name_on_migration() {
     let plain = TableNames::new("", "");
     check("L846", &plain.table("table"));
     check("L847", &plain.table("table"));
+    // The class form: no affixes, then (after `reset_table_name`) the same name again.
+    check("L848", &<pm_reminder_plain::Reminder as Model>::TABLE);
+    check("L850", &<pm_reminder_plain::Reminder as Model>::TABLE);
+    // The model's own prefix and suffix win over `ActiveRecord::Base`'s.
+    check("L858", &<pm_reminder_affixed::Reminder as Model>::TABLE);
     // `ActiveRecord::Base.table_name_prefix = "prefix_"`, `table_name_suffix = "_suffix"`.
     let affixed = TableNames::new("prefix_", "_suffix");
     check("L867", &affixed.table("table"));
