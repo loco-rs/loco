@@ -248,7 +248,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::IsNotDistinctFrom should handle column names on both sides"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "port"
+tags = ["ar:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_nil"
@@ -267,7 +268,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::IsDistinctFrom should handle column names on both sides"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "port"
+tags = ["ar:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_nil"
@@ -276,7 +278,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::IsDistinctFrom should handle nil"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "port"
+tags = ["ar:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_string_subclass"
@@ -731,7 +734,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseAnd"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
+status = "port"
+tags = ["ar:was:deferred(bitwise-ops)"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -741,7 +745,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseOr"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
+status = "port"
+tags = ["ar:was:deferred(bitwise-ops)"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -751,7 +756,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseXor"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
+status = "port"
+tags = ["ar:was:deferred(bitwise-ops)"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -761,7 +767,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseShiftLeft"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
+status = "port"
+tags = ["ar:was:deferred(bitwise-ops)"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -771,7 +778,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseShiftRight"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
+status = "port"
+tags = ["ar:was:deferred(bitwise-ops)"]
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -790,7 +798,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::UnaryOperation should handle BitwiseNot"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
+status = "port"
+tags = ["ar:was:deferred(bitwise-ops)"]
 tags = ["t1e:was:port"]
 
 [[test]]

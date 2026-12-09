@@ -321,7 +321,8 @@ area = "arel"
 ruby = "test_Nodes::IsNotDistinctFrom should handle column names on both sides"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "port"
+tags = ["ar:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_handle_nil"
@@ -330,8 +331,8 @@ area = "arel"
 ruby = "test_Nodes::IsNotDistinctFrom should handle nil"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
-tags = ["t1e:was:deferred(is-distinct-from)", "t1f:was:na(R12)"]
+status = "port"
+tags = ["t1e:was:deferred(is-distinct-from)", "t1f:was:na(R12)", "ar:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides"
@@ -340,7 +341,8 @@ area = "arel"
 ruby = "test_Nodes::IsDistinctFrom should handle column names on both sides"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "port"
+tags = ["ar:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_nil"
@@ -349,8 +351,8 @@ area = "arel"
 ruby = "test_Nodes::IsDistinctFrom should handle nil"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
-tags = ["t1e:was:deferred(is-distinct-from)", "t1f:was:na(R12)"]
+status = "port"
+tags = ["t1e:was:deferred(is-distinct-from)", "t1f:was:na(R12)", "ar:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__postgres__test_nodes_infixoperation_should_handle_contains"
