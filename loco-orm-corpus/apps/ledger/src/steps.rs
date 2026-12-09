@@ -49,6 +49,9 @@ pub const ALL: &[(&str, Step)] = &[
     ("G31", |db| Box::pin(g31(db))),
     ("G32", |db| Box::pin(g32(db))),
     ("G33", |db| Box::pin(g33(db))),
+    ("G34", |db| Box::pin(g34(db))),
+    ("G35", |db| Box::pin(g35(db))),
+    ("G36", |db| Box::pin(g36(db))),
 ];
 
 fn dec(d: Decimal, scale: u32) -> String {
@@ -1157,4 +1160,178 @@ async fn g33(db: &Db) -> Value {
         .unwrap()
         .balance;
     json!({"journals": journals, "cash_balance_unchanged": before == after})
+}
+
+/// G34 bulk_backfill: multi-row inserts, ids by `external_ref`, one aggregate update per account.
+async fn g34(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let code = |c: &'static str| Account::filter(Account::book_id.eq(book) & Account::code.eq(c));
+    let before_5000 = code("5000").first(db).await.unwrap().unwrap().balance;
+    let before_1000 = code("1000").first(db).await.unwrap().unwrap().balance;
+    let (r, delta) = db
+        .transaction(async |tx| {
+            let period = *Period::filter(
+                Period::book_id.eq(book)
+                    & Period::starts_on.le(day("2026-03-01"))
+                    & Period::ends_on.ge(day("2026-03-01")),
+            )
+            .first(tx)
+            .await?
+            .unwrap()
+            .id
+            .get();
+            let (a5000, a1000) = (
+                *code("5000").first(tx).await?.unwrap().id.get(),
+                *code("1000").first(tx).await?.unwrap().id.get(),
+            );
+            let mut journals = 0;
+            for chunk in (1..=5000_i64).collect::<Vec<_>>().chunks(1000) {
+                let rows: Vec<_> = chunk
+                    .iter()
+                    .map(|i| {
+                        Journal::new()
+                            .book_id(book)
+                            .period_id(period)
+                            .external_ref(Some(format!("bf-{i}")))
+                            .description("backfill".to_string())
+                            .effective_date(day("2026-03-01"))
+                            .status("posted".to_string())
+                            .posted_at(Some(posting::now()))
+                            .reverses_id(None)
+                    })
+                    .collect();
+                journals += Journal::insert_many(rows).run(tx).await?;
+            }
+            let ids: BTreeMap<String, i64> = Journal::filter(
+                Journal::book_id.eq(book) & Journal::external_ref.starts_with("bf-"),
+            )
+            .all(tx)
+            .await?
+            .into_iter()
+            .filter_map(|j| Some((j.external_ref?, *j.id.get())))
+            .collect();
+            let mut entries = 0;
+            let mut delta = Decimal::ZERO;
+            for chunk in (1..=5000_i64).collect::<Vec<_>>().chunks(500) {
+                let mut rows = Vec::new();
+                for i in chunk {
+                    let amt = Decimal::new((i % 97) * 100 + 25, 2);
+                    delta += amt;
+                    let jid = ids[&format!("bf-{i}")];
+                    rows.push(
+                        Entry::new()
+                            .journal_id(jid)
+                            .line_no(1)
+                            .account_id(a5000)
+                            .amount(amt)
+                            .currency("USD".to_string()),
+                    );
+                    rows.push(
+                        Entry::new()
+                            .journal_id(jid)
+                            .line_no(2)
+                            .account_id(a1000)
+                            .amount(-amt)
+                            .currency("USD".to_string()),
+                    );
+                }
+                entries += Entry::insert_many(rows).run(tx).await?;
+            }
+            code("5000")
+                .change()
+                .balance(Account::balance + delta)
+                .entries_count(Account::entries_count + 5000)
+                .keep_version()
+                .update_all(tx)
+                .await?;
+            code("1000")
+                .change()
+                .balance(Account::balance - delta)
+                .entries_count(Account::entries_count + 5000)
+                .keep_version()
+                .update_all(tx)
+                .await?;
+            Ok::<_, Error>(((journals, entries), delta))
+        })
+        .await
+        .unwrap();
+    let _ = delta;
+    let after_5000 = code("5000").first(db).await.unwrap().unwrap().balance;
+    let after_1000 = code("1000").first(db).await.unwrap().unwrap().balance;
+    json!({"journals": r.0, "entries": r.1,
+           "delta_5000": dec(after_5000 - before_5000, 4),
+           "delta_1000": dec(after_1000 - before_1000, 4)})
+}
+
+/// G35 recompute_balances: per-account repair from posted entries.
+async fn g35(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let sums: BTreeMap<i64, (Decimal, i64)> = posted!(book)
+        .group_by(Entry::account_id)
+        .select((Entry::account_id, sum(Entry::amount), count_of(Entry::id)))
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(id, total, n): (i64, Option<Decimal>, i64)| (id, (z(total), n)))
+        .collect();
+    let mut changed = 0;
+    db.transaction(async |tx| {
+        for (id, a) in accounts(db, book).await {
+            let (balance, n) = sums.get(&id).copied().unwrap_or((Decimal::ZERO, 0));
+            if a.balance != balance || i64::from(a.entries_count) != n {
+                a.change()
+                    .balance(balance)
+                    .entries_count(n as i32)
+                    .update(tx)
+                    .await?;
+                changed += 1;
+            }
+        }
+        Ok::<_, Error>(())
+    })
+    .await
+    .unwrap();
+    json!({"changed": changed})
+}
+
+/// G36 decimal_extremes.
+async fn g36(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    for code in ["X-MIN", "X-MAX"] {
+        Account::new()
+            .book_id(book)
+            .code(code.to_string())
+            .name(code.to_string())
+            .kind("asset".to_string())
+            .currency("USD".to_string())
+            .parent_id(None)
+            .is_header(false)
+            .allow_negative(false)
+            .overdraft_group(None)
+            .balance(Decimal::ZERO)
+            .entries_count(0)
+            .closed_at(None)
+            .create(db)
+            .await
+            .unwrap();
+    }
+    let post = |legs: Vec<(&'static str, Decimal)>| async move {
+        db.transaction(async |tx| {
+            posting::post(tx, book, None, day("2026-03-01"), "extremes", &legs, None).await
+        })
+        .await
+    };
+    let small = match post(vec![("X-MIN", d("0.0001")), ("X-MAX", d("-0.0001"))]).await {
+        Ok(_) => json!("posted"),
+        Err(e) => post_error(e),
+    };
+    let big = d("9999999999999999.99");
+    post(vec![("X-MAX", big), ("9000", -big)]).await.unwrap();
+    let max = Account::filter(Account::book_id.eq(book) & Account::code.eq("X-MAX"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    json!({"small": small, "max_balance": dec(max.balance, 4)})
 }

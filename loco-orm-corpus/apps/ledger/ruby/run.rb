@@ -530,6 +530,76 @@ STEPS["G33"] = lambda do
     cash_balance_unchanged: before == Account.find_by!(book_id: book, code: "1000").balance }
 end
 
+STEPS["G34"] = lambda do
+  book = book_id("acme-us")
+  a5000 = Account.find_by!(book_id: book, code: "5000")
+  a1000 = Account.find_by!(book_id: book, code: "1000")
+  before5, before1 = a5000.balance, a1000.balance
+  journals = entries = 0
+  ActiveRecord::Base.transaction do
+    period = Period.where(book_id: book).where("starts_on <= ? AND ends_on >= ?", "2026-03-01", "2026-03-01").first
+    (1..5000).each_slice(1000) do |chunk|
+      journals += Journal.insert_all!(chunk.map do |i|
+        { book_id: book, period_id: period.id, external_ref: "bf-#{i}", description: "backfill",
+          effective_date: "2026-03-01", status: "posted", posted_at: NOW, reverses_id: nil, created_at: NOW }
+      end).length
+    end
+    ids = Journal.where(book_id: book).where("external_ref LIKE 'bf-%'").pluck(:external_ref, :id).to_h
+    delta = BigDecimal("0")
+    (1..5000).each_slice(500) do |chunk|
+      rows = chunk.flat_map do |i|
+        amt = BigDecimal("#{i % 97}.25")
+        delta += amt
+        [{ journal_id: ids["bf-#{i}"], line_no: 1, account_id: a5000.id, amount: amt, currency: "USD" },
+         { journal_id: ids["bf-#{i}"], line_no: 2, account_id: a1000.id, amount: -amt, currency: "USD" }]
+      end
+      entries += Entry.insert_all!(rows).length
+    end
+    Account.where(id: a5000.id).update_all(["balance = balance + ?, entries_count = entries_count + 5000", delta])
+    Account.where(id: a1000.id).update_all(["balance = balance - ?, entries_count = entries_count + 5000", delta])
+  end
+  { journals: journals, entries: entries,
+    delta_5000: dec(Account.find(a5000.id).balance - before5, 4),
+    delta_1000: dec(Account.find(a1000.id).balance - before1, 4) }
+end
+
+STEPS["G35"] = lambda do
+  book = book_id("acme-us")
+  sums = Hash.new { |h, k| h[k] = [BigDecimal("0"), 0] }
+  lines(book).each { |l| s = sums[l[:account].id]; s[0] += l[:amount]; s[1] += 1 }
+  changed = 0
+  ActiveRecord::Base.transaction do
+    accounts(book).each_value do |a|
+      balance, n = sums.key?(a.id) ? sums[a.id] : [BigDecimal("0"), 0]
+      next if a.balance == balance && a.entries_count == n
+      a.update!(balance: balance, entries_count: n)
+      changed += 1
+    end
+  end
+  { changed: changed }
+end
+
+STEPS["G36"] = lambda do
+  book = book_id("acme-us")
+  %w[X-MIN X-MAX].each do |code|
+    Account.create!(book_id: book, code: code, name: code, kind: "asset", currency: "USD", parent_id: nil,
+                    is_header: false, allow_negative: false, overdraft_group: nil, balance: 0, entries_count: 0,
+                    closed_at: nil)
+  end
+  post_in_tx = lambda do |legs|
+    ActiveRecord::Base.transaction { post(book, nil, "2026-03-01", "extremes", legs) }
+  end
+  small = begin
+    post_in_tx.call([["X-MIN", d("0.0001")], ["X-MAX", d("-0.0001")]])
+    "posted"
+  rescue ValidationError => e
+    { error: "validation:#{e.message}" }
+  end
+  big = d("9999999999999999.99")
+  post_in_tx.call([["X-MAX", big], ["9000", -big]])
+  { small: small, max_balance: dec(Account.find_by!(book_id: book, code: "X-MAX").balance, 4) }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   travel_to(NOW)
