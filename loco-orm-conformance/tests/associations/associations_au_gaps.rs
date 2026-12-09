@@ -268,16 +268,6 @@ async fn associations__has_one_associations__test_has_one_autosave_with_primary_
 }
 
 #[tokio::test]
-async fn associations__has_one_associations__test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works(
-) {
-    // associations/has_one_associations_test.rb:813: `assert_queries_count(6)` around a `Chef.create` with a polymorphic has_one that touches: the statement count of the in-memory create is the assertion.
-    if gap("touch-statement-count") {
-        return;
-    }
-    unreachable!("known gap: touch-statement-count");
-}
-
-#[tokio::test]
 async fn associations__has_one_through_associations__test_save_of_record_with_loaded_has_one_through(
 ) {
     let cx = Cx::new(&[

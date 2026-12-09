@@ -847,8 +847,8 @@ area = "associations"
 ruby = "test_polymorphic_has_one_with_touch_option_on_create_wont_cache_association_so_fetching_after_transaction_commit_works"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D209"
+status = "na(R17)"
+decision = "D433"
 tags = ["t1e:was:port", "au:was:deferred(autosave)"]
 
 [[test]]
