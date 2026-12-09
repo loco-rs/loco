@@ -588,7 +588,6 @@ class = "HasAndBelongsToManyAssociationsTest"
 kind = "def"
 status = "port"
 decision = "D478"
-decision = "D231"
 tags = ["t1f:was:na(R03)"]
 
 [[test]]
