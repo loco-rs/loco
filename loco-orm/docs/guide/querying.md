@@ -7334,3 +7334,12 @@ s.create_table("cache", |t| { t.id(); t.unlogged(); });          // CREATE UNLOG
 `unlogged_tables(true)` makes every `create_table` of the migrations unlogged (PostgreSQL; SQLite has no such table and
 creates an ordinary one). `change_table` never changes how a table is stored. A temporary table is never also unlogged:
 with the setting on it is still `CREATE TEMPORARY TABLE` (`relpersistence = 't'`), not an error. The default is logged.
+
+## 188. `rename_table` renames the primary key's objects (PY, D671)
+
+`s.rename_table("before_rename", "after_rename")` on PostgreSQL also renames the key's index (`before_rename_pkey` to
+`after_rename_pkey`) and its sequence (`before_rename_id_seq` to `after_rename_id_seq`), as Rails does, so a table
+renamed and later created again under the old name does not collide. Names are cut to the 63-byte limit as PostgreSQL
+cuts them; the sequence is renamed only while it still has the generated name; a uuid key has no sequence; a table with
+no primary key is just renamed. The inverse renames them back. SQLite is unchanged (one `ALTER TABLE .. RENAME TO`).
+The extra step is one `DO` block after the `ALTER TABLE`, so it shows in the migration's SQL plan.

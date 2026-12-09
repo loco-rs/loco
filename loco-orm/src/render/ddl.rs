@@ -776,6 +776,31 @@ fn rename_table(from: &str, to: &str) -> String {
     format!("ALTER TABLE {} RENAME TO {}", quote(from), quote(to))
 }
 
+/// PostgreSQL names a primary key's index `<table>_pkey` and its sequence `<table>_<pk>_seq`;
+/// Rails' `rename_table` renames both with the table (the names cut to the 63-byte limit, the
+/// sequence only when it still has the generated name). A table with no primary key, or a key
+/// with another name, is left as it is.
+fn rename_table_objects(from: &str, to: &str) -> String {
+    format!(
+        "DO $loco$ DECLARE pk text; seq text; old_seq text; BEGIN \
+         SELECT a.attname INTO pk FROM pg_index i \
+         JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) \
+         WHERE i.indrelid = quote_ident({to_lit})::regclass AND i.indisprimary \
+         ORDER BY array_position(i.indkey::int2[], a.attnum) LIMIT 1; \
+         IF pk IS NOT NULL THEN \
+         IF to_regclass(quote_ident(left({from_lit}, 58) || '_pkey')) IS NOT NULL THEN \
+         EXECUTE format('ALTER INDEX %I RENAME TO %I', left({from_lit}, 58) || '_pkey', left({to_lit}, 58) || '_pkey'); \
+         END IF; \
+         SELECT c.relname INTO seq FROM pg_class c WHERE c.oid = pg_get_serial_sequence(quote_ident({to_lit}), pk)::regclass; \
+         old_seq := left({from_lit}, 63 - length('_' || pk || '_seq')) || '_' || pk || '_seq'; \
+         IF seq = old_seq THEN \
+         EXECUTE format('ALTER SEQUENCE %I RENAME TO %I', seq, left({to_lit}, 63 - length('_' || pk || '_seq')) || '_' || pk || '_seq'); \
+         END IF; END IF; END $loco$",
+        from_lit = text_literal(from),
+        to_lit = text_literal(to),
+    )
+}
+
 fn add_column(
     table: &str,
     column: &ColumnDef,
@@ -890,7 +915,13 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             };
             vec![format!("CREATE TABLE {} AS {sql}", quote_table(name))]
         }
-        DdlOp::RenameTable { from, to } => vec![rename_table(from, to)],
+        DdlOp::RenameTable { from, to } => {
+            let mut out = vec![rename_table(from, to)];
+            if pg {
+                out.push(rename_table_objects(from, to));
+            }
+            out
+        }
         DdlOp::AddColumn {
             table,
             column,
@@ -1354,13 +1385,14 @@ mod tests {
             },
             r#"DROP TABLE "a"."b.c""#,
         );
-        pin(
-            &DdlOp::RenameTable {
-                from: t(),
-                to: "s.u".to_owned(),
-            },
-            r#"ALTER TABLE "a.b.c" RENAME TO "s.u""#,
-        );
+        let rename = DdlOp::RenameTable {
+            from: t(),
+            to: "s.u".to_owned(),
+        };
+        let alter = r#"ALTER TABLE "a.b.c" RENAME TO "s.u""#;
+        assert_eq!(show(&rename, Dialect::Sqlite), alter);
+        // PostgreSQL follows it with the primary key's index and sequence (D671).
+        assert!(show(&rename, Dialect::Postgres).starts_with(alter));
         pin(
             &DdlOp::AddColumn {
                 table: t(),
