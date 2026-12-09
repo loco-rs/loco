@@ -213,7 +213,7 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         Node::Column { .. } | Node::AliasRef(_) | Node::Key(_) | Node::Cast(..) | Node::Row(_) => {
             Prec::Atom
         }
-        Node::Bind(_) | Node::NoRows => Prec::Atom,
+        Node::Bind(_) | Node::NoRows | Node::Fragment { .. } => Prec::Atom,
         Node::Const(_)
         | Node::BitNot(_)
         | Node::Between { .. }
@@ -592,6 +592,8 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push("(1=0)");
             Ok(())
         }
+        // Rails wraps an interpolated string condition in parentheses.
+        Node::Fragment { text, binds } => fragment(text, binds, out),
         // SQLite has no XOR operator: the bits of either side less the bits of both.
         Node::Binary(left, BinOp::BitXor, right) if dialect == Dialect::Sqlite => {
             let (lp, rp) = (prec::<D>(left), prec::<D>(right));
@@ -1342,3 +1344,37 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+/// Write a raw fragment: each `?` outside a quoted string takes the next bind.
+fn fragment<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {
+    let mut next = binds.iter();
+    let mut quote: Option<char> = None;
+    let mut chunk = String::from("(");
+    for c in text.chars() {
+        match (quote, c) {
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                chunk.push(c);
+            }
+            (Some(q), c) if c == q => {
+                quote = None;
+                chunk.push(c);
+            }
+            (None, '?') => {
+                out.push(&chunk);
+                chunk.clear();
+                let bind = next
+                    .next()
+                    .ok_or_else(|| Error::Configuration(format!("too few binds for `{text}`")))?;
+                out.bind(bind)?;
+            }
+            _ => chunk.push(c),
+        }
+    }
+    if next.next().is_some() {
+        return Err(Error::Configuration(format!("too many binds for `{text}`")));
+    }
+    chunk.push(')');
+    out.push(&chunk);
+    Ok(())
+}

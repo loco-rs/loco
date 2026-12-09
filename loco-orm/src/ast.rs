@@ -174,6 +174,12 @@ pub enum Node {
     /// The condition `none` adds (Rails `1=0`): false like `Const(false)`, but kept as a term
     /// so a statement printed with `to_sql` still shows the other conditions (D246).
     NoRows,
+    /// A raw SQL fragment with `?` placeholders and their binds (SPEC §4.12; Rails
+    /// `where("a = ?", v)`). Rendered with the dialect's own placeholders.
+    Fragment {
+        text: String,
+        binds: Vec<Bind>,
+    },
     Binary(Box<Self>, BinOp, Box<Self>),
     Not(Box<Self>),
     /// Bitwise complement, `~expr`.

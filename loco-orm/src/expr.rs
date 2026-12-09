@@ -200,6 +200,16 @@ impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
     }
 }
 
+/// Witness for a raw fragment condition ([`crate::raw::condition`]).
+#[doc(hidden)]
+pub struct RawFragment;
+
+impl<S> IntoCond<S, RawFragment> for crate::raw::RawCond {
+    fn into_cond_node(self) -> Node {
+        self.into_node()
+    }
+}
+
 impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
     fn into_cond_node(self) -> Node {
         match self {

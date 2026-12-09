@@ -837,6 +837,8 @@ struct DbInner {
     /// not a pool of one): `load_async` can run in the background.
     concurrent: bool,
     shared_cache: bool,
+    /// The pool's `min_connections`, which [`Db::prepopulate`] opens.
+    min_connections: u32,
     /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
     /// `disable_lazy_transactions!`, D240).
     eager_transactions: std::sync::atomic::AtomicBool,
@@ -876,6 +878,14 @@ pub struct PoolStatus {
     pub size: u32,
     /// Open connections not in use.
     pub idle: usize,
+}
+
+impl PoolStatus {
+    /// Open connections in use (`size - idle`; Rails' `busy`).
+    #[must_use]
+    pub fn busy(&self) -> usize {
+        (self.size as usize).saturating_sub(self.idle)
+    }
 }
 
 impl fmt::Debug for Db {
@@ -1101,6 +1111,7 @@ impl Db {
                 hooks,
                 concurrent,
                 shared_cache: options.shared_cache,
+                min_connections: config.min_connections,
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
             }),
         })
@@ -1530,6 +1541,21 @@ impl Db {
         PoolStatus { size, idle }
     }
 
+    /// Close idle connections down to `keep` open ones; connections in use stay (Rails
+    /// `flush!`, which keeps `min_connections`). Returns how many it closed.
+    pub async fn flush_idle(&self, keep: usize) -> usize {
+        self.inner.pool.flush(keep).await
+    }
+
+    /// Open connections up to the pool's `min_connections` (Rails `prepopulate`) and return
+    /// the pool size. A pool with no minimum stays as it is.
+    ///
+    /// # Errors
+    /// The first connect failure.
+    pub async fn prepopulate(&self) -> Result<u32> {
+        self.inner.pool.prepopulate(self.inner.min_connections).await
+    }
+
     /// Close the pool.
     pub async fn close(&self) {
         self.inner.pool.close().await;
@@ -1692,6 +1718,14 @@ pub struct Connection {
     dialect: Dialect,
     hooks: Arc<Hooks>,
     context: Option<Arc<crate::query_logs::ContextSlot>>,
+}
+
+impl Connection {
+    /// Retire the connection: it is closed when dropped instead of returning to the pool
+    /// (Rails `pool.recycle!` with `retire_old_connections`).
+    pub async fn retire(&self) {
+        self.conn.lock().await.retire();
+    }
 }
 
 impl sealed::Sealed for Connection {}

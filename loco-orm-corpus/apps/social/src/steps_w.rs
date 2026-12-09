@@ -20,7 +20,7 @@ use crate::schema::{
 };
 
 /// A step failure: the CONVENTIONS section 4 label.
-pub struct Fail(String);
+pub struct Fail(pub(crate) String);
 
 impl From<loco_orm::Error> for Fail {
     fn from(e: loco_orm::Error) -> Self {
@@ -52,11 +52,11 @@ macro_rules! in_tx {
     }};
 }
 
-fn uid(n: i64) -> Id<User> {
+pub(crate) fn uid(n: i64) -> Id<User> {
     Id::new(n)
 }
 
-fn pid(n: i64) -> Id<Post> {
+pub(crate) fn pid(n: i64) -> Id<Post> {
     Id::new(n)
 }
 
@@ -65,7 +65,7 @@ fn now1<E: Primary>(e: &E) -> Timestamp {
     e.now() + chrono::Duration::seconds(1)
 }
 
-async fn notify<E: Primary>(
+pub(crate) async fn notify<E: Primary>(
     e: &E,
     to: i64,
     actor: i64,
@@ -127,7 +127,7 @@ async fn fanout<E: Primary>(e: &E, post: i64, author: i64, vis: i64) -> Result<i
     Ok(n as i64)
 }
 
-async fn bump_follow_counters<E: Primary>(e: &E, a: i64, b: i64) -> Result<(), Fail> {
+pub(crate) async fn bump_follow_counters<E: Primary>(e: &E, a: i64, b: i64) -> Result<(), Fail> {
     // a follows b; lower user id first
     let (lo, hi) = if a < b { (a, b) } else { (b, a) };
     for id in [lo, hi] {
