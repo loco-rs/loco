@@ -809,6 +809,8 @@ pub enum Clause {
     Annotate,
     /// The `WITH` common table expressions.
     With,
+    /// The `optimizer_hints` comment.
+    OptimizerHints,
 }
 
 /// Add an `annotate` note to `notes` unless it is there already.
