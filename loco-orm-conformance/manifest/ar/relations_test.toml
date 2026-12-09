@@ -2579,7 +2579,8 @@ area = "querying"
 ruby = "test_delegations_do_not_leak_to_other_classes"
 class = "RelationTest"
 kind = "test"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "relations__test_unscope_with_subquery"
