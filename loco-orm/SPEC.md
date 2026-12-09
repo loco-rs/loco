@@ -2237,6 +2237,7 @@ under a name the caller chose. The name is a `&'static str` that is a plain iden
 (letters, digits, `_`, at most 63, not starting with a digit or `loco_sp_`); anything else
 is `Error::Configuration` before any SQL, because the name is written unquoted.
 `Savepoint::savepoint_name()` (D621) reports the Rails name of a block savepoint, `active_record_<depth>` from 1, or the name a `savepoint("..")` was given; the SQL sent keeps its own identifier.
+`Transaction::state()` / `Transaction::handle()` (D622): `TransactionState` is `Open`, `Committed` or `RolledBack`; the `TransactionHandle` is a cheap clone that keeps reading the end state after `commit` / `rollback` consumed the transaction. A failed commit reads `RolledBack`.
 
 `rollback_to(&self)` undoes the writes since the savepoint opened and keeps it open, so
 the block can write again and still `release`; the `after_commit` callbacks of the undone

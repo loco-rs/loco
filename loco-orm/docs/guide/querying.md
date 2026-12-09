@@ -6616,6 +6616,19 @@ db.transaction::<_, _, Error>(async |tx| {
 Rails: `connection.current_transaction.savepoint_name`. A block savepoint reports `active_record_<depth>`; a named one
 (`tx.savepoint("first")`) keeps its name. The outer transaction has no savepoint, so it has no such method.
 
+
+### Transaction state (D622)
+
+`commit` and `rollback` consume the transaction, so keep a handle to read how it ended:
+
+```rust,ignore
+let tx = db.begin().await?;
+let handle = tx.handle();
+assert_eq!(handle.state(), TransactionState::Open);
+tx.rollback().await?;
+assert_eq!(handle.state(), TransactionState::RolledBack);
+```
+
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
 ```rust,ignore

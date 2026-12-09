@@ -1742,3 +1742,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D600 | AR | R12 batch 7: seven arel/visitors/to_sql_test rows (and, or, in/notin array+subselect, notequal nil) ported with typed forms; bind-vs-literal equivalences in ar.toml |
 | D620 | HP | R09 s–z triage slice 1: transaction state after rollback (restore id / custom key / persisted after rolled-back destroy) ported on the table as the observable; assign-nil rows and object-protocol rows stay open | decisions/D620.md |
 | D621 | HP | `Savepoint::savepoint_name()` reports the Rails name `active_record_<depth>`; SQL identifier unchanged; ports test_savepoints_name | decisions/D621.md |
+| D622 | HP | `TransactionState` {Open, Committed, RolledBack} + `Transaction::state()` / `handle()` (`TransactionHandle` outlives commit/rollback); ports transaction_open, blank, state_from_rollback/commit; record.transaction_state() and mark_state rows deferred D205 | decisions/D622.md |

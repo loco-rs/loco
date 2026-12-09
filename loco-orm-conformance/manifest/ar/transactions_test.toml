@@ -11,8 +11,8 @@ area = "transactions"
 ruby = "test_transaction_open?"
 class = "TransactionCallbacksTests"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+tags = ["was:na(R09)", "spec:D622"]
 
 [[test]]
 id = "transactions__test_after_all_transactions_commit"
@@ -61,8 +61,8 @@ area = "transactions"
 ruby = "test_blank?"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+tags = ["was:na(R09)", "spec:D622"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes"
@@ -784,8 +784,8 @@ area = "transactions"
 ruby = "test_transactions_state_from_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+tags = ["was:na(R09)", "spec:D622"]
 
 [[test]]
 id = "transactions__test_transactions_state_from_commit"
@@ -794,8 +794,8 @@ area = "transactions"
 ruby = "test_transactions_state_from_commit"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+tags = ["was:na(R09)", "spec:D622"]
 
 [[test]]
 id = "transactions__test_mark_transaction_state_as_committed"
