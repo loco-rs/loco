@@ -1,0 +1,106 @@
+//! D643: typed JSON path reads (`number_at`, `text_at`) on `Json<T>` columns. SQLite
+//! `json_extract`, PostgreSQL `jsonb_extract_path`. The same checks run on SQLite always and
+//! on PostgreSQL when `ORM_PG_URL` is set.
+
+// Tests fail by panicking.
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+use loco_orm::expr::JsonPath;
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::Dialect;
+use loco_orm::Json;
+use serde_json::{json, Value as Doc};
+
+#[model(table = "d643_jobs")]
+pub struct Job {
+    pub id: Id<Job>,
+    pub label: String,
+    pub args: Json<Doc>,
+}
+
+const SQLITE_DDL: [&str; 1] =
+    ["CREATE TABLE d643_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT NOT NULL, args TEXT NOT NULL)"];
+
+const POSTGRES_DDL: [&str; 2] = [
+    "DROP TABLE IF EXISTS d643_jobs",
+    "CREATE TABLE d643_jobs (id bigserial PRIMARY KEY, label text NOT NULL, args jsonb NOT NULL)",
+];
+
+#[test]
+fn snapshots() {
+    let q = Job::filter(Job::args.number_at(&["tenant", "id"]).eq(42.0));
+    assert_eq!(
+        q.to_sql(Dialect::Sqlite).unwrap(),
+        r#"SELECT "d643_jobs"."id", "d643_jobs"."label", "d643_jobs"."args" FROM "d643_jobs" WHERE CASE WHEN json_type("d643_jobs"."args", '$."tenant"."id"') IN ('integer', 'real') THEN json_extract("d643_jobs"."args", '$."tenant"."id"') END = ?"#
+    );
+    let sql = q.to_sql(Dialect::Postgres).unwrap();
+    assert!(
+        sql.contains(
+            "jsonb_typeof(jsonb_extract_path(\"d643_jobs\".\"args\", 'tenant', 'id')) = 'number'"
+        ),
+        "{sql}"
+    );
+    assert!(sql.contains("::float8 END = $1"), "{sql}");
+}
+
+async fn seed_rows(db: &Db) -> Result<()> {
+    for (label, args) in [
+        ("int", json!({"tenant_id": 42, "name": "a"})),
+        ("float", json!({"tenant_id": 42.0, "name": "b"})),
+        ("string", json!({"tenant_id": "42", "name": "c"})),
+        ("other", json!({"tenant_id": 7, "name": "42"})),
+        ("missing", json!({"name": "d"})),
+        ("null", json!({"tenant_id": null})),
+        ("nested", json!({"a": {"b": {"c": 42}}})),
+    ] {
+        Job::new().label(label).args(Json(args)).create(db).await?;
+    }
+    Ok(())
+}
+
+async fn checks(db: &Db) -> Result<()> {
+    seed_rows(db).await?;
+    let labels =
+        |q: Query<Job>| async move { q.order_by(Job::id).select(Job::label).all(db).await };
+    // A JSON number 42 or 42.0; the string "42" is not one.
+    let n = labels(Job::filter(Job::args.number_at(&["tenant_id"]).eq(42.0))).await?;
+    assert_eq!(n, ["int", "float"]);
+    // Text reads only strings.
+    let s = labels(Job::filter(Job::args.text_at(&["tenant_id"]).eq("42"))).await?;
+    assert_eq!(s, ["string"]);
+    let name = labels(Job::filter(Job::args.text_at(&["name"]).eq("42"))).await?;
+    assert_eq!(name, ["other"]);
+    // A nested path; a missing key or a JSON null reads as SQL NULL.
+    let deep = labels(Job::filter(Job::args.number_at(&["a", "b", "c"]).eq(42.0))).await?;
+    assert_eq!(deep, ["nested"]);
+    let absent = labels(Job::filter(Job::args.number_at(&["tenant_id"]).is_null())).await?;
+    assert_eq!(absent, ["string", "missing", "null", "nested"]);
+    let range = labels(Job::filter(Job::args.number_at(&["tenant_id"]).lt(10.0))).await?;
+    assert_eq!(range, ["other"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn sqlite() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    for ddl in SQLITE_DDL {
+        raw::execute(ddl).run(&db).await?;
+    }
+    checks(&db).await
+}
+
+#[tokio::test]
+async fn postgres() -> Result<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("d643_json_path: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    for ddl in POSTGRES_DDL {
+        raw::execute(ddl).run(&db).await?;
+    }
+    checks(&db).await?;
+    raw::execute("DROP TABLE d643_jobs").run(&db).await?;
+    Ok(())
+}

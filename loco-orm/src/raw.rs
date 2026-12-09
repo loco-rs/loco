@@ -528,6 +528,7 @@ impl ResultSet {
 }
 
 /// A raw statement whose rows come back as a [`ResultSet`]; built by [`select_all`].
+#[doc(hidden)]
 pub struct SelectAll {
     sql: String,
     binds: Vec<Bind>,

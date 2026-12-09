@@ -27,6 +27,7 @@ mod driver;
 mod render;
 
 pub mod coded;
+pub mod database_url;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -37,19 +38,26 @@ pub mod load;
 pub mod migrate;
 pub mod model;
 pub mod password;
+pub mod pg;
+pub mod pool_settings;
 pub mod present;
 pub mod query;
 pub mod query_logs;
 pub mod rails_time;
 pub mod raw;
 pub mod statement_cache;
+pub mod structure;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
-#[cfg(feature = "guide")]
+///
+/// Absent from trybuild's probe builds (`--cfg trybuild`): these models implement the column
+/// traits, so under `--all-features` rustc's "other types implement `X`" help list would name
+/// them and the recorded `.stderr` files would differ between feature sets (D605).
+#[cfg(all(feature = "guide", not(trybuild)))]
 #[doc(hidden)]
 #[path = "scope/bookstore.rs"]
 pub mod guide_bookstore;
-#[cfg(feature = "guide")]
+#[cfg(all(feature = "guide", not(trybuild)))]
 #[doc(hidden)]
 pub mod guide {
     pub use crate::guide_bookstore as bookstore;
@@ -76,12 +84,12 @@ pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
 pub use error::{Error, Result};
 pub use exec::{
-    after_all_commit, CacheHit, CacheStats, Cached, Clock, ConnectOptions, Connection, Db,
-    DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry,
-    FixedClock, InTransaction, InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch,
-    Operation, Primary, Purpose, QueuesCommit, Replica, Savepoint, Signing, StatementEvent,
-    Suppressed, SystemClock, Transact, Transaction, TransactionEvent, TransactionHandle,
-    TransactionKind, TransactionOutcome, TransactionState,
+    after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
+    Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
+    ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
+    MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
+    Savepoint, Signing, StatementEvent, Suppressed, SystemClock, Transact, Transaction,
+    TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
@@ -166,6 +174,7 @@ pub mod prelude {
         Record as _, Required as _, SignedId as _, SoftDelete as _, Writable as _,
     };
     pub use crate::password::{password, SecurePassword as _};
+    pub use crate::pg::{GeometricOps as _, HstoreOps as _, NetOps as _, RangeOps as _};
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
     pub use crate::validate::Holding as _;
@@ -177,10 +186,11 @@ pub mod prelude {
 pub mod sql {
     pub use crate::ast::DatePart;
     pub use crate::expr::{
-        abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce, coalesce_of,
-        concat, count, count_distinct, count_of, cube, dense_rank, extract, greatest,
-        grouping_sets, joined, lag, lead, least, length, lower, max, min, null, rank, rollup,
-        row_number, sum, sum_distinct, together, upper, val, Bound, Frame, GroupingElement, Window,
+        abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce,
+        coalesce_joined, coalesce_of, concat, count, count_distinct, count_of, cube, date,
+        dense_rank, extract, greatest, grouping_sets, joined, lag, lead, least, length, lower,
+        ltrim, max, min, null, rank, rollup, row_number, rtrim, sum, sum_distinct, together, trim,
+        upper, val, Bound, Frame, GroupingElement, Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;

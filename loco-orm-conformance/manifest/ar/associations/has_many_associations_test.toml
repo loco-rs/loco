@@ -2155,9 +2155,9 @@ area = "associations"
 ruby = "test_get_ids_for_association_on_new_record_does_not_try_to_find_records"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
+status = "compile-fail"
 decision = "D115"
-tags = ["was:na(R09)", "was:na(R01)"]
+tags = ["was:na(R09)", "was:na(R01)", "d575:was:deferred(unsaved-owner)"]
 
 [[test]]
 id = "associations__has_many_associations__test_set_ids_for_association_on_new_record_applies_association_correctly"
@@ -2166,9 +2166,9 @@ area = "associations"
 ruby = "test_set_ids_for_association_on_new_record_applies_association_correctly"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
+status = "port"
 decision = "D115"
-tags = ["was:na(R09)", "was:na(R18)"]
+tags = ["was:na(R09)", "was:na(R18)", "d575:was:deferred(unsaved-owner)"]
 
 [[test]]
 id = "associations__has_many_associations__test_assign_ids_ignoring_blanks"
@@ -2312,9 +2312,9 @@ area = "associations"
 ruby = "test_calling_first_nth_or_last_on_new_record_should_not_run_queries"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
+status = "compile-fail"
 decision = "D115"
-tags = ["was:na(R09)", "was:na(R01)"]
+tags = ["was:na(R09)", "was:na(R01)", "d575:was:deferred(unsaved-owner)"]
 
 [[test]]
 id = "associations__has_many_associations__test_calling_first_or_last_with_integer_on_association_should_not_load_association"
@@ -2755,7 +2755,9 @@ area = "associations"
 ruby = "test_collection_association_with_private_kernel_method"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "associations__has_many_associations__test_association_with_or_doesnt_set_inverse_instance_key"
@@ -2830,9 +2832,9 @@ area = "associations"
 ruby = "test_has_many_associations_on_new_records_use_null_relations"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "deferred(unsaved-owner)"
+status = "compile-fail"
 decision = "D115"
-tags = ["was:na(R09)", "was:na(R01)"]
+tags = ["was:na(R09)", "was:na(R01)", "d575:was:deferred(unsaved-owner)"]
 
 [[test]]
 id = "associations__has_many_associations__test_collection_proxy_respects_default_scope"
@@ -3184,8 +3186,8 @@ ruby = "test_loading_association_in_validate_callback_doesnt_affect_persistence"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R01)"
-decision = "D127"
-tags = ["was:na(R01)", "t1e:was:port"]
+decision = "D724"
+tags = ["was:na(R01)", "t1e:was:port", "spec:D724"]
 
 [[test]]
 id = "associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save"
