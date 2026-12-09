@@ -3,7 +3,7 @@
 use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
 
-use crate::ast::{BinOp, DatePart, FrameBound, FrameUnit, Func, Node, Nulls, OrderAst, WindowAst};
+use crate::ast::{BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, WindowAst};
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
@@ -929,6 +929,27 @@ pub trait Text: IntoExpr<Type = String> {
         Cond::from_node(pattern.into().node(self, true, true))
     }
 
+    /// `self ~ pattern`: POSIX regular-expression match (PostgreSQL; rendering on
+    /// SQLite is `Error::Unsupported`, as Arel raises there).
+    fn regexp(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), false, false))
+    }
+
+    /// Case-insensitive `regexp`: `self ~* pattern`.
+    fn regexp_ci(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), false, true))
+    }
+
+    /// `self !~ pattern`.
+    fn not_regexp(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), true, false))
+    }
+
+    /// Case-insensitive `not_regexp`: `self !~* pattern`.
+    fn not_regexp_ci(self, pattern: impl Into<String>) -> Cond<Self::Scope> {
+        Cond::from_node(regexp_node(self.into_node(), pattern.into(), true, true))
+    }
+
     /// The text contains `literal` (no wildcards).
     fn contains(self, literal: impl Into<String>) -> Cond<Self::Scope> {
         Cond::from_node(Node::Contains {
@@ -955,6 +976,15 @@ pub trait Text: IntoExpr<Type = String> {
 }
 
 impl<X: IntoExpr<Type = String>> Text for X {}
+
+fn regexp_node(expr: Node, pattern: String, negated: bool, case_insensitive: bool) -> Node {
+    Node::Regexp {
+        expr: Box::new(expr),
+        pattern: Box::new(Node::Bind(Bind::Text(pattern))),
+        negated,
+        case_insensitive,
+    }
+}
 
 /// Naming a select-list entry, available on every expression.
 pub trait Alias: IntoExpr {
@@ -1533,17 +1563,43 @@ impl Bound {
 pub struct Frame {
     unit: FrameUnit,
     start: Bound,
-    end: Bound,
+    /// `None`: the frame is just `unit start` (`ROWS 5 PRECEDING`), which runs to the current row.
+    end: Option<Bound>,
 }
 
 impl Frame {
+    const fn end_ast(self) -> Option<FrameBound> {
+        match self.end {
+            Some(end) => Some(end.ast()),
+            None => None,
+        }
+    }
+
+    /// `ROWS start`: from `start` to the current row.
+    #[must_use]
+    pub const fn rows_from(start: Bound) -> Self {
+        Self { unit: FrameUnit::Rows, start, end: None }
+    }
+
+    /// `RANGE start`: from `start` to the current row.
+    #[must_use]
+    pub const fn range_from(start: Bound) -> Self {
+        Self { unit: FrameUnit::Range, start, end: None }
+    }
+
+    /// `GROUPS start`: from `start` to the current row.
+    #[must_use]
+    pub const fn groups_from(start: Bound) -> Self {
+        Self { unit: FrameUnit::Groups, start, end: None }
+    }
+
     /// `ROWS BETWEEN start AND end`: bounds count rows.
     #[must_use]
     pub const fn rows(start: Bound, end: Bound) -> Self {
         Self {
             unit: FrameUnit::Rows,
             start,
-            end,
+            end: Some(end),
         }
     }
 
@@ -1554,7 +1610,7 @@ impl Frame {
         Self {
             unit: FrameUnit::Range,
             start,
-            end,
+            end: Some(end),
         }
     }
 
@@ -1564,7 +1620,7 @@ impl Frame {
         Self {
             unit: FrameUnit::Groups,
             start,
-            end,
+            end: Some(end),
         }
     }
 }
@@ -1626,8 +1682,37 @@ impl<S> Window<S> {
     /// from the start of the partition through the current row and its ties.
     #[must_use]
     pub const fn frame(mut self, frame: Frame) -> Self {
-        self.ast.frame = Some((frame.unit, frame.start.ast(), frame.end.ast()));
+        self.ast.frame = Some((frame.unit, frame.start.ast(), frame.end_ast()));
         self
+    }
+
+    /// A reference to a window the query defines with `window(name, ..)`: `OVER "name"`.
+    #[must_use]
+    pub fn named(name: &'static str) -> Self {
+        Self {
+            ast: WindowAst {
+                named: Some((name, true)),
+                ..WindowAst::default()
+            },
+            _marker: PhantomData,
+        }
+    }
+
+    /// Like [`Window::named`], with the name written as given instead of quoted: `OVER name`
+    /// (Arel's `over(Arel.sql("name"))`).
+    #[must_use]
+    pub fn named_unquoted(name: &'static str) -> Self {
+        Self {
+            ast: WindowAst {
+                named: Some((name, false)),
+                ..WindowAst::default()
+            },
+            _marker: PhantomData,
+        }
+    }
+
+    pub(crate) fn into_ast(self) -> WindowAst {
+        self.ast
     }
 }
 
@@ -2226,6 +2311,7 @@ macro_rules! row_compare {
         }
     };
 }
+row_compare!((A, a, 0));
 row_compare!((A, a, 0), (B, b, 1));
 row_compare!((A, a, 0), (B, b, 1), (C, c, 2));
 row_compare!((A, a, 0), (B, b, 1), (C, c, 2), (D, d, 3));
@@ -2254,3 +2340,95 @@ expr_arithmetic! {
     Mul, mul, Mul;
     Div, div, Div;
 }
+
+/// A `GROUP BY` element that groups by several dimensions at once (PostgreSQL's
+/// `CUBE`, `ROLLUP` and `GROUPING SETS`; D565). Built by [`cube`], [`rollup`] and
+/// [`grouping_sets`], read by `group_by`. SQLite has none of them: the statement fails
+/// with `Error::Unsupported`.
+#[derive(Clone, Debug)]
+pub struct GroupingElement<S> {
+    pub(crate) node: Node,
+    _marker: PhantomData<fn() -> S>,
+}
+
+/// One dimension of a grouping: a column or expression, or a parenthesised group of them
+/// built by [`together`].
+pub trait Dimension {
+    /// The tables the dimension reads.
+    type Scope;
+    #[doc(hidden)]
+    fn dimension_node(self) -> Node;
+}
+
+impl<X: IntoExpr> Dimension for X {
+    type Scope = X::Scope;
+    fn dimension_node(self) -> Node {
+        self.into_node()
+    }
+}
+
+/// Several columns that form one dimension: `CUBE ((a, b), c)` rather than `CUBE (a, b, c)`.
+#[derive(Clone, Debug)]
+pub struct Together<T>(T);
+
+/// A parenthesised group of columns taken as one dimension of [`cube`], [`rollup`] or
+/// [`grouping_sets`].
+pub fn together<T: RowCompare>(columns: T) -> Together<T> {
+    Together(columns)
+}
+
+impl<T: RowCompare> Dimension for Together<T> {
+    type Scope = T::Scope;
+    fn dimension_node(self) -> Node {
+        self.0.row_node()
+    }
+}
+
+/// A tuple of [`Dimension`]s.
+pub trait Dimensions {
+    /// The tables the dimensions read.
+    type Scope;
+    #[doc(hidden)]
+    fn dimension_nodes(self) -> Vec<Node>;
+}
+
+macro_rules! dimensions {
+    ($(($t:ident, $i:tt)),+) => {
+        impl<$($t: Dimension),+> Dimensions for ($($t,)+) {
+            type Scope = ($($t::Scope,)+);
+            fn dimension_nodes(self) -> Vec<Node> {
+                vec![$(self.$i.dimension_node()),+]
+            }
+        }
+    };
+}
+dimensions!((A, 0));
+dimensions!((A, 0), (B, 1));
+dimensions!((A, 0), (B, 1), (C, 2));
+dimensions!((A, 0), (B, 1), (C, 2), (D, 3));
+
+fn grouping<D: Dimensions>(kind: GroupingKind, dimensions: D) -> GroupingElement<D::Scope> {
+    GroupingElement {
+        node: Node::Grouping(kind, dimensions.dimension_nodes()),
+        _marker: PhantomData,
+    }
+}
+
+/// `CUBE (a, b, ..)`: a group for every combination of the dimensions (PostgreSQL).
+pub fn cube<D: Dimensions>(dimensions: D) -> GroupingElement<D::Scope> {
+    grouping(GroupingKind::Cube, dimensions)
+}
+
+/// `ROLLUP (a, b, ..)`: a group for every prefix of the dimensions (PostgreSQL).
+pub fn rollup<D: Dimensions>(dimensions: D) -> GroupingElement<D::Scope> {
+    grouping(GroupingKind::Rollup, dimensions)
+}
+
+/// `GROUPING SETS (a, b, ..)`: a group for each listed dimension (PostgreSQL).
+pub fn grouping_sets<D: Dimensions>(dimensions: D) -> GroupingElement<D::Scope> {
+    grouping(GroupingKind::Sets, dimensions)
+}
+
+/// Witness: a [`GroupingElement`] given to `group_by`.
+#[doc(hidden)]
+pub struct ByGrouping<I>(PhantomData<fn() -> I>);

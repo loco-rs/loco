@@ -72,7 +72,7 @@ area = "misc"
 ruby = "test_cache_key_for_relation_with_table_alias"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "deferred(cache-key)"
+status = "port"
 decision = "D255"
 
 [[test]]

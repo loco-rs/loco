@@ -107,7 +107,22 @@ pub enum FrameBound {
 pub struct WindowAst {
     pub partition: Vec<Node>,
     pub order: Vec<OrderAst>,
-    pub frame: Option<(FrameUnit, FrameBound, FrameBound)>,
+    /// `unit start` (no end: `ROWS 5 PRECEDING`) or `unit BETWEEN start AND end`.
+    pub frame: Option<(FrameUnit, FrameBound, Option<FrameBound>)>,
+    /// A reference to a window the select defines (`OVER "w"`); the `bool` is whether the name
+    /// is written as an identifier (quoted) or as given. When set, the other fields are unused.
+    pub named: Option<(&'static str, bool)>,
+}
+
+/// Which multi-dimensional grouping a [`Node::Grouping`] is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroupingKind {
+    /// `CUBE (..)`.
+    Cube,
+    /// `ROLLUP (..)`.
+    Rollup,
+    /// `GROUPING SETS (..)`.
+    Sets,
 }
 
 /// An expression node.
@@ -145,6 +160,13 @@ pub enum Node {
         case_insensitive: bool,
         /// The `ESCAPE` character, when the pattern names one.
         escape: Option<char>,
+    },
+    /// POSIX regular-expression match: `~`, `~*`, `!~`, `!~*` (PostgreSQL only).
+    Regexp {
+        expr: Box<Self>,
+        pattern: Box<Self>,
+        negated: bool,
+        case_insensitive: bool,
     },
     StartsWith {
         expr: Box<Self>,
@@ -200,8 +222,14 @@ pub enum Node {
     Cast(Box<Self>, LogicalType),
     /// `*`: every column of a derived table.
     Star,
+    /// `"table".*`: every column of a table whose model the statement has not got; a reader
+    /// finds the columns it wants by name (a through hop's middle table, D542).
+    TableStar(&'static str),
     /// `(a, b, ..)`: a row value (a composite key, Rails `where([:a, :b] => [[..]])`).
     Row(Vec<Self>),
+    /// `CUBE (a, (b, c))`, `ROLLUP (..)` or `GROUPING SETS (..)` (PostgreSQL, D565): a
+    /// `GROUP BY` element. A [`Node::Row`] among the items is one parenthesised dimension.
+    Grouping(GroupingKind, Vec<Self>),
     /// `(SELECT …)` as a value: a scalar subquery (D79).
     Scalar(Box<SelectAst>),
     /// `expr [NOT] IN (SELECT …)` (D71.3).
@@ -266,7 +294,13 @@ impl Node {
         let sub = |n: &Self| n.retable(from, to).map(Box::new);
         Some(match self {
             Self::Column { table, column } if *table == from => Self::Column { table: to, column },
-            Self::Column { .. } | Self::Bind(_) | Self::Const(_) => self.clone(),
+            Self::Column { .. } | Self::Bind(_) | Self::Const(_) | Self::CountStar => self.clone(),
+            Self::Func(f, args) => Self::Func(
+                *f,
+                args.iter()
+                    .map(|n| n.retable(from, to))
+                    .collect::<Option<_>>()?,
+            ),
             Self::Binary(l, op, r) => Self::Binary(sub(l)?, *op, sub(r)?),
             Self::Not(e) => Self::Not(sub(e)?),
             Self::IsNull(e) => Self::IsNull(sub(e)?),
@@ -300,6 +334,17 @@ impl Node {
                 negated: *negated,
                 case_insensitive: *case_insensitive,
                 escape: *escape,
+            },
+            Self::Regexp {
+                expr,
+                pattern,
+                negated,
+                case_insensitive,
+            } => Self::Regexp {
+                expr: sub(expr)?,
+                pattern: sub(pattern)?,
+                negated: *negated,
+                case_insensitive: *case_insensitive,
             },
             Self::StartsWith { expr, literal } => Self::StartsWith {
                 expr: sub(expr)?,
@@ -360,6 +405,7 @@ impl Node {
             | Self::InQuery { expr, .. }
             | Self::Between { expr, .. }
             | Self::Like { expr, .. }
+            | Self::Regexp { expr, .. }
             | Self::StartsWith { expr, .. }
             | Self::EndsWith { expr, .. }
             | Self::Contains { expr, .. } => is(expr),
@@ -441,7 +487,7 @@ impl Node {
                 low.collect_columns(out);
                 high.collect_columns(out);
             }
-            Self::Like { expr, pattern, .. } => {
+            Self::Like { expr, pattern, .. } | Self::Regexp { expr, pattern, .. } => {
                 expr.collect_columns(out);
                 pattern.collect_columns(out);
             }
@@ -544,6 +590,8 @@ pub struct OrderAst {
 #[derive(Clone, Debug, PartialEq)]
 pub struct JoinAst {
     pub left: bool,
+    /// `FULL JOIN` (both sides keep their unmatched rows); `left` is false when set.
+    pub full: bool,
     pub table: &'static str,
     /// `table AS alias`: the name the joined table goes by (D79).
     pub alias: Option<&'static str>,
@@ -598,6 +646,8 @@ pub struct CteAst {
     pub columns: Vec<&'static str>,
     pub query: SelectAst,
     pub recursive: bool,
+    /// `AS MATERIALIZED (..)` (`Some(true)`) / `AS NOT MATERIALIZED (..)` (`Some(false)`); `None` leaves it to the planner.
+    pub materialized: Option<bool>,
 }
 
 /// A `SELECT`.
@@ -613,11 +663,20 @@ pub struct SelectAst {
     /// When set (and `from` is not), the rows come from this table (a common table) read under
     /// the name `table`: `FROM "posts_with_tags" AS "posts"` (D247).
     pub from_table: Option<&'static str>,
+    /// The model's table is read under this name (Rails `Relation.create(Model, table:
+    /// arel_table.alias(..))`): `FROM "developers" AS "omg_developers"`. Every column the
+    /// statement names reads through the alias; the rewrite happens when the statement renders,
+    /// so a condition added after `from_alias` is covered too.
+    pub alias: Option<&'static str>,
     pub columns: Vec<Node>,
+    /// The select has no projection at all (Arel's `SELECT FROM ..`): `columns` is not read.
+    pub bare: bool,
     pub joins: Vec<JoinAst>,
     pub filter: Option<Node>,
     pub group_by: Vec<Node>,
     pub having: Option<Node>,
+    /// `WINDOW "name" AS (..)` definitions, in the order given (D538).
+    pub windows: Vec<(&'static str, WindowAst)>,
     pub order: Vec<OrderAst>,
     pub limit: Option<u64>,
     pub offset: Option<u64>,
@@ -737,6 +796,37 @@ pub fn add_note(notes: &mut Vec<&'static str>, note: &'static str) {
 }
 
 impl SelectAst {
+    /// This select with its table read under [`alias`](Self::alias): every column of the model's
+    /// table renamed to the alias, `FROM "table" AS "alias"`. `None` when a clause holds an
+    /// expression `Node::retable` does not rewrite (a subquery, say).
+    #[must_use]
+    pub fn under_alias(&self) -> Option<Self> {
+        let alias = self.alias?;
+        let from = self.table;
+        let sub = |n: &Node| n.retable(from, alias);
+        let mut out = self.clone();
+        out.alias = None;
+        out.from_table = Some(self.from_table.unwrap_or(from));
+        out.table = alias;
+        out.columns = self.columns.iter().map(sub).collect::<Option<_>>()?;
+        out.filter = match &self.filter {
+            Some(n) => Some(sub(n)?),
+            None => None,
+        };
+        out.having = match &self.having {
+            Some(n) => Some(sub(n)?),
+            None => None,
+        };
+        out.group_by = self.group_by.iter().map(sub).collect::<Option<_>>()?;
+        for (o, n) in out.order.iter_mut().zip(&self.order) {
+            o.expr = sub(&n.expr)?;
+        }
+        for (j, n) in out.joins.iter_mut().zip(&self.joins) {
+            j.on = sub(&n.on)?;
+        }
+        Some(out)
+    }
+
     /// `SELECT <columns> FROM <table>`.
     pub const fn new(table: &'static str, columns: Vec<Node>) -> Self {
         Self {
@@ -745,11 +835,14 @@ impl SelectAst {
             kind: StatementKind::Load,
             from: None,
             from_table: None,
+            alias: None,
             columns,
+            bare: false,
             joins: Vec::new(),
             filter: None,
             group_by: Vec::new(),
             having: None,
+            windows: Vec::new(),
             order: Vec::new(),
             limit: None,
             offset: None,

@@ -201,7 +201,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Equality should handle nil"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -248,7 +248,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::IsNotDistinctFrom should handle column names on both sides"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "port"
+tags = ["ar:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_nil"
@@ -267,7 +268,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::IsDistinctFrom should handle column names on both sides"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "port"
+tags = ["ar:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_nil"
@@ -276,7 +278,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::IsDistinctFrom should handle nil"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(is-distinct-from)"
+status = "port"
+tags = ["ar:was:deferred(is-distinct-from)"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_string_subclass"
@@ -362,7 +365,7 @@ area = "arel"
 ruby = "test_the to_sql visitor should apply Not to the whole expression"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_as"
@@ -731,8 +734,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseAnd"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseor"
@@ -741,8 +744,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseOr"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor"
@@ -751,8 +754,9 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseXor"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
-tags = ["t1e:was:port"]
+status = "na(R17)"
+decision = "D79"
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftleft"
@@ -761,8 +765,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseShiftLeft"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftright"
@@ -771,8 +775,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle BitwiseShiftRight"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_arbitrary_operators"
@@ -790,8 +794,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::UnaryOperation should handle BitwiseNot"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(bitwise-ops)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["ar:was:deferred(bitwise-ops)", "t1e:was:port"]
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_arbitrary_operators"
@@ -1213,7 +1217,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Cte handles CTEs with a MATERIALIZED modifier"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(cte-materialized)"
+status = "port"
 tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]
@@ -1223,7 +1227,7 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Cte handles CTEs with a NOT MATERIALIZED modifier"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "deferred(cte-materialized)"
+status = "port"
 tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]

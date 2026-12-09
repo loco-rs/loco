@@ -12,6 +12,7 @@ use loco_orm_conformance::ar::assoc::ah::{SrAuthor, SrEssay};
 use loco_orm_conformance::ar::hm::HmAuthor;
 use loco_orm_conformance::schema::e::Essay;
 use loco_orm_conformance::ar::assoc::e3;
+use loco_orm_conformance::ar::assoc::ea::{EaPerson, Number1FansPeople, PrimaryContactsPeople};
 use loco_orm_conformance::ar::cr::{
     CrBook, CrCpkComment, CrCpkPost, CrOrder, CrOrderAgreement, ShBlogPost, ShComment,
 };
@@ -1802,11 +1803,41 @@ async fn associations__eager__test_limited_eager_with_multiple_order_columns() {
 
 #[tokio::test]
 async fn associations__eager__test_limited_eager_with_numeric_in_association() {
-    // Rails L1019: `includes` of readers, primary_contact and number1_fan with a limit over `has_many` and a condition on the self-joined `number1_fans_people`; `eager_load_as` is one aliased link per call and does not nest a limit over the windowed parents.
-    if gap("eager-load-self-join") {
-        return;
-    }
-    unreachable!("known gap: eager-load-self-join");
+    // `includes(:readers, :primary_contact, :number1_fan)` with a limit over the `has_many`, a raw
+    // condition on `number1_fans_people`, `order("people.id")`: the ids are limited first (the
+    // joins and the condition in it), then the rows of those ids are read in one wide select.
+    let cx = Cx::new(&["people", "readers"]).await;
+    let tx = cx.tx().await;
+    // The fixture accessors `people(:david, :susan)` send two finds before the statement under test.
+    let (people, sql) = loco_orm_conformance::sql::capture(async {
+        for id in [2, 3] {
+            EaPerson::find(Id::new(id), &tx).await.unwrap();
+        }
+        EaPerson::query()
+            .eager_load(EaPerson::readers)
+            .eager_load_as::<PrimaryContactsPeople, _, _>(EaPerson::primary_contact)
+            .eager_load_as::<Number1FansPeople, _, _>(EaPerson::number1_fan)
+            .filter(Number1FansPeople::col(EaPerson::first_name).like("M%"))
+            .order_by(EaPerson::id)
+            .limit(2)
+            .offset(0)
+            .all(&tx)
+            .await
+    })
+    .await;
+    let people = people.unwrap();
+    // The two fixture finds are compared. The `limited_ids_for` statement under them names
+    // `number1_fans_people.first_name`, a column of a join alias, which the comparator does not
+    // resolve (GAPS-PP `oracle-join-alias-qualifier`); the wide read after it is Rails' `t0_rN`
+    // column list, which the closed equivalence list has no reason for.
+    loco_orm_conformance::oracle::check_sql_head(
+        "L1020",
+        &loco_orm_conformance::sql::Sql {
+            statements: sql.statements[..2].to_vec(),
+            binds: sql.binds[..2].to_vec(),
+        },
+    );
+    check("L1020", &people.iter().map(|p| &**p).collect::<Vec<_>>());
 }
 
 #[tokio::test]

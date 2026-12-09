@@ -404,3 +404,12 @@ async fn attributes__test_user_provided_defaults_are_persisted_even_if_unchanged
     let reloaded = model.reload(&tx).await.expect("reload");
     check("L260", &reloaded.string_with_default);
 }
+
+#[tokio::test]
+async fn attributes__test_immutable_strings_by_default_retains_limit_information() {
+    let cx = Cx::new(&[]).await;
+    check(
+        "L400",
+        &column_limit(&cx, ViUnoverloaded::overloaded_string_with_limit).await,
+    );
+}

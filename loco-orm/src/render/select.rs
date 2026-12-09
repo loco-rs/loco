@@ -14,7 +14,7 @@
 
 use super::compound::{compound, lock_clause, with_clause};
 use super::dialect::{Postgres, SqlDialect, Sqlite};
-use super::expr::{expr, list_w, table_ref, R};
+use super::expr::{expr, list_w, table_ref, window_body, R};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{Node, Nulls, SelectAst, Statement};
 use crate::error::{Dialect, Error};
@@ -106,6 +106,15 @@ pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, 
     if let Some(message) = &ast.invalid {
         return Err(Error::Configuration(message.clone()));
     }
+    if ast.alias.is_some() {
+        return match ast.under_alias() {
+            Some(aliased) => statement::<D, S>(&aliased, cleared, out),
+            None => Err(Error::Unsupported {
+                feature: "a table alias over a subquery or other expression",
+                dialect: D::DIALECT,
+            }),
+        };
+    }
     if let Some(feature) = ast.pending {
         return Err(Error::Unsupported {
             feature,
@@ -130,7 +139,8 @@ pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, 
 }
 
 fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
-    out.push("SELECT ");
+    let bare = ast.bare && ast.optimizer_hints.is_empty() && !ast.distinct;
+    out.push(if bare { "SELECT" } else { "SELECT " });
     if S::WRITES_SQL && !ast.optimizer_hints.is_empty() {
         // Arel writes the hints between `SELECT` and the quantifier: `SELECT /*+ H */ DISTINCT ..`.
         out.push("/*+ ");
@@ -145,7 +155,8 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     if ast.distinct {
         out.push("DISTINCT ");
     }
-    if ast.columns.is_empty() {
+    if bare {
+    } else if ast.columns.is_empty() {
         out.push(if ast.probe { "1 AS one" } else { "1" });
     } else {
         list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))?;
@@ -160,7 +171,8 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         None if ast.from_table.is_some() => {
             out.push(" FROM ");
             table_ref(out, ast.from_table.unwrap_or_default());
-            out.push(" AS ");
+            // Arel's PostgreSQL visitor writes a table alias without `AS` (`FROM "t" "a"`).
+            out.push(if D::DIALECT == Dialect::Postgres { " " } else { " AS " });
             out.ident(ast.table);
         }
         None if ast.tableless => {}
@@ -170,7 +182,9 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         }
     }
     for join in &ast.joins {
-        out.push(if join.left {
+        out.push(if join.full {
+            " FULL JOIN "
+        } else if join.left {
             " LEFT JOIN "
         } else {
             " INNER JOIN "
@@ -203,6 +217,16 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     if let Some(having) = &ast.having {
         out.push(" HAVING ");
         expr::<D, S>(having, out)?;
+    }
+    if !ast.windows.is_empty() {
+        out.push(" WINDOW ");
+        list_w(out, &ast.windows, |o, (name, window)| {
+            o.ident(name);
+            o.push(" AS (");
+            window_body::<D, S>(window, o)?;
+            o.push_char(')');
+            Ok(())
+        })?;
     }
     // Arel ends every select core with its comment (`to_sql.rb:163`): nested selects, compound
     // arms and CTE bodies carry their own notes (D166.x).

@@ -124,14 +124,8 @@ async fn associations__test_has_many_through_with_annotation_includes_a_query_co
 #[tokio::test]
 async fn associations__test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading(
 ) {
-    // Rails reads a through preload hop by hop (the scope's comment on the `treasures` read, no
-    // `price_estimates` read when there are no treasures); loco-orm reads the target through one
-    // join keyed by `IN (..)`.
-    if known_gap(OracleDialect::Sqlite, "through-annotation-sql")
-        || known_gap(OracleDialect::Postgres, "through-annotation-sql")
-    {
-        return;
-    }
+    // Rails reads a through preload hop by hop: the scope's comment on the `treasures` read, and
+    // no `price_estimates` read when there are no treasures (D542).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, _) = capture(SpacePirate::query().first(&tx)).await;

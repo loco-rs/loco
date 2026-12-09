@@ -49,6 +49,16 @@ macro_rules! alias {
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// Read the model's table under the alias's name (Rails
+    /// `Relation.create(Model, table: Model.arel_table.alias("omg"))`): `FROM "developers" AS
+    /// "omg_developers"`, and every column of the statement, whatever the order the calls were
+    /// made in, is read through it. The alias must name this model's own table.
+    #[must_use]
+    pub fn from_alias<A: TableAlias<Model = M>>(mut self) -> Self {
+        self.ast.alias = Some(A::NAME);
+        self
+    }
+
     /// `INNER JOIN <table> AS <alias> ON <condition>`: join the table of the
     /// alias's model under the alias's name. The condition may read the tables
     /// already in scope and the alias.
@@ -62,6 +72,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             lateral: false,
             source: None,
             left: false,
+            full: false,
             assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
@@ -82,6 +93,28 @@ impl<M: Model, S, L> Query<M, S, L> {
             lateral: false,
             source: None,
             left: true,
+            full: false,
+            assoc: None,
+            table: <A::Model as Model>::TABLE,
+            alias: Some(A::NAME),
+            on: crate::query::with_soft_term::<A::Model>(condition.node(), A::NAME),
+        });
+        self.rescope()
+    }
+
+    /// `FULL JOIN <table> AS <alias> ON <condition>`: as `join_as`, and the unmatched rows of both
+    /// sides are kept, so the alias's columns are nullable in a projection.
+    pub fn full_join_as<A, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<Opt<A>>, L>
+    where
+        A: TableAlias,
+        S: Scope,
+        T: Within<S::Plus<A>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            source: None,
+            left: false,
+            lateral: false,
+            full: true,
             assoc: None,
             table: <A::Model as Model>::TABLE,
             alias: Some(A::NAME),
@@ -158,6 +191,35 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Name an alias the statement already joined, so its columns can be read (§161, D525).
+    /// A table reached by two paths of one `eager_load` tree is read the second time under
+    /// Rails' alias (`author_addresses_authors`); the typed column names the first visit only, so
+    /// declare the alias with [`alias!`](crate::alias) and bring it into the query's scope after
+    /// the `eager_load`s: `.eager_load(Post::author.eager_load(Author::author_address))
+    /// .eager_load(Post::authors.eager_load(Author::author_address))
+    /// .reads_alias::<AuthorAddressesAuthors>()`, then filter and order with
+    /// `AuthorAddressesAuthors::col(AuthorAddress::id)`. An alias the statement does not join
+    /// (a misspelt name, a join not yet added) is an error when the query runs.
+    pub fn reads_alias<A>(mut self) -> Query<M, S::Plus<Opt<A>>, L>
+    where
+        A: TableAlias,
+        S: Scope,
+    {
+        let joined = self
+            .ast
+            .joins
+            .iter()
+            .any(|j| j.alias == Some(A::NAME) && j.table == <A::Model as Model>::TABLE);
+        if !joined && self.ast.invalid.is_none() {
+            self.ast.invalid = Some(format!(
+                "`reads_alias`: the statement does not join `{}` as `{}`",
+                <A::Model as Model>::TABLE,
+                A::NAME
+            ));
+        }
+        self.rescope()
+    }
+
     /// `LEFT JOIN` along a relation, from an aliased table, under an alias.
     pub fn left_join_alias_from<F, A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<A>>, L>
     where
@@ -212,6 +274,7 @@ fn alias_join<R: Relation>(
         lateral: false,
         source: None,
         left,
+        full: false,
         assoc: None,
         table: hop.to_table,
         alias: Some(to),

@@ -243,3 +243,22 @@ pub async fn john(tx: &impl Primary) -> StoreUser {
         .await
         .expect("john")
 }
+
+/// `store :settings` whose `color` holds a nested hash (`"color" => { "jenny" => "blue" }`,
+/// `store_test.rb:236`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct NestedSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub homepage: Option<String>,
+}
+
+/// `Admin::User` over `admin_users`, with the nested `settings` document.
+#[model(table = "admin_users")]
+pub struct NestedStoreUser {
+    pub id: Id<NestedStoreUser>,
+    pub name: Option<String>,
+    #[column(max_len = 1024)]
+    pub settings: Option<Json<NestedSettings>>,
+}

@@ -112,6 +112,7 @@ async fn sqlite() -> Result<()> {
     statement_count(&db).await?;
     limited_order(&db).await?;
     hop_by_hop(&db).await?;
+    hop_sql(&db).await?;
     belongs_to_owner_scope(&db).await?;
     nested_eager_load(&db).await?;
     nested_alias_eager_load(&db).await?;
@@ -130,6 +131,7 @@ async fn postgres() -> Result<()> {
     statement_count(&db).await?;
     limited_order(&db).await?;
     hop_by_hop(&db).await?;
+    hop_sql(&db).await?;
     belongs_to_owner_scope(&db).await?;
     nested_eager_load(&db).await?;
     nested_alias_eager_load(&db).await?;
@@ -329,6 +331,31 @@ async fn hop_by_hop(db: &Db) -> Result<()> {
     let mut all_tags: Vec<&str> = loaded[0].tags().iter().map(|t| t.label.as_str()).collect();
     all_tags.sort_unstable();
     assert_eq!(all_tags, ["tag of Coffee", "tag of North Tea"]);
+    Ok(())
+}
+
+/// The statements of one owner's `through` preload (D542): the middle table is read as
+/// `ep_items.*` for `= <key>`, the target for the keys that table holds; SQL snapshot.
+async fn hop_sql(db: &Db) -> Result<()> {
+    let log: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = log.clone();
+    db.on_statement(move |e| {
+        if !e.is_transaction_control() {
+            sink.lock().unwrap().push(e.sql().to_owned());
+        }
+    });
+    let shop = Shop::query().order_by(Shop::id).first(db).await?.unwrap();
+    std::mem::take(&mut *log.lock().unwrap());
+    Preloader::on(vec![shop]).with(Shop::tags).run(db).await?;
+    let sent = std::mem::take(&mut *log.lock().unwrap());
+    let sent: Vec<String> = sent.iter().map(|s| s.replace("$1", "?").replace("$2", "?")).collect();
+    assert_eq!(
+        sent,
+        [
+            r#"SELECT "ep_items".* FROM "ep_items" WHERE "ep_items"."shop_id" = ?"#,
+            r#"SELECT "ep_tags"."id", "ep_tags"."item_id", "ep_tags"."label" FROM "ep_tags" WHERE "ep_tags"."item_id" IN (?, ?)"#,
+        ]
+    );
     Ok(())
 }
 

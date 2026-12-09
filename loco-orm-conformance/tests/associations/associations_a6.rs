@@ -274,6 +274,28 @@ async fn associations__test_loading_the_association_target_should_load_most_rece
 }
 
 #[tokio::test]
+async fn associations__test_loading_the_association_target_should_keep_child_records_marked_for_destruction(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ship = Ship::new()
+        .name("The good ship Dollypop")
+        .create(&tx)
+        .await
+        .unwrap();
+    let part = ship
+        .related(Ship::parts)
+        .create(ShipPart::new().name("Mast"), &tx)
+        .await
+        .unwrap();
+    // `part.mark_for_destruction`: the stored part is queued for destruction on the pending
+    // target of `ship.parts` (D519); the read target keeps the flag.
+    let graph = Graph::of(&ship).has_many(Ship::parts, Destroy(part));
+    let targets = graph.targets(Ship::parts);
+    check("L77", &targets[0].marked_for_destruction());
+}
+
+#[tokio::test]
 async fn associations__test_inverses_get_set_of_subsets_of_the_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
