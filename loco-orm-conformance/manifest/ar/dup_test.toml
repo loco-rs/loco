@@ -137,7 +137,9 @@ area = "persistence"
 ruby = "test_dup_locking_column_is_cleared"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D741"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_locking_column_is_not_dirty"
@@ -146,7 +148,9 @@ area = "persistence"
 ruby = "test_dup_locking_column_is_not_dirty"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
+decision = "D741"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_after_initialize_callbacks"
