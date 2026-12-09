@@ -1905,12 +1905,19 @@ D870: ledger G25-G29 typed close_period/holds agree (28/29, G13 deferred)
 D871: change_column using/using_back (PG USING), tests + guide; change-table rows traceless, status unchanged (D960)
 | D960 | RF | PG value types (range, hstore, geometric, money, network, infinity) as typed `loco_orm::pg` API with typed operators and `t.<type>` migration columns; Unsupported on SQLite; collation/generated/serial get both-dialect behaviour tests; manifest rows untouched | decisions/D960.md |
 | D964 | coord | layers.py: `pg_value` rank 1 (Row-only driver import), `pg_func`/fixtures/structure/pool_settings/database_url/integrity rank 6 | decisions/D964.md |
+| D1100 | coord | layers.py: `constraints` rank 6 (BK D889 module) | decisions/D1100.md |
 | D633 | HP | triage of the 10 base-merge failures: five stale test expectations fixed (preload key column, = ? for one owner, PG alias without AS, SQLite join-table integer); au stack overflow and ui trybuild wording are environment noise | decisions/D633.md |
 | D857 | AH | R01 re-triage batch 1: `valid?` sends no queries, nested_attributes 1091/1148 ported | decisions/D857.md |
 | D648 | SX | jobs SPEC 5.3 shapes via CORPUS_SHAPES/CORPUS_SCALE env on setup; 2 shape sets x SQLite+PG 0 diffs; pg_load jsonb number fix | decisions/D648.md |
+| D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
+| D1022 | HP | `Query::limit_per(partition, order, n)`: ROW_NUMBER per partition in a derived table keeping the model's columns; social.10 switched | decisions/D1022.md |
+| D858 | AH | `Saved::parent`: a saved graph keeps the parent it built; autosave 537 ported; strict_loading rows stay na(R01) | decisions/D858.md |
+| D859 | AH | nested_attributes 1091/1148 ported, supersedes D724 for those two rows | decisions/D859.md |
 D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger steps); full seed with periods/journals/entries/holds/snapshots/rates
 | D944 | SA | typed `date_trunc(TruncUnit, ts)` (hour/day/month/year buckets; PG `date_trunc`, SQLite `strftime`) for analytics.04 | decisions/D944.md |
 | D945 | SA | typed `json_text(doc, key)` (PG `->>`, SQLite `json_extract` with a quoted path) for analytics.23 | decisions/D945.md |
+| D947 | SA | typed correlated scalar subquery `Correlated::scalar(expr)` and `seconds_between(later, earlier)` (PG `EXTRACT(EPOCH ..)`, SQLite `julianday`) for analytics.36 | decisions/D947.md |
+| D948 | SA | typed `add_days(date, n)` (SQLite `date(x,'+N day')`, PG `x + INTERVAL`) so a recursive CTE can generate a day series; analytics.03 typed | decisions/D948.md |
 D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
 D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING SUM <> 0; regression test ag_decimal_aggregate; ledger G07 agrees
 D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
@@ -1922,11 +1929,9 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D650 | SX | fixtures loader: FK-violation check after load, record_timestamps=false honoured, !omap files; SQLite+PG tests; rows stay deferred(fixtures) | decisions/D650.md |
 | D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
 | D962 | RF | schema-qualified enum DDL | decisions/D962.md |
-| D947 | SA | typed correlated scalar subquery `Correlated::scalar(expr)` and `seconds_between(later, earlier)` (PG `EXTRACT(EPOCH ..)`, SQLite `julianday`) for analytics.36 | decisions/D947.md |
 | D886 | BK | cms.36-45 typed rewrite (no raw SQL, no loco-orm change); Ruby runner now runs steps in numeric order like Rust; cms 45/45 0 diffs | decisions/D886.md |
 | D887 | BK | cms.32-35 typed rewrite, no raw calls left | decisions/D887.md |
 | D606 | AR | First-line diagnostics naming column and type for 5 model-spanned probes and E0277 routing for set-op/cte probes | decisions/D606.md |
-| D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
 | D771 | IN | au_features runs its checks on a 256 MiB thread (debug stack overflow); i1_features and blackhole tests not reproducible on base | decisions/D771.md |
 | D948 | SA | typed `add_days(date, n)` (SQLite `date(x,'+N day')`, PG `x + INTERVAL`) so a recursive CTE can generate a day series; analytics.03 typed | decisions/D948.md |
 | D651 | SX | fixtures groups 1-3: identify_uuid + uuid keys, file-format tests, fixtures_features flake fix; PG sequence reset limited to integer keys | decisions/D651.md |
@@ -1938,3 +1943,9 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D657 | SX | fixtures (e): FixtureSets/load_each — fixtures into named Db handles | decisions/D657.md |
 | D658 | SX | fixtures: map of the 95 deferred(fixtures) rows to groups (a)-(e); 0 traced; beyond-(a)-(e) list | decisions/D658.md |
 | D659 | SX | collation: DbColumn.collation reflected on SQLite (CREATE text) and PG (attcollation); add/change_column keep it | decisions/D659.md |
+| D649 | SX | deferred(fixtures) 95 rows: all scope=out with no trace, so none ported; added composite_identify and PG serial reset to the fixtures loader | decisions/D649.md |
+| D888 | BK | pg-foreign-table/pg-extensions library support: foreign_tables, foreign_table_exists, extension_enabled, schema-qualified enable_extension | decisions/D888.md |
+| D889 | BK | pg session variables (`ConnectOptions::session_variable`) and `constraints::set_constraints`; rows stay deferred (no traces) | decisions/D889.md |
+| D890 | BK | structure dump/load typed env and psql flags (`StructureLoad`, `load_with`) + option/failure tests | decisions/D890.md |
+| D946 | SA | `json_text` becomes a one-line wrapper over `JsonPath::text_at`; `Func::JsonText` removed | decisions/D946.md |
+| D963 | RF | range functions and set operators | decisions/D963.md |

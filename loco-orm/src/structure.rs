@@ -40,6 +40,17 @@ pub struct StructureDump {
     pub schemas: Vec<String>,
     /// Extra `pg_dump` flags (ignored on SQLite).
     pub extra_flags: Vec<String>,
+    /// Environment variables for `pg_dump` (`PGSSLMODE`, `PGSSLCERT`, ..); ignored on SQLite.
+    pub env: Vec<(String, String)>,
+}
+
+/// Options of a structure load.
+#[derive(Clone, Debug, Default)]
+pub struct StructureLoad {
+    /// Extra `psql` flags (ignored on SQLite).
+    pub extra_flags: Vec<String>,
+    /// Environment variables for `psql` (`PGSSLMODE`, ..); ignored on SQLite.
+    pub env: Vec<(String, String)>,
 }
 
 fn failure(message: impl Into<String>) -> Error {
@@ -161,6 +172,7 @@ pub async fn dump(url: &str, path: &Path, options: &StructureDump) -> Result<()>
                 command.args(["-n", schema]);
             }
             command.args(&options.extra_flags).arg(url);
+            command.envs(options.env.iter().map(|(k, v)| (k, v)));
             let out = command
                 .output()
                 .map_err(|e| failure(format!("could not run pg_dump: {e}")))?;
@@ -182,6 +194,14 @@ pub async fn dump(url: &str, path: &Path, options: &StructureDump) -> Result<()>
 /// # Errors
 /// The database's, a missing `psql`, or `psql` failing.
 pub async fn load(url: &str, path: &Path) -> Result<()> {
+    load_with(url, path, &StructureLoad::default()).await
+}
+
+/// [`load`] with `psql` flags and environment.
+///
+/// # Errors
+/// As [`load`].
+pub async fn load_with(url: &str, path: &Path, options: &StructureLoad) -> Result<()> {
     match crate::driver::dialect_of(url)? {
         Dialect::Sqlite => {
             let text = std::fs::read_to_string(path).map_err(|e| failure(e.to_string()))?;
@@ -199,7 +219,9 @@ pub async fn load(url: &str, path: &Path) -> Result<()> {
             let out = Command::new("psql")
                 .args(["-v", "ON_ERROR_STOP=1", "-q", "-X", "-f"])
                 .arg(path)
+                .args(&options.extra_flags)
                 .arg(url)
+                .envs(options.env.iter().map(|(k, v)| (k, v)))
                 .output()
                 .map_err(|e| failure(format!("could not run psql: {e}")))?;
             if out.status.success() {

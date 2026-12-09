@@ -1476,6 +1476,8 @@ is a type, so N+1 cannot be written by accident.
 
 `Author::posts.related_count()` / `.related_count_where(cond)` is the correlated `(SELECT COUNT(*) FROM <related> WHERE <link to the row>)` as an `i64` expression of the source row (Rails `reset_counters`' recount, read instead of written, D1021): `Author::posts_count.ne(Author::posts.related_count())` finds drifted counters. Through relations count the far table.
 
+`Query::limit_per(partition, order, n)` keeps the first `n` rows of each `partition` value in `order`: `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table named for the model (columns unchanged), `"__rn" <= n` outside, result ordered by partition then `order` (Rails `limit_per_parent`, D1022). Composes with `with(..)` preloads.
+
 ### 5.5 Polymorphic relations
 
 The reference is one field whose type is a closed enum generated from the attribute:
@@ -3557,3 +3559,4 @@ SQLite config and structure dump (ST, D1003/D1004, guide §175-176): `structure:
 Database tasks (ST, D1005, guide §177): create/drop return acted-or-not, Postgres create options, `database_exists`, `charset()`/`collation()` verified on both dialects.
 PostgreSQL intervals (RF, D961, guide section "PostgreSQL intervals"): `loco_orm::pg::PgInterval` (months, days, microseconds) is an `interval` column type with `t.interval(..)`; PostgreSQL only, `Error::Unsupported` on SQLite.
 Schema-qualified enum types (RF, D962, guide section "Schema-qualified enum types"): enum DDL and `enum_native` columns accept `"schema.type"` names; PostgreSQL only, nothing on SQLite.
+Range functions and set operators (RF, D963, guide section "Range functions and set operators"): `RangeOps` adds `is_empty`, `lower_bound`, `upper_bound`, `union`, `intersection`, `difference` and `merge` over any `PgRange<T>` expression; PostgreSQL only, `Unsupported` on SQLite.

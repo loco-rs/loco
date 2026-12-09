@@ -2152,19 +2152,16 @@ where
     ))
 }
 
-/// The text of one top-level key of a JSON document (D945): `doc ->> 'key'` on PostgreSQL,
-/// `json_extract(doc, '$."key"')` on SQLite. The key is a literal, never a path, so a dotted
-/// key such as `a.b` names one key. NULL when the key is absent or the value is JSON null;
-/// compare it with `.eq("pro")`. A key holding a double quote is `Error::Configuration` on SQLite.
+/// The text of one top-level key of a JSON document (D945, D946): `JsonPath::text_at(&[key])`.
+/// The key is a literal, never a path, so a dotted key such as `a.b` names one key. NULL when
+/// the key is absent, the value is JSON null or the value is not a string; compare it with
+/// `.eq("pro")`.
 pub fn json_text<X>(doc: X, key: &str) -> Expr<X::Scope, String, Nullable>
 where
     X: IntoExpr,
     X::Type: JsonType,
 {
-    Expr::from_node(Node::Func(
-        Func::JsonText,
-        vec![doc.into_node(), Node::Bind(Bind::Text(key.to_string()))],
-    ))
+    doc.text_at(&[key])
 }
 
 /// Whole days from `earlier` to `later` (`later - earlier`, truncated toward zero). SQLite
