@@ -45,3 +45,11 @@ dialect = "all"
 reason = "star-vs-columns"
 rails = 'SELECT "cpk_books" . * FROM "cpk_books" WHERE "cpk_books" . "shop_id" IS NULL AND "cpk_books" . "order_id" IS NULL'
 loco = 'SELECT "cpk_books" . "author_id" , "cpk_books" . "id" , "cpk_books" . "title" , "cpk_books" . "revision" , "cpk_books" . "order_id" , "cpk_books" . "shop_id" FROM "cpk_books" WHERE "cpk_books" . "shop_id" IS NULL AND "cpk_books" . "order_id" IS NULL'
+
+[[equivalent]]
+test = "relation__test_update_all_goes_through_normal_type_casting"
+key = "L446"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "posts" . * FROM "posts" ORDER BY "posts" . "id" ASC LIMIT ?'
+loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "posts" . "body" , "posts" . "type" , "posts" . "legacy_comments_count" , "posts" . "taggings_with_delete_all_count" , "posts" . "taggings_with_destroy_count" , "posts" . "tags_count" , "posts" . "indestructible_tags_count" , "posts" . "tags_with_destroy_count" , "posts" . "tags_with_nullify_count" , "posts" . "deleted_at" FROM "posts" ORDER BY "posts" . "id" ASC LIMIT ?'

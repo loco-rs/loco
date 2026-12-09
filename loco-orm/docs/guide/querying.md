@@ -6309,6 +6309,8 @@ An `order_by` with no limit on `update_all`/`delete_all` stays in the key subsel
 
 A relation's declared `select` has no typed form: a select ends a `Query`, so neither an association scope nor an ambient `Scoped` can hold one, and `select_partial` takes the model's own columns with no loads or string aliases. Port those checks as an explicit chain: `Developer::filter(..).select_partial((Developer::id, Developer::name)).first(&tx)` answers a `Partial` whose `has(col)`, `get(col)` and `attribute_names()` read what the select carried (D394 add. 3).
 
+A user attribute type is a user `AttributeType` held as `Option<Attr<T>>`: `Attr::<T>::cast("value from user")` is Rails' `cast`, the setter binds `T::serialize` of it, and a read runs `T::deserialize`, so `RrCastPost::query().all_rows().change().body(..).update_all(&tx)` writes the serialized value and `first` reads the deserialized one (D394 add. 4). The setter serializes at assignment, so a type whose `serialize` refuses fails there, where Rails fails only at the write.
+
 ## 152. Nested entries as targets, and their add callbacks (AG, D392)
 
 `Graph::targets(relation)` lists what a graph holds under a relation, nested entries included. For

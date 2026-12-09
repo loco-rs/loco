@@ -5,7 +5,8 @@
 //! (`AliasedAccount::available_credit`, guide §68): the SQL names the real column.
 use loco_orm_conformance::ar::assoc::q3::{AliasedAccount, AliasedTopic};
 use loco_orm_conformance::ar::ms::MsCompany;
-use loco_orm_conformance::ar::rr::ReadonlyP;
+use loco_orm_conformance::ar::rr::{EnsureRoundTrip, ReadonlyP, RrCastPost};
+use loco_orm::types::Attr;
 use loco_orm_conformance::models::Developer;
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
@@ -113,10 +114,25 @@ async fn relation__select__test_aliased_select_not_using_as_with_joins_and_inclu
 
 #[tokio::test]
 async fn relation__test_update_all_goes_through_normal_type_casting() {
-    if gap("custom-attribute-type") {
-        return;
-    }
-    unreachable!("known gap: custom-attribute-type");
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    // `UpdateAllTestModel.update_all(body: "value from user", type: nil)` then
+    // `UpdateAllTestModel.first.body`: the value is cast, then serialized by the user type;
+    // the read deserializes it.
+    let (first, sql) = capture(async {
+        RrCastPost::query()
+            .all_rows()
+            .change()
+            .body(Attr::<EnsureRoundTrip>::cast("value from user").unwrap().unwrap())
+            .type_(None)
+            .update_all(&tx)
+            .await
+            .unwrap();
+        RrCastPost::query().order_by(RrCastPost::id).first(&tx).await
+    })
+    .await;
+    check("L446", &first.unwrap().and_then(|p| p.body).map(|b| b.0));
+    check_sql("L446", &sql);
 }
 
 #[tokio::test]
