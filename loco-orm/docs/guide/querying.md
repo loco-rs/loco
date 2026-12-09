@@ -7175,12 +7175,12 @@ digits, and decimal columns are stored the same way. Arithmetic is float arithme
 PostgreSQL can differ in the last bit: `1999 > 19.99 * 100` is true on SQLite (`19.99 * 100` is `1998.9999999999998`)
 and false on PostgreSQL. Compare in integer cents (cast the decimal side down, or round) where equality matters.
 
-## 179. PostgreSQL value types (RF, D960)
+## PostgreSQL value types (RF, D960)
 
 Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
 `Error::Unsupported` on SQLite.
 
-```rust,ignore
+```rust
 #[model(table = "bookings")]
 pub struct Booking {
     pub id: Id<Booking>,
@@ -7212,6 +7212,73 @@ Migration columns: `t.int4range("c")`, `int8range`, `numrange`, `daterange`, `ts
 same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spelling (use
 `Collation::Named("C")`). Rails: `t.int4range`, `t.hstore`, `t.point`, `t.money`, `t.inet`.
 
+## PostgreSQL intervals (RF, D961)
+
+`PgInterval` is PostgreSQL's three-part `interval`: months, days and microseconds, kept apart
+because a month or a day has no fixed length (`days(1)` is not `hours(24)`).
+
+```rust,ignore
+#[model(table = "spans")]
+pub struct Span {
+    pub id: Id<Span>,
+    pub len: Option<PgInterval>,           // interval
+}
+
+Span::new().len(PgInterval::new(14, 3, 5_500_000)).create(&db).await?;
+Span::query().filter(Span::len.gt(PgInterval::days(1))).all(&db).await?;
+```
+
+Builders: `years`, `months`, `days`, `hours`, `minutes`, `seconds`, `plus`, `From<chrono::Duration>`
+(time only). Migration column `t.interval("c")`. PostgreSQL only; `Error::Unsupported` on SQLite.
+Rails: `t.interval`.
+
+## Schema-qualified enum types (RF, D962)
+
+Enum DDL takes `"schema.type"` names everywhere a type name goes, as Rails does:
+
+```rust,ignore
+s.create_schema("app");
+s.create_enum("app.mood", ["sad", "ok"]);
+s.create_table("app.people", |t| { t.id(); t.enum_native("feel", "app.mood"); });
+s.add_enum_value("app.mood", "happy");
+s.rename_enum_value("app.mood", "ok", "fine");
+s.rename_enum("app.mood", "feeling");      // stays in `app`
+```
+
+`create_enum` / `drop_enum` / `add_enum_value` / `rename_enum` / `rename_enum_value` and the
+`enum_native` column render `"app"."mood"`. SQLite has no types, so it emits nothing and keeps the
+column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_value`.
+
+## Range functions and set operators (RF, D963)
+
+Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
+
+```rust
+use loco_orm::pg::{PgRange, RangeOps};
+
+// Rows whose range is empty, or starts at 5, or never ends.
+Span::query().filter(Span::r.is_empty());
+Span::query().filter(Span::r.lower_bound().eq(5));
+Span::query().filter(Span::r.upper_bound().is_null());
+
+// Set operators return a range expression you can compare or merge further.
+Span::query().filter(Span::r.union(PgRange::from(5..9)).eq(PgRange::from(1..9)));
+Span::query().filter(Span::r.intersection(PgRange::from(3..7)).eq(PgRange::from(3..5)));
+Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
+```
+
+`lower_bound` and `upper_bound` are nullable (unbounded and empty ranges give NULL). `union` and `difference` are PostgreSQL's `+` and `-`: it raises an error when the result would not be one contiguous range, so filter first. `merge` is `range_merge`, which always succeeds. All of it is PostgreSQL only; on SQLite the statement fails with `Unsupported`.
+
+## Infinity and BC dates (RF, D965)
+
+`float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
+
+```rust
+Thing::query().filter(Thing::day.between(Infinitable::NegInfinity, Infinitable::Infinity));
+Thing::query().filter(Thing::name.eq("a")).change().day(Infinitable::Infinity).update_all(&db).await?;
+```
+
+Dates before the common era are written the way PostgreSQL wants them: chrono year 0 is 1 BC, year -1 is 2 BC, and the bound text carries ` BC`. PostgreSQL only.
 ## 182. hstore arrays, citext and bit strings (BE, D1030)
 
 Three more PostgreSQL types in `loco_orm::pg`, all `Error::Unsupported` on SQLite (value and migration column alike).

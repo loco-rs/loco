@@ -43,7 +43,7 @@ pub enum ColType {
     Array(Box<Self>),
     /// A PostgreSQL value type (range, geometric, money, network, hstore); `Error::Unsupported`
     /// on SQLite.
-    Pg(crate::pg::PgKind),
+    Pg(crate::pg_value::PgKind),
     /// PostgreSQL `bit(n)` / `bit varying(n)`; `Error::Unsupported` on SQLite.
     Bits {
         varying: bool,

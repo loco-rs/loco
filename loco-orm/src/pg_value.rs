@@ -1,4 +1,4 @@
-//! PostgreSQL value types (D960): ranges, `hstore`, geometric types, `money`, network
+//! PostgreSQL value types (D960, rank 1: the values only; the operators over them are in `pg_func`): ranges, `hstore`, geometric types, `money`, network
 //! addresses and dates that may be `infinity`.
 //!
 //! A value goes out as its text form under a cast (`$1::int4range`), as arrays do, and comes
@@ -11,7 +11,7 @@ use std::fmt::{self, Write as _};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ops::{Bound, Range, RangeFrom, RangeFull, RangeInclusive, RangeTo};
 
-use chrono::{Duration, NaiveDate, NaiveDateTime};
+use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime};
 
 use crate::driver::Row;
 use crate::error::{Error, Result};
@@ -40,6 +40,7 @@ pub enum PgKind {
     Polygon,
     Circle,
     Money,
+    Interval,
     Inet,
     Cidr,
     MacAddr,
@@ -73,6 +74,7 @@ impl PgKind {
             Self::Circle => "circle",
             // Sent as `CAST(CAST($n AS numeric) AS money)`: `money` parses text by `lc_monetary`.
             Self::Money => "money",
+            Self::Interval => "interval",
             Self::Inet => "inet",
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
@@ -105,6 +107,7 @@ impl PgKind {
             | Self::Polygon
             | Self::Circle => "geometric columns",
             Self::Money => "money columns",
+            Self::Interval => "interval columns",
             Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
             Self::Date | Self::Timestamp | Self::Timestamptz => "infinite dates",
         }
@@ -118,6 +121,7 @@ impl PgKind {
             Self::Timestamp => "timestamp without time zone",
             Self::Timestamptz => "timestamp with time zone",
             Self::Money => "money",
+            Self::Interval => "interval",
             Self::Inet => "inet",
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
@@ -408,6 +412,105 @@ pg_type!(Money, PgKind::Money, "money", |v| v.0.to_string(), |c| {
     let cents = i64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
     Ok::<_, Error>(Money(Decimal::new(cents, 2)))
 });
+
+// ----- interval --------------------------------------------------------------------------
+
+/// An `interval`, PostgreSQL's three-part duration: months, days and microseconds. The parts
+/// are kept apart because a month or a day has no fixed length (daylight saving, 28-31 day
+/// months); `PgInterval::days(1)` is not `hours(24)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub struct PgInterval {
+    /// Whole months (a year is twelve).
+    pub months: i32,
+    /// Whole days.
+    pub days: i32,
+    /// Microseconds below a day.
+    pub micros: i64,
+}
+
+impl PgInterval {
+    /// An interval of the three parts.
+    #[must_use]
+    pub const fn new(months: i32, days: i32, micros: i64) -> Self {
+        Self {
+            months,
+            days,
+            micros,
+        }
+    }
+    /// `n` months.
+    #[must_use]
+    pub const fn months(n: i32) -> Self {
+        Self::new(n, 0, 0)
+    }
+    /// `n` years.
+    #[must_use]
+    pub const fn years(n: i32) -> Self {
+        Self::new(n * 12, 0, 0)
+    }
+    /// `n` days.
+    #[must_use]
+    pub const fn days(n: i32) -> Self {
+        Self::new(0, n, 0)
+    }
+    /// `n` hours.
+    #[must_use]
+    pub const fn hours(n: i64) -> Self {
+        Self::new(0, 0, n * 3_600_000_000)
+    }
+    /// `n` minutes.
+    #[must_use]
+    pub const fn minutes(n: i64) -> Self {
+        Self::new(0, 0, n * 60_000_000)
+    }
+    /// `n` seconds.
+    #[must_use]
+    pub const fn seconds(n: i64) -> Self {
+        Self::new(0, 0, n * 1_000_000)
+    }
+    /// The sum of two intervals, part by part.
+    #[must_use]
+    pub const fn plus(self, other: Self) -> Self {
+        Self::new(
+            self.months + other.months,
+            self.days + other.days,
+            self.micros + other.micros,
+        )
+    }
+    /// The microsecond part as a `chrono::Duration`.
+    #[must_use]
+    pub fn time(self) -> Duration {
+        Duration::microseconds(self.micros)
+    }
+}
+
+impl From<Duration> for PgInterval {
+    /// A duration is time only: it lands in the microsecond part.
+    fn from(d: Duration) -> Self {
+        Self::new(0, 0, d.num_microseconds().unwrap_or(i64::MAX))
+    }
+}
+
+pg_type!(
+    PgInterval,
+    PgKind::Interval,
+    "interval",
+    |v| format!(
+        "{} months {} days {} microseconds",
+        v.months, v.days, v.micros
+    ),
+    |c| {
+        let b = c.take(8)?;
+        let micros = i64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+        let days = c.i32()?;
+        let months = c.i32()?;
+        Ok::<_, Error>(PgInterval {
+            months,
+            days,
+            micros,
+        })
+    }
+);
 
 // ----- network addresses -----------------------------------------------------------------
 
@@ -786,14 +889,38 @@ fn epoch() -> NaiveDate {
     NaiveDate::from_ymd_opt(2000, 1, 1).unwrap_or(NaiveDate::MIN)
 }
 
+/// `YYYY-MM-DD`, with `BC` for years before 1 (chrono year 0 is 1 BC; PostgreSQL has no year 0).
 fn date_text(d: &Date) -> String {
-    d.format("%Y-%m-%d").to_string()
+    let year = d.year();
+    if year >= 1 {
+        d.format("%Y-%m-%d").to_string()
+    } else {
+        format!("{:04}-{} BC", 1 - year, d.format("%m-%d"))
+    }
+}
+fn clock_text(year: i32, rest: String) -> String {
+    if year >= 1 {
+        rest
+    } else {
+        format!("{rest} BC")
+    }
 }
 fn naive_text(d: &NaiveDateTime) -> String {
-    d.format("%Y-%m-%d %H:%M:%S%.6f").to_string()
+    let date = date_text(&d.date());
+    let (day, bc) = date
+        .split_once(" BC")
+        .map_or((date.as_str(), false), |(a, _)| (a, true));
+    clock_text(
+        if bc { 0 } else { 1 },
+        format!("{day} {}", d.format("%H:%M:%S%.6f")),
+    )
 }
 fn tz_text(d: &Timestamp) -> String {
-    d.format("%Y-%m-%d %H:%M:%S%.6f+00").to_string()
+    let naive = naive_text(&d.naive_utc());
+    match naive.strip_suffix(" BC") {
+        Some(head) => format!("{head}+00 BC"),
+        None => format!("{naive}+00"),
+    }
 }
 
 fn pg_date(days: i32) -> Option<Date> {
@@ -1148,218 +1275,25 @@ impl<T: RangeBound> SqlType for PgRange<T> {
     }
 }
 
-// ----- what a column of these types takes ------------------------------------------------
-
-macro_rules! column_values {
-    ($([$($g:tt)*] $t:ty;)+) => {$(
-        impl<X, $($g)*> crate::expr::Operand<X, Self> for $t
-        where
-            Self: SqlType,
-            X: crate::expr::IntoExpr<Type = Self>,
-        {
-            type Out = X::Scope;
-            type Null = crate::types::NotNull;
-            fn operand_node(self) -> crate::expr::Fragment {
-                crate::expr::Fragment(crate::ast::Node::Bind(self.to_bind()))
-            }
-        }
-        impl<X, $($g)*> crate::expr::Value<X, Self> for $t
-        where
-            Self: SqlType,
-        {
-            fn into_bind(self) -> Bind {
-                self.to_bind()
-            }
-        }
-        impl<X, Y, $($g)*> crate::expr::Present<X, Y> for $t {}
-    )+};
-}
-
-column_values! {
-    [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
-    [] Money; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] HstoreArray; [] Citext; [] BitString;
-    [T: RangeBound] PgRange<T>;
-    [T] Infinitable<T>;
-}
-
-// ----- operators -------------------------------------------------------------------------
-
-use crate::ast::{BinOp, Node};
-use crate::expr::{Cond, Expr, IntoExpr, Operand};
-use crate::types::Nullable;
-
-fn op<X: IntoExpr, V: Operand<X, X::Type>>(left: X, op: &'static str, right: V) -> Cond<V::Out> {
-    Cond::from_node(
-        left.into_node()
-            .binary(BinOp::Pg(op), right.operand_node().0),
-    )
-}
-
-/// A range type and its element.
-#[doc(hidden)]
-pub trait RangeType: SqlType {
-    /// The element type.
-    type Item: SqlType;
-}
-impl<T: RangeBound + SqlType> RangeType for PgRange<T> {
-    type Item = T;
-}
-
-/// Operators of a range column (`int4range` and the others). PostgreSQL only.
-pub trait RangeOps: IntoExpr
-where
-    Self::Type: RangeType,
-{
-    /// `self @> other`: this range holds the whole of `other`.
-    fn contains<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "@>", other)
-    }
-    /// `self @> value`: the value lies in the range.
-    #[allow(clippy::type_complexity)]
-    fn contains_value<V>(self, value: V) -> Cond<V::Out>
-    where
-        V: Operand<
-            Expr<Self::Scope, <Self::Type as RangeType>::Item, Self::Null>,
-            <Self::Type as RangeType>::Item,
-        >,
-    {
-        Cond::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("@>"), value.operand_node().0),
-        )
-    }
-    /// `self <@ other`: the whole of this range lies in `other`.
-    fn contained_by<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "<@", other)
-    }
-    /// `self && other`: the two ranges share a point.
-    fn overlaps<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "&&", other)
-    }
-    /// `self << other`: this range ends before `other` starts.
-    fn strictly_left_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "<<", other)
-    }
-    /// `self >> other`: this range starts after `other` ends.
-    fn strictly_right_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, ">>", other)
-    }
-    /// `self -|- other`: the ranges touch without overlapping.
-    fn adjacent_to<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "-|-", other)
-    }
-}
-impl<X: IntoExpr> RangeOps for X where X::Type: RangeType {}
-
-#[doc(hidden)]
-pub trait HstoreType: SqlType {}
-impl HstoreType for Hstore {}
-
-/// Operators of an `hstore` column. PostgreSQL only, with the `hstore` extension enabled.
-pub trait HstoreOps: IntoExpr
-where
-    Self::Type: HstoreType,
-{
-    /// `self @> other`: every key and value of `other` is in this store.
-    fn contains<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "@>", other)
-    }
-    /// `self <@ other`: every key and value of this store is in `other`.
-    fn contained_by<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "<@", other)
-    }
-    /// `self ? key`: the key is present.
-    fn has_key(self, key: &str) -> Cond<Self::Scope> {
-        Cond::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("?"), Node::Bind(Bind::Text(key.to_owned()))),
-        )
-    }
-    /// `self -> key`: the value of a key, NULL when the key is absent or its value is NULL.
-    fn value(self, key: &str) -> Expr<Self::Scope, String, Nullable> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("->"), Node::Bind(Bind::Text(key.to_owned()))),
-        )
-    }
-}
-impl<X: IntoExpr> HstoreOps for X where X::Type: HstoreType {}
-
-#[doc(hidden)]
-pub trait Geometric: SqlType {}
-impl Geometric for Point {}
-impl Geometric for Circle {}
-impl Geometric for Box2D {}
-impl Geometric for Polygon {}
-impl Geometric for Path {}
-impl Geometric for LSeg {}
-impl Geometric for Line {}
-
-/// Operators of a geometric column. PostgreSQL only.
-pub trait GeometricOps: IntoExpr
-where
-    Self::Type: Geometric,
-{
-    /// `self <-> other`: the distance between the two.
-    fn distance<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, f64, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("<->"), other.operand_node().0),
-        )
-    }
-    /// `self @> other`: this shape holds the whole of `other`.
-    fn contains<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "@>", other)
-    }
-    /// `self @> point`: the point lies in this shape.
-    fn contains_point<V>(self, point: V) -> Cond<V::Out>
-    where
-        V: Operand<Expr<Self::Scope, Point, Self::Null>, Point>,
-    {
-        Cond::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("@>"), point.operand_node().0),
-        )
-    }
-    /// `self <@ other`: the whole of this shape lies in `other`.
-    fn contained_by<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "<@", other)
-    }
-    /// `self && other`: the two shapes overlap.
-    fn overlaps<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "&&", other)
-    }
-}
-impl<X: IntoExpr> GeometricOps for X where X::Type: Geometric {}
-
-#[doc(hidden)]
-pub trait NetType: SqlType {}
-impl NetType for Inet {}
-impl NetType for Cidr {}
-
-/// Operators of an `inet` or `cidr` column. PostgreSQL only.
-pub trait NetOps: IntoExpr
-where
-    Self::Type: NetType,
-{
-    /// `self <<= network`: this address lies in the network (or is it).
-    fn within<V: Operand<Self, Self::Type>>(self, network: V) -> Cond<V::Out> {
-        op(self, "<<=", network)
-    }
-    /// `self >>= other`: this network holds the address or network (or is it).
-    fn holds<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, ">>=", other)
-    }
-    /// `self && other`: either holds the other.
-    fn overlaps<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "&&", other)
-    }
-}
-impl<X: IntoExpr> NetOps for X where X::Type: NetType {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bc_text_forms() {
+        let d = NaiveDate::from_ymd_opt(0, 2, 29).unwrap();
+        assert_eq!(date_text(&d), "0001-02-29 BC");
+        assert_eq!(
+            naive_text(&d.and_hms_opt(1, 2, 3).unwrap()),
+            "0001-02-29 01:02:03.000000 BC"
+        );
+        assert_eq!(
+            tz_text(&d.and_hms_opt(1, 2, 3).unwrap().and_utc()),
+            "0001-02-29 01:02:03.000000+00 BC"
+        );
+        let ad = NaiveDate::from_ymd_opt(2024, 1, 2).unwrap();
+        assert_eq!(date_text(&ad), "2024-01-02");
+    }
 
     fn wire(entries: &[(&str, Option<&str>)]) -> Vec<u8> {
         let mut out = i32::try_from(entries.len()).unwrap().to_be_bytes().to_vec();

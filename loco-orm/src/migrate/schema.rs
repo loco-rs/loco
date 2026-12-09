@@ -14,7 +14,7 @@ use super::recorded::{
     ColumnSpec, ExclusionSpec, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec, TableSpec,
     UniqueSpec,
 };
-use crate::pg::PgKind;
+use crate::pg_value::PgKind;
 use crate::render::ddl::short_name;
 use crate::types::{Bind, SqlType};
 
@@ -323,6 +323,8 @@ column_types! {
     circle => ColType::Pg(PgKind::Circle);
     /// PostgreSQL `money`.
     money => ColType::Pg(PgKind::Money);
+    /// PostgreSQL `interval`.
+    interval => ColType::Pg(PgKind::Interval);
     /// PostgreSQL `inet`.
     inet => ColType::Pg(PgKind::Inet);
     /// PostgreSQL `cidr`.
