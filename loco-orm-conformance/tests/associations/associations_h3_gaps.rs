@@ -6,6 +6,7 @@ use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
+use loco_orm_conformance::ar::assoc::bk::BkDeveloper;
 use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::prelude::*;
 
@@ -435,12 +436,15 @@ async fn associations__test_nullify_composite_has_many_through_association() {
 
 #[tokio::test]
 async fn associations__test_save_on_parent_saves_children() {
-    // `before_create { audit_logs.build .. }`: the callback builds a child that the same save
-    // inserts. A chain callback is sync and returns a draft: it cannot add a record to the write.
-    if gap("callback-built-children") {
-        return;
-    }
-    unreachable!("known gap: callback-built-children");
+    // `before_create { audit_logs.build .. }`: the callback builds a child that the same save inserts.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let developer = Graph::create(BkDeveloper::new().name("Bryan").salary(50_000))
+        .save(&tx)
+        .await
+        .expect("saved");
+    let logs = developer.related(BkDeveloper::audit_logs).all(&tx).await;
+    check("L594", &logs.map(|l| l.len()));
 }
 #[tokio::test]
 async fn associations__test_preload_grouped_queries_with_already_loaded_records() {

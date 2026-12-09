@@ -440,6 +440,10 @@ impl<E: Executor> Executor for Cached<'_, E> {
         self.inner.__in_transaction()
     }
 
+    fn __tx_ref(&self) -> Option<crate::exec::TxRef<'_>> {
+        self.inner.__tx_ref()
+    }
+
     fn __in_block(&self) -> bool {
         self.inner.__in_block()
     }

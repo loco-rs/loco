@@ -550,7 +550,7 @@ ruby = "test_save_on_parent_saves_children"
 class = "AssociationProxyTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D416"
 tags = ["was:na(R18)", "h3:was:deferred(autosave)"]
 
 [[test]]

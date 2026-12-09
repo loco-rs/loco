@@ -51,22 +51,6 @@ async fn serialized_attribute__test_serialized_attribute() {
 }
 
 #[tokio::test]
-async fn serialized_attribute__test_serialized_attribute_on_alias_attribute() {
-    // Rails ran this test, but every value its assertions recorded is an opaque Ruby object:
-    // the oracle holds no value to compare, so every check was a skip (D242, D254).
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "oracle-opaque-value",
-    ) || loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "oracle-opaque-value",
-    ) {
-        return;
-    }
-    unreachable!("known gap: oracle-opaque-value");
-}
-
-#[tokio::test]
 async fn serialized_attribute__test_serialized_attribute_with_default() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
