@@ -1890,3 +1890,14 @@ D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger
 | D904 | CM | `update_all` bumps `#[lock_version]` by default (Rails hash form, matches the code); new `Changes::keep_version()` is the typed form of Rails' string `update_all("hits = hits + 1")` that leaves the version alone; SPEC 6.5 and basics.md corrected; test cm_update_all_expr on SQLite+PG | decisions/D904.md |
 | D643 | SX | typed JSON path reads `number_at`/`text_at` (SQLite json_extract, PG jsonb_extract_path) with type guard; J09/J26 now typed | decisions/D643.md |
 | D644 | SX | jobs J15 typed; gen.rs at SPEC scale-1 volume (20,000 jobs); remaining 5.2/5.3 shape gaps listed | decisions/D644.md |
+D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
+D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING SUM <> 0; regression test ag_decimal_aggregate; ledger G07 agrees
+D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
+D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; corpus_diff normalises zero-fraction timestamps; 18/19 agree (G13 deferred)
+D869: ledger G20-G24 typed posting steps agree (23/24, G13 deferred); SPEC G20 USD leg 54.1250 -> 54.1200 (precision rule, spec ambiguity)
+D870: ledger G25-G29 typed close_period/holds agree (28/29, G13 deferred)
+| D630 | HP | KPI 15: the remaining conn.blackhole scenarios (streamed read, preload, savepoint, COMMIT, migration) in kpi15_proxy; streamed read between batches ends as PoolTimeout (reconnect blocked until acquire_timeout), accepted alongside ConnectionLost | decisions/D630.md |
+| D743 | MG | `Model::new_from` runs the chain's `after_initialize` (with `None`, as `new()` does), as Rails `dup` runs `init_with`. Fixture `ar::DupTopic` (topics, callbacks) sets a flag. Unlocks dup test_dup_after_initialize_callbacks | decisions/D743.md |
+| D850 | AH | guide coverage batch 1: validation errors/messages/contexts written into basics §6, validate plumbing #[doc(hidden)] (unguided 322 → 278) | decisions/D850.md |
+| D851 | AH | guide coverage batch 2: write::* proxies/counters/nested errors/callback-chain spellings written into guide, macro plumbing #[doc(hidden)] (unguided 278 → 216) | decisions/D851.md |
+D871: change_column using/using_back (PG USING), tests + guide; change-table rows traceless, status unchanged (D960)

@@ -300,6 +300,8 @@ pub enum DdlOp {
     ChangeColumn {
         table: String,
         column: ColumnDef,
+        /// PostgreSQL `USING <expr>`; `None` casts the column to its new type.
+        using: Option<String>,
     },
     /// PostgreSQL only; SQLite rebuilds.
     ChangeNull {
