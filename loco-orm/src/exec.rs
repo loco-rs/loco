@@ -133,8 +133,9 @@ pub struct ConnectOptions {
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
     session_variables: Vec<(String, String)>,
-    read_only: bool,
     shared_cache: bool,
+    strict_strings: bool,
+    read_only: bool,
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     copy_threshold: Option<Option<usize>>,
@@ -165,8 +166,9 @@ impl ConnectOptions {
             synchronous: None,
             pragmas: Vec::new(),
             session_variables: Vec::new(),
-            read_only: false,
             shared_cache: false,
+            strict_strings: false,
+            read_only: false,
             statement_cache_capacity: 100,
             row_buffer_size: None,
             copy_threshold: None,
@@ -192,8 +194,6 @@ impl ConnectOptions {
                     Some("pragma")
                 } else if self.read_only {
                     Some("read_only")
-                } else if self.shared_cache {
-                    Some("shared_cache")
                 } else if self.row_buffer_size.is_some() {
                     Some("row_buffer_size")
                 } else {
@@ -360,6 +360,17 @@ impl ConnectOptions {
     #[must_use]
     pub const fn shared_cache(mut self, on: bool) -> Self {
         self.shared_cache = on;
+        self
+    }
+
+    /// SQLite strict strings (Rails `strict: true`, D668): a double-quoted token that names no
+    /// column is an error (`no such column`) instead of a string literal, for DML and DDL, on
+    /// every connection of the pool. Off by default, as in SQLite and Rails. A no-op on
+    /// PostgreSQL, which never reads a double-quoted token as a string. Set through
+    /// `sqlite3_db_config` in the `loco-orm-sqlite-ffi` crate.
+    #[must_use]
+    pub const fn strict_strings(mut self, on: bool) -> Self {
+        self.strict_strings = on;
         self
     }
 
@@ -1167,8 +1178,9 @@ impl Db {
             synchronous: options.synchronous,
             pragmas: options.pragmas,
             session_variables: options.session_variables,
-            read_only: options.read_only,
             shared_cache: options.shared_cache,
+            strict_strings: options.strict_strings,
+            read_only: options.read_only,
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -1248,12 +1260,6 @@ impl Db {
     #[must_use]
     pub fn supports_concurrent_connections(&self) -> bool {
         self.inner.concurrent
-    }
-
-    /// Whether this pool opened SQLite in shared-cache mode ([`ConnectOptions::shared_cache`]).
-    #[must_use]
-    pub fn shared_cache(&self) -> bool {
-        self.inner.shared_cache
     }
 
     /// The dialect.
@@ -1656,6 +1662,12 @@ impl Db {
         if let Some(replica) = &self.inner.replica {
             replica.clear_statements().await;
         }
+    }
+
+    /// Whether the SQLite pool runs in shared-cache mode (Rails `shared_cache?`).
+    #[must_use]
+    pub fn shared_cache(&self) -> bool {
+        self.inner.shared_cache
     }
 
     /// Pool counters.

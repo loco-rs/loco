@@ -44,9 +44,6 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     if config.read_only {
         options = options.read_only(true);
     }
-    if config.shared_cache {
-        options = options.shared_cache(true);
-    }
     if !in_memory {
         // Rails creates the missing parent directories of the database file.
         if let Some(parent) = options.get_filename().parent() {
@@ -86,7 +83,19 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
         }
         options = options.pragma(name.clone(), value.clone());
     }
+    let strict = config.strict_strings;
     let mut pool = SqlitePoolOptions::new()
+        .after_connect(move |conn, _meta| {
+            Box::pin(async move {
+                if strict {
+                    let mut handle = conn.lock_handle().await?;
+                    loco_orm_sqlite_ffi::set_strict_strings(&mut handle, true).map_err(|code| {
+                        sqlx::Error::Protocol(format!("sqlite3_db_config failed: {code}"))
+                    })?;
+                }
+                Ok(())
+            })
+        })
         .acquire_timeout(config.acquire_timeout)
         .test_before_acquire(config.test_before_acquire)
         .before_acquire(|conn, meta| {
@@ -116,35 +125,6 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     pool.connect_with(options)
         .await
         .map_err(|e| translate(e, Dialect::Sqlite))
-}
-
-/// Turn `read_uncommitted` on for the connection about to `BEGIN`; the value it had is returned
-/// so the transaction can put it back (Rails resets the pragma when the transaction ends).
-pub(super) async fn set_read_uncommitted(
-    conn: &mut sqlx::SqliteConnection,
-) -> std::result::Result<i64, sqlx::Error> {
-    let previous: i64 = sqlx::query_scalar("PRAGMA read_uncommitted")
-        .fetch_one(&mut *conn)
-        .await?;
-    sqlx::query("PRAGMA read_uncommitted = 1")
-        .execute(&mut *conn)
-        .await?;
-    Ok(previous)
-}
-
-/// Put `read_uncommitted` back before the transaction ends; a failure is not worth failing the
-/// commit over (the connection is released either way).
-pub(super) async fn restore_read_uncommitted(
-    tx: &mut sqlx::Transaction<'static, sqlx::Sqlite>,
-    previous: Option<i64>,
-) {
-    if let Some(value) = previous {
-        let _ = sqlx::query(sqlx::AssertSqlSafe(format!(
-            "PRAGMA read_uncommitted = {value}"
-        )))
-        .execute(&mut **tx)
-        .await;
-    }
 }
 
 type Query = sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>;

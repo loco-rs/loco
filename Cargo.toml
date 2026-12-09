@@ -1,5 +1,5 @@
 [workspace]
-members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-orm-conformance", "loco-orm-conformance/crates/core", "loco-orm-conformance/crates/ar1", "loco-orm-conformance/crates/ar2", "loco-orm-conformance/crates/ar3", "loco-orm-conformance/crates/ar4", "loco-orm-bench", "loco-orm-bench/models", "loco-orm-corpus"]
+members = ["xtask", "loco-gen", "loco-macros", "loco-orm", "loco-orm-macros", "loco-orm-sqlite-ffi", "loco-orm-conformance", "loco-orm-conformance/crates/core", "loco-orm-conformance/crates/ar1", "loco-orm-conformance/crates/ar2", "loco-orm-conformance/crates/ar3", "loco-orm-conformance/crates/ar4", "loco-orm-bench", "loco-orm-bench/models", "loco-orm-corpus"]
 exclude = ["starters", "examples", "tests/golden"]
 
 [workspace.package]

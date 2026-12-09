@@ -1903,6 +1903,8 @@ SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on
 | D886 | cms.36-45 typed rewrite; Ruby runner runs steps in numeric order | BK |
 | D589 | coord | coverage.py honours applicability [pairs] modes (matches count.py): axis pairs are cells per their mode (cross / facet / declared / uses / carrier) with pending apps and dialect-disjoint pairs handled as in maturity/tools/count.py; 2-way 7,650 applicable of 27,755, 3-way F×D×S 4,140 applicable |
 D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger steps); full seed with periods/journals/entries/holds/snapshots/rates
+| D643 | SX | typed JSON path reads `number_at`/`text_at` (SQLite json_extract, PG jsonb_extract_path) with type guard; J09/J26 now typed | decisions/D643.md |
+| D644 | SX | jobs J15 typed; gen.rs at SPEC scale-1 volume (20,000 jobs); remaining 5.2/5.3 shape gaps listed | decisions/D644.md |
 D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
 D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING SUM <> 0; regression test ag_decimal_aggregate; ledger G07 agrees
 D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
@@ -1948,3 +1950,12 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D965 | RF | BC dates for Infinitable columns | decisions/D965.md |
 | D969 | RF | hstore key tests and edits: has_all_keys, has_any_key, merge, without_key | decisions/D969.md |
 | D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |
+| D784 | SR | KPI 3 follow-up: 3 rows ported, persistence _3 stays na(R15) (MySQL-only; corrected 4/244 = 1.6%), polymorphic exists open, 11 reason codes fixed | decisions/D784.md |
+| D847 | AH | typed `%` / Rem operator in the expression DSL; calculations L402 ported | decisions/D847.md |
+| D848 | AH | KPI 6 no-Ruby-idioms scan: 0 leaks/dyn-any/ambient/unwrap; rulings needed for MorphLoaded Deref, 10 str-name, 12 expect | decisions/D848.md |
+| D629 | HP | `ConnectOptions::client_timeout(Duration)` (PG, default off, SQLite Unsupported): bounds each statement, commit and rollback; expiry returns `ConnectionLost{phase}` (deviation from `Timeout{Client}`, to match faults.toml) and discards the connection; per-query override not built | decisions/D629.md |
+| D588 | coord | KPI 6 (D848) scan rulings applied to scripts/orm/api_scan.py: str-name skips 8 more output-only fields (Error.association/relation/table, ErrorKind.relation, AssociationUse.association, UseContext.association, KeyLookup.columns, RuleInfo.column), the raw:: module (result column names by definition) and Messages::nested_attribute_name (i18n key); deref skips MorphLoaded (no query, transparent access to a loaded record). Production .expect() on stated invariants accepted. Unguided items go to guide coverage |
+| D587 | coord | KPI 13 corpus: the loco side of every step uses the typed loco-orm API; raw::query only where no typed form exists, recorded as a gap and counted deferred(<feature>), never agree (same SQL text on both sides tests nothing). corpus_diff.py lives at loco-orm-corpus/scripts/ |
+| D944 | SA | typed `date_trunc(TruncUnit, ts)` (hour/day/month/year buckets; PG `date_trunc`, SQLite `strftime`) for analytics.04 | decisions/D944.md |
+| D945 | SA | typed `json_text(doc, key)` (PG `->>`, SQLite `json_extract` with a quoted path) for analytics.23 | decisions/D945.md |
+| D947 | SA | typed correlated scalar subquery `Correlated::scalar(expr)` and `seconds_between(later, earlier)` (PG `EXTRACT(EPOCH ..)`, SQLite `julianday`) for analytics.36 | decisions/D947.md |
