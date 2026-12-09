@@ -1582,3 +1582,7 @@ GAPS-PP L21 `persistence-composite-key` was stale (composite keys built; the nam
 ## D431
 
 See `research/orm-eval/state/decisions/D431.md` (AH): `Preloader::spec(..).over(Vec<Row>)` preloads a mixed batch of loaded and plain rows (compile-time, no new runtime probe); associations_test L1333 ported; L930 (loaded middle level) stays gapped.
+| D452 | coord | Push cadence (owner, 2026-12-09): push the base after a merge batch whose items each have a unit's green targeted verify plus a clean coordinator cargo check and manifest lint; the full base verify (V0-V4) runs every ~3 h and is the KPI/status record. A full-verify failure is fixed forward on the branch. | — |
+## D452
+
+Owner ruling, 2026-12-09: "Push after narrow." The base no longer waits for a full V0-V4 run before a push. Gate for a push: every merged item has its unit's GREEN (targeted verify, V0-V4 over the touched binaries, plus `cargo test -p loco-orm --doc` when guide or public API changed), and the coordinator's post-merge checks are clean (no conflict markers, no duplicate D rows, `manifest.py lint` ok, `cargo check --all-targets --all-features` over loco-orm, loco-orm-macros and loco-orm-conformance). The full base verify still runs about every 3 hours; its green records STATE.json `last_green`, KPI.md and the status page. A failure in it is fixed forward with a new commit, never by rewriting history. Reason: a full run takes 40-65 min on this 2-core environment, and one small failure (verify 103, a guide doctest) held back a whole batch for an hour.
