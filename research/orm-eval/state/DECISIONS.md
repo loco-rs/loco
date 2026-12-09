@@ -1564,3 +1564,7 @@ See `research/orm-eval/state/decisions/D436.md` (AH): a stored record adopted by
 ## D431
 
 See `research/orm-eval/state/decisions/D431.md` (AH): `Preloader::spec(..).over(Vec<Row>)` preloads a mixed batch of loaded and plain rows (compile-time, no new runtime probe); associations_test L1333 ported; L930 (loaded middle level) stays gapped.
+
+## D448
+
+See `research/orm-eval/state/decisions/D448.md` (AH): a preload of an owner-dependent scope (`scope_with`) reads one statement per distinct owner scope, also when the scoped relation is the first link of a `through` (3 statements, Rails' count); no new grammar. associations_test L945, L974, L995 ported; `eager_load`/`join`/`exists` of such a relation refuse with Rails' ArgumentError text.

@@ -2749,7 +2749,7 @@ where
                         .to_owned(),
                 );
             }
-            if R::OWNER_SCOPED {
+            if R::OWNER_SCOPED || R::LINK_OWNER_SCOPED {
                 ast.invalid = Some(format!(
                     "The association scope '{}' is instance dependent (the scope block takes an argument). Eager loading instance dependent scopes is not supported.",
                     R::NAME

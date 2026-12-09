@@ -922,8 +922,8 @@ ruby = "test_preload_with_instance_dependent_scope"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
-tags = ["t1e:was:port", "h3:was:deferred(association-scope)"]
+decision = "D448"
+tags = ["t1e:was:port", "h3:was:deferred(association-scope)", "ah:was:association-scope"]
 
 [[test]]
 id = "associations__test_preload_with_instance_dependent_through_scope"
@@ -933,8 +933,8 @@ ruby = "test_preload_with_instance_dependent_through_scope"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
-tags = ["t1e:was:port", "h3:was:deferred(association-scope)"]
+decision = "D448"
+tags = ["t1e:was:port", "h3:was:deferred(association-scope)", "ah:was:association-scope"]
 
 [[test]]
 id = "associations__test_preload_with_through_instance_dependent_scope"
@@ -944,8 +944,8 @@ ruby = "test_preload_with_through_instance_dependent_scope"
 class = "PreloaderTest"
 kind = "def"
 status = "port"
-decision = "D166"
-tags = ["t1e:was:port", "h3:was:deferred(association-scope)"]
+decision = "D448"
+tags = ["t1e:was:port", "h3:was:deferred(association-scope)", "ah:was:association-scope"]
 
 [[test]]
 id = "associations__test_some_already_loaded_associations"
