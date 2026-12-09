@@ -1760,6 +1760,7 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D583 | PY | D575 R09 in s–z: 61 rows read; 2 ported (transactions break/return commit), 1 has a typed form but needs a new model, 58 proposed n/a with reasons | decisions/D583.md |
 | D584 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D584.md |
 | D600 | AR | R12 batch 7: seven arel/visitors/to_sql_test rows (and, or, in/notin array+subselect, notequal nil) ported with typed forms; bind-vs-literal equivalences in ar.toml |
+| D721 | CW | D575 R01/R02 re-triage, batch 1: 11 traced rows flip na -> compile-fail (missing/invalid finder names, find_by_id large literal, lazy-read raises on habtm/unloaded relation, scope not on another model) | decisions/D721.md |
 | D800 | BE | `filter-attributes-inherit`: inherited_test `test_super_before/after_filter_attributes` deferred (coordinator ruling) — a model's `filter_attributes` is not inherited by STI kinds; gap in GAPS-PP |
 | D801 | BE | `with-lock-joinable`: locking_test `test_with_lock_configures_transaction` deferred (coordinator ruling) — `TxOptions` has no `joinable`/`requires_new`; gap in GAPS-PP |
 | D601 | AR | R12 batch 8: `right_join_as` (JoinAst.right) and multi-predicate ON via `&`; three select_manager rows (on_takes_two/three_params, right_outer_join_class) ported |
@@ -1780,6 +1781,7 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D687 | EA | top-level connection/fixture triage (290 rows) + json_test ports (5 port, 2 deferred) | decisions/D687.md |
 | D688 | EA | adapter-feature file triage, final slice (385 rows); no untriaged row left | decisions/D688.md |
 | D860 | AG | R09 n–p re-triage: 2 persistence rows ported (destroyed?/persisted? as row presence); rest proposed to stay n/a(R09) | decisions/D860.md |
+| D722 | CW | Query::create scope values win over new() initial defaults (fixes named_scoping L456 after D740) | decisions/D722.md |
 | D602 | AR | R12 batch 9: postgres bindparam_increments ported; distinct/distinct_on stay na(R12) (bare SelectCore, no typed form); repaired JoinAst literals after base merge (lateral/right) |
 | D603 | AR | R12 batch 10: select_manager where_sql x2 and from_chains ported (bind-vs-literal equivalences); rest stay na(R12) with reasons |
 | D840 | AH | D575 R03 string-join rows with a typed alias/left join: user_supplied_joins_order, eager_load_with_string_joins, left_outer_joins_with_string_join (3 rows); 3 proposed n/a under D118 | decisions/D840.md |
@@ -1835,3 +1837,5 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D854 | AH | guide coverage batch 5: expr/filter/insert_select written into querying §172, 2 bound traits #[doc(hidden)] (unguided 97 → 79) | decisions/D854.md |
 | D855 | AH | guide coverage batch 6: upsert/integration/load/model/password/rails_time written into basics §22, 5 sealed-bound items #[doc(hidden)] (unguided 79 → 36, all query::) | decisions/D855.md |
 | D856 | AH | guide coverage batch 7: query::* written into querying §173, 3 argument-bound traits #[doc(hidden)] (unguided 36 → 0; scan clean) | decisions/D856.md |
+| D723 | CW | D575 R01/R02 batch 2: inverse_associations 611/619 na(R01) -> deferred(inverse-on-related-find); rest proposed n/a to coordinator (see D721.md) | decisions/D721.md |
+| D724 | CW | D575 R01/R02 remaining 50 rows: coordinator ruling applied (21 na(R09), 29 na(R17), 9 stay na(R01)) | decisions/D724.md |

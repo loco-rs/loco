@@ -38,7 +38,9 @@ area = "querying"
 ruby = "test_dynamic_finder"
 class = "RelationTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "relations__test_multivalue_where"
@@ -752,7 +754,9 @@ area = "querying"
 ruby = "test_respond_to_dynamic_finders"
 class = "RelationTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "relations__test_respond_to_class_methods_and_scopes"
@@ -761,7 +765,9 @@ area = "querying"
 ruby = "test_respond_to_class_methods_and_scopes"
 class = "RelationTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "relations__test_find_with_readonly_option"
