@@ -11,7 +11,8 @@ use sha2::{Digest, Sha256};
 use tokio::sync::Barrier;
 
 use crate::r#gen::{d2, dec, price_lines, Disc, NOW};
-use crate::schema::Customer;
+use crate::schema::*;
+use loco_orm::sql::{count, lower, sum};
 
 // ---------------------------------------------------------------- errors
 
@@ -142,38 +143,36 @@ impl Place {
 async fn alloc<E: Primary>(tx: &E, order_id: i64, lines: &[(i64, i64)]) -> R<()> {
     for (variant, qty) in lines {
         let mut remaining = *qty;
-        let levels = raw::query::<(i64,)>(
-            "SELECT il.id FROM inventory_levels il JOIN warehouses w ON w.id = il.warehouse_id \
-             WHERE il.variant_id = ? AND w.active = 1 ORDER BY w.priority, il.warehouse_id",
-        )
-        .bind(*variant)
-        .all(tx)
-        .await?;
-        for (level,) in levels {
+        let levels = InventoryLevel::query()
+            .join(InventoryLevel::warehouse)
+            .filter(InventoryLevel::variant_id.eq(Id::<Variant>::new(*variant)))
+            .filter(Warehouse::active.eq(true))
+            .order_by((Warehouse::priority.asc(), InventoryLevel::warehouse_id.asc()))
+            .select(InventoryLevel::id)
+            .all(tx)
+            .await?;
+        for level in levels {
             if remaining == 0 {
                 break;
             }
             let mut taken = 0;
             for _attempt in 0..2 {
-                let (on_hand, reserved) = raw::query::<(i64, i64)>(
-                    "SELECT on_hand, reserved FROM inventory_levels WHERE id = ?",
-                )
-                .bind(level)
-                .one(tx)
-                .await?;
-                let take = remaining.min(on_hand - reserved);
+                let (on_hand, reserved) = InventoryLevel::filter(InventoryLevel::id.eq(level))
+                    .select((InventoryLevel::on_hand, InventoryLevel::reserved))
+                    .one(tx)
+                    .await?;
+                let take = remaining.min(i64::from(on_hand - reserved));
                 if take <= 0 {
                     break;
                 }
-                let n = raw::execute(
-                    "UPDATE inventory_levels SET reserved = reserved + ?, updated_at = ? \
-                     WHERE id = ? AND on_hand - reserved >= ?",
+                let take32 = take as i32;
+                let n = InventoryLevel::filter(
+                    InventoryLevel::id.eq(level)
+                        & (InventoryLevel::on_hand - InventoryLevel::reserved).ge(take32),
                 )
-                .bind(take)
-                .bind(nows())
-                .bind(level)
-                .bind(take)
-                .run(tx)
+                .change()
+                .reserved(InventoryLevel::reserved + take32)
+                .update_all(tx)
                 .await?;
                 if n > 0 {
                     taken = take;
@@ -181,16 +180,14 @@ async fn alloc<E: Primary>(tx: &E, order_id: i64, lines: &[(i64, i64)]) -> R<()>
                 }
             }
             if taken > 0 {
-                raw::execute(
-                    "INSERT INTO stock_movements (inventory_level_id, delta, reason, order_id, note, created_at) \
-                     VALUES (?, ?, 'reserve', ?, NULL, ?)",
-                )
-                .bind(level)
-                .bind(taken)
-                .bind(order_id)
-                .bind(nows())
-                .run(tx)
-                .await?;
+                StockMovement::new()
+                    .inventory_level_id(level)
+                    .delta(taken as i32)
+                    .reason("reserve".to_string())
+                    .order_id(Some(Id::new(order_id)))
+                    .note(None)
+                    .create(tx)
+                    .await?;
                 remaining -= taken;
             }
         }
@@ -201,38 +198,37 @@ async fn alloc<E: Primary>(tx: &E, order_id: i64, lines: &[(i64, i64)]) -> R<()>
     Ok(())
 }
 
+fn now_ts() -> Timestamp {
+    use chrono::TimeZone;
+    chrono::Utc.from_utc_datetime(&crate::r#gen::now())
+}
+
 /// PLACE inside an open transaction; returns the order id.
 async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
     // (1) idempotency
-    if let Some((id,)) = raw::query::<(i64,)>("SELECT id FROM orders WHERE idempotency_key = ?")
-        .bind(p.key.clone())
+    if let Some(id) = Order::filter(Order::idempotency_key.eq(p.key.clone()))
+        .select(Order::id)
         .first(tx)
         .await?
     {
-        return Ok(id);
+        return Ok(*id.get());
     }
     // (2) discount
     let code = match &p.code {
         None => None,
         Some(c) => {
-            let row = raw::query::<(i64, String, Option<Decimal>, Option<Decimal>, Option<Decimal>)>(
-                "SELECT id, kind, percent_off, amount_off, minimum_subtotal FROM discount_codes \
-                 WHERE lower(code) = lower(?) AND starts_at <= ? AND (ends_at IS NULL OR ends_at > ?)",
+            let row = DiscountCode::filter(
+                lower(DiscountCode::code).eq(c.to_lowercase())
+                    & DiscountCode::starts_at.le(now_ts())
+                    & (DiscountCode::ends_at.is_null() | DiscountCode::ends_at.gt(now_ts())),
             )
-            .bind(c.clone())
-            .bind(nows())
-            .bind(nows())
             .first(tx)
             .await?;
             Some(row.ok_or(Fail::Validation)?)
         }
     };
     let email = match (p.customer, &p.email) {
-        (Some(c), _) => raw::query::<(String,)>("SELECT email FROM customers WHERE id = ?")
-            .bind(c)
-            .one(tx)
-            .await?
-            .0,
+        (Some(c), _) => Customer::find(Id::new(c), tx).await?.email,
         (None, Some(e)) => e.clone(),
         (None, None) => return Err(Fail::Validation),
     };
@@ -243,29 +239,28 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
     }
     let mut lines = Vec::new(); // (variant_id, sku, title, qty, unit)
     for (sku, q) in &merged {
-        let (id, over, price, title) = raw::query::<(i64, Option<Decimal>, Decimal, String)>(
-            "SELECT v.id, v.price_override, p.price, p.title FROM variants v \
-             JOIN products p ON p.id = v.product_id WHERE v.sku = ?",
-        )
-        .bind(sku.clone())
-        .first(tx)
-        .await?
-        .ok_or(Fail::NotFound)?;
-        lines.push((id, sku.clone(), title, *q, over.unwrap_or(price)));
+        let (id, over, price, title) = Variant::query()
+            .join(Variant::product)
+            .filter(Variant::sku.eq(sku.clone()))
+            .select((Variant::id, Variant::price_override, Product::price, Product::title))
+            .first(tx)
+            .await?
+            .ok_or(Fail::NotFound)?;
+        lines.push((*id.get(), sku.clone(), title, *q, over.unwrap_or(price)));
     }
     let subtotal: Decimal = lines.iter().map(|(_, _, _, q, u)| Decimal::from(*q) * *u).sum();
     let disc = match &code {
         None => None,
-        Some((_, kind, pct, amt, min)) => {
-            if let Some(min) = min {
-                if subtotal < *min {
+        Some(c) => {
+            if let Some(min) = c.minimum_subtotal {
+                if subtotal < min {
                     return Err(Fail::Validation);
                 }
             }
-            Some(if kind == "percent" {
-                Disc::Percent(pct.unwrap_or(Decimal::ZERO))
+            Some(if c.kind == "percent" {
+                Disc::Percent(c.percent_off.unwrap_or(Decimal::ZERO))
             } else {
-                Disc::Fixed(amt.unwrap_or(Decimal::ZERO))
+                Disc::Fixed(c.amount_off.unwrap_or(Decimal::ZERO))
             })
         }
     };
@@ -277,42 +272,41 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
         disc,
     );
     // (3) the order
-    let (order_id,) = raw::query::<(i64,)>(
-        "INSERT INTO orders (number, customer_id, email, status, currency, subtotal, discount_total, \
-         shipping_total, tax_total, total, refunded_total, idempotency_key, shipping_address_id, note, \
-         placed_at, cancelled_at, lock_version, created_at, updated_at) \
-         VALUES ('TMP-' || ?, ?, ?, 'pending', 'USD', 0, 0, 0, 0, 0, 0, ?, ?, NULL, ?, NULL, 0, ?, ?) RETURNING id",
-    )
-    .bind(p.key.clone())
-    .bind_opt(p.customer)
-    .bind(email)
-    .bind(p.key.clone())
-    .bind_opt(p.address)
-    .bind(nows())
-    .bind(nows())
-    .bind(nows())
-    .one(tx)
-    .await?;
+    let order = Order::new()
+        .number(format!("TMP-{}", p.key))
+        .customer_id(p.customer.map(Id::new))
+        .email(email)
+        .status("pending".to_string())
+        .currency("USD".to_string())
+        .subtotal(Decimal::ZERO)
+        .discount_total(Decimal::ZERO)
+        .shipping_total(Decimal::ZERO)
+        .tax_total(Decimal::ZERO)
+        .total(Decimal::ZERO)
+        .refunded_total(Decimal::ZERO)
+        .idempotency_key(Some(p.key.clone()))
+        .shipping_address_id(p.address)
+        .note(None)
+        .placed_at(Some(now_ts()))
+        .cancelled_at(None)
+        .create(tx)
+        .await?;
+    let order_id = *order.id.get();
     // (4) lines
     for ((variant, sku, title, qty, unit), pr) in lines.iter().zip(&priced) {
-        raw::execute(
-            "INSERT INTO line_items (order_id, variant_id, sku, title, quantity, unit_price, discount_amount, \
-             tax_rate, line_total, tax_amount, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-        )
-        .bind(order_id)
-        .bind(*variant)
-        .bind(sku.clone())
-        .bind(title.clone())
-        .bind(*qty)
-        .bind(*unit)
-        .bind(pr.discount)
-        .bind(p.tax_rate)
-        .bind(pr.total)
-        .bind(pr.tax)
-        .bind(nows())
-        .bind(nows())
-        .run(tx)
-        .await?;
+        LineItem::new()
+            .order_id(order.id)
+            .variant_id(Some(Id::new(*variant)))
+            .sku(sku.clone())
+            .title(title.clone())
+            .quantity(*qty as i32)
+            .unit_price(*unit)
+            .discount_amount(pr.discount)
+            .tax_rate(p.tax_rate)
+            .line_total(pr.total)
+            .tax_amount(pr.tax)
+            .create(tx)
+            .await?;
     }
     // (5) ALLOC
     let alloc_lines: Vec<(i64, i64)> = lines.iter().map(|(v, _, _, q, _)| (*v, *q)).collect();
@@ -320,44 +314,45 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
     let discount_total: Decimal = priced.iter().map(|x| x.discount).sum();
     let tax_total: Decimal = priced.iter().map(|x| x.tax).sum();
     // (6) discount use
-    if let Some((code_id, ..)) = &code {
-        let n = raw::execute(
-            "UPDATE discount_codes SET times_used = times_used + 1 \
-             WHERE id = ? AND (usage_limit IS NULL OR times_used < usage_limit)",
+    if let Some(c) = &code {
+        let n = DiscountCode::filter(
+            DiscountCode::id.eq(c.id)
+                & (DiscountCode::usage_limit.is_null()
+                    | DiscountCode::times_used.lt(DiscountCode::usage_limit)),
         )
-        .bind(*code_id)
-        .run(tx)
+        .change()
+        .times_used(DiscountCode::times_used + 1)
+        .update_all(tx)
         .await?;
         if n == 0 {
             return Err(Fail::Validation);
         }
-        raw::execute("INSERT INTO order_discounts (order_id, discount_code_id, amount) VALUES (?,?,?)")
-            .bind(order_id)
-            .bind(*code_id)
-            .bind(discount_total)
-            .run(tx)
+        OrderDiscount::new()
+            .order_id(order.id)
+            .discount_code_id(c.id)
+            .amount(discount_total)
+            .create(tx)
             .await?;
     }
     // (7) totals and number
     let total = subtotal - discount_total + p.shipping + tax_total;
-    raw::execute(
-        "UPDATE orders SET number = '#' || (1000 + id), subtotal = ?, discount_total = ?, shipping_total = ?, \
-         tax_total = ?, total = ?, updated_at = ? WHERE id = ?",
-    )
-    .bind(subtotal)
-    .bind(discount_total)
-    .bind(p.shipping)
-    .bind(tax_total)
-    .bind(total)
-    .bind(nows())
-    .bind(order_id)
-    .run(tx)
-    .await?;
+    Order::filter(Order::id.eq(order.id))
+        .change()
+        .number(format!("#{}", 1000 + order_id))
+        .subtotal(subtotal)
+        .discount_total(discount_total)
+        .shipping_total(p.shipping)
+        .tax_total(tax_total)
+        .total(total)
+        .keep_version()
+        .update_all(tx)
+        .await?;
     // (8) customer counter
     if let Some(c) = p.customer {
-        raw::execute("UPDATE customers SET orders_count = orders_count + 1 WHERE id = ?")
-            .bind(c)
-            .run(tx)
+        Customer::filter(Customer::id.eq(Id::new(c)))
+            .change()
+            .orders_count(Customer::orders_count + 1)
+            .update_all(tx)
             .await?;
     }
     Ok(order_id)
@@ -365,46 +360,29 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
 
 /// The commerce.18 result shape of order `id`.
 async fn load_placed(db: &Db, id: i64) -> Value {
-    let (number, status, subtotal, discount, shipping, tax, total) = raw::query::<(
-        String,
-        String,
-        Decimal,
-        Decimal,
-        Decimal,
-        Decimal,
-        Decimal,
-    )>(
-        "SELECT number, status, subtotal, discount_total, shipping_total, tax_total, total FROM orders WHERE id = ?",
-    )
-    .bind(id)
-    .one(db)
-    .await
-    .unwrap();
-    let lines = raw::query::<(String, i64, Decimal, Decimal, Decimal, Decimal)>(
-        "SELECT sku, quantity, unit_price, discount_amount, line_total, tax_amount FROM line_items \
-         WHERE order_id = ? ORDER BY sku",
-    )
-    .bind(id)
-    .all(db)
-    .await
-    .unwrap();
-    let allocs = raw::query::<(String, String, i64)>(
-        "SELECT v.sku, w.code, CAST(SUM(mv.delta) AS INTEGER) FROM stock_movements mv \
-         JOIN inventory_levels il ON il.id = mv.inventory_level_id \
-         JOIN variants v ON v.id = il.variant_id JOIN warehouses w ON w.id = il.warehouse_id \
-         WHERE mv.order_id = ? AND mv.reason = 'reserve' GROUP BY v.sku, w.code, w.priority \
-         ORDER BY v.sku, w.priority",
-    )
-    .bind(id)
-    .all(db)
-    .await
-    .unwrap();
+    let o = Order::find(Id::new(id), db).await.unwrap();
+    let lines = LineItem::filter(LineItem::order_id.eq(o.id))
+        .order_by(LineItem::sku.asc())
+        .all(db)
+        .await
+        .unwrap();
+    let allocs = StockMovement::query()
+        .join(StockMovement::inventory_level)
+        .join_on::<Variant, _, _>(Variant::id.eq(InventoryLevel::variant_id))
+        .join_on::<Warehouse, _, _>(Warehouse::id.eq(InventoryLevel::warehouse_id))
+        .filter(StockMovement::order_id.eq(o.id) & StockMovement::reason.eq("reserve"))
+        .group_by((Variant::sku, Warehouse::code, Warehouse::priority))
+        .select((Variant::sku, Warehouse::code, sum(StockMovement::delta)))
+        .order_by((Variant::sku.asc(), Warehouse::priority.asc()))
+        .all(db)
+        .await
+        .unwrap();
     json!({
-        "number": number, "status": status, "subtotal": m(subtotal), "discount_total": m(discount),
-        "shipping_total": m(shipping), "tax_total": m(tax), "total": m(total),
-        "lines": lines.iter().map(|(sku, q, u, d, lt, tx)| json!({
-            "sku": sku, "quantity": q, "unit_price": m(*u), "discount_amount": m(*d),
-            "line_total": m(*lt), "tax_amount": m(*tx)})).collect::<Vec<_>>(),
+        "number": o.number, "status": o.status, "subtotal": m(o.subtotal), "discount_total": m(o.discount_total),
+        "shipping_total": m(o.shipping_total), "tax_total": m(o.tax_total), "total": m(o.total),
+        "lines": lines.iter().map(|l| json!({
+            "sku": l.sku, "quantity": l.quantity, "unit_price": m(l.unit_price), "discount_amount": m(l.discount_amount),
+            "line_total": m(l.line_total), "tax_amount": m(l.tax_amount)})).collect::<Vec<_>>(),
         "allocations": allocs.iter().map(|(sku, w, q)| json!({
             "sku": sku, "warehouse": w, "quantity": q})).collect::<Vec<_>>(),
     })
@@ -418,11 +396,11 @@ async fn place(db: &Db, p: &Place) -> R<Value> {
     match r {
         Ok(id) => Ok(load_placed(db, id).await),
         Err(Fail::Db(e)) if e.is_unique_violation() => {
-            let (id,) = raw::query::<(i64,)>("SELECT id FROM orders WHERE idempotency_key = ?")
-                .bind(p.key.clone())
+            let id = Order::filter(Order::idempotency_key.eq(p.key.clone()))
+                .select(Order::id)
                 .one(db)
                 .await?;
-            Ok(load_placed(db, id).await)
+            Ok(load_placed(db, *id.get()).await)
         }
         Err(e) => Err(e),
     }
@@ -441,18 +419,19 @@ async fn int<E: Executor>(db: &E, sql: &str) -> i64 {
 pub async fn s17(db: &Db) -> Value {
     async fn create(db: &Db, raw_email: &str) -> Value {
         let email = raw_email.trim().to_lowercase();
-        let r = raw::query::<(i64,)>(
-            "INSERT INTO customers (email, first_name, last_name, phone, accepts_marketing, default_address_id, \
-             orders_count, total_spent, created_at, updated_at) \
-             VALUES (?, 'Jane', NULL, NULL, 0, NULL, 0, 0, ?, ?) RETURNING id",
-        )
-        .bind(email.clone())
-        .bind(nows())
-        .bind(nows())
-        .one(db)
-        .await;
+        let r = Customer::new()
+            .email(email.clone())
+            .first_name(Some("Jane".to_string()))
+            .last_name(None)
+            .phone(None)
+            .accepts_marketing(false)
+            .default_address_id(None)
+            .orders_count(0)
+            .total_spent(Decimal::ZERO)
+            .create(db)
+            .await;
         match r {
-            Ok((id,)) => json!({"id": id, "email": email}),
+            Ok(c) => json!({"id": c.id.get(), "email": email}),
             Err(e) => Fail::Db(e).json(),
         }
     }
@@ -482,22 +461,20 @@ pub async fn s19(db: &Db) -> Value {
     let p = s18_place();
     let first = place(db, &p).await.unwrap();
     let second = place(db, &p).await.unwrap();
-    let n = raw::query::<(i64,)>("SELECT COUNT(*) FROM orders WHERE idempotency_key = ?")
-        .bind(p.key.clone())
-        .one(db)
+    let n = Order::filter(Order::idempotency_key.eq(p.key.clone()))
+        .count(db)
         .await
-        .unwrap()
-        .0;
+        .unwrap();
     json!({"first_number": first["number"], "second_number": second["number"], "orders_with_key": n})
 }
 
 async fn reserved(db: &Db, level: i64) -> i64 {
-    raw::query::<(i64,)>("SELECT reserved FROM inventory_levels WHERE id = ?")
-        .bind(level)
-        .one(db)
-        .await
-        .unwrap()
-        .0
+    i64::from(
+        InventoryLevel::find(Id::new(level), db)
+            .await
+            .unwrap()
+            .reserved,
+    )
 }
 
 pub async fn s20(db: &Db) -> Value {

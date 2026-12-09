@@ -355,14 +355,14 @@ def place_tx(p)
   discount_total = priced.sum(BigDecimal("0")) { |x| x[:discount] }
   tax_total = priced.sum(BigDecimal("0")) { |x| x[:tax] }
   if code
-    n = DiscountCode.where(id: code.id).where("usage_limit IS NULL OR times_used < usage_limit").update_all("times_used = times_used + 1")
+    n = DiscountCode.where(id: code.id).where("usage_limit IS NULL OR times_used < usage_limit").update_all(["times_used = times_used + 1, updated_at = ?", stor(NOW)])
     raise Fail.new(VALIDATION) if n.zero?
     OrderDiscount.create!(order_id: o.id, discount_code_id: code.id, amount: discount_total)
   end
   total = subtotal - discount_total + p[:shipping] + tax_total
   Order.where(id: o.id).update_all(["number = ?, subtotal = ?, discount_total = ?, shipping_total = ?, tax_total = ?, total = ?, updated_at = ?",
                                     "##{1000 + o.id}", subtotal, discount_total, p[:shipping], tax_total, total, stor(NOW)])
-  Customer.where(id: p[:customer]).update_all("orders_count = orders_count + 1") if p[:customer]
+  Customer.where(id: p[:customer]).update_all(["orders_count = orders_count + 1, updated_at = ?", stor(NOW)]) if p[:customer]
   o.id
 end
 
