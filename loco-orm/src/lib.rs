@@ -31,7 +31,6 @@ pub mod error;
 pub mod exec;
 pub mod expr;
 pub mod filter;
-pub mod json_time;
 pub mod insert_select;
 pub mod integration;
 pub mod password;

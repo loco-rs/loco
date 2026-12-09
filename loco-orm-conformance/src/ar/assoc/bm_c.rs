@@ -67,7 +67,6 @@ pub struct BmcContact {
     pub age: Option<i32>,
     pub avatar: Option<Vec<u8>>,
     #[timestamp(none)]
-    #[serde(serialize_with = "loco_orm::json_time::serialize_opt")]
     pub created_at: Option<NaiveDateTime>,
     pub awesome: Option<bool>,
     #[serde(serialize_with = "ser_json")]
