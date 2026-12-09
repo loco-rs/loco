@@ -1,6 +1,6 @@
 {
- "verify": 94,
- "asof": "2026-12-09 03:30 UTC",
+ "verify": 95,
+ "asof": "2026-12-09 04:00 UTC",
  "hist": [
   [
    16,
@@ -371,6 +371,11 @@
    94,
    4742,
    4903
+  ],
+  [
+   95,
+   4745,
+   4906
   ]
  ],
  "units": [
@@ -437,12 +442,12 @@
   [
    "AG",
    "Association writes (D392)",
-   "one-statement fix GREEN queued v95; params composite key in progress"
+   "one-statement fix merged v95; batch 5 in progress"
   ],
   [
    "AH",
    "Association reads (D393)",
-   "merged v94; morph-optional in progress"
+   "morph-optional REVIEW accepted; verifying"
   ],
   [
    "QR",
@@ -473,7 +478,7 @@
   ],
   [
    "2 ActiveRecord",
-   "sqlite 4742/5004 (94.8%); postgres 4903/5167 (94.9%)",
+   "sqlite 4745/5004 (94.8%); postgres 4906/5167 (94.9%)",
    "not met"
   ],
   [
