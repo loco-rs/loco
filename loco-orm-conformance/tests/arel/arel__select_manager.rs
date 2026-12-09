@@ -97,6 +97,24 @@ async fn arel__select_manager__test_union_should_union_two_managers() {
 }
 
 #[tokio::test]
+async fn arel__select_manager__test_intersect_should_intersect_two_managers() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::age.gt(18)).intersect(User::filter(User::age.lt(99)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L287", &sql);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_except_should_except_two_managers() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::age.between(18, 60)).except(User::filter(User::age.between(40, 99)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L311", &sql);
+}
+
+#[tokio::test]
 async fn arel__select_manager__test_union_should_union_all() {
     let cx = Cx::arel().await;
     let q = User::filter(User::age.lt(18)).union_all(User::filter(User::age.gt(99)));

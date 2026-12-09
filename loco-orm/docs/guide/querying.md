@@ -6560,6 +6560,24 @@ order. Rails: a preload over records of which some already have the association 
 state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
 preload; a loaded middle level of a through chain is not supported.
 
+## 164. Reporting `build` of a deprecated association (`build_on`, HP, D540)
+
+`build` is a pure value (a create shape), so it has no database handle to report a deprecated association to.
+`assoc(Rel).build_on(new, &db)` is `build` that first reports the use, as Rails' `build_deprecated_car` does:
+
+```rust
+let uses = db.on_deprecated_association(|u, _| println!("{}#{}", u.model, u.association));
+// reports `Bulb#deprecated_car`, context `UseContext::Method(MethodKind::Build)`
+let car = bulb.assoc(Bulb::deprecated_car).build_on(Car::new(), &db)?;
+```
+
+No statement is sent; `db` only receives the report (and, in `Raise` mode, the error). Available on `has_one` and
+`belongs_to` assocs. `MethodKind::Build` renders as `build_<name>` in the warning text.
+
+Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).with(AuthorFavorite::author)
+.with(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
+loaded rows without a statement (`inverse-of`, D541).
+
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
 ```rust,ignore
@@ -6624,3 +6642,42 @@ target already stored (Rails: the child is visible to the join model's add callb
 `car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and
 reads them from `NewValues`. Rails: `attributes_after_initialize["car_id"]` is the owner's id. `after_initialize`
 itself still runs, without the key, when the builder is created.
+
+## 163. Through relations: a link-table filter and `inverse_of`
+
+```rust,ignore
+let rows = company
+    .related(Company::special_developers)
+    .filter_link(SpecialContract::id.is_not_null())
+    .all(&tx)
+    .await?;
+```
+
+`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
+`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
+
+A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
+back-filled through a through. Rails: `inverse_of` on a through reflection.
+
+## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
+
+Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still
+`fn(Query<Shop>) -> Query<Shop>`; it narrows with `narrow_select`:
+
+```rust
+fn names_only(q: Query<Shop>) -> Query<Shop> {
+    q.narrow_select(Shop::name)
+}
+// `names_only(Shop::query()).all(db)` is an error: the query no longer reads whole records.
+let rows = names_only(Shop::query()).select(Shop::id).all(db).await?; // name, id
+let ids = names_only(Shop::query()).reselect(Shop::id).all(db).await?; // id only
+let n = names_only(Shop::query()).count(db).await?; // counts the name column
+```
+
+`select` adds to a narrowed list, `reselect` replaces it, and a merge or a join ignores it. **merge_select**
+(`posts.merge(comments.select(:body))`) merges another projection's conditions and appends its columns:
+`Shop::query().join(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
+`(String, String)` rows. `tests/mg_query_features.rs` runs this page (`guide_narrowed_scope`).
+
+A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
+joins the relation (rows stay the projected value), while `.with(Post::comments)` is a no-op there, as in Rails.

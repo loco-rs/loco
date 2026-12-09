@@ -2397,6 +2397,7 @@ reports `Started { id, kind }` when a transaction or savepoint materializes (its
 started. `#[has_many(.., deprecated)]` (any relation kind) reports each use as an `AssociationUse` to
 `Db::on_deprecated_association`, or fails it with `Error::DeprecatedAssociation`, per
 `Db::set_deprecated_associations(DeprecatedAssociations { mode: Warn | Raise | Notify, backtrace })`.
+`assoc(Rel).build_on(new, &db)` (has_one, belongs_to; D540) is `build` that first reports `MethodKind::Build` (`build_<name>`).
 `StatementEvent::transaction() -> Option<u64>` (D395, Rails `payload[:transaction]`) is the `id` of the
 `Started` event of the innermost open block (a savepoint that restarted its parent reports the parent's id),
 `None` outside a transaction; it is filled only while an `on_transaction` hook is registered.
@@ -3511,3 +3512,5 @@ A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the dr
 Built rows (D459): `Built::read(col)` reads an unsaved built row as a record: the value the shape sets, else the zero of a `NOT NULL` column with a database default (`#[column(default)]`), else `None`; `get` answers only the set values (guide §159).
 
 Scoped nested create (D495): `Query::create_with_nested(Parent::children, params)` is Rails `create_with(children_attributes: [..])`; `.create(new, db)` merges the relation's pinned values under `new` and saves the parent with its children, `.find_or_create_by(cond, new, db)` creates only on a miss (guide §158).
+`Query::narrow_select` / `Query::reselect` / `Select::merge_select` (D458, guide §169): a scope may narrow the select list; `select` appends to it, `reselect` replaces it, `count` counts its single column, whole-record reads of a narrowed query are `Error::Configuration`; `merge_select` appends the merged projection and reads `(T, T2)`.
+`Select::eager_load` / `Select::with` (D458): a projected select may join a relation (`eager_load`); `with` is a documented no-op on a projection.

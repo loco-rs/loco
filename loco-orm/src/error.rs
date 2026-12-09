@@ -473,8 +473,10 @@ pub enum MethodKind {
     Read,
     /// The writer (`tires=`, `tire=`).
     Assign,
-    /// The builder (`create_tire`).
+    /// The creator (`create_tire`).
     Create,
+    /// The builder (`build_tire`, D540).
+    Build,
     /// The ids reader (`tire_ids`).
     Ids,
     /// The ids writer (`tire_ids=`).
@@ -513,6 +515,7 @@ impl AssociationUse {
                     MethodKind::Read => name.to_owned(),
                     MethodKind::Assign => format!("{name}="),
                     MethodKind::Create => format!("create_{name}"),
+                    MethodKind::Build => format!("build_{name}"),
                     MethodKind::Ids => format!("{}_ids", singular(name)),
                     MethodKind::SetIds => format!("{}_ids=", singular(name)),
                 };

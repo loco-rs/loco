@@ -757,7 +757,8 @@ area = "associations"
 ruby = "test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D551"
 tags = ["t1e:was:port", "t1f:was:deferred(instrumentation)"]
 
 [[test]]
