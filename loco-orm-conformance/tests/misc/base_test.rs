@@ -1335,19 +1335,6 @@ async fn base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes()
     check("L1094", &cloned.will_save_change_to(BmDeveloper::salary));
 }
 
-// ---- rows loco-orm cannot express ---------------------------------------------------------------
-
-macro_rules! known_gaps {
-    ($($name:ident => $slug:literal),+ $(,)?) => {$(
-        #[tokio::test]
-        async fn $name() {
-            if known_gap(OracleDialect::Sqlite, $slug) || known_gap(OracleDialect::Postgres, $slug) {
-                return;
-            }
-        }
-    )+};
-}
-
 // ---- table-name settings (D395) -----------------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::bm_a as tn;
@@ -1431,6 +1418,23 @@ async fn base__test_singular_table_name_guesses_for_individual_table() {
     check("L512", &<Category as Model>::TABLE);
 }
 
+/// `ActiveRecord::Base.protected_environments` is the setting of the database tasks
+/// (`DatabaseTasks::protected_environments`, D408).
+#[tokio::test]
+async fn base__test_protected_environments_by_default_is_an_array_with_production() {
+    let _cx = Cx::new(&[]).await;
+    let tasks = loco_orm::migrate::DatabaseTasks::new("db");
+    check("L1922", &tasks.protected_environment_names().to_vec());
+}
+
+#[tokio::test]
+async fn base__test_protected_environments_are_stored_as_an_array_of_string() {
+    let _cx = Cx::new(&[]).await;
+    let tasks = loco_orm::migrate::DatabaseTasks::new("db")
+        .protected_environments(&["staging", "production"]);
+    check("L1928", &tasks.protected_environment_names().to_vec());
+}
+
 #[tokio::test]
 async fn base__test_attribute_names() {
     let cx = Cx::new(FIXTURES).await;
@@ -1441,7 +1445,3 @@ async fn base__test_attribute_names() {
     );
 }
 
-known_gaps! {
-    base__test_protected_environments_by_default_is_an_array_with_production => "protected-environments",
-    base__test_protected_environments_are_stored_as_an_array_of_string => "protected-environments",
-}

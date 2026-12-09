@@ -1164,6 +1164,66 @@ fn verify_masked(key: &str, actual: &Value, what: &str, unordered: bool, ids: Op
     }
 }
 
+/// A list of file paths Rails recorded for a copy (`copied.map(&:filename)`). Both sides are
+/// compared relative to the destination folder: the port's paths lose `root` (the destination),
+/// and a recording that still holds `<abs>/migrations/<dir>/<file>` loses everything up to the
+/// file. The oracle text is never edited; the rewrite is only this comparison's.
+///
+/// # Panics
+/// On a mismatch, with both lists.
+#[track_caller]
+pub fn check_files_below(key: &str, files: &[std::path::PathBuf], root: &std::path::Path) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let a = lookup(st, key, false);
+    let expected = match expected_of(&a) {
+        Expected::Skip(why) => return skip(st, key, &why),
+        Expected::Value(v) => v,
+    };
+    let below = |v: &Value| -> Value {
+        match v {
+            Value::Array(items) => Value::Array(
+                items
+                    .iter()
+                    .map(|i| match i.as_str() {
+                        Some(t) => json!(match t.rsplit_once("/migrations/") {
+                            // an older recording: `<abs>/migrations/<dir>/<file>`; the file is below `<dir>`
+                            Some((_, rest)) => rest.split_once('/').map_or(rest, |(_, f)| f),
+                            None => t,
+                        }),
+                        None => i.clone(),
+                    })
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    };
+    let expected = if perturb_on() { perturb(&expected) } else { expected };
+    let expected = below(&expected);
+    let actual = Value::Array(
+        files
+            .iter()
+            .map(|f| json!(f.strip_prefix(root).unwrap_or(f).to_string_lossy().replace('\\', "/")))
+            .collect(),
+    );
+    match compare(&expected, &actual, "") {
+        Ok(()) => st.tally.checks += 1,
+        Err(at) => {
+            let id = st.id.clone();
+            let dialect = st.dialect.trace_dir();
+            drop(guard);
+            panic!(
+                "oracle: file list mismatch in `{id}` at {key} ({dialect}), first difference at {at}\n\
+                 --- Rails recorded\n{}\n+++ loco-orm produced\n{}",
+                pretty(&expected),
+                pretty(&actual)
+            );
+        }
+    }
+}
+
 /// Rails' `assert_in_delta expected, actual, delta` on an instant the clock produced
 /// (`Time.now.utc - 5.years`). Rails records the instant as volatile, so `check` would
 /// skip it and a port would pass under `ORACLE_PERTURB`. Here both instants come from the

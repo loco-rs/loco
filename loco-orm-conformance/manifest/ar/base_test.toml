@@ -1796,8 +1796,8 @@ area = "misc"
 ruby = "test_protected_environments_by_default_is_an_array_with_production"
 class = "BasicsTest"
 kind = "test"
-status = "deferred(protected-environments)"
-decision = "D255"
+status = "port"
+decision = "D408"
 
 [[test]]
 id = "base__test_protected_environments_are_stored_as_an_array_of_string"
@@ -1806,8 +1806,8 @@ area = "misc"
 ruby = "test_protected_environments_are_stored_as_an_array_of_string"
 class = "BasicsTest"
 kind = "def"
-status = "deferred(protected-environments)"
-decision = "D255"
+status = "port"
+decision = "D408"
 
 [[test]]
 id = "base__test_present_and_blank_on_activerecord_base_classes"
