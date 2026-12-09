@@ -121,6 +121,7 @@ fn crc32(bytes: &[u8]) -> u32 {
 pub struct Fixtures {
     tables: Vec<TableSet>,
     now: Option<Timestamp>,
+    chunking: Chunking,
 }
 
 #[derive(Clone, Debug)]
@@ -154,6 +155,20 @@ impl Fixtures {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Write at most `rows` rows per `INSERT` (see [`Chunking`]).
+    #[must_use]
+    pub fn chunk_rows(mut self, rows: usize) -> Self {
+        self.chunking.max_rows = Some(rows);
+        self
+    }
+
+    /// Keep each `INSERT` under about `bytes` (SQL text plus text values; see [`Chunking`]).
+    #[must_use]
+    pub fn chunk_bytes(mut self, bytes: usize) -> Self {
+        self.chunking.max_bytes = Some(bytes);
+        self
     }
 
     /// The time `created_at` and `updated_at` get (default: the connection's clock at load).
@@ -341,12 +356,20 @@ impl Fixtures {
             // (Rails turns referential integrity off while loading); a no-op outside one.
             db.__execute(plain("SET CONSTRAINTS ALL DEFERRED")).await?;
         }
-        let mut statements = Vec::new();
+        let mut inserts = Vec::new();
         for set in &self.tables {
             for row in &set.rows {
-                statements.push(set.statement(row, now, db.dialect())?);
+                inserts.push(set.insert(row, now)?);
             }
         }
+        let mut statements = if self.chunking.is_on() {
+            group_inserts(inserts, self.chunking, db.dialect())
+        } else {
+            inserts
+                .into_iter()
+                .map(|i| render_insert(std::slice::from_ref(&i), db.dialect()))
+                .collect()
+        };
         let mut stamps: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for set in &self.tables {
             for (_, join, ..) in &set.habtm {
@@ -852,7 +875,7 @@ impl TableSet {
         Ok(out)
     }
 
-    fn statement(&self, row: &Row, now: Timestamp, dialect: Dialect) -> Result<Statement> {
+    fn insert(&self, row: &Row, now: Timestamp) -> Result<Insert> {
         let at = |detail: String| {
             Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
         };
@@ -945,43 +968,124 @@ impl TableSet {
                 given.insert(column.name, Bind::Timestamp(now));
             }
         }
-        let names: Vec<&str> = self
+        let names: Vec<&'static str> = self
             .columns
             .iter()
             .map(|c| c.name)
             .filter(|n| given.contains_key(n))
             .collect();
-        let mut sql = format!("INSERT INTO \"{}\" (", self.table);
-        sql.push_str(
-            &names
-                .iter()
-                .map(|n| format!("\"{n}\""))
-                .collect::<Vec<_>>()
-                .join(", "),
-        );
-        sql.push_str(") VALUES (");
-        let mut binds = Vec::with_capacity(names.len());
-        for (i, name) in names.iter().enumerate() {
+        let binds = names
+            .iter()
+            .map(|name| given.remove(name).expect("listed from `given`"))
+            .collect();
+        Ok(Insert {
+            table: self.table,
+            names,
+            binds,
+        })
+    }
+}
+
+/// One fixture row, ready to write.
+struct Insert {
+    table: &'static str,
+    names: Vec<&'static str>,
+    binds: Vec<Bind>,
+}
+
+/// How [`Fixtures::load`] groups rows into `INSERT` statements.
+///
+/// By default every row is its own statement. With limits set, consecutive rows of one table
+/// that fill the same columns share a multi-row `INSERT`, which a statement stops growing at
+/// the first limit reached (Rails splits a bulk insert at the adapter's `insert_all` /
+/// `max_allowed_packet` size).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Chunking {
+    /// Most rows in one statement (`None`: no row limit once chunking is on).
+    pub max_rows: Option<usize>,
+    /// Most bytes of SQL text plus text/bytes values in one statement (an estimate).
+    pub max_bytes: Option<usize>,
+}
+
+impl Chunking {
+    fn is_on(&self) -> bool {
+        self.max_rows.is_some() || self.max_bytes.is_some()
+    }
+}
+
+fn bind_size(bind: &Bind) -> usize {
+    match bind {
+        Bind::Text(t) => t.len(),
+        _ => 8,
+    }
+}
+
+fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
+    let first = &rows[0];
+    let mut sql = format!("INSERT INTO \"{}\" (", first.table);
+    sql.push_str(
+        &first
+            .names
+            .iter()
+            .map(|n| format!("\"{n}\""))
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
+    sql.push_str(") VALUES ");
+    let mut binds = Vec::with_capacity(first.names.len() * rows.len());
+    for (r, row) in rows.iter().enumerate() {
+        if r > 0 {
+            sql.push_str(", ");
+        }
+        sql.push('(');
+        for i in 0..row.names.len() {
             if i > 0 {
                 sql.push_str(", ");
             }
             match dialect {
                 Dialect::Sqlite => sql.push('?'),
-                Dialect::Postgres => sql.push_str(&format!("${}", i + 1)),
+                Dialect::Postgres => sql.push_str(&format!("${}", binds.len() + 1)),
             }
-            binds.push(given.remove(name).expect("listed from `given`"));
+            binds.push(row.binds[i].clone());
         }
         sql.push(')');
-        Ok(Statement {
-            reports: Vec::new(),
-            skip_cache: false,
-            asynchronous: false,
-            internal: false,
-            label: None,
-            sql: sql.into(),
-            binds,
-        })
     }
+    Statement {
+        reports: Vec::new(),
+        skip_cache: false,
+        asynchronous: false,
+        internal: false,
+        label: None,
+        sql: sql.into(),
+        binds,
+    }
+}
+
+/// Group consecutive same-table, same-column rows into statements within `chunking`.
+fn group_inserts(rows: Vec<Insert>, chunking: Chunking, dialect: Dialect) -> Vec<Statement> {
+    let mut out = Vec::new();
+    let mut batch: Vec<Insert> = Vec::new();
+    let mut size = 0usize;
+    for row in rows {
+        let cost = row.names.len() * 8 + row.binds.iter().map(bind_size).sum::<usize>();
+        let fits = batch.first().is_none_or(|first| {
+            first.table == row.table
+                && first.names == row.names
+                && chunking.max_rows.is_none_or(|m| batch.len() < m.max(1))
+                && chunking.max_bytes.is_none_or(|m| size + cost <= m)
+        });
+        if !fits {
+            out.push(render_insert(&batch, dialect));
+            batch.clear();
+            size = 0;
+        }
+        size += cost;
+        batch.push(row);
+    }
+    if !batch.is_empty() {
+        out.push(render_insert(&batch, dialect));
+    }
+    out
 }
 
 /// `$LABEL` replaced in a string; ERB tags refused.

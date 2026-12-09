@@ -1933,3 +1933,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D652 | SX | fixtures group 4: composite-key refs, habtm given owner id + join-table timestamps, STI | decisions/D652.md |
 | D653 | SX | fixtures (a): typed accessors — get_all/all and fixture_accessors! macro | decisions/D653.md |
 | D654 | SX | fixtures (b): create_fixtures cache — FixtureCache, fingerprint, clear | decisions/D654.md |
+| D655 | SX | fixtures (c): insert chunking — chunk_rows/chunk_bytes multi-row INSERT | decisions/D655.md |
