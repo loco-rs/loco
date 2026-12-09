@@ -6683,4 +6683,4 @@ let n = names_only(Shop::query()).count(db).await?; // counts the name column
 `Relation.create(Developer, table: Developer.arel_table.alias("omg_developers"))`):
 `Shop::query().from_alias("north").filter(Shop::name.eq("North"))` is
 `SELECT "north"."id", .. FROM "mg_shops" AS "north" WHERE "north"."name" = ?`; the columns, aggregates and
-cache key read the alias too. `tests/mg_query_features.rs` runs it (`guide_alias_and_loads`).
+cache key read the alias too. `tests/mg_query_features.rs` runs it (`guide_alias`).

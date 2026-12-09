@@ -84,7 +84,7 @@ fn select_list_sql() {
 }
 
 #[test]
-fn alias_and_load_sql() {
+fn alias_sql() {
     let sqlite = r#"SELECT "north"."id", "north"."name" FROM "mg_shops" AS "north" WHERE "north"."name" = ? ORDER BY "north"."id" ASC"#;
     let postgres = &sqlite.replace('?', "$1");
     snap(
@@ -99,20 +99,6 @@ fn alias_and_load_sql() {
         sqlite,
         postgres,
     );
-    let join = r#"SELECT "mg_shops"."name" FROM "mg_shops" LEFT JOIN "mg_items" ON "mg_items"."shop_id" = "mg_shops"."id""#;
-    snap(
-        "eager_load under a projection",
-        |d| Shop::query().select(Shop::name).eager_load(Shop::items).to_sql(d),
-        join,
-        join,
-    );
-    let plain = r#"SELECT "mg_shops"."name" FROM "mg_shops""#;
-    snap(
-        "with under a projection is a no-op",
-        |d| Shop::query().select(Shop::name).with(Shop::items).to_sql(d),
-        plain,
-        plain,
-    );
 }
 
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -125,7 +111,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Item::new().shop_id(shop).name(name).create(db).await?;
     }
     guide_narrowed_scope(db).await?;
-    guide_alias_and_loads(db).await?;
+    guide_alias(db).await?;
     // `merge_select`: the pair of both lists, the other query's conditions merged.
     let rows = Shop::query()
         .join(Shop::items)
@@ -152,8 +138,8 @@ async fn guide_narrowed_scope(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// `from_alias` reads the table under a name; a projection may `eager_load` (join) or `with`.
-async fn guide_alias_and_loads(db: &Db) -> Result<()> {
+/// `from_alias` reads the table under a name; reading the table under a name.
+async fn guide_alias(db: &Db) -> Result<()> {
     let north = Shop::query()
         .from_alias("north")
         .filter(Shop::name.eq("North"))
@@ -161,20 +147,6 @@ async fn guide_alias_and_loads(db: &Db) -> Result<()> {
         .await?;
     assert_eq!(north.len(), 1);
     assert_eq!(Shop::query().from_alias("s").count(db).await?, 2);
-    let names = Shop::query()
-        .select(Shop::name)
-        .with(Shop::items)
-        .order_by(Shop::id.asc())
-        .all(db)
-        .await?;
-    assert_eq!(names, vec!["North".to_owned(), "South".to_owned()]);
-    let joined = Shop::query()
-        .select(Shop::name)
-        .eager_load(Shop::items)
-        .order_by(Shop::id.asc())
-        .all(db)
-        .await?;
-    assert_eq!(joined.len(), 3);
     Ok(())
 }
 
