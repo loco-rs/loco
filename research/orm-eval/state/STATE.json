@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "verify 93 green (SR D400, AG batch 4, D401 n/a merged); next: merge pre94 (IN 71cd00396, AH dade0104, BE 97e3b522, D406 da0dffe90) into verify 94; D402 QR, D403 SR, D404 BE, D405 IN, AG fix in progress",
+ "step": "verify 94 green (IN D398, AH, BE bundle, D406 n/a merged); next: merge pre95 (AG 3108cccf) plus further GREENs into verify 95; D402 QR, D403 SR, D404 BE, D405 IN, AH morph-optional in progress",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 93,
+ "last_green": 94,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {
