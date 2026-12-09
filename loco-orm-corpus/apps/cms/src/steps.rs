@@ -13,10 +13,10 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::r#gen::{digest, sha_hex};
 use crate::schema::{
-    Attachment, Author, Comment, Page, PageLineage, PageSubtree, PageVersion, Post, RankedPost,
-    Redirect, Tag, Tagging,
+    Attachment, Author, Comment, CommentThread, Page, PageLineage, PageSubtree, PageVersion, Post,
+    RankedPost, Redirect, Tag, Tagging,
 };
-use loco_orm::expr::JsonPath;
+use loco_orm::expr::{coalesce_of, JsonPath, RawKey};
 use loco_orm::sql::{count, count_of, row_number, sum, Window};
 
 loco_orm::alias!(Child = Page as "children");
@@ -325,12 +325,11 @@ async fn s06(db: &Db) -> Value {
     .all(db)
     .await
     .unwrap();
-    fn build(rows: &[Comment], parent: Option<i64>) -> Vec<Value> {
+    fn build(rows: &[Comment], parent: Option<Id<Comment>>) -> Vec<Value> {
         rows.iter()
             .filter(|c| c.parent_id == parent)
             .map(|c| {
-                let id = *c.id.get();
-                json!({"id": id, "author_name": c.author_name, "replies": build(rows, Some(id))})
+                json!({"id": *c.id.get(), "author_name": c.author_name, "replies": build(rows, Some(c.id))})
             })
             .collect()
     }
@@ -462,51 +461,34 @@ async fn s12(db: &Db) -> Value {
     )
 }
 
-/// cms.13 moderation_queue.
+/// cms.13 moderation_queue: the polymorphic join is two typed LEFT JOINs, each guarded by the type column.
 async fn s13(db: &Db) -> Value {
-    // GAPS-PP: cms.13 — a polymorphic belongs_to join (type column picks the table) has no typed form;
-    // each side is read typed and the join is made here.
-    let comments = Comment::filter(Comment::status.eq(0i16))
+    let rows = Comment::filter(Comment::status.eq(0i16))
+        .left_join_on::<Post, _, _>(
+            Comment::commentable_type.eq("Post")
+                & Post::id.raw().eq(Comment::commentable_id)
+                & Post::site_id.eq(1i64),
+        )
+        .left_join_on::<Page, _, _>(
+            Comment::commentable_type.eq("Page")
+                & Page::id.raw().eq(Comment::commentable_id)
+                & Page::site_id.eq(1i64),
+        )
+        .filter(Post::id.is_not_null() | Page::id.is_not_null())
         .order_by((Comment::created_at, Comment::id))
+        .limit(20)
+        .select((
+            Comment::id,
+            Comment::commentable_type,
+            coalesce_of(Post::title, Page::title),
+            Comment::author_name,
+        ))
         .all(db)
         .await
         .unwrap();
-    let ids = |ty: &'static str| -> Vec<i64> {
-        comments
-            .iter()
-            .filter(|c| c.commentable_type == ty)
-            .map(|c| c.commentable_id)
-            .collect()
-    };
-    let posts: BTreeMap<i64, String> = Post::filter(
-        Post::site_id.eq(1i64) & Post::id.in_list(ids("Post").into_iter().map(Id::<Post>::new)),
-    )
-    .all(db)
-    .await
-    .unwrap()
-    .into_iter()
-    .map(|p| (*p.id.get(), p.title))
-    .collect();
-    let pages: BTreeMap<i64, String> = Page::filter(
-        Page::site_id.eq(1i64) & Page::id.in_list(ids("Page").into_iter().map(Id::<Page>::new)),
-    )
-    .all(db)
-    .await
-    .unwrap()
-    .into_iter()
-    .map(|p| (*p.id.get(), p.title))
-    .collect();
     Value::Array(
-        comments
-            .iter()
-            .filter_map(|c| {
-                let title = match c.commentable_type.as_str() {
-                    "Post" => posts.get(&c.commentable_id),
-                    _ => pages.get(&c.commentable_id),
-                }?;
-                Some(json!({"id": *c.id.get(), "on": c.commentable_type, "title": title, "author_name": c.author_name}))
-            })
-            .take(20)
+        rows.into_iter()
+            .map(|(id, on, title, name)| json!({"id": *id.get(), "on": on, "title": title, "author_name": name}))
             .collect(),
     )
 }
@@ -1088,7 +1070,7 @@ async fn s32(db: &Db) -> Value {
         .with_timezone(&Utc);
         let r = Post::filter(Post::id.eq(Id::<Post>::new(3)))
             .change()
-            .status("scheduled".to_string())
+            .status("scheduled")
             .publish_at(Some(utc))
             .updated_at(now())
             .update_all(db)
@@ -1111,18 +1093,22 @@ async fn s33(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
             let c = Comment::find(Id::<Comment>::new(5), tx).await?;
-            Comment::filter(Comment::id.eq(Id::<Comment>::new(5)))
+            Comment::filter(Comment::id.eq(c.id))
                 .change()
                 .status(1)
                 .updated_at(now())
                 .update_all(tx)
                 .await?;
-            let post = Id::<Post>::new(c.commentable_id);
             if c.commentable_type == "Post" {
-                Post::counters([post]).add(Post::comments_count, 1).update(tx).await?;
+                Post::counters([Id::<Post>::new(c.commentable_id)])
+                    .add(Post::comments_count, 1)
+                    .update(tx)
+                    .await?;
             }
-            let status = Comment::find(Id::<Comment>::new(5), tx).await?.status;
-            let count = Post::find(post, tx).await?.comments_count;
+            let status = Comment::find(c.id, tx).await?.status;
+            let count = Post::find(Id::<Post>::new(c.commentable_id), tx)
+                .await?
+                .comments_count;
             Ok(json!({"status": status, "comments_count": count}))
         })
         .await;
@@ -1133,26 +1119,21 @@ async fn s33(db: &Db) -> Value {
 async fn s34(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let rows = Comment::filter(
-                Comment::ip_address.eq("203.0.113.7")
-                    & Comment::status.eq(1)
-                    & Comment::commentable_type.eq("Post"),
-            )
-            .select(Comment::commentable_id)
-            .all(tx)
-            .await?;
-            let mut per_post: std::collections::BTreeMap<i64, i64> = Default::default();
-            for post in rows {
-                *per_post.entry(post).or_default() += 1;
-            }
-            let updated = Comment::filter(
-                Comment::ip_address.eq("203.0.113.7") & Comment::status.in_list([0, 1]),
-            )
-            .change()
-            .status(2)
-            .updated_at(now())
-            .update_all(tx)
-            .await?;
+            let spam = || Comment::filter(Comment::ip_address.eq("203.0.113.7"));
+            let per_post = spam()
+                .filter(Comment::status.eq(1i16) & Comment::commentable_type.eq("Post"))
+                .order_by(Comment::commentable_id)
+                .group_by(Comment::commentable_id)
+                .select((Comment::commentable_id, count()))
+                .all(tx)
+                .await?;
+            let updated = spam()
+                .filter(Comment::status.in_list([0i16, 1]))
+                .change()
+                .status(2)
+                .updated_at(now())
+                .update_all(tx)
+                .await?;
             for (post, n) in &per_post {
                 Post::counters([Id::<Post>::new(*post)])
                     .add(Post::comments_count, -*n)
@@ -1169,22 +1150,22 @@ async fn s34(db: &Db) -> Value {
 async fn s35(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let post = Comment::find(Id::<Comment>::new(1), tx).await?.commentable_id;
-            // the thread: comment 1 and every descendant, walked level by level
-            let mut n = 1i64;
-            let mut level = vec![1i64];
-            while !level.is_empty() {
-                let next = Comment::filter(Comment::parent_id.in_list(level))
-                    .ids(tx)
-                    .await?;
-                n += next.len() as i64;
-                level = next.iter().map(|i| *i.get()).collect();
-            }
-            Comment::filter(Comment::id.eq(Id::<Comment>::new(1))).delete_all(tx).await?;
+            let root = Id::<Comment>::new(1);
+            let post = Comment::find(root, tx).await?.commentable_id;
+            let n = Query::<CommentThread>::recursive_cte(
+                Comment::filter(Comment::id.eq(root)).select(Comment::id),
+                |t| {
+                    t.join_on::<Comment, _, _>(Comment::parent_id.eq(CommentThread::id))
+                        .select(Comment::id)
+                },
+            )
+            .count(tx)
+            .await?;
+            Comment::filter(Comment::id.eq(root)).delete_all(tx).await?;
             let cnt = Comment::filter(
                 Comment::commentable_type.eq("Post")
                     & Comment::commentable_id.eq(post)
-                    & Comment::status.eq(1),
+                    & Comment::status.eq(1i16),
             )
             .count(tx)
             .await?;
