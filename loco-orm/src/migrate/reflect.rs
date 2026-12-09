@@ -78,6 +78,9 @@ pub struct DbColumn {
     /// A generated column's expression (PostgreSQL). SQLite's pragmas do not report it,
     /// so a generated SQLite column is `Some("")`.
     pub generated: Option<String>,
+    /// A generated column that is computed when read, not stored (SQLite `VIRTUAL`, PostgreSQL 18
+    /// `VIRTUAL`): Rails' `virtual?` without `virtual_stored?`.
+    pub generated_virtual: bool,
     /// The database fills the column: PostgreSQL identity or `serial`, SQLite `AUTOINCREMENT`.
     /// The dump writes `t.id()` for it. Not `auto_increment`, which is Rails' flag and also
     /// true for a SQLite `INTEGER PRIMARY KEY` that is only a rowid alias.
@@ -568,8 +571,10 @@ impl<E: Executor> SchemaReader<'_, E> {
                     || c.default_expression()
                         .is_some_and(|e| e.starts_with("nextval("));
                 c.identity = !identity.is_empty() || serial;
-                if !st(r, 6)?.is_empty() {
+                let generated = st(r, 6)?;
+                if !generated.is_empty() {
                     c.generated = Some(default.unwrap_or_default());
+                    c.generated_virtual = generated == "v";
                 }
                 if !identity.is_empty() {
                     c.default = None;
@@ -596,6 +601,8 @@ impl<E: Executor> SchemaReader<'_, E> {
                         .is_some_and(|sql| sql.to_ascii_uppercase().contains("AUTOINCREMENT"));
                 if hidden >= 2 {
                     c.generated = Some(String::new());
+                    // hidden = 2 is a virtual generated column, 3 a stored one.
+                    c.generated_virtual = hidden == 2;
                 }
                 out.push((table, c));
             }
@@ -1553,6 +1560,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         auto_increment: false,
         comment: None,
         generated: None,
+        generated_virtual: false,
         identity: false,
         default_sql: None,
     }
