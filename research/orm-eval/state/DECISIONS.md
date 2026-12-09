@@ -1510,3 +1510,7 @@ See `research/orm-eval/state/decisions/D403.md` (SR r2): unsaved-record equality
 ## D398
 
 Unit IN (wave 2): 21 statement-name / cached-statement-event / log-subscriber rows ported; `StatementEvent::{name, kind, cached, log_line}`, `Db::log_statements()` (tracing target `loco_orm::sql`). See `research/orm-eval/state/decisions/D398.md`.
+
+## D408
+
+See `research/orm-eval/state/decisions/D408.md` (SR batch 3): `BigNumeric` literals, `json_time` helpers, protected-environment rows ported; remaining slugs listed there as unmarked candidates.
