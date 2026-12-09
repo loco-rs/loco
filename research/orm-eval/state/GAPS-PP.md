@@ -690,3 +690,10 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - D686: new deferred features `pg-schema-ddl`, `pg-schema-qualified`, `pg-sequence-ops`, `pg-session-variables`, `pg-extensions`, `advisory-lock`; `database-tasks` and `structure-dump` extended to PG. MySQL/Mysql2/Trilogy adapter files are na(R15) (outside supported dialects).
 - D687: `fixtures` (YAML/ERB fixture loading, label identity and interpolation, association resolution, 93 rows), `multi-database` (models bound to a second database, 5 rows), `json-array-column` (`json[]`/`jsonb[]` columns) and `json-lenient-decode` (reading stored invalid JSON through a typed column) are deferred features, not n/a; `prevent-writes` extended.
 - D688: new deferred features, all buildable (D205), none built and no adapters trace recorded: `generated-columns`, `collation`, `optimizer-hints`, `disable-referential-integrity`, `db-error-classes`, `prepared-statements-config`, and the PostgreSQL types/DDL `pg-infinity`, `pg-money`, `pg-network`, `pg-citext`, `pg-interval`, `pg-ltree`, `pg-xml`, `pg-tsvector`, `pg-oid`, `pg-domain`, `pg-composite`, `pg-serial`, `pg-unlogged`, `pg-foreign-table`, `pg-deferred-constraints`, `pg-rename-table-objects`, `pg-enum-ddl`, `pg-constraint-ddl`, `pg-expression-index`; `pg-bit-string`, `pg-extensions`, `sqlite-config` extended.
+
+# Gaps found porting g–m R09 (unit BE, D800/D801)
+
+| area | row id | missing capability | suggested API | SPEC |
+|---|---|---|---|---|
+| misc | `filter-attributes-inherit` (D800): inherited_test `test_super_before_filter_attributes`, `test_super_after_filter_attributes` | an STI kind inherits its parent model's `filter_attributes`, merged with its own | `#[model(sti(.., inherit_filter_attributes))]` or kinds read the parent's `Model::FILTERS` | §4.10 |
+| persistence | `with-lock-joinable` (D801): locking_test `test_with_lock_configures_transaction` | `with_lock` opens a requires-new, non-joinable transaction inside an outer one and the closure can read its joinability | `TxOptions::requires_new(true).joinable(false)` and `tx.joinable()` | §4.10 |
