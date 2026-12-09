@@ -51,6 +51,9 @@ targets.each do |name, cfg|
       "not" => Item.where(Arel::Nodes::Not.new(Arel::Nodes::Grouping.new(n))).order(:id).pluck(:id),
       "ord" => Item.where(n).order(:a, :id).pluck(:id),
       "count" => Item.where(n).count,
+      "grouped" => Item.where(n).group(:a).order(:a).pluck(:a, Arel.sql("COUNT(*)"), Arel.sql("SUM(b)"), Arel.sql("MIN(b)"), Arel.sql("MAX(b)")).map { |r| r.map { |v| v.nil? ? nil : v.to_i } },
+      "b_nl" => Item.where(n).order(Arel.sql("b ASC NULLS LAST"), :id).pluck(:id),
+      "s_nf" => Item.where(n).order(Arel.sql("s DESC NULLS FIRST"), :id).pluck(:id),
     }
   end
   c.execute("DROP TABLE qg_ar")

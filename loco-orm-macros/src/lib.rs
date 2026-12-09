@@ -7718,12 +7718,14 @@ impl<'a> Generator<'a> {
                 }
 
                 /// A new record that starts from another record's attributes (Rails `dup` /
-                /// `clone` of a stored record): every column but the key and the managed
-                /// timestamps is copied, so the draft holds what the record holds and is dirty
+                /// `clone` of a stored record): every column but the key, the managed
+                /// timestamps and the lock version (D741: a copy starts at the default) is copied, so the draft holds what the record holds and is dirty
                 /// in each column that differs from a fresh `new()`.
                 #[must_use]
                 pub fn new_from(record: &#model) -> #new_shape<(#(#set_state,)*)> {
-                    let mut values: ::std::vec::Vec<(&'static str, #p::Bind)> = ::std::vec::Vec::new();
+                    // Start from what `new()` holds, so a column the copy leaves out (the lock
+                    // version) keeps its default instead of going missing.
+                    let mut values: ::std::vec::Vec<(&'static str, #p::Bind)> = Self::column_defaults();
                     for (info, bind) in <#model as #p::Model>::COLUMNS
                         .iter()
                         .zip(<#model as #p::Model>::__binds(record))
@@ -7731,10 +7733,14 @@ impl<'a> Generator<'a> {
                         if info.primary_key
                             || <#model as #p::Model>::CREATED_AT.contains(&info.name)
                             || <#model as #p::Model>::UPDATED_AT.contains(&info.name)
+                            || <#model as #p::Model>::LOCK_VERSION == ::core::option::Option::Some(info.name)
                         {
                             continue;
                         }
-                        values.push((info.name, bind));
+                        match values.iter_mut().find(|(name, _)| *name == info.name) {
+                            ::core::option::Option::Some(slot) => slot.1 = bind,
+                            ::core::option::Option::None => values.push((info.name, bind)),
+                        }
                     }
                     #new_shape { values, state: ::core::marker::PhantomData }
                 }

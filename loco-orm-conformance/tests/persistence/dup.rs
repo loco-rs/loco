@@ -2,6 +2,7 @@
 //! columns but not its key or its managed timestamps. A draft is a different type from a
 //! stored record, so "is a new record" is that it has no row until `create`.
 
+use loco_orm_conformance::ar::LockedCar;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::prelude::*;
@@ -168,4 +169,51 @@ async fn dup__test_dup_topics_are_independent() {
     let topic = first_topic(&tx).await;
     let draft = Topic::new_from(&topic).author_name("meow");
     check("L90", &topic_changes(&draft.changes()));
+}
+
+/// `car.touch; car.dup.lock_version == 0`: a copy starts at the default lock version (D741).
+#[tokio::test]
+async fn dup__test_dup_locking_column_is_cleared() {
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let car = LockedCar::find(Id::new(loco_orm_conformance::fixtures::cars::HONDA), &tx)
+        .await
+        .unwrap();
+    let car = car.touch(&tx).await.unwrap();
+    check("L125", &car.lock_version);
+    let copy = LockedCar::new_from(&car);
+    check(
+        "L130",
+        &LockedCar::query().build(copy).get(LockedCar::lock_version),
+    );
+}
+
+/// A copy's lock version is not a change: it is left to the default.
+#[tokio::test]
+async fn dup__test_dup_locking_column_is_not_dirty() {
+    let cx = Cx::new(&["cars"]).await;
+    let tx = cx.tx().await;
+    let car = LockedCar::find(Id::new(loco_orm_conformance::fixtures::cars::HONDA), &tx)
+        .await
+        .unwrap();
+    let car = car.touch(&tx).await.unwrap();
+    check("L136", &car.lock_version);
+    let copy = LockedCar::new_from(&car);
+    check(
+        "L140",
+        &!copy
+            .changes()
+            .iter()
+            .any(|c| c.column().name() == "lock_version"),
+    );
+}
+
+/// `topic.dup.readonly?` is false. A draft has no readonly state; "readonly" is a write that
+/// fails, so the copy is writable when `create` does not fail (D742).
+#[tokio::test]
+async fn dup__test_not_readonly() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = first_topic(&tx).await;
+    check("L21", &Topic::new_from(&topic).create(&tx).await.is_err());
 }
