@@ -1656,3 +1656,4 @@ IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_exten
 | D473 | SR | habtm-join-alias-name kept as a candidate with a written reason: needs a typed handle for the habtm link alias in a filter plus a raw group, both only to spell a generated alias by string (D214: no string table names) | decisions/D473.md |
 | D535 | SX | `Query::filter_link` filters a joined link of a through relation (through-table-condition closed) | decisions/D535.md |
 | D536 | SX | `inverse_of` accepted on through relations via `InfoInverseOf` (inverse-of-through closed) | decisions/D536.md |
+| D537 | SX | `default-scope-includes`: nested_through default-scope test ported for includes/preload via `default_load`; joins/eager_load passes stay unexpressible | decisions/D537.md |

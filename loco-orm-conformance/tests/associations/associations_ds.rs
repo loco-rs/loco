@@ -4,6 +4,7 @@
 
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::sr::{SrDeveloper, SrShipDefault, SrShipDefaultFirst};
+use loco_orm_conformance::ar::assoc::sx::SxMember;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -155,10 +156,15 @@ async fn associations__eager__test_eager_with_default_scope_as_callable() {
 
 #[tokio::test]
 async fn associations__nested_through_associations__test_joins_and_includes_from_through_models_not_included_in_association() {
-    if gap("default-scope-includes") {
-        return;
-    }
-    unreachable!("known gap: default-scope-includes");
+    // Rails loops `[:includes, :preload, :joins, :eager_load]`, replacing `Club.default_scopes`
+    // each time. `includes`/`preload` are `default_load = [category]` (D246); a default scope that
+    // joins widens the query's table scope, which `default_scope` cannot (D451), so the
+    // `joins`/`eager_load` passes have no counterpart (D537).
+    let cx = Cx::new(&["categories", "clubs", "members", "memberships"]).await;
+    let tx = cx.tx().await;
+    let groucho = SxMember::find(1, &tx).await.unwrap();
+    check("L404", &groucho.related(SxMember::club_category).first(&tx).await);
+    check("L404#1", &groucho.related(SxMember::club_category).first(&tx).await);
 }
 
 #[tokio::test]
