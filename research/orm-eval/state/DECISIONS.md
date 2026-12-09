@@ -1832,3 +1832,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D902 | CM | cms subtree rewrites bump lock_version on both sides (update_all hash semantics) | decisions/D902.md |
 | D643 | SX | typed JSON path reads `number_at`/`text_at` (SQLite json_extract, PG jsonb_extract_path) with type guard; J09/J26 now typed | decisions/D643.md |
 | D644 | SX | jobs J15 typed; gen.rs at SPEC scale-1 volume (20,000 jobs); remaining 5.2/5.3 shape gaps listed | decisions/D644.md |
+| D645 | SX | jobs gen.rs at SPEC 5.2 scale-1 distributions (Zipf queues/classes, full status mix, batches, workers, recurring); 5.3 shape sets still open | decisions/D645.md |
