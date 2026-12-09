@@ -1611,8 +1611,7 @@ ruby = "test_first_or_initialize"
 class = "RelationTest"
 kind = "def"
 status = "port"
-decision = "D162"
-tags = ["spec-gap:11:find_or_initialize_by"]
+decision = "D394"
 
 [[test]]
 id = "relations__test_first_or_initialize_with_no_parameters"
@@ -1841,7 +1840,7 @@ ruby = "test_find_or_initialize_by_with_cpk_association"
 class = "RelationTest"
 kind = "def"
 status = "port"
-decision = "D162"
+decision = "D394"
 tags = ["spec-gap:11:find_or_initialize_by"]
 
 [[test]]

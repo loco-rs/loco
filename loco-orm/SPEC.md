@@ -632,7 +632,7 @@ without `group_by`, which is sent because it returns one row (D68.25)); `not_in_
 constant true. A list longer than the dialect's bind limit is sent as **one** bind
 (§13, "long lists"), never as an error.
 
-Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`.
+Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`. One tuple renders as `a = ? AND b = ?` (`NOT (..)` for `not_in_list`), as Rails does; two or more stay `(a, b) IN (..)` (D394).
 
 ### 3.3 Conditions
 
@@ -786,7 +786,7 @@ All take `&E where E: Executor` last and return `impl Future<Output = Result<..>
 | `stream(db)` | `impl Stream<Item = Result<M>> + Send` | §4.10; no loads |
 | `change()` | `PostChanges<ManyRows>` | bulk update, §6.3; scope must be `M` alone or correlated |
 | `to_sql_inline(dialect)` | `Result<String>` | Rails `to_sql` (D175): the SQL with every value written in place as a literal, for logs and tests; a read of all the model's columns is `"t".*`. `to_sql` keeps the placeholders. `invert_where()` is `NOT (all conditions)` (Rails `invert_where`) |
-| `update_all(db)` over `group_by`/`having`, joins | `u64` | D175: a grouped query is `WHERE key IN (SELECT key .. GROUP BY .. HAVING ..)` (`Grouped::change()`; a `having` is the filter `UnfilteredWrite` wants); joins without a limit, offset or grouping are Rails' `UPDATE t AS alias SET .. FROM t <joins> WHERE .. AND t.key = alias.key` (PostgreSQL: no `AS`), so a SET value may read a joined table: `.change().name(joined::<Toy, _>(Pet::name))`; `coalesce_of(a, b)` is `COALESCE(a, b)`. `update_all` and `touch_all` move a `#[lock_version]` up by one. Tuples of 2-4 expressions compare as row values: `(Topic::title, Topic::author_name).in_list([(a, b)])`. A `#[morph_to]` field has `eq`, `any_of([..])`, `is_a::<M>()` and `in_query::<M>(select)` |
+| `update_all(db)` over `group_by`/`having`, joins | `u64` | D175: a grouped query is `WHERE key IN (SELECT key .. GROUP BY .. HAVING ..)` (`Grouped::change()`; a `having` is the filter `UnfilteredWrite` wants); joins without a limit, offset or grouping are Rails' `UPDATE t AS alias SET .. FROM t <joins> WHERE .. AND t.key = alias.key` (PostgreSQL: no `AS`), so a SET value may read a joined table: `.change().name(joined::<Toy, _>(Pet::name))`; `coalesce_of(a, b)` is `COALESCE(a, b)`. `update_all` and `touch_all` move a `#[lock_version]` up by one. `unscope(Clause::With)` drops the query's common table expressions (D394). An `order_by` with no limit stays in the key subselect (`WHERE key IN (SELECT key .. ORDER BY ..)`, D394), and `change().rekey_with(expr)` writes a single-column key (`id = id + 1`). Tuples of 2-4 expressions compare as row values: `(Topic::title, Topic::author_name).in_list([(a, b)])`. A `#[morph_to]` field has `eq`, `any_of([..])`, `is_a::<M>()` and `in_query::<M>(select)` |
 | `delete_all(db)` | `u64` | rows deleted; soft-delete models: sets the marker (use `force_delete_all` to remove). With `order_by` + `limit` it is rendered as `WHERE key IN (SELECT key … ORDER BY … LIMIT n)`, like `update_all` (§6.3); `M: Keyed` then. Joins, `offset` and `group_by`/`having` (`Grouped::delete_all`) render the same `key IN (SELECT key …)` form (row values for a composite key); `distinct` and preloads are ignored; `M: Writable`, so a `#[cte]` or view query has no `delete_all` (D68.16) |
 | `force_delete_all(db)` | `u64` | `M: SoftDelete` |
 | `scalar()` | scalar subquery expression | on `Select<S, T>` with a single column, §4.9 |

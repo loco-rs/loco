@@ -411,6 +411,7 @@ impl Unscope for Clause {
             Self::Lock => ast.lock = None,
             Self::Having => ast.having = None,
             Self::Annotate => ast.annotations.clear(),
+            Self::With => ast.ctes.clear(),
         }
     }
 }

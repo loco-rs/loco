@@ -21,3 +21,27 @@ dialect = "postgres"
 reason = "explicit-as+outer-join-spelling"
 rails = 'SELECT 1 AS "one" FROM "cpk_books" LEFT OUTER JOIN "cpk_authors" "author" ON "author" . "id" = "cpk_books" . "author_id" WHERE "author" . "id" IS NULL LIMIT ?'
 loco = 'SELECT 1 AS "one" FROM "cpk_books" LEFT JOIN "cpk_authors" AS "author" ON "author" . "id" = "cpk_books" . "author_id" WHERE "author" . "id" IS NULL LIMIT ?'
+
+[[equivalent]]
+test = "relation__where__test_where_with_tuple_syntax_and_association_syntax_combined"
+key = "L147"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "cpk_books" . * FROM "cpk_books" WHERE "cpk_books" . "shop_id" = ? AND "cpk_books" . "order_id" = ? AND "cpk_books" . "shop_id" = ? AND "cpk_books" . "order_id" = ?'
+loco = 'SELECT "cpk_books" . "author_id" , "cpk_books" . "id" , "cpk_books" . "title" , "cpk_books" . "revision" , "cpk_books" . "order_id" , "cpk_books" . "shop_id" FROM "cpk_books" WHERE "cpk_books" . "shop_id" = ? AND "cpk_books" . "order_id" = ? AND "cpk_books" . "shop_id" = ? AND "cpk_books" . "order_id" = ?'
+
+[[equivalent]]
+test = "relation__where__test_where_with_nil_cpk_association"
+key = "L175"
+dialect = "all"
+reason = "star-vs-columns+bind-vs-literal"
+rails = 'SELECT "cpk_books" . * FROM "cpk_books" WHERE "cpk_books" . "shop_id" = 1 AND "cpk_books" . "order_id" = 2'
+loco = 'SELECT "cpk_books" . "author_id" , "cpk_books" . "id" , "cpk_books" . "title" , "cpk_books" . "revision" , "cpk_books" . "order_id" , "cpk_books" . "shop_id" FROM "cpk_books" WHERE "cpk_books" . "shop_id" = ? AND "cpk_books" . "order_id" = ?'
+
+[[equivalent]]
+test = "relation__where__test_where_with_nil_cpk_association"
+key = "L178"
+dialect = "all"
+reason = "star-vs-columns"
+rails = 'SELECT "cpk_books" . * FROM "cpk_books" WHERE "cpk_books" . "shop_id" IS NULL AND "cpk_books" . "order_id" IS NULL'
+loco = 'SELECT "cpk_books" . "author_id" , "cpk_books" . "id" , "cpk_books" . "title" , "cpk_books" . "revision" , "cpk_books" . "order_id" , "cpk_books" . "shop_id" FROM "cpk_books" WHERE "cpk_books" . "shop_id" IS NULL AND "cpk_books" . "order_id" IS NULL'
