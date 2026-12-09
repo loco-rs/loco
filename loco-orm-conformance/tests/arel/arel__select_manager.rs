@@ -415,6 +415,8 @@ async fn arel__select_manager__test_window_definition_takes_a_range_frame_betwee
     let q = Windowed::query().bare_select().window("a_window", Window::new().frame(Frame::range(Bound::UnboundedPreceding, Bound::CurrentRow)));
     let (_rows, sql) = capture(q.all(cx.db())).await;
     check_sql("L919", &sql);
+}
+
 #[tokio::test]
 async fn arel__select_manager__test_group_takes_an_attribute() {
     let cx = Cx::arel().await;
