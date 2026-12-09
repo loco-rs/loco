@@ -276,7 +276,7 @@ async fn associations__has_one_associations__test_association_attributes_are_ava
 #[tokio::test]
 async fn associations__has_one_associations__test_association_enum_works_properly() {
     use loco_orm_conformance::int_enums::BookStatus;
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(&["authors", "author_addresses", "books"]).await;
     let tx = cx.tx().await;
     let author = SpecialAuthor::new().name("Test").create(&tx).await.unwrap();
     let book = SpecialBook::new()
