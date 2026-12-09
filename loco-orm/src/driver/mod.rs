@@ -379,6 +379,10 @@ impl Tx {
     }
 
     pub(crate) async fn fetch(&mut self, statement: Statement) -> Result<Vec<Row>> {
+        in_transaction(self.fetch_inner(statement).await)
+    }
+
+    async fn fetch_inner(&mut self, statement: Statement) -> Result<Vec<Row>> {
         match self {
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
@@ -389,6 +393,10 @@ impl Tx {
     }
 
     pub(crate) async fn execute(&mut self, statement: Statement) -> Result<u64> {
+        in_transaction(self.execute_inner(statement).await)
+    }
+
+    async fn execute_inner(&mut self, statement: Statement) -> Result<u64> {
         match self {
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
@@ -445,6 +453,17 @@ impl Tx {
                 .map_err(|e| translate(e, Dialect::Postgres)),
         }
     }
+}
+
+/// A connection lost under a statement of an open transaction: the transaction is gone and
+/// none of its work was committed (`Phase::InTransaction`), whatever the statement was.
+fn in_transaction<T>(result: Result<T>) -> Result<T> {
+    result.map_err(|e| match e {
+        Error::ConnectionLost { .. } => Error::ConnectionLost {
+            phase: Phase::InTransaction,
+        },
+        other => other,
+    })
 }
 
 /// A statement reached a transaction whose `BEGIN` was never sent or failed.
