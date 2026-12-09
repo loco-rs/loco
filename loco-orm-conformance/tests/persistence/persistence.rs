@@ -1711,3 +1711,43 @@ async fn persistence__test_save_with_duping_of_destroyed_object() {
     // `destroyed?` of the copy: it was never deleted, its row exists (L722).
     check("L723", &row_exists(&tx, copy.id).await);
 }
+
+/// `update_all("content = '..'")`, `update_all(["content = ?", ..])` and
+/// `update_all(["content = ?", nil])` are one typed `change()` over every row; the string
+/// and array SQL forms (R03) have no typed counterpart, the written value does.
+#[tokio::test]
+async fn persistence__test_update_all() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let updated = Topic::query()
+        .all_rows()
+        .change()
+        .content("bulk updated!")
+        .update_all(&tx)
+        .await;
+    check("L970", &updated);
+    for (line, id) in [("L971", topics::FIRST), ("L972", topics::SECOND)] {
+        let topic = Topic::find(Id::new(id), &tx).await;
+        check(line, &topic.map(|t| t.content));
+    }
+    let updated = Topic::query()
+        .all_rows()
+        .change()
+        .content("bulk updated again!")
+        .update_all(&tx)
+        .await;
+    check("L974", &updated);
+    for (line, id) in [("L975", topics::FIRST), ("L976", topics::SECOND)] {
+        let topic = Topic::find(Id::new(id), &tx).await;
+        check(line, &topic.map(|t| t.content));
+    }
+    let updated = Topic::query()
+        .all_rows()
+        .change()
+        .content(None::<String>)
+        .update_all(&tx)
+        .await;
+    check("L978", &updated);
+    let topic = Topic::find(Id::new(topics::FIRST), &tx).await;
+    check("L979", &topic.map(|t| t.content));
+}
