@@ -7,11 +7,24 @@ require "bigdecimal"
 
 ActiveRecord.default_timezone = :utc
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path)
+ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, default_transaction_mode: :immediate)
 ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
 ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
 
 NOW = Time.utc(2025, 3, 10, 15, 30, 0)
+# SQLite timestamps are text. AR omits ".000000" when usec = 0; the corpus stores the fixed
+# 6-digit form (gen.rs, CONVENTIONS section 13.3) and text comparison needs the same form.
+module ActiveRecord::ConnectionAdapters::Quoting
+  def quoted_date(value)
+    value = value.getutc if value.acts_like?(:time) && !value.utc?
+    result = value.to_fs(:db)
+    value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
+  end
+end
+# Every timestamp a step writes is NOW (CONVENTIONS section 2).
+class << Time
+  def now(**) = NOW.dup
+end
 TODAY = "2025-03-10"
 
 def ts(t)
@@ -247,6 +260,148 @@ end
 STEPS["saas.22"] = lambda do
   rel = Project.where(account_id: 1)
   { live: rel.where(deleted_at: nil).count, with_deleted: rel.count, only_deleted: rel.where.not(deleted_at: nil).count }
+end
+
+# ---------------------------------------------------------------- writes
+
+class Abort < StandardError
+  attr_reader :label
+  def initialize(label) = (@label = label; super(label))
+end
+
+def err_label(e)
+  case e
+  when Abort then e.label
+  when ActiveRecord::StaleObjectError then "stale"
+  when ActiveModel::RangeError then "out_of_range"
+  when ActiveRecord::RecordNotUnique then "unique_violation"
+  when ActiveRecord::NotNullViolation then "not_null_violation"
+  when ActiveRecord::InvalidForeignKey then "foreign_key_violation"
+  else raise e
+  end
+end
+
+def guarded
+  yield
+rescue StandardError => e
+  { error: err_label(e) }
+end
+
+def audit!(account_id, actor, action, subject, changes = nil)
+  AuditEvent.create!(account_id: account_id, actor_type: actor[0], actor_id: actor[1], action: action,
+                     auditable_type: subject[0], auditable_id: subject[1], audited_changes: changes)
+end
+
+def create_issue!(project_id, reporter_id, title, priority)
+  project = Project.lock.find(project_id)
+  number = project.next_issue_number
+  raise Abort.new("out_of_range") if number + 1 > 2_147_483_647
+  issue = Issue.create!(account_id: project.account_id, project_id: project.id, number: number, title: title,
+                        priority: priority, status: "open", reporter_id: reporter_id)
+  project.update!(next_issue_number: number + 1, issues_count: project.issues_count + 1)
+  [issue, project]
+end
+
+def create_issue_audited(project_id, user, title, priority)
+  ActiveRecord::Base.transaction do
+    issue, project = create_issue!(project_id, user, title, priority)
+    audit!(issue.account_id, ["User", user], "issue.created", ["Issue", issue.id],
+           { "priority" => [nil, priority], "status" => [nil, "open"], "title" => [nil, title] })
+    { id: issue.id, number: issue.number, project_issues_count: project.issues_count,
+      project_next_issue_number: project.next_issue_number }
+  end
+end
+
+STEPS["saas.23"] = -> { guarded { create_issue_audited(1, 1, "Fix login redirect", 1) } }
+STEPS["saas.24"] = -> { guarded { create_issue_audited(8, 9, "One too many", 2) } }
+
+STEPS["saas.25"] = lambda do
+  guarded do
+    ActiveRecord::Base.transaction do
+      issue = Issue.find(1)
+      issue.update!(status: "done", closed_at: NOW)
+      audit!(issue.account_id, ["User", 2], "issue.updated", ["Issue", 1],
+             { "closed_at" => [nil, ts(NOW)], "status" => %w[open done] })
+      { status: issue.status, closed_at: ts(issue.closed_at), lock_version: issue.lock_version, updated_at: ts(issue.updated_at) }
+    end
+  end
+end
+
+STEPS["saas.26"] = lambda do
+  guarded do
+    issue = Issue.find(1)
+    issue.assign_attributes(title: "Login fails with SSO", status: "open")
+    changed = issue.changed?
+    issue.save!
+    back = Issue.find(1)
+    { changed: changed, lock_version: back.lock_version, updated_at: ts(back.updated_at) }
+  end
+end
+
+STEPS["saas.27"] = lambda do
+  a = Issue.find(3); b = Issue.find(3)
+  one = lambda do |&blk|
+    r = blk.call
+    { lock_version: r.lock_version }
+  rescue ActiveRecord::StaleObjectError => e
+    { error: err_label(e) }
+  end
+  first = one.call { a.update!(title: "Write runbook v2"); a }
+  second = one.call { b.update!(priority: 0); b }
+  { first: first, second: second }
+end
+
+STEPS["saas.29"] = lambda do
+  guarded do
+    ActiveRecord::Base.transaction do
+      project = Project.find(2)
+      n = Issue.where(project_id: 2, deleted_at: nil).update_all(deleted_at: NOW, updated_at: NOW)
+      project.update!(deleted_at: NOW, issues_count: 0)
+      audit!(project.account_id, ["User", 1], "project.deleted", ["Project", 2], { "deleted_at" => [nil, ts(NOW)] })
+      { issues_soft_deleted: n }
+    end
+  end
+end
+
+STEPS["saas.30"] = lambda do
+  guarded do
+    ActiveRecord::Base.transaction do
+      Project.find(3).update!(deleted_at: nil)
+      { restored: true }
+    end
+  end
+end
+
+STEPS["saas.31"] = lambda do
+  guarded do
+    have = IssueLabel.where(label_id: 2).pluck(:issue_id)
+    ids = Issue.where(project_id: 1, status: "open").order(:id).pluck(:id) - have
+    IssueLabel.insert_all(ids.map { |i| { issue_id: i, label_id: 2, created_at: NOW } }) unless ids.empty?
+    { inserted: ids.size }
+  end
+end
+
+STEPS["saas.32"] = lambda do
+  guarded do
+    ActiveRecord::Base.transaction do
+      Membership.find(2).update!(deleted_at: NOW)
+      unassigned = Issue.where(account_id: 1, assignee_id: 2, deleted_at: nil)
+                        .update_all(["assignee_id = NULL, updated_at = ?, lock_version = lock_version + 1", NOW])
+      unled = Project.where(account_id: 1, lead_id: 2, deleted_at: nil).update_all(lead_id: nil, updated_at: NOW)
+      audit!(1, ["User", 1], "membership.removed", ["Membership", 2])
+      { unassigned: unassigned, projects_unled: unled }
+    end
+  end
+end
+
+STEPS["saas.33"] = lambda do
+  guarded do
+    ActiveRecord::Base.transaction do
+      others = Membership.where(account_id: 3, role: "owner", deleted_at: nil).where.not(accepted_at: nil).where.not(id: 8).count
+      raise Abort, "forbidden" if others.zero?
+      { removed: true }
+    end
+  end
 end
 
 STEPS.each do |id, f|
