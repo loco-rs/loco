@@ -1517,3 +1517,6 @@ See `research/orm-eval/state/decisions/D403.md` (SR r2): unsaved-record equality
 ## D398
 
 Unit IN (wave 2): 21 statement-name / cached-statement-event / log-subscriber rows ported; `StatementEvent::{name, kind, cached, log_line}`, `Db::log_statements()` (tracing target `loco_orm::sql`). See `research/orm-eval/state/decisions/D398.md`.
+## D412
+
+Coordinator (owner request): a unit's GREEN after ACCEPT is a targeted verify (`verify.sh unit --through V4 --only <bins>`: V0/V1 in full, V3/V4 on the touched binaries); the full suite runs once per batch at base, which still gates every push. Incremental builds stay off (D227, verify 85 disk). See `research/orm-eval/state/decisions/D412.md`.
