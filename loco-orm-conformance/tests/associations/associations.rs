@@ -252,6 +252,7 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
 
 #[tokio::test]
 async fn associations__test_push_does_not_lose_additions_to_new_record() {
+    let _cx = Cx::new(&[]).await;
     let graph = Graph::create(Author::new().name("Josh")).has_many(
         Author::posts,
         Post::new().title("New on Edge").body("More cool stuff!"),
@@ -261,6 +262,7 @@ async fn associations__test_push_does_not_lose_additions_to_new_record() {
 
 #[tokio::test]
 async fn associations__test_append_behaves_like_push() {
+    let _cx = Cx::new(&[]).await;
     let graph = Graph::create(Author::new().name("Josh")).has_many(
         Author::posts,
         Post::new().title("New on Edge").body("More cool stuff!"),
