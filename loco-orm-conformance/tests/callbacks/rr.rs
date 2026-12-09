@@ -2,7 +2,7 @@
 //! executor on which a `create` or `update` of that model writes nothing and answers
 //! `Error::Suppressed` (Rails answers the unsaved record). The guard is a value; code that does
 //! not go through it is not suppressed.
-use loco_orm_conformance::ar::rr::{RrNotification, RrUser};
+use loco_orm_conformance::ar::rr::{RrNotification, RrUser, RrUserWithNotification};
 use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
@@ -79,12 +79,19 @@ async fn suppressor__test_suppresses_update() {
 
 #[tokio::test]
 async fn suppressor__test_suppresses_create_in_callback() {
-    if known_gap(OracleDialect::Sqlite, "hook-writes")
-        || known_gap(OracleDialect::Postgres, "hook-writes")
-    {
-        return;
-    }
-    unreachable!("known gap: hook-writes");
+    let cx = Cx::new(NO_FIXTURES).await;
+    let tx = cx.tx().await;
+    let notifications_before = notifications(&tx).await;
+    let users_before = RrUserWithNotification::query().count(&tx).await.unwrap();
+    // `Notification.suppress { UserWithNotification.create! }`: the user is saved, the
+    // notification its callback creates is not.
+    let quiet = tx.suppress::<RrNotification>();
+    RrUserWithNotification::new().create(&quiet).await.unwrap();
+    check("L40/1:assert_equal", &(notifications(&tx).await - notifications_before));
+    check(
+        "L40/4:assert_equal",
+        &(RrUserWithNotification::query().count(&tx).await.unwrap() - users_before),
+    );
 }
 
 #[tokio::test]

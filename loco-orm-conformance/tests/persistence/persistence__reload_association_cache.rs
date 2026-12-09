@@ -8,8 +8,10 @@ fn gap(slug: &str) -> bool {
 
 #[tokio::test]
 async fn persistence__reload_association_cache__test_reload_sets_correct_owner_for_association_cache() {
-    // Rails L9: `after_save_commit :touch_name` assigns `self.name = "#{name} (touched)"` on the
-    // instance, and `after_initialize` builds an association on it (GAPS-PP hook-writes)
+    // Rails L11: `after_save_commit :touch_name` assigns `self.name = "#{name} (touched)"` on the
+    // instance `create!` returned. Records are values, so no commit callback can mutate the caller's
+    // record, and `after_initialize` building an association needs the same identity (GAPS-PP
+    // hook-writes, D395: the sibling suppressor row is ported).
     if gap("hook-writes") {
         return;
     }

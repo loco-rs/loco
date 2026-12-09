@@ -837,6 +837,7 @@ ruby = "test_has_one_with_touch_option_on_create"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "port"
+decision = "D395"
 tags = ["t1e:was:port"]
 
 [[test]]
