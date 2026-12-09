@@ -477,6 +477,7 @@ ruby = "test_locking_in_after_save_callback"
 class = "PessimisticLockingTest"
 kind = "def"
 status = "port"
+decision = "D404"
 
 [[test]]
 id = "locking__test_with_lock_commits_transaction"

@@ -150,7 +150,17 @@ fn pluralize(snake: &str) -> String {
     let vowel = |c: char| matches!(c, 'a' | 'e' | 'i' | 'o' | 'u');
     let chars: Vec<char> = last.chars().collect();
     let n = chars.len();
-    let plural = if last.ends_with('s')
+    // Rails' inflector: `ss`, `alias`, `status`, `bus` take `es`; any other word already ending in
+    // `s` is left alone (`Smarts` -> `smarts`).
+    let already_plural = last.ends_with('s')
+        && !(last.ends_with("ss")
+            || last.ends_with("alias")
+            || last.ends_with("status")
+            || last == "bus"
+            || last.ends_with("_bus"));
+    let plural = if already_plural {
+        last.to_owned()
+    } else if last.ends_with('s')
         || last.ends_with('x')
         || last.ends_with('z')
         || last.ends_with("ch")
@@ -4406,6 +4416,13 @@ impl<'a> Generator<'a> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::after_write(self, op, db)
                 }
+                fn __after_write_in<E: #p::Primary + #p::Lockable>(
+                    &self,
+                    op: #p::Op,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::after_write_in(self, op, db)
+                }
                 fn __before_commit_in(
                     &self,
                     op: #p::Op,
@@ -4461,6 +4478,12 @@ impl<'a> Generator<'a> {
         };
         let implicit_only = self.implicit_only;
         let enumerate_columns = self.enumerate_columns;
+        let attribute_names: Vec<&str> = self
+            .fields
+            .iter()
+            .chain(self.transients.iter())
+            .map(|f| f.column.as_str())
+            .collect();
         let filters = self.filter.as_ref().map(|list| {
             quote! {
                 fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
@@ -4614,6 +4637,7 @@ impl<'a> Generator<'a> {
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;
                 const COLUMNS: &'static [#p::ColumnInfo] = &[#(#infos,)*];
+                const ATTRIBUTES: &'static [&'static str] = &[#(#attribute_names),*];
                 const CREATED_AT: &'static [&'static str] = #created_at;
                 const UPDATED_AT: &'static [&'static str] = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;

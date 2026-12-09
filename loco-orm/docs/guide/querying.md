@@ -4165,6 +4165,17 @@ impl Callbacks for Note {
 
 `tests/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
 
+A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `after_write_in` instead: it receives a `Primary + Lockable` executor, so `for_update` is available inside the write's own transaction (D404).
+
+```rust,ignore
+impl Callbacks for Frog {
+    async fn after_write_in<E: Primary + Lockable>(&self, _op: Op, db: &E) -> Result<()> {
+        Self::query().for_update().find(self.id, db).await?;
+        Ok(())
+    }
+}
+```
+
 ## 104. A relation scope that removes the default scope (HM, D201)
 
 A model's default scope is part of every relation that reaches it. A relation scope can take a condition of it off with `unscope`, or replace it with `rewhere` (Rails `has_many :all_bulbs, -> { unscope(where: :name) }`):
@@ -6386,6 +6397,8 @@ A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the co
 
 
 A `has_one` with `touch` stamps the owned row at the end of the save, so a child the same graph save inserts is touched too: the owner is inserted, then the child, then the child's `updated_at` is written.
+
+A time in the record dump is `2006-08-01T00:00:00` (a `NaiveDateTime`) or RFC 3339 at full precision (a `Timestamp`), not Rails' `to_json` shape `2006-08-01T00:00:00.000Z`. Changing the dump would change every response, so Rails' shape is opt-in per field: `#[serde(serialize_with = "loco_orm::rails_time::serialize_opt")]` (`serialize` for a non-`Option` field) writes RFC 3339 with milliseconds and a `Z`, a naive time taken as UTC (D404).
 
 A statement event names its transaction: `StatementEvent::transaction()` is `None` for a statement outside a block and, inside one, the `id` of the `TransactionEvent::Started` the block reported (Rails `payload[:transaction]`). Register `Db::on_transaction` before the block begins; without it the id is not tracked and stays `None`.
 

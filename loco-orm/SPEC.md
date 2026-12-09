@@ -125,6 +125,8 @@ reports drift instead.
 
 ### 2.2 Struct attributes
 
+The derived table name follows Rails' inflector: a word already ending in `s` is kept (`Smarts` is `smarts`), except `ss`, `alias`, `status` and `bus`, which take `es` (D404).
+
 | Attribute | Meaning | Default |
 |---|---|---|
 | `#[model]` | generate everything in §2.5 | |
@@ -188,6 +190,7 @@ never guessed: `created_on` is an ordinary column until it says `#[timestamp(cre
 | `bool` | boolean | `boolean` | `boolean` (0/1) |
 | `i16` / `i32` / `i64` | integer | `smallint` / `integer` / `bigint` | `integer` + range `CHECK` (§9.6) |
 | `f32` / `f64` | float | `real` / `double precision` | `real` |
+| `i128` / `Numeric` | numeric of any width (D404): the bind and the `to_sql_inline` literal only; no column type | `numeric` (bound as `BigDecimal`) | text bind, bare literal |
 | `Decimal` | decimal(p, s), or decimal with no precision | `numeric(p,s)`, or `numeric` | `decimal(p,s)`, or `decimal` (NUMERIC affinity, §9.2) |
 | `String` | string, text, char(n) | `varchar(n)`, `text`, `char(n)` | `varchar(n)`, `text`, `char(n)` (TEXT affinity) |
 | `Vec<u8>` | binary | `bytea` | `blob` |
@@ -357,6 +360,12 @@ pub struct ColumnInfo {
 `Post::filter(..)`.
 
 ---
+
+### 2.x Attribute names (D404)
+
+`Model::ATTRIBUTES: &'static [&'static str]` lists every attribute: the columns, then the
+`#[transient]` fields, each in declaration order (Rails `attribute_names`). `Model::COLUMNS` stays
+columns-only.
 
 ## 3. Conditions and expressions
 
@@ -2054,6 +2063,8 @@ impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Abor
   statement, and the call returns `e` unchanged. `Error::aborted::<M>(op)` is the typed
   halt (Rails `throw :abort`: `save!` raising `RecordNotSaved`, `destroy!` raising
   `RecordNotDestroyed`).
+- `loco_orm::rails_time::{serialize, serialize_opt}` (D404) are opt-in `serialize_with` helpers writing a time as Rails' `to_json` does (RFC 3339, milliseconds, `Z`; a naive time as UTC). The record dump is unchanged.
+- `after_write_in<E: Primary + Lockable>` (D404) runs right after `after_write` with a lockable primary executor, so the hook can take a row lock (`after_save { with_lock { } }`: `Self::query().for_update().find(self.id, db)`); an `Err` fails the write like `after_write`.
 - `after_write` runs on the same transaction, after the statement, before `create`/
   `update`/`delete` returns; an error fails the call, so the block that holds the
   transaction rolls back (Rails: an exception in `after_save`).

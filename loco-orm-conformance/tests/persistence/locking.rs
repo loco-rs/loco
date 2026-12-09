@@ -718,17 +718,17 @@ async fn locking__test_with_lock_locks_with_no_args() {
     check_match("L812", &sql.statements.join("\n"), r"(?i)LIMIT \$?\d+ FOR UPDATE");
 }
 
-/// `Frog`'s `after_save { with_lock { } }`: a hook receives a generic `Executor`, and a row lock
-/// needs a `Lockable` one (`Db`, `Transaction`, `Savepoint`), so the hook cannot name
-/// `for_update` (`GAPS-PP.md`, `lock-in-hook`).
+/// `Frog`'s `after_save { with_lock { } }`: `Callbacks::after_write_in` hands the hook a
+/// `Lockable` executor, so it re-reads the stored row `FOR UPDATE` (`assert_nothing_raised`).
 #[tokio::test]
 async fn locking__test_locking_in_after_save_callback() {
-    if known_gap(OracleDialect::Sqlite, "lock-in-hook")
-        || known_gap(OracleDialect::Postgres, "lock-in-hook")
-    {
-        return;
-    }
-    unreachable!("known gap: lock-in-hook");
+    use loco_orm_conformance::ar::be::BeFrog;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let frog = BeFrog::new().name(Some("Old Frog".into())).create(&tx).await.unwrap();
+    let saved = frog.change().name(Some("New Frog".into())).update(&tx).await;
+    // `assert_nothing_raised`: neither save raised.
+    check("L750", &saved.is_ok());
 }
 
 /// PostgreSQL only (Rails skips an in-memory database): one transaction reads a row and waits
