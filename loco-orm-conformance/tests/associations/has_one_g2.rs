@@ -321,10 +321,10 @@ async fn associations__has_one_associations__test_association_attributes_are_ava
 
 #[tokio::test]
 async fn associations__has_one_associations__test_association_enum_works_properly() {
-    if gap("integer-enum") {
+    if gap("oracle-trace-contaminated") {
         return;
     }
-    unreachable!("known gap: integer-enum");
+    unreachable!("known gap: oracle-trace-contaminated");
 }
 
 #[tokio::test]
