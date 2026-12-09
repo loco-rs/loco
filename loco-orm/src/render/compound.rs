@@ -93,7 +93,10 @@ pub(crate) fn with_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) 
 }
 
 /// The same `WITH` for a list of definitions, so a `DELETE` can carry one.
-pub(crate) fn with_clause_of<D: SqlDialect, S: Sink>(ctes: &[crate::ast::CteAst], out: &mut S) -> R {
+pub(crate) fn with_clause_of<D: SqlDialect, S: Sink>(
+    ctes: &[crate::ast::CteAst],
+    out: &mut S,
+) -> R {
     out.push("WITH ");
     if ctes.iter().any(|cte| cte.recursive) {
         out.push("RECURSIVE ");

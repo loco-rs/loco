@@ -731,3 +731,6 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 
 ## D931 (CO): social steps.rs raw-SQL leftovers removed
 - `loco-orm-corpus/apps/social/src/steps.rs` kept dead raw-SQL helpers (`post_by_id`, `vis`, `not_muted`, ...) from before the typed port. No step called them; the only `raw::query` left in commerce/social was there. Deleted. Commerce and social now have no `raw::query` and no open buckets; social 40/40 on SQLite and PG, commerce 43/43 bar the accepted D920 race.
+
+## D932 (CO): db-error-classes built and tested
+- The classes (`Deadlock`, `SerializationFailure`, `LockTimeout`, `StatementTimeout`) were already mapped by SQLSTATE in `driver::by_code`. New `loco-orm/tests/db_error_classes.rs` covers the 9 deferred rows: serialization failure plain and in a savepoint block, its recovery, deadlock plain / nested / recovered, lock wait timeout, statement timeout and `pg_cancel_backend` (same class, `StatementTimeout`), and an interrupted (dropped) block; plus SQLite nested-savepoint recovery. Manifest statuses left alone (D960).

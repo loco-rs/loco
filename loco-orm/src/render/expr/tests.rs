@@ -859,7 +859,10 @@ fn date_trunc_is_pinned_per_dialect() {
         table: "hits",
         column: "at",
     };
-    let hour = Node::Func(Func::DateTrunc(crate::ast::TruncUnit::Hour), vec![at.clone()]);
+    let hour = Node::Func(
+        Func::DateTrunc(crate::ast::TruncUnit::Hour),
+        vec![at.clone()],
+    );
     assert_eq!(
         where_of(Dialect::Sqlite, hour.clone()).as_deref(),
         Some(r#"strftime('%Y-%m-%d %H:00:00', "hits"."at")"#)
@@ -1007,12 +1010,20 @@ fn rtrim_renders_on_both_dialects() {
 #[test]
 fn seconds_between_is_pinned_per_dialect() {
     // D947: whole seconds between two timestamps.
-    let a = Node::Column { table: "v", column: "ended_at" };
-    let b = Node::Column { table: "v", column: "started_at" };
+    let a = Node::Column {
+        table: "v",
+        column: "ended_at",
+    };
+    let b = Node::Column {
+        table: "v",
+        column: "started_at",
+    };
     let node = Node::Func(Func::SecondsBetween, vec![a, b]);
     assert_eq!(
         where_of(Dialect::Sqlite, node.clone()).as_deref(),
-        Some(r#"CAST((julianday("v"."ended_at") - julianday("v"."started_at")) * 86400 AS INTEGER)"#)
+        Some(
+            r#"CAST((julianday("v"."ended_at") - julianday("v"."started_at")) * 86400 AS INTEGER)"#
+        )
     );
     assert_eq!(
         where_of(Dialect::Postgres, node).as_deref(),

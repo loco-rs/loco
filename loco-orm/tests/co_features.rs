@@ -107,7 +107,9 @@ async fn checks(db: &Db) -> Result<()> {
     let copy = || {
         Dst::insert_select(
             (Dst::owner, Dst::tag),
-            Src::query().order_by(Src::id).select((Src::owner, Src::tag)),
+            Src::query()
+                .order_by(Src::id)
+                .select((Src::owner, Src::tag)),
         )
         .on_conflict_ignore()
     };

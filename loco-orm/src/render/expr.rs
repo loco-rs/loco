@@ -12,7 +12,7 @@ use super::dialect::SqlDialect;
 use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{
-    BinOp, DatePart, TruncUnit, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, WindowAst,
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, TruncUnit, WindowAst,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
@@ -1059,7 +1059,8 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
             Dialect::Sqlite => {
                 if key.contains('"') {
                     return Err(Error::Configuration(
-                        "json_text: a key with a double quote cannot be a SQLite JSON path".to_string(),
+                        "json_text: a key with a double quote cannot be a SQLite JSON path"
+                            .to_string(),
                     ));
                 }
                 out.push("json_extract(");
@@ -1169,7 +1170,9 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
         Func::Date => unreachable!("rendered above"),
-        Func::Extract(_) | Func::DateTrunc(_) | Func::JsonText | Func::SecondsBetween => unreachable!("rendered above"),
+        Func::Extract(_) | Func::DateTrunc(_) | Func::JsonText | Func::SecondsBetween => {
+            unreachable!("rendered above")
+        }
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {
