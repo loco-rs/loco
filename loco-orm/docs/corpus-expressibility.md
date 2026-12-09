@@ -414,7 +414,7 @@ Classes:
 | L40 | `user_login` | A | `#[model(table = "user")]`; `change().last_login(today).update`; `count` |
 | L41 | `update_one_wide_column` | A | `change().bal03(..).udf17(..).update`: only the two changed columns are in the SET list |
 | L42 | `counter_race` | A | L28 on eight tasks; the counter row lock serialises (SQLite: `immediate()`) |
-| L43 | `stock_transfer_race` | A | `transaction_with(..retry..)`; `Error::Deadlock` retried |
+| L43 | `stock_transfer_race` | A | `transaction_with(TxOptions::new().retry(..), ..)`; a real PostgreSQL deadlock (`tests/sr_deadlock.rs`, D789) aborts one transfer with `Error::Deadlock` and the retry lands it. SQLite has no row locks: dialect skip, the corpus step runs the two transfers back to back |
 
 ## messaging
 

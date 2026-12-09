@@ -7019,3 +7019,22 @@ trailing blanks, so the app only ever sees `"AB"`. It is a normalizer of its own
 `normalize = ..` or `precision`. A native PostgreSQL `char(n)` pads and compares by itself; use it there without the
 attribute. `find` now runs the key through a model's normalizers like the other finders do. Test:
 `tests/sr_char.rs` (`guide_char`).
+
+## 175. A deadlock victim retried, `TxOptions::retry` (SR, D789)
+
+```rust,ignore
+let retry = Retry::times(3).backoff(Duration::from_millis(5), Duration::from_millis(20));
+db.transaction_with(TxOptions::new().retry(retry), async |tx| {
+    Stock::filter(Stock::id.eq(from)).change().qty(Stock::qty - 1).update_all(tx).await?;
+    Stock::filter(Stock::id.eq(to)).change().qty(Stock::qty + 1).update_all(tx).await?;
+    Ok::<_, Error>(())
+})
+.await?;
+```
+
+Rails writes `rescue ActiveRecord::Deadlocked; retry`. Two transfers that touch the same two rows in opposite order
+deadlock on PostgreSQL: the server aborts one, the driver reports it as `Error::Deadlock` (`is_retryable()`), and
+`TxOptions::retry` runs the whole closure again in a new transaction, so both transfers commit and the totals are
+unchanged. The closure may run more than once; keep side effects outside it. SQLite takes one database-wide write
+lock, so opposite-order writers queue and never deadlock: the SQLite run of the test is a dialect skip.
+Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).

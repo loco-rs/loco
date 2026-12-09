@@ -1086,8 +1086,8 @@ async fn l42(db: &Db) -> Value {
     json!({"order_nos": nos, "next_value": next})
 }
 
-/// L43 stock_transfer_race: deadlock victim retry. n/a on SQLite (no row locks; writers serialize on the
-/// database lock), so the step reports the outcome of two opposing transfers run one after another.
+/// L43 stock_transfer_race: deadlock victim retry. SQLite has no row locks (writers serialize on the
+/// database lock): dialect skip here; the real PostgreSQL deadlock is `loco-orm/tests/sr_deadlock.rs` (D789). So the step reports the outcome of two opposing transfers run one after another.
 async fn l43(db: &Db) -> Value {
     let (i, w, b) = wkey("WIDGET-01", "EST", "B02-01");
     WhseStock::upsert(WhseStock::new().itemno(i).whse(w).bin(b).qty(d("5.000")))
