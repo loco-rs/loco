@@ -3250,6 +3250,11 @@ where
                     let mut rows = Vec::new();
                     for chunk in binds.chunks(chunk_of(key_width)) {
                         let mut ast = self.select(chunk);
+                        if ast.pending == Some(OWNER_ONLY) && ast.limit.is_none() && ast.offset.is_none() {
+                            // The marker says "one owner"; this statement is the group's, built from an
+                            // owner scope that adds only a filter and an order.
+                            ast.pending = None;
+                        }
                         if let Some(scope) = &stamp.filter {
                             ast.filter = Some(match ast.filter.take() {
                                 Some(rest) => scope.clone().and(rest),
