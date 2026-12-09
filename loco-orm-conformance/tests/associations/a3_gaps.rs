@@ -3,7 +3,7 @@
 #![allow(non_snake_case)]
 use crate::common::gap;
 use loco_orm_conformance::ar::au::{
-    before_iris, take_log, AuComment, AuCbPerson, AuEye, AuIris, AuReference, PostWithAfterCreate,
+    before_iris, take_log, AuComment, AuCbPerson, AuDestroyByParentAuthor, AuDestroyByParentBook, AuEye, AuIris, AuReference, PostWithAfterCreate,
 };
 use loco_orm_conformance::prelude::*;
 
@@ -108,17 +108,50 @@ async fn autosave_association__test_autosave_new_record_with_after_create_callba
 
 #[tokio::test]
 async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_parent_destroy() {
-    if gap("destroyed-by-association") {
-        return;
-    }
-    unreachable!("known gap: destroyed-by-association");
+    // The book's `before_destroy` aborts unless `destroyed_by_association()`; the author's
+    // `dependent: :destroy` destroys it under that flag.
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let author = AuDestroyByParentAuthor::new()
+        .name("Test".to_owned())
+        .create(&tx)
+        .await
+        .unwrap();
+    let book = AuDestroyByParentBook::new()
+        .author_id(Some(author.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    author.delete(&tx).await.unwrap();
+    check(
+        "L940",
+        &AuDestroyByParentBook::find(book.id, &tx).await.is_ok(),
+    );
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_destroyed_by_association_set_in_child_destroy_callback_on_replace() {
-    if gap("destroyed-by-association") {
-        return;
-    }
-    unreachable!("known gap: destroyed-by-association");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let author = AuDestroyByParentAuthor::new()
+        .name("Test".to_owned())
+        .create(&tx)
+        .await
+        .unwrap();
+    let book = AuDestroyByParentBook::new()
+        .author_id(Some(author.id))
+        .create(&tx)
+        .await
+        .unwrap();
+    let other = AuDestroyByParentBook::new().create(&tx).await.unwrap();
+    author
+        .assoc(AuDestroyByParentAuthor::book)
+        .set(&other, &tx)
+        .await
+        .unwrap();
+    check(
+        "L950",
+        &AuDestroyByParentBook::find(book.id, &tx).await.is_ok(),
+    );
 }
 

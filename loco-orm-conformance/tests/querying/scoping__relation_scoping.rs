@@ -188,21 +188,37 @@ async fn scoping__relation_scoping__test_scoped_find_all() {
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_scoped_find_select() {
-    // `Developer.select("id, name").scoping`: a partial select list (a typed record always
-    // carries every column).
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    // `Developer.select("id, name").scoping { Developer.where(name: "David").first }`: the select
+    // list rides the query (a `select` ends a `Query`, so an ambient scope cannot hold one, and the
+    // block form is the explicit chain). `select_partial` reads the row as a `Partial`.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = Developer::filter(Developer::name.eq("David"))
+        .select_partial((Developer::id, Developer::name))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L130", &developer.get(Developer::name).unwrap());
+    check("L131", &developer.has(Developer::salary));
 }
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_scope_select_concatenates() {
-    // `has_attribute?(:salary)` over a partial record, as above.
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
+    // `Developer.select("id, name").scoping { Developer.select("salary").where(..).first }`: Rails
+    // concatenates the two select lists; the explicit chain names all three columns.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let developer = Developer::filter(Developer::name.eq("David"))
+        .select_partial((Developer::id, Developer::name, Developer::salary))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L138", &developer.get(Developer::salary).unwrap());
+    check("L139", &developer.has(Developer::id));
+    check("L140", &developer.has(Developer::name));
+    check("L141", &developer.has(Developer::salary));
 }
 
 #[tokio::test]
