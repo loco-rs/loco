@@ -1740,3 +1740,5 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D583 | PY | D575 R09 in s–z: 61 rows read; 2 ported (transactions break/return commit), 1 has a typed form but needs a new model, 58 proposed n/a with reasons | decisions/D577.md |
 | D584 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D578.md |
 | D600 | AR | R12 batch 7: seven arel/visitors/to_sql_test rows (and, or, in/notin array+subselect, notequal nil) ported with typed forms; bind-vs-literal equivalences in ar.toml |
+| D800 | BE | `filter-attributes-inherit`: inherited_test `test_super_before/after_filter_attributes` deferred (coordinator ruling) — a model's `filter_attributes` is not inherited by STI kinds; gap in GAPS-PP |
+| D801 | BE | `with-lock-joinable`: locking_test `test_with_lock_configures_transaction` deferred (coordinator ruling) — `TxOptions` has no `joinable`/`requires_new`; gap in GAPS-PP |

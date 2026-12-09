@@ -683,3 +683,10 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | associations | `default-scope-includes` narrowed again (SX, D537): nested_through `test_joins_and_includes_from_through_models_not_included_in_association` is ported for the `includes`/`preload` passes (`default_load = [category]`) | the `joins`/`eager_load` default-scope passes widen the query scope type, which `default_scope = f` cannot return | a default scope that can add joined tables to `S` | §4.5 |
 | associations | `association-scope` closed for the 3 PreloaderTest rows (AH, D448): associations_test L945, L974, L995 (`scope_with` preloaded one statement per distinct owner scope, also over a scoped through link) | the owner-dependent preload read one statement per owner | none: `scope_with` already existed; the preloader groups equal scopes | §5.1 |
 | associations | `eager-load-self-join` CLOSED (EA, D527): eager_test `test_limited_eager_with_numeric_in_association` ported (three includes, a limit over a has_many, a condition on the self-joined `number1_fans_people`); the limited-ids SQL compare is part of `oracle-join-alias-qualifier` | `eager_load` + one `eager_load_as` per self-joined link | closed | §161 |
+
+# Gaps found porting g–m R09 (unit BE, D800/D801)
+
+| area | row id | missing capability | suggested API | SPEC |
+|---|---|---|---|---|
+| misc | `filter-attributes-inherit` (D800): inherited_test `test_super_before_filter_attributes`, `test_super_after_filter_attributes` | an STI kind inherits its parent model's `filter_attributes`, merged with its own | `#[model(sti(.., inherit_filter_attributes))]` or kinds read the parent's `Model::FILTERS` | §4.10 |
+| persistence | `with-lock-joinable` (D801): locking_test `test_with_lock_configures_transaction` | `with_lock` opens a requires-new, non-joinable transaction inside an outer one and the closure can read its joinability | `TxOptions::requires_new(true).joinable(false)` and `tx.joinable()` | §4.10 |
