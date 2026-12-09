@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "verify 95 green (AG 3108cccf one-statement fix merged); next: merge pending GREENs (QR D402, AH 527f8a6f, AG batch 5, SR D403, BE D404, IN D405) into verify 96; D407 n/a batch collecting candidates",
+ "step": "verify 96 green (AH e4207dfaf merged); next: verify 97 with SR D403 9bc1a3c68, IN D405 cf01a6137, QR D402 2d6aa8b95 (pre-merged clean); awaiting GREEN AH 592e63de, AG batch 5, BE D404; D407 n/a batch collecting candidates",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 95,
+ "last_green": 96,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {

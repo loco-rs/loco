@@ -208,20 +208,54 @@ async fn associations__has_one_associations__test_has_one_double_belongs_to_dest
 
 #[tokio::test]
 async fn associations__has_one_associations__test_nullify_on_polymorphic_association() {
-    // `#[morph_to]` on `Chef.employable` is NOT NULL: `nullify` cannot clear the type column.
-    if gap("polymorphic-optional-morph") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-optional-morph");
+    use loco_orm_conformance::ar::assoc::ah::{AhNullChef, AhNullDesigner};
+    use loco_orm_conformance::ar::assoc::n1::Department;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let department = Department::new().create(&tx).await.unwrap();
+    let designer = AhNullDesigner::new().create(&tx).await.unwrap();
+    // `department.chefs.create!(employable: designer)`.
+    let chef = AhNullChef::new()
+        .employable(designer.id)
+        .department_id(department.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L141", &chef.ser()["attributes"]["employable_id"]);
+    check("L142", &chef.ser()["attributes"]["employable_type"]);
+    // `designer.destroy!`: `dependent: :nullify` clears the chef's pair.
+    designer.delete(&tx).await.unwrap();
+    let chef = chef.reload(&tx).await.unwrap();
+    check("L147", &chef.ser()["attributes"]["employable_id"]);
+    check("L148", &chef.ser()["attributes"]["employable_type"]);
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_replacing_a_polymorphic_has_one_nullifies_the_type_column(
 ) {
-    if gap("polymorphic-optional-morph") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-optional-morph");
+    use loco_orm_conformance::ar::assoc::ah::{AhStaleChild, AhStaleOwner};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let owner = AhStaleOwner::new().create(&tx).await.unwrap();
+    let child = AhStaleChild::new().create(&tx).await.unwrap();
+    // `owner.stale_type_child = child`.
+    owner
+        .assoc(AhStaleOwner::stale_type_child)
+        .set(&child, &tx)
+        .await
+        .unwrap();
+    let stored = child.reload(&tx).await.unwrap();
+    check("L157", &stored.ser()["attributes"]["poly_human_without_inverse_id"]);
+    check("L158", &stored.ser()["attributes"]["poly_human_without_inverse_type"]);
+    // `owner.stale_type_child = nil`.
+    owner
+        .assoc(AhStaleOwner::stale_type_child)
+        .clear(&tx)
+        .await
+        .unwrap();
+    let cleared = child.reload(&tx).await.unwrap();
+    check("L163", &cleared.ser()["attributes"]["poly_human_without_inverse_id"]);
+    check("L164", &cleared.ser()["attributes"]["poly_human_without_inverse_type"]);
 }
 
 #[tokio::test]
