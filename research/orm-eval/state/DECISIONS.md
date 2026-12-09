@@ -1949,3 +1949,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D890 | BK | structure dump/load typed env and psql flags (`StructureLoad`, `load_with`) + option/failure tests | decisions/D890.md |
 | D946 | SA | `json_text` becomes a one-line wrapper over `JsonPath::text_at`; `Func::JsonText` removed | decisions/D946.md |
 | D963 | RF | range functions and set operators | decisions/D963.md |
+| D660 | SX | optimizer-hints: count over a limited/grouped query puts the hint on the outer COUNT select (Rails build_subquery); 5-row test | decisions/D660.md |

@@ -168,6 +168,16 @@ pub(crate) async fn resolve_disabled<E: Executor>(ast: &mut SelectAst, db: &E) -
 
 pub(crate) use model_columns as model_columns_of;
 
+/// `SELECT COUNT(*) FROM (<ast>) AS "__counted"`, the optimizer hints on the outer select
+/// (Rails `build_subquery`: `except(:optimizer_hints)` inside, the hints on the counting
+/// statement).
+fn counted_subquery(mut ast: SelectAst) -> SelectAst {
+    let hints = std::mem::take(&mut ast.optimizer_hints);
+    let mut outer = ast.wrapped("__counted", vec![Node::CountStar]);
+    outer.optimizer_hints = hints;
+    outer
+}
+
 pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Result<i64> {
     disabled::resolve(&mut ast, db, disabled::Window::Sql).await?;
     if ast.is_empty_set() {
@@ -175,12 +185,12 @@ pub(crate) async fn count_rows<E: Executor>(mut ast: SelectAst, db: &E) -> Resul
     }
     let windowed = ast.limit.is_some() || ast.offset.is_some();
     if !ast.set_ops.is_empty() {
-        ast = ast.wrapped("__counted", vec![Node::CountStar]);
+        ast = counted_subquery(ast);
     } else if windowed || ast.distinct || !ast.group_by.is_empty() || ast.having.is_some() {
         // The rows to count are the rows the query returns: count them as a derived
         // table. The order never changes how many rows a window holds, so it goes.
         ast.order.clear();
-        ast = ast.wrapped("__counted", vec![Node::CountStar]);
+        ast = counted_subquery(ast);
     } else {
         // A select list narrowed to one column counts that column (Rails `count` over
         // `select(:name)`: `COUNT("t"."name")`); any other list counts rows.
