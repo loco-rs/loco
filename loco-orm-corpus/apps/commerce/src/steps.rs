@@ -72,7 +72,10 @@ async fn s01(db: &Db) -> Value {
         .await
         .unwrap();
     let products = Product::filter(Product::status.eq("active"))
-        .order_by((Product::published_at.desc().nulls_last(), Product::id.desc()))
+        .order_by((
+            Product::published_at.desc().nulls_last(),
+            Product::id.desc(),
+        ))
         .limit(24)
         .all(db)
         .await
@@ -260,7 +263,11 @@ async fn s09(db: &Db) -> Value {
     .await
     .unwrap();
     let sum = parse_dec(sum);
-    let aov = if n == 0 { Value::Null } else { m(sum / Decimal::from(n)) };
+    let aov = if n == 0 {
+        Value::Null
+    } else {
+        m(sum / Decimal::from(n))
+    };
     json!({"orders": n, "sum": m(sum), "aov": aov})
 }
 
@@ -288,7 +295,15 @@ async fn s10(db: &Db) -> Value {
 async fn s11(db: &Db) -> Value {
     let now = now_ts();
     let mut out = Vec::new();
-    for input in ["blackfriday", "BLACKFRIDAY", "ONCE", "summer24", "future", "MAXED", "nope"] {
+    for input in [
+        "blackfriday",
+        "BLACKFRIDAY",
+        "ONCE",
+        "summer24",
+        "future",
+        "MAXED",
+        "nope",
+    ] {
         let row = raw::query::<(String, i32, Option<i32>, Timestamp, Option<Timestamp>)>(
             "SELECT code, times_used, usage_limit, starts_at, ends_at FROM discount_codes \
              WHERE lower(code) = lower(?)",
@@ -333,8 +348,14 @@ async fn s12(db: &Db) -> Value {
 
 /// 13 guest_vs_registered.
 async fn s13(db: &Db) -> Value {
-    let guest = Order::filter(Order::customer_id.is_null()).count(db).await.unwrap();
-    let registered = Order::filter(Order::customer_id.is_not_null()).count(db).await.unwrap();
+    let guest = Order::filter(Order::customer_id.is_null())
+        .count(db)
+        .await
+        .unwrap();
+    let registered = Order::filter(Order::customer_id.is_not_null())
+        .count(db)
+        .await
+        .unwrap();
     json!({"guest": guest, "registered": registered})
 }
 
@@ -349,7 +370,10 @@ async fn s14(db: &Db) -> Value {
         .await
         .unwrap();
     let huge: Vec<String> = (0..40_000).map(|i| format!("BULK-{i:06}")).collect();
-    let huge = Variant::filter(Variant::sku.in_list(huge)).count(db).await.unwrap();
+    let huge = Variant::filter(Variant::sku.in_list(huge))
+        .count(db)
+        .await
+        .unwrap();
     json!({"empty": empty, "one": one, "huge": huge})
 }
 
@@ -367,10 +391,24 @@ async fn s15(db: &Db) -> Value {
     for (s, k, a) in rows {
         by.insert((s, k), parse_dec(a));
     }
-    let get = |s: &str, k: &str| m(by.get(&(s.to_string(), k.to_string())).copied().unwrap_or(Decimal::ZERO));
+    let get = |s: &str, k: &str| {
+        m(by.get(&(s.to_string(), k.to_string()))
+            .copied()
+            .unwrap_or(Decimal::ZERO))
+    };
     let mut out = serde_json::Map::new();
-    for s in ["pending", "paid", "fulfilled", "cancelled", "refunded", "partially_refunded"] {
-        out.insert(s.to_string(), json!({"capture": get(s, "capture"), "refund": get(s, "refund")}));
+    for s in [
+        "pending",
+        "paid",
+        "fulfilled",
+        "cancelled",
+        "refunded",
+        "partially_refunded",
+    ] {
+        out.insert(
+            s.to_string(),
+            json!({"capture": get(s, "capture"), "refund": get(s, "refund")}),
+        );
     }
     Value::Object(out)
 }
@@ -381,13 +419,14 @@ async fn s16(db: &Db) -> Value {
     let mut first_ids = Vec::new();
     let mut after: Option<(Timestamp, Id<Order>)> = None;
     loop {
-        let base = Order::filter(Order::status.in_list(vec!["paid".to_string(), "fulfilled".to_string()]))
-            .filter(Order::placed_at.is_not_null());
+        let base =
+            Order::filter(Order::status.in_list(vec!["paid".to_string(), "fulfilled".to_string()]))
+                .filter(Order::placed_at.is_not_null());
         let q = match after {
             None => base,
-            Some((t, id)) => base.filter(
-                Order::placed_at.lt(t) | (Order::placed_at.eq(t) & Order::id.lt(id)),
-            ),
+            Some((t, id)) => {
+                base.filter(Order::placed_at.lt(t) | (Order::placed_at.eq(t) & Order::id.lt(id)))
+            }
         };
         let page = q
             .order_by((Order::placed_at.desc(), Order::id.desc()))

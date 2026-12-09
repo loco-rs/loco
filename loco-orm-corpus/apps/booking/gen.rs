@@ -50,7 +50,9 @@ pub fn t2(zone: Tz, date: NaiveDate, time: NaiveTime) -> i64 {
 
 /// T3: the local wall-clock datetime of an instant.
 pub fn local_of(zone: Tz, utc: i64) -> NaiveDateTime {
-    DateTime::from_timestamp(utc + off(zone, utc), 0).unwrap().naive_utc()
+    DateTime::from_timestamp(utc + off(zone, utc), 0)
+        .unwrap()
+        .naive_utc()
 }
 
 pub fn fmt_off(secs: i64) -> String {
@@ -94,7 +96,10 @@ pub fn hm(h: u32, m: u32) -> NaiveTime {
 
 /// Grid slot starts of [start, end).
 pub fn slots(start: i64, end: i64) -> Vec<i64> {
-    (0..).map(|i| start + i * GRID).take_while(|t| *t < end).collect()
+    (0..)
+        .map(|i| start + i * GRID)
+        .take_while(|t| *t < end)
+        .collect()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -118,11 +123,27 @@ const ALL: &[i16] = &[1, 2, 3, 4, 5, 6, 7];
 
 /// (id, location, name, kind, hours)
 const ANCHOR_RESOURCES: &[(i64, i64, &str, &str, Hours)] = &[
-    (1, 1, "NY Chair 1", "staff", &[(MF, (9, 0), (12, 0)), (MF, (13, 0), (18, 0)), (&[6], (10, 0), (16, 0))]),
+    (
+        1,
+        1,
+        "NY Chair 1",
+        "staff",
+        &[
+            (MF, (9, 0), (12, 0)),
+            (MF, (13, 0), (18, 0)),
+            (&[6], (10, 0), (16, 0)),
+        ],
+    ),
     (2, 1, "NY Night Desk", "room", &[(ALL, (0, 0), (6, 0))]),
     (3, 2, "London Room A", "room", &[(MF, (8, 0), (20, 0))]),
     (4, 2, "London Night", "room", &[(ALL, (0, 0), (4, 0))]),
-    (5, 3, "Lord Howe Studio", "room", &[(ALL, (0, 0), (6, 0)), (ALL, (9, 0), (17, 0))]),
+    (
+        5,
+        3,
+        "Lord Howe Studio",
+        "room",
+        &[(ALL, (0, 0), (6, 0)), (ALL, (9, 0), (17, 0))],
+    ),
     (6, 4, "Chatham Desk", "staff", &[(ALL, (1, 0), (6, 0))]),
     (7, 5, "Kolkata Clinic", "staff", &[(MS, (9, 30), (18, 30))]),
     (8, 6, "Sao Paulo Sala", "room", &[(MF, (9, 0), (18, 0))]),
@@ -231,18 +252,56 @@ fn expand_hours(h: Hours) -> Vec<(i16, NaiveTime, NaiveTime)> {
 }
 
 const NAMES: &[&str] = &[
-    "Ana Silva", "Bo Chen", "Carla Gomez", "Dev Patel", "Eli Cohen", "Fay Wong", "Gus Lund",
-    "Hana Sato", "Ivo Novak", "Jo Kim", "Kai Berg", "Lena Roth", "Max Frei", "Nia Okoye",
-    "O'Brien, Pat", "Quinn \"Q\" Lee", "Rae 100%", "Sam_Under", "back\\slash",
+    "Ana Silva",
+    "Bo Chen",
+    "Carla Gomez",
+    "Dev Patel",
+    "Eli Cohen",
+    "Fay Wong",
+    "Gus Lund",
+    "Hana Sato",
+    "Ivo Novak",
+    "Jo Kim",
+    "Kai Berg",
+    "Lena Roth",
+    "Max Frei",
+    "Nia Okoye",
+    "O'Brien, Pat",
+    "Quinn \"Q\" Lee",
+    "Rae 100%",
+    "Sam_Under",
+    "back\\slash",
 ];
 const UNI_NAMES: &[&str] = &[
-    "Zo\u{eb}", "Zoe\u{308}", "Ren\u{e9}e", "Rene\u{301}e", "\u{5f20}\u{4f1f}", "\u{645}\u{62d}\u{645}\u{62f}",
-    "\u{5d3}\u{5e0}\u{5d9}\u{5d0}\u{5dc}", "Smile \u{1f600}", "Fam \u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}",
-    "a\u{200b}b", "\u{202e}rtl\u{202c}", "\u{1d11e} clef", "\u{3b1}\u{3b2}\u{3b3}", "Ma\u{f1}ana",
+    "Zo\u{eb}",
+    "Zoe\u{308}",
+    "Ren\u{e9}e",
+    "Rene\u{301}e",
+    "\u{5f20}\u{4f1f}",
+    "\u{645}\u{62d}\u{645}\u{62f}",
+    "\u{5d3}\u{5e0}\u{5d9}\u{5d0}\u{5dc}",
+    "Smile \u{1f600}",
+    "Fam \u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}",
+    "a\u{200b}b",
+    "\u{202e}rtl\u{202c}",
+    "\u{1d11e} clef",
+    "\u{3b1}\u{3b2}\u{3b3}",
+    "Ma\u{f1}ana",
 ];
 const ODD_TEXT: &[&str] = &[
-    "", " ", "  \t ", "it's", "say \"hi\"", "back\\slash", "100% sure", "a_b", "50%_off", "line1\nline2",
-    "\u{1f600}", "Caf\u{e9}", "Cafe\u{301}",
+    "",
+    " ",
+    "  \t ",
+    "it's",
+    "say \"hi\"",
+    "back\\slash",
+    "100% sure",
+    "a_b",
+    "50%_off",
+    "line1\nline2",
+    "\u{1f600}",
+    "Caf\u{e9}",
+    "Cafe\u{301}",
 ];
 
 fn civil_days(a: NaiveDate, b: NaiveDate) -> i64 {
@@ -252,7 +311,9 @@ fn civil_days(a: NaiveDate, b: NaiveDate) -> i64 {
 pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut rng = Rng::new(seed ^ 0xB00C);
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     let now = db_ts(NOW);
     let scale = i64::from(scale.max(1));
@@ -268,11 +329,23 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut resources: Vec<Res> = Vec::new();
     for (id, loc, name, kind, hours) in ANCHOR_RESOURCES {
         resources.push(Res {
-            id: *id, loc: *loc, name: (*name).into(), kind, zone: zone_of_loc[loc],
-            hours: expand_hours(hours), anchor: true,
+            id: *id,
+            loc: *loc,
+            name: (*name).into(),
+            kind,
+            zone: zone_of_loc[loc],
+            hours: expand_hours(hours),
+            anchor: true,
         });
     }
-    let gen_counts = [(1, 3 * scale), (2, 3 * scale), (3, 4 * scale), (4, 4 * scale), (5, 4 * scale), (6, 4 * scale)];
+    let gen_counts = [
+        (1, 3 * scale),
+        (2, 3 * scale),
+        (3, 4 * scale),
+        (4, 4 * scale),
+        (5, 4 * scale),
+        (6, 4 * scale),
+    ];
     let kinds = ["room", "staff", "equipment"];
     let mut gid = 100;
     for (loc, n) in gen_counts {
@@ -280,8 +353,13 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             let hours = expand_hours(TEMPLATES[((loc + k) % 6) as usize]);
             let lname = LOCATIONS[(loc - 1) as usize].1;
             resources.push(Res {
-                id: gid, loc, name: format!("{lname} Gen {}", k + 1), kind: kinds[(k % 3) as usize],
-                zone: zone_of_loc[&loc], hours, anchor: false,
+                id: gid,
+                loc,
+                name: format!("{lname} Gen {}", k + 1),
+                kind: kinds[(k % 3) as usize],
+                zone: zone_of_loc[&loc],
+                hours,
+                anchor: false,
             });
             gid += 1;
         }
@@ -300,7 +378,14 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     // ---- services
     let mut services: Vec<Svc> = ANCHOR_SERVICES
         .iter()
-        .map(|(id, loc, name, dur, buf, price)| Svc { id: *id, loc: *loc, name: (*name).into(), dur: *dur, buf: *buf, price: (*price).into() })
+        .map(|(id, loc, name, dur, buf, price)| Svc {
+            id: *id,
+            loc: *loc,
+            name: (*name).into(),
+            dur: *dur,
+            buf: *buf,
+            price: (*price).into(),
+        })
         .collect();
     let gen_svc_locs = [1, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6];
     let mut sid = 100;
@@ -313,7 +398,14 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             1 => "99999999.99".to_string(),
             _ => format!("{}.{:02}", rng.range(5, 500), rng.range(0, 99)),
         };
-        services.push(Svc { id: sid, loc, name: format!("Svc {k}"), dur, buf, price });
+        services.push(Svc {
+            id: sid,
+            loc,
+            name: format!("Svc {k}"),
+            dur,
+            buf,
+            price,
+        });
         sid += 1;
     }
     for s in &services {
@@ -323,18 +415,41 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let by_id_svc: HashMap<i64, Svc> = services.iter().map(|s| (s.id, s.clone())).collect();
 
     // ---- customers
-    let zones = ["America/New_York", "Europe/London", "Australia/Lord_Howe", "Pacific/Chatham", "Asia/Kolkata", "America/Sao_Paulo", "America/Los_Angeles"];
+    let zones = [
+        "America/New_York",
+        "Europe/London",
+        "Australia/Lord_Howe",
+        "Pacific/Chatham",
+        "Asia/Kolkata",
+        "America/Sao_Paulo",
+        "America/Los_Angeles",
+    ];
     let mut customers: Vec<(i64, String, String, Option<String>)> = vec![
-        (1, "alice@example.com".into(), "Alice Anchor".into(), Some("America/Los_Angeles".into())),
+        (
+            1,
+            "alice@example.com".into(),
+            "Alice Anchor".into(),
+            Some("America/Los_Angeles".into()),
+        ),
         (2, "bob@example.com".into(), "Bob Anchor".into(), None),
         (3, "zoe-nfc@example.com".into(), "Zo\u{eb}".into(), None),
         (4, "zoe-nfd@example.com".into(), "Zoe\u{308}".into(), None),
     ];
     for i in 1..=4 {
-        customers.push((4 + i, format!("wait{i}@example.com"), format!("Waiter {i}"), None));
+        customers.push((
+            4 + i,
+            format!("wait{i}@example.com"),
+            format!("Waiter {i}"),
+            None,
+        ));
     }
     for i in 1..=32 {
-        customers.push((8 + i, format!("race{i:02}@example.com"), format!("Racer {i}"), None));
+        customers.push((
+            8 + i,
+            format!("race{i:02}@example.com"),
+            format!("Racer {i}"),
+            None,
+        ));
     }
     let ncust = 5000 * scale;
     let first_gen = 1000;
@@ -344,7 +459,11 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         } else {
             NAMES[rng.below(NAMES.len() as u64) as usize].to_string()
         };
-        let zone = if rng.pct(40) { None } else { Some(zones[rng.below(7) as usize].to_string()) };
+        let zone = if rng.pct(40) {
+            None
+        } else {
+            Some(zones[rng.below(7) as usize].to_string())
+        };
         customers.push((first_gen + k, format!("c{k}@example.com"), name, zone));
     }
     for (id, email, name, zone) in &customers {
@@ -371,7 +490,8 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let target_closures = 200 * scale as usize;
     while closures.len() < target_closures {
         let r = gen_res[rng.below(gen_res.len() as u64) as usize];
-        let date = d(2023, 1, 1) + Duration::days(rng.below(civil_days(d(2023, 1, 1), d(2028, 12, 31)) as u64) as i64);
+        let date = d(2023, 1, 1)
+            + Duration::days(rng.below(civil_days(d(2023, 1, 1), d(2028, 12, 31)) as u64) as i64);
         if res_closed.contains(&(r.id, date)) {
             continue;
         }
@@ -390,17 +510,89 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         }
     }
     for (loc, rid, date, reason) in &closures {
-        sqlx::query("INSERT INTO closures (location_id, resource_id, local_date, reason) VALUES (?,?,?,?)")
-            .bind(loc).bind(rid).bind(date.to_string()).bind(reason).execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO closures (location_id, resource_id, local_date, reason) VALUES (?,?,?,?)",
+        )
+        .bind(loc)
+        .bind(rid)
+        .bind(date.to_string())
+        .bind(reason)
+        .execute(&mut *tx)
+        .await?;
     }
 
     // ---- series (anchors first)
     let wd_ny = 1i16;
-    let series_rows: Vec<(i64, &str, i64, i64, i64, &str, i16, Option<i16>, Option<i16>, NaiveTime, NaiveDate, NaiveDate)> = vec![
-        (1, "anchor-weekly-ny", 1, 1, 4, "weekly", 1, Some(wd_ny), None, hm(9, 0), d(2026, 2, 2), d(2026, 4, 27)),
-        (2, "anchor-weekly-london", 2, 3, 5, "weekly", 1, Some(2), None, hm(9, 0), d(2026, 3, 17), d(2026, 4, 14)),
-        (3, "anchor-monthly-31", 1, 7, 8, "monthly", 1, None, Some(31), hm(10, 0), d(2026, 1, 31), d(2026, 12, 31)),
-        (4, "anchor-daily-lordhowe", 2, 5, 6, "daily", 1, None, None, hm(2, 15), d(2026, 10, 1), d(2026, 10, 7)),
+    let series_rows: Vec<(
+        i64,
+        &str,
+        i64,
+        i64,
+        i64,
+        &str,
+        i16,
+        Option<i16>,
+        Option<i16>,
+        NaiveTime,
+        NaiveDate,
+        NaiveDate,
+    )> = vec![
+        (
+            1,
+            "anchor-weekly-ny",
+            1,
+            1,
+            4,
+            "weekly",
+            1,
+            Some(wd_ny),
+            None,
+            hm(9, 0),
+            d(2026, 2, 2),
+            d(2026, 4, 27),
+        ),
+        (
+            2,
+            "anchor-weekly-london",
+            2,
+            3,
+            5,
+            "weekly",
+            1,
+            Some(2),
+            None,
+            hm(9, 0),
+            d(2026, 3, 17),
+            d(2026, 4, 14),
+        ),
+        (
+            3,
+            "anchor-monthly-31",
+            1,
+            7,
+            8,
+            "monthly",
+            1,
+            None,
+            Some(31),
+            hm(10, 0),
+            d(2026, 1, 31),
+            d(2026, 12, 31),
+        ),
+        (
+            4,
+            "anchor-daily-lordhowe",
+            2,
+            5,
+            6,
+            "daily",
+            1,
+            None,
+            None,
+            hm(2, 15),
+            d(2026, 10, 1),
+            d(2026, 10, 7),
+        ),
     ];
     for (id, label, cust, res, svc, freq, interval, wd, dom, t, s, u) in &series_rows {
         sqlx::query("INSERT INTO series (id, label, customer_id, resource_id, service_id, freq, \"interval\", weekday, day_of_month, local_start_time, starts_on, until_on, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -433,8 +625,18 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut taken: HashSet<(i64, i64)> = HashSet::new();
     let mut bookings: Vec<Bk> = Vec::new();
 
-    let anchor_bk = |bookings: &mut Vec<Bk>, taken: &mut HashSet<(i64, i64)>, id: i64, res: i64, svc: i64, cust: i64,
-                         start: i64, status: &'static str, hold: Option<i64>, ext: Option<&str>, series: Option<i64>, created: i64| {
+    let anchor_bk = |bookings: &mut Vec<Bk>,
+                     taken: &mut HashSet<(i64, i64)>,
+                     id: i64,
+                     res: i64,
+                     svc: i64,
+                     cust: i64,
+                     start: i64,
+                     status: &'static str,
+                     hold: Option<i64>,
+                     ext: Option<&str>,
+                     series: Option<i64>,
+                     created: i64| {
         let s = &by_id_svc[&svc];
         let r = res_by_id[&res];
         let end = start + i64::from(s.dur) * 60;
@@ -446,34 +648,178 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             }
         }
         bookings.push(Bk {
-            id, res, svc, cust, series, start, end, local_date: local_of(r.zone, start).date(), status, hold,
-            cancelled: None, price: s.price.clone(), notes: None, ext: ext.map(Into::into), created, updated: created,
+            id,
+            res,
+            svc,
+            cust,
+            series,
+            start,
+            end,
+            local_date: local_of(r.zone, start).date(),
+            status,
+            hold,
+            cancelled: None,
+            price: s.price.clone(),
+            notes: None,
+            ext: ext.map(Into::into),
+            created,
+            updated: created,
             slots: if live { occ } else { vec![] },
         });
     };
     let ny = tz("America/New_York");
     let ldn = tz("Europe/London");
     let kol = tz("Asia/Kolkata");
-    anchor_bk(&mut bookings, &mut taken, 1, 1, 1, 1, t2(ny, d(2026, 3, 9), hm(10, 0)), "confirmed", None, Some("anchor:ny-mon-10"), None, NOW);
-    anchor_bk(&mut bookings, &mut taken, 2, 1, 2, 2, t2(ny, d(2026, 3, 10), hm(14, 0)), "held", Some(NOW - 300), Some("anchor:ny-stale-hold"), None, NOW);
-    anchor_bk(&mut bookings, &mut taken, 3, 1, 2, 2, t2(ny, d(2026, 3, 10), hm(15, 0)), "held", Some(NOW + 600), Some("anchor:ny-live-hold"), None, NOW);
-    anchor_bk(&mut bookings, &mut taken, 4, 1, 4, 1, t2(ny, d(2026, 3, 11), hm(9, 0)), "confirmed", None, Some("anchor:ny-cancel-me"), None, NOW);
-    anchor_bk(&mut bookings, &mut taken, 5, 3, 5, 2, t2(ldn, d(2026, 3, 31), hm(9, 0)), "confirmed", None, Some("anchor:london-collide"), None, NOW);
+    anchor_bk(
+        &mut bookings,
+        &mut taken,
+        1,
+        1,
+        1,
+        1,
+        t2(ny, d(2026, 3, 9), hm(10, 0)),
+        "confirmed",
+        None,
+        Some("anchor:ny-mon-10"),
+        None,
+        NOW,
+    );
+    anchor_bk(
+        &mut bookings,
+        &mut taken,
+        2,
+        1,
+        2,
+        2,
+        t2(ny, d(2026, 3, 10), hm(14, 0)),
+        "held",
+        Some(NOW - 300),
+        Some("anchor:ny-stale-hold"),
+        None,
+        NOW,
+    );
+    anchor_bk(
+        &mut bookings,
+        &mut taken,
+        3,
+        1,
+        2,
+        2,
+        t2(ny, d(2026, 3, 10), hm(15, 0)),
+        "held",
+        Some(NOW + 600),
+        Some("anchor:ny-live-hold"),
+        None,
+        NOW,
+    );
+    anchor_bk(
+        &mut bookings,
+        &mut taken,
+        4,
+        1,
+        4,
+        1,
+        t2(ny, d(2026, 3, 11), hm(9, 0)),
+        "confirmed",
+        None,
+        Some("anchor:ny-cancel-me"),
+        None,
+        NOW,
+    );
+    anchor_bk(
+        &mut bookings,
+        &mut taken,
+        5,
+        3,
+        5,
+        2,
+        t2(ldn, d(2026, 3, 31), hm(9, 0)),
+        "confirmed",
+        None,
+        Some("anchor:london-collide"),
+        None,
+        NOW,
+    );
     for (i, h) in [9, 11, 15].iter().enumerate() {
-        anchor_bk(&mut bookings, &mut taken, 6 + i as i64, 3, 5, 2, t2(ldn, d(2026, 4, 3), hm(*h, 0)), "confirmed", None, Some(&format!("anchor:gf-{}", i + 1)), None, NOW);
+        anchor_bk(
+            &mut bookings,
+            &mut taken,
+            6 + i as i64,
+            3,
+            5,
+            2,
+            t2(ldn, d(2026, 4, 3), hm(*h, 0)),
+            "confirmed",
+            None,
+            Some(&format!("anchor:gf-{}", i + 1)),
+            None,
+            NOW,
+        );
     }
-    anchor_bk(&mut bookings, &mut taken, 9, 7, 8, 1, t2(kol, d(2028, 2, 29), hm(10, 0)), "confirmed", None, Some("anchor:leap-1"), None, NOW);
-    anchor_bk(&mut bookings, &mut taken, 10, 7, 8, 1, t2(kol, d(2028, 2, 29), hm(14, 30)), "confirmed", None, Some("anchor:leap-2"), None, NOW);
+    anchor_bk(
+        &mut bookings,
+        &mut taken,
+        9,
+        7,
+        8,
+        1,
+        t2(kol, d(2028, 2, 29), hm(10, 0)),
+        "confirmed",
+        None,
+        Some("anchor:leap-1"),
+        None,
+        NOW,
+    );
+    anchor_bk(
+        &mut bookings,
+        &mut taken,
+        10,
+        7,
+        8,
+        1,
+        t2(kol, d(2028, 2, 29), hm(14, 30)),
+        "confirmed",
+        None,
+        Some("anchor:leap-2"),
+        None,
+        NOW,
+    );
     // second 01:00 on 2026-11-01 in New York = 06:00Z
     let second_one = naive_secs(d(2026, 11, 1).and_time(hm(6, 0)));
-    anchor_bk(&mut bookings, &mut taken, 11, 2, 4, 1, second_one, "confirmed", None, Some("anchor:overlap-night"), None, NOW);
+    anchor_bk(
+        &mut bookings,
+        &mut taken,
+        11,
+        2,
+        4,
+        1,
+        second_one,
+        "confirmed",
+        None,
+        Some("anchor:overlap-night"),
+        None,
+        NOW,
+    );
     // weekly-ny occurrences before NOW: completed, series 1, alice
     let mut id = 13;
     let mut date = d(2026, 2, 2);
     while date <= d(2026, 4, 27) {
         let t = t2(ny, date, hm(9, 0));
         if t < NOW {
-            anchor_bk(&mut bookings, &mut taken, id, 1, 4, 1, t, "completed", None, None, Some(1), t - 86_400 * 7);
+            anchor_bk(
+                &mut bookings,
+                &mut taken,
+                id,
+                1,
+                4,
+                1,
+                t,
+                "completed",
+                None,
+                None,
+                Some(1),
+                t - 86_400 * 7,
+            );
             id += 1;
         }
         date += Duration::days(7);
@@ -491,7 +837,20 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         base = dt + Duration::days(2);
         let status = if i % 6 == 5 { "no_show" } else { "completed" };
         let t = t2(ny, dt, hm(14, 0));
-        anchor_bk(&mut bookings, &mut taken, id, 1, 2, 1, t, status, None, None, None, t - 86_400 * 3);
+        anchor_bk(
+            &mut bookings,
+            &mut taken,
+            id,
+            1,
+            2,
+            1,
+            t,
+            status,
+            None,
+            None,
+            None,
+            t - 86_400 * 3,
+        );
         id += 1;
     }
     let mut base = d(2025, 12, 1);
@@ -499,11 +858,27 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         let dt = weekday_on_or_after(base);
         base = dt + Duration::days(2);
         let t = t2(ny, dt, hm(15, 0));
-        anchor_bk(&mut bookings, &mut taken, id, 1, 2, 2, t, "completed", None, None, None, t - 86_400 * 3);
+        anchor_bk(
+            &mut bookings,
+            &mut taken,
+            id,
+            1,
+            2,
+            2,
+            t,
+            "completed",
+            None,
+            None,
+            None,
+            t - 86_400 * 3,
+        );
         id += 1;
     }
     assert!(id < 100, "anchor booking ids overflow: {id}");
-    let anchor_cust_count = bookings.iter().filter(|b| b.cust == 1 && b.start < NOW).count();
+    let anchor_cust_count = bookings
+        .iter()
+        .filter(|b| b.cust == 1 && b.start < NOW)
+        .count();
     assert_eq!(anchor_cust_count, 30);
 
     // DST transition days per zone (local dates whose UTC offset changes inside the day)
@@ -513,7 +888,10 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         let mut dt = d(2023, 1, 1);
         while dt <= d(2028, 12, 31) {
             let a = off(*zone, naive_secs(dt.and_time(hm(0, 0))) - 18 * 3600);
-            let b = off(*zone, naive_secs((dt + Duration::days(1)).and_time(hm(0, 0))) - 18 * 3600);
+            let b = off(
+                *zone,
+                naive_secs((dt + Duration::days(1)).and_time(hm(0, 0))) - 18 * 3600,
+            );
             if a != b {
                 v.push(dt);
             }
@@ -533,7 +911,10 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         if ties >= 50 {
             break;
         }
-        let svc = services.iter().find(|s| s.loc == r.loc && s.dur == 60 && s.buf == 0).unwrap();
+        let svc = services
+            .iter()
+            .find(|s| s.loc == r.loc && s.dur == 60 && s.buf == 0)
+            .unwrap();
         if let Some(()) = try_place(r, svc, tie_instant, &whole, &res_closed, &mut taken) {
             let occ = slots(tie_instant, tie_instant + i64::from(svc.dur + svc.buf) * 60);
             for t in &occ {
@@ -541,10 +922,23 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             }
             let cust = gen_cust[rng.below(gen_cust.len() as u64) as usize];
             bookings.push(Bk {
-                id: next_id, res: r.id, svc: svc.id, cust, series: None, start: tie_instant,
-                end: tie_instant + i64::from(svc.dur) * 60, local_date: local_of(r.zone, tie_instant).date(),
-                status: "completed", hold: None, cancelled: None, price: svc.price.clone(), notes: None, ext: None,
-                created: tie_instant - 86_400 * 5, updated: tie_instant - 86_400 * 5, slots: occ,
+                id: next_id,
+                res: r.id,
+                svc: svc.id,
+                cust,
+                series: None,
+                start: tie_instant,
+                end: tie_instant + i64::from(svc.dur) * 60,
+                local_date: local_of(r.zone, tie_instant).date(),
+                status: "completed",
+                hold: None,
+                cancelled: None,
+                price: svc.price.clone(),
+                notes: None,
+                ext: None,
+                created: tie_instant - 86_400 * 5,
+                updated: tie_instant - 86_400 * 5,
+                slots: occ,
             });
             next_id += 1;
             ties += 1;
@@ -562,7 +956,10 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             let v = &dst_days[&r.loc];
             v[rng.below(v.len() as u64) as usize]
         } else {
-            d(2023, 1, 1) + Duration::days(rng.below(civil_days(d(2023, 1, 1), d(2028, 12, 31)) as u64 + 1) as i64)
+            d(2023, 1, 1)
+                + Duration::days(
+                    rng.below(civil_days(d(2023, 1, 1), d(2028, 12, 31)) as u64 + 1) as i64,
+                )
         };
         if r.anchor && dt >= cutoff {
             continue;
@@ -615,18 +1012,39 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         }
         let lead = rng.range(3600, 45 * 86_400);
         let created = (t - lead).min(NOW);
-        let cancelled = if status == "cancelled" { Some(created.max(t - 86_400).min(NOW)) } else { None };
-        let hold = if status == "held" { Some(NOW + 60 * rng.range(1, 60)) } else { None };
+        let cancelled = if status == "cancelled" {
+            Some(created.max(t - 86_400).min(NOW))
+        } else {
+            None
+        };
+        let hold = if status == "held" {
+            Some(NOW + 60 * rng.range(1, 60))
+        } else {
+            None
+        };
         let notes = if dt >= d(2025, 1, 1) && rng.pct(2) {
             Some(ODD_TEXT[rng.below(ODD_TEXT.len() as u64) as usize].to_string())
         } else {
             None
         };
         bookings.push(Bk {
-            id: next_id, res: r.id, svc: svc.id, cust: gen_cust[rng.below(gen_cust.len() as u64) as usize],
-            series: None, start: t, end: t + i64::from(svc.dur) * 60, local_date: local_of(r.zone, t).date(),
-            status, hold, cancelled, price: svc.price.clone(), notes, ext: None, created,
-            updated: cancelled.unwrap_or(created), slots: if live { occ } else { vec![] },
+            id: next_id,
+            res: r.id,
+            svc: svc.id,
+            cust: gen_cust[rng.below(gen_cust.len() as u64) as usize],
+            series: None,
+            start: t,
+            end: t + i64::from(svc.dur) * 60,
+            local_date: local_of(r.zone, t).date(),
+            status,
+            hold,
+            cancelled,
+            price: svc.price.clone(),
+            notes,
+            ext: None,
+            created,
+            updated: cancelled.unwrap_or(created),
+            slots: if live { occ } else { vec![] },
         });
         next_id += 1;
     }
@@ -640,15 +1058,26 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             .bind(&b.price).bind(&b.notes).bind(&b.ext).bind(ts(b.created)).bind(ts(b.updated))
             .execute(&mut *tx).await?;
         for s in &b.slots {
-            sqlx::query("INSERT INTO booking_slots (resource_id, slot_start, booking_id) VALUES (?,?,?)")
-                .bind(b.res).bind(ts(*s)).bind(b.id).execute(&mut *tx).await?;
+            sqlx::query(
+                "INSERT INTO booking_slots (resource_id, slot_start, booking_id) VALUES (?,?,?)",
+            )
+            .bind(b.res)
+            .bind(ts(*s))
+            .bind(b.id)
+            .execute(&mut *tx)
+            .await?;
             bk_stmt_rows += 1;
         }
     }
     let _ = bk_stmt_rows;
 
     // ---- waitlist (anchors first)
-    let wl = [(hm(9, 0), hm(11, 0)), (hm(10, 0), hm(10, 0)), (hm(13, 0), hm(17, 0)), (hm(9, 0), hm(17, 0))];
+    let wl = [
+        (hm(9, 0), hm(11, 0)),
+        (hm(10, 0), hm(10, 0)),
+        (hm(13, 0), hm(17, 0)),
+        (hm(9, 0), hm(17, 0)),
+    ];
     for (i, (e, l)) in wl.iter().enumerate() {
         sqlx::query("INSERT INTO waitlist_entries (id, resource_id, customer_id, service_id, local_date, earliest, latest, position, created_at) VALUES (?,?,?,?,?,?,?,?,?)")
             .bind(1 + i as i64).bind(1).bind(5 + i as i64).bind(1).bind(d(2026, 3, 9).to_string())
@@ -707,7 +1136,10 @@ fn open_for(r: &Res, t: i64, len: i64) -> bool {
     let local = local_of(r.zone, t);
     let dt = local.date();
     let wd = dt.weekday().number_from_monday() as i16;
-    r.hours.iter().filter(|h| h.0 == wd).any(|(_, o, c)| t >= t2(r.zone, dt, *o) && t + len <= t2(r.zone, dt, *c))
+    r.hours
+        .iter()
+        .filter(|h| h.0 == wd)
+        .any(|(_, o, c)| t >= t2(r.zone, dt, *o) && t + len <= t2(r.zone, dt, *c))
 }
 
 fn try_place(
@@ -726,7 +1158,10 @@ fn try_place(
     if !open_for(r, t, need) {
         return None;
     }
-    if slots(t, t + need).iter().any(|s| taken.contains(&(r.id, *s))) {
+    if slots(t, t + need)
+        .iter()
+        .any(|s| taken.contains(&(r.id, *s)))
+    {
         return None;
     }
     Some(())

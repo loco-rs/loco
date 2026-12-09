@@ -101,7 +101,10 @@ impl Change for CreateLegacy {
             t.char("Rep", 3).null();
             t.string("EnteredBy").limit(10).null();
             t.check("order_type", "\"type\" IN ('S','R','Q')");
-            t.check("order_status", "\"status\" IN ('OP','BO','SH','IN','CX','HD')");
+            t.check(
+                "order_status",
+                "\"status\" IN ('OP','BO','SH','IN','CX','HD')",
+            );
             t.index(&["CustNo", "OrderDate"][..]).name("order_cust");
             t.index("OrderDate").name("order_date");
             t.index("status").name("order_status_idx");
@@ -119,7 +122,8 @@ impl Change for CreateLegacy {
             t.decimal("EXT", 13, 2);
             t.char("from", 3).null();
             t.primary_key(&["order_no", "LINE_NO"][..]);
-            t.foreign_key("order_no", "order", "order_no").on_delete(OnDelete::Cascade);
+            t.foreign_key("order_no", "order", "order_no")
+                .on_delete(OnDelete::Cascade);
             t.foreign_key("ITEMNO", "ITEM", "ITEMNO");
             t.foreign_key("from", "WHSE", "WHSE");
         });

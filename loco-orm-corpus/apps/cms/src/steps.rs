@@ -6,8 +6,8 @@ use std::pin::Pin;
 
 use chrono::TimeZone;
 use loco_orm::prelude::*;
-use loco_orm::raw::{execute, query, RawQuery};
 use loco_orm::raw::FromRow;
+use loco_orm::raw::{execute, query, RawQuery};
 use serde_json::{json, Value};
 use unicode_normalization::UnicodeNormalization;
 
@@ -617,11 +617,15 @@ async fn create_page(
         None => (format!("/{slug}"), 0),
     };
     let (maxpos,) = match parent {
-        Some(pid) => query::<(Option<i64>,)>("SELECT MAX(position) FROM pages WHERE site_id = ? AND parent_id = ?")
-            .bind(site)
-            .bind(pid),
-        None => query::<(Option<i64>,)>("SELECT MAX(position) FROM pages WHERE site_id = ? AND parent_id IS NULL")
-            .bind(site),
+        Some(pid) => query::<(Option<i64>,)>(
+            "SELECT MAX(position) FROM pages WHERE site_id = ? AND parent_id = ?",
+        )
+        .bind(site)
+        .bind(pid),
+        None => query::<(Option<i64>,)>(
+            "SELECT MAX(position) FROM pages WHERE site_id = ? AND parent_id IS NULL",
+        )
+        .bind(site),
     }
     .one(tx)
     .await?;
@@ -736,7 +740,12 @@ async fn edit_page(db: &Db, page: i64, loaded: i64, title: &str, body: &str, aut
 }
 
 async fn loaded_lock(db: &Db, page: i64) -> i64 {
-    query::<(i64,)>("SELECT lock_version FROM pages WHERE id = ?").bind(page).one(db).await.unwrap().0
+    query::<(i64,)>("SELECT lock_version FROM pages WHERE id = ?")
+        .bind(page)
+        .one(db)
+        .await
+        .unwrap()
+        .0
 }
 
 /// cms.24 edit_page_new_version.
@@ -775,12 +784,16 @@ async fn relocate(
     new_slug: Option<&str>,
     new_position: Option<i64>,
 ) -> Result<Vec<Moved>, E> {
-    let tree = query::<(i64, String, i64)>(SUBTREE).bind(root).all(tx).await?;
-    let (_, old_root, old_depth) = tree[0].clone();
-    let (cur_parent, cur_slug) = query::<(Option<i64>, String)>("SELECT parent_id, slug FROM pages WHERE id = ?")
+    let tree = query::<(i64, String, i64)>(SUBTREE)
         .bind(root)
-        .one(tx)
+        .all(tx)
         .await?;
+    let (_, old_root, old_depth) = tree[0].clone();
+    let (cur_parent, cur_slug) =
+        query::<(Option<i64>, String)>("SELECT parent_id, slug FROM pages WHERE id = ?")
+            .bind(root)
+            .one(tx)
+            .await?;
     let parent = new_parent.or(cur_parent);
     if let Some(np) = new_parent {
         if tree.iter().any(|(id, _, _)| *id == np) {
@@ -815,7 +828,13 @@ async fn relocate(
                 Some(p) => q.bind(p),
                 None => q.bind_null::<i64>(),
             };
-            q.bind(new.clone()).bind(digest(&new)).bind(d).bind(now()).bind(*id).run(tx).await?;
+            q.bind(new.clone())
+                .bind(digest(&new))
+                .bind(d)
+                .bind(now())
+                .bind(*id)
+                .run(tx)
+                .await?;
         } else {
             execute("UPDATE pages SET path = ?, path_digest = ?, depth = ?, updated_at = ?, lock_version = lock_version + 1 WHERE id = ?")
                 .bind(new.clone())
@@ -826,7 +845,12 @@ async fn relocate(
                 .run(tx)
                 .await?;
         }
-        moved.push(Moved { id: *id, old: path.clone(), new, depth: d });
+        moved.push(Moved {
+            id: *id,
+            old: path.clone(),
+            new,
+            depth: d,
+        });
     }
     Ok(moved)
 }
@@ -878,7 +902,11 @@ async fn s27(db: &Db) -> Value {
 
 /// cms.28 delete_page_with_children.
 async fn s28(db: &Db) -> Value {
-    match execute("DELETE FROM pages WHERE id = ?").bind(2i64).run(db).await {
+    match execute("DELETE FROM pages WHERE id = ?")
+        .bind(2i64)
+        .run(db)
+        .await
+    {
         Ok(_) => json!({"deleted": true}),
         Err(e) => err(&e),
     }

@@ -19,7 +19,10 @@ impl Change for CreateCommerce {
             t.integer("orders_count").default(0);
             t.decimal("total_spent", 14, 2).default(0);
             t.timestamps();
-            t.index(["email"]).unique().expression("lower(email)").name("ux_customers_lower_email");
+            t.index(["email"])
+                .unique()
+                .expression("lower(email)")
+                .name("ux_customers_lower_email");
         });
         s.create_table("addresses", |t| {
             t.id();
@@ -33,7 +36,8 @@ impl Change for CreateCommerce {
             t.string("country_code").limit(2);
             t.timestamps();
             t.index(["customer_id"]);
-            t.foreign_key("customer_id", "customers", "id").on_delete(OnDelete::Cascade);
+            t.foreign_key("customer_id", "customers", "id")
+                .on_delete(OnDelete::Cascade);
         });
         s.add_foreign_key("customers", "default_address_id", "addresses", "id")
             .on_delete(OnDelete::SetNull);
@@ -54,7 +58,10 @@ impl Change for CreateCommerce {
             t.timestamps();
             t.unique("handle");
             t.check("chk_products_price", "price >= 0");
-            t.check("chk_products_status", "status IN ('draft','active','archived')");
+            t.check(
+                "chk_products_status",
+                "status IN ('draft','active','archived')",
+            );
         });
         s.create_table("variants", |t| {
             t.id();
@@ -68,8 +75,10 @@ impl Change for CreateCommerce {
             t.timestamp("discontinued_at").null();
             t.timestamps();
             t.unique("sku");
-            t.unique(&["product_id", "position"][..]).name("ux_variants_position");
-            t.foreign_key("product_id", "products", "id").on_delete(OnDelete::Cascade);
+            t.unique(&["product_id", "position"][..])
+                .name("ux_variants_position");
+            t.foreign_key("product_id", "products", "id")
+                .on_delete(OnDelete::Cascade);
         });
         s.create_table("warehouses", |t| {
             t.id();
@@ -88,11 +97,17 @@ impl Change for CreateCommerce {
             t.integer("on_hand").default(0);
             t.integer("reserved").default(0);
             t.timestamp("updated_at");
-            t.unique(&["variant_id", "warehouse_id"][..]).name("ux_levels_variant_warehouse");
-            t.foreign_key("variant_id", "variants", "id").on_delete(OnDelete::Cascade);
-            t.foreign_key("warehouse_id", "warehouses", "id").on_delete(OnDelete::Restrict);
+            t.unique(&["variant_id", "warehouse_id"][..])
+                .name("ux_levels_variant_warehouse");
+            t.foreign_key("variant_id", "variants", "id")
+                .on_delete(OnDelete::Cascade);
+            t.foreign_key("warehouse_id", "warehouses", "id")
+                .on_delete(OnDelete::Restrict);
             t.check("chk_levels_on_hand", "on_hand >= 0");
-            t.check("chk_levels_reserved", "reserved >= 0 AND reserved <= on_hand");
+            t.check(
+                "chk_levels_reserved",
+                "reserved >= 0 AND reserved <= on_hand",
+            );
         });
         s.create_table("discount_codes", |t| {
             t.id();
@@ -158,8 +173,10 @@ impl Change for CreateCommerce {
             t.timestamp("created_at");
             t.index(["inventory_level_id", "created_at", "id"]);
             t.index(["order_id"]);
-            t.foreign_key("inventory_level_id", "inventory_levels", "id").on_delete(OnDelete::Cascade);
-            t.foreign_key("order_id", "orders", "id").on_delete(OnDelete::SetNull);
+            t.foreign_key("inventory_level_id", "inventory_levels", "id")
+                .on_delete(OnDelete::Cascade);
+            t.foreign_key("order_id", "orders", "id")
+                .on_delete(OnDelete::SetNull);
             t.check("chk_movements_delta", "delta <> 0");
             t.check(
                 "chk_movements_reason",
@@ -181,8 +198,10 @@ impl Change for CreateCommerce {
             t.timestamps();
             t.index(["order_id"]);
             t.index(["variant_id"]);
-            t.foreign_key("order_id", "orders", "id").on_delete(OnDelete::Cascade);
-            t.foreign_key("variant_id", "variants", "id").on_delete(OnDelete::SetNull);
+            t.foreign_key("order_id", "orders", "id")
+                .on_delete(OnDelete::Cascade);
+            t.foreign_key("variant_id", "variants", "id")
+                .on_delete(OnDelete::SetNull);
             t.check("chk_line_items_quantity", "quantity > 0");
         });
         s.create_table("payments", |t| {
@@ -198,19 +217,29 @@ impl Change for CreateCommerce {
             t.timestamps();
             t.unique("gateway_ref");
             t.index(["order_id"]);
-            t.foreign_key("order_id", "orders", "id").on_delete(OnDelete::Cascade);
-            t.foreign_key("parent_payment_id", "payments", "id").on_delete(OnDelete::Restrict);
+            t.foreign_key("order_id", "orders", "id")
+                .on_delete(OnDelete::Cascade);
+            t.foreign_key("parent_payment_id", "payments", "id")
+                .on_delete(OnDelete::Restrict);
             t.check("chk_payments_amount", "amount >= 0");
-            t.check("chk_payments_kind", "kind IN ('authorization','capture','refund','void')");
-            t.check("chk_payments_status", "status IN ('pending','succeeded','failed')");
+            t.check(
+                "chk_payments_kind",
+                "kind IN ('authorization','capture','refund','void')",
+            );
+            t.check(
+                "chk_payments_status",
+                "status IN ('pending','succeeded','failed')",
+            );
         });
         s.create_table("order_discounts", |t| {
             t.big_integer("order_id");
             t.big_integer("discount_code_id");
             t.decimal("amount", 12, 2);
             t.primary_key(["order_id", "discount_code_id"]);
-            t.foreign_key("order_id", "orders", "id").on_delete(OnDelete::Cascade);
-            t.foreign_key("discount_code_id", "discount_codes", "id").on_delete(OnDelete::Restrict);
+            t.foreign_key("order_id", "orders", "id")
+                .on_delete(OnDelete::Cascade);
+            t.foreign_key("discount_code_id", "discount_codes", "id")
+                .on_delete(OnDelete::Restrict);
         });
     }
 }
