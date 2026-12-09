@@ -89,7 +89,7 @@ pub use expr::{
 pub use insert_select::{InsertColumns, InsertSelect};
 pub use load::{
     foreign_key_columns, foreign_key_of, foreign_type_of, habtm_join_table, has_inverse, RelColumn, inverse_of, Counted, Deleted, Group, Include, Nested, Participant, Preloader, OverRows, Row, Relation,
-    RelationInfo, RelationOps, With,
+    RelationInfo, RelationOps, ThroughScope, With,
 };
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
@@ -196,7 +196,7 @@ pub mod __private {
         decode_key, first_last, owner_only_last, scope_last, scope_link, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
         Hop, HopScope, Include, Inverse, InverseOf, KeyField, Load, LoadSet, Many, MorphView,
         NoInverse, PolymorphicInverse, Reflected, One, OptionalOne, Preload, Reached, Relation, SameSet, Seeded, SingleCard,
-        There, With,
+        There, ThroughScope, With,
     };
     pub use crate::model::StiWithin;
     pub use crate::model::{

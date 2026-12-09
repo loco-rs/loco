@@ -5902,6 +5902,16 @@ impl<'a> Generator<'a> {
                 },
                 _ => quote! {},
             };
+            // A `through` read joins the middle table, so a query of the target over it may merge a
+            // query of that table (`mary.related_through(Author::comments).merge_joined(..)`, D547).
+            let through_scope = match (&relation.through, relation.disable_joins) {
+                (Some(through), false) => quote! {
+                    impl #p::ThroughScope for #name {
+                        type Scope = (#target, <#through as #p::Relation>::Target);
+                    }
+                },
+                _ => quote! {},
+            };
             let active = !relation.counter_inactive;
             let counted = match (&relation.counter_cache, relation.kind == RelationKind::HasMany) {
                 (Some(column), true) => quote! {
@@ -5960,6 +5970,7 @@ impl<'a> Generator<'a> {
                     #nested
                 }
                 #counted
+                #through_scope
             });
             if let Some(nested) = &relation.nested {
                 let allow = nested.allow_destroy;

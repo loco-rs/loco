@@ -685,7 +685,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
-    fn rescope<S2>(self) -> Query<M, S2, L> {
+    pub(crate) fn rescope<S2>(self) -> Query<M, S2, L> {
         Query {
             ast: self.ast,
             loads: self.loads,

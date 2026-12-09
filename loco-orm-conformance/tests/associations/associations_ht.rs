@@ -458,19 +458,31 @@ async fn associations__has_many_through_associations__test_preload_multiple_inst
 /// `authors(:mary).comments.merge(Post.joins(:comments))`: `merge_joined` takes a query of a table the receiving query's scope holds, and `related` of a through is a query of the target alone (the through table is not in its scope).
 #[tokio::test]
 async fn associations__has_many_through_associations__test_through_association_with_joins() {
-    if gap("merge-through-scope") {
-        return;
-    }
-    unreachable!("known gap: merge-through-scope");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `authors(:mary).comments.merge(Post.joins(:comments))`
+    let mary = HtAuthor::find(2, &tx).await.unwrap();
+    let comments = mary
+        .related_through(HtAuthor::comments)
+        .merge_joined(t3::Post::query().join(t3::Post::comments))
+        .all(&tx)
+        .await;
+    check("L74", &relation("Comment", &comments));
 }
 
 /// as `test_through_association_with_joins`, with `left_joins`.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_through_association_with_left_joins() {
-    if gap("merge-through-scope") {
-        return;
-    }
-    unreachable!("known gap: merge-through-scope");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `authors(:mary).comments.merge(Post.left_joins(:comments))`
+    let mary = HtAuthor::find(2, &tx).await.unwrap();
+    let comments = mary
+        .related_through(HtAuthor::comments)
+        .merge_joined(t3::Post::query().left_join(t3::Post::comments))
+        .all(&tx)
+        .await;
+    check("L78", &relation("Comment", &comments));
 }
 
 /// `company.special_developers.where.not("contracts.id": nil)` and the `where.not("developers.id": nil)` scope of `special_contracts`: a relation scope and a `related` query hold the target's columns only, so a condition on the through table (or on the target from the join model's scope) has no typed spelling.

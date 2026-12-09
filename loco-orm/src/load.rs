@@ -1478,6 +1478,14 @@ pub(crate) fn reaches(hops: &[Hop], target: &'static str) -> Node {
 #[doc(hidden)]
 pub trait Habtm: Relation {}
 
+/// The scope of a query over a `through` relation's target: the target and the middle table the
+/// read joins (D547). A relation read without joins (`disable_joins`) has none.
+#[doc(hidden)]
+pub trait ThroughScope: Relation {
+    /// `(Target, Middle)`.
+    type Scope;
+}
+
 /// A relation constant such as `Post::comments`.
 pub trait Relation: Copy + Send + Sync + 'static {
     /// The model the relation is declared on.

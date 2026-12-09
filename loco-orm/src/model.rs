@@ -1576,6 +1576,16 @@ pub trait Record: Keyed {
         })
     }
 
+    /// [`Record::related`] of a `through` relation, typed over the tables the read joins: the middle
+    /// table is in the query's scope, so a query of it merges in
+    /// (`mary.related_through(Author::comments).merge_joined(Post::query().join(Post::comments))`, D547).
+    fn related_through<R>(&self, relation: R) -> Query<R::Target, R::Scope>
+    where
+        R: crate::load::ThroughScope<Source = Self, Card = crate::load::Many>,
+    {
+        self.related(relation).rescope()
+    }
+
     /// [`Record::related`] without the target's default scope (Rails `Target.unscoped { record.assoc }`):
     /// the single-table-inheritance `type IN (..)` and the soft-delete term stay.
     fn related_unscoped<R>(
