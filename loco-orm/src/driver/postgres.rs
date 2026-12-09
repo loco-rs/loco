@@ -44,6 +44,21 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
                 Ok(conn.ping().await.is_ok())
             })
         })
+        .after_release({
+            let limit = config.client_timeout;
+            move |conn, _meta| {
+                Box::pin(async move {
+                    use sqlx::Connection as _;
+                    // With a client deadline a connection returned mid-statement may be on a
+                    // dead path; one that cannot answer a ping in time is closed, not pooled.
+                    let Some(d) = limit else { return Ok(true) };
+                    match tokio::time::timeout(d, conn.ping()).await {
+                        Ok(Ok(())) => Ok(true),
+                        _ => Err(sqlx::Error::PoolTimedOut),
+                    }
+                })
+            }
+        })
         .max_connections(config.max_connections)
         .min_connections(config.min_connections)
         .idle_timeout(config.idle_timeout)
