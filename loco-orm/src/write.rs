@@ -1910,18 +1910,22 @@ impl<M: Model, T> Changes<M, T> {
     /// Set a polymorphic reference: its kind and its key.
     #[doc(hidden)]
     pub fn __morph<P: Morph<Model = M>>(self, stored: &str, id: Bind) -> Self {
-        self.set(P::TYPE_COLUMN, Node::Bind(Bind::Text(stored.to_string())))
-            .set(P::ID_COLUMN, Node::Bind(id))
+        let changes = self.set(P::TYPE_COLUMN, Node::Bind(Bind::Text(stored.to_string())));
+        crate::expr::morph_id_columns::<P>(id)
+            .into_iter()
+            .fold(changes, |changes, (column, part)| changes.set(column, Node::Bind(part)))
     }
 
     /// Clear an optional polymorphic reference: kind and key both NULL (`id` is the key's type).
     #[doc(hidden)]
     pub fn __morph_none<P: Morph<Model = M>>(self, id: crate::types::LogicalType) -> Self {
-        self.set(
+        let changes = self.set(
             P::TYPE_COLUMN,
             Node::Bind(Bind::Null(crate::types::LogicalType::Text)),
-        )
-        .set(P::ID_COLUMN, Node::Bind(Bind::Null(id)))
+        );
+        P::ID_COLUMNS
+            .iter()
+            .fold(changes, |changes, column| changes.set(column, Node::Bind(Bind::Null(id))))
     }
 }
 

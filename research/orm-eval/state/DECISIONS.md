@@ -1536,3 +1536,6 @@ verify.sh `--only` (D412 unit runs): the guide doctest run calls `run_pkg loco-o
 ## D420
 
 SR: model-table-name-affixes closed (L848/L850/L858 via Model::TABLE on plain and affixed Reminder fixtures); sti-namespaced-record was already ported (D404). See decisions/D420.md.
+## D407
+
+n/a batch, see `research/orm-eval/state/decisions/D407.md`: 10 slugs (about 20 rows) to n/a with their existing D rows (D206, D263, D242, D230, D61, D66, D219, D278 extended, D254); the rest stay gap under D205.
