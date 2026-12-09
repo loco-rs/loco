@@ -426,7 +426,7 @@ impl SelectAll {
         let rows = db
             .__fetch(Statement {
                 reports: Vec::new(),
-                skip_cache: false,
+                skip_cache: self.dirties,
                 asynchronous: false,
                 internal: false,
                 label: None,
