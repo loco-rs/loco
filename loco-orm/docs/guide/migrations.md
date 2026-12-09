@@ -796,3 +796,11 @@ contains an operation with no inverse.
 - Data steps inside the operation list (`run`, `run_with_down`): not yet implemented
   — planned (deferred: migration-data-steps); use `up`/`down` with `execute`.
 - Seeds and engines' migrations belong to the Loco app, not the ORM.
+
+## Schemas, extensions, foreign tables, structure loads
+
+`Schema::rename_schema(from, to)` is `ALTER SCHEMA .. RENAME TO ..` on PostgreSQL; its inverse
+swaps the names, and tables in the schema move with it. The `SchemaReader` answers
+`extension_enabled(name)`, `foreign_tables()` and `foreign_table_exists(name)` (PostgreSQL;
+`false` or empty elsewhere). `structure::load_with(url, path, &StructureLoad)` is `structure::load`
+with `psql` flags and environment; `StructureLoad` carries those options.

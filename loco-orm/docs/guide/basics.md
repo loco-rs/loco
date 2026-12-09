@@ -1895,3 +1895,20 @@ sets a column (to a value, an expression or NULL); `Record::related_through` is 
 (`Sponsor::sponsorable.under::<Author, _>(Author::post)`), and `MorphWith` is the reference together with what is loaded
 under its targets. `Include::via_loaded` and `RelationOps::via_loaded` hand a `Preloader` a middle record of a `through`
 chain already in hand, so it skips the stages up to it.
+
+## Pools, sessions, guards, constraints
+
+- `ConnectOptions::session_variable(name, SessionValue::text(..))` sets a PostgreSQL session
+  variable on every new connection (Rails' `variables:` option).
+- `Db::prepopulate()` opens connections up to the pool's `min_connections`; `Db::flush_idle(keep)`
+  closes idle ones down to `keep`; `Connection::retire()` closes a connection on drop instead of
+  returning it to the pool.
+- `PreventWrites` is `while_preventing_writes` as a value: made by `preventing_writes()`, every
+  statement that changes data through it is `Error::ReadOnly` and never reaches the database.
+- `set_constraints(&tx, ConstraintMode::Deferred, names)` defers or tightens `DEFERRABLE`
+  constraints to the end of the transaction (`set_constraints_sql` renders the text).
+- `integrity::disable_referential_integrity(f)` runs `f` with foreign keys unenforced;
+  `integrity::check_all_foreign_keys_valid()` fails with `Error::ForeignKeyViolation` if any row
+  breaks one.
+- `pg::Hstore::with_null(key)` sets a key to `NULL`; `pg::Infinitable::finite()` is the finite
+  value when there is one and `is_infinite()` tells `infinity` from a date.
