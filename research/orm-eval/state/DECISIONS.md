@@ -1889,3 +1889,4 @@ D871: change_column using/using_back (PG USING), tests + guide; change-table row
 | D960 | RF | PG value types (range, hstore, geometric, money, network, infinity) as typed `loco_orm::pg` API with typed operators and `t.<type>` migration columns; Unsupported on SQLite; collation/generated/serial get both-dialect behaviour tests; manifest rows untouched | decisions/D960.md |
 | D633 | HP | triage of the 10 base-merge failures: five stale test expectations fixed (preload key column, = ? for one owner, PG alias without AS, SQLite join-table integer); au stack overflow and ui trybuild wording are environment noise | decisions/D633.md |
 | D857 | AH | R01 re-triage batch 1: `valid?` sends no queries, nested_attributes 1091/1148 ported | decisions/D857.md |
+| D771 | IN | au_features runs its checks on a 256 MiB thread (debug stack overflow); i1_features and blackhole tests not reproducible on base | decisions/D771.md |
