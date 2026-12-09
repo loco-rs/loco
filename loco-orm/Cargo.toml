@@ -14,6 +14,9 @@ guide = []
 sqlite = ["sqlx/sqlite"]
 postgres = ["sqlx/postgres", "sqlx/bigdecimal", "dep:bigdecimal"]
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(trybuild)'] }
+
 [dependencies]
 tracing = { workspace = true }
 loco-orm-macros = { path = "../loco-orm-macros", version = "0.1.0" }

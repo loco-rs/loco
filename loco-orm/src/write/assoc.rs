@@ -21,6 +21,7 @@ use crate::types::{Bind, LogicalType, SqlType};
 /// Every create shape, finished or not: the columns it sets so far. An association writer
 /// completes the shape with the owner's key, so a shape that lacks only that column is
 /// accepted; any other missing column is the database's `NotNullViolation`.
+#[doc(hidden)]
 pub trait PartialRow<M: Model>: Sized {
     /// The columns the shape sets, in call order.
     #[doc(hidden)]
@@ -158,6 +159,7 @@ impl<M: Model> PartialRow<M> for Built<M> {
 }
 
 /// A relation that can write: it names the proxy `record.assoc(Rel)` answers.
+#[doc(hidden)]
 pub trait Assoc: Relation {
     /// The proxy of this kind of relation.
     type Proxy<'a>: Sized;
@@ -167,6 +169,7 @@ pub trait Assoc: Relation {
 }
 
 /// A `has_one` / `has_many` over one link, with its `dependent` option.
+#[doc(hidden)]
 pub trait Owns: Relation {
     /// The relation's `dependent`, when it has one.
     const DEPENDENT: Option<Dependent>;
@@ -180,10 +183,12 @@ pub trait Owns: Relation {
 /// itself a `through`; here the writers (`push`, `create`, `replace`, `delete`, `clear`, `set`
 /// ..) are bounded by it, so they do not compile for a `has_many` / `has_one` source (D220).
 /// Emitted by `#[model]` next to [`Parent`](crate::write::Parent).
+#[doc(hidden)]
 pub trait ThroughSource {}
 
 /// The source of a polymorphic `source_type` through: always writable.
 #[derive(Clone, Copy, Debug)]
+#[doc(hidden)]
 pub struct MorphVia;
 impl ThroughSource for MorphVia {}
 
@@ -201,6 +206,7 @@ pub trait RelOf<const NAME: u64>: Model {
 }
 
 /// A `has_one` / `has_many … through` over one plain link to a join model.
+#[doc(hidden)]
 pub trait ThroughJoin: Relation {
     /// The `source` relation on the join model, which decides whether writers exist
     /// ([`ThroughSource`]).
@@ -227,6 +233,7 @@ pub trait ThroughJoin: Relation {
 
 /// A model that can be the join of a `has_many … through`: keyed (its rows go one by one,
 /// with hooks) or keyless (its rows go by their column values). Emitted by `#[model]`.
+#[doc(hidden)]
 pub trait Joined: Model + Writable {
     /// Take `rows` out of the join the way `how` says.
     #[doc(hidden)]
@@ -3138,6 +3145,7 @@ where
 
 /// A collection proxy that can be set from keys on the executor a graph already holds:
 /// `Graph::update(..).set_ids(Rel, ids)` (Rails `author.update(post_ids: [..])`).
+#[doc(hidden)]
 pub trait CollectionIds<R: Relation>: Send + Sync {
     /// Replace the collection with the rows of these keys (`NotFound` when one has no row).
     #[doc(hidden)]
