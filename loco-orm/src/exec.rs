@@ -1554,7 +1554,10 @@ impl Db {
     /// # Errors
     /// The first connect failure.
     pub async fn prepopulate(&self) -> Result<u32> {
-        self.inner.pool.prepopulate(self.inner.min_connections).await
+        self.inner
+            .pool
+            .prepopulate(self.inner.min_connections)
+            .await
     }
 
     /// Close the pool.
