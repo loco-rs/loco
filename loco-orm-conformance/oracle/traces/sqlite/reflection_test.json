@@ -2174,35 +2174,16 @@
           "occurrence": 0,
           "kind": "assert_equal",
           "expected": [
-            {
-              "__opaque": "ActiveRecord::Reflection::ThroughReflection"
-            },
-            {
-              "__reflection": "has_many",
-              "name": "essays",
-              "active_record": "Author"
-            },
-            {
-              "__reflection": "has_many",
-              "name": "authors",
-              "active_record": "Organization"
-            }
+            "author_essay_categories",
+            "essays",
+            "authors"
           ],
           "value": [
-            {
-              "__opaque": "ActiveRecord::Reflection::ThroughReflection"
-            },
-            {
-              "__reflection": "has_many",
-              "name": "essays",
-              "active_record": "Author"
-            },
-            {
-              "__reflection": "has_many",
-              "name": "authors",
-              "active_record": "Organization"
-            }
+            "author_essay_categories",
+            "essays",
+            "authors"
           ],
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -2210,7 +2191,6 @@
             }
           ],
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",

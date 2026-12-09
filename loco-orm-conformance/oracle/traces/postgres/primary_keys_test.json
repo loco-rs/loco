@@ -2469,8 +2469,9 @@
           "line": 108,
           "occurrence": 0,
           "kind": "assert_equal",
-          "expected": 2,
-          "value": 2,
+          "expected": true,
+          "value": true,
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -2514,11 +2515,6 @@
                 1
               ]
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "expected",
-            "value"
           ]
         }
       ],

@@ -1242,10 +1242,9 @@
           "occurrence": 0,
           "kind": "assert_match",
           "at": 151,
-          "expected": {
-            "__regexp": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked \\(/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:149:in"
-          },
-          "value": "W, [2026-12-02T17:02:01.603675 #13102]  WARN -- : The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:149:in `block in <class:WarnBacktraceModeTest>')\n\t/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:149:in `block in <class:WarnBacktraceModeTest>'\n",
+          "expected": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (deprecation_test.rb:<line>:in",
+          "value": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (deprecation_test.rb:<line>:in",
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -1266,22 +1265,19 @@
               "sql": "BEGIN deferred TRANSACTION",
               "name": "TRANSACTION"
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value"
           ]
         },
         {
           "line": 152,
           "occurrence": 0,
           "kind": "assert_includes",
-          "value": "W, [2026-12-02T17:02:01.603675 #13102]  WARN -- : The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:149:in `block in <class:WarnBacktraceModeTest>')\n\t/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:149:in `block in <class:WarnBacktraceModeTest>'\n",
-          "expected": "\t/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:149:in",
+          "value": "\tdeprecation_test.rb:<line>:in",
+          "expected": "\tdeprecation_test.rb:<line>:in",
+          "typed": true,
           "inner": [
             {
               "kind": "assert_operator",
-              "value": "W, [2026-12-02T17:02:01.603675 #13102]  WARN -- : The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:149:in `block in <class:WarnBacktraceModeTest>')\n\t/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:149:in `block in <class:WarnBacktraceModeTest>'\n"
+              "value": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (deprecation_test.rb:<line>:in `block in <class:WarnBacktraceModeTest>')\n\tdeprecation_test.rb:<line>:in `block in <class:WarnBacktraceModeTest>'\n"
             },
             {
               "kind": "assert",
@@ -1295,11 +1291,6 @@
           "passed": true,
           "statements": [
 
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value",
-            "inner[0].value"
           ]
         }
       ],
@@ -1360,10 +1351,9 @@
           "occurrence": 0,
           "kind": "assert_match",
           "at": 127,
-          "expected": {
-            "__regexp": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked \\(/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:126:in"
-          },
-          "value": "W, [2026-12-02T17:02:01.605904 #13102]  WARN -- : The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/ext/rails-8.1.4.1/activerecord/test/cases/associations/deprecation_test.rb:126:in `block in <class:WarnModeTest>')\n",
+          "expected": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (deprecation_test.rb:<line>:in",
+          "value": "The association DATS::Car#deprecated_tires is deprecated, the method deprecated_tires was invoked (deprecation_test.rb:<line>:in",
+          "typed": true,
           "inner": [
             {
               "kind": "assert",
@@ -1384,10 +1374,6 @@
               "sql": "BEGIN deferred TRANSACTION",
               "name": "TRANSACTION"
             }
-          ],
-          "volatile": true,
-          "volatile_paths": [
-            "value"
           ]
         }
       ],
