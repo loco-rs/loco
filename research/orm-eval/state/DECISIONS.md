@@ -1566,3 +1566,7 @@ Migrations SQLite engine gaps: (1) sqlite-real-decimal-readback is a write-path 
 ## D436
 
 See `research/orm-eval/state/decisions/D436.md` (AH): a stored record adopted by a new owner is already `Graph::of(&record)` under `has_one`/`has_many`; join_model L145 `test_set_polymorphic_has_one_on_new_record` ported as a persisted outcome, no API change. The other two N2 rows stay gapped as `association-target-memory`.
+
+## D443
+
+See `research/orm-eval/state/decisions/D443.md` (coordinator): `cache-key-raw-select` row is na(R17); a raw select string in the cache-key digest is an owner exclusion (raw SQL fragments); stub removed.

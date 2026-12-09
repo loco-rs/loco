@@ -41,8 +41,9 @@ area = "misc"
 ruby = "test_cache_key_for_relation_with_custom_select_and_limit"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "deferred(cache-key)"
-decision = "D255"
+status = "na(R17)"
+decision = "D443"
+tags = ["was:deferred(cache-key)"]
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_loaded_relation"
