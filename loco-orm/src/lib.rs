@@ -31,6 +31,7 @@ pub mod error;
 pub mod exec;
 pub mod expr;
 pub mod filter;
+pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
 pub mod load;
@@ -278,3 +279,6 @@ pub mod guide_associations {}
 #[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/migrations.md")]
 pub mod guide_migrations {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/fixtures.md")]
+pub mod guide_fixtures {}
