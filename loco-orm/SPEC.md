@@ -3520,3 +3520,4 @@ Scoped nested create (D495): `Query::create_with_nested(Parent::children, params
 ### 4.6.1 `CUBE`, `ROLLUP` and `GROUPING SETS` (D566)
 
 `group_by(cube((a, b)))`, `rollup(..)` and `grouping_sets(..)` (in `loco_orm::sql`) group by several dimensions at once; `together((a, b))` is one parenthesised dimension (`CUBE ((a, b), c)`). PostgreSQL only: SQLite fails with `Error::Unsupported` naming the clause.
+Self-joined eager links under a limit (EA, D527, guide §161): `eager_load` of a `has_many` plus one `eager_load_as::<A, _, _>` per self-joined `belongs_to`, filtered on the alias's columns, takes the two-statement limited-ids shape; no new API (eager_test L1019).

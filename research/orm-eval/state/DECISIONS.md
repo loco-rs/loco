@@ -1709,3 +1709,4 @@ IN queue slug 7 `association-target-memory`, equivalences: `manifest/sql-equival
 ## D518
 
 IN queue slug 7 `association-target-memory`, ported rows: `test_build_then_save_with_has_many_inverse` and `test_build_then_save_with_has_one_inverse` (has_many_through_associations_test.rb L375, L384). A built through target is saved with its owner (`Graph::of(&post).through(..)`, which writes the join row Rails writes through the inverse), the post is reloaded, and the relation's SQL is compared (`check_relation_sql`) with the saved person required in it. `f1::Post` gains `single_people` (has_many through readers). The two names leave the gap row; the other rows of the slug stay.
+| D527 | EA | eager-load-self-join closed: `eager_load` plus one `eager_load_as` per self-joined link under a limit over a has_many (no new API); L1020 limited-ids SQL compare waits on `oracle-join-alias-qualifier` | decisions/D527.md |
