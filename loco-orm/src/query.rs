@@ -752,20 +752,6 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
-    /// Replace the select list of a whole-row query (Rails `reselect`); `()` keeps it.
-    #[must_use]
-    pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
-    where
-        P: Projection<S, I>,
-        M: Model,
-    {
-        let mut selected = self.select(projection);
-        if selected.ast.columns.is_empty() {
-            selected.ast.columns = model_columns::<M>();
-        }
-        selected
-    }
-
     /// `HAVING` on a query that is not grouped (Rails `having`): `AND` with earlier ones.
     /// [`unscope`](Self::unscope)`(Clause::Having)` takes it off again.
     #[must_use]
@@ -1099,10 +1085,14 @@ impl<M: Model, S, L> Query<M, S, L> {
     pub fn reselect<P, I>(self, projection: P) -> Select<S, P::Output>
     where
         P: Projection<S, I>,
+        M: Model,
     {
         let mut ast = self.ast;
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
+        if nodes.is_empty() {
+            nodes = model_columns::<M>();
+        }
         ast.columns = nodes;
         ast.narrowed = false;
         Select {
@@ -2375,7 +2365,7 @@ impl<S, T> Select<S, T> {
                     .to_owned(),
             );
         }
-        crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted);
+        crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted, None, None);
         Select {
             ast: self.ast,
             decode: self.decode,
