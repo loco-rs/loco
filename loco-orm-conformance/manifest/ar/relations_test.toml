@@ -326,8 +326,8 @@ area = "querying"
 ruby = "test_finding_with_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "relations__test_finding_with_arel_order"
@@ -355,8 +355,8 @@ area = "querying"
 ruby = "test_finding_with_arel_assoc_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "relations__test_finding_with_reversed_assoc_order"
@@ -374,8 +374,8 @@ area = "querying"
 ruby = "test_finding_with_reversed_arel_assoc_order"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "relations__test_reverse_order_with_function"
@@ -384,8 +384,8 @@ area = "querying"
 ruby = "test_reverse_order_with_function"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "relations__test_reverse_arel_order_with_function"
@@ -404,8 +404,8 @@ area = "querying"
 ruby = "test_reverse_arel_assoc_order_with_function"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "relations__test_reverse_order_with_function_other_predicates"
@@ -414,8 +414,8 @@ area = "querying"
 ruby = "test_reverse_order_with_function_other_predicates"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "relations__test_reverse_order_with_multiargument_function"
@@ -525,8 +525,8 @@ area = "querying"
 ruby = "test_finding_with_order_concatenated"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "relations__test_finding_with_order_by_aliased_attributes"
@@ -555,8 +555,8 @@ area = "querying"
 ruby = "test_finding_with_reorder"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "relations__test_reorder_deduplication"
@@ -594,8 +594,8 @@ area = "querying"
 ruby = "test_finding_with_order_and_take"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "relations__test_finding_with_cross_table_order_and_limit"
@@ -654,8 +654,8 @@ area = "querying"
 ruby = "test_finding_with_order_limit_and_offset"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "relations__test_finding_with_group"
