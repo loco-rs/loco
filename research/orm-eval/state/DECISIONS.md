@@ -1965,6 +1965,9 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D887 | BK | cms.32-35 typed rewrite, no raw calls left | decisions/D887.md |
 | D606 | AR | First-line diagnostics naming column and type for 5 model-spanned probes and E0277 routing for set-op/cte probes | decisions/D606.md |
 | D771 | IN | au_features runs its checks on a 256 MiB thread (debug stack overflow); i1_features and blackhole tests not reproducible on base | decisions/D771.md |
+| D772 | IN | attribute_methods time_zone-aware custom attributes ported: epoch `AttributeType` over a bigint column, volatile epochs related with `check_instants` | decisions/D772.md |
+| D773 | IN | `LenientJson<T>`: JSON column read leniently (invalid text is nil, text kept); sqlite `test_invalid_json_can_be_updated` ported | decisions/D773.md |
+| D649 | SX | deferred(fixtures) 95 rows: all scope=out with no trace, so none ported; added composite_identify and PG serial reset to the fixtures loader | decisions/D649.md |
 | D888 | BK | pg-foreign-table/pg-extensions library support: foreign_tables, foreign_table_exists, extension_enabled, schema-qualified enable_extension | decisions/D888.md |
 | D889 | BK | pg session variables (`ConnectOptions::session_variable`) and `constraints::set_constraints`; rows stay deferred (no traces) | decisions/D889.md |
 | D890 | BK | structure dump/load typed env and psql flags (`StructureLoad`, `load_with`) + option/failure tests | decisions/D890.md |
