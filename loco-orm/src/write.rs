@@ -1147,14 +1147,12 @@ where
         }
         Dependent::RestrictWithError => {
             if query.exists(db).await? {
-                let record = crate::error::humanize(R::NAME).to_lowercase();
-                let message = if R::KIND == "has_one" {
-                    format!("Cannot delete record because a dependent {record} exists")
-                } else {
-                    format!("Cannot delete record because dependent {record} exist")
+                let kind = crate::error::ErrorKind::Restricted {
+                    relation: R::NAME,
+                    many: R::KIND != "has_one",
                 };
                 let mut errors = crate::error::ValidationErrors::new();
-                errors.add_base("base", message);
+                errors.push_entry("base".to_owned(), kind.clone(), kind.message());
                 return Err(Error::Validation(errors));
             }
             Ok(())
