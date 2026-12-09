@@ -333,4 +333,3 @@ where
     }
 }
 impl<X: IntoExpr> LtreeOps for X where X::Type: LtreeType {}
-

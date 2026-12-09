@@ -7,8 +7,8 @@ mod common;
 
 use common::F;
 use loco_orm::migrate::{Migrations, Migrator};
-use loco_orm::prelude::*;
 use loco_orm::pg::Xml;
+use loco_orm::prelude::*;
 use loco_orm::raw;
 
 #[model(table = "xml_data_type")]

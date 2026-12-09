@@ -121,13 +121,20 @@ async fn statement_timeout_in_a_nested_block_leaves_the_outer_transaction_usable
     )
     .await
     .unwrap();
-    assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "{:?}",
+        started.elapsed()
+    );
     let err = caught.into_inner().expect("the nested block succeeded");
     assert!(matches!(err, Error::StatementTimeout { .. }), "{err:?}");
     assert!(!err.is_retryable());
     assert_eq!(ids(&db, "kf2_nested").await, vec![1, 3]);
     recovered(&db, &db).await;
-    raw::execute("DROP TABLE kf2_nested").run(&db).await.unwrap();
+    raw::execute("DROP TABLE kf2_nested")
+        .run(&db)
+        .await
+        .unwrap();
     db.close().await;
 }
 
@@ -158,12 +165,19 @@ async fn statement_timeout_in_a_nested_block_propagates_and_applies_nothing() {
         )
         .await
         .unwrap_err();
-    assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "{:?}",
+        started.elapsed()
+    );
     assert!(matches!(err, Error::StatementTimeout { .. }), "{err:?}");
     assert!(!err.is_retryable());
     assert!(ids(&db, "kf2_nested2").await.is_empty());
     recovered(&db, &db).await;
-    raw::execute("DROP TABLE kf2_nested2").run(&db).await.unwrap();
+    raw::execute("DROP TABLE kf2_nested2")
+        .run(&db)
+        .await
+        .unwrap();
     db.close().await;
 }
 
@@ -220,7 +234,11 @@ async fn pool_exhausted_while_a_savepoint_is_open_times_out_the_waiters_only() {
         assert!(matches!(err, Error::PoolTimeout), "{err:?}");
         assert!(err.is_retryable());
     }
-    assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        started.elapsed()
+    );
 
     // The holder is untouched by the refused borrowers.
     sp.rollback_to().await.unwrap();
@@ -232,7 +250,10 @@ async fn pool_exhausted_while_a_savepoint_is_open_times_out_the_waiters_only() {
     tx.commit().await.unwrap();
     assert_eq!(ids(&watch, "kf2_pool").await, vec![1, 3]);
     recovered(&db, &watch).await;
-    raw::execute("DROP TABLE kf2_pool").run(&watch).await.unwrap();
+    raw::execute("DROP TABLE kf2_pool")
+        .run(&watch)
+        .await
+        .unwrap();
     db.close().await;
     watch.close().await;
 }
@@ -284,7 +305,10 @@ async fn pool_reentry_inside_a_savepoint_is_a_typed_timeout_not_a_hang() {
     assert!(err.is_retryable());
     assert_eq!(ids(&watch, "kf2_reentry").await, vec![1, 3]);
     recovered(&db, &watch).await;
-    raw::execute("DROP TABLE kf2_reentry").run(&watch).await.unwrap();
+    raw::execute("DROP TABLE kf2_reentry")
+        .run(&watch)
+        .await
+        .unwrap();
     db.close().await;
     watch.close().await;
 }
@@ -439,8 +463,7 @@ async fn rig(table_name: &str) -> Option<Rig> {
         .unwrap();
     let (proxy, via) = Proxy::start(&url).await;
     let through = connect(&via, |o| {
-        o.max_connections(1)
-            .acquire_timeout(Duration::from_secs(2))
+        o.max_connections(1).acquire_timeout(Duration::from_secs(2))
     })
     .await;
     Some(Rig {
@@ -493,7 +516,10 @@ async fn restart_between_prepare_and_execute_read() {
     .unwrap();
     assert_eq!(again.0, 10, "wrong data after the restart");
     recovered(&r.through, &r.direct).await;
-    raw::execute("DROP TABLE kf2_prep_r").run(&r.direct).await.unwrap();
+    raw::execute("DROP TABLE kf2_prep_r")
+        .run(&r.direct)
+        .await
+        .unwrap();
 }
 
 /// A write prepared and cut before it was executed: the client cannot tell it from any other
@@ -506,9 +532,7 @@ async fn restart_between_prepare_and_execute_write() {
     let Some(r) = rig("kf2_prep_w").await else {
         return;
     };
-    let write = format!(
-        "INSERT INTO kf2_prep_w SELECT 2, 20 WHERE $1::text = '{MARK}'"
-    );
+    let write = format!("INSERT INTO kf2_prep_w SELECT 2, 20 WHERE $1::text = '{MARK}'");
     // Autocommit.
     r.proxy.mode(Mode::CutOn {
         pattern: MARK.as_bytes(),
@@ -531,7 +555,11 @@ async fn restart_between_prepare_and_execute_write() {
             && !err.is_retryable(),
         "{err:?}"
     );
-    assert_eq!(ids(&r.direct, "kf2_prep_w").await, vec![1], "the cut write ran");
+    assert_eq!(
+        ids(&r.direct, "kf2_prep_w").await,
+        vec![1],
+        "the cut write ran"
+    );
 
     // In a transaction: an earlier write of the block goes with it.
     r.proxy.pass();
@@ -561,7 +589,11 @@ async fn restart_between_prepare_and_execute_write() {
         ) && err.is_retryable(),
         "{err:?}"
     );
-    assert_eq!(ids(&r.direct, "kf2_prep_w").await, vec![1], "a cut block applied");
+    assert_eq!(
+        ids(&r.direct, "kf2_prep_w").await,
+        vec![1],
+        "a cut block applied"
+    );
 
     // The retry, once the server is back, applies it exactly once.
     r.proxy.stop();
@@ -575,7 +607,10 @@ async fn restart_between_prepare_and_execute_write() {
     assert_eq!(n, 1);
     assert_eq!(ids(&r.direct, "kf2_prep_w").await, vec![1, 2]);
     recovered(&r.through, &r.direct).await;
-    raw::execute("DROP TABLE kf2_prep_w").run(&r.direct).await.unwrap();
+    raw::execute("DROP TABLE kf2_prep_w")
+        .run(&r.direct)
+        .await
+        .unwrap();
 }
 
 /// A statement that is already cached on a live connection when the server restarts (the
@@ -616,5 +651,8 @@ async fn restart_after_prepare_cached_statement_recovers() {
         .unwrap();
     assert_eq!(third.0, 10);
     recovered(&r.through, &r.direct).await;
-    raw::execute("DROP TABLE kf2_prep_c").run(&r.direct).await.unwrap();
+    raw::execute("DROP TABLE kf2_prep_c")
+        .run(&r.direct)
+        .await
+        .unwrap();
 }

@@ -94,9 +94,11 @@ async fn postgres() {
     up(&db, 2, |s| s.drop_enum("unused", Vec::<String>::new()))
         .await
         .unwrap();
-    up(&db, 3, |s| s.drop_enum_if_exists("unused", Vec::<String>::new()))
-        .await
-        .unwrap();
+    up(&db, 3, |s| {
+        s.drop_enum_if_exists("unused", Vec::<String>::new())
+    })
+    .await
+    .unwrap();
     assert!(up(&db, 4, |s| s.drop_enum("unused", Vec::<String>::new()))
         .await
         .is_err());
@@ -162,7 +164,11 @@ async fn postgres() {
         .up()
         .await
         .unwrap();
-    assert!(db.schema().column_exists("enums", "best_color").await.unwrap());
+    assert!(db
+        .schema()
+        .column_exists("enums", "best_color")
+        .await
+        .unwrap());
     assert_eq!(enum_types(&db).await, [pair("color", &["blue", "green"])]);
     versioned(Migrations::new().add(10, "create", Step(create_enum_migration)))
         .down(1)

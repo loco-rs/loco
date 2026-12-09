@@ -59,11 +59,19 @@ async fn postgres() {
     // enable_extension, and disable_extension, through a migration.
     run(&db, 1, |s| s.enable_extension("hstore")).await.unwrap();
     assert!(schema.extension_enabled("hstore").await.unwrap());
-    assert!(schema.extensions().await.unwrap().contains(&"hstore".to_owned()));
-    run(&db, 2, |s| s.disable_extension("hstore")).await.unwrap();
+    assert!(schema
+        .extensions()
+        .await
+        .unwrap()
+        .contains(&"hstore".to_owned()));
+    run(&db, 2, |s| s.disable_extension("hstore"))
+        .await
+        .unwrap();
     assert!(!schema.extension_enabled("hstore").await.unwrap());
     // Disabling one that is not there is not an error.
-    run(&db, 3, |s| s.disable_extension("hstore")).await.unwrap();
+    run(&db, 3, |s| s.disable_extension("hstore"))
+        .await
+        .unwrap();
 
     // enable_extension with a schema installs it there; reflection names the schema.
     exec(&db, "CREATE SCHEMA other_schema").await;
@@ -71,7 +79,10 @@ async fn postgres() {
         .await
         .unwrap();
     assert!(schema.extension_enabled("hstore").await.unwrap());
-    assert!(schema.extension_enabled("other_schema.hstore").await.unwrap());
+    assert!(schema
+        .extension_enabled("other_schema.hstore")
+        .await
+        .unwrap());
     assert!(schema
         .extensions()
         .await

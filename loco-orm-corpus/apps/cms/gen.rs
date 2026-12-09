@@ -313,12 +313,21 @@ async fn apply_shapes_big(s: &mut Seeder, shapes: &[String]) -> Result<(), sqlx:
     if on("S.time.dst") || on("S.time.precision") {
         // publish_at inside the Berlin autumn overlap and spring gap, with micro fractions
         let at = [
-            "2024-10-27 00:30:00.000000", "2024-10-27 01:00:00.000000", "2024-10-27 01:30:00.000001",
-            "2025-03-30 00:59:59.999999", "2025-03-30 01:00:00.000000", "2025-03-30 01:30:00.000001",
-            "2025-06-15 12:00:00.000001", "2038-01-19 03:14:07.123456",
+            "2024-10-27 00:30:00.000000",
+            "2024-10-27 01:00:00.000000",
+            "2024-10-27 01:30:00.000001",
+            "2025-03-30 00:59:59.999999",
+            "2025-03-30 01:00:00.000000",
+            "2025-03-30 01:30:00.000001",
+            "2025-06-15 12:00:00.000001",
+            "2038-01-19 03:14:07.123456",
         ];
         for (i, t) in at.iter().enumerate() {
-            q("UPDATE posts SET publish_at = ? WHERE id = ?").bind(*t).bind(1000 + i as i64).execute(&mut s.c).await?;
+            q("UPDATE posts SET publish_at = ? WHERE id = ?")
+                .bind(*t)
+                .bind(1000 + i as i64)
+                .execute(&mut s.c)
+                .await?;
         }
     }
     if on("S.str.large_1mb") || on("S.rows.large_1e5") {

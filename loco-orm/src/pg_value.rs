@@ -1441,7 +1441,6 @@ impl<C: CompositeType> SqlType for Composite<C> {
     }
 }
 
-
 // ----- ltree -----------------------------------------------------------------------------
 
 /// An `ltree`: a dot-separated label path such as `1.2.3.4`. Each label is one or more of
@@ -1489,7 +1488,6 @@ pg_type!(Ltree, PgKind::Ltree, "ltree", |v| v.0.clone(), |c| {
 });
 
 // ----- infinity --------------------------------------------------------------------------
-
 
 // ----- infinity --------------------------------------------------------------------------
 
