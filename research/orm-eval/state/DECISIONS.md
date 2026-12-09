@@ -1916,10 +1916,6 @@ D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger
 | D945 | SA | typed `json_text(doc, key)` (PG `->>`, SQLite `json_extract` with a quoted path) for analytics.23 | decisions/D945.md |
 | D947 | SA | typed correlated scalar subquery `Correlated::scalar(expr)` and `seconds_between(later, earlier)` (PG `EXTRACT(EPOCH ..)`, SQLite `julianday`) for analytics.36 | decisions/D947.md |
 | D948 | SA | typed `add_days(date, n)` (SQLite `date(x,'+N day')`, PG `x + INTERVAL`) so a recursive CTE can generate a day series; analytics.03 typed | decisions/D948.md |
-| D786 | SR | sql::days_between (typed date difference, SQLite+PG): closes G2; legacy L26 on the typed API | decisions/D786.md |
-| D787 | SR | Query::descendants_of/ancestors_of (typed recursive CTE tree walk, SQLite+PG): closes G-TREE; legacy L13-L15 on the typed API | decisions/D787.md |
-| D788 | SR | #[column(char = N)] blank-padded text columns (pad on write/compare, trim on read; find normalizes keys): closes G-CHAR | decisions/D788.md |
-| D789 | SR | L43 stock_transfer_race: real PostgreSQL deadlock with TxOptions::retry (tests/sr_deadlock.rs), SQLite dialect skip | decisions/D789.md |
 D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
 D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING SUM <> 0; regression test ag_decimal_aggregate; ledger G07 agrees
 D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
@@ -1927,20 +1923,11 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D634 | HP | au_features runs on a 64 MiB thread (default 2 MiB stack passes); features_* tags; report.py ignores the implicit E.none pair of fault-less F (1-way 55/303, 2-way 174/7650) | decisions/D634.md |
 | D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
 | D962 | RF | schema-qualified enum DDL | decisions/D962.md |
-| D947 | SA | typed correlated scalar subquery `Correlated::scalar(expr)` and `seconds_between(later, earlier)` (PG `EXTRACT(EPOCH ..)`, SQLite `julianday`) for analytics.36 | decisions/D947.md |
 | D886 | BK | cms.36-45 typed rewrite (no raw SQL, no loco-orm change); Ruby runner now runs steps in numeric order like Rust; cms 45/45 0 diffs | decisions/D886.md |
 | D887 | BK | cms.32-35 typed rewrite, no raw calls left | decisions/D887.md |
 | D606 | AR | First-line diagnostics naming column and type for 5 model-spanned probes and E0277 routing for set-op/cte probes | decisions/D606.md |
-| D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
 | D771 | IN | au_features runs its checks on a 256 MiB thread (debug stack overflow); i1_features and blackhole tests not reproducible on base | decisions/D771.md |
-| D948 | SA | typed `add_days(date, n)` (SQLite `date(x,'+N day')`, PG `x + INTERVAL`) so a recursive CTE can generate a day series; analytics.03 typed | decisions/D948.md |
-| D880 | BK | corpus app booking: 43/43 steps agree with ActiveRecord (reads, writes, concurrency B40-B43); no loco-orm bug found | decisions/D880.md |
-| D885 | BK | deferred(database-tasks) 36 and deferred(structure-dump) 24: none of the 60 rows has a recorded Ruby trace (sqlite_rake, postgresql_rake, active_schema, postgresql_adapter absent from oracle/traces), so none can be ported; ST's D1003-D1005 API and tests (st_structure, st_database_tasks) already cover the behaviour. Merged orm-unit-st; its guide sections renumbered 179-181 | decisions/D885.md |
 | D649 | SX | deferred(fixtures) 95 rows: all scope=out with no trace, so none ported; added composite_identify and PG serial reset to the fixtures loader | decisions/D649.md |
-| D886 | BK | cms.36-45 typed rewrite (no raw SQL, no loco-orm change); Ruby runner now runs steps in numeric order like Rust; cms 45/45 0 diffs | decisions/D886.md |
-| D643 | SX | typed JSON path reads `number_at`/`text_at` (SQLite json_extract, PG jsonb_extract_path) with type guard; J09/J26 now typed | decisions/D643.md |
-| D905 | CM | `JsonPath::bool_at` (JSON boolean at a path; NULL unless `true`/`false`; SQLite json_type guard, PG jsonb_typeof boolean); cms.09 featured flag; test cm_json_bool on SQLite+PG | decisions/D905.md |
-| D887 | BK | cms.32-35 typed rewrite, no raw calls left | decisions/D887.md |
 | D888 | BK | pg-foreign-table/pg-extensions library support: foreign_tables, foreign_table_exists, extension_enabled, schema-qualified enable_extension | decisions/D888.md |
 | D889 | BK | pg session variables (`ConnectOptions::session_variable`) and `constraints::set_constraints`; rows stay deferred (no traces) | decisions/D889.md |
 | D890 | BK | structure dump/load typed env and psql flags (`StructureLoad`, `load_with`) + option/failure tests | decisions/D890.md |
