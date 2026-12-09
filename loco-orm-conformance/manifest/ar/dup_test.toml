@@ -161,9 +161,9 @@ area = "persistence"
 ruby = "test_dup_after_initialize_callbacks"
 class = "ActiveRecord::DupTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D148"
-tags = ["t1f:was:na(R09)"]
+tags = ["was:na(R09)", "t1f:was:na(R09)"]
 
 [[test]]
 id = "dup__test_dup_validity_is_independent"

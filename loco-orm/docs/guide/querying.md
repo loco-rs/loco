@@ -2969,6 +2969,10 @@ for does not compile. The tested versions are `guide_in_batches` and `guide_load
 a block; transactions and explainable statements are events you subscribe to. The tested version is
 `guide_section_66` in `loco-orm/tests/z1_features.rs`.
 
+The hook's first argument is an `AssociationUse`: the `model` the association is declared on, its
+`association` name and the `context` (`UseContext`) that reached it. `used.message()` is Rails' report
+text, `The association Shop#old_items is deprecated, ...`.
+
 ```rust,ignore
 #[model(table = "shops")]
 #[has_many(items: Item)]
