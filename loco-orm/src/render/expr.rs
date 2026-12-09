@@ -235,6 +235,7 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
                 Prec::Binary(if *negated { Op::NotLike } else { Op::Like })
             }
         }
+        Node::Regexp { .. } => Prec::Custom,
         Node::Contains { literal, .. } => {
             if literal.is_empty() {
                 Prec::Custom
@@ -701,6 +702,29 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             case_insensitive,
             escape,
         } => like::<D, S>(inner, pattern, *negated, *case_insensitive, *escape, out),
+        Node::Regexp {
+            expr: inner,
+            pattern,
+            negated,
+            case_insensitive,
+        } => {
+            // Arel's visitor raises NotImplementedError off PostgreSQL; the typed
+            // layer reports `Unsupported` before anything is written.
+            if dialect != Dialect::Postgres {
+                return Err(Error::Unsupported {
+                    feature: "regexp match (~)",
+                    dialect,
+                });
+            }
+            atom::<D, S>(inner, out)?;
+            out.push(match (negated, case_insensitive) {
+                (false, false) => " ~ ",
+                (false, true) => " ~* ",
+                (true, false) => " !~ ",
+                (true, true) => " !~* ",
+            });
+            atom::<D, S>(pattern, out)
+        }
         // D56: these three never use LIKE, so they need no escaping and are
         // case-sensitive on both dialects.
         Node::Contains {

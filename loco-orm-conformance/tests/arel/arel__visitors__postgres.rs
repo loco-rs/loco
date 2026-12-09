@@ -150,6 +150,40 @@ async fn arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_handle_ni
     check_sql("L15", &sql);
 }
 
+// ---- Regexp / NotRegexp (postgres_test.rb L138-L190) ---------------------------------------
+//
+// PostgreSQL renders `~`, `~*`, `!~`, `!~*`. Arel's SQLite visitor raises
+// `NotImplementedError`; loco-orm reports `Error::Unsupported` before anything is sent, so
+// there the statement list is empty and the oracle skips the SQL comparison.
+
+/// Runs `q` and checks it against the trace at `L15`: sent on PostgreSQL,
+/// `Unsupported` on SQLite.
+async fn regexp_select(cx: &Cx, cond: Cond<User>) {
+    let q = User::query().select(cond);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    regexp_outcome(cx, rows.map(|_| ()));
+    check_sql("L15", &sql);
+}
+
+fn regexp_outcome(cx: &Cx, rows: loco_orm::Result<()>) {
+    if cx.db().dialect() == loco_orm::error::Dialect::Sqlite {
+        // `Error::Unsupported`, where Arel raises `NotImplementedError`.
+        rows.expect_err("SQLite has no regexp operator");
+    } else {
+        rows.expect("query");
+    }
+}
+
+/// `users.id IN (SELECT id FROM users WHERE <cond>)`.
+async fn regexp_in_subquery(cond: Cond<User>) {
+    let cx = Cx::arel().await;
+    let node = User::id.in_query(User::filter(cond).select(User::id));
+    let q = User::filter(node).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    regexp_outcome(&cx, rows.map(|_| ()));
+    check_sql("L15", &sql);
+}
+
 #[tokio::test]
 async fn arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides() {
     let cx = Cx::arel().await;
@@ -283,4 +317,38 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate
     let _cx = Cx::arel().await;
     let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
     check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_regexp_should_know_how_to_visit() {
+    let cx = Cx::arel().await;
+    regexp_select(&cx, User::name.regexp("foo.*")).await;
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_regexp_can_handle_case_insensitive() {
+    let cx = Cx::arel().await;
+    regexp_select(&cx, User::name.regexp_ci("foo.*")).await;
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_regexp_can_handle_subqueries() {
+    regexp_in_subquery(User::name.regexp("foo.*")).await;
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_notregexp_should_know_how_to_visit() {
+    let cx = Cx::arel().await;
+    regexp_select(&cx, User::name.not_regexp("foo.*")).await;
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_notregexp_can_handle_case_insensitive() {
+    let cx = Cx::arel().await;
+    regexp_select(&cx, User::name.not_regexp_ci("foo.*")).await;
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_notregexp_can_handle_subqueries() {
+    regexp_in_subquery(User::name.not_regexp("foo.*")).await;
 }
