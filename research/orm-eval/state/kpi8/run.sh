@@ -131,7 +131,7 @@ for c in "${classes[@]}"; do
     # then the targeted assertions of this unit alone (cargo runs targets in its own order, so a
     # defect that also hangs an older test is still caught by assertion), then everything else
     if [ $rc -eq 0 ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm --test mu_features; rc=$?; fi
-    if [ $rc -eq 0 ] && [ -z "${KPI8_FAST:-}" ]; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${targets[@]}"; rc=$?; fi
+    if [ $rc -eq 0 ] && { [ -z "${KPI8_FAST:-}" ] || [ -n "${KPI8_FULLORM:-}" ]; }; then suite "$LOGS/$c.loco-orm.log" cargo test -p loco-orm "${targets[@]}"; rc=$?; fi
     echo $rc >"$LOGS/$c.rc1" )
   rc1="$(cat "$LOGS/$c.rc1" 2>/dev/null || echo 9)"
   if [ "$rc1" = 1 ]; then status=caught; caught=true; stage=loco-orm; ff="$(first_fail "$LOGS/$c.loco-orm.log")"
