@@ -5001,6 +5001,14 @@ impl<'a> Generator<'a> {
                 const MODEL: &'static str = #model_name;
             }
 
+            impl<L: #p::LoadSet<#model>> #p::LoadedRow for #loaded<L> {
+                type Model = #model;
+                type Set = L;
+                fn split(self) -> (#model, L::Values) {
+                    (self.model, self.values)
+                }
+            }
+
             impl #p::Model for #model {
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;
@@ -5287,6 +5295,43 @@ impl<'a> Generator<'a> {
                             }
                         },
                     ));
+                    {
+                        // `.with(field.under::<Target, _>(..))` (D449): the same accessor over
+                        // the loaded value that carries what was loaded below the targets.
+                        let has = format_ident!("__has_{}", ident.unraw());
+                        let record = &morph.record_enum;
+                        let value = if field.nullable {
+                            quote!(::core::option::Option<#record>)
+                        } else {
+                            quote!(#record)
+                        };
+                        items.push(quote! {
+                            impl<N, T> #has<#p::Here> for (#p::MorphWith<#ident, N>, T)
+                            where
+                                N: #p::UnderSet<#value>,
+                                T: #p::LoadSet<#model>,
+                            {
+                                type Item = #p::MorphLoaded<#value, <N as #p::UnderSet<#value>>::Values>;
+                                fn __get(
+                                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
+                                    &__values.0
+                                }
+                            }
+
+                            impl<N> __ser_head for #p::MorphWith<#ident, N>
+                            where
+                                N: #p::UnderSet<#value>,
+                            {
+                                fn __ser<S: #p::serde::ser::SerializeMap>(
+                                    _value: &<Self as #p::Load<#model>>::Value,
+                                    _map: &mut S,
+                                ) -> ::core::result::Result<(), S::Error> {
+                                    ::core::result::Result::Ok(())
+                                }
+                            }
+                        });
+                    }
                     if !field.nullable {
                         let has = format_ident!("__has_{}", ident.unraw());
                         let optional_ident = format_ident!("{}_optional", ident.unraw());
@@ -6471,6 +6516,33 @@ impl<'a> Generator<'a> {
             }
         }).collect::<Vec<_>>();
 
+        // One `MorphTarget` / `MorphVariant` per target model (D449); a model listed twice
+        // answers once.
+        let mut under_seen: ::std::vec::Vec<String> = ::std::vec::Vec::new();
+        let mut under_items: ::std::vec::Vec<Tokens> = ::std::vec::Vec::new();
+        for target in &morph.targets {
+            let ty = &target.ty;
+            let variant = &target.variant;
+            let text = quote!(#ty).to_string();
+            if under_seen.contains(&text) {
+                continue;
+            }
+            under_seen.push(text);
+            under_items.push(quote! {
+                impl #p::MorphTarget<#ty> for #ident {}
+
+                impl #p::MorphVariant<#ty> for #record_enum {
+                    fn variant(&self) -> ::core::option::Option<&#ty> {
+                        match self {
+                            Self::#variant(__row) => ::core::option::Option::Some(__row),
+                            #[allow(unreachable_patterns)]
+                            _ => ::core::option::Option::None,
+                        }
+                    }
+                }
+            });
+        }
+
         let optional_ident = format_ident!("{}_optional", ident.unraw());
         let attach_optional = morph.targets.iter().zip(&maps).map(|(target, map)| {
             let variant = &target.variant;
@@ -6684,6 +6756,26 @@ impl<'a> Generator<'a> {
 
             impl #p::EagerStep for #ident {
                 type Step<S: #p::ScopeOf> = S;
+            }
+
+            #(#under_items)*
+
+            impl #ident {
+                /// Also load a relation of the `T` records this reference points at
+                /// (Rails `preload(field: [:a, :b])`): `under::<Target, _>(Target::relation)`,
+                /// once per target model.
+                #[must_use]
+                pub fn under<__T, __P>(
+                    self,
+                    __preload: __P,
+                ) -> #p::MorphWith<Self, (#p::Under<__T, __P::Spec>, ())>
+                where
+                    Self: #p::MorphTarget<__T>,
+                    __T: #p::Model,
+                    __P: #p::Preload<__T>,
+                {
+                    #p::MorphWith::__new(self).under(__preload)
+                }
             }
 
             impl #p::Load<#model> for #ident {
