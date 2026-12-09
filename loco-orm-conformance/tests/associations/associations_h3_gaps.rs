@@ -588,12 +588,12 @@ async fn associations__test_preload_with_some_records_already_loaded() {
     use loco_orm_conformance::fixtures::posts;
     let cx = Cx::new(&["authors", "posts"]).await;
     let tx = cx.tx().await;
-    let bob_post = NqPost::find(posts::MISC_BY_BOB, &tx).await.unwrap();
-    let mary_post = NqPost::find(posts::MISC_BY_MARY, &tx).await.unwrap();
-    let bob_row = Preloader::on(vec![bob_post]).with(NqPost::author).run(&tx).await.unwrap().remove(0);
+    let bob_post = IjPost::find(posts::MISC_BY_BOB, &tx).await.unwrap();
+    let mary_post = IjPost::find(posts::MISC_BY_MARY, &tx).await.unwrap();
+    let bob_row = Preloader::on(vec![bob_post]).with(IjPost::author).run(&tx).await.unwrap().remove(0);
     check("L1339", &bob_row.author().is_some());
     let (loaded, sql) = capture(async {
-        Preloader::spec(NqPost::author)
+        Preloader::spec(IjPost::author)
             .over(vec![Row::Loaded(bob_row), Row::Plain(mary_post)])
             .run(&tx)
             .await
