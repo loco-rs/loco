@@ -1089,6 +1089,9 @@ order they were added, on the task that ran the statement, and stay for the life
 the pool: keep them cheap and send slow work to a channel. A dropped `Transaction`
 reports the `ROLLBACK` the driver sends for it.
 
+To fail a transaction on purpose, return an error from the closure: `Error::aborted::<Order>(Op::Create)`
+(§7) is the typed one, and `Error::not_found("Order")` builds a `NotFound`.
+
 ## 12. Errors
 
 Every fallible call returns `loco_orm::Result<T>`, whose error is the one enum
@@ -1096,7 +1099,7 @@ Every fallible call returns `loco_orm::Result<T>`, whose error is the one enum
 
 | Variant | Meaning |
 |---|---|
-| `Error::NotFound { model }` | `find`, `one`, `required` found no row |
+| `Error::NotFound { model, lookup }` (match it as `Error::NotFound { .. }`, or `error.is_not_found()`) | `find`, `one`, `required` found no row |
 | `Error::Validation(ValidationErrors)` | a rule failed before any statement was sent (§6) |
 | `Error::UniqueViolation(Violation)` and `ForeignKeyViolation`, `NotNullViolation`, `CheckViolation`, `ExclusionViolation` | the database refused the write |
 | `Error::UnfilteredWrite { operation }` | `update_all` / `delete_all` without a filter or `.all_rows()` |
