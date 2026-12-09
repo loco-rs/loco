@@ -7,6 +7,7 @@ use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, Stric
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::ar::assoc::bk::BkDeveloper;
+use loco_orm_conformance::ar::assoc::f3::AuthorFavorite;
 use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::ar::ij::{Author as IjAuthor, Post as IjPost};
 use loco_orm_conformance::prelude::*;
@@ -625,10 +626,27 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
 
 #[tokio::test]
 async fn associations__test_preload_with_grouping_sets_inverse_association() {
-    if gap("inverse-of") {
-        return;
-    }
-    unreachable!("known gap: inverse-of");
+    let cx = Cx::new(&["author_favorites", "authors"]).await;
+    let tx = cx.tx().await;
+    let favorites = AuthorFavorite::query().order_by(AuthorFavorite::id).all(&tx).await.unwrap();
+    // `Preloader.new(records: favorites, associations: [:author, :favorite_author])`: both
+    // `belongs_to` read the one `authors` table, so one statement serves the pair.
+    let (favorites, sql) = capture(async {
+        Preloader::on(favorites)
+            .with(AuthorFavorite::author)
+            .with(AuthorFavorite::favorite_author)
+            .run(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1151", &sql.statements.len());
+    let (_, reads) = capture(async {
+        let first = favorites.first().unwrap();
+        (first.author().is_some(), first.favorite_author().is_some())
+    })
+    .await;
+    check("L1156", &reads.statements.len());
 }
 
 #[tokio::test]
