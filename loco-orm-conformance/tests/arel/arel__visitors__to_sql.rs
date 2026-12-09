@@ -606,3 +606,58 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_apply_not_to_the
     rows.expect("query");
     check_sql("L18", &sql);
 }
+
+/// Runs `cond` as `SELECT users.id FROM users WHERE <cond>` and judges the SQL against `key`.
+async fn id_where(cond: Cond<User>, key: &str) {
+    let cx = Cx::arel().await;
+    let q = User::filter(cond).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql(key, &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_and() {
+    id_where(
+        User::id.eq(Id::<User>::new(10)) & User::id.eq(Id::<User>::new(11)),
+        "L18",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_or() {
+    id_where(
+        User::id.eq(Id::<User>::new(10)) | User::id.eq(Id::<User>::new(11)),
+        "L18",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_not_preparable_when_an_array()
+{
+    id_where(User::id.in_list([1, 2, 3].map(Id::<User>::new)), "L548").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_preparable_when_a_subselect() {
+    id_in_users_where(User::name.eq("Aaron"), false, "L558").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_not_preparable_when_an_array(
+) {
+    id_where(User::id.not_in_list([1, 2, 3].map(Id::<User>::new)), "L744").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_preparable_when_a_subselect(
+) {
+    id_in_users_where(User::name.eq("Aaron"), true, "L754").await;
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_nil() {
+    id_where(User::name.is_not_null(), "L18").await;
+}

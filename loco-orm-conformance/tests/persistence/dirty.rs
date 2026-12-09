@@ -72,6 +72,23 @@ async fn dirty__test_restore_attribute() {
     check("L165", &!change.will_save_change_to(Pirate::catchphrase));
 }
 
+/// `pirate.dup` + `restore_catchphrase!`: a `change()` is a value derived from the persisted
+/// record, so a second one starts clean and the first one's edit does not reach it (D575).
+#[tokio::test]
+async fn dirty__test_dup_objects_should_not_copy_dirty_flag_from_creator() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = Pirate::new()
+        .catchphrase("shiver me timbers")
+        .create(&tx)
+        .await
+        .unwrap();
+    let pirate_dup = pirate.clone().change().restore(Pirate::catchphrase);
+    let edited = pirate.change().catchphrase("I love Rum");
+    check("L422", &edited.will_save_change_to(Pirate::catchphrase));
+    check("L423", &!pirate_dup.will_save_change_to(Pirate::catchphrase));
+}
+
 #[tokio::test]
 async fn dirty__test_integer_zero_to_integer_zero_not_marked_as_changed() {
     let cx = Cx::new(FIXTURES).await;

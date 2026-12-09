@@ -8,3 +8,4 @@ mod quoting;
 mod small;
 mod instrumentation;
 mod cache_key;
+mod i18n;

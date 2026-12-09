@@ -11,8 +11,9 @@ area = "associations"
 ruby = "test_eager_loading_should_not_change_count_of_children"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D478"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__test_allocated_record_can_see_assocations"
@@ -72,8 +73,9 @@ area = "associations"
 ruby = "test_include_with_order_works"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D478"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__test_bad_collection_keys"
