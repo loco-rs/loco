@@ -9,6 +9,8 @@ mod au_gaps;
 /// `transaction_instrumentation_test.rb`: 21 manifest rows, 0 `port`.
 mod dy;
 mod hc;
+/// D620: R09 rows with a typed counterpart (state after rollback).
+mod r09;
 mod transaction_instrumentation;
 /// `transaction_isolation_test.rb`: 26 manifest rows, 8 `port`.
 mod transaction_isolation;

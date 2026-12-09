@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_trilogy"
 class = "ActiveRecord::ConnectionAdapters::TrilogyDbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__trilogy__dbconsole__test_mysql_full"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_mysql_full"
 class = "ActiveRecord::ConnectionAdapters::TrilogyDbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__trilogy__dbconsole__test_mysql_ignores_ssl_options_trilogy_does_not_accept"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_mysql_ignores_ssl_options_trilogy_does_not_accept"
 class = "ActiveRecord::ConnectionAdapters::TrilogyDbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__trilogy__dbconsole__test_mysql_include_password"
@@ -38,4 +38,4 @@ area = "adapters"
 ruby = "test_mysql_include_password"
 class = "ActiveRecord::ConnectionAdapters::TrilogyDbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"

@@ -1366,6 +1366,54 @@ async fn associations__eager__test_eager_association_loading_with_explicit_join(
 }
 
 #[tokio::test]
+async fn associations__eager__test_eager_loading_with_conditions_on_string_joined_table_preloads() {
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `select: "distinct posts.*"`, `includes: :author`, an INNER JOIN to comments and
+    // `where: "comments.body like 'Thank you%'"`: typed `distinct`, `join(Post::comments)` and
+    // a condition on `Comment::body`; the author is a preload. Both spellings of `joins:`
+    // (string, array) are the one typed join.
+    for nth in 0..2 {
+        let posts = j1::Post::query()
+            .distinct()
+            .join(j1::Post::comments)
+            .filter(j1::Comment::body.like("Thank you%"))
+            .with(j1::Post::author)
+            .order_by(j1::Post::id)
+            .all(&tx)
+            .await
+            .unwrap();
+        if nth == 0 {
+            check("L1225", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
+            check("L1226#1", &posts[0].author().cloned());
+        } else {
+            check("L1231", &posts.iter().map(|p| &**p).collect::<Vec<_>>());
+            check("L1232#1", &posts[0].author().cloned());
+        }
+    }
+}
+
+#[tokio::test]
+async fn associations__eager__test_eager_loading_with_select_on_joined_table_preloads() {
+    let cx = Cx::new(FIXTURES_EG).await;
+    let tx = cx.tx().await;
+    // `select: "posts.*, authors.name as author_name"`, `includes: :comments`, `joins: :author`:
+    // the projected `authors.name` rides beside each record (`all_with`), comments are loaded.
+    let rows = t3::Post::query()
+        .eager_load(t3::Post::comments)
+        .join(t3::Post::author)
+        .order_by(t3::Post::id)
+        .all_with(t3::Author::name, &tx)
+        .await
+        .unwrap();
+    let (first, author_name) = rows.first().unwrap();
+    check("L1239", author_name);
+    let mut comments: Vec<_> = first.comments().iter().collect();
+    comments.sort_by_key(|c| c.id);
+    check("L1240#1", &comments);
+}
+
+#[tokio::test]
 async fn associations__eager__test_eager_with_has_many_through() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -3059,6 +3107,42 @@ async fn associations__eager__test_preloading_has_many_with_cpk() {
         "L1754",
         &results[1].order_agreements().iter().collect::<Vec<_>>(),
     );
+}
+
+#[tokio::test]
+async fn associations__eager__test_preloading_has_many_with_cpk_and_explicit_select() {
+    let cx = Cx::new(&["cpk_orders", "cpk_order_agreements"]).await;
+    let tx = cx.tx().await;
+    let order = CrOrder::new().shop_id(200).create(&tx).await.unwrap();
+    let agreement = order
+        .assoc(CrOrder::order_agreements)
+        .create(CrOrderAgreement::new().signature("A"), &tx)
+        .await
+        .unwrap();
+    // `.eager_load(:order_agreements).select("cpk_orders.status")`: the explicit projection
+    // rides beside the loaded record (`all_with`), and the agreements arrive with it.
+    let rows = CrOrder::query()
+        .filter(CrOrder::id.eq(order.id))
+        .eager_load(CrOrder::order_agreements)
+        .all_with(CrOrder::status, &tx)
+        .await
+        .unwrap();
+    let (loaded, status) = rows.first().unwrap();
+    // Rails' record holds only the key and the selected column; the same three fields, read
+    // from the loaded record and the projection.
+    check(
+        "L1764",
+        &serde_json::json!({"__record": "Cpk::Order", "attributes": {
+            "id": loaded.id, "shop_id": loaded.shop_id, "status": status}}),
+    );
+    check(
+        "L1765",
+        &relation(
+            "Cpk::OrderAgreement",
+            &Ok::<_, loco_orm::Error>(loaded.order_agreements().to_vec()),
+        ),
+    );
+    let _ = agreement;
 }
 
 #[tokio::test]

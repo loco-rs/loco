@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_add_index"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_index_in_create"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_index_in_create"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_index_in_bulk_change"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_index_in_bulk_change"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_drop_table"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_drop_table"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_drop_tables"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_drop_tables"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_create_mysql_database_with_encoding"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_create_mysql_database_with_encoding"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_recreate_mysql_database_with_encoding"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_recreate_mysql_database_with_encoding"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_add_column"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_add_column"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_add_column_with_limit"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_add_column_with_limit"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_drop_table_with_specific_database"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_drop_table_with_specific_database"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_drop_tables_with_specific_database"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_drop_tables_with_specific_database"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_add_timestamps"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_add_timestamps"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_remove_timestamps"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_remove_timestamps"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__active_schema__test_indexes_in_create"
@@ -128,4 +128,4 @@ area = "adapters"
 ruby = "test_indexes_in_create"
 class = "ActiveSchemaTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

@@ -1004,6 +1004,6 @@ area = "associations"
 ruby = "test_that_we_can_create_associations_that_have_the_same_reciprocal_name_from_different_models"
 class = "InverseMultipleHasManyInversesForSameModel"
 kind = "def"
-status = "na(R18)"
+status = "port"
 decision = "D110"
 tags = ["was:na(R18)"]

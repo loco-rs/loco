@@ -2236,6 +2236,8 @@ A named savepoint (`tx.savepoint("first")`, Rails `create_savepoint`) is the sam
 under a name the caller chose. The name is a `&'static str` that is a plain identifier
 (letters, digits, `_`, at most 63, not starting with a digit or `loco_sp_`); anything else
 is `Error::Configuration` before any SQL, because the name is written unquoted.
+`Savepoint::savepoint_name()` (D621) reports the Rails name of a block savepoint, `active_record_<depth>` from 1, or the name a `savepoint("..")` was given; the SQL sent keeps its own identifier.
+
 `rollback_to(&self)` undoes the writes since the savepoint opened and keeps it open, so
 the block can write again and still `release`; the `after_commit` callbacks of the undone
 writes are dropped and their `after_rollback` callbacks run (§6.9). `release(self)` takes
@@ -3458,6 +3460,8 @@ A raw row that is a model followed by extra columns is `raw::query::<WithValues<
 `Query::build` / `build_many` start an unsaved `Built<M>` over the query's scope (Rails `relation.new`); `Built::get` reads a value and `Built::validate` is `valid?`. `first_or_initialize` and `find_or_initialize_by` answer `OrNew<M>` (`Found` or `New`); `find_or_create_by` is Rails' `find_by || create_or_find_by` (`relation.rb`), and `find_by` is `take` (no implicit `ORDER BY`), so a row committed between its read and its insert is read back. `Grouped::records()` reads a grouped query as whole records (D199, guide §101).
 
 A relation scope joined under an alias (`join_alias`, `left_join_alias`, a scoped link of a `through` chain read twice) names the alias in its `ON`; a relation joined again with the same table, alias and condition is one join; `join` / `left_join` read a target an earlier join already reads as `<table>_<n>`; a `has_one` / `belongs_to` preload keeps the first row per owner before its nested loads (D195, guide §97).
+
+A habtm (or `through`) join from a table read under `from_alias` reads its join table as Rails does, `<join_table>_<parent>_join` (`categories_posts_posts_join` under `from_alias::<CategoriesPosts>()`), since the alias takes the join table's own name (D582).
 `#[morph_to(A, B, counter_cache = col)]` (D197, guide §99) keeps the count column `col` that every target carries: a create adds 1 to the target the reference names, a delete subtracts 1, a move subtracts from the old and adds to the new, and the parent's `#[lock_version]` moves with it; `has_many(.., as = x, counter_cache = col)` names the column for `reset`. `Query::merge` takes the merged query's `from_query` when the receiver has none; a merged join to a table the query already reads is read under the alias `<table>_<source table>` (a condition on the aliased table refuses the query: `Error::Unsupported`); an aggregate-only select over an empty set is sent (`COUNT(*)` is `0`), while `Query::sum` / `count` / `minimum` / `maximum` / `average` send nothing over one.
 Deleting the join rows of a `has_many … through` (`post.tags.delete(tag)`, `clear`, `replace`) moves the counter a join model with `counter_cache` keeps on its owner (D200, guide §102). `#[validate(numericality)]` fails a NULL number column of a number type (`i16`, `i32`, `i64`, `f32`, `f64`; a text column does not compile) with `ErrorKind::NotANumber { value }` (`not_a_number`, "is not a number"; `value` is `None` for NULL) (D200).
 
@@ -3486,6 +3490,7 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 ### 4.12.1 The result object (D250; follows §4.12)
 
 `raw::select_all(sql).bind(v).run(db)` returns a `ResultSet`: `columns()`, `rows()` (`Vec<Vec<Cast>>`, `Cast` = `Null | Int | Float | Text`, read as integer, then float, then text), `len()`. `ResultSet::new(columns, rows, types)` builds one by hand. `CastType` (`Integer`, `Float`, `Identity`) casts a column: `cast_values()`, `cast_values_with(&[(column, type)])`, `cast_column()` (the flat form of a one-column result, `None` for another width), `column_type(name)` (`Identity` for a column without a type). A statement that returns no row has no column names.
+`ResultSet` also reads as Rails' `ActiveRecord::Result` (D680): `includes_column(name)`, `to_a()` / `first()` / `first_n(n)` / `last()` / `last_n(n)` / `iter()` (an `ExactSizeIterator`) over `ResultRow`s (column name to `Cast`, in column order; a repeated column name keeps its first place and its last value), `column_indexes()` (a repeated name keeps its last position), `column_types()` (only columns given a type), and `with_affected_rows(n)` / `affected_rows()`. `Clone` is `dup`.
 
 ### 10.14 The schema cache file (D250)
 

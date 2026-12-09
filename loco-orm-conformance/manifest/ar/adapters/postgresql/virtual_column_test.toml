@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_virtual_column_with_full_inserts"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(generated-columns)"
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_virtual_column"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_virtual_column"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(generated-columns)"
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_stored_column"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_stored_column"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(generated-columns)"
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_change_table"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_change_table"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(generated-columns)"
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_change_table_as_stored_false"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_change_table_as_stored_false"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(generated-columns)"
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_change_table_without_stored_option"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_change_table_without_stored_option"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(generated-columns)"
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_non_persisted_column"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_non_persisted_column"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(generated-columns)"
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_schema_dumping"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_schema_dumping"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_build_fixture_sql"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_build_fixture_sql"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "adapters__postgresql__virtual_column__test_virtual_column_does_not_deduplicate_with_regular_column"
@@ -92,4 +92,4 @@ area = "adapters"
 ruby = "test_virtual_column_does_not_deduplicate_with_regular_column"
 class = "PostgresqlVirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(generated-columns)"
