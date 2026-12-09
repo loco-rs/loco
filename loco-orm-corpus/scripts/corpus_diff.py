@@ -8,7 +8,7 @@ the Loco side and the ActiveRecord side on per-side copies of it, then compares 
 (canonicalised: keys sorted, no whitespace) and a canonical dump of every table. Exit 0 = no
 differences. Rows compare as multisets unless a step declares total order (pilot: dump only).
 """
-import argparse, json, re, os, shutil, sqlite3, subprocess, sys, tempfile
+import argparse, json, os, re, shutil, sqlite3, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -28,13 +28,17 @@ def lines(cmd, **kw):
     return out, p.returncode, p.stderr
 
 
-_TS = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$")
+_TS = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)(?:\.(\d{1,6}))?$")
 
 
 def norm(v):
-    """A timestamp stored without a fraction equals the same instant with six zero digits
-    (ActiveRecord omits a zero fraction, Loco always writes six): D868."""
-    return v + ".000000" if isinstance(v, str) and _TS.match(v) else v
+    """SQLite stores timestamps as text; AR omits a zero fraction, loco always writes six digits
+    (D640: same instant, different spelling, so compare the instant)."""
+    if isinstance(v, str):
+        m = _TS.match(v)
+        if m:
+            return m.group(1) + "." + (m.group(2) or "").ljust(6, "0")
+    return v
 
 
 def dump(path):
