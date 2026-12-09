@@ -222,7 +222,7 @@ pub struct Page {
     pub position: i32,
     pub title: String,
     pub status: String,
-    pub metadata: String,
+    pub metadata: loco_orm::Json<serde_json::Value>,
     pub publish_at: Option<Timestamp>,
     pub published_at: Option<Timestamp>,
     pub author_id: Option<i64>,

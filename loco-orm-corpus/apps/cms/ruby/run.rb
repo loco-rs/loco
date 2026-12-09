@@ -1,4 +1,4 @@
-# Cms, ActiveRecord side. `ruby run.rb <sqlite-path> [cms.01 ..]` prints one {"step","value"} line
+# Cms, ActiveRecord side. `ruby run.rb <sqlite-path|postgres-url> [cms.01 ..]` prints one {"step","value"} line
 # per step. Loco's migrations own the schema: this file only declares models.
 require "active_record"
 require "json"
@@ -19,12 +19,16 @@ module SixDigitTimes
     end
   end
 end
-require "active_record/connection_adapters/sqlite3_adapter"
-ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(SixDigitTimes)
+if path.start_with?("postgres")
+  require "active_record/connection_adapters/postgresql_adapter"
+else
+  require "active_record/connection_adapters/sqlite3_adapter"
+  ActiveRecord::ConnectionAdapters::SQLite3Adapter.prepend(SixDigitTimes)
+end
 ActiveRecord::Base.record_timestamps = false # the workload clock is NOW, never the process clock
 
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 5000)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path, timeout_ms: 5000)
 
 NOW = Time.utc(2024, 10, 27, 1, 30, 0)
 
@@ -181,22 +185,28 @@ end
 
 # cms.09 featured_posts_json.
 STEPS["cms.09"] = lambda do
-  Post.where(site_id: 1).where("json_extract(metadata, '$.featured') = 1").order(:id).pluck(:slug)
+  Post.where(site_id: 1).where(DIALECT == :postgres ? "metadata->'featured' = 'true'::jsonb" : "json_extract(metadata, '$.featured') = 1").order(:id).pluck(:slug)
 end
 
 # cms.10 json_null_vs_sql_null.
 STEPS["cms.10"] = lambda do
+  jt = DIALECT == :postgres ? "jsonb_typeof(metadata)" : "json_type(metadata)"
   {
     sql_null: Post.where("metadata IS NULL").count,
-    json_null: Post.where("metadata IS NOT NULL AND json_type(metadata) = 'null'").count,
-    other: Post.where("metadata IS NOT NULL AND json_type(metadata) <> 'null'").count
+    json_null: Post.where("metadata IS NOT NULL AND #{jt} = 'null'").count,
+    other: Post.where("metadata IS NOT NULL AND #{jt} <> 'null'").count
   }
 end
 
 # cms.11 series_lookup_json.
 STEPS["cms.11"] = lambda do
-  Post.where("json_extract(metadata, '$.series.name') = ?", "Counters").order(:id)
-      .pluck(:slug, Arel.sql("json_extract(metadata, '$.series.part')")).map { |s, p| { slug: s, part: p } }
+  name_sql, part_sql = if DIALECT == :postgres
+    ["metadata->'series'->>'name' = ?", "metadata->'series'->'part'"]
+  else
+    ["json_extract(metadata, '$.series.name') = ?", "json_extract(metadata, '$.series.part')"]
+  end
+  Post.where(name_sql, "Counters").order(:id)
+      .pluck(:slug, Arel.sql(part_sql)).map { |s, p| { slug: s, part: p } }
 end
 
 # cms.12 version_history_digest.
@@ -232,7 +242,7 @@ STEPS["cms.16"] = lambda do
   orphans = Attachment.where(attachable_type: nil)
   {
     by_site: orphans.group(:site_id).order(:site_id).pluck(:site_id, Arel.sql("COUNT(*)"), Arel.sql("COALESCE(SUM(byte_size), 0)"))
-                    .map { |s, c, b| { site_id: s, count: c, bytes: b } },
+                    .map { |s, c, b| { site_id: s, count: c, bytes: b.to_i } },
     total_bytes: orphans.sum(:byte_size)
   }
 end

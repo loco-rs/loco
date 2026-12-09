@@ -82,7 +82,14 @@ fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) ->
     Ok(())
 }
 
-fn delete_into<D: SqlDialect, S: Sink>(ast: &DeleteAst, out: &mut S) -> Out<()> {
+fn delete_into<D: SqlDialect, S: Sink>(
+    ast: &DeleteAst,
+    ctes: &[crate::ast::CteAst],
+    out: &mut S,
+) -> Out<()> {
+    if !ctes.is_empty() {
+        super::compound::with_clause_of::<D, S>(ctes, out)?;
+    }
     out.push("DELETE FROM ");
     table_ref(out, ast.table);
     if let Some(filter) = &ast.filter {
@@ -125,9 +132,18 @@ pub(crate) fn update_from(ast: &UpdateFromAst, dialect: Dialect) -> Out<Statemen
 
 /// Render a `DELETE`.
 pub(crate) fn delete(ast: &DeleteAst, dialect: Dialect) -> Out<Statement> {
+    delete_with(ast, &[], dialect)
+}
+
+/// Render a `DELETE` led by a `WITH` clause (`WITH c AS (..) DELETE FROM t WHERE ..`).
+pub(crate) fn delete_with(
+    ast: &DeleteAst,
+    ctes: &[crate::ast::CteAst],
+    dialect: Dialect,
+) -> Out<Statement> {
     match dialect {
-        Dialect::Sqlite => finish::<Sqlite>(|o| delete_into::<Sqlite, _>(ast, o)),
-        Dialect::Postgres => finish::<Postgres>(|o| delete_into::<Postgres, _>(ast, o)),
+        Dialect::Sqlite => finish::<Sqlite>(|o| delete_into::<Sqlite, _>(ast, ctes, o)),
+        Dialect::Postgres => finish::<Postgres>(|o| delete_into::<Postgres, _>(ast, ctes, o)),
     }
 }
 
@@ -310,6 +326,7 @@ fn insert_select_into<D: SqlDialect, S: Sink>(
     table: &str,
     columns: &[&'static str],
     select: &SelectAst,
+    ignore: bool,
     out: &mut S,
 ) -> Out<()> {
     out.push("INSERT INTO ");
@@ -318,6 +335,13 @@ fn insert_select_into<D: SqlDialect, S: Sink>(
     out.idents(columns);
     out.push(") ");
     select_into::<D, S>(select, out)?;
+    if ignore {
+        // SQLite reads `ON` after a join as the join's own; its `WHERE true` ends the join.
+        if D::DIALECT == Dialect::Sqlite && select.filter.is_none() && !select.joins.is_empty() {
+            out.push(" WHERE 1");
+        }
+        out.push(" ON CONFLICT DO NOTHING");
+    }
     let width = select_width(select, false);
     if columns.len() != width {
         return Err(Error::Configuration(format!(
@@ -335,12 +359,23 @@ pub(crate) fn insert_select(
     select: &SelectAst,
     dialect: Dialect,
 ) -> Out<Statement> {
+    insert_select_with(table, columns, select, false, dialect)
+}
+
+/// `insert_select`, with `ON CONFLICT DO NOTHING` when `ignore`.
+pub(crate) fn insert_select_with(
+    table: &str,
+    columns: &[&'static str],
+    select: &SelectAst,
+    ignore: bool,
+    dialect: Dialect,
+) -> Out<Statement> {
     match dialect {
         Dialect::Sqlite => {
-            finish::<Sqlite>(|o| insert_select_into::<Sqlite, _>(table, columns, select, o))
+            finish::<Sqlite>(|o| insert_select_into::<Sqlite, _>(table, columns, select, ignore, o))
         }
-        Dialect::Postgres => {
-            finish::<Postgres>(|o| insert_select_into::<Postgres, _>(table, columns, select, o))
-        }
+        Dialect::Postgres => finish::<Postgres>(|o| {
+            insert_select_into::<Postgres, _>(table, columns, select, ignore, o)
+        }),
     }
 }

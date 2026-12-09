@@ -1474,6 +1474,8 @@ is a type, so N+1 cannot be written by accident.
 `EXISTS`; `.exists()` is `any` with no condition; `.missing()` is `NOT EXISTS` (Rails
 `where.missing`; not `none`, which on a model is the empty query, D69.4). To filter **and** read the related table, join it (§4.4).
 
+`Author::posts.related_count()` / `.related_count_where(cond)` is the correlated `(SELECT COUNT(*) FROM <related> WHERE <link to the row>)` as an `i64` expression of the source row (Rails `reset_counters`' recount, read instead of written, D1021): `Author::posts_count.ne(Author::posts.related_count())` finds drifted counters. Through relations count the far table.
+
 ### 5.5 Polymorphic relations
 
 The reference is one field whose type is a closed enum generated from the attribute:
@@ -3553,3 +3555,5 @@ Pool keys as values (ST, D1002, guide §174): `PoolSettings::from_pairs` (Rails 
 PostgreSQL value types (RF, D960, guide §172): `loco_orm::pg` holds `PgRange<T>`, `Hstore`, the geometric types, `Money`, `Inet`/`Cidr`/`MacAddr` and `Infinitable<T>` as column types, with typed operators (`RangeOps`, `HstoreOps`, `GeometricOps`, `NetOps`) and `t.int4range(..)`-style migration columns; every one is `Error::Unsupported` on SQLite.
 SQLite config and structure dump (ST, D1003/D1004, guide §175-176): `structure::{dump,load,purge}` with ignore tables/schemas, `charset()`/`collation()`; `ConnectOptions::read_only`, parent-directory creation, `Db::database_exists`.
 Database tasks (ST, D1005, guide §177): create/drop return acted-or-not, Postgres create options, `database_exists`, `charset()`/`collation()` verified on both dialects.
+PostgreSQL intervals (RF, D961, guide section "PostgreSQL intervals"): `loco_orm::pg::PgInterval` (months, days, microseconds) is an `interval` column type with `t.interval(..)`; PostgreSQL only, `Error::Unsupported` on SQLite.
+Schema-qualified enum types (RF, D962, guide section "Schema-qualified enum types"): enum DDL and `enum_native` columns accept `"schema.type"` names; PostgreSQL only, nothing on SQLite.

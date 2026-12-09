@@ -133,6 +133,7 @@ pub struct ConnectOptions {
     pragmas: Vec<(String, String)>,
     session_variables: Vec<(String, String)>,
     read_only: bool,
+    shared_cache: bool,
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     copy_threshold: Option<Option<usize>>,
@@ -163,6 +164,7 @@ impl ConnectOptions {
             pragmas: Vec::new(),
             session_variables: Vec::new(),
             read_only: false,
+            shared_cache: false,
             statement_cache_capacity: 100,
             row_buffer_size: None,
             copy_threshold: None,
@@ -188,6 +190,8 @@ impl ConnectOptions {
                     Some("pragma")
                 } else if self.read_only {
                     Some("read_only")
+                } else if self.shared_cache {
+                    Some("shared_cache")
                 } else if self.row_buffer_size.is_some() {
                     Some("row_buffer_size")
                 } else {
@@ -336,6 +340,32 @@ impl ConnectOptions {
     pub const fn read_only(mut self, on: bool) -> Self {
         self.read_only = on;
         self
+    }
+
+    /// SQLite shared-cache mode (`cache=shared`): the pool's connections share one page cache
+    /// and table-level locks, which is what `PRAGMA read_uncommitted` needs. Off by default
+    /// (SQLite discourages it). `Error::Unsupported` on PostgreSQL. Rails: the `cache=shared`
+    /// URI flag of `SQLite3Adapter`; read it back with [`Db::shared_cache`].
+    #[must_use]
+    pub const fn shared_cache(mut self, on: bool) -> Self {
+        self.shared_cache = on;
+        self
+    }
+
+    /// Whether the database file exists: `true` for an in-memory SQLite database (it exists
+    /// once opened), the file's presence otherwise (Rails `database_exists?` for SQLite).
+    /// The check reads no connection, so it works before the first [`Db::connect_with`].
+    ///
+    /// # Errors
+    /// `Error::Unsupported` on PostgreSQL (asking the server needs a connection).
+    pub fn database_exists(&self) -> Result<bool> {
+        match driver::dialect_of(&self.url)? {
+            Dialect::Sqlite => Ok(driver::sqlite_file_exists(&self.url)),
+            dialect => Err(Error::Unsupported {
+                feature: "database_exists",
+                dialect,
+            }),
+        }
     }
 
     /// Prepared statements each connection keeps (least recently used out; default 100).
@@ -764,7 +794,7 @@ impl Transact for Transaction<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f, 1)
+        self.core.savepoint(f, 1, true)
     }
 }
 
@@ -776,7 +806,7 @@ impl Transact for Savepoint<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f, self.depth + 1)
+        self.core.savepoint(f, self.depth + 1, true)
     }
 }
 
@@ -868,6 +898,9 @@ struct DbInner {
     /// More than one connection can be open at once (not an in-memory SQLite database,
     /// not a pool of one): `load_async` can run in the background.
     concurrent: bool,
+    shared_cache: bool,
+    /// The pool's `min_connections`, which [`Db::prepopulate`] opens.
+    min_connections: u32,
     /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
     /// `disable_lazy_transactions!`, D240).
     eager_transactions: std::sync::atomic::AtomicBool,
@@ -907,6 +940,14 @@ pub struct PoolStatus {
     pub size: u32,
     /// Open connections not in use.
     pub idle: usize,
+}
+
+impl PoolStatus {
+    /// Open connections in use (`size - idle`; Rails' `busy`).
+    #[must_use]
+    pub fn busy(&self) -> usize {
+        (self.size as usize).saturating_sub(self.idle)
+    }
 }
 
 impl fmt::Debug for Db {
@@ -1095,6 +1136,7 @@ impl Db {
             pragmas: options.pragmas,
             session_variables: options.session_variables,
             read_only: options.read_only,
+            shared_cache: options.shared_cache,
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -1131,6 +1173,8 @@ impl Db {
                 dialect,
                 hooks,
                 concurrent,
+                shared_cache: options.shared_cache,
+                min_connections: config.min_connections,
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
             }),
         })
@@ -1160,6 +1204,12 @@ impl Db {
     #[must_use]
     pub fn supports_concurrent_connections(&self) -> bool {
         self.inner.concurrent
+    }
+
+    /// Whether this pool opened SQLite in shared-cache mode ([`ConnectOptions::shared_cache`]).
+    #[must_use]
+    pub fn shared_cache(&self) -> bool {
+        self.inner.shared_cache
     }
 
     /// The dialect.
@@ -1384,6 +1434,7 @@ impl Db {
                 later: StdMutex::new(Vec::new()),
                 later_seq: AtomicU64::new(0),
                 fixture: AtomicBool::new(false),
+                joinable: options.is_joinable(),
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
                 state: Arc::new(AtomicU8::new(0)),
@@ -1554,6 +1605,24 @@ impl Db {
         PoolStatus { size, idle }
     }
 
+    /// Close idle connections down to `keep` open ones; connections in use stay (Rails
+    /// `flush!`, which keeps `min_connections`). Returns how many it closed.
+    pub async fn flush_idle(&self, keep: usize) -> usize {
+        self.inner.pool.flush(keep).await
+    }
+
+    /// Open connections up to the pool's `min_connections` (Rails `prepopulate`) and return
+    /// the pool size. A pool with no minimum stays as it is.
+    ///
+    /// # Errors
+    /// The first connect failure.
+    pub async fn prepopulate(&self) -> Result<u32> {
+        self.inner
+            .pool
+            .prepopulate(self.inner.min_connections)
+            .await
+    }
+
     /// Close the pool.
     pub async fn close(&self) {
         self.inner.pool.close().await;
@@ -1718,6 +1787,14 @@ pub struct Connection {
     context: Option<Arc<crate::query_logs::ContextSlot>>,
 }
 
+impl Connection {
+    /// Retire the connection: it is closed when dropped instead of returning to the pool
+    /// (Rails `pool.recycle!` with `retire_old_connections`).
+    pub async fn retire(&self) {
+        self.conn.lock().await.retire();
+    }
+}
+
 impl sealed::Sealed for Connection {}
 impl Executor for Connection {
     fn dialect(&self) -> Dialect {
@@ -1789,6 +1866,8 @@ pub(crate) struct TxCore {
     /// A test harness's transaction (Rails' non-joinable fixture transaction): a savepoint opened
     /// directly on it is a user-level transaction and flushes `touch_later`s when it ends.
     fixture: AtomicBool,
+    /// `TxOptions::joinable`, for the transaction itself.
+    joinable: bool,
     counter: AtomicU64,
     rollback_only: AtomicBool,
     /// `Open` until the transaction ends (D622); shared with every [`TransactionHandle`].
@@ -2085,7 +2164,8 @@ impl TxCore {
 
     async fn begin_savepoint(&self, depth: u32) -> Result<Savepoint<'_>> {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
-        self.open_block(format!("loco_sp_{n}"), true, depth).await
+        self.open_block(format!("loco_sp_{n}"), true, depth, true)
+            .await
     }
 
     /// A savepoint under a name the caller chose. The name is a plain identifier, so it
@@ -2103,7 +2183,7 @@ impl TxCore {
                  with a digit or `loco_sp_`)"
             )));
         }
-        self.open_block(name.to_owned(), true, depth).await
+        self.open_block(name.to_owned(), true, depth, true).await
     }
 
     /// Send what has not gone out: the `BEGIN` and its `SET LOCAL`s, then the `SAVEPOINT` of
@@ -2152,7 +2232,13 @@ impl TxCore {
     /// Open a block. A guard (`explicit`) sends its `SAVEPOINT` at once; a block closure
     /// sends it with its first statement, and none at all when its parent has written
     /// nothing (it restarts the parent if it rolls back).
-    async fn open_block(&self, name: String, explicit: bool, depth: u32) -> Result<Savepoint<'_>> {
+    async fn open_block(
+        &self,
+        name: String,
+        explicit: bool,
+        depth: u32,
+        joinable: bool,
+    ) -> Result<Savepoint<'_>> {
         {
             let mut blocks = lock(&self.blocks);
             let parent_dirty = blocks.stack.last().map_or(blocks.root_dirty, |b| b.dirty);
@@ -2172,6 +2258,7 @@ impl TxCore {
             mark: lock(&self.deferred).len(),
             later_mark: self.later_seq.load(Ordering::Relaxed),
             depth,
+            joinable,
             rollback_only: AtomicBool::new(false),
         };
         let sends = explicit || !self.plan.lazy;
@@ -2246,14 +2333,14 @@ impl TxCore {
         Some(mine)
     }
 
-    async fn savepoint<F, T, Er>(&self, f: F, depth: u32) -> Result<T, Er>
+    async fn savepoint<F, T, Er>(&self, f: F, depth: u32, joinable: bool) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
         let savepoint = self
-            .open_block(format!("loco_sp_{n}"), false, depth)
+            .open_block(format!("loco_sp_{n}"), false, depth, joinable)
             .await?;
         match f(&savepoint).await {
             Ok(value) => {
@@ -2269,6 +2356,32 @@ impl TxCore {
                 Err(error)
             }
         }
+    }
+
+    async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        depth: u32,
+        joinable: bool,
+        f: F,
+    ) -> Result<T, Er>
+    where
+        M: crate::model::Keyed + Send + Sync,
+        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        self.savepoint(
+            async |sp: &Savepoint<'_>| {
+                let locked = crate::query::Query::<M>::new()
+                    .for_update()
+                    .find(record.key(), sp)
+                    .await?;
+                f(sp, locked).await
+            },
+            depth,
+            joinable,
+        )
+        .await
     }
 
     /// The options a nested block may carry (see [`Transaction::transaction_with`]).
@@ -2359,6 +2472,33 @@ impl Transaction<'_> {
         TransactionHandle(Arc::clone(&self.core.state))
     }
 
+    /// Rails `current_transaction.joinable?`: `false` for a transaction begun with
+    /// `TxOptions::joinable(false)` and for a harness's fixture transaction.
+    #[must_use]
+    pub fn is_joinable(&self) -> bool {
+        self.core.joinable && !self.core.fixture.load(Ordering::Relaxed)
+    }
+
+    /// Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this
+    /// transaction: a savepoint block with `options` that re-reads `record`'s row `FOR UPDATE`
+    /// (`lock!`) and runs `f` with the savepoint and the row it got back.
+    pub async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: TxOptions,
+        f: F,
+    ) -> Result<T, Er>
+    where
+        M: crate::model::Keyed + Send + Sync,
+        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        self.core.check_nested(&options)?;
+        self.core
+            .with_lock(record, 1, options.is_joinable(), f)
+            .await
+    }
+
     /// Mark this transaction as a harness's fixture transaction (Rails' non-joinable test
     /// transaction): a savepoint opened directly on it flushes its `touch_later`s when it is
     /// released. Any other transaction flushes them when it commits.
@@ -2411,7 +2551,7 @@ impl Transaction<'_> {
         Er: From<Error>,
     {
         self.core.check_nested(&options)?;
-        self.core.savepoint(f, 1).await
+        self.core.savepoint(f, 1, options.is_joinable()).await
     }
 
     /// Make the transaction block roll back while still returning its `Ok` value.
@@ -2458,7 +2598,7 @@ impl Transaction<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f, 1).await
+        self.core.savepoint(f, 1, true).await
     }
 
     /// Commit. After `set_rollback_only` this rolls back instead and returns
@@ -2754,6 +2894,8 @@ pub struct Savepoint<'a> {
     later_mark: u64,
     /// 1 for a savepoint opened on the transaction itself, one more for each level inside it.
     depth: u32,
+    /// Rails `joinable?`: false for a block opened with `TxOptions::joinable(false)`.
+    joinable: bool,
     rollback_only: AtomicBool,
 }
 
@@ -2792,6 +2934,31 @@ impl Savepoint<'_> {
         Ok(())
     }
 
+    /// Rails `current_transaction.joinable?` for this block: `false` when it was opened with
+    /// `TxOptions::joinable(false)`.
+    #[must_use]
+    pub const fn is_joinable(&self) -> bool {
+        self.joinable
+    }
+
+    /// [`Transaction::with_lock`] one level in.
+    pub async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: TxOptions,
+        f: F,
+    ) -> Result<T, Er>
+    where
+        M: crate::model::Keyed + Send + Sync,
+        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        self.core.check_nested(&options)?;
+        self.core
+            .with_lock(record, self.depth + 1, options.is_joinable(), f)
+            .await
+    }
+
     /// The isolation level of the transaction this savepoint is in (a savepoint has none of
     /// its own).
     #[must_use]
@@ -2806,7 +2973,9 @@ impl Savepoint<'_> {
         Er: From<Error>,
     {
         self.core.check_nested(&options)?;
-        self.core.savepoint(f, self.depth + 1).await
+        self.core
+            .savepoint(f, self.depth + 1, options.is_joinable())
+            .await
     }
 
     /// `RELEASE SAVEPOINT` (Rails `release_savepoint`): what was written since stays,
@@ -2827,7 +2996,7 @@ impl Savepoint<'_> {
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
     {
-        self.core.savepoint(f, self.depth + 1).await
+        self.core.savepoint(f, self.depth + 1, true).await
     }
 
     /// Run `f` after the enclosing transaction commits. The callback is dropped when

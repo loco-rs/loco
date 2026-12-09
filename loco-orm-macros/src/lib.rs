@@ -12,7 +12,7 @@
 
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
-use quote::{format_ident, quote, ToTokens};
+use quote::{format_ident, quote, quote_spanned, ToTokens};
 use syn::ext::IdentExt;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
@@ -1704,6 +1704,9 @@ struct FieldInfo {
     soft_delete: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`): the changeset has no setter for it.
     readonly: bool,
+    /// `#[column(generated)]` (a generated column, D790): the database computes it, so no
+    /// setter, no INSERT or UPDATE column; the row still reads it.
+    generated: bool,
     kind: FieldKind,
     /// The `#[validate(..)]` rules, each a statement over `__v` (the `Option<&T>` value)
     /// and `__e` (the errors).
@@ -1830,6 +1833,7 @@ fn parse_validate(
     ident: &Ident,
     krate: &Tokens,
     text: bool,
+    ty: &Type,
 ) -> Result<Vec<Rule>> {
     let p = krate.clone();
     let col = quote!(Self::#ident);
@@ -2068,6 +2072,16 @@ fn parse_validate(
                 let [min, max] = bounds;
                 let add = add_with(&col, &add, message);
                 match digits {
+                    Some(d) if text => {
+                        let ty_text = ty.to_token_stream().to_string().replace(' ', "");
+                        return Err(Error::new(
+                            d.span(),
+                            format!(
+                                "column `{ident}` is `{ty_text}`; `range(.., digits = n)` rounds a \
+                                 Decimal to significant digits, so it needs a Decimal column"
+                            ),
+                        ));
+                    }
                     Some(d) => {
                         quote! { let __r = #p::validate::range_digits(__v, #min, #max, #d); #add }
                     }
@@ -2467,6 +2481,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut lock_version = false;
     let mut soft_delete = false;
     let mut readonly = false;
+    let mut gen_col = false;
     let mut morph_attr = None;
     let mut rules: Vec<Rule> = Vec::new();
     let mut kept = Vec::new();
@@ -2482,6 +2497,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
                     ("readonly", Meta::Path(_)) => readonly = true,
+                    ("generated", Meta::Path(_)) => gen_col = true,
                     ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
                     ("generate", Meta::NameValue(pair)) => {
                         let Expr::Path(path) = &pair.value else {
@@ -2684,7 +2700,13 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         } else if attr.path().is_ident("lock_version") {
             lock_version = true;
         } else if attr.path().is_ident("validate") {
-            rules.extend(parse_validate(&attr, &ident, krate, is_string(&field.ty))?);
+            rules.extend(parse_validate(
+                &attr,
+                &ident,
+                krate,
+                is_string(&field.ty),
+                &field.ty,
+            )?);
         } else if attr.path().is_ident("soft_delete") {
             soft_delete = true;
         } else {
@@ -2771,6 +2793,21 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
             "`#[column(generate)]` is for a plain column (a key takes `generate = f`), not a managed timestamp, a lock version or a `#[morph_to]`",
         ));
     }
+    if gen_col
+        && (generate.is_some()
+            || secure_token.is_some()
+            || normalize.is_some()
+            || key_attr
+            || name == "id"
+            || managed
+            || lock_version
+            || morph_attr.is_some())
+    {
+        return Err(Error::new(
+            field.span(),
+            "`#[column(generated)]` is for a plain column the database computes: not a key, a managed timestamp, a lock version, `generate`, `normalize` or `secure_token`",
+        ));
+    }
     if secure_token.is_some()
         && (generate.is_some()
             || key_attr
@@ -2834,12 +2871,13 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         column,
         key: key_attr || name == "id",
         key_attr,
-        has_default: has_default || lock_version,
+        has_default: has_default || lock_version || gen_col,
         managed,
         stamp,
         lock_version,
         soft_delete,
-        readonly,
+        readonly: readonly || gen_col,
+        generated: gen_col,
         kind,
         rules,
         generate,
@@ -3652,6 +3690,7 @@ impl<'a> Generator<'a> {
             let has_default = field.has_default || field.key || field.managed;
             let is_key = field.key || self.composite.iter().any(|f| f.ident == field.ident);
             let readonly_col = field.readonly;
+            let generated_col = field.generated;
             match &field.kind {
                 FieldKind::Plain => {
                     infos.push(quote! {
@@ -3663,6 +3702,7 @@ impl<'a> Generator<'a> {
                             has_default: #has_default,
                             primary_key: #is_key,
                             readonly: #readonly_col,
+                            generated: #generated_col,
                         }
                     });
                     let trimmed = field.char_len.is_some();
@@ -3736,6 +3776,7 @@ impl<'a> Generator<'a> {
                                 has_default: false,
                                 primary_key: false,
                                 readonly: false,
+                                generated: false,
                             }
                         });
                         let mask = morph.shared_mask();
@@ -3752,6 +3793,7 @@ impl<'a> Generator<'a> {
                                     has_default: false,
                                     primary_key: false,
                                     readonly: false,
+                                    generated: false,
                                 }
                             });
                         }
@@ -4689,10 +4731,13 @@ impl<'a> Generator<'a> {
             let mut sync_blocks = blocks_of(false);
             // Model-level validators (D221): after the field rules, in the order written.
             for (path, contexts) in &self.validators {
+                let call_validator = quote_spanned! { path.span() =>
+                    #p::ModelValidator::<Self>::run(&#path, &__v);
+                };
                 let call = quote! {
                     {
                         let __v = #p::Validator::new(__d);
-                        #path(&__v);
+                        #call_validator
                         __v.finish(__e);
                     }
                 };
@@ -5791,9 +5836,31 @@ impl<'a> Generator<'a> {
                         quote!((#c, <#target as #p::Keyed>::KEY_COLUMNS[#i]))
                     });
                     let first = &columns[0];
-                    let parts = fks
-                        .iter()
-                        .map(|fk| quote!(#p::KeyField::key_option(&__source.#fk)?));
+                    // One typed read per foreign-key field: the target's key component is the
+                    // type asked for, so a field that cannot hold it is named, with both types.
+                    let parts = fks.iter().enumerate().map(|(i, fk)| {
+                        let message = format!(
+                            "`belongs_to({relation_name}: ..)`: foreign key column `{fk}` is `{{Self}}`, \
+                             but component {i} of the key of the target is `{{__T}}`"
+                        );
+                        let label = format!("`{fk}` cannot hold `{{__T}}`");
+                        let span = fk.span();
+                        let read = quote_spanned! { span =>
+                            __Component::<<<#target as #p::Keyed>::Key as #p::KeyComponent<#i>>::Part>::part(&__source.#fk)?
+                        };
+                        quote! {{
+                            #[diagnostic::on_unimplemented(message = #message, label = #label)]
+                            trait __Component<__T> {
+                                fn part(&self) -> ::core::option::Option<__T>;
+                            }
+                            impl<__T, __F: #p::KeyField<__T>> __Component<__T> for __F {
+                                fn part(&self) -> ::core::option::Option<__T> {
+                                    #p::KeyField::<__T>::key_option(self)
+                                }
+                            }
+                            #read
+                        }}
+                    });
                     (
                         card,
                         quote!(<#target as #p::Keyed>::Key),
@@ -6814,13 +6881,32 @@ impl<'a> Generator<'a> {
                 let ty = &target.ty;
                 if let Some(column) = &target.primary_key {
                     let column_name = column.unraw().to_string();
+                    // The reference holds the column's text, so the column is a `String`; the
+                    // target's field type is invisible here, so a local trait says so by name.
+                    let message = format!(
+                        "`morph_to(.., primary_key = {column_name})`: column `{column_name}` is `{{Self}}`, \
+                         but a reference holds the column's text, so it must be a `String`"
+                    );
+                    let label = format!("`{column_name}` is not a `String` column");
+                    let column_span = column.span();
+                    let read = quote_spanned! { column_span =>
+                        <_ as __TextColumn>::text(&__row.#column)
+                    };
                     return quote! {
                         let #map = #p::load_by_column::<#ty, E>(
                             <#ty as #p::Model>::TABLE,
                             #column_name,
                             |__row: &#ty| -> ::std::string::String {
-                                let __value: &::std::string::String = &__row.#column;
-                                ::std::string::String::clone(__value)
+                                #[diagnostic::on_unimplemented(message = #message, label = #label)]
+                                trait __TextColumn {
+                                    fn text(&self) -> ::std::string::String;
+                                }
+                                impl __TextColumn for ::std::string::String {
+                                    fn text(&self) -> ::std::string::String {
+                                        ::std::string::String::clone(self)
+                                    }
+                                }
+                                #read
                             },
                             #list,
                             __db,
@@ -7814,6 +7900,7 @@ impl<'a> Generator<'a> {
                         .zip(<#model as #p::Model>::__binds(record))
                     {
                         if info.primary_key
+                            || info.generated
                             || <#model as #p::Model>::CREATED_AT.contains(&info.name)
                             || <#model as #p::Model>::UPDATED_AT.contains(&info.name)
                             || <#model as #p::Model>::LOCK_VERSION == ::core::option::Option::Some(info.name)
@@ -8223,7 +8310,7 @@ impl<'a> Generator<'a> {
         }
 
         let mut optional = Vec::new();
-        for field in self.fields.iter().filter(|f| !f.required()) {
+        for field in self.fields.iter().filter(|f| !f.required() && !f.generated) {
             let ident = &field.ident;
             let ty = &field.ty;
             let column = &field.column;
@@ -8686,6 +8773,7 @@ impl<'a> Generator<'a> {
             !f.key
                 && !key_id(f)
                 && !f.managed
+                && !f.generated
                 && !f.lock_version
                 && matches!(f.kind, FieldKind::Plain)
         }) {
