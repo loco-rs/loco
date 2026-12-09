@@ -408,13 +408,22 @@ pub enum DdlOp {
         name: String,
         cascade: bool,
     },
-    /// `CREATE SCHEMA` (PostgreSQL only).
+    /// `CREATE SCHEMA [IF NOT EXISTS]` (PostgreSQL only); `force` first drops it
+    /// (`DROP SCHEMA IF EXISTS .. CASCADE`). `force` and `if_not_exists` are exclusive.
     CreateSchema {
         name: String,
+        if_not_exists: bool,
+        force: bool,
     },
-    /// `DROP SCHEMA .. CASCADE` (PostgreSQL only).
+    /// `DROP SCHEMA [IF EXISTS] .. CASCADE` (PostgreSQL only).
     DropSchema {
         name: String,
+        if_exists: bool,
+    },
+    /// `ALTER SCHEMA .. RENAME TO ..` (PostgreSQL only).
+    RenameSchema {
+        from: String,
+        to: String,
     },
     /// `CREATE VIRTUAL TABLE name USING module(args)` (SQLite only).
     CreateVirtualTable {

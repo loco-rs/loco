@@ -294,6 +294,114 @@ async fn extensions_and_schemas_are_postgres_steps() {
 }
 
 #[tokio::test]
+async fn schema_ddl_options_render_as_rails() {
+    let sql = plan(
+        |s| {
+            s.create_schema_if_not_exists("a");
+            s.create_schema_force("b");
+            s.drop_schema_if_exists("c");
+            s.rename_schema("d", "e");
+        },
+        Dialect::Postgres,
+    )
+    .await;
+    assert_eq!(
+        sql,
+        [
+            r#"CREATE SCHEMA IF NOT EXISTS "a""#,
+            r#"DROP SCHEMA IF EXISTS "b" CASCADE"#,
+            r#"CREATE SCHEMA "b""#,
+            r#"DROP SCHEMA IF EXISTS "c" CASCADE"#,
+            r#"ALTER SCHEMA "d" RENAME TO "e""#,
+        ]
+    );
+    // Rails raises ArgumentError for both options; here the migration is invalid.
+    let err = plan_error(|s| s.create_schema_with("x", true, true), Dialect::Postgres).await;
+    assert!(
+        err.to_string().contains("cannot be used simultaneously"),
+        "{err}"
+    );
+    let err = plan_error(|s| s.rename_schema("x", "y"), Dialect::Sqlite).await;
+    assert!(matches!(err, Error::Unsupported { .. }), "{err:?}");
+}
+
+#[tokio::test]
+async fn schema_ddl_runs_on_postgres() {
+    let Some(db) = common::pg("m2_schema_ddl").await else {
+        return;
+    };
+    for n in ["ea_s3", "ea_s4"] {
+        raw::execute(&format!("DROP SCHEMA IF EXISTS {n} CASCADE"))
+            .run(&db)
+            .await
+            .unwrap();
+    }
+    Migrator::new(
+        &db,
+        Migrations::new()
+            .add(1, "create", F(|s| s.create_schema("ea_s3")))
+            .add(2, "again", F(|s| s.create_schema_if_not_exists("ea_s3")))
+            .add(3, "force", F(|s| s.create_schema_force("ea_s3")))
+            .add(4, "rename", F(|s| s.rename_schema("ea_s3", "ea_s4"))),
+    )
+    .up()
+    .await
+    .unwrap();
+    let names = db.schema().schema_names().await.unwrap();
+    assert!(names.contains(&"public".to_owned()), "{names:?}");
+    assert!(names.contains(&"ea_s4".to_owned()), "{names:?}");
+    assert!(!names.contains(&"ea_s3".to_owned()), "{names:?}");
+    // a plain create of an existing schema fails; if_exists drops a missing one quietly
+    let dup = Migrator::new(
+        &db,
+        Migrations::new().add(10, "dup", F(|s| s.create_schema("ea_s4"))),
+    )
+    .up()
+    .await;
+    assert!(dup.is_err());
+    Migrator::new(
+        &db,
+        Migrations::new()
+            .add(11, "drop", F(|s| s.drop_schema_if_exists("ea_s4")))
+            .add(12, "drop-missing", F(|s| s.drop_schema_if_exists("ea_s4"))),
+    )
+    .up()
+    .await
+    .unwrap();
+    assert!(!db
+        .schema()
+        .schema_names()
+        .await
+        .unwrap()
+        .contains(&"ea_s4".to_owned()));
+}
+
+#[tokio::test]
+async fn schema_qualified_tables_are_reflected_on_postgres() {
+    let Some(db) = common::pg("m2_qualified_reflection").await else {
+        return;
+    };
+    raw::execute("DROP SCHEMA IF EXISTS ea_q CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute("CREATE SCHEMA ea_q CREATE TABLE things (id integer, name varchar(50))")
+        .run(&db)
+        .await
+        .unwrap();
+    let t = db.schema().table("ea_q.things").await.unwrap().unwrap();
+    let cols: Vec<_> = t.columns.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(cols, ["id", "name"]);
+    // unqualified, the table is not in `current_schema()`
+    assert!(db.schema().table("things").await.unwrap().is_none());
+    assert!(db.schema().table("nope.things").await.unwrap().is_none());
+    raw::execute("DROP SCHEMA IF EXISTS ea_q CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn guide_extensions_and_schemas() {
     let Some(db) = common::pg("m2_extensions").await else {
         return;

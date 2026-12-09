@@ -621,7 +621,8 @@ impl Catalog {
             | DdlOp::EnableExtension { .. }
             | DdlOp::DisableExtension { .. }
             | DdlOp::CreateSchema { .. }
-            | DdlOp::DropSchema { .. } => {}
+            | DdlOp::DropSchema { .. }
+            | DdlOp::RenameSchema { .. } => {}
             DdlOp::RenameEnum { from, to } => {
                 if let Some(values) = self.enums.remove(from) {
                     self.enums.insert(to.clone(), values);

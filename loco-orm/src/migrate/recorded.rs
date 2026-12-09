@@ -488,10 +488,18 @@ pub enum RecordedOp {
     /// `create_schema`; the inverse is `drop_schema`.
     CreateSchema {
         name: String,
+        if_not_exists: bool,
+        force: bool,
     },
     /// `drop_schema`; the inverse is `create_schema`.
     DropSchema {
         name: String,
+        if_exists: bool,
+    },
+    /// `rename_schema`; the inverse renames back.
+    RenameSchema {
+        from: String,
+        to: String,
     },
     /// `create_virtual_table`; the inverse is `drop_virtual_table` with the definition.
     CreateVirtualTable {
@@ -595,6 +603,7 @@ impl RecordedOp {
             Self::DisableExtension { .. } => "disable_extension",
             Self::CreateSchema { .. } => "create_schema",
             Self::DropSchema { .. } => "drop_schema",
+            Self::RenameSchema { .. } => "rename_schema",
             Self::CreateVirtualTable { .. } => "create_virtual_table",
             Self::DropVirtualTable { .. } => "drop_virtual_table",
             Self::RenameEnum { .. } => "rename_enum",
