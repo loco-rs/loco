@@ -41,6 +41,7 @@ pub enum PgKind {
     Polygon,
     Circle,
     Money,
+    Oid,
     Interval,
     Inet,
     Cidr,
@@ -83,6 +84,7 @@ impl PgKind {
             Self::Circle => "circle",
             // Sent as `CAST(CAST($n AS numeric) AS money)`: `money` parses text by `lc_monetary`.
             Self::Money => "money",
+            Self::Oid => "oid",
             Self::Interval => "interval",
             Self::Inet => "inet",
             Self::Cidr => "cidr",
@@ -132,6 +134,7 @@ impl PgKind {
             | Self::Polygon
             | Self::Circle => "geometric columns",
             Self::Money => "money columns",
+            Self::Oid => "oid columns",
             Self::Interval | Self::IntervalArray => "interval columns",
             Self::Xml => "xml columns",
             Self::Composite(_) => "composite columns",
@@ -150,6 +153,7 @@ impl PgKind {
             Self::Timestamp => "timestamp without time zone",
             Self::Timestamptz => "timestamp with time zone",
             Self::Money => "money",
+            Self::Oid => "oid",
             Self::Xml => "xml",
             Self::Interval => "interval",
             Self::Inet => "inet",
@@ -526,6 +530,15 @@ pg_type!(Money, PgKind::Money, "money", |v| v.0.to_string(), |c| {
     let b = c.take(8)?;
     let cents = i64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
     Ok::<_, Error>(Money(Decimal::new(cents, 2)))
+});
+
+/// An `oid`: PostgreSQL's unsigned 32-bit object identifier (Rails' `:oid`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Oid(pub u32);
+
+pg_type!(Oid, PgKind::Oid, "oid", |v| v.0.to_string(), |c| {
+    let b = c.take(4)?;
+    Ok::<_, Error>(Oid(u32::from_be_bytes([b[0], b[1], b[2], b[3]])))
 });
 
 // ----- interval --------------------------------------------------------------------------

@@ -18,6 +18,25 @@ use crate::model::{Column, Model};
 use crate::render::reflect::{statement, Reflect as Read};
 use crate::types::{Bind, LogicalType};
 
+/// A primary key's column and the sequence behind it (Rails' `pk_and_sequence_for`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PkSequence {
+    /// The key column.
+    pub column: String,
+    /// The sequence's schema.
+    pub schema: String,
+    /// The sequence's name.
+    pub name: String,
+}
+
+impl PkSequence {
+    /// `"schema"."name"`, ready for `nextval` / `setval`.
+    #[must_use]
+    pub fn qualified(&self) -> String {
+        crate::render::ddl::quote_table(&format!("{}.{}", self.schema, self.name))
+    }
+}
+
 /// A column's type, as the database reports it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DbColumnType {
@@ -596,6 +615,68 @@ impl<E: Executor> SchemaReader<'_, E> {
             .iter()
             .map(|r| st(r, 0))
             .collect()
+    }
+
+    /// Rails `pk_and_sequence_for(table)` (PostgreSQL): the primary key's column and the
+    /// sequence its default draws from, found through the column default (`nextval(..)`), so an
+    /// unowned sequence is found as well as a `serial`'s. `None` when the table has no such key.
+    /// `table` may be schema-qualified (`schema.table`).
+    pub async fn pk_and_sequence_for(&self, table: &str) -> Result<Option<PkSequence>> {
+        if !self.postgres() {
+            return Err(Error::Unsupported {
+                feature: "sequences",
+                dialect: self.exec.dialect(),
+            });
+        }
+        let sql = "SELECT a.attname::text, sn.nspname::text, sc.relname::text \
+             FROM pg_index i \
+             JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] \
+             JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
+             JOIN pg_class sc ON sc.oid = (regexp_match(pg_get_expr(d.adbin, d.adrelid), \
+                  'nextval\\(''(.*)''::regclass\\)'))[1]::regclass \
+             JOIN pg_namespace sn ON sn.oid = sc.relnamespace \
+             WHERE i.indrelid = to_regclass($1::text) AND i.indisprimary";
+        Ok(crate::raw::query::<(String, String, String)>(sql)
+            .bind(crate::render::ddl::quote_table(table))
+            .first(self.exec)
+            .await?
+            .map(|(column, schema, name)| PkSequence {
+                column,
+                schema,
+                name,
+            }))
+    }
+
+    /// Rails `set_pk_sequence!(table, value)` (PostgreSQL): `setval` the key's sequence, so the
+    /// next default key is `value + 1`. Nothing happens for a table with no key sequence.
+    pub async fn set_pk_sequence(&self, table: &str, value: i64) -> Result<()> {
+        if let Some(seq) = self.pk_and_sequence_for(table).await? {
+            crate::raw::query::<(Option<i64>,)>("SELECT setval($1::regclass, $2)")
+                .bind(seq.qualified())
+                .bind(value)
+                .first(self.exec)
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Rails `reset_pk_sequence!(table)` (PostgreSQL): `setval` the key's sequence so the next
+    /// default key is `MAX(key) + increment`, or the sequence's minimum for an empty table.
+    pub async fn reset_pk_sequence(&self, table: &str) -> Result<()> {
+        if let Some(seq) = self.pk_and_sequence_for(table).await? {
+            let sql = format!(
+                "SELECT setval($1::regclass, COALESCE((SELECT MAX({}) FROM {}) + \
+                 (SELECT seqincrement FROM pg_sequence WHERE seqrelid = $1::regclass), \
+                 (SELECT seqmin FROM pg_sequence WHERE seqrelid = $1::regclass)), false)",
+                crate::render::ddl::quote(&seq.column),
+                crate::render::ddl::quote_table(table),
+            );
+            crate::raw::query::<(Option<i64>,)>(&sql)
+                .bind(seq.qualified())
+                .first(self.exec)
+                .await?;
+        }
+        Ok(())
     }
 
     /// Rails' `extension_enabled?` (PostgreSQL; `false` elsewhere). `plpgsql` is always enabled.

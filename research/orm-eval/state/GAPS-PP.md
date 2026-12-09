@@ -767,3 +767,8 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 ## D930 (CO): ms_features and pl_features base failures
 - ms_features: PG renders a table alias without `AS` (Arel parity, render/select.rs), so the two `from_cte` snapshots expect `FROM "ms_tagged" "ms_posts"` on PG. Test strings only.
 - pl_features: a single preload key renders as an equality, not `IN (..)`; `keys_in` counts that as one key. Test helper only. Both pass on SQLite and PG.
+- D913 (CM): pg-extensions covered by tests/pg_extensions.rs (9 rows); manifest rows unchanged.
+- D914 (CM): validate_* migration ops have a no-op inverse; pg_invertible.rs covers 3 rows; manifest rows unchanged.
+- D915 (CM): pg::Oid / t.oid() added; pg_oid.rs covers 2 rows; manifest rows unchanged.
+- D916 (CM): pk_and_sequence_for / set_pk_sequence / reset_pk_sequence added; pg_sequences.rs covers 2 rows; manifest rows unchanged.
+- D917 (CM): ConnectOptions::prepared_statements(false) + Db::prepared_statements_enabled(); pg_prepared_statements.rs covers 1 row; manifest row unchanged.
