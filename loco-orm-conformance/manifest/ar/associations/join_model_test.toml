@@ -200,7 +200,7 @@ ruby = "test_set_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D393"
 tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]
@@ -211,7 +211,7 @@ ruby = "test_set_polymorphic_has_one"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D393"
 tags = ["t1e:was:port", "hb:was:deferred(association-writers)"]
 
 [[test]]

@@ -370,6 +370,7 @@ ruby = "test_three_level_nested_preloading_does_not_raise_exception_when_associa
 class = "EagerAssociationTest"
 kind = "def"
 status = "port"
+decision = "D393"
 
 [[test]]
 id = "associations__eager__test_nested_loading_through_has_one_association"
