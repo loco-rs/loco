@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "verify 102 green (IN D417/D417a, D426, SR D420, AG D416, D428 perturb-abort gate); next: verify 103 with AG D407 destroy-returns-false 4ecbecf0, AH D415 893ffc81, IN D425 e7a0d17df, D433 (pre-merged wt94); then AH D432 N1, BE D411, QR D422, SR D429, AG D434 as GREENs land; D431 (AH) waits on D422; D427 oracle re-record awaits owner permission",
+ "step": "104 verify 104 green (AH D432 N1/D436, AG D434/D440/D438b, QR D422/D439, SR D429, BE D411, D443, D415 doctest fix); D452 push after targeted verify. Next: batch 105 (SR D441, AH D431, D452) cargo check + push; full verify ~every 3 h",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 102,
+ "last_green": 104,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {
