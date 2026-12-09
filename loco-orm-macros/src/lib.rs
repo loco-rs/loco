@@ -5798,6 +5798,12 @@ impl<'a> Generator<'a> {
             } else {
                 hops
             };
+            // A `through` over a link that takes the owner (`has_many :ratings, through: :comments`
+            // where `comments` is `scope_with = ..`, merging_test L354) reads that link's scope too.
+            let through_owner = match (&relation.through, relation.disable_joins) {
+                (Some(through), false) => Some(quote!(<#through as #p::Relation>::OWNER_SCOPED)),
+                _ => None,
+            };
             let hops = if relation.scope_with.is_some() {
                 quote! {
                     {
@@ -5806,21 +5812,47 @@ impl<'a> Generator<'a> {
                         __hops
                     }
                 }
+            } else if let Some(through_owner) = &through_owner {
+                quote! {
+                    {
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        if #through_owner {
+                            #p::owner_only_last(&mut __hops);
+                        }
+                        __hops
+                    }
+                }
             } else {
                 hops
             };
-            let owner_scope = relation.scope_with.as_ref().map(|scope| {
+            let through_merge = relation.through.as_ref().filter(|_| !relation.disable_joins).map(|through| {
+                quote! {
+                    let __query = #p::through_owner_scope::<#through, #target>(__query, __owner);
+                }
+            });
+            let own_scope = match &relation.scope_with {
+                Some(scope) => quote! {
+                    let __scope: fn(#p::Query<#target>, &#model) -> #p::Query<#target, _> = #scope;
+                    #p::requery(__scope(__query, __owner))
+                },
+                None => quote! { __query },
+            };
+            let owner_scope = (relation.scope_with.is_some() || through_owner.is_some()).then(|| {
                 quote! {
                     fn owner_scope(
                         __query: #p::Query<#target>,
                         __owner: &#model,
                     ) -> #p::Query<#target> {
-                        let __scope: fn(#p::Query<#target>, &#model) -> #p::Query<#target, _> = #scope;
-                        #p::requery(__scope(__query, __owner))
+                        #through_merge
+                        #own_scope
                     }
                 }
             });
-            let owner_scoped_const = relation.scope_with.as_ref().map(|_| quote! { const OWNER_SCOPED: bool = true; });
+            let owner_scoped_const = match (&relation.scope_with, &through_owner) {
+                (Some(_), _) => Some(quote! { const OWNER_SCOPED: bool = true; }),
+                (None, Some(through_owner)) => Some(quote! { const OWNER_SCOPED: bool = #through_owner; }),
+                _ => None,
+            };
             let through_flag = relation.through.is_some();
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",

@@ -504,6 +504,21 @@ impl HopScope {
     }
 }
 
+/// The scope of the link a `through` relation runs over, when it takes the owner (`has_many
+/// :comments, ->(developer) { where(..) }`, `has_many :ratings, through: :comments`): its
+/// condition on the middle table joins the read of `owner`'s target rows.
+#[doc(hidden)]
+#[must_use]
+pub fn through_owner_scope<R: Relation, T: Model>(query: Query<T>, owner: &R::Source) -> Query<T> {
+    if !R::OWNER_SCOPED {
+        return query;
+    }
+    match R::owner_scope(Query::<R::Target>::raw(), owner).into_ast().filter {
+        Some(node) => query.filter_node(node),
+        None => query,
+    }
+}
+
 /// Mark the last link of `hops` as readable from one owner only (an instance scope).
 #[doc(hidden)]
 pub fn owner_only_last(hops: &mut [Hop]) {

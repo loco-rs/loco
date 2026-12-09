@@ -297,3 +297,31 @@ pub struct AgShapeExpression {
     #[morph_to(AgPaintColor = "PaintColor", AgPaintTexture = "PaintTexture", no_from)]
     pub paint: Option<AgPaint>,
 }
+
+/// `Developer` of `relation_merging (using a proc argument)`: `has_many :comments, ->(developer)
+/// { where(body: "I'm #{developer.name}") }` and `has_many :ratings, through: :comments`.
+#[model(table = "developers")]
+#[has_many(comments: AgDevComment, foreign_key = developer_id,
+    scope_with = |q, dev| q.filter(AgDevComment::body.eq(format!("I'm {}", dev.name.clone().unwrap_or_default()))))]
+#[has_many(ratings: AgDevRating, through = comments, source = ratings)]
+pub struct AgDev {
+    pub id: Id<AgDev>,
+    pub name: Option<String>,
+}
+/// `Comment`, as the developer's comments: `has_many :ratings`.
+#[model(table = "comments")]
+#[has_many(ratings: AgDevRating, foreign_key = comment_id)]
+pub struct AgDevComment {
+    pub id: Id<AgDevComment>,
+    pub post_id: i64,
+    pub body: String,
+    pub developer_id: Option<i64>,
+}
+/// `Rating`.
+#[model(table = "ratings")]
+pub struct AgDevRating {
+    pub id: Id<AgDevRating>,
+    pub comment_id: Option<i64>,
+    pub value: Option<i32>,
+}
+crate::ser_model!(AgDevRating);
