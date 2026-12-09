@@ -4165,6 +4165,17 @@ impl Callbacks for Note {
 
 `tests/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
 
+A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `after_write_in` instead: it receives a `Primary + Lockable` executor, so `for_update` is available inside the write's own transaction (D404).
+
+```rust,ignore
+impl Callbacks for Frog {
+    async fn after_write_in<E: Primary + Lockable>(&self, _op: Op, db: &E) -> Result<()> {
+        Self::query().for_update().find(self.id, db).await?;
+        Ok(())
+    }
+}
+```
+
 ## 104. A relation scope that removes the default scope (HM, D201)
 
 A model's default scope is part of every relation that reaches it. A relation scope can take a condition of it off with `unscope`, or replace it with `rewhere` (Rails `has_many :all_bulbs, -> { unscope(where: :name) }`):
@@ -6283,6 +6294,17 @@ assert_eq!(
 association the check runs on the target rows the join reaches, as for `restrict` (`tests/ag_features.rs` covers it). The relation name is humanized (`line_items` is
 `line items`). Not built: translating the message through I18n (see `i18n-messages` in GAPS-PP).
 
+## 148. A scope on one link of a `through` (AH, D393)
+
+A relation's `scope = |q: Query<Target>| ..` conditions the last table a `through` reaches. Rails' `-> { where(posts: { title: [..] }) }` on a through names an *intermediate* table instead; loco-orm spells that `scope_on = |q: Query<Link>| ..`. The closure's model annotation picks the link: the first hop that reaches `Link`'s table receives the filter, on `related`, `join` and `with` alike.
+
+```text
+#[has_many(misc_post_first_blue_tags: Tag, through = posts, source = first_blue_tags,
+    scope_on = |q: Query<Post>| q.filter(Post::title.in_list(MISC_TITLES.map(String::from))))]
+```
+
+Naming a model no link of the relation reaches panics the first time the relation is read (not when it is declared), never silently drops the condition.
+
 ## 149. Updating each row of a query through its callbacks (QR, D394)
 
 `Query::update_all` is one `UPDATE` and runs no callbacks. Rails' `relation.update(attrs)` loads each row and
@@ -6375,6 +6397,8 @@ A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the co
 
 
 A `has_one` with `touch` stamps the owned row at the end of the save, so a child the same graph save inserts is touched too: the owner is inserted, then the child, then the child's `updated_at` is written.
+
+A time in the record dump is `2006-08-01T00:00:00` (a `NaiveDateTime`) or RFC 3339 at full precision (a `Timestamp`), not Rails' `to_json` shape `2006-08-01T00:00:00.000Z`. Changing the dump would change every response, so Rails' shape is opt-in per field: `#[serde(serialize_with = "loco_orm::rails_time::serialize_opt")]` (`serialize` for a non-`Option` field) writes RFC 3339 with milliseconds and a `Z`, a naive time taken as UTC (D404).
 
 A statement event names its transaction: `StatementEvent::transaction()` is `None` for a statement outside a block and, inside one, the `id` of the `TransactionEvent::Started` the block reported (Rails `payload[:transaction]`). Register `Db::on_transaction` before the block begins; without it the id is not tracked and stays `None`.
 

@@ -220,7 +220,7 @@ ruby = "test_quote_bignum"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "port"
-decision = "D255"
+decision = "D404"
 
 [[test]]
 id = "quoting__test_quote_bigdecimal"
@@ -230,7 +230,7 @@ ruby = "test_quote_bigdecimal"
 class = "ActiveRecord::ConnectionAdapters::QuotingTest"
 kind = "def"
 status = "port"
-decision = "D255"
+decision = "D404"
 
 [[test]]
 id = "quoting__test_dates_and_times"

@@ -78,17 +78,18 @@ async fn quoting__test_quote_integer() {
 
 #[tokio::test]
 async fn quoting__test_quote_bignum() {
-    // `1 << 100` is past the 96 bits of `Decimal`, the widest number a bind holds.
-    if gap("big-numeric-literal") {
-        return;
-    }
+    // `1 << 100` is past the 96 bits of `Decimal`: an `i128` binds as a wide `numeric` (D404).
+    let cx = Cx::new(&[]).await;
+    check("L161", &quoted(cx.db(), 1_i128 << 100));
 }
 
 #[tokio::test]
 async fn quoting__test_quote_bigdecimal() {
-    if gap("big-numeric-literal") {
-        return;
-    }
+    // `BigDecimal(1 << 100)` quotes as `to_s("F")`, a fraction of `.0` included.
+    let cx = Cx::new(&[]).await;
+    let big = loco_orm::types::Numeric::parse("1267650600228229401496703205376.0")
+        .unwrap_or_else(|e| panic!("{e}"));
+    check("L166", &quoted(cx.db(), big));
 }
 
 #[tokio::test]

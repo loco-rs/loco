@@ -41,6 +41,7 @@ pub mod present;
 pub mod query;
 pub mod query_logs;
 pub mod statement_cache;
+pub mod rails_time;
 pub mod raw;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
@@ -95,7 +96,7 @@ pub use migrate::reflect::Reflect;
 pub use model::{
     Callbacks, Column, DelegatedInfo, Draft, Keyed, Model, Op, Ordered, Record, Required, SoftDelete, StiWithin, Writable,
 };
-pub use query::{
+pub use query::{Lockable, 
     exists, loaded_batches, loaded_batches_by, not_exists, select, Batch, BatchOrder, Clause, Cursor, PrimaryKey, Correlated, Grouped,
     InQuery, Loaded, Loading, Locked, OrNew, Page, Partial, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped, Select, TableAlias,
     Unscope,
@@ -182,6 +183,7 @@ pub mod __private {
     pub use crate::driver::Row;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{Db, Executor, MultiStatement, Primary, SingleStatement, Suits, Transaction};
+    pub use crate::query::Lockable;
     pub use crate::expr::{
         arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_in_query, morph_is, morph_none,
         morph_some, Arith, MorphAssign,
@@ -191,7 +193,7 @@ pub mod __private {
     pub use crate::load::{
         check_inverse, check_single, check_through, check_through_morph, column_name,
         association_primary_key_of, chain_of, habtm_join_table, counter_column, KeyProbe, RelColumn, RelationInfo, ViaKeyed, ViaNone, default_hop_scope, foreign_key_column, hops_of, load_by_keys, morph_hop, morph_id_column, morph_source_hop, morph_type_column, same_str,
-        decode_key, first_last, owner_only_last, scope_last, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
+        decode_key, first_last, owner_only_last, scope_last, scope_link, uses_inside, uses_of_type, Cardinality, Counted, Habtm, Here,
         Hop, HopScope, Include, Inverse, InverseOf, KeyField, Load, LoadSet, Many, MorphView,
         NoInverse, PolymorphicInverse, Reflected, One, OptionalOne, Preload, Reached, Relation, SameSet, Seeded, SingleCard,
         There, With,

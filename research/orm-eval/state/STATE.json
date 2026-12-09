@@ -2,7 +2,7 @@
  "phase": "2",
  "wave": null,
  "cycle": 0,
- "step": "verify 97 green (SR D403, IN D405, QR D402 merged); KPI4 querying perturb run aborted at bind_parameter L145 (poisoned lock) so 1183 querying ids unmeasured -> fix in 98; next: verify 98 with BE D404 346d3179 + AH 84e351e7 + bind_parameter fix; D407 n/a batch pending (SR draft 33b7c4af5)",
+ "step": "verify 98 green (BE D404, AH morph-optional 84e351e7, bind_parameter lock fix f006bad8f); KPI4 0 of 5056 (querying measured again); next: verify 99 with AG 65dd75e6f + IN 9973fee1d (premerged wt94 1eaab5f78), then SR/QR after BASE MOVED; D407 n/a batch pending (SR draft 33b7c4af5)",
  "units": {
   "J1": {
    "where": "local worktree",
@@ -698,7 +698,7 @@
  },
  "parked": false,
  "fix_rounds": {},
- "last_green": 97,
+ "last_green": 98,
  "batch_size": 1000,
  "open_decisions": [],
  "probes": {

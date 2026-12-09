@@ -6,8 +6,8 @@ error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run 
    |                                         |
    |                                         required by a bound introduced by this call
    |
-   = help: the trait `loco_orm::query::Lockable` is not implemented for `Replica`
-   = help: the following other types implement trait `loco_orm::query::Lockable`:
+   = help: the trait `loco_orm::Lockable` is not implemented for `Replica`
+   = help: the following other types implement trait `loco_orm::Lockable`:
              Cached<'_, E>
              Connection
              loco_orm::Db
@@ -28,8 +28,8 @@ error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run 
 13 |     let _ = Person::query().for_share().first(&db.replica()).await;
    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this executor reads a replica
    |
-   = help: the trait `loco_orm::query::Lockable` is not implemented for `Replica`
-   = help: the following other types implement trait `loco_orm::query::Lockable`:
+   = help: the trait `loco_orm::Lockable` is not implemented for `Replica`
+   = help: the following other types implement trait `loco_orm::Lockable`:
              Cached<'_, E>
              Connection
              loco_orm::Db
@@ -50,8 +50,8 @@ error[E0277]: `Replica` cannot take row locks; `for_update` and `for_share` run 
 13 |     let _ = Person::query().for_share().first(&db.replica()).await;
    |                                                              ^^^^^ this executor reads a replica
    |
-   = help: the trait `loco_orm::query::Lockable` is not implemented for `Replica`
-   = help: the following other types implement trait `loco_orm::query::Lockable`:
+   = help: the trait `loco_orm::Lockable` is not implemented for `Replica`
+   = help: the following other types implement trait `loco_orm::Lockable`:
              Cached<'_, E>
              Connection
              loco_orm::Db

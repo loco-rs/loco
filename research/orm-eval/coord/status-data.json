@@ -1,6 +1,6 @@
 {
- "verify": 97,
- "asof": "2026-12-09 06:05 UTC",
+ "verify": 98,
+ "asof": "2026-12-09 06:40 UTC",
  "hist": [
   [
    16,
@@ -386,6 +386,11 @@
    97,
    4774,
    4942
+  ],
+  [
+   98,
+   4786,
+   4954
   ]
  ],
  "units": [
@@ -452,32 +457,32 @@
   [
    "AG",
    "Association writes (D392)",
-   "batch 5 targeted verify running"
+   "65dd75e6 GREEN, queued for v99; D416 hooks that build children"
   ],
   [
    "AH",
    "Association reads (D393)",
-   "84e351e7 GREEN, queued for v98; D415 morph id_text/primary_key"
+   "merged v98; D415 morph id_text/primary_key in progress"
   ],
   [
    "QR",
    "Relation and query (D394)",
-   "D402 merged v97; D410 accepted, verifying"
+   "D410 accepted, verifying after v98"
   ],
   [
    "BE",
    "Base, STI, enum, callbacks (D395)",
-   "D404 queued for v98; D411 verifying"
+   "D404 merged v98; D411 ignored-columns verifying"
   ],
   [
    "SR",
    "Serialization, schema (D396)",
-   "D403 merged v97; dedup done, waiting for v98"
+   "merging v98, then full verify"
   ],
   [
    "IN",
    "Instrumentation (D398)",
-   "D405 merged v97; D413 audit done, D414 ports in progress"
+   "D414 GREEN, queued for v99; D417 ports"
   ]
  ],
  "kpis": [
@@ -488,7 +493,7 @@
   ],
   [
    "2 ActiveRecord",
-   "sqlite 4774/5005 (95.4%); postgres 4942/5168 (95.6%)",
+   "sqlite 4786/5005 (95.6%); postgres 4954/5168 (95.9%)",
    "not met"
   ],
   [

@@ -150,7 +150,17 @@ fn pluralize(snake: &str) -> String {
     let vowel = |c: char| matches!(c, 'a' | 'e' | 'i' | 'o' | 'u');
     let chars: Vec<char> = last.chars().collect();
     let n = chars.len();
-    let plural = if last.ends_with('s')
+    // Rails' inflector: `ss`, `alias`, `status`, `bus` take `es`; any other word already ending in
+    // `s` is left alone (`Smarts` -> `smarts`).
+    let already_plural = last.ends_with('s')
+        && !(last.ends_with("ss")
+            || last.ends_with("alias")
+            || last.ends_with("status")
+            || last == "bus"
+            || last.ends_with("_bus"));
+    let plural = if already_plural {
+        last.to_owned()
+    } else if last.ends_with('s')
         || last.ends_with('x')
         || last.ends_with('z')
         || last.ends_with("ch")
@@ -894,6 +904,10 @@ struct RelationDecl {
     /// `scope_with = |q, owner| ..`: a scope that reads the owner, `fn(Query<Target>, &Source)
     /// -> Query<Target>` (Rails `->(owner) { .. }`, K1). Applied by `record.related(..)` only.
     scope_with: Option<Expr>,
+    /// `scope_on = |q: Query<Link>| ..` on a `through` relation: a scope on the intermediate link
+    /// that reaches `Link` (Rails `where(posts: { .. })` in the through relation's own scope).
+    /// A `Link` that no hop of the relation reaches panics the first time the relation is read.
+    scope_on: Option<Expr>,
     /// `join_table = "name"`: the table of a `has_and_belongs_to_many`.
     join_table: Option<syn::LitStr>,
     /// `foreign_key = ".."`: the join table's column for this model (habtm).
@@ -1009,6 +1023,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         counter_inactive: false,
         scope: None,
         scope_with: None,
+        scope_on: None,
         join_table: None,
         habtm_self: None,
         habtm_other: None,
@@ -1146,6 +1161,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
             },
             "scope" => decl.scope = Some(value),
             "scope_with" => decl.scope_with = Some(value),
+            "scope_on" => decl.scope_on = Some(value),
             "through" if has => decl.through = Some(option_ident(&key, value)?),
             "source" if has => decl.source = Some(option_ident(&key, value)?),
             "source_type" if has => match value {
@@ -4331,6 +4347,13 @@ impl<'a> Generator<'a> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::after_write(self, op, db)
                 }
+                fn __after_write_in<E: #p::Primary + #p::Lockable>(
+                    &self,
+                    op: #p::Op,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::after_write_in(self, op, db)
+                }
                 fn __before_commit_in(
                     &self,
                     op: #p::Op,
@@ -4386,6 +4409,12 @@ impl<'a> Generator<'a> {
         };
         let implicit_only = self.implicit_only;
         let enumerate_columns = self.enumerate_columns;
+        let attribute_names: Vec<&str> = self
+            .fields
+            .iter()
+            .chain(self.transients.iter())
+            .map(|f| f.column.as_str())
+            .collect();
         let filters = self.filter.as_ref().map(|list| {
             quote! {
                 fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
@@ -4539,6 +4568,7 @@ impl<'a> Generator<'a> {
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;
                 const COLUMNS: &'static [#p::ColumnInfo] = &[#(#infos,)*];
+                const ATTRIBUTES: &'static [&'static str] = &[#(#attribute_names),*];
                 const CREATED_AT: &'static [&'static str] = #created_at;
                 const UPDATED_AT: &'static [&'static str] = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
@@ -5335,6 +5365,16 @@ impl<'a> Generator<'a> {
                     {
                         let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
                         #p::scope_last::<#target, _>(&mut __hops, #scope);
+                        __hops
+                    }
+                },
+                None => hops,
+            };
+            let hops = match &relation.scope_on {
+                Some(scope) => quote! {
+                    {
+                        let mut __hops: ::std::vec::Vec<#p::Hop> = { #hops };
+                        #p::scope_link(&mut __hops, #scope);
                         __hops
                     }
                 },
