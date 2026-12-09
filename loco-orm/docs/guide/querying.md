@@ -7380,3 +7380,14 @@ let n = Edge::query()
 # let _ = n;
 # Ok(()) }
 ```
+
+## 188. `tsvector` and domain columns (AH, D1010)
+
+```rust,ignore
+use loco_orm::pg::Tsvector;
+
+// A `tsvector` column is a typed field; migration spelling is `t.tsvector("body_tsv")`.
+Doc::new().body_tsv(Tsvector::new("'a':1A,3 'b':2")).create(&db).await?;
+```
+
+A column of a `CREATE DOMAIN` type reads and writes as its base type (a `text` domain is a `String`).

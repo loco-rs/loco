@@ -29,6 +29,7 @@ pub enum PgKind {
     TsRange,
     TstzRange,
     Hstore,
+    Tsvector,
     Point,
     Line,
     LSeg,
@@ -57,6 +58,7 @@ impl PgKind {
             Self::TsRange => "tsrange",
             Self::TstzRange => "tstzrange",
             Self::Hstore => "hstore",
+            Self::Tsvector => "tsvector",
             Self::Point => "point",
             Self::Line => "line",
             Self::LSeg => "lseg",
@@ -88,6 +90,7 @@ impl PgKind {
             | Self::TsRange
             | Self::TstzRange => "range columns",
             Self::Hstore => "hstore columns",
+            Self::Tsvector => "tsvector columns",
             Self::Point
             | Self::Line
             | Self::LSeg
@@ -571,6 +574,80 @@ pg_type!(Hstore, PgKind::Hstore, "hstore", |v| hstore_text(v), |c| {
     read_hstore(&mut c)
 });
 
+// ----- tsvector --------------------------------------------------------------------------
+
+/// A `tsvector` (full-text search document), held as PostgreSQL prints it:
+/// `'fat':2 'cat':3` (lexemes sorted, positions with a weight letter when not `D`).
+/// Written text is cast by the server, so `'text' 'vector'` and `to_tsvector(..)` output
+/// round-trip.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub struct Tsvector(pub String);
+
+impl Tsvector {
+    /// A tsvector from its text form.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+    /// The text form.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+fn read_tsvector(cur: &mut Cur<'_>) -> Result<Tsvector> {
+    let count = cur.i32()?;
+    let mut out = String::new();
+    for i in 0..count {
+        if i > 0 {
+            out.push(' ');
+        }
+        let mut lexeme = Vec::new();
+        loop {
+            let b = cur.u8()?;
+            if b == 0 {
+                break;
+            }
+            lexeme.push(b);
+        }
+        let lexeme = String::from_utf8(lexeme).map_err(|_| bad(cur.index, cur.what))?;
+        out.push('\'');
+        for ch in lexeme.chars() {
+            if ch == '\'' || ch == '\\' {
+                out.push(ch);
+            }
+            out.push(ch);
+        }
+        out.push('\'');
+        let hi = cur.u8()?;
+        let lo = cur.u8()?;
+        let positions = u16::from_be_bytes([hi, lo]);
+        for n in 0..positions {
+            let hi = cur.u8()?;
+            let lo = cur.u8()?;
+            let word = u16::from_be_bytes([hi, lo]);
+            out.push(if n == 0 { ':' } else { ',' });
+            out.push_str(&(word & 0x3fff).to_string());
+            match word >> 14 {
+                3 => out.push('A'),
+                2 => out.push('B'),
+                1 => out.push('C'),
+                _ => {}
+            }
+        }
+    }
+    Ok(Tsvector(out))
+}
+
+pg_type!(
+    Tsvector,
+    PgKind::Tsvector,
+    "tsvector",
+    |v| v.0.clone(),
+    |c| read_tsvector(&mut c)
+);
+
 // ----- infinity --------------------------------------------------------------------------
 
 /// A date or timestamp that may be `-infinity` or `infinity`, which `chrono` cannot hold.
@@ -1000,7 +1077,7 @@ macro_rules! column_values {
 
 column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
-    [] Money; [] Inet; [] Cidr; [] MacAddr; [] Hstore;
+    [] Money; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Tsvector;
     [T: RangeBound] PgRange<T>;
     [T] Infinitable<T>;
 }
