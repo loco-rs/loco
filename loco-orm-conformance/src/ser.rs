@@ -324,19 +324,25 @@ pub fn bind(b: &Bind) -> Value {
 /// recorded for the diff only; the comparison looks at the attributes.
 #[must_use]
 pub fn record<M: Model>(m: &M) -> Value {
-    record_with(m, false)
+    record_of::<M>(m.__binds())
 }
 
 /// [`record`] for a trimmed `accounts` model: also the always-NULL wide column the oracle's
 /// table has. Opt-in, so no other model's serialization changes.
 #[must_use]
 pub fn record_wide_null<M: Model>(m: &M) -> Value {
-    record_with(m, true)
+    record_with::<M>(m.__binds(), true)
 }
 
-fn record_with<M: Model>(m: &M, wide_null: bool) -> Value {
+/// [`record`] of the column values themselves (an unsaved record holds no model).
+#[must_use]
+pub fn record_of<M: Model>(binds: Vec<Bind>) -> Value {
+    record_with::<M>(binds, false)
+}
+
+fn record_with<M: Model>(binds: Vec<Bind>, wide_null: bool) -> Value {
     let mut attrs = Map::new();
-    for (col, b) in M::COLUMNS.iter().zip(m.__binds()) {
+    for (col, b) in M::COLUMNS.iter().zip(binds) {
         // An integer enum attribute is its name, as Rails reads it.
         let stored = match b {
             Bind::I16(v) => Some(i64::from(v)),
@@ -370,6 +376,12 @@ fn record_with<M: Model>(m: &M, wide_null: bool) -> Value {
         attrs.insert("a".repeat(n), Value::Null);
     }
     json!({ "__record": M::NAME, "attributes": attrs })
+}
+
+impl<M: Model> Ser for loco_orm::write::Unsaved<M> {
+    fn ser(&self) -> Value {
+        record_of::<M>(self.__binds())
+    }
 }
 
 /// Implement [`Ser`] for model types (a blanket impl would overlap the others).

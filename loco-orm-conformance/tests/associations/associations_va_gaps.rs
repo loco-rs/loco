@@ -91,10 +91,28 @@ async fn associations__nested_error__test_no_index_when_singular_association() {
 
 #[tokio::test]
 async fn associations__has_one_associations__test_restrict_with_error_with_locale() {
-    // Rails L292: `Messages` renames an attribute in validation messages only; the restrict
-    // error is `Error::Restricted`, which takes no catalog.
-    if gap("i18n-restrict-attribute-name") {
-        return;
-    }
-    unreachable!("known gap: i18n-restrict-attribute-name");
+    use loco_orm::messages::Messages;
+    use loco_orm_conformance::ar::assoc::ag::AgRestrictedErrorOne as Firm;
+    use loco_orm_conformance::ar::assoc::e3::EAccount;
+    use loco_orm_conformance::ar::assoc::AsRails;
+    let cx = Cx::new(&["accounts", "companies"]).await;
+    let tx = cx.tx().await;
+    // `activerecord.attributes.restricted_with_error_firm.account: "firm account"`
+    let messages = Messages::new().relation_name(Firm::account, "firm account");
+    let firm = Firm::new().name("restrict").create(&tx).await.unwrap();
+    let account = firm
+        .assoc(Firm::account)
+        .create(EAccount::new().credit_limit(10), &tx)
+        .await
+        .unwrap();
+    check("L298", &Some(AsRails(&account)));
+    let destroyed = firm.clone().delete(&tx).await;
+    let errors = messages.translate::<Firm>(destroyed.as_ref().err().and_then(Error::validation).unwrap());
+    check("L302/0:assert", &!errors.full_messages().is_empty());
+    check("L303", &errors.full_messages().first());
+    check(
+        "L304",
+        &Firm::query().filter(Firm::name.eq("restrict")).exists(&tx).await.unwrap(),
+    );
+    check("L305", &firm.related(Firm::account).exists(&tx).await.unwrap());
 }

@@ -71,6 +71,9 @@ pub struct DatabaseError {
     pub message: String,
     /// The dialect that produced it.
     pub dialect: Dialect,
+    /// The statement that was running when it failed (Rails `StatementInvalid#sql`); `None`
+    /// for an error no statement caused (a connect, a pool).
+    pub statement: Option<std::sync::Arc<str>>,
 }
 
 /// Something a validation error is recorded on: a typed column constant. Every
@@ -114,6 +117,10 @@ pub enum ErrorKind {
     /// `numericality`: the value is not a number; `value` is what was rejected (`None` for the
     /// NULL of a typed number column, Rails' `value: nil`).
     NotANumber { value: Option<String> },
+    /// `dependent: :restrict_with_error`: the owner still has `relation` rows (`many`: a
+    /// collection, else a single row). The message names the relation, so a message catalog can
+    /// rename it (`activerecord.attributes.<model>.<relation>`).
+    Restricted { relation: &'static str, many: bool },
     /// A message of the caller's own (`errors.add(column, "text")`, a `custom` rule).
     Custom,
 }
@@ -153,6 +160,8 @@ impl ErrorKind {
             Self::Taken => "taken",
             Self::Required => "required",
             Self::NotANumber { .. } => "not_a_number",
+            Self::Restricted { many: true, .. } => "restrict_dependent_destroy.has_many",
+            Self::Restricted { many: false, .. } => "restrict_dependent_destroy.has_one",
             Self::Custom => "custom",
         }
     }
@@ -186,7 +195,19 @@ impl ErrorKind {
             Self::Taken => "has already been taken".into(),
             Self::Required => "must exist".into(),
             Self::NotANumber { .. } => "is not a number".into(),
+            Self::Restricted { relation, many } => {
+                Self::restricted_text(&humanize(relation).to_lowercase(), *many)
+            }
             Self::Custom => String::new(),
+        }
+    }
+
+    /// Rails' `restrict_dependent_destroy` text with the relation's name filled in.
+    pub(crate) fn restricted_text(record: &str, many: bool) -> String {
+        if many {
+            format!("Cannot delete record because dependent {record} exist")
+        } else {
+            format!("Cannot delete record because a dependent {record} exists")
         }
     }
 }
@@ -689,6 +710,15 @@ pub struct KeyLookup {
 }
 
 impl Error {
+    /// The SQL of the statement a database error came from (Rails `StatementInvalid#sql`).
+    #[must_use]
+    pub fn statement(&self) -> Option<&str> {
+        match self {
+            Self::Database(e) => e.statement.as_deref(),
+            _ => None,
+        }
+    }
+
     /// A row that had to exist does not (`NotFound` without a key to name).
     #[must_use]
     pub const fn not_found(model: &'static str) -> Self {

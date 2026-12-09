@@ -186,6 +186,36 @@ pub struct ViPerson {
     pub first_name: String,
 }
 
+/// `validate :should_be_favorite` then `validates_presence_of :job_id`, in the order Rails runs them.
+fn should_be_favorite_job(v: &Validator<ViJobReference>) {
+    if v.get(ViJobReference::favorite) != Some(true) {
+        v.base("should be favorite");
+    }
+    if v.get(ViJobReference::job_id).is_none() {
+        v.error_kind(ViJobReference::job_id, loco_orm::error::ErrorKind::Blank);
+    }
+}
+
+/// An anonymous `Reference` of the autosave i18n tests: `validate :should_be_favorite`,
+/// `validates_presence_of :job_id`.
+#[model(table = "references", validate = should_be_favorite_job)]
+pub struct ViJobReference {
+    pub id: Id<ViJobReference>,
+    pub person_id: Option<i32>,
+    pub job_id: Option<i32>,
+    pub favorite: Option<bool>,
+}
+
+/// An anonymous `Person` of the autosave i18n tests: `has_many :references, autosave: true,
+/// index_errors: true` and `has_one :reference, autosave: true`.
+#[model(table = "people")]
+#[has_many(references: ViJobReference, foreign_key = person_id, autosave)]
+#[has_one(reference: ViJobReference, foreign_key = person_id, autosave)]
+pub struct ViJobPerson {
+    pub id: Id<ViJobPerson>,
+    pub first_name: String,
+}
+
 // D268: the `Ser` impl for a loco_orm type moved to `src/ser_foreign.rs` (orphan rule: only the core crate may write it).
 // ---- nested errors from nested attributes (`nested_error_test`) ---------------------------------
 

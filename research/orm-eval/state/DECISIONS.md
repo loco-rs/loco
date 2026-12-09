@@ -1420,6 +1420,7 @@ See `research/orm-eval/state/decisions/D237.md`.
 | D272 | Layering (coordinator, for AT): `present` (presence/blank predicates), `filter` (filter_attributes) and `serialized` (serialize coders) are API-layer modules, rank 6 in scripts/orm/layers.py beside `model`. | Model-level features like D269's; nothing below exec imports them. |
 | D406 | n/a ruling batch for the IN and BE candidates: 17 rows per dialect become n/a (R17 x10, R13 x3, R10 x2, R03 x1, R18 x1), their 9 gap stubs are deleted, 9 candidates stay gapped, and the 3 log_subscriber rows are confirmed already n/a (D397). R17 divergences stated: `record-is-a-value`, `static-table-name`, `i64-key`, `every-value-is-a-bind` (owner ruling D93). See `research/orm-eval/state/decisions/D406.md`. | Rails bodies read row by row; each n/a row asserts something no typed loco-orm surface can answer (run-time table-name setters, mutated caller records, per-database executor config, schema-cache query counts). |
 | D401 | n/a ruling batch for the QR (D394), AG (D392) and SR (D396) candidates: 14 rows per dialect become n/a (R17 x8, R03 x4, R13 x1, R18 x1), their gap stubs are deleted, 15 rows stay gapped, and has_many `test_find_should_append_to_association_order` is reslugged `sti` -> `order_values`. See `research/orm-eval/state/decisions/D401.md`. | Rails bodies read row by row; each n/a row asserts something no typed loco-orm surface can answer. |
+| D402 | (QR) Oracle recorder records typed values (`oracle/lib/typed_values.rb`, spliced into 18 traces) for 55 D397 opaque/volatile assertion rows; advisory-lock L1121 stays volatile and is dropped. | Opaque Ruby objects and volatile strings cannot be matched by the Rust side; a typed table keyed by test id and line gives plain values. Whole-file re-records are not byte-stable, so `bin/splice_traces.rb` copies only the typed entries; everything else is byte-identical to HEAD (proof in D402.md). |
 | D396 | (SR) `serializable_hash` is a typed view, `Serializable`/`Spec`; `Serialized<T>` writes the empty document as NULL; gap rows ported: change_table exists queries, PG sequence ids, json schema dump. | A model has no `to_json` (SPEC §2), so `only`/`except`/`include` is a wrapper over the serde output. Rails dumps `{}`/`[]` of a class-constrained `serialize` as nil. User-implementable text codecs (serialized-attribute, custom-coder, custom-attribute-type) are ported through `Codec`/`Coded<C>` (SPEC 4.9.3); `SqlType` itself stays sealed. |
 | D395 | Unit BE: `Model::new_from(&record)`, `Clone` for the create shape, `Model::__initial()` in new-record dirty tracking, and `#[model(table_prefix, table_suffix, singular)]`. | Closes `draft-from-record` and `table-name-config` rows of base_test; Rails sets the table settings on a class at run time, loco-orm fixes them per model at the macro. |
 
@@ -1502,9 +1503,20 @@ See `research/orm-eval/state/decisions/D394.md`: unit QR, `Query::update_each` (
 
 Unit TG (wave 2, no code): per-row triage of the opaque/instrumentation/log-subscriber slugs. 6 rows proposed n/a (R07, R09, R13) via `decisions/D397/manifest-na.patch`; 26 rows assigned to QR/AH/AG/SR, 16 to a recorder change. See `research/orm-eval/state/decisions/D397.md`.
 
+## D405
+
+Unit IN (wave 2, batch 2): first-pass triage of ~20 connection/statement/query-cache/rendering gap rows (build / port / n/a-candidate, nothing marked n/a). See `research/orm-eval/state/decisions/D405.md`.
+
 ## D400
 
 See `research/orm-eval/state/decisions/D400.md` (SR addendum to D393): ids-writer, readonly and table-name rows ported; preload-through-hops closed; preload-grouped rows kept gapped with reasons.
+
+## D403
+
+See `research/orm-eval/state/decisions/D403.md` (SR r2): unsaved-record equality, I18n restrict/autosave names, and `#[belongs_to(.., default = path)]` ported; rows closed in GAPS-PP.
 ## D398
 
 Unit IN (wave 2): 21 statement-name / cached-statement-event / log-subscriber rows ported; `StatementEvent::{name, kind, cached, log_line}`, `Db::log_statements()` (tracing target `loco_orm::sql`). See `research/orm-eval/state/decisions/D398.md`.
+## D412
+
+Coordinator (owner request): a unit's GREEN after ACCEPT is a targeted verify (`verify.sh unit --through V4 --only <bins>`: V0/V1 in full, V3/V4 on the touched binaries); the full suite runs once per batch at base, which still gates every push. Incremental builds stay off (D227, verify 85 disk). See `research/orm-eval/state/decisions/D412.md`.

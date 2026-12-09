@@ -192,11 +192,9 @@
           "line": 122,
           "occurrence": 0,
           "kind": "assert",
-          "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::IndexDefinition"
-          },
+          "value": true,
+          "typed": true,
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -440,11 +438,9 @@
           "line": 82,
           "occurrence": 0,
           "kind": "assert",
-          "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::IndexDefinition"
-          },
+          "value": true,
+          "typed": true,
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
@@ -749,11 +745,9 @@
           "line": 166,
           "occurrence": 0,
           "kind": "assert",
-          "value": {
-            "__opaque": "ActiveRecord::ConnectionAdapters::IndexDefinition"
-          },
+          "value": true,
+          "typed": true,
           "passed": true,
-          "opaque": true,
           "statements": [
             {
               "sql": "BEGIN deferred TRANSACTION",
