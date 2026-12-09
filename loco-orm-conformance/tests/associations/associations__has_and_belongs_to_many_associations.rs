@@ -1527,22 +1527,6 @@ async fn associations__has_and_belongs_to_many_associations__test_updating_attri
     unreachable!("known gap: association-writers-memory");
 }
 
-#[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_association_2() {
-    if gap("association-deprecation") {
-        return;
-    }
-    unreachable!("known gap: association-deprecation");
-}
-
-#[tokio::test]
-async fn associations__has_and_belongs_to_many_associations__test_singular_association_ids_2() {
-    if gap("association-deprecation") {
-        return;
-    }
-    unreachable!("known gap: association-deprecation");
-}
-
 /// The computed column of `select_testing_posts`, named as Rails names it.
 #[model(table = "posts", key = none)]
 pub struct Marked {

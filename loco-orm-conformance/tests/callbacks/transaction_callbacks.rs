@@ -11,7 +11,7 @@
 //!
 //! Not ported, with the reason: the rows that register callbacks on a particular instance
 //! and expect only that instance to hear them (`..._for_new_record_if_create_succeeds_
-//! creating_through_association`, `..._and_doesnt_leaky`), the savepoint rows with
+//! creating_through_association`), the savepoint rows with
 //! per-instance counters, and the `TopicWithTitleHistory` rows, which expect Rails to run the
 //! commit callbacks once per instance rather than once per write. `touch` runs the commit
 //! callbacks and `after_touch`, and `before_commit` exists (unit A3, D127): the ports of those
@@ -986,25 +986,21 @@ async fn transaction_callbacks__test_after_commit_chain_not_called_on_errors() {
     }
 }
 
-// ---- the other known gaps (unit D2, D163) -----------------------------------------------------
+// ---- `..._and_doesnt_leaky` (unit AG, D392) ---------------------------------------------------
 
-/// A commit callback that saves (`commit-callback-writes`), and `..._and_doesnt_leaky`
-/// (`callback-writes`): Rails sets `@first.after_commit_block { .. }` on one instance and expects
-/// only that instance to run it. A loco hook is a function of the row, so it needs a per-instance
-/// flag on the record, which a `#[model]` struct does not carry.
-macro_rules! known_gap_row {
-    ($slug:literal, $($name:ident),*) => {$(
-        #[tokio::test]
-        async fn $name() {
-            if known_gap(OracleDialect::Sqlite, $slug) || known_gap(OracleDialect::Postgres, $slug) {
-                return;
-            }
-            unreachable!(concat!("known gap: ", $slug));
-        }
-    )*};
+/// `ReplyWithCallbacks.new(content: "foo")`, `save!`, then two more `save!` after `content = "bar"`:
+/// the `on: :create` commit callback ran once. Rails' `save_on_after_create` re-`save!`s inside the
+/// create's own `after_create`, a write with nothing changed that sends no statement; a loco
+/// `after_write` hook has no write access and the flag is a per-instance accessor, so the port
+/// drops it and keeps what is recorded, the commit history.
+#[tokio::test]
+async fn transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky() {
+    let cx = Cx::isolated(FIXTURES).await;
+    drop(tx::take_events());
+    let reply = TxReply::new().content("foo").create(cx.db()).await.unwrap();
+    let reply = reply.change().content("bar").update(cx.db()).await.unwrap();
+    let reply = reply.change().update(cx.db()).await.unwrap();
+    drop(reply);
+    let history: Vec<Sym> = tx::take_events().into_iter().map(Sym::new).collect();
+    check("L231", &history);
 }
-
-known_gap_row!(
-    "callback-writes",
-    transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky
-);

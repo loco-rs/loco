@@ -360,6 +360,12 @@ pub fn begin(id: &str, dialect: Dialect) {
     });
 }
 
+/// The dialect of the test in progress, if one is.
+#[must_use]
+pub fn current_dialect() -> Option<Dialect> {
+    lock(&STATE).as_ref().map(|st| st.dialect)
+}
+
 /// Whether Rails skipped this test on the current dialect.
 ///
 /// `skip if current_adapter?(..)` or `skip unless supports_..?` records the

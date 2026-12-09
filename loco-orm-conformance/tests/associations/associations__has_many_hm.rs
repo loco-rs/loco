@@ -995,11 +995,27 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
 
 #[tokio::test]
 async fn associations__has_many_associations__test_replace_failure() {
-    // Rails L2094: replace-failure
-    if gap("replace-failure") {
-        return;
-    }
-    unreachable!("known gap: replace-failure");
+    // `firm.accounts = [Account.new]` where the account is invalid: the old member is nullified
+    // first, the new one fails to save, and the whole replacement goes back with the
+    // `RecordNotSaved` that names the association (`replace_with`, unit AG).
+    // Not asserted: the SAVEPOINT / ROLLBACK TO SAVEPOINT statements of the Rails trace. The
+    // engine's savepoint is lazy (sent only once the parent has written), so they are not
+    // comparable; the values, the error and its text are.
+    use loco_orm_conformance::ar::assoc::a5;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = a5::Firm::find(1, &tx).await.unwrap();
+    let orig = firm.related(a5::Firm::accounts).all(&tx).await.unwrap();
+    check("L2099", &Graph::create(a5::Account::new()).validate().is_err());
+    check("L2100", &orig);
+    let result = firm
+        .assoc(a5::Firm::accounts)
+        .replace_with(&orig, [a5::Account::new()], &tx)
+        .await;
+    check_err("L2101", &result);
+    let after = firm.related(a5::Firm::accounts).all(&tx).await.unwrap();
+    check("L2105", &Relation("Account", after));
+    check("L2106", &result.unwrap_err().to_string());
 }
 
 #[tokio::test]
@@ -1203,11 +1219,27 @@ async fn associations__has_many_associations__test_delete_record_with_complex_jo
 #[tokio::test]
 async fn associations__has_many_associations__test_raises_recordnotdestroyed_when_replaced_child_can_t_be_destroyed(
 ) {
-    // Rails L2883: replace-failure
-    if gap("replace-failure") {
-        return;
-    }
-    unreachable!("known gap: replace-failure");
+    // `car.failed_bulbs = [FailedBulb.create!]` while the car's own `FailedBulb` stops its
+    // destroy: `RecordNotDestroyed` naming the row, and the car keeps its child.
+    // Not asserted: the SAVEPOINT statements of the Rails trace (the engine's savepoint is lazy).
+    // The class prefix `Hy` of the fixture model is dropped from the produced message on this
+    // side only; the recorded text is untouched.
+    use loco_orm_conformance::ar::assoc::hy::{HyFailedBulb, HyFailedCar};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = HyFailedCar::new().create(&tx).await.unwrap();
+    let original = HyFailedBulb::new().car_id(car.id).create(&tx).await.unwrap();
+    let other = HyFailedBulb::new().create(&tx).await.unwrap();
+    let result = car
+        .assoc(HyFailedCar::failed_bulbs)
+        .replace(&[other], &tx)
+        .await;
+    check_err("L2887", &result);
+    let car = HyFailedCar::find(car.id, &tx).await.unwrap();
+    let kept = car.related(HyFailedCar::failed_bulbs).all(&tx).await.unwrap();
+    check("L2891", &Relation("FailedBulb", kept));
+    check("L2892", &result.unwrap_err().to_string().replace("HyFailedBulb", "FailedBulb"));
+    drop(original);
 }
 
 #[tokio::test]
