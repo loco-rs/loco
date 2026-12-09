@@ -116,3 +116,30 @@ async fn unsafe_raw_sql__test_pluck_allows_auto_generated_attributes() {
         .await;
     check("L244", &counts);
 }
+
+#[tokio::test]
+async fn unsafe_raw_sql__test_order_always_allows_arel() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.order(Arel.sql("length(title)")).pluck(:title)`: the typed `length` expression.
+    let titles = Post::query()
+        .order_by(length(Post::title))
+        .select(Post::title)
+        .all(&tx)
+        .await;
+    check_unordered("L137", &titles);
+}
+
+#[tokio::test]
+async fn unsafe_raw_sql__test_pluck_always_allows_arel() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.includes(:comments).pluck(:title, Arel.sql("length(title)"))`.
+    let values = Post::query()
+        .eager_load(Post::comments)
+        .order_by((Post::id.asc(), Comment::id.asc()))
+        .select((Post::title, length(Post::title)))
+        .all(&tx)
+        .await;
+    check_unordered("L293", &values);
+}
