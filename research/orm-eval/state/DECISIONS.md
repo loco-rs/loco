@@ -1743,3 +1743,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D620 | HP | R09 s–z triage slice 1: transaction state after rollback (restore id / custom key / persisted after rolled-back destroy) ported on the table as the observable; assign-nil rows and object-protocol rows stay open | decisions/D620.md |
 | D621 | HP | `Savepoint::savepoint_name()` reports the Rails name `active_record_<depth>`; SQL identifier unchanged; ports test_savepoints_name | decisions/D621.md |
 | D622 | HP | `TransactionState` {Open, Committed, RolledBack} + `Transaction::state()` / `handle()` (`TransactionHandle` outlives commit/rollback); ports transaction_open, blank, state_from_rollback/commit; record.transaction_state() and mark_state rows deferred D205 | decisions/D622.md |
+| D623 | HP | relation/structural_compatibility_test: 4 rows ported by asking `Query::or` (D118) the compatibility question; no new API | decisions/D623.md |
