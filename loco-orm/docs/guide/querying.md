@@ -6699,3 +6699,20 @@ Rails' Arel `Arel::Nodes::Extract` (`attr.extract("year")`, `.as("y")`). `extrac
 `Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`, `DayOfYear`, `Epoch`, `Date`), never a string. The expression is `i64`
 and nullable, as sent: PostgreSQL 14+ answers `numeric`, so wrap it in `cast::<i64, _>(..)` when you read it into an
 integer.
+
+## 167. Lateral joins, `join_lateral` (CW, D562)
+
+```rust,ignore
+let sub = Owner::filter(Owner::name.like("a%")).select(Owner::id);
+let names = Owner::query()
+    .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(Owner::id))
+    .select(Owner::name)
+    .all(db)
+    .await?;
+```
+
+Rails' Arel `Arel::Nodes::Lateral` (`LATERAL (select) alias`). `join_lateral` is `join_derived` with the `LATERAL`
+keyword: `INNER JOIN LATERAL (select) AS "bar" ON ..`, the alias being the table name of the shape `Bar`;
+`left_join_lateral` is the `LEFT JOIN` form and makes the shape optional. It renders the same text on every dialect, as
+Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs. `tests/cw_lateral.rs` runs this page
+(`guide_lateral`).

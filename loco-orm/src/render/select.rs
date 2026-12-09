@@ -176,6 +176,9 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
             " INNER JOIN "
         });
         if let Some(inner) = &join.source {
+            if join.lateral {
+                out.push("LATERAL ");
+            }
             out.push("(");
             select_into::<D, S>(inner, out)?;
             out.push(")");

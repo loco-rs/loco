@@ -994,6 +994,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
+            lateral: false,
             source: Some(Box::new(select.ast)),
             left: false,
             assoc: None,
@@ -1017,6 +1018,57 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<Opt<N>>, I>,
     {
         self.ast.joins.push(JoinAst {
+            lateral: false,
+            source: Some(Box::new(select.ast)),
+            left: true,
+            assoc: None,
+            table: N::TABLE,
+            alias: Some(N::TABLE),
+            on: condition.node(),
+        });
+        self.rescope()
+    }
+
+    /// `INNER JOIN LATERAL (select) AS <N::TABLE> ON <condition>` (D562, Arel `Nodes::Lateral`): as
+    /// [`join_derived`](Self::join_derived), and the select may read the tables joined before it.
+    /// Arel writes `LATERAL (..)` on every dialect; PostgreSQL runs it and SQLite rejects it when
+    /// the statement runs, as in Rails.
+    pub fn join_lateral<N, S2, T, I>(
+        mut self,
+        select: Select<S2, N::Row>,
+        condition: Cond<T>,
+    ) -> Query<M, S::Plus<N>, L>
+    where
+        N: Model + compose::Shaped,
+        S: Scope,
+        T: Within<S::Plus<N>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            lateral: true,
+            source: Some(Box::new(select.ast)),
+            left: false,
+            assoc: None,
+            table: N::TABLE,
+            alias: Some(N::TABLE),
+            on: condition.node(),
+        });
+        self.rescope()
+    }
+
+    /// `LEFT JOIN LATERAL (select) AS <N::TABLE> ON <condition>`: as
+    /// [`join_lateral`](Self::join_lateral), and the derived table's columns are nullable.
+    pub fn left_join_lateral<N, S2, T, I>(
+        mut self,
+        select: Select<S2, N::Row>,
+        condition: Cond<T>,
+    ) -> Query<M, S::Plus<Opt<N>>, L>
+    where
+        N: Model + compose::Shaped,
+        S: Scope,
+        T: Within<S::Plus<Opt<N>>, I>,
+    {
+        self.ast.joins.push(JoinAst {
+            lateral: true,
             source: Some(Box::new(select.ast)),
             left: true,
             assoc: None,
@@ -1036,6 +1088,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
+            lateral: false,
             source: None,
             left: false,
             assoc: None,
@@ -1054,6 +1107,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         T: Within<S::Plus<N>, I>,
     {
         self.ast.joins.push(JoinAst {
+            lateral: false,
             source: None,
             left: true,
             assoc: None,

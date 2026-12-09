@@ -3514,5 +3514,7 @@ Built rows (D459): `Built::read(col)` reads an unsaved built row as a record: th
 Scoped nested create (D495): `Query::create_with_nested(Parent::children, params)` is Rails `create_with(children_attributes: [..])`; `.create(new, db)` merges the relation's pinned values under `new` and saves the parent with its children, `.find_or_create_by(cond, new, db)` creates only on a miss (guide §158).
 
 Date parts (D561): `sql::extract(DatePart::Year, col)` is Arel `Extract`; it renders `EXTRACT(<PART> FROM x)` on every dialect, as Arel's ToSql does. PostgreSQL runs it; SQLite rejects it at run time, as in Rails. Typed `i64` nullable and sent as written, so PostgreSQL's `numeric` needs `cast::<i64, _>(..)` to read (guide §166).
+
+Lateral joins (D562): `Query::join_lateral::<N>(select, cond)` / `left_join_lateral` render `JOIN LATERAL (select) AS "<N::TABLE>" ON cond` on every dialect, as Arel's ToSql does. PostgreSQL runs it; SQLite rejects it at run time, as in Rails (guide §167).
 `Query::narrow_select` / `Query::reselect` / `Select::merge_select` (D458, guide §169): a scope may narrow the select list; `select` appends to it, `reselect` replaces it, `count` counts its single column, whole-record reads of a narrowed query are `Error::Configuration`; `merge_select` appends the merged projection and reads `(T, T2)`.
 `Select::eager_load` / `Select::with` (D458): a projected select may join a relation (`eager_load`); `with` is a documented no-op on a projection.
