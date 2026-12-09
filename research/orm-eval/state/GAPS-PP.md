@@ -732,3 +732,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | D925 (CO) | `delete_all` on a query with `with_cte` built: the CTE leads the DELETE (`WITH c AS (..) DELETE FROM t WHERE ..`), also with a limit/joins key subselect; `update_all` and soft-delete models still `Unsupported`; social.41 uses it; test `co_features.rs` both dialects | D925 |
 | recursive-cte-day-series | SA | CLOSED (D948): `add_days` built; analytics.03 typed with a recursive CTE and LEFT JOIN | D948 |
 | shapes-gaps | BK | booking has no PG tier; cms S.rows.empty crashes both engines on missing anchors; large/tree/time shapes not applied (D892) | D892 |
+| shapes-gaps | BK | cms S.rows.empty crash CLOSED (D893); booking PG tier and S.tree/large/time shapes still open | D893 |
