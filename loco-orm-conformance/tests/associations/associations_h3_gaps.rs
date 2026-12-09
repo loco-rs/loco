@@ -7,6 +7,7 @@ use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, Stric
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::ar::assoc::bk::BkDeveloper;
+use loco_orm_conformance::ar::assoc::f3::AuthorFavorite;
 use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::ar::ij::{Author as IjAuthor, Post as IjPost};
 use loco_orm_conformance::prelude::*;
@@ -97,11 +98,21 @@ async fn associations__has_many_through_associations__test_save_returns_falsy_wh
 #[tokio::test]
 async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks(
 ) {
-    // the callback is on the join association (`has_many :pet_treasures, before_add:`) and reads `added.pet` of the join record a through `<<` builds; a through attach fires the through relation's callbacks, not the join relation's.
-    if gap("association-callbacks-build") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks-build");
+    // the callback is on the join association (`has_many :pet_treasures, before_add:` / `after_add:`)
+    // and reads the join row's pet; a through `<<` runs the join relation's callbacks on the join
+    // row it writes (D460). The owner is stored: an unsaved owner has no typed form.
+    use loco_orm_conformance::ar::assoc::cb::{CbPet, CbTreasure, CbTreasureAfter};
+    let cx = Cx::new(&["pets", "owners"]).await;
+    let tx = cx.tx().await;
+    let mochi = CbPet::find(3, &tx).await.unwrap();
+    let before = CbTreasure::new().name("sentient").create(&tx).await.unwrap();
+    before.assoc(CbTreasure::pets).push(&mochi, &tx).await.unwrap();
+    let pets = before.related(CbTreasure::pets).all(&tx).await;
+    check("L1652", &relation("Pet", &pets));
+    let after = CbTreasureAfter::new().name("sentient").create(&tx).await.unwrap();
+    after.assoc(CbTreasureAfter::pets).push(&mochi, &tx).await.unwrap();
+    let pets = after.related(CbTreasureAfter::pets).all(&tx).await;
+    check("L1652", &relation("Pet", &pets));
 }
 
 #[tokio::test]
@@ -425,11 +436,29 @@ async fn associations__test_preload_grouped_queries_with_already_loaded_records(
 
 #[tokio::test]
 async fn associations__test_preload_through_records_with_already_loaded_middle_record() {
-    // Rails L930: the loaded record is the MIDDLE level of a through chain (`Member.organization`, then `organization_member_details_2` through it). D431's `Row::Loaded` skips a loaded ROOT row only; a loaded middle level has no entry point, and `t1::Member` declares neither through relation
-    if gap("preload-loaded-rows") {
-        return;
-    }
-    unreachable!("known gap: preload-loaded-rows");
+    // Rails L930: `member.organization` is loaded (the middle level of `organization_member_details_2`),
+    // then the preload reads only the last link: one statement, and no read afterwards (D449d).
+    use loco_orm_conformance::ar::assoc::n1::{Member, MemberDetail};
+    let cx = Cx::new(&["members", "member_details", "member_types", "organizations"]).await;
+    let tx = cx.tx().await;
+    let member = Member::find(1, &tx).await.unwrap();
+    let organization = member.related(Member::organization).first(&tx).await.unwrap().unwrap();
+    let (loaded, sql) = capture(async {
+        Preloader::on(vec![member.clone()])
+            .with(Member::organization_member_details_2.via_loaded(&member, &organization))
+            .run(&tx)
+            .await
+    })
+    .await;
+    check("L936/1:assert_equal", &sql.statements.len());
+    let members = loaded.unwrap();
+    let (mut ids, reads) = capture(async {
+        members[0].organization_member_details_2().iter().map(|d: &MemberDetail| d.id).collect::<Vec<_>>()
+    })
+    .await;
+    ids.sort();
+    check("L940/0:assert_equal", &ids);
+    check("L940/3:assert_equal", &reads.statements.len());
 }
 
 #[tokio::test]
@@ -456,13 +485,90 @@ async fn associations__test_preload_with_through_instance_dependent_scope() {
     unreachable!("known gap: association-scope");
 }
 
+/// Rails L1032: both chains' `discounts` read is one statement (five in all), and rows that carry
+/// the `line_items` chain already need only the other chain (three).
 #[tokio::test]
 async fn associations__test_some_already_loaded_associations() {
-    // Rails L1032: 5 statements need the discounts of both chains in one statement (only the first level is grouped), and 3 need a loaded level skipped
-    if gap("preload-grouped-levels") {
-        return;
+    use loco_orm::Preloader;
+    use loco_orm_conformance::ar::assoc::pl::{
+        PlDiscount, PlInvoice, PlLineItem, PlLineItemDiscountApplication, PlShippingLine,
+        PlShippingLineDiscountApplication,
+    };
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let item_discount = PlDiscount::new().amount(5).create(&tx).await.unwrap();
+    let shipping_discount = PlDiscount::new().amount(20).create(&tx).await.unwrap();
+    let invoice = PlInvoice::new().create(&tx).await.unwrap();
+    let line_item = PlLineItem::new().amount(20).invoice_id(invoice.id).create(&tx).await.unwrap();
+    PlLineItemDiscountApplication::new()
+        .line_item_id(line_item.id)
+        .discount_id(item_discount.id)
+        .create(&tx)
+        .await
+        .unwrap();
+    let shipping_line =
+        PlShippingLine::new().amount(50).invoice_id(invoice.id).create(&tx).await.unwrap();
+    PlShippingLineDiscountApplication::new()
+        .shipping_line_id(shipping_line.id)
+        .discount_id(shipping_discount.id)
+        .create(&tx)
+        .await
+        .unwrap();
+
+    let (loaded, sql) = capture(
+        Preloader::on(vec![invoice.clone()])
+            .with(PlInvoice::line_items.with(
+                PlLineItem::discount_applications.with(PlLineItemDiscountApplication::discount),
+            ))
+            .with(PlInvoice::shipping_lines.with(
+                PlShippingLine::discount_applications.with(PlShippingLineDiscountApplication::discount),
+            ))
+            .run(&tx),
+    )
+    .await;
+    check("L1053", &sql.statements.len());
+    let loaded = loaded.unwrap();
+    let (none, reads) = capture(async {
+        let invoice = &loaded[0];
+        invoice.line_items()[0].discount_applications()[0].discount().is_some()
+            && invoice.shipping_lines()[0].discount_applications()[0].discount().is_some()
+    })
+    .await;
+    if !none {
+        panic!("a discount was not loaded");
     }
-    unreachable!("known gap: preload-grouped-levels");
+    check("L1061", &reads.statements.len());
+
+    // `invoice.reload` and the lazy reads of `line_items` and their discount applications.
+    let (rows, _) = capture(
+        PlInvoice::query()
+            .filter(PlInvoice::id.eq(invoice.id))
+            .with(PlInvoice::line_items.with(
+                PlLineItem::discount_applications.with(PlLineItemDiscountApplication::discount),
+            ))
+            .all(&tx),
+    )
+    .await;
+    let (loaded, sql) = capture(
+        Preloader::loaded(rows.unwrap())
+            .with(PlInvoice::shipping_lines.with(
+                PlShippingLine::discount_applications.with(PlShippingLineDiscountApplication::discount),
+            ))
+            .run(&tx),
+    )
+    .await;
+    check("L1072", &sql.statements.len());
+    let loaded = loaded.unwrap();
+    let (none, reads) = capture(async {
+        let invoice = &loaded[0];
+        invoice.line_items()[0].discount_applications()[0].discount().is_some()
+            && invoice.shipping_lines()[0].discount_applications()[0].discount().is_some()
+    })
+    .await;
+    if !none {
+        panic!("a discount was not loaded");
+    }
+    check("L1080", &reads.statements.len());
 }
 
 /// `PreloaderTest`'s fixtures the second-level rows read.
@@ -520,10 +626,27 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
 
 #[tokio::test]
 async fn associations__test_preload_with_grouping_sets_inverse_association() {
-    if gap("inverse-of") {
-        return;
-    }
-    unreachable!("known gap: inverse-of");
+    let cx = Cx::new(&["author_favorites", "authors"]).await;
+    let tx = cx.tx().await;
+    let favorites = AuthorFavorite::query().order_by(AuthorFavorite::id).all(&tx).await.unwrap();
+    // `Preloader.new(records: favorites, associations: [:author, :favorite_author])`: both
+    // `belongs_to` read the one `authors` table, so one statement serves the pair.
+    let (favorites, sql) = capture(async {
+        Preloader::on(favorites)
+            .with(AuthorFavorite::author)
+            .with(AuthorFavorite::favorite_author)
+            .run(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1151", &sql.statements.len());
+    let (_, reads) = capture(async {
+        let first = favorites.first().unwrap();
+        (first.author().is_some(), first.favorite_author().is_some())
+    })
+    .await;
+    check("L1156", &reads.statements.len());
 }
 
 #[tokio::test]

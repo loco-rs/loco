@@ -431,12 +431,79 @@ async fn autosave_association__test_should_not_raise_error() {
     check("L2441", &saved.is_ok());
 }
 
+// ---- nested deletion that breaks the owner's rule (autosave_association_test.rb:2447) -------------
+//
+// `Ship` validates "at least two parts that are not marked for destruction": `size(min = 2)` over
+// the resulting children of the stored ship, the table's rows and the nested ones together.
+
+/// `Part`: a row of `ship_parts`.
+#[model(table = "ship_parts", params)]
+pub struct NdPart {
+    pub id: Id<NdPart>,
+    pub name: Option<String>,
+    pub ship_id: Option<Id<NdShip>>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+}
+loco_orm_conformance::ser_model!(NdPart);
+
+/// `Ship` of the test: `has_many :parts` with nested attributes and the two-parts rule.
+#[model(table = "ships", params)]
+#[has_many(parts: NdPart, foreign_key = ship_id, nested(allow_destroy), size(min = 2))]
+pub struct NdShip {
+    pub id: Id<NdShip>,
+    pub name: Option<String>,
+    pub pirate_id: Option<Id<NdPirate>>,
+}
+
+/// `Pirate` of the test: `has_many :ships` with nested attributes.
+#[model(table = "pirates")]
+#[has_many(ships: NdShip, foreign_key = pirate_id, nested(allow_destroy), autosave)]
+pub struct NdPirate {
+    pub id: Id<NdPirate>,
+}
+
 #[tokio::test]
 async fn autosave_association__test_should_be_invalid_when_nested_attributes_deletion_breaks_validation(
 ) {
-    if gap("nested-destroy-validation") {
-        return;
-    }
-    unreachable!("known gap: nested-destroy-validation");
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // The recorder's sequences are not reset between tests: the ship was the 39th (sqlite), the
+    // first (postgres) of its table, the part the first of its own.
+    let next_ship = if Dialect::current() == Dialect::Postgres { 1 } else { 39 };
+    seed_next_id(&tx, "ships", next_ship).await;
+    seed_next_id(&tx, "ship_parts", 1).await;
+    let pirate = NdPirate::new().create(&tx).await.unwrap();
+    let ship = NdShip::new().pirate_id(pirate.id).create(&tx).await.unwrap();
+    let part = NdPart::new().ship_id(ship.id).create(&tx).await.unwrap();
+    NdPart::new().ship_id(ship.id).create(&tx).await.unwrap();
+    let params: NdPartParams = serde_json::from_str(&format!(
+        r#"{{"id": {}, "_destroy": true}}"#,
+        part.id.get()
+    ))
+    .unwrap();
+    let saved = Graph::of(&pirate)
+        .has_many(
+            NdPirate::ships,
+            Graph::of(&ship).nested(NdShip::parts, params),
+        )
+        .save(&tx)
+        .await;
+    check("L2493", &saved.is_ok());
+    let Err(loco_orm::error::Error::Validation(errors)) = saved else {
+        panic!("deleting a part must break the ship's rule");
+    };
+    // `part.reload` still finds the row.
+    check("L2494", &NdPart::find(part.id, &tx).await.unwrap());
+    // Rails' custom `has_at_least_two_parts` message is the `size(min = 2)` failure, filed under
+    // the pirate's `ships.parts` by the nested attributes.
+    let two_parts: Vec<&str> = errors
+        .details()
+        .filter(|(name, kind, _)| {
+            *name == "ships.parts" && **kind == loco_orm::error::ErrorKind::TooShort { count: 2 }
+        })
+        .map(|_| "must have at least two parts")
+        .collect();
+    check("L2497", &two_parts);
+    check("L2498", &two_parts);
 }
-

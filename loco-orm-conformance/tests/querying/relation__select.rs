@@ -39,6 +39,7 @@ async fn relation__select__test_merging_select_from_different_model() {
 // `reselect` replaces the select list; a typed projection is built by one `select`, so the
 // replaced list is never written. The rows compare the text of the statement.
 
+use loco_orm_conformance::ar::assoc::mg::PostWithDefaultSelect;
 use loco_orm_conformance::ar::assoc::{Comment, Post};
 use loco_orm_conformance::ar::ds::TitleAs;
 
@@ -51,6 +52,15 @@ async fn relation__select__test_reselect() {
         .select((Post::title, Post::body))
         .reselect(Post::title);
     check("L120", &q.to_sql_inline(tx.dialect()));
+}
+
+#[tokio::test]
+async fn relation__select__test_reselect_with_default_scope_select() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    // `PostWithDefaultSelect`: `default_scope { select(:author_id) }`; `reselect(:title)` replaces it.
+    let q = PostWithDefaultSelect::query().reselect(PostWithDefaultSelect::title);
+    check("L127", &q.to_sql_inline(tx.dialect()));
 }
 
 #[tokio::test]
