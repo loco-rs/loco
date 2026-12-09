@@ -315,6 +315,8 @@ column_types! {
     circle => ColType::Pg(PgKind::Circle);
     /// PostgreSQL `money`.
     money => ColType::Pg(PgKind::Money);
+    /// PostgreSQL `oid`.
+    oid => ColType::Pg(PgKind::Oid);
     /// PostgreSQL `inet`.
     inet => ColType::Pg(PgKind::Inet);
     /// PostgreSQL `cidr`.

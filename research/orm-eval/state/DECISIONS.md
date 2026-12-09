@@ -1929,3 +1929,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D912 | CM | ENCRYPTION-PRIMITIVES.md: per-row tests (tests/crypto_rows.rs, 34) for cipher/key/key_generator/encryptor/null/encrypting-only/read-only/scheme; configurable left to AR contexts; no oracle area exists so rows are not oracle-checked | decisions/D912.md |
 | D913 | CM | pg-extensions: schema-qualified enable/disable_extension, extensions() qualifies off-search-path schemas, extension_enabled; tests/pg_extensions.rs (9) | decisions/D913.md |
 | D914 | CM | pg-constraint-ddl/pg-expression-index: validate_* ops invert to a no-op (Rails revert semantics) instead of Irreversible; tests/pg_invertible.rs (3 rows) | decisions/D914.md |
+| D915 | CM | pg-oid: pg::Oid(u32) PG-only column type + t.oid() migration column; tests/pg_oid.rs (2 rows) | decisions/D915.md |

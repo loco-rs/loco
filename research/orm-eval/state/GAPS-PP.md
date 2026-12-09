@@ -727,3 +727,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
 - D913 (CM): pg-extensions covered by tests/pg_extensions.rs (9 rows); manifest rows unchanged.
 - D914 (CM): validate_* migration ops have a no-op inverse; pg_invertible.rs covers 3 rows; manifest rows unchanged.
+- D915 (CM): pg::Oid / t.oid() added; pg_oid.rs covers 2 rows; manifest rows unchanged.
