@@ -11,8 +11,9 @@ area = "misc"
 ruby = "test_strict_loding_violation"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "na(R01)"
-decision = "D255"
+status = "na(R17)"
+decision = "D724"
+tags = ["was:na(R01)", "spec:D724"]
 
 [[test]]
 id = "structured_event_subscriber__test_schema_statements_are_ignored"

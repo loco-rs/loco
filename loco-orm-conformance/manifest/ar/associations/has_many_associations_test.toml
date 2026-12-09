@@ -2755,7 +2755,9 @@ area = "associations"
 ruby = "test_collection_association_with_private_kernel_method"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "associations__has_many_associations__test_association_with_or_doesnt_set_inverse_instance_key"
@@ -3184,8 +3186,8 @@ ruby = "test_loading_association_in_validate_callback_doesnt_affect_persistence"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "na(R01)"
-decision = "D127"
-tags = ["was:na(R01)", "t1e:was:port"]
+decision = "D724"
+tags = ["was:na(R01)", "t1e:was:port", "spec:D724"]
 
 [[test]]
 id = "associations__has_many_associations__test_create_children_could_be_rolled_back_by_after_save"
