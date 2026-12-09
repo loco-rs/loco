@@ -49,6 +49,20 @@ welcome:
 `habtm(Post::tags)` makes the key `tags` a list of labels of the target: `tags: [rust, orm]`
 writes one join row per label.
 
+`refer_morph("commentable", Comment::commentable)` makes the key a polymorphic reference
+written `label (Type)`: `commentable: welcome (Post)` writes `commentable_id` as
+`identify("welcome")` and `commentable_type` as `Post`, the text as written. A value
+without the parenthesised type is an error.
+
+Integer enums: `enum_names("tickets", "status", &[("draft", Status::Draft), ("live",
+Status::Live)])` lets a row say `status: live`; an unknown name lists the valid ones. A
+string enum needs nothing, since its stored text is the YAML value.
+
+A `_fixture:` block is read like Rails': `ignore: [template]` drops those labels, and
+`model_class:` must name the model passed to `table` (the type, not the file, picks the
+model). `table_file::<Ticket>("fixtures/blog/tickets.yml")` reads a file from any
+subdirectory.
+
 There is no ERB. A `<%` in a value is an error rather than text; compute values in
 Rust, or write them out.
 
@@ -78,7 +92,5 @@ Not yet implemented, with the Rails behaviour they would match
 (deferred: fixtures):
 
 - Join-table fixture files (inline lists are built: section 2).
-- Polymorphic label references (`author: david (Person)`), `_fixture: model_class:`
-  and enum names in YAML.
-- Fixture files in subdirectories, `omap` ordering and a binary-column file loader.
+- `omap` ordering and a binary-column file loader.
 - Resetting sequences after loading explicit ids.

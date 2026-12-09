@@ -42,6 +42,47 @@ pub struct Post {
     pub meta: Json<serde_json::Value>,
 }
 
+#[model(table = "fx_comments")]
+pub struct Comment {
+    pub id: Id<Comment>,
+    pub body: String,
+    #[morph_to(Post, Author)]
+    pub commentable: Commentable,
+}
+
+const COMMENTS: &str = "
+first:
+  body: Nice
+  commentable: welcome (Post)
+second:
+  body: Hi
+  commentable: david (Author)
+";
+
+#[db_enum(int)]
+pub enum Status {
+    Draft = 0,
+    Live = 2,
+}
+
+#[model(table = "fx_tickets")]
+pub struct Ticket {
+    pub id: Id<Ticket>,
+    pub status: Status,
+}
+
+const TICKETS: &str = "
+_fixture:
+  model_class: fixtures_features::Ticket
+  ignore: [template]
+template:
+  status: draft
+one:
+  status: live
+two:
+  status: 0
+";
+
 const AUTHORS: &str = "
 DEFAULTS:
   active: true
@@ -110,7 +151,13 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
             "jsonb",
         ),
     };
-    for table in ["fx_posts_tags", "fx_posts", "fx_tags", "fx_authors"] {
+    for table in [
+        "fx_comments",
+        "fx_posts_tags",
+        "fx_posts",
+        "fx_tags",
+        "fx_authors",
+    ] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
             .run(db)
             .await?;
@@ -122,6 +169,16 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fx_posts (id {pk}, author_id {int} NOT NULL REFERENCES fx_authors(id), title {text} NOT NULL, meta {json} NOT NULL)"
+    ))
+    .run(db)
+    .await?;
+    raw::execute(&format!(
+        "CREATE TABLE fx_comments (id {pk}, body {text} NOT NULL, commentable_type {text} NOT NULL, commentable_id {int} NOT NULL)"
+    ))
+    .run(db)
+    .await?;
+    raw::execute(&format!(
+        "CREATE TABLE fx_tickets (id {pk}, status INTEGER NOT NULL)"
     ))
     .run(db)
     .await?;
@@ -219,12 +276,95 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         0
     );
 
+    // Polymorphic references: `label (Type)` fills both columns.
+    let poly = fixtures()
+        .table::<Comment>(COMMENTS)
+        .unwrap()
+        .refer_morph("commentable", Comment::commentable);
+    let tx = db.begin().await?;
+    poly.load(&tx).await?;
+    let first = poly.get::<Comment, _>("first", &tx).await?;
+    assert_eq!(
+        first.commentable,
+        Commentable::from(Id::<Post>::new(identify("welcome")))
+    );
+    let second = poly.get::<Comment, _>("second", &tx).await?;
+    assert_eq!(
+        second.commentable,
+        Commentable::from(Id::<Author>::new(identify("david")))
+    );
+    drop(tx);
+    for bad in [
+        "x:\n  body: b\n  commentable: welcome\n",
+        "x:\n  body: b\n  commentable: ' (Post)'\n",
+    ] {
+        let tx = db.begin().await?;
+        let e = Fixtures::new()
+            .table::<Comment>(bad)
+            .unwrap()
+            .refer_morph("commentable", Comment::commentable)
+            .load(&tx)
+            .await
+            .unwrap_err();
+        assert!(e.to_string().contains("label (Type)"), "{e}");
+    }
+
+    // `_fixture:` (model_class, ignore), enum names, and a file in a subdirectory.
+    let dir = std::env::temp_dir().join(format!("loco_orm_fx_{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("blog")).unwrap();
+    std::fs::write(dir.join("blog/tickets.yml"), TICKETS).unwrap();
+    let names = [("draft", Status::Draft), ("live", Status::Live)];
+    let tickets = Fixtures::new()
+        .table_file::<Ticket>(dir.join("blog/tickets.yml"))
+        .unwrap()
+        .enum_names("fx_tickets", "status", &names);
+    assert_eq!(tickets.labels::<Ticket>().len(), 2);
+    let tx = db.begin().await?;
+    tickets.load(&tx).await?;
+    assert_eq!(
+        tickets.get::<Ticket, _>("one", &tx).await?.status,
+        Status::Live
+    );
+    assert_eq!(
+        tickets.get::<Ticket, _>("two", &tx).await?.status,
+        Status::Draft
+    );
+    drop(tx);
+    // A name that is not a variant lists the variants; a wrong model_class is refused.
+    let tx = db.begin().await?;
+    let e = Fixtures::new()
+        .table::<Ticket>("x:\n  status: nope\n")
+        .unwrap()
+        .enum_names("fx_tickets", "status", &names)
+        .load(&tx)
+        .await
+        .unwrap_err();
+    assert!(e.to_string().contains("draft, live"), "{e}");
+    drop(tx);
+    let e = Fixtures::new()
+        .table::<Author>("_fixture:\n  model_class: Ticket\n")
+        .unwrap_err();
+    assert!(e.to_string().contains("model_class"), "{e}");
+    assert!(Fixtures::new()
+        .table::<Author>("_fixture:\n  bogus: 1\n")
+        .is_err());
+    assert!(Fixtures::new()
+        .table_file::<Ticket>(dir.join("missing.yml"))
+        .is_err());
+    std::fs::remove_dir_all(&dir).unwrap();
+
     // Fixtures written to a database stay when the transaction commits.
     let tx = db.begin().await?;
     fx.load(&tx).await?;
     tx.commit().await?;
     assert_eq!(Post::query().all(db).await?.len(), 2);
-    for table in ["fx_posts_tags", "fx_posts", "fx_tags", "fx_authors"] {
+    for table in [
+        "fx_comments",
+        "fx_posts_tags",
+        "fx_posts",
+        "fx_tags",
+        "fx_authors",
+    ] {
         raw::execute(&format!("DROP TABLE {table}")).run(db).await?;
     }
     Ok(())

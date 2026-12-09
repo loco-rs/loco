@@ -49,8 +49,8 @@ use crate::ast::Statement;
 use crate::error::{Error, Result};
 use crate::exec::{Dialect, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
-use crate::model::{ColumnInfo, Keyed, Model};
-use crate::types::{Bind, Element, Id, LogicalType, Timestamp};
+use crate::model::{ColumnInfo, Keyed, Model, Morph};
+use crate::types::{Bind, DbIntEnum, Element, Id, LogicalType, Timestamp};
 
 /// Rails' `ActiveRecord::FixtureSet::MAX_ID`.
 const MAX_ID: u32 = (1 << 30) - 1;
@@ -93,6 +93,10 @@ struct TableSet {
     refs: Vec<(&'static str, &'static str)>,
     /// `has_and_belongs_to_many`: `(key in the YAML, join table, owner column, target column)`.
     habtm: Vec<(&'static str, &'static str, &'static str, &'static str)>,
+    /// `#[morph_to]`: `(key in the YAML, type column, id column)`.
+    morphs: Vec<(&'static str, &'static str, &'static str)>,
+    /// Integer enum names: `(column, [(name, stored)])`.
+    enums: Vec<(&'static str, Vec<(&'static str, i32)>)>,
     rows: Vec<Row>,
 }
 
@@ -120,7 +124,18 @@ impl Fixtures {
     /// the YAML is the only thing done here; columns and values are checked at
     /// [`load`](Self::load).
     pub fn table<M: Model>(mut self, yaml: &str) -> Result<Self> {
-        let rows = parse(M::TABLE, yaml)?;
+        let (rows, model_class) = parse(M::TABLE, yaml)?;
+        if let Some(class) = model_class {
+            let last = |name: &str| name.rsplit("::").next().unwrap_or(name).to_string();
+            if last(&class) != last(M::NAME) {
+                return Err(Error::Configuration(format!(
+                    "fixtures {}: `_fixture: model_class: {class}` is not {}; the model is the type \
+                     passed to `table`",
+                    M::TABLE,
+                    M::NAME
+                )));
+            }
+        }
         self.tables.push(TableSet {
             table: M::TABLE,
             model: M::NAME,
@@ -129,6 +144,8 @@ impl Fixtures {
             updated: M::UPDATED_AT,
             refs: Vec::new(),
             habtm: Vec::new(),
+            morphs: Vec::new(),
+            enums: Vec::new(),
             rows,
         });
         Ok(self)
@@ -141,6 +158,40 @@ impl Fixtures {
             Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
         })?;
         self.table::<M>(&text)
+    }
+
+    /// [`table`](Self::table), reading the file at `path`, which may sit in a subdirectory
+    /// (`fixtures/blog/posts.yml`): the file name has no bearing on the table, `M` does.
+    pub fn table_file<M: Model>(self, path: impl AsRef<std::path::Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let text = std::fs::read_to_string(path).map_err(|e| {
+            Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
+        })?;
+        self.table::<M>(&text)
+    }
+
+    /// Let the YAML name an integer enum's variants: with `#[db_enum(int)]` on `Status`,
+    /// `enum_names(Post::status_column, &[("active", Status::Active)])` lets a row say
+    /// `status: active` for the stored integer, as Rails' fixtures do for `enum`. `column` is
+    /// the column's name; an integer in the YAML still works.
+    #[must_use]
+    pub fn enum_names<E: DbIntEnum>(
+        mut self,
+        table: &'static str,
+        column: &'static str,
+        names: &[(&'static str, E)],
+    ) -> Self {
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == table)
+            .unwrap_or_else(|| panic!("fixtures: `enum_names({table}.{column})` before its table"));
+        set.enums.push((
+            column,
+            names.iter().map(|(n, v)| (*n, v.as_int())).collect(),
+        ));
+        self
     }
 
     /// Make the key named like the `belongs_to` `relation` a label reference: `author: david`
@@ -167,6 +218,31 @@ impl Fixtures {
             R::NAME
         );
         set.refs.push((R::NAME, columns[0]));
+        self
+    }
+
+    /// Make the YAML key `key` a polymorphic reference written `label (Type)`, as Rails'
+    /// `commentable: ann (Post)`: the id column gets [`identify`]`("ann")` and the type column
+    /// gets `Type` as written. The `#[morph_to]` field's model must already be a table of the set.
+    #[must_use]
+    pub fn refer_morph<P: Morph>(mut self, key: &'static str, morph: P) -> Self {
+        let _ = morph;
+        assert!(
+            P::ID_COLUMNS.len() == 1,
+            "fixtures: `refer_morph({key})` needs a single-column key"
+        );
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == <P::Model as Model>::TABLE)
+            .unwrap_or_else(|| {
+                panic!(
+                    "fixtures: `refer_morph({key})` before `table::<{}>()`",
+                    <P::Model as Model>::NAME
+                )
+            });
+        set.morphs.push((key, P::TYPE_COLUMN, P::ID_COLUMN));
         self
     }
 
@@ -250,19 +326,21 @@ impl Fixtures {
     }
 }
 
-fn parse(table: &str, yaml: &str) -> Result<Vec<Row>> {
+fn parse(table: &str, yaml: &str) -> Result<(Vec<Row>, Option<String>)> {
     let bad = |message: String| Error::Configuration(format!("fixtures {table}: {message}"));
     if yaml.trim().is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     }
     let doc: Yaml = serde_yaml::from_str(yaml).map_err(|e| bad(format!("invalid YAML: {e}")))?;
     let map = match doc {
-        Yaml::Null => return Ok(Vec::new()),
+        Yaml::Null => return Ok((Vec::new(), None)),
         Yaml::Mapping(map) => map,
         _ => return Err(bad("the file must be a map of label to row".into())),
     };
     let mut defaults = BTreeMap::new();
     let mut rows = Vec::new();
+    let mut model_class = None;
+    let mut ignore: Vec<String> = Vec::new();
     for (label, body) in map {
         let label = scalar_text(&label).ok_or_else(|| bad("a label must be a scalar".into()))?;
         let Yaml::Mapping(body) = body else {
@@ -274,12 +352,33 @@ fn parse(table: &str, yaml: &str) -> Result<Vec<Row>> {
                 .ok_or_else(|| bad(format!("`{label}`: a column name must be a scalar")))?;
             values.insert(key, value);
         }
-        if label == "DEFAULTS" {
+        if label == "_fixture" {
+            // Rails' `_fixture:` block: `model_class` names the model, `ignore` lists labels
+            // that are only YAML anchors and are not rows.
+            for (key, value) in values {
+                match key.as_str() {
+                    "model_class" => {
+                        model_class =
+                            Some(scalar_text(&value).ok_or_else(|| {
+                                bad("`_fixture: model_class` must be a name".into())
+                            })?);
+                    }
+                    "ignore" => {
+                        let list = value.as_sequence().ok_or_else(|| {
+                            bad("`_fixture: ignore` must be a list of labels".into())
+                        })?;
+                        ignore.extend(list.iter().filter_map(scalar_text));
+                    }
+                    other => return Err(bad(format!("`_fixture: {other}` is not known"))),
+                }
+            }
+        } else if label == "DEFAULTS" {
             defaults = values;
         } else {
             rows.push(Row { label, values });
         }
     }
+    rows.retain(|row| !ignore.contains(&row.label));
     for row in &mut rows {
         for (key, value) in &defaults {
             row.values
@@ -287,7 +386,7 @@ fn parse(table: &str, yaml: &str) -> Result<Vec<Row>> {
                 .or_insert_with(|| value.clone());
         }
     }
-    Ok(rows)
+    Ok((rows, model_class))
 }
 
 fn scalar_text(value: &Yaml) -> Option<String> {
@@ -351,6 +450,22 @@ impl TableSet {
             if self.habtm.iter().any(|(name, ..)| name == key) {
                 continue;
             }
+            if let Some((_, type_column, id_column)) =
+                self.morphs.iter().find(|(name, ..)| name == key)
+            {
+                let text = scalar_text(value)
+                    .ok_or_else(|| at(format!("`{key}` must be `label (Type)`")))?;
+                let (label, kind) = text
+                    .trim()
+                    .strip_suffix(')')
+                    .and_then(|t| t.split_once('('))
+                    .map(|(l, k)| (l.trim(), k.trim()))
+                    .filter(|(l, k)| !l.is_empty() && !k.is_empty())
+                    .ok_or_else(|| at(format!("`{key}` must be `label (Type)`, got `{text}`")))?;
+                given.insert(id_column, Bind::I64(identify(label)));
+                given.insert(type_column, Bind::Text(kind.to_string()));
+                continue;
+            }
             if let Some((_, column)) = self.refs.iter().find(|(name, _)| name == key) {
                 let label =
                     scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
@@ -362,7 +477,22 @@ impl TableSet {
                 .iter()
                 .find(|c| c.name == key)
                 .ok_or_else(|| at(format!("`{key}` is not a column of {}", self.model)))?;
-            let value = interpolate(value, &row.label).map_err(&at)?;
+            let mut value = interpolate(value, &row.label).map_err(&at)?;
+            if let (Some((_, names)), Some(text)) = (
+                self.enums.iter().find(|(c, _)| *c == column.name),
+                value.as_str(),
+            ) {
+                {
+                    let stored = names.iter().find(|(n, _)| *n == text).ok_or_else(|| {
+                        at(format!(
+                            "`{}`: `{text}` is not one of {}",
+                            column.name,
+                            names.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ")
+                        ))
+                    })?;
+                    value = Yaml::Number(i64::from(stored.1).into());
+                }
+            }
             let bind =
                 bind_of(column, &value).map_err(|e| at(format!("`{}`: {e}", column.name)))?;
             given.insert(column.name, bind);
