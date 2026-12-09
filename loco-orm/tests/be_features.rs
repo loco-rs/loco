@@ -210,7 +210,46 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Some("before")
     );
 
+    // `cast::<T>(e)` reads an expression as another SQL type: a 32-bit column joins a 64-bit key.
+    let widened = Part::query()
+        .select(loco_orm::sql::cast::<i64, _>(Part::bolts))
+        .all(db)
+        .await?;
+    assert_eq!(widened.iter().flatten().copied().max(), Some(9));
+
+    statement_transaction_ids(db).await?;
     commit_hook_negatives(db).await
+}
+
+/// `StatementEvent::transaction` is `None` outside a block and the `Started` id inside one;
+/// a nested savepoint's statements carry the savepoint's own id.
+async fn statement_transaction_ids(db: &Db) -> Result<()> {
+    use std::sync::{Arc, Mutex};
+    let seen: Arc<Mutex<Vec<(bool, Option<u64>)>>> = Arc::default();
+    let started: Arc<Mutex<Vec<u64>>> = Arc::default();
+    let (sink, ids) = (seen.clone(), started.clone());
+    db.on_statement(move |e| {
+        if e.sql().contains("COUNT(*)") {
+            sink.lock()
+                .unwrap()
+                .push((e.is_transaction_control(), e.transaction()));
+        }
+    });
+    db.on_transaction(move |e| {
+        if let loco_orm::TransactionEvent::Started { id, .. } = e {
+            ids.lock().unwrap().push(*id);
+        }
+    });
+    Part::query().count(db).await?;
+    db.transaction::<_, _, loco_orm::Error>(async |tx| Part::query().count(tx).await)
+        .await?;
+    let seen = seen.lock().unwrap().clone();
+    let started = started.lock().unwrap().clone();
+    assert_eq!(seen.len(), 2);
+    assert_eq!(seen[0].1, None);
+    assert_eq!(started.len(), 1);
+    assert_eq!(seen[1].1, Some(started[0]));
+    Ok(())
 }
 
 /// `before_commit_in` / `after_commit_in` under rollback, nesting, dedupe and hook-made writes.
@@ -261,7 +300,13 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
         .await;
     assert!(outer.is_err());
     assert_eq!(probe_log(), Vec::<String>::new());
-    assert_eq!(Probe::query().filter(Probe::title.eq("m")).count(db).await?, 0);
+    assert_eq!(
+        Probe::query()
+            .filter(Probe::title.eq("m"))
+            .count(db)
+            .await?,
+        0
+    );
 
     // (d) once per row: a create followed by two updates of the same row runs each hook once.
     db.transaction::<_, _, loco_orm::Error>(async |tx| {
@@ -280,8 +325,17 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
         Ok(())
     })
     .await?;
-    assert_eq!(probe_log(), ["before:parent", "after:parent", "after:child"]);
-    assert_eq!(Probe::query().filter(Probe::title.eq("child")).count(db).await?, 1);
+    assert_eq!(
+        probe_log(),
+        ["before:parent", "after:parent", "after:child"]
+    );
+    assert_eq!(
+        Probe::query()
+            .filter(Probe::title.eq("child"))
+            .count(db)
+            .await?,
+        1
+    );
     Ok(())
 }
 

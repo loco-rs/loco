@@ -6348,6 +6348,8 @@ pub struct Category2 { pub id: Id<Category2> }
 
 There is no run-time setter and a subclass does not inherit a prefix; an explicit `table = ".."` wins.
 
+`cast::<T>(e)` (`use loco_orm::sql::cast`) is `CAST(e AS T)`: `cast::<i64, _>(Client::account_id)` joins a 32-bit foreign key to a 64-bit key.
+
 A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_write_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:
 
 ```rust,ignore
@@ -6362,3 +6364,5 @@ A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the co
 `chain.before_destroy_by(|row, by_association| ..)` registers a `before_destroy` hook that is told whether the row is being destroyed by its owner's `dependent: :destroy` (a cascade, or a has_one/has_many replace or clear) rather than directly. The hook is a plain `fn` without a record, so the answer is an argument, not ambient state (D392).
 
 A `has_one` with `touch` stamps the owned row at the end of the save, so a child the same graph save inserts is touched too: the owner is inserted, then the child, then the child's `updated_at` is written.
+
+A statement event names its transaction: `StatementEvent::transaction()` is `None` for a statement outside a block and, inside one, the `id` of the `TransactionEvent::Started` the block reported (Rails `payload[:transaction]`). Register `Db::on_transaction` before the block begins; without it the id is not tracked and stays `None`.

@@ -1861,7 +1861,11 @@ impl TxCore {
     }
 
     async fn traced_execute(&self, tx: &mut driver::Tx, statement: Statement) -> Result<u64> {
-        let traced = self.open.hooks.start(&statement, self.dialect);
+        let traced = self
+            .open
+            .hooks
+            .start(&statement, self.dialect)
+            .map(|p| p.in_transaction(self.events.current()));
         instrument::executed(traced, tx.execute(statement).await)
     }
 
@@ -1873,7 +1877,11 @@ impl TxCore {
         self.note_write(&statement.sql);
         self.events.statement(&statement.sql);
         self.open.hooks.tag(&mut statement, self.open.context.as_deref());
-        let traced = self.open.hooks.start(&statement, self.dialect);
+        let traced = self
+            .open
+            .hooks
+            .start(&statement, self.dialect)
+            .map(|p| p.in_transaction(self.events.current()));
         instrument::fetched(traced, tx.fetch(statement).await)
     }
 
