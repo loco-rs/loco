@@ -5,6 +5,7 @@ use crate::common::gap;
 use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
 use loco_orm_conformance::ar::vi::{
     ViAccount, ViParrot, ViPirate, ViPerson, ViReference, ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFirm, ViFirmContext,
+    ViJobPerson, ViJobReference,
 };
 use loco_orm::error::ErrorKind;
 use loco_orm::messages::Messages;
@@ -67,19 +68,52 @@ async fn autosave_association__test_errors_details_with_error_on_base_should_be_
 
 #[tokio::test]
 async fn autosave_association__test_indexed_errors_should_be_properly_translated() {
-    if gap("i18n-messages") {
-        return;
-    }
-    unreachable!("known gap: i18n-messages");
+    let _cx = Cx::new(&[]).await;
+    // `activerecord.errors.models."person/references".format: "%{message}"`
+    let messages = Messages::new().relation_format(ViJobPerson::references, "%{message}");
+    let valid = || ViJobReference::new().favorite(true).job_id(1);
+    let invalid = || ViJobReference::new().favorite(false);
+    check("L729", &valid().validate().is_ok());
+    check("L730", &invalid().validate().is_err());
+    let outcome = Graph::create(ViJobPerson::new().first_name("Person"))
+        .has_many(ViJobPerson::references, valid())
+        .has_many(ViJobPerson::references, invalid())
+        .index_errors()
+        .validate();
+    check("L731", &outcome.is_err());
+    check(
+        "L732",
+        &messages.full_messages_in(ViJobPerson::references, &outcome.unwrap_err()),
+    );
 }
 
 #[tokio::test]
 async fn autosave_association__test_indexed_errors_on_base_attribute_should_be_properly_translated()
 {
-    if gap("i18n-messages") {
-        return;
-    }
-    unreachable!("known gap: i18n-messages");
+    let _cx = Cx::new(&[]).await;
+    // `activerecord.attributes.person.reference: "Super reference"` and
+    // `activerecord.attributes.reference.base: ""`
+    let messages = Messages::new()
+        .relation_name(ViJobPerson::reference, "Super reference")
+        .nested_attribute_name(ViJobPerson::reference, "base", "");
+    // `validates :reference, presence: true`: nothing attached
+    let bare = || Graph::create(ViJobPerson::new().first_name("Person"));
+    let blank = bare().validate_presence_of(ViJobPerson::reference);
+    check("L774", &blank.is_err());
+    check(
+        "L775",
+        &messages.full_messages_in(ViJobPerson::reference, &blank.unwrap_err()),
+    );
+    // `p.reference = reference.new(favorite: false)`
+    let invalid = ViJobReference::new().favorite(false);
+    check("L780", &invalid.validate().is_err());
+    let graph = bare().has_one(ViJobPerson::reference, invalid);
+    let outcome = graph.validate();
+    check("L781", &outcome.is_err());
+    check(
+        "L782",
+        &messages.full_messages_in(ViJobPerson::reference, &outcome.unwrap_err()),
+    );
 }
 
 #[tokio::test]

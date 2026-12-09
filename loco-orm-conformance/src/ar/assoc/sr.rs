@@ -8,6 +8,7 @@
 //! column does not serialize.
 #![allow(missing_docs)]
 
+use loco_orm::model::{Draft, Model};
 use loco_orm::prelude::*;
 
 /// `Author` (`authors`): `has_many :posts`.
@@ -220,4 +221,65 @@ pub mod suffixed {
     pub struct Firm {
         pub id: Id<Firm>,
     }
+}
+
+/// `Developer` (`developers`): the parent a `belongs_to .. default:` names (D403).
+#[model(table = "developers")]
+pub struct SrDeveloper {
+    pub id: Id<SrDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+/// Rails' `Developer` also carries a `last_name` attribute no stored column backs.
+impl crate::ser::Ser for SrDeveloper {
+    fn ser(&self) -> serde_json::Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["last_name"] = serde_json::Value::Null;
+        v
+    }
+}
+
+/// `Temp` of `test_default`: `self.table_name = "ships"; belongs_to :developer, default: -> { david }`.
+#[model(table = "ships")]
+#[belongs_to(developer: SrDeveloper, foreign_key = developer_id, default = default_david)]
+pub struct SrShipDefault {
+    pub id: Id<SrShipDefault>,
+    pub developer_id: Option<Id<SrDeveloper>>,
+}
+crate::ser_model!(SrShipDefault);
+
+/// `Temp` of `test_default_with_lambda`: `default: -> { default_developer }`, which is
+/// `Developer.first`.
+#[model(table = "ships")]
+#[belongs_to(developer: SrDeveloper, foreign_key = developer_id, default = default_first)]
+pub struct SrShipDefaultFirst {
+    pub id: Id<SrShipDefaultFirst>,
+    pub developer_id: Option<Id<SrDeveloper>>,
+}
+crate::ser_model!(SrShipDefaultFirst);
+
+/// `david`: the fixture row.
+async fn default_david<M: Model, E: Executor>(
+    _draft: &Draft<'_, M>,
+    db: &E,
+) -> Result<Option<Id<SrDeveloper>>> {
+    Ok(SrDeveloper::filter(SrDeveloper::name.eq("David"))
+        .first(db)
+        .await?
+        .map(|d| d.id))
+}
+
+/// `Developer.first`: the lowest key.
+async fn default_first<M: Model, E: Executor>(
+    _draft: &Draft<'_, M>,
+    db: &E,
+) -> Result<Option<Id<SrDeveloper>>> {
+    Ok(SrDeveloper::query().first(db).await?.map(|d| d.id))
 }
