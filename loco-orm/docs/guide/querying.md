@@ -6560,6 +6560,24 @@ order. Rails: a preload over records of which some already have the association 
 state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
 preload; a loaded middle level of a through chain is not supported.
 
+## 164. Reporting `build` of a deprecated association (`build_on`, HP, D540)
+
+`build` is a pure value (a create shape), so it has no database handle to report a deprecated association to.
+`assoc(Rel).build_on(new, &db)` is `build` that first reports the use, as Rails' `build_deprecated_car` does:
+
+```rust,ignore
+let uses = db.on_deprecated_association(|u, _| println!("{}#{}", u.model, u.association));
+// reports `Bulb#deprecated_car`, context `UseContext::Method(MethodKind::Build)`
+let car = bulb.assoc(Bulb::deprecated_car).build_on(Car::new(), &db)?;
+```
+
+No statement is sent; `db` only receives the report (and, in `Raise` mode, the error). Available on `has_one` and
+`belongs_to` assocs. `MethodKind::Build` renders as `build_<name>` in the warning text.
+
+Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).with(AuthorFavorite::author)
+.with(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
+loaded rows without a statement (`inverse-of`, D541).
+
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
 ```rust,ignore
@@ -6573,6 +6591,26 @@ built.read(Tag::label);  // None
 column the shape sets reads that value; a `NOT NULL` column with a database default reads the zero of its type;
 anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
 the row is inserted. `get` answers only what the shape set.
+
+## 158. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)
+
+```rust,ignore
+let crew = Crew::query()
+    .filter(Crew::name.eq("Red"))
+    .create_with_nested(Crew::sailors, vec![SailorParams::new().name("Ann")])
+    .create(Crew::new(), db)
+    .await?;
+let (crew, created) = Crew::query()
+    .create_with_nested(Crew::sailors, params)
+    .find_or_create_by(Crew::name.eq("Blue"), Crew::new().name("Blue"), db)
+    .await?;
+```
+
+Rails `Parent.create_with(children_attributes: [..])` carries nested params on the relation's create shape. A
+relation holds columns, not a graph, so `create_with_nested` answers a `ScopedGraph`: `.nested(..)` adds more
+relations, `.create(new, db)` merges the pinned values (`filter(..)` equalities and `create_with`) under `new` and
+saves the parent and children in one `Graph` save, and `.find_or_create_by(cond, new, db)` runs the lookup first, so
+a hit saves nothing and returns `(row, false)`.
 
 ## 160. Association callbacks on built records, and `after_initialize` with the key (CB, D460)
 
@@ -6604,3 +6642,151 @@ target already stored (Rails: the child is visible to the join model's add callb
 `car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and
 reads them from `NewValues`. Rails: `attributes_after_initialize["car_id"]` is the owner's id. `after_initialize`
 itself still runs, without the key, when the builder is created.
+
+## 163. Through relations: a link-table filter and `inverse_of`
+
+```rust,ignore
+let rows = company
+    .related(Company::special_developers)
+    .filter_link(SpecialContract::id.is_not_null())
+    .all(&tx)
+    .await?;
+```
+
+`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
+`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
+
+A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
+back-filled through a through. Rails: `inverse_of` on a through reflection.
+
+## 161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)
+
+```rust,ignore
+alias!(pub AuthorAddressesAuthors = AuthorAddress as "author_addresses_authors");
+
+let posts = Post::query()
+    .eager_load(Post::author.eager_load(Author::author_address))
+    .eager_load(Post::authors.eager_load(Author::author_address))
+    .reads_alias::<AuthorAddressesAuthors>()
+    .filter(AuthorAddressesAuthors::col(AuthorAddress::id).is_not_null())
+    .order_by(AuthorAddressesAuthors::col(AuthorAddress::id).desc())
+    .limit(3)
+    .all(&tx)
+    .await?;
+```
+
+## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
+
+Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still
+`fn(Query<Shop>) -> Query<Shop>`; it narrows with `narrow_select`:
+
+```rust,ignore
+fn names_only(q: Query<Shop>) -> Query<Shop> {
+    q.narrow_select(Shop::name)
+}
+// `names_only(Shop::query()).all(db)` is an error: the query no longer reads whole records.
+let rows = names_only(Shop::query()).select(Shop::id).all(db).await?; // name, id
+let ids = names_only(Shop::query()).reselect(Shop::id).all(db).await?; // id only
+let n = names_only(Shop::query()).count(db).await?; // counts the name column
+```
+
+`select` adds to a narrowed list, `reselect` replaces it, and a merge or a join ignores it. **merge_select**
+(`posts.merge(comments.select(:body))`) merges another projection's conditions and appends its columns:
+`Shop::query().join(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
+`(String, String)` rows. `tests/mg_query_features.rs` runs this page (`guide_narrowed_scope`).
+
+A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
+joins the relation (rows stay the projected value), while `.with(Post::comments)` is a no-op there, as in Rails.
+
+## 162. A polymorphic reference's changes (PY, D530)
+
+`change.morph_changed(Comment::author)` is `comment.author_changed?` of a `belongs_to :author,
+polymorphic: true`: true when the changeset sets the reference's key column(s) or its kind column.
+`saved.morph_previously_changed(Comment::author)` is `author_previously_changed?` of the `Saved` a
+write answers. Moving from an `Author` to a `Company` with the same id still changes the kind column,
+so both answer true.
+
+```rust,ignore
+let assigned = comment.change().author(Some(CommentAuthor::Company(id)));
+assert!(assigned.morph_changed(Comment::author));
+let saved = assigned.update_saved(&db).await?;
+assert!(saved.morph_previously_changed(Comment::author));
+```
+
+When one eager tree reaches a table twice, the first visit keeps the table name and the second is joined under
+`<plural_name>_<parent table>` (Rails' alias, here `author_addresses_authors`). `reads_alias::<A>()` says the
+statement filters or orders on that second visit: `A` is a declared `alias!` over the same table, and afterwards
+`A::col(..)` is a legal term. It adds no join; it fails the query (an `Error`, not a silent string) when the
+statement has no eager join of that table under that alias. A limit over the joined collection reads the
+distinct parent keys first (SQLite: the key alone; PostgreSQL: the order expression `AS alias_0`, then the key).
+
+### Group by an association (D526)
+
+Rails `Item.group(:shop).count` answers the *shop records* with their counts. `group_by_relation` does the same
+for a `belongs_to`: one grouped `COUNT(*)` over the foreign key (every column of a composite key), then the
+records those keys name, in the order of the groups.
+
+```rust,ignore
+let counts: Vec<(Shop, i64)> = Item::query()
+    .group_by_relation(Item::shop, &tx)
+    .await?;
+```
+
+Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is left out. The
+relation's key must be the target's key; a `through` relation is an `Unsupported` error.
+
+## 167. `CUBE`, `ROLLUP` and `GROUPING SETS` (AR, D566)
+
+PostgreSQL can group by several dimensions in one pass. `cube`, `rollup` and `grouping_sets` take a tuple of
+columns and go to `group_by`; `together` makes one parenthesised dimension out of several columns. SQLite has none
+of these and answers `Error::Unsupported`.
+
+```rust,ignore
+use loco_orm::sql::*;
+
+// GROUP BY ROLLUP ("users"."name", "users"."bool")
+let totals = User::query()
+    .group_by(rollup((User::name, User::bool)))
+    .select(count_of(User::id));
+
+// GROUP BY CUBE (("users"."name"), ("users"."bool", "users"."created_at"))
+let cells = User::query()
+    .group_by(cube((together((User::name,)), together((User::bool, User::created_at)))))
+    .select(count_of(User::id));
+```
+
+Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
+
+## 158. Preloading a scope that reads the owner (AH, D448)
+
+```rust,ignore
+#[has_many(posts_mentioning_author: Post, foreign_key = author_id,
+    scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
+#[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
+```
+
+`Preloader::on(authors).with(Author::posts_mentioning_author).run(&tx)` reads **one statement per distinct
+scope**: authors whose scope renders the same share a statement (`... LIKE '%david%' AND author_id IN (1, 4)`),
+each other author has its own. A `through` over such a link does the same for the link and then reads the rest of
+the chain in one statement (3 statements for two scopes). Rails does the same count.
+
+The scope may add a filter and an order; a scope that joins or limits is read per owner. `eager_load`, `join`
+and `exists` refuse a relation whose scope reads the owner, as Rails raises ArgumentError ("The association scope
+'..' is instance dependent .. Eager loading instance dependent scopes is not supported"). Use `with` / `Preloader`.
+
+### Self-joined links under a limit (D527)
+
+Rails `Shop.includes(:items, :parent).where("parents.name = 'North'").limit(1)` reads the table through itself.
+`eager_load_as::<A, _, _>(relation)` joins the self-joined link under the alias `A` (one call per link); a limit over
+the `has_many` first reads the distinct parent keys with the joins and the condition, then the rows of those keys.
+
+```rust,ignore
+let shops = Shop::query()
+    .eager_load(Shop::items)
+    .eager_load_as::<ParentShops, _, _>(Shop::parent)
+    .filter(ParentShops::col(Shop::name).eq("North"))
+    .order_by(Shop::id)
+    .limit(1)
+    .all(&tx)
+    .await?;
+```

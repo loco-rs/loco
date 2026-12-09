@@ -13,6 +13,7 @@ use loco_orm::prelude::*;
 #[model(table = "authors")]
 #[has_many(posts_with_categories: InPostWithCategories, foreign_key = author_id)]
 #[has_many(posts_with_comments_and_categories: InPostWithCommentsAndCategories, foreign_key = author_id)]
+#[has_many(posts_with_extension_and_instance: InPostByTitle, foreign_key = author_id, scope_with = |q, _author| q.order_by(InPostByTitle::title))]
 pub struct InAuthor {
     pub id: Id<InAuthor>,
     pub name: String,
@@ -28,6 +29,16 @@ pub struct InPostWithCategories {
     pub title: String,
 }
 crate::ser_model!(InPostWithCategories);
+
+/// `Post` of `has_many :posts_with_extension_and_instance, ->(record) { order(:title) }` (`author.rb`):
+/// the scope takes the owner (it ignores it), so a preload reads it once per owner.
+#[model(table = "posts")]
+pub struct InPostByTitle {
+    pub id: Id<InPostByTitle>,
+    pub author_id: Option<Id<InAuthor>>,
+    pub title: String,
+}
+crate::ser_model!(InPostByTitle);
 
 /// `Comment` (`comment.rb`) of a post read with its comments.
 #[model(table = "comments")]

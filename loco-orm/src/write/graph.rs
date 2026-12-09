@@ -476,6 +476,17 @@ impl<M: Keyed + Writable> Graph<M, ()> {
         }
     }
 
+    /// A graph with no shape yet: [`ScopedGraph`](super::ScopedGraph) gives it one at `create`.
+    pub(crate) fn unshaped() -> Self {
+        Self {
+            root: Root::New(Vec::new()),
+            kids: (),
+            skip: false,
+            indexed: false,
+            marked: false,
+        }
+    }
+
     /// A stored record with changes: `Graph::update(post.change().title("x"))`.
     pub fn update(changes: impl Into<Changes<M, OneRow>>) -> Self {
         Self {
@@ -500,6 +511,14 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     /// `Destroy(record)` is the same for a stored record.
     pub const fn mark_for_destruction(mut self) -> Self {
         self.marked = true;
+        self
+    }
+
+    /// The graph with the create shape of its new record replaced (a stored record is kept).
+    pub(crate) fn reshaped(mut self, shape: Vec<(&'static str, Bind)>) -> Self {
+        if matches!(self.root, Root::New(_)) {
+            self.root = Root::New(shape);
+        }
         self
     }
 
