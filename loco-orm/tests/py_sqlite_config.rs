@@ -156,3 +156,35 @@ async fn shared_cache_and_database_exists_are_unsupported_on_postgres() {
         Err(Error::Unsupported { .. })
     ));
 }
+
+#[tokio::test]
+async fn strict_strings_reject_double_quoted_literals() {
+    // Default: SQLite reads "nosuchcolumn" as a string (Rails strict: false).
+    let (db, _) = file_db("dqs_off", |o| o).await;
+    assert_eq!(
+        raw::query::<(String,)>(r#"SELECT "nosuchcolumn""#)
+            .one(&db)
+            .await
+            .unwrap()
+            .0,
+        "nosuchcolumn"
+    );
+    // strict: true, on every connection of the pool (D668).
+    let (db, _) = file_db("dqs_on", |o| o.strict_strings(true).max_connections(3)).await;
+    for _ in 0..6 {
+        let e = raw::query::<(String,)>(r#"SELECT "nosuchcolumn""#)
+            .one(&db)
+            .await
+            .unwrap_err();
+        assert!(e.to_string().contains("no such column"), "{e}");
+        // single-quoted literals and real identifiers are untouched
+        assert_eq!(
+            raw::query::<(String,)>("SELECT 'ok'")
+                .one(&db)
+                .await
+                .unwrap()
+                .0,
+            "ok"
+        );
+    }
+}

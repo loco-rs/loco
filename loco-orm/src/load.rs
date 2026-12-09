@@ -1802,7 +1802,7 @@ where
 
 /// The slot of a loaded row that holds the row it was loaded through (the inverse of the
 /// relation it was loaded by). A loader fills it; a query of `related` fills it from the record
-/// in hand with `Query::with_owner` (D665).
+/// in hand with `Query::with_owner` (D1104).
 #[doc(hidden)]
 pub struct Seeded<I: Relation>(Option<<I::Card as Cardinality>::Wrap<I::Target>>);
 

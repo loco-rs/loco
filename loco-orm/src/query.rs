@@ -23,7 +23,7 @@ pub use batches::{
 };
 pub use load_async::Loading;
 
-pub use alias::TableAlias;
+pub use alias::{correlate_alias, TableAlias};
 pub use compose::{
     aggregate_of, exists, not_exists, select, AggregateInfo, Composed, ComposedNil, ComposedWrite,
     Convert, ConvertNil, Correlated, InQuery, Locked, Part,
@@ -1194,7 +1194,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Hand the rows the record they were read through, for the `inverse_of` that names it: the
     /// `human.interests.find(id)` of Rails, whose child answers `child.human` without a statement
-    /// (`human.related(Human::interests).with_owner(Interest::human, &human)`, D665). The relation
+    /// (`human.related(Human::interests).with_owner(Interest::human, &human)`, D1104). The relation
     /// is the inverse side, `Interest::human`, and it must reach one row.
     pub fn with_owner<I>(
         self,

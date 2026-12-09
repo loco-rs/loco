@@ -21,6 +21,7 @@ use crate::types::{decode_nullable, decode_required, Bind, SqlType};
 pub struct RawExecute {
     sql: String,
     binds: Vec<Bind>,
+    portable: bool,
 }
 
 /// Start a raw statement that returns no rows: `raw::execute(text).bind(v).run(db)`.
@@ -29,6 +30,7 @@ pub fn execute(text: &str) -> RawExecute {
     RawExecute {
         sql: text.into(),
         binds: Vec::new(),
+        portable: false,
     }
 }
 
@@ -47,9 +49,20 @@ impl RawExecute {
         self
     }
 
+    /// Write the text with `?` placeholders on every dialect; they are numbered `$1..` for
+    /// PostgreSQL when the statement runs. See [`portable_sql`] for what is rewritten.
+    #[must_use]
+    pub fn portable(mut self) -> Self {
+        self.portable = true;
+        self
+    }
+
     /// Run the statement and return the number of affected rows. A statement that
     /// may write needs the primary: this does not compile on a `Replica`.
-    pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
+    pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
+        if self.portable {
+            self.sql = portable_sql(&self.sql, db.dialect());
+        }
         db.__execute(Statement {
             reports: Vec::new(),
             skip_cache: false,
@@ -61,6 +74,56 @@ impl RawExecute {
         })
         .await
     }
+}
+
+/// The text of a portable raw statement for `dialect`: SQLite keeps it as written; PostgreSQL
+/// numbers each `?` as `$1`, `$2`, .... A `?` inside a single-quoted string, a double-quoted
+/// identifier or a `--` comment is left alone, and `??` is a literal `?` (the JSON operators).
+#[must_use]
+pub fn portable_sql(text: &str, dialect: crate::error::Dialect) -> String {
+    if dialect != crate::error::Dialect::Postgres {
+        return text.to_owned();
+    }
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut n = 0_u32;
+    let mut chars = text.chars().peekable();
+    let mut quote: Option<char> = None;
+    while let Some(c) = chars.next() {
+        match quote {
+            Some(q) => {
+                out.push(c);
+                if c == q {
+                    quote = None;
+                }
+            }
+            None => match c {
+                '\'' | '"' => {
+                    quote = Some(c);
+                    out.push(c);
+                }
+                '-' if chars.peek() == Some(&'-') => {
+                    out.push(c);
+                    for d in chars.by_ref() {
+                        out.push(d);
+                        if d == '\n' {
+                            break;
+                        }
+                    }
+                }
+                '?' if chars.peek() == Some(&'?') => {
+                    chars.next();
+                    out.push('?');
+                }
+                '?' => {
+                    n += 1;
+                    out.push('$');
+                    out.push_str(&n.to_string());
+                }
+                _ => out.push(c),
+            },
+        }
+    }
+    out
 }
 
 /// What [`query`] can read a row into: a model (its columns, in declaration order)
@@ -167,6 +230,7 @@ tuple_from_row!(A 0, B 1, C 2, D 3, F 4, G 5, H 6, I 7);
 pub struct RawQuery<T> {
     sql: String,
     binds: Vec<Bind>,
+    portable: bool,
     _row: PhantomData<fn() -> T>,
 }
 
@@ -178,6 +242,7 @@ pub fn query<T: FromRow>(text: &str) -> RawQuery<T> {
     RawQuery {
         sql: text.into(),
         binds: Vec::new(),
+        portable: false,
         _row: PhantomData,
     }
 }
@@ -197,8 +262,18 @@ impl<T: FromRow> RawQuery<T> {
         self
     }
 
+    /// Write the text with `?` placeholders on every dialect (see [`RawExecute::portable`]).
+    #[must_use]
+    pub fn portable(mut self) -> Self {
+        self.portable = true;
+        self
+    }
+
     /// Every row the statement returns.
-    pub async fn all<E: Executor>(self, db: &E) -> Result<Vec<T>> {
+    pub async fn all<E: Executor>(mut self, db: &E) -> Result<Vec<T>> {
+        if self.portable {
+            self.sql = portable_sql(&self.sql, db.dialect());
+        }
         let rows = db
             .__fetch(Statement {
                 reports: Vec::new(),
@@ -644,5 +719,36 @@ impl RawCond {
     #[must_use]
     pub fn cond<S>(self) -> crate::expr::Cond<S> {
         crate::expr::Cond::from_node(self.into_node())
+    }
+}
+
+#[cfg(test)]
+mod portable_tests {
+    use super::portable_sql;
+    use crate::error::Dialect;
+
+    #[test]
+    fn sqlite_is_unchanged() {
+        let t = "SELECT ? , '?' FROM t WHERE a = ?";
+        assert_eq!(portable_sql(t, Dialect::Sqlite), t);
+    }
+
+    #[test]
+    fn postgres_numbers_placeholders_outside_literals() {
+        assert_eq!(
+            portable_sql(
+                "INSERT INTO t (a, b, c) VALUES (?, 'x?y', ?) -- ok? \n RETURNING \"q?\", ?",
+                Dialect::Postgres
+            ),
+            "INSERT INTO t (a, b, c) VALUES ($1, 'x?y', $2) -- ok? \n RETURNING \"q?\", $3"
+        );
+    }
+
+    #[test]
+    fn double_question_mark_is_literal() {
+        assert_eq!(
+            portable_sql("SELECT j ?? 'k' FROM t WHERE a = ?", Dialect::Postgres),
+            "SELECT j ? 'k' FROM t WHERE a = $1"
+        );
     }
 }

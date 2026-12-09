@@ -620,6 +620,13 @@ pub struct Correlated<O, S> {
 }
 
 impl<O, S> Correlated<O, S> {
+    pub(crate) const fn from_ast(ast: SelectAst) -> Self {
+        Self {
+            ast,
+            _marker: PhantomData,
+        }
+    }
+
     /// This subquery as one value over the enclosing table `O` (D947): `(SELECT <expr> FROM
     /// child WHERE <filter reading O>)`, usable in a `SET` or a condition of a query over `O`
     /// (`Visit::query().change().ended_at(Event::filter(..).correlate::<Visit>()

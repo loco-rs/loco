@@ -1,4 +1,4 @@
-error[E0277]: expected an `Fn(&loco_orm_conformance::models::Topic)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+error[E0277]: expected a `Fn(&loco_orm_conformance::models::Topic)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
  --> tests/ui/callbacks__test_after_save_doesnt_allow_on_option.rs:8:23
   |
 8 |     chain.after_save(&[Op::Create], |_| Ok(()));
@@ -27,7 +27,7 @@ note: required by a bound in `loco_orm_conformance::prelude::Chain::<M>::after_s
   | |_____- in this macro invocation
   = note: this error originates in the macro `register` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: expected an `FnOnce(&loco_orm_conformance::models::Topic)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+error[E0277]: expected a `FnOnce(&loco_orm_conformance::models::Topic)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
  --> tests/ui/callbacks__test_after_save_doesnt_allow_on_option.rs:8:22
   |
 8 |     chain.after_save(&[Op::Create], |_| Ok(()));

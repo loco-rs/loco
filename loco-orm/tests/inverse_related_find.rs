@@ -1,5 +1,5 @@
 //! `human.interests.find(id)` sets the inverse on the child (inverse_associations_test 611 and
-//! 619, D665): `related(..).with_owner(Interest::human, &human)` hands each row the record it
+//! 619, D1104): `related(..).with_owner(Interest::human, &human)` hands each row the record it
 //! was read through, so `child.human()` answers with no statement of its own, and the read
 //! does not load the whole `interests` collection. SQLite always, Postgres with `ORM_PG_URL`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

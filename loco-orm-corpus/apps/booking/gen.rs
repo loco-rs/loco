@@ -309,6 +309,95 @@ fn civil_days(a: NaiveDate, b: NaiveDate) -> i64 {
 }
 
 pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
+    seed_with(url, seed, scale, &[]).await
+}
+
+/// SPEC 5.3 shapes, applied to generated rows (ids >= 1000 / non-anchor) after the base seed.
+/// Unknown ids are ignored. S.time.* live in the base grid; S.sort.ties, S.key.composite2 and
+/// S.rows.large_1e6 are not applied here.
+async fn apply_shapes(
+    tx: &mut sqlx::SqliteConnection,
+    shapes: &[String],
+) -> Result<(), sqlx::Error> {
+    let on = |id: &str| shapes.iter().any(|s| s == id);
+    if on("S.null.heavy") {
+        sqlx::query(
+            "UPDATE bookings SET notes = NULL, external_calendar_id = NULL WHERE id >= 1000",
+        )
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query("UPDATE customers SET time_zone = NULL WHERE id >= 100")
+            .execute(&mut *tx)
+            .await?;
+    }
+    if on("S.str.empty_ws") {
+        sqlx::query("UPDATE bookings SET notes = CASE id % 3 WHEN 0 THEN '' WHEN 1 THEN '   ' ELSE char(9) || char(10) END WHERE id >= 1000 AND id % 5 = 0").execute(&mut *tx).await?;
+        sqlx::query("UPDATE closures SET reason = '' WHERE id >= 100 AND id % 2 = 0")
+            .execute(&mut *tx)
+            .await?;
+    }
+    if on("S.str.quoting") {
+        sqlx::query(r#"UPDATE bookings SET notes = CASE id % 4 WHEN 0 THEN 'it''s "quoted"' WHEN 1 THEN 'back\slash' WHEN 2 THEN 'a;b--c' ELSE '''); DROP TABLE x;--' END WHERE id >= 1000 AND id % 5 = 1"#).execute(&mut *tx).await?;
+        sqlx::query(
+            r#"UPDATE closures SET reason = 'it''s "closed"' WHERE id >= 100 AND id % 2 = 1"#,
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+    if on("S.str.like_meta") {
+        sqlx::query(r"UPDATE bookings SET notes = CASE id % 3 WHEN 0 THEN '100%' WHEN 1 THEN 'a_b' ELSE '50%_off\' END WHERE id >= 1000 AND id % 5 = 2").execute(&mut *tx).await?;
+    }
+    let groups: [(&str, [&str; 3]); 3] = [
+        (
+            "S.uni.normalization",
+            ["Cafe\u{301}", "Caf\u{e9}", "Stra\u{df}e"],
+        ),
+        (
+            "S.uni.astral",
+            [
+                "\u{1f600} Smile",
+                "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}",
+                "\u{10348}",
+            ],
+        ),
+        (
+            "S.uni.bidi_invisible",
+            ["\u{5e9}\u{5dc}\u{5d5}\u{5dd}", "a\u{200b}b", "\u{202e}rtl"],
+        ),
+    ];
+    let names: Vec<&str> = groups
+        .iter()
+        .filter(|(k, _)| on(k))
+        .flat_map(|(_, v)| v.iter().copied())
+        .collect();
+    for (i, n) in names.iter().enumerate() {
+        sqlx::query("UPDATE customers SET name = ? WHERE id >= 1000 AND id % ? = ?")
+            .bind(*n)
+            .bind(names.len() as i64 * 7)
+            .bind(i as i64)
+            .execute(&mut *tx)
+            .await?;
+    }
+    if on("S.dec.precision") {
+        sqlx::query("UPDATE bookings SET price = CASE id % 2 WHEN 0 THEN '0.00' ELSE '99999999.99' END WHERE id >= 1000 AND id % 9 = 0").execute(&mut *tx).await?;
+    }
+    if on("S.rows.empty") {
+        sqlx::query("DELETE FROM waitlist_entries")
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM closures WHERE id >= 100")
+            .execute(&mut *tx)
+            .await?;
+    }
+    Ok(())
+}
+
+pub async fn seed_with(
+    url: &str,
+    seed: u64,
+    scale: u32,
+    shapes: &[String],
+) -> Result<(), sqlx::Error> {
     let mut rng = Rng::new(seed ^ 0xB00C);
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
@@ -1114,6 +1203,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             }
         }
     }
+    apply_shapes(&mut tx, shapes).await?;
     tx.commit().await?;
     Ok(())
 }
