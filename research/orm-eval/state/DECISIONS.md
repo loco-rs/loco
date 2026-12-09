@@ -1938,3 +1938,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D908 | CM | Encrypted attributes: `Encrypted<S>` (AES-256-GCM, deterministic and random schemes, keys from config, rotation); manifest rows untouched | decisions/D908.md |
 | D909 | CM | ENCRYPTION-MAP.md: 206 deferred(encryption) rows mapped to AR (key providers, contexts, MessagePack, uniqueness, fixtures: 46) and CM (primitives 63, attributes 97) | decisions/D909.md |
 | D910 | CM | Encryption primitives (`loco_orm::crypto`): Cipher, Key/KeyGenerator, Message/Properties, JSON serializer, zlib compression, Null/EncryptingOnly/ReadOnly encryptors; ErrorKind on EncryptionError | decisions/D910.md |
+| D1300 | AR | Key providers (static, derived, deterministic, envelope; SHA-256 key ids; per-attribute `Scheme::key_provider`) | decisions/D1300.md |
+| D1301 | AR | Encryption contexts: task-local `EncryptionContext`, `without_encryption`, `protecting_encrypted_data` | decisions/D1301.md |
+| D1302 | AR | MessagePack serializer + `EncryptedBinary<S>` binary columns | decisions/D1302.md |
+| D1303 | AR | Uniqueness on encrypted columns (`DOWNCASE`, `SUPPORT_UNENCRYPTED`) and `Fixtures::encrypted`; blocked rows listed | decisions/D1303.md |

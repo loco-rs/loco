@@ -37,13 +37,13 @@ pub struct EncryptionError {
 }
 
 impl EncryptionError {
-    pub(crate) fn of(kind: ErrorKind, message: &str) -> Self {
+    pub fn of(kind: ErrorKind, message: &str) -> Self {
         Self {
             kind,
             message: message.to_owned(),
         }
     }
-    pub(crate) fn new(message: &str) -> Self {
+    pub fn new(message: &str) -> Self {
         Self::of(ErrorKind::Configuration, message)
     }
     /// Which Rails error class this is.
