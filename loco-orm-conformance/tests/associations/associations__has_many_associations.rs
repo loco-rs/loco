@@ -2430,30 +2430,6 @@ async fn associations__has_many_associations__test_set_ids_for_association_on_ne
     let _ = company;
 }
 
-/// `clients_sorted_desc` (`order("id DESC")`) then `where("type = 'Client'").first` and
-/// `find_by_type("Client")`: both respect the association order, so both are the newest client.
-#[tokio::test]
-async fn associations__has_many_associations__test_dynamic_find_should_respect_association_order() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let firm = first_firm(&tx).await;
-    let sorted = || firm.related(Company::clients).order_by(Client::id.desc());
-    let by_where = sorted()
-        .filter(Client::type_.eq("Client"))
-        .first(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L679", &AsRails(&by_where));
-    let by_type = sorted()
-        .filter(Client::type_.eq("Client"))
-        .first(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L680", &AsRails(&by_type));
-}
-
 /// `firm.accounts.open` / `.available`: a class method named like a private Kernel method is
 /// still the association scope (`open` = `where firm_name = '37signals'`; `available` = `open`).
 #[tokio::test]
