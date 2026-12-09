@@ -26,7 +26,9 @@ pub use explain::{
 };
 mod instrument;
 mod log;
+pub(crate) use log::set_bind_mask;
 pub use log::LOG_TARGET as SQL_LOG_TARGET;
+pub use log::MASK as LOG_MASK;
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
 mod tx_options;

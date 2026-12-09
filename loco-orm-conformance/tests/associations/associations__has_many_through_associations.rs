@@ -1297,3 +1297,24 @@ mod sti {
         check("L1459", &joined);
     }
 }
+
+/// `Person.find(1).posts_with_comments_sorted_by_comment_id.find_by_title(..)`: the association
+/// is `includes(:comments).order("comments.id")`; the join must be in the statement or the sort
+/// clause fails. The recorded value is the found post.
+#[tokio::test]
+async fn associations__has_many_through_associations__test_dynamic_find_should_respect_association_include(
+) {
+    use loco_orm_conformance::ar::assoc::t1::hmt::PostComment;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = Person::find(1, &tx).await.unwrap();
+    let post = person
+        .related(Person::posts)
+        .left_join(Post::comments)
+        .filter(Post::title.eq("Welcome to the weblog"))
+        .order_by(PostComment::id)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L886", &post);
+}

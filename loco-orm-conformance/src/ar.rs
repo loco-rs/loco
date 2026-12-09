@@ -880,6 +880,7 @@ pub mod assoc {
             #[belongs_to(author: Author)]
             #[has_many(author_favorites: AuthorFavorite, through = author, source = author_favorites)]
             #[has_many(author_categorizations: Categorization, through = author, source = categorizations)]
+            #[has_many(comments: PostComment, foreign_key = post_id)]
             pub struct Post {
                 pub id: Id<Post>,
                 pub author_id: Option<Id<Author>>,
@@ -904,6 +905,15 @@ pub mod assoc {
                 pub deleted_at: Option<NaiveDateTime>,
             }
             crate::ser_model!(Post);
+
+            /// The `comments` side of `Post` that `posts_with_comments_sorted_by_comment_id`
+            /// joins (`includes(:comments)`), restricted to its key.
+            #[model(table = "comments")]
+            pub struct PostComment {
+                pub id: Id<PostComment>,
+                pub post_id: Id<Post>,
+            }
+            crate::ser_model!(PostComment);
 
             /// `Author` (`author.rb`): `categorizations`, `categories through categorizations`,
             /// `author_favorites`.
