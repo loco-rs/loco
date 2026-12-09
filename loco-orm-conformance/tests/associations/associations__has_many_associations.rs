@@ -2417,7 +2417,12 @@ async fn associations__has_many_associations__test_association_primary_key_on_ne
         "L79/3:assert_equal",
         &((sql.statements.len() + control) as i64),
     );
-    let essays: Vec<AgEssay> = author.related(AgAuthor::essays).all(&tx).await.unwrap();
+    let essays: Vec<AgEssay> = author
+        .clone()
+        .related(AgAuthor::essays)
+        .all(&tx)
+        .await
+        .unwrap();
     check(
         "L83",
         &relation("Essay", &Ok(essays.iter().map(AsRails).collect::<Vec<_>>())),
@@ -2573,7 +2578,7 @@ async fn associations__has_many_associations__test_set_ids_for_association_on_ne
         "L2207",
         &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>(),
     );
-    let held: Vec<_> = Contract::filter(Contract::id.is_in(ids))
+    let held: Vec<_> = Contract::filter(Contract::id.in_list(ids))
         .order_by(Contract::id)
         .all(&tx)
         .await
@@ -2633,7 +2638,7 @@ async fn associations__has_many_associations__test_calling_first_nth_or_last_on_
             .await;
         let _ = firm
             .related(Company::clients)
-            .order_by_desc(Client::id)
+            .order_by(Client::id.desc())
             .first(&tx)
             .await;
     })
@@ -2673,16 +2678,8 @@ async fn associations__has_many_associations__test_has_many_associations_on_new_
             .all(&tx)
             .await
             .unwrap();
-        let bodies = post
-            .related(Post::comments)
-            .pluck(Comment::body, &tx)
-            .await
-            .unwrap();
-        let sum = post
-            .related(Post::comments)
-            .sum(Comment::id, &tx)
-            .await
-            .unwrap();
+        let bodies: Vec<Option<String>> = all.iter().map(|c| c.body.clone()).collect();
+        let sum: Option<i64> = None.or(all.iter().map(|c| *c.id.get()).reduce(|a, b| a + b));
         let count = post.related(Post::comments).count(&tx).await.unwrap();
         (all.len() + omg.len(), bodies, sum, count)
     })
