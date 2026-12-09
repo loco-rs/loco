@@ -1895,6 +1895,13 @@ SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on
 | D880 | BK | corpus app booking: 43/43 steps agree with ActiveRecord (reads, writes, concurrency B40-B43); no loco-orm bug found | decisions/D880.md |
 | D885 | BK | deferred(database-tasks) 36 and deferred(structure-dump) 24: none of the 60 rows has a recorded Ruby trace (sqlite_rake, postgresql_rake, active_schema, postgresql_adapter absent from oracle/traces), so none can be ported; ST's D1003-D1005 API and tests (st_structure, st_database_tasks) already cover the behaviour. Merged orm-unit-st; its guide sections renumbered 179-181 | decisions/D885.md |
 | D886 | cms.36-45 typed rewrite; Ruby runner runs steps in numeric order | BK |
+| D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
+| D962 | RF | schema-qualified enum DDL | decisions/D962.md |
+| D963 | RF | range functions and set operators | decisions/D963.md |
+| D965 | RF | BC dates for Infinitable columns | decisions/D965.md |
+| D966 | RF | SUM over money columns | decisions/D966.md |
+| D967 | RF | serial reflection flag, non-key identity column | decisions/D967.md |
+| D968 | RF | Citext column type | decisions/D968.md |
 | D589 | coord | coverage.py honours applicability [pairs] modes (matches count.py): axis pairs are cells per their mode (cross / facet / declared / uses / carrier) with pending apps and dialect-disjoint pairs handled as in maturity/tools/count.py; 2-way 7,650 applicable of 27,755, 3-way F×D×S 4,140 applicable |
 D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger steps); full seed with periods/journals/entries/holds/snapshots/rates
 D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF = Loco defect (SQLite Decimal bound as TEXT vs numeric SUM)
@@ -1926,6 +1933,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D634 | HP | au_features runs on a 64 MiB thread (default 2 MiB stack passes); features_* tags; report.py ignores the implicit E.none pair of fault-less F (1-way 55/303, 2-way 174/7650) | decisions/D634.md |
 | D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
 | D962 | RF | schema-qualified enum DDL | decisions/D962.md |
+| D947 | SA | typed correlated scalar subquery `Correlated::scalar(expr)` and `seconds_between(later, earlier)` (PG `EXTRACT(EPOCH ..)`, SQLite `julianday`) for analytics.36 | decisions/D947.md |
 | D886 | BK | cms.36-45 typed rewrite (no raw SQL, no loco-orm change); Ruby runner now runs steps in numeric order like Rust; cms 45/45 0 diffs | decisions/D886.md |
 | D887 | BK | cms.32-35 typed rewrite, no raw calls left | decisions/D887.md |
 | D606 | AR | First-line diagnostics naming column and type for 5 model-spanned probes and E0277 routing for set-op/cte probes | decisions/D606.md |
@@ -1946,3 +1954,10 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
 | D792 | SR | text forms (FromStr) for geometric and network value types; ParseError, parse_blank_as_none | decisions/D792.md |
 | D793 | SR | arrays of geometric/network/interval types; schema dump keeps PostgreSQL value types | decisions/D793.md |
+| D963 | RF | range functions and set operators | decisions/D963.md |
+| D965 | RF | BC dates for Infinitable columns | decisions/D965.md |
+| D966 | RF | SUM over money columns | decisions/D966.md |
+| D1030 | BE | pg-hstore/pg-citext/pg-bit-string: `HstoreArray`, `Citext`, `BitString` typed values and migration columns | decisions/D1030.md |
+| D967 | RF | serial reflection flag, non-key identity column | decisions/D967.md |
+| D968 | RF | Citext column type | decisions/D968.md |
+| D951 | SA | Generated columns: `virtual_as(..)` beside `generated(..)` in the DSL (SQLite, PG18 virtual); reflection and dump carry stored/virtual and the SQLite expression; `#[column(generated)]` model attribute (no setter, not required, skipped by new_from); tests/generated_columns.rs; statuses stay per D960 | decisions/D951.md |

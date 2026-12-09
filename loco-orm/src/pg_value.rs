@@ -1,4 +1,4 @@
-//! PostgreSQL value types (D960): ranges, `hstore`, geometric types, `money`, network
+//! PostgreSQL value types (D960, rank 1: the values only; the operators over them are in `pg_func`): ranges, `hstore`, geometric types, `money`, network
 //! addresses and dates that may be `infinity`.
 //!
 //! A value goes out as its text form under a cast (`$1::int4range`), as arrays do, and comes
@@ -11,7 +11,7 @@ use std::fmt::{self, Write as _};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ops::{Bound, Range, RangeFrom, RangeFull, RangeInclusive, RangeTo};
 
-use chrono::{Duration, NaiveDate, NaiveDateTime};
+use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime};
 
 use crate::driver::Row;
 use crate::error::{Error, Result};
@@ -29,6 +29,9 @@ pub enum PgKind {
     TsRange,
     TstzRange,
     Hstore,
+    HstoreArray,
+    Citext,
+    Bits,
     Point,
     Line,
     LSeg,
@@ -41,6 +44,9 @@ pub enum PgKind {
     Inet,
     Cidr,
     MacAddr,
+    Xml,
+    /// A user-defined composite type, by name (`CREATE TYPE name AS (..)`).
+    Composite(&'static str),
     Date,
     Timestamp,
     Timestamptz,
@@ -60,6 +66,10 @@ impl PgKind {
             Self::TsRange => "tsrange",
             Self::TstzRange => "tstzrange",
             Self::Hstore => "hstore",
+            Self::HstoreArray => "hstore[]",
+            Self::Citext => "citext",
+            // A bit string binds as `varbit`; the column decides `bit(n)` or `bit varying(n)`.
+            Self::Bits => "varbit",
             Self::Point => "point",
             Self::Line => "line",
             Self::LSeg => "lseg",
@@ -73,6 +83,8 @@ impl PgKind {
             Self::Inet => "inet",
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
+            Self::Xml => "xml",
+            Self::Composite(name) => name,
             Self::Date => "date",
             Self::Timestamp => "timestamp",
             Self::Timestamptz => "timestamptz",
@@ -105,7 +117,9 @@ impl PgKind {
             | Self::DateRange
             | Self::TsRange
             | Self::TstzRange => "range columns",
-            Self::Hstore => "hstore columns",
+            Self::Hstore | Self::HstoreArray => "hstore columns",
+            Self::Citext => "citext columns",
+            Self::Bits => "bit string columns",
             Self::Point
             | Self::Line
             | Self::LSeg
@@ -115,6 +129,8 @@ impl PgKind {
             | Self::Circle => "geometric columns",
             Self::Money => "money columns",
             Self::Interval => "interval columns",
+            Self::Xml => "xml columns",
+            Self::Composite(_) => "composite columns",
             Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
             Self::Date | Self::Timestamp | Self::Timestamptz => "infinite dates",
             Self::Array(inner) => inner.feature(),
@@ -130,6 +146,7 @@ impl PgKind {
             Self::Timestamp => "timestamp without time zone",
             Self::Timestamptz => "timestamp with time zone",
             Self::Money => "money",
+            Self::Xml => "xml",
             Self::Interval => "interval",
             Self::Inet => "inet",
             Self::Cidr => "cidr",
@@ -141,6 +158,8 @@ impl PgKind {
             Self::Path => "path",
             Self::Polygon => "polygon",
             Self::Circle => "circle",
+            Self::Bits => return ty == "bit" || ty == "bit varying",
+            Self::HstoreArray => return ty == "array",
             // Ranges and hstore are extension or non-base types.
             _ => return ty == "user-defined" || ty == self.cast(),
         };
@@ -149,7 +168,7 @@ impl PgKind {
 }
 
 fn bind(kind: PgKind, text: String, value: impl Send + Sync + 'static) -> Bind {
-    Bind::Pg(kind, Held::new(text, value))
+    Bind::Pg(kind, Held::by_text(text, value))
 }
 
 fn typed<T: 'static>(bind: &Bind, want: PgKind) -> Option<T>
@@ -777,6 +796,310 @@ pg_type!(Hstore, PgKind::Hstore, "hstore", |v| hstore_text(v), |c| {
     read_hstore(&mut c)
 });
 
+/// An `hstore[]` column: a one-dimensional array of stores, each possibly `NULL`.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct HstoreArray(pub Vec<Option<Hstore>>);
+
+impl HstoreArray {
+    /// An array of non-null stores.
+    #[must_use]
+    pub fn of(stores: impl IntoIterator<Item = Hstore>) -> Self {
+        Self(stores.into_iter().map(Some).collect())
+    }
+}
+
+fn hstore_array_text(array: &HstoreArray) -> String {
+    let mut out = String::from("{");
+    for (i, item) in array.0.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        match item {
+            Some(store) => quoted(&mut out, &hstore_text(store)),
+            None => out.push_str("NULL"),
+        }
+    }
+    out.push('}');
+    out
+}
+
+fn read_hstore_array(cur: &mut Cur<'_>) -> Result<HstoreArray> {
+    let dims = cur.i32()?;
+    let _has_null = cur.i32()?;
+    let _element_oid = cur.i32()?;
+    if dims == 0 {
+        return Ok(HstoreArray::default());
+    }
+    if dims != 1 {
+        return Err(bad(cur.index, cur.what));
+    }
+    let count = usize::try_from(cur.i32()?).map_err(|_| bad(cur.index, cur.what))?;
+    let _lower_bound = cur.i32()?;
+    let mut items = Vec::with_capacity(count);
+    for _ in 0..count {
+        let len = cur.i32()?;
+        items.push(match usize::try_from(len) {
+            Ok(n) => {
+                let mut inner = Cur::new(cur.take(n)?, cur.index, cur.what);
+                let store = read_hstore(&mut inner)?;
+                inner.done()?;
+                Some(store)
+            }
+            Err(_) => None,
+        });
+    }
+    Ok(HstoreArray(items))
+}
+
+pg_type!(
+    HstoreArray,
+    PgKind::HstoreArray,
+    "hstore array",
+    |v| hstore_array_text(v),
+    |c| read_hstore_array(&mut c)
+);
+
+// ----- citext ----------------------------------------------------------------------------
+
+/// A `citext` value: text that PostgreSQL compares case-insensitively. The `citext` extension
+/// must be enabled (`enable_extension`). It reads back with the case it was written in.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct Citext(pub String);
+
+impl Citext {
+    /// A value from text.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+    /// The text, in the case it was written.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+    /// Whether two values are equal the way PostgreSQL compares `citext` (ignoring case).
+    #[must_use]
+    pub fn eq_ignore_case(&self, other: &Self) -> bool {
+        self.0.to_lowercase() == other.0.to_lowercase()
+    }
+}
+
+impl From<&str> for Citext {
+    fn from(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+}
+
+pg_type!(Citext, PgKind::Citext, "citext", |v| v.0.clone(), |c| {
+    let len = c.bytes.len();
+    text_of(&mut c, len).map(Citext)
+});
+
+// ----- bit strings -----------------------------------------------------------------------
+
+/// A `bit(n)` or `bit varying(n)` value: a string of bits, written `0` and `1`. The column
+/// decides the type; PostgreSQL rejects a value whose length a `bit(n)` column does not take.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
+pub struct BitString(Vec<bool>);
+
+impl BitString {
+    /// From the bits, most significant first.
+    #[must_use]
+    pub fn from_bits(bits: impl Into<Vec<bool>>) -> Self {
+        Self(bits.into())
+    }
+    /// Parse `"0101"`; `None` when a character is not `0` or `1`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        text.chars()
+            .map(|ch| match ch {
+                '0' => Some(false),
+                '1' => Some(true),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()
+            .map(Self)
+    }
+    /// The bits, most significant first.
+    #[must_use]
+    pub fn bits(&self) -> &[bool] {
+        &self.0
+    }
+    /// The number of bits.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    /// Whether there are no bits.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl std::fmt::Display for BitString {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0
+            .iter()
+            .try_for_each(|b| f.write_str(if *b { "1" } else { "0" }))
+    }
+}
+
+fn read_bits(cur: &mut Cur<'_>) -> Result<BitString> {
+    let n = usize::try_from(cur.i32()?).map_err(|_| bad(cur.index, cur.what))?;
+    let bytes = cur.take(n.div_ceil(8))?;
+    let bits = (0..n)
+        .map(|i| bytes[i / 8] & (0x80 >> (i % 8)) != 0)
+        .collect();
+    Ok(BitString(bits))
+}
+
+pg_type!(
+    BitString,
+    PgKind::Bits,
+    "bit string",
+    |v| v.to_string(),
+    |c| { read_bits(&mut c) }
+);
+
+// ----- xml --------------------------------------------------------------------------------
+
+/// An `xml` value: the document text, as `xml_in` accepts and `xml_out` returns it. PostgreSQL
+/// checks that it is well formed on write.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct Xml(pub String);
+
+impl Xml {
+    /// A value from text.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+    /// The document text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for Xml {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+pg_type!(Xml, PgKind::Xml, "xml", |v| v.0.clone(), |c| {
+    let len = c.bytes.len();
+    text_of(&mut c, len).map(Xml)
+});
+
+// ----- composite types -------------------------------------------------------------------
+
+/// How a value is stored in a column of a user-defined composite type (`CREATE TYPE full_address
+/// AS (city varchar(90), street varchar(90))`), Rails' `type_map.register_type "full_address"`.
+pub trait CompositeType: Send + Sync + 'static {
+    /// The type's name as the database knows it; the bind is sent under a cast to it.
+    const NAME: &'static str;
+    /// The Rust value the column holds.
+    type Value: Clone + Send + Sync + 'static;
+    /// The composite literal for a value, as the database parses it: `(Paris,"Rue Basse")`.
+    fn dump(value: &Self::Value) -> String;
+    /// The value for the fields of a row of this type, text fields as UTF-8 text.
+    ///
+    /// # Errors
+    /// A message when the fields are not a value of this type.
+    fn load(fields: &[Option<String>]) -> std::result::Result<Self::Value, String>;
+}
+
+/// A column of the composite type `C`; the value is `.0`.
+pub struct Composite<C: CompositeType>(pub C::Value);
+
+impl<C: CompositeType> Clone for Composite<C> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<C: CompositeType> fmt::Debug for Composite<C>
+where
+    C::Value: fmt::Debug,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Composite").field(&self.0).finish()
+    }
+}
+
+impl<C: CompositeType> PartialEq for Composite<C>
+where
+    C::Value: PartialEq,
+{
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+/// The composite literal PostgreSQL writes for these fields (`record_out`): a field is quoted when
+/// it is empty or holds a quote, backslash, parenthesis, comma or space; NULL is nothing.
+#[must_use]
+pub fn composite_text(fields: &[Option<String>]) -> String {
+    let mut out = String::from("(");
+    for (i, field) in fields.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        let Some(text) = field else { continue };
+        let plain = !text.is_empty()
+            && !text
+                .chars()
+                .any(|c| matches!(c, '"' | '\\' | '(' | ')' | ',') || c.is_whitespace());
+        if plain {
+            out.push_str(text);
+        } else {
+            out.push('"');
+            for c in text.chars() {
+                if c == '"' || c == '\\' {
+                    out.push(c);
+                }
+                out.push(c);
+            }
+            out.push('"');
+        }
+    }
+    out.push(')');
+    out
+}
+
+impl<C: CompositeType> SqlType for Composite<C> {
+    const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Composite(C::NAME));
+    fn to_bind(&self) -> Bind {
+        bind(PgKind::Composite(C::NAME), C::dump(&self.0), self.0.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = raw(row, index)? else {
+            return Ok(None);
+        };
+        let mut c = Cur::new(&bytes, index, "composite");
+        let count = usize::try_from(c.i32()?).map_err(|_| bad(index, "composite"))?;
+        let mut fields = Vec::with_capacity(count);
+        for _ in 0..count {
+            let _oid = c.i32()?;
+            let field = match usize::try_from(c.i32()?) {
+                Ok(len) => Some(text_of(&mut c, len)?),
+                Err(_) => None,
+            };
+            fields.push(field);
+        }
+        c.done()?;
+        C::load(&fields)
+            .map(|v| Some(Self(v)))
+            .map_err(|m| Error::decode(index, m))
+    }
+    fn from_bind(b: &Bind) -> Option<Self> {
+        typed::<C::Value>(b, PgKind::Composite(C::NAME)).map(Self)
+    }
+}
+
+
 // ----- infinity --------------------------------------------------------------------------
 
 /// A date or timestamp that may be `-infinity` or `infinity`, which `chrono` cannot hold.
@@ -815,14 +1138,38 @@ fn epoch() -> NaiveDate {
     NaiveDate::from_ymd_opt(2000, 1, 1).unwrap_or(NaiveDate::MIN)
 }
 
+/// `YYYY-MM-DD`, with `BC` for years before 1 (chrono year 0 is 1 BC; PostgreSQL has no year 0).
 fn date_text(d: &Date) -> String {
-    d.format("%Y-%m-%d").to_string()
+    let year = d.year();
+    if year >= 1 {
+        d.format("%Y-%m-%d").to_string()
+    } else {
+        format!("{:04}-{} BC", 1 - year, d.format("%m-%d"))
+    }
+}
+fn clock_text(year: i32, rest: String) -> String {
+    if year >= 1 {
+        rest
+    } else {
+        format!("{rest} BC")
+    }
 }
 fn naive_text(d: &NaiveDateTime) -> String {
-    d.format("%Y-%m-%d %H:%M:%S%.6f").to_string()
+    let date = date_text(&d.date());
+    let (day, bc) = date
+        .split_once(" BC")
+        .map_or((date.as_str(), false), |(a, _)| (a, true));
+    clock_text(
+        if bc { 0 } else { 1 },
+        format!("{day} {}", d.format("%H:%M:%S%.6f")),
+    )
 }
 fn tz_text(d: &Timestamp) -> String {
-    d.format("%Y-%m-%d %H:%M:%S%.6f+00").to_string()
+    let naive = naive_text(&d.naive_utc());
+    match naive.strip_suffix(" BC") {
+        Some(head) => format!("{head}+00 BC"),
+        None => format!("{naive}+00"),
+    }
 }
 
 fn pg_date(days: i32) -> Option<Date> {
@@ -1177,8 +1524,6 @@ impl<T: RangeBound> SqlType for PgRange<T> {
     }
 }
 
-// ----- what a column of these types takes ------------------------------------------------
-
 pg_array! {
     Point, PgKind::Point; Line, PgKind::Line; LSeg, PgKind::LSeg; Box2D, PgKind::Box;
     Path, PgKind::Path; Polygon, PgKind::Polygon; Circle, PgKind::Circle;
@@ -1186,264 +1531,25 @@ pg_array! {
     MacAddr, PgKind::MacAddr;
 }
 
-macro_rules! column_values {
-    ($([$($g:tt)*] $t:ty;)+) => {$(
-        impl<X, $($g)*> crate::expr::Operand<X, Self> for $t
-        where
-            Self: SqlType,
-            X: crate::expr::IntoExpr<Type = Self>,
-        {
-            type Out = X::Scope;
-            type Null = crate::types::NotNull;
-            fn operand_node(self) -> crate::expr::Fragment {
-                crate::expr::Fragment(crate::ast::Node::Bind(self.to_bind()))
-            }
-        }
-        impl<X, $($g)*> crate::expr::Value<X, Self> for $t
-        where
-            Self: SqlType,
-        {
-            fn into_bind(self) -> Bind {
-                self.to_bind()
-            }
-        }
-        impl<X, Y, $($g)*> crate::expr::Present<X, Y> for $t {}
-    )+};
-}
-
-column_values! {
-    [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
-    [] Vec<Point>; [] Vec<Line>; [] Vec<LSeg>; [] Vec<Box2D>; [] Vec<Path>; [] Vec<Polygon>;
-    [] Vec<Circle>; [] Vec<PgInterval>; [] Vec<Inet>; [] Vec<Cidr>; [] Vec<MacAddr>;
-    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore;
-    [T: RangeBound] PgRange<T>;
-    [T] Infinitable<T>;
-}
-
-// ----- operators -------------------------------------------------------------------------
-
-use crate::ast::{BinOp, Func, Node};
-use crate::expr::{Cond, Expr, IntoExpr, Operand};
-use crate::types::Nullable;
-
-fn op<X: IntoExpr, V: Operand<X, X::Type>>(left: X, op: &'static str, right: V) -> Cond<V::Out> {
-    Cond::from_node(
-        left.into_node()
-            .binary(BinOp::Pg(op), right.operand_node().0),
-    )
-}
-
-/// A range type and its element.
-#[doc(hidden)]
-pub trait RangeType: SqlType {
-    /// The element type.
-    type Item: SqlType;
-}
-impl<T: RangeBound + SqlType> RangeType for PgRange<T> {
-    type Item = T;
-}
-
-/// Operators of a range column (`int4range` and the others). PostgreSQL only.
-pub trait RangeOps: IntoExpr
-where
-    Self::Type: RangeType,
-{
-    /// `self @> other`: this range holds the whole of `other`.
-    fn contains<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "@>", other)
-    }
-    /// `self @> value`: the value lies in the range.
-    #[allow(clippy::type_complexity)]
-    fn contains_value<V>(self, value: V) -> Cond<V::Out>
-    where
-        V: Operand<
-            Expr<Self::Scope, <Self::Type as RangeType>::Item, Self::Null>,
-            <Self::Type as RangeType>::Item,
-        >,
-    {
-        Cond::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("@>"), value.operand_node().0),
-        )
-    }
-    /// `self <@ other`: the whole of this range lies in `other`.
-    fn contained_by<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "<@", other)
-    }
-    /// `self && other`: the two ranges share a point.
-    fn overlaps<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "&&", other)
-    }
-    /// `self << other`: this range ends before `other` starts.
-    fn strictly_left_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "<<", other)
-    }
-    /// `self >> other`: this range starts after `other` ends.
-    fn strictly_right_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, ">>", other)
-    }
-    /// `self -|- other`: the ranges touch without overlapping.
-    fn adjacent_to<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "-|-", other)
-    }
-    /// `self + other`: the union of two ranges that touch or overlap.
-    fn union<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("+"), other.operand_node().0),
-        )
-    }
-    /// `self * other`: the part both ranges share.
-    fn intersection<V: Operand<Self, Self::Type>>(
-        self,
-        other: V,
-    ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("*"), other.operand_node().0),
-        )
-    }
-    /// `self - other`: this range without the part `other` covers.
-    fn difference<V: Operand<Self, Self::Type>>(
-        self,
-        other: V,
-    ) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("-"), other.operand_node().0),
-        )
-    }
-    /// `range_merge(self, other)`: the smallest range holding both.
-    fn merge<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
-        Expr::from_node(Node::Func(
-            Func::Pg("range_merge"),
-            vec![self.into_node(), other.operand_node().0],
-        ))
-    }
-    /// `isempty(self)`: the range holds no point.
-    fn is_empty(self) -> Cond<Self::Scope> {
-        Cond::from_node(Node::Func(Func::Pg("isempty"), vec![self.into_node()]))
-    }
-    /// `lower(self)`: the lower bound, NULL when unbounded or empty.
-    fn lower_bound(self) -> Expr<Self::Scope, <Self::Type as RangeType>::Item, Nullable> {
-        Expr::from_node(Node::Func(Func::Pg("lower"), vec![self.into_node()]))
-    }
-    /// `upper(self)`: the upper bound, NULL when unbounded or empty.
-    fn upper_bound(self) -> Expr<Self::Scope, <Self::Type as RangeType>::Item, Nullable> {
-        Expr::from_node(Node::Func(Func::Pg("upper"), vec![self.into_node()]))
-    }
-}
-impl<X: IntoExpr> RangeOps for X where X::Type: RangeType {}
-
-#[doc(hidden)]
-pub trait HstoreType: SqlType {}
-impl HstoreType for Hstore {}
-
-/// Operators of an `hstore` column. PostgreSQL only, with the `hstore` extension enabled.
-pub trait HstoreOps: IntoExpr
-where
-    Self::Type: HstoreType,
-{
-    /// `self @> other`: every key and value of `other` is in this store.
-    fn contains<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "@>", other)
-    }
-    /// `self <@ other`: every key and value of this store is in `other`.
-    fn contained_by<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "<@", other)
-    }
-    /// `self ? key`: the key is present.
-    fn has_key(self, key: &str) -> Cond<Self::Scope> {
-        Cond::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("?"), Node::Bind(Bind::Text(key.to_owned()))),
-        )
-    }
-    /// `self -> key`: the value of a key, NULL when the key is absent or its value is NULL.
-    fn value(self, key: &str) -> Expr<Self::Scope, String, Nullable> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("->"), Node::Bind(Bind::Text(key.to_owned()))),
-        )
-    }
-}
-impl<X: IntoExpr> HstoreOps for X where X::Type: HstoreType {}
-
-#[doc(hidden)]
-pub trait Geometric: SqlType {}
-impl Geometric for Point {}
-impl Geometric for Circle {}
-impl Geometric for Box2D {}
-impl Geometric for Polygon {}
-impl Geometric for Path {}
-impl Geometric for LSeg {}
-impl Geometric for Line {}
-
-/// Operators of a geometric column. PostgreSQL only.
-pub trait GeometricOps: IntoExpr
-where
-    Self::Type: Geometric,
-{
-    /// `self <-> other`: the distance between the two.
-    fn distance<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, f64, Self::Null> {
-        Expr::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("<->"), other.operand_node().0),
-        )
-    }
-    /// `self @> other`: this shape holds the whole of `other`.
-    fn contains<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "@>", other)
-    }
-    /// `self @> point`: the point lies in this shape.
-    fn contains_point<V>(self, point: V) -> Cond<V::Out>
-    where
-        V: Operand<Expr<Self::Scope, Point, Self::Null>, Point>,
-    {
-        Cond::from_node(
-            self.into_node()
-                .binary(BinOp::Pg("@>"), point.operand_node().0),
-        )
-    }
-    /// `self <@ other`: the whole of this shape lies in `other`.
-    fn contained_by<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "<@", other)
-    }
-    /// `self && other`: the two shapes overlap.
-    fn overlaps<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "&&", other)
-    }
-}
-impl<X: IntoExpr> GeometricOps for X where X::Type: Geometric {}
-
-#[doc(hidden)]
-pub trait NetType: SqlType {}
-impl NetType for Inet {}
-impl NetType for Cidr {}
-
-/// Operators of an `inet` or `cidr` column. PostgreSQL only.
-pub trait NetOps: IntoExpr
-where
-    Self::Type: NetType,
-{
-    /// `self <<= network`: this address lies in the network (or is it).
-    fn within<V: Operand<Self, Self::Type>>(self, network: V) -> Cond<V::Out> {
-        op(self, "<<=", network)
-    }
-    /// `self >>= other`: this network holds the address or network (or is it).
-    fn holds<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, ">>=", other)
-    }
-    /// `self && other`: either holds the other.
-    fn overlaps<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "&&", other)
-    }
-}
-impl<X: IntoExpr> NetOps for X where X::Type: NetType {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bc_text_forms() {
+        let d = NaiveDate::from_ymd_opt(0, 2, 29).unwrap();
+        assert_eq!(date_text(&d), "0001-02-29 BC");
+        assert_eq!(
+            naive_text(&d.and_hms_opt(1, 2, 3).unwrap()),
+            "0001-02-29 01:02:03.000000 BC"
+        );
+        assert_eq!(
+            tz_text(&d.and_hms_opt(1, 2, 3).unwrap().and_utc()),
+            "0001-02-29 01:02:03.000000+00 BC"
+        );
+        let ad = NaiveDate::from_ymd_opt(2024, 1, 2).unwrap();
+        assert_eq!(date_text(&ad), "2024-01-02");
+    }
 
     fn wire(entries: &[(&str, Option<&str>)]) -> Vec<u8> {
         let mut out = i32::try_from(entries.len()).unwrap().to_be_bytes().to_vec();

@@ -41,7 +41,13 @@ pub mod load;
 pub mod migrate;
 pub mod model;
 pub mod password;
-pub mod pg;
+mod pg_func;
+mod pg_value;
+/// PostgreSQL value types and their operators (D960).
+pub mod pg {
+    pub use crate::pg_func::*;
+    pub use crate::pg_value::*;
+}
 pub mod pool_settings;
 pub mod present;
 pub mod query;

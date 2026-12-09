@@ -104,6 +104,7 @@ struct DumpColumn {
     pub comment: Option<String>,
     /// A generated column's expression.
     pub generated: Option<String>,
+    pub generated_virtual: bool,
 }
 
 /// What to leave out of, or strip from, a dump.
@@ -519,8 +520,7 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
         && c.default_sql
             .as_deref()
             .is_some_and(|d| d.starts_with("nextval("));
-    // SQLite does not report a generated column's expression; it is dumped as a plain one.
-    let generated = if pg { c.generated.clone() } else { None };
+    let generated = c.generated.clone();
     let default = if c.generated.is_some() || serial {
         None
     } else {
@@ -539,6 +539,7 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
         identity: c.identity,
         comment: c.comment.clone(),
         generated,
+        generated_virtual: c.generated_virtual,
         default,
         ty,
     }
@@ -671,7 +672,8 @@ impl DumpColumn {
             None => {}
         }
         if let Some(g) = &self.generated {
-            let _ = write!(call, ".generated({})", rust_str(g));
+            let method = if self.generated_virtual { "virtual_as" } else { "generated" };
+            let _ = write!(call, ".{method}({})", rust_str(g));
         }
         if let Some(c) = &self.comment {
             let _ = write!(call, ".comment({})", rust_str(c));
