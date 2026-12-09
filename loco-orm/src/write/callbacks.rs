@@ -31,30 +31,39 @@ use crate::model::{Draft, Model};
 
 /// A callback that may read and change what a write sets.
 /// A `before_save` / `before_create` callback that may build children (D416).
+#[doc(hidden)]
 pub type BeforeKids<M> =
     Box<dyn Fn(&mut Draft<'_, M>, &mut Pending<M>) -> Result<()> + Send + Sync>;
 pub type Before<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync>;
 /// A callback that sees the stored row.
 pub type After<M> = Box<dyn Fn(&M) -> Result<()> + Send + Sync>;
 /// A callback that sees a row loaded by a query (it cannot fail the load).
+#[doc(hidden)]
 pub type Fetched<M> = Box<dyn Fn(&M) + Send + Sync>;
 /// `after_initialize`: `None` for a new record, the row for a loaded one.
+#[doc(hidden)]
 pub type Initialized<M> = Box<dyn Fn(Option<&M>) + Send + Sync>;
 /// `after_initialize` for a record an association builds: it sees the values the owner set
 /// (the foreign key included), as Rails' `car.build_bulb` does.
 pub type Built<M> = Box<dyn for<'a> Fn(NewValues<'a, M>) + Send + Sync>;
 /// A `validate` callback: it adds to the errors.
+#[doc(hidden)]
 pub type Check<M> = Box<dyn Fn(&Draft<'_, M>, &mut ValidationErrors) + Send + Sync>;
 /// The after half of an `around_*` callback.
+#[doc(hidden)]
 pub type Finish<M> = Box<dyn FnOnce(&M) -> Result<()> + Send>;
 /// An `around_save` / `around_create` / `around_update` callback.
+#[doc(hidden)]
 pub type AroundWrite<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync>;
 /// A `before_destroy` callback.
 /// It also gets whether the row is destroyed by an owner's `dependent: :destroy` (D392).
+#[doc(hidden)]
 pub type Gate<M> = Box<dyn Fn(&M, bool) -> Result<()> + Send + Sync>;
 /// An `around_destroy` callback.
+#[doc(hidden)]
 pub type AroundDestroy<M> = Box<dyn Fn(&M) -> Result<Finish<M>> + Send + Sync>;
 /// An `after_commit` / `after_rollback` callback.
+#[doc(hidden)]
 pub type Settled<M> = Box<dyn Fn(&M, Op) -> Result<()> + Send + Sync>;
 
 /// The callbacks of one model, built once by [`Callbacks::callbacks`](crate::model::Callbacks::callbacks).

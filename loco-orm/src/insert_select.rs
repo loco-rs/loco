@@ -14,6 +14,7 @@ use crate::types::{Bind, Nullability, SqlType};
 /// of the model `M`. `Row` is what the select must return for them: one value of each
 /// column's type, `Option` where the column is nullable. The types must match exactly,
 /// so a select that does not fit the columns does not compile.
+#[doc(hidden)]
 pub trait InsertColumns<M: Model> {
     /// The row type the select has to return.
     type Row;

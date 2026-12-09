@@ -42,7 +42,8 @@ area = "querying"
 ruby = "test_delete_all_with_index_hint"
 class = "DeleteAllTest"
 kind = "def"
-status = "deferred(raw-from)"
+status = "port"
+decision = "D768"
 
 [[test]]
 id = "relation__delete_all__test_delete_all_loaded"

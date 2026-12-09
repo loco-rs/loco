@@ -62,7 +62,9 @@ area = "querying"
 ruby = "test_method_missing_priority_when_delegating"
 class = "NamedScopingTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "scoping__named_scoping__test_define_scope_for_reserved_words"

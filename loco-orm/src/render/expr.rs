@@ -12,7 +12,7 @@ use super::dialect::SqlDialect;
 use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{
-    BinOp, DatePart, TruncUnit, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, WindowAst,
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, TruncUnit, WindowAst,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
@@ -200,6 +200,7 @@ fn bin_op(op: BinOp) -> Op {
         BinOp::ShiftRight => Op::Shr,
         BinOp::ArrayContains | BinOp::JsonContains => Op::Raw("@>"),
         BinOp::ArrayOverlaps => Op::Raw("&&"),
+        BinOp::Pg(op) => Op::Raw(op),
         // Rendered as a template, never as an operator.
         BinOp::AnyOf => Op::Raw("= ANY"),
     }
@@ -621,6 +622,9 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             if dialect != Dialect::Postgres =>
         {
             Err(unsupported("array operators", dialect))
+        }
+        Node::Binary(_, BinOp::Pg(_), _) if dialect != Dialect::Postgres => {
+            Err(unsupported("PostgreSQL value-type operators", dialect))
         }
         Node::Binary(_, BinOp::JsonContains, _) if dialect != Dialect::Postgres => {
             Err(unsupported("jsonb containment", dialect))
@@ -1046,37 +1050,96 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
     Ok(())
 }
 
+/// A JSON number or string at a key path, NULL when the value there is of another type, so
+/// `"42"` is not the number 42 on either dialect (D643). SQLite reads it with `json_extract`
+/// behind a `json_type` guard; PostgreSQL with `jsonb_extract_path[_text]` behind
+/// `jsonb_typeof`.
+fn json_at<D: SqlDialect, S: Sink>(number: bool, args: &[Node], out: &mut S) -> R {
+    let bad = || Error::Configuration("a JSON path needs a document and text keys".to_string());
+    let (doc, keys) = args.split_first().ok_or_else(bad)?;
+    let mut names = Vec::with_capacity(keys.len());
+    for key in keys {
+        match key {
+            Node::Bind(Bind::Text(k)) if !k.contains('"') => names.push(k.as_str()),
+            _ => return Err(bad()),
+        }
+    }
+    if names.is_empty() {
+        return Err(bad());
+    }
+    let lit = |t: &str| format!("'{}'", t.replace('\'', "''"));
+    match D::DIALECT {
+        Dialect::Sqlite => {
+            let path = lit(&format!(
+                "${}",
+                names
+                    .iter()
+                    .map(|k| format!(".\"{k}\""))
+                    .collect::<String>()
+            ));
+            out.push("CASE WHEN json_type(");
+            expr::<D, S>(doc, out)?;
+            out.push(&format!(", {path}) "));
+            out.push(if number {
+                "IN ('integer', 'real')"
+            } else {
+                "= 'text'"
+            });
+            out.push(" THEN json_extract(");
+            expr::<D, S>(doc, out)?;
+            out.push(&format!(", {path}) END"));
+        }
+        Dialect::Postgres => {
+            let keys: String = names.iter().map(|k| format!(", {}", lit(k))).collect();
+            out.push("CASE WHEN jsonb_typeof(jsonb_extract_path(");
+            expr::<D, S>(doc, out)?;
+            out.push(&format!(
+                "{keys})) = '{}' THEN jsonb_extract_path_text(",
+                if number { "number" } else { "string" }
+            ));
+            expr::<D, S>(doc, out)?;
+            out.push(&format!(
+                "{keys}){} END",
+                if number { "::float8" } else { "" }
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn days_between<D: SqlDialect, S: Sink>(args: &[Node], out: &mut S) -> R {
+    let [later, earlier] = args else {
+        return Err(Error::Configuration(
+            "days_between needs two arguments".to_string(),
+        ));
+    };
+    let (open, mid, close) = match D::DIALECT {
+        Dialect::Sqlite => (
+            "CAST(julianday(date(",
+            ")) - julianday(date(",
+            ")) AS INTEGER)",
+        ),
+        Dialect::Postgres => ("(CAST(", " AS DATE) - CAST(", " AS DATE))"),
+    };
+    out.push(open);
+    expr::<D, S>(later, out)?;
+    out.push(mid);
+    expr::<D, S>(earlier, out)?;
+    out.push(close);
+    Ok(())
+}
+
 fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
     if let Func::Extract(part) = func {
         return extract::<D, S>(part, args, out);
     }
-    let missing = || Error::Configuration("function called without an argument".to_string());
-    if matches!(func, Func::JsonText) {
-        let (Some(doc), Some(Node::Bind(Bind::Text(key)))) = (args.first(), args.get(1)) else {
-            return Err(missing());
-        };
-        match D::DIALECT {
-            Dialect::Sqlite => {
-                if key.contains('"') {
-                    return Err(Error::Configuration(
-                        "json_text: a key with a double quote cannot be a SQLite JSON path".to_string(),
-                    ));
-                }
-                out.push("json_extract(");
-                expr::<D, S>(doc, out)?;
-                out.push(", ");
-                out.bind_owned(Bind::Text(format!("$.\"{key}\"")))?;
-                out.push_char(')');
-            }
-            Dialect::Postgres => {
-                expr::<D, S>(doc, out)?;
-                out.push(" ->> CAST(");
-                out.bind(&Bind::Text(key.clone()))?;
-                out.push(" AS text)");
-            }
-        }
-        return Ok(());
+    if matches!(func, Func::JsonNumberAt | Func::JsonTextAt) {
+        return json_at::<D, S>(func == Func::JsonNumberAt, args, out);
     }
+    if let Func::DaysBetween = func {
+        return days_between::<D, S>(args, out);
+    }
+    let missing = || Error::Configuration("function called without an argument".to_string());
     if let Func::AddDays(days) = func {
         let Some(date) = args.first() else {
             return Err(missing());
@@ -1177,15 +1240,27 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::Max => ("MAX", false, 1),
         Func::Lower => ("LOWER", false, 1),
         Func::Upper => ("UPPER", false, 1),
+        Func::RTrim => ("RTRIM", false, 1),
+        Func::LTrim => ("LTRIM", false, 1),
+        Func::Trim => ("TRIM", false, 1),
         Func::Length => ("length", false, 1),
         Func::Abs => ("ABS", false, 1),
+        Func::Round => ("ROUND", false, 2),
         Func::RowNumber => ("ROW_NUMBER", false, 0),
         Func::Rank => ("RANK", false, 0),
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
-        Func::Date => unreachable!("rendered above"),
-        Func::Extract(_) | Func::DateTrunc(_) | Func::JsonText | Func::SecondsBetween | Func::AddDays(_) => unreachable!("rendered above"),
+        Func::Date
+        | Func::Extract(_)
+        | Func::JsonNumberAt
+        | Func::JsonTextAt
+        | Func::DateTrunc(_)
+        | Func::SecondsBetween
+        | Func::AddDays(_)
+        | Func::DaysBetween => {
+            unreachable!("rendered above")
+        }
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {

@@ -89,8 +89,11 @@ impl Change for CreateSaas {
             t.integer("number");
             t.string("title").limit(500);
             t.text("body").null();
-            t.enum_text("status", ["open", "in_progress", "blocked", "done", "wontfix"])
-                .default("open");
+            t.enum_text(
+                "status",
+                ["open", "in_progress", "blocked", "done", "wontfix"],
+            )
+            .default("open");
             t.small_integer("priority").default(2);
             t.big_integer("assignee_id").null();
             t.big_integer("reporter_id");

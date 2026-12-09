@@ -60,9 +60,26 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         ]
     );
     for (unit, expected) in [
-        (TruncUnit::Day, vec!["2024-12-31T00:00:00", "2025-01-01T00:00:00", "2025-02-15T00:00:00"]),
-        (TruncUnit::Month, vec!["2024-12-01T00:00:00", "2025-01-01T00:00:00", "2025-02-01T00:00:00"]),
-        (TruncUnit::Year, vec!["2024-01-01T00:00:00", "2025-01-01T00:00:00"]),
+        (
+            TruncUnit::Day,
+            vec![
+                "2024-12-31T00:00:00",
+                "2025-01-01T00:00:00",
+                "2025-02-15T00:00:00",
+            ],
+        ),
+        (
+            TruncUnit::Month,
+            vec![
+                "2024-12-01T00:00:00",
+                "2025-01-01T00:00:00",
+                "2025-02-01T00:00:00",
+            ],
+        ),
+        (
+            TruncUnit::Year,
+            vec!["2024-01-01T00:00:00", "2025-01-01T00:00:00"],
+        ),
     ] {
         let got: Vec<Timestamp> = Hit::query()
             .select(date_trunc(unit, Hit::at))

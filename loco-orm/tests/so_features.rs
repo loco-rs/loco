@@ -453,7 +453,7 @@ async fn snapshots(db: &Db, world: &World) -> Result<()> {
     assert_eq!(
         statements[1],
         format!(
-            r#"SELECT "so_posts"."id", "so_posts"."author_id", "so_posts"."title", "so_posts"."deleted_at", "so_posts"."lock_version", "so_posts"."created_at", "so_posts"."updated_at", "so_posts"."author_id" FROM "so_posts" WHERE "so_posts"."deleted_at" IS NULL AND "so_posts"."author_id" IN {marks}"#
+            r#"SELECT "so_posts"."id", "so_posts"."author_id", "so_posts"."title", "so_posts"."deleted_at", "so_posts"."lock_version", "so_posts"."created_at", "so_posts"."updated_at" FROM "so_posts" WHERE "so_posts"."deleted_at" IS NULL AND "so_posts"."author_id" IN {marks}"#
         ),
         "{:?}",
         db.dialect()

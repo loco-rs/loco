@@ -1,0 +1,704 @@
+//! PostgreSQL value types (D960): ranges, geometric types, `money`, network addresses and
+//! infinite dates round-trip through a model; every one is `Unsupported` on SQLite.
+//! Behaviour runs on Postgres when `ORM_PG_URL` is set.
+
+#![allow(
+    clippy::panic,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::too_many_lines
+)]
+
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::ops::Bound;
+
+use loco_orm::pg::*;
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[model(table = "d960_things")]
+pub struct Thing {
+    pub id: Id<Thing>,
+    pub name: String,
+    pub r4: Option<PgRange<i32>>,
+    pub r8: Option<PgRange<i64>>,
+    pub dr: Option<PgRange<Date>>,
+    pub pt: Option<Point>,
+    pub cost: Option<Money>,
+    pub ip: Option<Inet>,
+    pub net: Option<Cidr>,
+    pub mac: Option<MacAddr>,
+    pub seen: Option<Infinitable<Date>>,
+}
+
+const DDL: [&str; 2] = [
+    "DROP TABLE IF EXISTS d960_things",
+    "CREATE TABLE d960_things (id bigserial PRIMARY KEY, name text NOT NULL, r4 int4range, \
+     r8 int8range, dr daterange, pt point, cost money, ip inet, net cidr, mac macaddr, \
+     seen date)",
+];
+
+fn d(y: i32, m: u32, day: u32) -> Date {
+    Date::from_ymd_opt(y, m, day).unwrap()
+}
+
+async fn db() -> Option<Db> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("d960_features: ORM_PG_URL is not set; the Postgres run is skipped");
+        return None;
+    };
+    let db = Db::connect(&url).await.unwrap();
+    for statement in DDL {
+        raw::execute(statement).run(&db).await.unwrap();
+    }
+    Some(db)
+}
+
+#[tokio::test]
+async fn sqlite_refuses() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    raw::execute("CREATE TABLE d960_things (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, r4 TEXT, r8 TEXT, dr TEXT, pt TEXT, cost TEXT, ip TEXT, net TEXT, mac TEXT, seen TEXT)")
+        .run(&db)
+        .await?;
+    let err = Thing::new()
+        .name("x")
+        .r4(PgRange::from(1..5))
+        .create(&db)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::Unsupported { .. }), "{err}");
+    let err = Thing::new()
+        .name("x")
+        .pt(Point::new(1.0, 2.0))
+        .create(&db)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::Unsupported { .. }), "{err}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn range_round_trip() -> Result<()> {
+    let Some(db) = db().await else { return Ok(()) };
+    let t = Thing::new()
+        .name("r")
+        .r4(PgRange::from(1..5))
+        .r8(PgRange::from(10..=20))
+        .dr(PgRange::from(d(2024, 1, 1)..d(2024, 2, 1)))
+        .create(&db)
+        .await?;
+    let t = Thing::find(t.id, &db).await?;
+    assert_eq!(t.r4, Some(PgRange::from(1..5)));
+    // Discrete ranges are canonicalised to `[lower, upper)`.
+    assert_eq!(t.r8, Some(PgRange::from(10..21)));
+    assert_eq!(t.dr, Some(PgRange::from(d(2024, 1, 1)..d(2024, 2, 1))));
+    Ok(())
+}
+
+#[tokio::test]
+async fn range_edges() -> Result<()> {
+    let Some(db) = db().await else { return Ok(()) };
+    let empty = Thing::new()
+        .name("e")
+        .r4(PgRange::empty())
+        .create(&db)
+        .await?;
+    assert_eq!(Thing::find(empty.id, &db).await?.r4, Some(PgRange::Empty));
+    let unbounded = Thing::new()
+        .name("u")
+        .r4(PgRange::from(..))
+        .create(&db)
+        .await?;
+    assert_eq!(
+        Thing::find(unbounded.id, &db).await?.r4,
+        Some(PgRange::new(Bound::Unbounded, Bound::Unbounded))
+    );
+    let open_up = Thing::new()
+        .name("o")
+        .r4(PgRange::from(5..))
+        .create(&db)
+        .await?;
+    assert_eq!(
+        Thing::find(open_up.id, &db).await?.r4,
+        Some(PgRange::new(Bound::Included(5), Bound::Unbounded))
+    );
+    let null = Thing::new().name("n").create(&db).await?;
+    assert_eq!(Thing::find(null.id, &db).await?.r4, None);
+    let big = Thing::new()
+        .name("big")
+        .r8(PgRange::new(
+            Bound::Included(i64::MIN + 1),
+            Bound::Excluded(i64::MAX),
+        ))
+        .create(&db)
+        .await?;
+    assert_eq!(
+        Thing::find(big.id, &db).await?.r8,
+        Some(PgRange::new(
+            Bound::Included(i64::MIN + 1),
+            Bound::Excluded(i64::MAX)
+        ))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn geometric_round_trip() -> Result<()> {
+    let Some(db) = db().await else { return Ok(()) };
+    let t = Thing::new()
+        .name("p")
+        .pt(Point::new(1.5, -2.25))
+        .create(&db)
+        .await?;
+    assert_eq!(
+        Thing::find(t.id, &db).await?.pt,
+        Some(Point::new(1.5, -2.25))
+    );
+    let zero = Thing::new()
+        .name("z")
+        .pt(Point::new(0.0, 0.0))
+        .create(&db)
+        .await?;
+    assert_eq!(
+        Thing::find(zero.id, &db).await?.pt,
+        Some(Point::new(0.0, 0.0))
+    );
+    let big = Thing::new()
+        .name("b")
+        .pt(Point::new(1e300, -1e-300))
+        .create(&db)
+        .await?;
+    assert_eq!(
+        Thing::find(big.id, &db).await?.pt,
+        Some(Point::new(1e300, -1e-300))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn money_round_trip() -> Result<()> {
+    let Some(db) = db().await else { return Ok(()) };
+    for (name, amount) in [
+        ("a", "12.34"),
+        ("neg", "-0.05"),
+        ("zero", "0.00"),
+        ("big", "92233720368547758.07"),
+    ] {
+        let value = Money(amount.parse().unwrap());
+        let t = Thing::new().name(name).cost(value).create(&db).await?;
+        assert_eq!(Thing::find(t.id, &db).await?.cost, Some(value), "{name}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn network_round_trip() -> Result<()> {
+    let Some(db) = db().await else { return Ok(()) };
+    let v4 = Inet::host(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 5)));
+    let v6 = Inet {
+        addr: IpAddr::V6(Ipv6Addr::LOCALHOST),
+        prefix: 64,
+    };
+    let net = Cidr {
+        addr: IpAddr::V4(Ipv4Addr::new(10, 0, 0, 0)),
+        prefix: 8,
+    };
+    let mac = MacAddr([0x08, 0x00, 0x2b, 0x01, 0x02, 0x03]);
+    let a = Thing::new()
+        .name("a")
+        .ip(v4)
+        .net(net)
+        .mac(mac)
+        .create(&db)
+        .await?;
+    let a = Thing::find(a.id, &db).await?;
+    assert_eq!((a.ip, a.net, a.mac), (Some(v4), Some(net), Some(mac)));
+    let b = Thing::new().name("b").ip(v6).create(&db).await?;
+    let b = Thing::find(b.id, &db).await?;
+    assert_eq!((b.ip, b.net, b.mac), (Some(v6), None, None));
+    Ok(())
+}
+
+#[tokio::test]
+async fn infinity_round_trip() -> Result<()> {
+    let Some(db) = db().await else { return Ok(()) };
+    for (name, value) in [
+        ("pos", Infinitable::Infinity),
+        ("neg", Infinitable::NegInfinity),
+        ("fin", Infinitable::Finite(d(2024, 2, 29))),
+        ("epoch", Infinitable::Finite(d(2000, 1, 1))),
+        ("old", Infinitable::Finite(d(1900, 1, 1))),
+    ] {
+        let t = Thing::new().name(name).seen(value).create(&db).await?;
+        assert_eq!(Thing::find(t.id, &db).await?.seen, Some(value), "{name}");
+    }
+    Ok(())
+}
+
+#[model(table = "d960_shapes")]
+pub struct Shape {
+    pub id: Id<Shape>,
+    pub name: String,
+    pub tsr: Option<PgRange<NaiveDateTime>>,
+    pub tzr: Option<PgRange<Timestamp>>,
+    pub num: Option<PgRange<Decimal>>,
+    pub line: Option<Line>,
+    pub seg: Option<LSeg>,
+    pub bx: Option<Box2D>,
+    pub path: Option<Path>,
+    pub poly: Option<Polygon>,
+    pub circle: Option<Circle>,
+    pub ts: Option<Infinitable<NaiveDateTime>>,
+    pub tz: Option<Infinitable<Timestamp>>,
+}
+
+async fn shapes() -> Option<Db> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return None;
+    };
+    let db = Db::connect(&url).await.unwrap();
+    for statement in [
+        "DROP TABLE IF EXISTS d960_shapes",
+        "CREATE TABLE d960_shapes (id bigserial PRIMARY KEY, name text NOT NULL, tsr tsrange, \
+         tzr tstzrange, num numrange, line line, seg lseg, bx box, path path, poly polygon, \
+         circle circle, ts timestamp, tz timestamptz)",
+    ] {
+        raw::execute(statement).run(&db).await.unwrap();
+    }
+    Some(db)
+}
+
+fn at(y: i32, m: u32, day: u32, h: u32) -> NaiveDateTime {
+    d(y, m, day).and_hms_opt(h, 30, 15).unwrap()
+}
+
+#[tokio::test]
+async fn timestamp_and_numeric_ranges() -> Result<()> {
+    let Some(db) = shapes().await else {
+        return Ok(());
+    };
+    let tsr = PgRange::new(
+        Bound::Included(at(2024, 1, 1, 9)),
+        Bound::Excluded(at(2024, 1, 1, 17)),
+    );
+    let tzr = PgRange::new(
+        Bound::Excluded(at(2024, 1, 1, 9).and_utc()),
+        Bound::Included(at(2024, 1, 2, 9).and_utc()),
+    );
+    let num = PgRange::new(
+        Bound::Included("0.5".parse::<Decimal>().unwrap()),
+        Bound::Excluded("1234567.125".parse().unwrap()),
+    );
+    let s = Shape::new()
+        .name("r")
+        .tsr(tsr.clone())
+        .tzr(tzr.clone())
+        .num(num.clone())
+        .create(&db)
+        .await?;
+    let s = Shape::find(s.id, &db).await?;
+    assert_eq!((s.tsr, s.tzr, s.num), (Some(tsr), Some(tzr), Some(num)));
+    // Negative and many-digit numerics.
+    let neg = PgRange::new(
+        Bound::Excluded("-0.0001".parse::<Decimal>().unwrap()),
+        Bound::Included("100000000.000000001".parse().unwrap()),
+    );
+    let s = Shape::new().name("n").num(neg.clone()).create(&db).await?;
+    assert_eq!(Shape::find(s.id, &db).await?.num, Some(neg));
+    Ok(())
+}
+
+#[tokio::test]
+async fn every_geometric_type() -> Result<()> {
+    let Some(db) = shapes().await else {
+        return Ok(());
+    };
+    let p = |x, y| Point::new(x, y);
+    let line = Line {
+        a: 1.0,
+        b: -1.0,
+        c: 0.5,
+    };
+    let seg = LSeg {
+        start: p(0.0, 0.0),
+        end: p(3.0, 4.0),
+    };
+    let bx = Box2D {
+        upper_right: p(4.0, 5.0),
+        lower_left: p(1.0, 2.0),
+    };
+    let open = Path {
+        closed: false,
+        points: vec![p(0.0, 0.0), p(1.0, 1.0), p(2.0, 0.0)],
+    };
+    let closed = Path {
+        closed: true,
+        points: vec![p(0.0, 0.0), p(1.0, 1.0), p(2.0, 0.0)],
+    };
+    let poly = Polygon {
+        points: vec![p(0.0, 0.0), p(4.0, 0.0), p(4.0, 4.0), p(0.0, 4.0)],
+    };
+    let circle = Circle {
+        center: p(1.0, 1.0),
+        radius: 2.5,
+    };
+    let a = Shape::new()
+        .name("a")
+        .line(line)
+        .seg(seg)
+        .bx(bx)
+        .path(open.clone())
+        .poly(poly.clone())
+        .circle(circle)
+        .create(&db)
+        .await?;
+    let a = Shape::find(a.id, &db).await?;
+    assert_eq!(
+        (a.line, a.seg, a.bx, a.path, a.poly, a.circle),
+        (
+            Some(line),
+            Some(seg),
+            Some(bx),
+            Some(open),
+            Some(poly),
+            Some(circle)
+        )
+    );
+    let b = Shape::new()
+        .name("b")
+        .path(closed.clone())
+        .create(&db)
+        .await?;
+    assert_eq!(Shape::find(b.id, &db).await?.path, Some(closed));
+    // A box given in any corner order is stored upper-right first.
+    let flipped = Box2D {
+        upper_right: p(1.0, 2.0),
+        lower_left: p(4.0, 5.0),
+    };
+    let c = Shape::new().name("c").bx(flipped).create(&db).await?;
+    assert_eq!(Shape::find(c.id, &db).await?.bx, Some(bx));
+    // The empty polygon is not a valid value; one point is.
+    let one = Polygon {
+        points: vec![p(1.0, 1.0)],
+    };
+    let e = Shape::new().name("e").poly(one.clone()).create(&db).await?;
+    assert_eq!(Shape::find(e.id, &db).await?.poly, Some(one));
+    Ok(())
+}
+
+#[tokio::test]
+async fn timestamp_infinity() -> Result<()> {
+    let Some(db) = shapes().await else {
+        return Ok(());
+    };
+    for (name, ts, tz) in [
+        ("pos", Infinitable::Infinity, Infinitable::Infinity),
+        ("neg", Infinitable::NegInfinity, Infinitable::NegInfinity),
+        (
+            "fin",
+            Infinitable::Finite(at(2024, 2, 29, 12)),
+            Infinitable::Finite(at(2024, 2, 29, 12).and_utc()),
+        ),
+        (
+            "mixed",
+            Infinitable::Finite(at(1999, 12, 31, 23)),
+            Infinitable::Infinity,
+        ),
+    ] {
+        let s = Shape::new().name(name).ts(ts).tz(tz).create(&db).await?;
+        let s = Shape::find(s.id, &db).await?;
+        assert_eq!((s.ts, s.tz), (Some(ts), Some(tz)), "{name}");
+    }
+    // Infinity orders after every date, and filters like one.
+    let later = Shape::query()
+        .filter(Shape::ts.gt(Infinitable::Finite(at(2024, 1, 1, 0))))
+        .count(&db)
+        .await?;
+    assert_eq!(later, 2);
+    let none = Shape::query()
+        .filter(Shape::ts.eq(Infinitable::Infinity))
+        .count(&db)
+        .await?;
+    assert_eq!(none, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn range_operators() -> Result<()> {
+    let Some(db) = db().await else { return Ok(()) };
+    for (name, r) in [("a", 1..5), ("b", 3..8), ("c", 10..20)] {
+        Thing::new()
+            .name(name)
+            .r4(PgRange::from(r))
+            .create(&db)
+            .await?;
+    }
+    let names = |q: Query<Thing>| async {
+        let mut rows: Vec<String> = q.all(&db).await?.into_iter().map(|t| t.name).collect();
+        rows.sort();
+        Ok::<_, Error>(rows)
+    };
+    assert_eq!(
+        names(Thing::query().filter(Thing::r4.contains_value(4))).await?,
+        ["a", "b"]
+    );
+    assert_eq!(
+        names(Thing::query().filter(Thing::r4.contains_value(5))).await?,
+        ["b"]
+    );
+    assert_eq!(
+        names(Thing::query().filter(Thing::r4.overlaps(PgRange::from(4..11)))).await?,
+        ["a", "b", "c"]
+    );
+    assert_eq!(
+        names(Thing::query().filter(Thing::r4.contains(PgRange::from(3..4)))).await?,
+        ["a", "b"]
+    );
+    assert_eq!(
+        names(Thing::query().filter(Thing::r4.contained_by(PgRange::from(0..9)))).await?,
+        ["a", "b"]
+    );
+    assert_eq!(
+        names(Thing::query().filter(Thing::r4.strictly_left_of(PgRange::from(9..30)))).await?,
+        ["a", "b"]
+    );
+    assert_eq!(
+        names(Thing::query().filter(Thing::r4.strictly_right_of(PgRange::from(0..3)))).await?,
+        ["b", "c"]
+    );
+    assert_eq!(
+        names(Thing::query().filter(Thing::r4.adjacent_to(PgRange::from(5..6)))).await?,
+        ["a"]
+    );
+    // NULL is in none of them.
+    Thing::new().name("null").create(&db).await?;
+    assert_eq!(
+        names(Thing::query().filter(Thing::r4.overlaps(PgRange::from(..)))).await?,
+        ["a", "b", "c"]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn geometric_and_network_operators() -> Result<()> {
+    let Some(db) = shapes().await else {
+        return Ok(());
+    };
+    let poly = Polygon {
+        points: vec![
+            Point::new(0.0, 0.0),
+            Point::new(4.0, 0.0),
+            Point::new(4.0, 4.0),
+            Point::new(0.0, 4.0),
+        ],
+    };
+    let circle = Circle {
+        center: Point::new(10.0, 10.0),
+        radius: 1.0,
+    };
+    Shape::new()
+        .name("poly")
+        .poly(poly)
+        .circle(circle)
+        .create(&db)
+        .await?;
+    assert_eq!(
+        Shape::query()
+            .filter(Shape::poly.contains_point(Point::new(1.0, 1.0)))
+            .count(&db)
+            .await?,
+        1
+    );
+    assert_eq!(
+        Shape::query()
+            .filter(Shape::poly.contains_point(Point::new(5.0, 1.0)))
+            .count(&db)
+            .await?,
+        0
+    );
+    assert_eq!(
+        Shape::query()
+            .filter(Shape::circle.contains_point(Point::new(10.5, 10.0)))
+            .count(&db)
+            .await?,
+        1
+    );
+    let near = Shape::query()
+        .filter(
+            Shape::circle
+                .distance(Circle {
+                    center: Point::new(13.0, 10.0),
+                    radius: 1.0,
+                })
+                .lt(1.5),
+        )
+        .count(&db)
+        .await?;
+    assert_eq!(near, 1); // edge-to-edge gap is 3 - 1 - 1 = 1
+    let far = Shape::query()
+        .filter(
+            Shape::circle
+                .distance(Circle {
+                    center: Point::new(13.0, 10.0),
+                    radius: 1.0,
+                })
+                .lt(0.5),
+        )
+        .count(&db)
+        .await?;
+    assert_eq!(far, 0);
+    let db = db_things().await;
+    let net = Cidr {
+        addr: IpAddr::V4(Ipv4Addr::new(10, 0, 0, 0)),
+        prefix: 8,
+    };
+    Thing::new()
+        .name("in")
+        .ip(Inet::host(IpAddr::V4(Ipv4Addr::new(10, 1, 2, 3))))
+        .create(&db)
+        .await?;
+    Thing::new()
+        .name("out")
+        .ip(Inet::host(IpAddr::V4(Ipv4Addr::new(11, 1, 2, 3))))
+        .create(&db)
+        .await?;
+    let hits: Vec<String> = Thing::query()
+        .filter(Thing::ip.within(Inet {
+            addr: net.addr,
+            prefix: net.prefix,
+        }))
+        .all(&db)
+        .await?
+        .into_iter()
+        .map(|t| t.name)
+        .collect();
+    assert_eq!(hits, ["in"]);
+    Ok(())
+}
+
+async fn db_things() -> Db {
+    db().await.unwrap()
+}
+
+fn snap(
+    name: &str,
+    build: impl Fn(loco_orm::Dialect) -> Result<String>,
+    sqlite: &str,
+    postgres: &str,
+) {
+    use loco_orm::Dialect;
+    let s = build(Dialect::Sqlite).unwrap_or_else(|e| format!("error: {e}"));
+    let p = build(Dialect::Postgres).unwrap_or_else(|e| format!("error: {e}"));
+    assert!(
+        s.starts_with(sqlite) && p == postgres,
+        "{name}\n  sqlite:   {s}\n  postgres: {p}"
+    );
+}
+
+#[test]
+fn operator_sql_snapshots() {
+    snap(
+        "range contains_value",
+        |d| {
+            Thing::query()
+                .filter(Thing::r4.contains_value(4))
+                .select(Thing::id)
+                .to_sql(d)
+        },
+        "error:",
+        r#"SELECT "d960_things"."id" FROM "d960_things" WHERE "d960_things"."r4" @> $1"#,
+    );
+    snap(
+        "inet within",
+        |d| {
+            Thing::query()
+                .filter(Thing::ip.within(Inet::host(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)))))
+                .select(Thing::id)
+                .to_sql(d)
+        },
+        "error:",
+        r#"SELECT "d960_things"."id" FROM "d960_things" WHERE "d960_things"."ip" <<= CAST($1 AS inet)"#,
+    );
+    snap(
+        "money compare",
+        |d| {
+            Thing::query()
+                .filter(Thing::cost.gt(Money("1.50".parse().unwrap())))
+                .select(Thing::id)
+                .to_sql(d)
+        },
+        "error:",
+        r#"SELECT "d960_things"."id" FROM "d960_things" WHERE "d960_things"."cost" > CAST(CAST($1 AS numeric) AS money)"#,
+    );
+}
+
+#[model(table = "d960_stores")]
+pub struct Store {
+    pub id: Id<Store>,
+    pub name: String,
+    pub attrs: Option<Hstore>,
+}
+
+/// hstore is an extension; a server without it (or one whose library cannot load) skips.
+#[tokio::test]
+async fn hstore_round_trip_and_operators() -> Result<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    if raw::execute("CREATE EXTENSION IF NOT EXISTS hstore")
+        .run(&db)
+        .await
+        .is_err()
+    {
+        eprintln!("d960: hstore extension unavailable on this server; skipped");
+        return Ok(());
+    }
+    raw::execute("DROP TABLE IF EXISTS d960_stores")
+        .run(&db)
+        .await?;
+    raw::execute(
+        "CREATE TABLE d960_stores (id bigserial PRIMARY KEY, name text NOT NULL, attrs hstore)",
+    )
+    .run(&db)
+    .await?;
+    let tricky = Hstore::new()
+        .with("k\"q", "v\\b")
+        .with_null("n")
+        .with("é", "ü")
+        .with("", "");
+    let s = Store::new()
+        .name("a")
+        .attrs(tricky.clone())
+        .create(&db)
+        .await?;
+    assert_eq!(Store::find(s.id, &db).await?.attrs, Some(tricky));
+    Store::new()
+        .name("b")
+        .attrs(Hstore::new().with("color", "red"))
+        .create(&db)
+        .await?;
+    Store::new().name("none").create(&db).await?;
+    assert_eq!(
+        Store::query()
+            .filter(Store::attrs.has_key("color"))
+            .count(&db)
+            .await?,
+        1
+    );
+    assert_eq!(
+        Store::query()
+            .filter(Store::attrs.contains(Hstore::new().with("color", "red")))
+            .count(&db)
+            .await?,
+        1
+    );
+    assert_eq!(
+        Store::query()
+            .filter(Store::attrs.value("color").eq("red"))
+            .count(&db)
+            .await?,
+        1
+    );
+    Ok(())
+}
