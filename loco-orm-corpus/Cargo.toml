@@ -29,6 +29,10 @@ path = "apps/commerce/src/main.rs"
 name = "messaging"
 path = "apps/messaging/src/main.rs"
 
+[[bin]]
+name = "booking"
+path = "apps/booking/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
