@@ -683,6 +683,90 @@ STEPS["cms.45"] = lambda do
   { rows: rows, sha256: sha.hexdigest }
 end
 
+# Concurrency (CONVENTIONS section 9): N threads, one connection each, released by one barrier.
+# D903: retries are generous on SQLite (busy / locked count as retryable), matching the Rust side.
+def retryable?(e)
+  case e
+  when ActiveRecord::Deadlocked, ActiveRecord::SerializationFailure, ActiveRecord::LockWaitTimeout,
+       ActiveRecord::StatementTimeout then true
+  when ActiveRecord::StatementInvalid then e.message =~ /locked|busy/i ? true : false
+  else false
+  end
+end
+
+def retrying
+  attempt = 0
+  begin
+    yield
+  rescue ActiveRecord::ActiveRecordError => e
+    raise unless retryable?(e) && attempt < 200
+    attempt += 1
+    sleep((2 + attempt % 7) / 1000.0)
+    retry
+  end
+end
+
+def together(n)
+  mutex = Mutex.new
+  cv = ConditionVariable.new
+  ready = 0
+  threads = (0...n).map do |i|
+    Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        mutex.synchronize do
+          ready += 1
+          cv.broadcast if ready == n
+          cv.wait(mutex) while ready < n
+        end
+        yield i
+      end
+    end
+  end
+  threads.map(&:value)
+end
+
+# cms.31 concurrent_publish_due.
+STEPS["cms.31"] = lambda do
+  res = together(8) { |_| retrying { publish_due } }
+  { published_pages: res.sum { |r| r[0].size }, published_posts: res.sum { |r| r[1].size } }
+end
+
+# cms.37 concurrent_tag_create.
+STEPS["cms.37"] = lambda do
+  targets = [["Post", 1], ["Post", 2], ["Post", 3], ["Post", 4], ["Post", 5], ["Post", 6], ["Post", 8], ["Page", 1]]
+  together(8) do |i|
+    ty, id = targets[i]
+    retrying do
+      ActiveRecord::Base.transaction do
+        tag = Tag.find_by(site_id: 1, slug: "concurrency")
+        unless tag
+          begin
+            tag = ActiveRecord::Base.transaction(requires_new: true) do
+              Tag.create!(site_id: 1, name: "Concurrency", slug: "concurrency", taggings_count: 0, created_at: NOW, updated_at: NOW)
+            end
+          rescue ActiveRecord::RecordNotUnique
+            tag = Tag.find_by!(site_id: 1, slug: "concurrency")
+          end
+        end
+        attach_tag(tag.id, ty, id)
+      end
+    end
+  end
+  tag_ids = Tag.where(site_id: 1, slug: "concurrency").pluck(:id)
+  { tags_with_slug: tag_ids.size, taggings: Tagging.where(tag_id: tag_ids).count,
+    taggings_count: Tag.where(site_id: 1, slug: "concurrency").pick(:taggings_count) }
+end
+
+# cms.42 concurrent_redirect_hits.
+STEPS["cms.42"] = lambda do
+  together(32) do |_|
+    10.times do
+      retrying { Redirect.where(id: 7).update_all(["hits = hits + 1, last_hit_at = ?", NOW]) }
+    end
+  end
+  { hits: Redirect.find(7).hits }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })

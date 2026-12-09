@@ -1804,3 +1804,4 @@ D863: KPI 13 ledger pilot slice 1: loco-orm-corpus crate + corpus_diff.py + G01 
 | D900 | CM | cms corpus app harness conventions: six-digit time patch in run.rb, blob rendering in corpus_diff.py canon, one step per diff run, raw-SQL steps | decisions/D900.md |
 | D901 | CM | SQLite ON DELETE RESTRICT refusal (code 1811) maps to ForeignKeyViolation; found by cms.28; test on both dialects | decisions/D901.md |
 | D902 | CM | cms subtree rewrites bump lock_version on both sides (update_all hash semantics) | decisions/D902.md |
+| D903 | CM | cms concurrency on SQLite: whole-unit retry (200x, short sleep) on deadlock/serialization_failure/busy and lock_timeout (SQLite busy codes map to lock_timeout; no BEGIN IMMEDIATE in TxOptions); scheduling-dependent ids of cms.37 taggings compared as multisets | decisions/D903.md |

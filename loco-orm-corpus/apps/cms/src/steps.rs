@@ -47,15 +47,18 @@ pub const ALL: &[(&str, Step)] = &[
     ("cms.28", |db| Box::pin(s28(db))),
     ("cms.29", |db| Box::pin(s29(db))),
     ("cms.30", |db| Box::pin(s30(db))),
+    ("cms.31", |db| Box::pin(s31(db))),
     ("cms.32", |db| Box::pin(s32(db))),
     ("cms.33", |db| Box::pin(s33(db))),
     ("cms.34", |db| Box::pin(s34(db))),
     ("cms.35", |db| Box::pin(s35(db))),
     ("cms.36", |db| Box::pin(s36(db))),
+    ("cms.37", |db| Box::pin(s37(db))),
     ("cms.38", |db| Box::pin(s38(db))),
     ("cms.39", |db| Box::pin(s39(db))),
     ("cms.40", |db| Box::pin(s40(db))),
     ("cms.41", |db| Box::pin(s41(db))),
+    ("cms.42", |db| Box::pin(s42(db))),
     ("cms.43", |db| Box::pin(s43(db))),
     ("cms.44", |db| Box::pin(s44(db))),
     ("cms.45", |db| Box::pin(s45(db))),
@@ -1325,4 +1328,140 @@ async fn s45(db: &Db) -> Value {
         last = l;
     }
     json!({"rows": rows, "sha256": sha_hex(&buf)})
+}
+
+// ---------------------------------------------------------------- concurrency (CONVENTIONS section 9)
+
+/// D903: SQLite has no `BEGIN IMMEDIATE` in `TxOptions`, so a deferred transaction that reads
+/// then writes loses its snapshot (`SQLITE_BUSY_SNAPSHOT`, a `lock_timeout` label here) while
+/// another writer commits. The unit is re-run from its start; `lock_timeout` counts as `busy`.
+const RETRIES: u32 = 200;
+
+fn retryable(e: &E) -> bool {
+    matches!(e, E::Db(e) if matches!(e.label(), "deadlock" | "serialization_failure" | "busy" | "lock_timeout"))
+}
+
+async fn retrying<T>(unit: impl AsyncFn() -> Result<T, E>) -> Result<T, E> {
+    let mut attempt = 0u32;
+    loop {
+        match unit().await {
+            Err(e) if retryable(&e) && attempt < RETRIES => {
+                attempt += 1;
+                tokio::time::sleep(std::time::Duration::from_millis(2 + u64::from(attempt % 7))).await;
+            }
+            other => return other,
+        }
+    }
+}
+
+/// Run `n` units together, released by one barrier; each unit takes its own connection.
+async fn together<T>(n: usize, unit: impl AsyncFn(usize) -> Result<T, E>) -> Vec<Result<T, E>> {
+    let barrier = tokio::sync::Barrier::new(n);
+    let unit = &unit;
+    let barrier = &barrier;
+    futures::future::join_all((0..n).map(|i| async move {
+        barrier.wait().await;
+        unit(i).await
+    }))
+    .await
+}
+
+/// cms.31 concurrent_publish_due.
+async fn s31(db: &Db) -> Value {
+    let results = together(8, async |_| retrying(async || publish_due(db).await).await).await;
+    let (mut pages, mut posts) = (0usize, 0usize);
+    for r in results {
+        match r {
+            Ok((a, b)) => {
+                pages += a.len();
+                posts += b.len();
+            }
+            Err(e) => return eval(e),
+        }
+    }
+    json!({"published_pages": pages, "published_posts": posts})
+}
+
+/// cms.37 concurrent_tag_create.
+async fn s37(db: &Db) -> Value {
+    let targets: [(&str, i64); 8] =
+        [("Post", 1), ("Post", 2), ("Post", 3), ("Post", 4), ("Post", 5), ("Post", 6), ("Post", 8), ("Page", 1)];
+    let results = together(8, async |i| {
+        let (ty, id) = targets[i];
+        retrying(async || {
+            db.transaction(async |tx| {
+                let find = async || -> Result<Option<(i64,)>, E> {
+                    Ok(query::<(i64,)>("SELECT id FROM tags WHERE site_id = 1 AND slug = 'concurrency'").first(tx).await?)
+                };
+                let tag = match find().await? {
+                    Some((t,)) => t,
+                    None => {
+                        let ins: Result<(i64,), E> = tx
+                            .transaction(async |sp| {
+                                Ok(query::<(i64,)>(
+                                    "INSERT INTO tags (site_id, name, slug, taggings_count, created_at, updated_at)
+                                     VALUES (1,'Concurrency','concurrency',0,?,?) RETURNING id",
+                                )
+                                .bind(now())
+                                .bind(now())
+                                .one(sp)
+                                .await?)
+                            })
+                            .await;
+                        match ins {
+                            Ok((t,)) => t,
+                            Err(E::Db(e)) if e.label() == "unique_violation" => find().await?.ok_or(E::App("conflict"))?.0,
+                            Err(e) => return Err(e),
+                        }
+                    }
+                };
+                attach_tag(tx, tag, ty, id).await?;
+                Ok::<_, E>(())
+            })
+            .await
+        })
+        .await
+    })
+    .await;
+    for r in results {
+        if let Err(e) = r {
+            return eval(e);
+        }
+    }
+    let (tags,) = query::<(i64,)>("SELECT COUNT(*) FROM tags WHERE site_id = 1 AND slug = 'concurrency'").one(db).await.unwrap();
+    let (taggings,) = query::<(i64,)>(
+        "SELECT COUNT(*) FROM taggings WHERE tag_id IN (SELECT id FROM tags WHERE site_id = 1 AND slug = 'concurrency')",
+    )
+    .one(db)
+    .await
+    .unwrap();
+    let (count,) = query::<(i64,)>("SELECT taggings_count FROM tags WHERE site_id = 1 AND slug = 'concurrency'")
+        .one(db)
+        .await
+        .unwrap();
+    json!({"tags_with_slug": tags, "taggings": taggings, "taggings_count": count})
+}
+
+/// cms.42 concurrent_redirect_hits.
+async fn s42(db: &Db) -> Value {
+    let results = together(32, async |_| {
+        for _ in 0..10 {
+            retrying(async || {
+                Ok(execute("UPDATE redirects SET hits = hits + 1, last_hit_at = ? WHERE id = 7")
+                    .bind(now())
+                    .run(db)
+                    .await?)
+            })
+            .await?;
+        }
+        Ok::<_, E>(())
+    })
+    .await;
+    for r in results {
+        if let Err(e) = r {
+            return eval(e);
+        }
+    }
+    let (hits,) = query::<(i64,)>("SELECT hits FROM redirects WHERE id = 7").one(db).await.unwrap();
+    json!({"hits": hits})
 }
