@@ -45,6 +45,72 @@ pub enum DbColumnType {
     Other,
 }
 
+/// A PostgreSQL-only column type the typed API has a value type for (D971): what
+/// [`DbColumn::pg_kind`] reports for a column whose [`DbColumnType`] is `Other`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PgKind {
+    Point,
+    Line,
+    LSeg,
+    Box,
+    Path,
+    Polygon,
+    Circle,
+    Money,
+    Interval,
+    Inet,
+    Cidr,
+    MacAddr,
+    Hstore,
+    Citext,
+    /// `bit(n)`.
+    Bit,
+    /// `bit varying(n)`.
+    VarBit,
+    Int4Range,
+    Int8Range,
+    NumRange,
+    TsRange,
+    TsTzRange,
+    DateRange,
+}
+
+impl PgKind {
+    /// The kind a declared type text names (`int4range`, `character varying` is none).
+    #[must_use]
+    pub fn parse(sql_type: &str) -> Option<Self> {
+        let lower = sql_type.trim().to_ascii_lowercase();
+        let base = lower.trim_end_matches("[]");
+        let head = base.split('(').next().unwrap_or(base).trim();
+        let head = head.rsplit('.').next().unwrap_or(head).trim_matches('"');
+        Some(match head {
+            "point" => Self::Point,
+            "line" => Self::Line,
+            "lseg" => Self::LSeg,
+            "box" => Self::Box,
+            "path" => Self::Path,
+            "polygon" => Self::Polygon,
+            "circle" => Self::Circle,
+            "money" => Self::Money,
+            "interval" => Self::Interval,
+            "inet" => Self::Inet,
+            "cidr" => Self::Cidr,
+            "macaddr" => Self::MacAddr,
+            "hstore" => Self::Hstore,
+            "citext" => Self::Citext,
+            "bit" => Self::Bit,
+            "bit varying" | "varbit" => Self::VarBit,
+            "int4range" => Self::Int4Range,
+            "int8range" => Self::Int8Range,
+            "numrange" => Self::NumRange,
+            "tsrange" => Self::TsRange,
+            "tstzrange" => Self::TsTzRange,
+            "daterange" => Self::DateRange,
+            _ => return None,
+        })
+    }
+}
+
 /// A column default: a literal, or an expression the database evaluates.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DbDefault {
@@ -95,6 +161,13 @@ pub struct DbColumn {
 }
 
 impl DbColumn {
+    /// Which PostgreSQL-only type this column is (`point`, `inet`, `int4range`, `hstore`, ..),
+    /// `None` for every other type; [`array`](Self::array) says whether it is an array of it.
+    #[must_use]
+    pub fn pg_kind(&self) -> Option<PgKind> {
+        PgKind::parse(&self.sql_type)
+    }
+
     /// The default as Rails' `column.default`: the literal's text, `None` for no default
     /// or for an expression.
     #[must_use]

@@ -7845,3 +7845,16 @@ Rails lets `Firm.new.clients` hold records before the firm exists. Here the draf
 - `.has_many(Firm::clients, child)` is `push`/`<<`/`concat`, `attached(Firm::clients)` is `size`, `detach(Firm::clients, shape)` is `destroy` of a built child, and rebuilding the graph is `= [..]`. None of these sends a statement.
 - `graph.includes(Firm::clients, &stored)` is `include?`: false until `stored` is attached, true after. It compares keys in the graph and sends no statement.
 - A draft that already holds the key a relation links by reads by that key with one statement: `Firm::new().name("David").related(Firm::essays)` (a custom `primary_key`). A blank key reads nothing and sends none, and `Client::new().related(Client::firm)` is `None` without a statement.
+
+## 221. Geometric operators, NULLs and reflecting PostgreSQL types (RF, D971)
+
+`distance`, `contains`, `contained_by` and `overlaps` work on `box`; `distance` also on `lseg`, `line` and
+`path`. A box-to-box distance is between the centres; a shape and a NULL column never match an operator.
+`DbColumn::pg_kind()` reports which PostgreSQL-only type a reflected column is (`PgKind::Point`,
+`Inet`, `Int4Range`, `Hstore`, ..), with `column.array` saying whether it is an array of it:
+
+```rust,ignore
+for column in db.schema().columns("places").await? {
+    if column.pg_kind() == Some(PgKind::Point) && column.array { /* point[] */ }
+}
+```
