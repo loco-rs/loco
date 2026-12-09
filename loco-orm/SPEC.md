@@ -3557,3 +3557,7 @@ SQLite config and structure dump (ST, D1003/D1004, guide §175-176): `structure:
 Database tasks (ST, D1005, guide §177): create/drop return acted-or-not, Postgres create options, `database_exists`, `charset()`/`collation()` verified on both dialects.
 PostgreSQL intervals (RF, D961, guide section "PostgreSQL intervals"): `loco_orm::pg::PgInterval` (months, days, microseconds) is an `interval` column type with `t.interval(..)`; PostgreSQL only, `Error::Unsupported` on SQLite.
 Schema-qualified enum types (RF, D962, guide section "Schema-qualified enum types"): enum DDL and `enum_native` columns accept `"schema.type"` names; PostgreSQL only, nothing on SQLite.
+Range functions and set operators (RF, D963, guide section "Range functions and set operators"): `RangeOps` adds `is_empty`, `lower_bound`, `upper_bound`, `union`, `intersection`, `difference` and `merge` over any `PgRange<T>` expression; PostgreSQL only, `Unsupported` on SQLite.
+Infinity and BC dates (RF, D965, guide section "Infinity and BC dates"): `Infinitable<Date | NaiveDateTime | Timestamp>` writes years before 1 as `... BC` (chrono year 0 is 1 BC); float infinities and NaN round-trip; `between`, `eq` and `update_all` take `Infinitable` values. PostgreSQL only.
+
+Money sums and defaults (RF, D966, guide section "Money sums and defaults"): `sum(col)` over a `Money` column returns `Option<Money>`; `t.money(..).default(Money(..))` renders a typed default. PostgreSQL only.

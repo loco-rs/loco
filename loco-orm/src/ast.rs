@@ -92,6 +92,8 @@ pub enum Func {
     SecondsBetween,
     /// A date moved by a whole number of days (D948).
     AddDays(i32),
+    /// A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only.
+    Pg(&'static str),
 }
 
 /// The unit [`Func::DateTrunc`] cuts a timestamp to.

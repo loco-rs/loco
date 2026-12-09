@@ -1317,6 +1317,12 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
+        Func::Pg(name) => {
+            if D::DIALECT != Dialect::Postgres {
+                return Err(unsupported("PostgreSQL functions", D::DIALECT));
+            }
+            (name, false, usize::MAX)
+        }
         Func::Date
         | Func::Extract(_)
         | Func::JsonNumberAt
