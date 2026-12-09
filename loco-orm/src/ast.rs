@@ -1068,7 +1068,7 @@ pub struct Statement {
     pub internal: bool,
     /// What the statement is for, as the model and verb Rails puts in `payload[:name]`
     /// (`Book Load`, `Book Exists?`); `None` for statements no model owns.
-    pub label: Option<Label>,
+    pub label: Option<&'static Label>,
 }
 
 /// The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,
@@ -1120,9 +1120,20 @@ impl Statement {
 }
 
 impl Label {
-    /// `kind` on `model`.
+    /// `kind` on `model`: one shared, interned label per pair, so a statement carries a thin
+    /// pointer (a statement is copied through many futures; its size is stack depth).
     #[must_use]
-    pub const fn new(model: &'static str, kind: StatementKind) -> Self {
-        Self { model, kind }
+    pub fn new(model: &'static str, kind: StatementKind) -> &'static Self {
+        use std::collections::HashMap;
+        use std::sync::{Mutex, OnceLock, PoisonError};
+        static LABELS: OnceLock<Mutex<HashMap<(&'static str, StatementKind), &'static Label>>> =
+            OnceLock::new();
+        let mut labels = LABELS
+            .get_or_init(Default::default)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        labels
+            .entry((model, kind))
+            .or_insert_with(|| Box::leak(Box::new(Self { model, kind })))
     }
 }

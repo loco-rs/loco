@@ -436,7 +436,7 @@ pub struct Pending {
     started: Instant,
     asynchronous: bool,
     lock_wait: Option<Duration>,
-    label: Option<crate::ast::Label>,
+    label: Option<&'static crate::ast::Label>,
 }
 
 impl Pending {
@@ -554,7 +554,7 @@ pub struct StatementEvent<'a> {
     asynchronous: bool,
     lock_wait: Option<Duration>,
     outcome: Outcome<'a>,
-    label: Option<crate::ast::Label>,
+    label: Option<&'static crate::ast::Label>,
     cached: bool,
 }
 
