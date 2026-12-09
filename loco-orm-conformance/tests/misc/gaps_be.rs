@@ -20,11 +20,3 @@ async fn inherited__test_super_after_filter_attributes() {
     }
     unreachable!("known gap: filter-attributes-inherit");
 }
-
-#[tokio::test]
-async fn locking__test_with_lock_configures_transaction() {
-    if gap("with-lock-joinable") {
-        return;
-    }
-    unreachable!("known gap: with-lock-joinable");
-}
