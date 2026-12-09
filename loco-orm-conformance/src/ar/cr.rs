@@ -20,7 +20,7 @@ crate::ser_model!(CrAuthor);
 /// :order_id], counter_cache: true, touch: true`; `has_many :chapters, foreign_key:
 /// [:author_id, :book_id]`.
 #[model(table = "cpk_books", key = (author_id, id))]
-#[belongs_to(order: CrOrder, foreign_key = (shop_id, order_id), counter_cache = books_count, touch)]
+#[belongs_to(order: CrOrder, foreign_key = (shop_id, order_id), counter_cache = books_count, touch, autosave)]
 #[belongs_to(author: CrAuthor)]
 #[has_many(chapters: CrChapter, foreign_key = (author_id, book_id))]
 pub struct CrBook {

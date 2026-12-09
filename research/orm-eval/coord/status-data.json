@@ -1,6 +1,6 @@
 {
- "verify": 92,
- "asof": "2026-12-09 02:40 UTC: verify 92 green (QR add.3 merged); SR, AG GREEN and D401 n/a batch queued for 93",
+ "verify": 94,
+ "asof": "2026-12-09 03:30 UTC",
  "hist": [
   [
    16,
@@ -361,6 +361,16 @@
    92,
    4711,
    4865
+  ],
+  [
+   93,
+   4718,
+   4872
+  ],
+  [
+   94,
+   4742,
+   4903
   ]
  ],
  "units": [
@@ -427,32 +437,32 @@
   [
    "AG",
    "Association writes (D392)",
-   "Batch 4 GREEN, queued for v93; next: one-statement-write-count"
+   "one-statement fix GREEN queued v95; params composite key in progress"
   ],
   [
    "AH",
    "Association reads (D393)",
-   "Paren-strip fix accepted, verifying"
+   "merged v94; morph-optional in progress"
   ],
   [
    "QR",
    "Relation and query (D394)",
-   "Addendum 3 merged (v92); D402 oracle recorder batch accepted"
+   "D402 verifying"
   ],
   [
    "BE",
    "Base, STI, enum, callbacks (D395)",
-   "STI batch merged (v89); bundle (after-commit, AsText, schema reflect) accepted, verifying"
+   "bundle merged v94; D404 in progress"
   ],
   [
    "SR",
    "Serialization, schema (D396)",
-   "D400 batch GREEN, queued for v93"
+   "D400 merged v93; D403 in progress"
   ],
   [
    "IN",
    "Instrumentation (D398)",
-   "Accepted, verifying"
+   "D398 merged v94; D405 in progress"
   ]
  ],
  "kpis": [
@@ -463,7 +473,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,711/5,006 SQLite, 4,865/5,169 Postgres (98% target)",
+   "sqlite 4742/5004 (94.8%); postgres 4903/5167 (94.9%)",
    "not met"
   ],
   [

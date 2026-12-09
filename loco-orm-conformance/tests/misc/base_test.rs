@@ -838,16 +838,6 @@ async fn base__test_group_weirds_by_from() {
 // ---- persisted, bignum and keys -----------------------------------------------------------------
 
 #[tokio::test]
-async fn base__test_new_record_returns_boolean() {
-    // `Topic.new.persisted?`: an unsaved record's state; a create shape has none.
-    if known_gap(OracleDialect::Sqlite, "unsaved-record-state")
-        || known_gap(OracleDialect::Postgres, "unsaved-record-state")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn base__test_bignum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

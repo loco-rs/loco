@@ -5238,7 +5238,7 @@ a small number such as `1` is fine. `Migrator::validate_migration_timestamps(fal
 **Extensions and schemas** (PostgreSQL; `Unsupported` on SQLite): `s.enable_extension("hstore")`,
 `s.disable_extension("hstore")` (`disable_extension_cascade` is `force: :cascade`),
 `s.create_schema("my_schema")`, `s.drop_schema("my_schema")`; each inverts to its pair. A table in a schema is
-named `my_schema.values`; its indexes live in that schema. The dump writes `s.enable_extension(..)`.
+named `my_schema.values`, and so is a constraint added to it (`s.add_check("my_schema.values", ..)`); its indexes live in that schema. Reflection (`check_constraints("values")`, `unique_constraints`, `exclusion_constraints`) reads the current schema only, so a same-named table in `my_schema` is not listed. The dump writes `s.enable_extension(..)`.
 
 ```rust,ignore
 s.enable_extension("citext");
@@ -6356,6 +6356,10 @@ There is no run-time setter and a subclass does not inherit a prefix; an explici
 
 `cast::<T>(e)` (`use loco_orm::sql::cast`) is `CAST(e AS T)`: `cast::<i64, _>(Client::account_id)` joins a 32-bit foreign key to a 64-bit key.
 
+`AsText<Json<T>>` (or `AsText<Serialized<T>>`) is a document in a `text` column, Rails' `serialize :content` over `text`: it binds as the JSON text, so `Topic::content.eq(AsText(Json(doc)))` and `in_list` compare text with text on PostgreSQL (a bare `Json<T>` binds `jsonb`, and `text = jsonb` does not exist).
+
+`loco_orm::after_all_commit(&[&outer, &inner], f)` is Rails' `ActiveRecord.after_all_transactions_commit`: the blocks (a `Transaction` or `Savepoint`, of any `Db`) are named because there is no ambient connection to ask; `f` runs once every one has committed, is dropped if any rolls back, and runs at once for an empty list.
+
 A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_write_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:
 
 ```rust,ignore
@@ -6402,7 +6406,7 @@ A string id is parsed at the caller boundary into the key's Rust type, then hand
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
 
-## 153. Unsaved records, translated names, and `belongs_to default:` (SR, D403)
+## 154. Unsaved records, translated names, and `belongs_to default:` (SR, D403)
 
 **`unsaved`.** `Post::new().title("x").unsaved(&db)` is Rails' `Post.new(title: "x")` held as a value
 (`Unsaved<Post>`): each column as the shape sets it, else the table's own default, else NULL. Two unsaved
@@ -6433,3 +6437,27 @@ async fn first_developer<M: Model, E: Executor>(_draft: &Draft<'_, M>, db: &E) -
 
 A key the write sets is kept; clearing it (`developer_id(None)`) takes the default again. A single-column
 foreign key only.
+## 153. Statement names, cache events and the SQL log (IN, D398)
+
+Every statement a model reports carries the name Rails puts in `payload[:name]`: `StatementEvent::name()` is
+`Book Load`, `Book Eager Load`, `Book Exists?`, `Book Count` (also a grouped `count`), `Book Pluck`, `Book Create`,
+`Book Update`, `Book Destroy`, `Book Update All` or `Book Delete All`; catalog reads are `SCHEMA` and `EXPLAIN` runs
+are `EXPLAIN`; raw SQL has no name. `kind()` is the same fact as a `StatementKind`. A read the query cache answers
+(`Cached::new(&db)`) is reported too, with `cached()` true, zero `elapsed()` and the cached row count.
+
+`Db::log_statements()` writes Rails' log line for each statement to the `tracing` target `loco_orm::sql` at `DEBUG`:
+
+```text
+Developer Load (0.3ms)  SELECT "developers".* FROM "developers" WHERE "developers"."id" IN (?, ?)  [["id", 1], ["id", 2]]
+CACHE Developer Load (0.0ms)  SELECT "developers".* FROM "developers"
+```
+
+Level gating is `tracing`'s: a subscriber at `INFO` sees nothing. Bind columns are named from the SQL text
+(`"id" = ?`, `IN (?, ?)`, `INSERT (cols) VALUES`, `LIMIT ?`; an unnamed bind prints `nil`), a binary bind prints
+`<16 bytes of binary data>` and never its bytes, and `SCHEMA` / `EXPLAIN` statements write nothing (`log_line()` is
+`None`). `StatementEvent::log_line()`, `loggable_binds()` and `bind_names()` give the pieces without `tracing`.
+
+Not built (known gap): `sql_statements_are_not_squeezed` (Rails collapsing whitespace in a multi-line raw string;
+loco-orm sends the text as written), the log-line colouring, and `async_query` (no `load_async`).
+
+Addendum to §153: query-cache answers reach only hooks registered with `Db::on_statement_with_cached` (and `Db::log_statements`). Plain `on_statement` hooks never see `cached()` events, so existing statement counters are unchanged (Rails' own `assert_queries_count` likewise ignores `payload[:cached]`).

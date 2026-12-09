@@ -14,7 +14,6 @@ type TxHook = Arc<dyn Fn(&TransactionEvent) + Send + Sync>;
 type DepHook = Arc<dyn Fn(&AssociationUse, &str) + Send + Sync>;
 type InstHook = Arc<dyn Fn(&InstantiationEvent<'_>) + Send + Sync>;
 
-
 /// What happens when a `deprecated` association is used (Rails
 /// `ActiveRecord.deprecated_associations_options[:mode]`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -62,6 +61,9 @@ impl DeprecatedAssociations {
 #[derive(Default)]
 pub struct Hooks {
     list: RwLock<Vec<Hook>>,
+    /// Hooks that also see query-cache answers (`cached() == true`); a subset of `list`'s
+    /// callbacks registered through `add_with_cached`, so plain hooks never count them.
+    cached_list: RwLock<Vec<Hook>>,
     tx_list: RwLock<Vec<TxHook>>,
     dep_list: RwLock<Vec<DepHook>>,
     inst_list: RwLock<Vec<InstHook>>,
@@ -113,7 +115,8 @@ impl Hooks {
     }
 
     pub fn error_on_ignored_order(&self) -> bool {
-        self.error_on_ignored_order.load(std::sync::atomic::Ordering::Relaxed)
+        self.error_on_ignored_order
+            .load(std::sync::atomic::Ordering::Relaxed)
     }
 
     pub fn set_error_on_ignored_order(&self, on: bool) {
@@ -180,7 +183,10 @@ impl Hooks {
 
     /// Note that `sql` is being sent: it becomes the most recently used entry.
     pub fn note_prepared(&self, sql: &str) {
-        let cap = self.prepared_capacity.0.load(std::sync::atomic::Ordering::Relaxed);
+        let cap = self
+            .prepared_capacity
+            .0
+            .load(std::sync::atomic::Ordering::Relaxed);
         // A pool with no statement cache (`statement_cache_capacity(0)`) remembers nothing.
         if cap == 0 {
             return;
@@ -242,6 +248,15 @@ impl Hooks {
             Ok(mut list) => list.push(hook),
             Err(poisoned) => poisoned.into_inner().push(hook),
         }
+    }
+
+    /// Register `hook` for sent statements and for query-cache answers.
+    pub fn add_with_cached(&self, hook: Hook) {
+        match self.cached_list.write() {
+            Ok(mut list) => list.push(hook.clone()),
+            Err(poisoned) => poisoned.into_inner().push(hook.clone()),
+        }
+        self.add(hook);
     }
 
     pub fn add_transaction(&self, hook: TxHook) {
@@ -376,8 +391,44 @@ impl Hooks {
             started: Instant::now(),
             asynchronous: statement.asynchronous,
             lock_wait: None,
+            label: statement.label,
             transaction: None,
         })
+    }
+
+    /// Report a read the query cache answered (Rails' `sql.active_record` with
+    /// `cached: true`): same shape as a sent statement, no elapsed time, flagged cached.
+    pub fn cache_hit(&self, statement: &Statement, rows: usize, dialect: Dialect) {
+        let hooks = match self.cached_list.read() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        if hooks.is_empty() || statement.internal {
+            return;
+        }
+        let Some(binds) = statement
+            .binds
+            .iter()
+            .map(crate::types::Bind::to_value)
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
+        let event = StatementEvent {
+            sql: &statement.sql,
+            binds: &binds,
+            dialect,
+            elapsed: Duration::ZERO,
+            asynchronous: false,
+            lock_wait: None,
+            outcome: Outcome::Returned(u64::try_from(rows).unwrap_or(u64::MAX)),
+            label: statement.label,
+            cached: true,
+            transaction: None,
+        };
+        for hook in hooks {
+            hook(&event);
+        }
     }
 
     /// Start timing a transaction-control statement the driver sends itself
@@ -394,6 +445,7 @@ impl Hooks {
             started: Instant::now(),
             asynchronous: false,
             lock_wait: None,
+            label: None,
             transaction: None,
         })
     }
@@ -408,6 +460,7 @@ pub struct Pending {
     started: Instant,
     asynchronous: bool,
     lock_wait: Option<Duration>,
+    label: Option<&'static crate::ast::Label>,
     transaction: Option<u64>,
 }
 
@@ -436,6 +489,8 @@ impl Pending {
             lock_wait: self.lock_wait,
             transaction: self.transaction,
             outcome,
+            label: self.label,
+            cached: false,
         };
         for hook in self.hooks.snapshot() {
             hook(&event);
@@ -533,6 +588,8 @@ pub struct StatementEvent<'a> {
     lock_wait: Option<Duration>,
     transaction: Option<u64>,
     outcome: Outcome<'a>,
+    label: Option<&'static crate::ast::Label>,
+    cached: bool,
 }
 
 /// The kind of statement an event reports (Rails' `payload[:name]` suffix: `Load`, `Create`,
@@ -595,6 +652,43 @@ impl StatementEvent<'_> {
         } else {
             Operation::Other
         }
+    }
+
+    /// Rails' `payload[:name]`: the model and verb (`Book Load`, `Book Exists?`, `Book Count`,
+    /// `Book Pluck`, `Book Create`, `Book Update`, `Book Destroy`, `Book Update All`,
+    /// `Book Delete All`, `Book Eager Load`); `SCHEMA` for introspection; `None` when no
+    /// model owns the statement (raw SQL, transaction control).
+    #[must_use]
+    pub fn name(&self) -> Option<String> {
+        use crate::ast::StatementKind as K;
+        let label = self.label?;
+        let verb = match label.kind {
+            K::Load => "Load",
+            K::EagerLoad => "Eager Load",
+            K::Exists => "Exists?",
+            K::Count => "Count",
+            K::Pluck => "Pluck",
+            K::Create => "Create",
+            K::Update => "Update",
+            K::Destroy => "Destroy",
+            K::UpdateAll => "Update All",
+            K::DeleteAll => "Delete All",
+            K::Schema => return Some("SCHEMA".into()),
+            K::Explain => return Some("EXPLAIN".into()),
+        };
+        Some(format!("{} {verb}", label.model))
+    }
+
+    /// The statement's verb, when a model owns it.
+    #[must_use]
+    pub fn kind(&self) -> Option<crate::ast::StatementKind> {
+        self.label.map(|l| l.kind)
+    }
+
+    /// Whether the query cache answered the read (Rails `payload[:cached]`): no SQL was sent.
+    #[must_use]
+    pub const fn cached(&self) -> bool {
+        self.cached
     }
 
     /// Whether the statement ran for a [`load_async`](crate::Query::load_async) handle (Rails

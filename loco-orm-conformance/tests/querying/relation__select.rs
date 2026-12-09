@@ -40,17 +40,6 @@ async fn relation__select__test_reselect() {
 }
 
 #[tokio::test]
-async fn relation__select__test_reselect_with_default_scope_select() {
-    // `PostWithDefaultSelect`: `default_scope { select(:author_id) }`. A default scope is a
-    // `fn(Query<M>) -> Query<M>`; a `select` turns a query into a projection, so a default scope
-    // cannot narrow the select list.
-    if gap("scope-select") {
-        return;
-    }
-    unreachable!("known gap: scope-select");
-}
-
-#[tokio::test]
 async fn relation__select__test_reselect_with_hash_argument() {
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;

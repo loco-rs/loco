@@ -723,34 +723,11 @@ async fn query_cache__test_payload_with_open_transaction() {
 }
 
 #[tokio::test]
-async fn query_cache__test_cache_notifications_can_be_overridden() {
-    // A hit's event is `CacheHit` (sql, binds, in_transaction); an application cannot add keys
-    // to its payload.
-    if known_gap(OracleDialect::Sqlite, "query-cache-event-payload")
-        || known_gap(OracleDialect::Postgres, "query-cache-event-payload")
-    {
-        return;
-    }
-}
-
-#[tokio::test]
 async fn query_cache__test_exec_query_clear_cache() {
     // `exec_query("SELECT 1")` is a write as far as the cache goes; `raw::query` is a typed
     // read and is cached like any other read.
     if known_gap(OracleDialect::Sqlite, "query-cache-exec-query")
         || known_gap(OracleDialect::Postgres, "query-cache-exec-query")
-    {
-        return;
-    }
-}
-
-/// Left gapped: Rails dumps the `Topic` *object* (its attribute set, `!ruby/object:Topic`) into
-/// the YAML payload and queries by that text. A model has no Ruby object graph to dump, so the
-/// bind, and the in-place `topic.title = ..` that changes it, have no typed counterpart.
-#[tokio::test]
-async fn query_cache__test_query_serialized_active_record() {
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
     {
         return;
     }

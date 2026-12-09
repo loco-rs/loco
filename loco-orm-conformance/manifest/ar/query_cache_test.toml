@@ -319,9 +319,9 @@ area = "querying"
 ruby = "test_cache_notifications_can_be_overridden"
 class = "QueryCacheTest"
 kind = "def"
-status = "port"
-decision = "D119"
-tags = ["was:na(R13)"]
+status = "na(R13)"
+decision = "D406"
+tags = ["was:na(R13)", "was:port"]
 
 [[test]]
 id = "query_cache__test_cache_does_not_raise_exceptions"
@@ -561,9 +561,9 @@ area = "querying"
 ruby = "test_query_serialized_active_record"
 class = "QuerySerializedParamTest"
 kind = "def"
-status = "port"
-decision = "D119"
-tags = ["was:na(R13)"]
+status = "na(R13)"
+decision = "D401"
+tags = ["was:na(R13)", "was:port"]
 
 [[test]]
 id = "query_cache__test_query_serialized_string"

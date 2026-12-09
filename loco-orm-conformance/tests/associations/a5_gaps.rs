@@ -218,10 +218,21 @@ async fn autosave_association__test_assign_ids_for_through_a_belongs_to() {
 #[tokio::test]
 async fn autosave_association__test_autosave_cpk_association_should_destroy_parent_association_when_marked_for_destruction(
 ) {
-    if gap("marked-for-destruction-flag") {
-        return;
-    }
-    unreachable!("known gap: marked-for-destruction-flag");
+    let cx = Cx::new(&["cpk_orders", "cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `Cpk::Order.create!(id: [3, 4], book: Cpk::Book.new(title: "Book", id: [1, 2]))` stores the
+    // book with the order's whole key; `book.order.mark_for_destruction` is `Destroy(order)`.
+    let order = Graph::create(CrOrder::new().shop_id(3).id(4))
+        .has_one(CrOrder::book, CrBook::new().author_id(Id::new(1)).id(2).title("Book"))
+        .save(&tx)
+        .await
+        .unwrap();
+    let book = CrBook::find((Id::new(1), 2), &tx).await.unwrap();
+    let saved = Graph::of(&book).belongs_to(CrBook::order, Destroy(order)).save(&tx).await;
+    check("L1296", &saved.is_ok());
+    let book = CrBook::find((Id::new(1), 2), &tx).await.unwrap();
+    check("L1297", &book.related(CrBook::order).first(&tx).await.unwrap().map(|_| 1_i64));
+    check("L1298", &CrOrder::find((3, 4), &tx).await.ok().map(|_| 1_i64));
 }
 
 #[tokio::test]
@@ -303,15 +314,6 @@ async fn autosave_association__test_should_run_remove_callback_callback_type_s_f
 }
 
 #[tokio::test]
-async fn autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key(
-) {
-    if gap("polymorphic-inverse-autosave") {
-        return;
-    }
-    unreachable!("known gap: polymorphic-inverse-autosave");
-}
-
-#[tokio::test]
 async fn autosave_association__test_should_default_invalid_error_from_i18n() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
@@ -383,15 +385,6 @@ async fn autosave_association__test_validations_still_fire_on_unchanged_associat
         "L2327",
         &firm.valid_in_with(ViFirmContext::BankLoan, accounts()).is_ok(),
     );
-}
-
-#[tokio::test]
-async fn autosave_association__test_should_update_children_when_association_redefined_in_subclass()
-{
-    if gap("sti-association-redefinition") {
-        return;
-    }
-    unreachable!("known gap: sti-association-redefinition");
 }
 
 #[tokio::test]

@@ -21,7 +21,7 @@ area = "misc"
 ruby = "test_schema_statements_are_ignored"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "deferred(statement-name)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -31,7 +31,7 @@ area = "misc"
 ruby = "test_explain_statements_are_ignored"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "deferred(statement-name)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -61,7 +61,7 @@ area = "misc"
 ruby = "test_exists_query_logging"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "deferred(statement-name)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -71,7 +71,7 @@ area = "misc"
 ruby = "test_cached_queries"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "deferred(cached-statement-event)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -91,7 +91,7 @@ area = "misc"
 ruby = "test_binary_data_is_not_logged"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -101,5 +101,5 @@ area = "misc"
 ruby = "test_binary_data_hash"
 class = "ActiveRecord::StructuredEventSubscriberTest"
 kind = "def"
-status = "deferred(log-subscriber)"
+status = "port"
 decision = "D255"

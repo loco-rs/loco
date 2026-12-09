@@ -189,14 +189,6 @@ async fn associations__extension__test_extension_with_dirty_target() {
 }
 
 #[tokio::test]
-async fn associations__has_one_through_associations__test_has_one_through_with_custom_select_on_join_model_default_scope() {
-    if gap("scope-select") {
-        return;
-    }
-    unreachable!("known gap: scope-select");
-}
-
-#[tokio::test]
 async fn associations__inner_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations() {
     let cx = Cx::new(&["authors", "categorizations"]).await;
     let tx = cx.tx().await;

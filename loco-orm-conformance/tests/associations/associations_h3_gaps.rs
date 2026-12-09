@@ -103,44 +103,6 @@ async fn associations__has_many_through_associations__test_save_returns_falsy_wh
 }
 
 #[tokio::test]
-async fn associations__has_many_through_associations__test_through_scope_is_affected_by_unscoping()
-{
-    if gap("scoping") {
-        return;
-    }
-    unreachable!("known gap: scoping");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_through_scope_isnt_affected_by_scoping()
-{
-    if gap("scoping") {
-        return;
-    }
-    unreachable!("known gap: scoping");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_single_has_many_through_association_with_unpersisted_parent_instance(
-) {
-    // a through read from a `Post.new` whose `author` was assigned in memory: a through query starts at a stored owner's key.
-    if gap("through-unsaved-owner") {
-        return;
-    }
-    unreachable!("known gap: through-unsaved-owner");
-}
-
-#[tokio::test]
-async fn associations__has_many_through_associations__test_nested_has_many_through_association_with_unpersisted_parent_instance(
-) {
-    // a through read from a `Post.new` whose `author` was assigned in memory: a through query starts at a stored owner's key.
-    if gap("through-unsaved-owner") {
-        return;
-    }
-    unreachable!("known gap: through-unsaved-owner");
-}
-
-#[tokio::test]
 async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks(
 ) {
     // the callback is on the join association (`has_many :pet_treasures, before_add:`) and reads `added.pet` of the join record a through `<<` builds; a through attach fires the through relation's callbacks, not the join relation's.

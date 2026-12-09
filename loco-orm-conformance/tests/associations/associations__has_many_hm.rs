@@ -10,8 +10,9 @@ use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
 use loco_orm_conformance::ar::au::{
-    count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuTire,
+    count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuRaiseClient, AuRaiseFirm, AuTire,
 };
+use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm::validate::{Valid, ValidationContext};
 use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook};
@@ -633,11 +634,11 @@ async fn associations__has_many_associations__test_no_sql_should_be_fired_if_ass
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_should_append_to_association_order() {
-    // Rails L673: sti
-    if gap("sti") {
+    // Rails L673: order_values
+    if gap("order_values") {
         return;
     }
-    unreachable!("known gap: sti");
+    unreachable!("known gap: order_values");
 }
 
 #[tokio::test]
@@ -721,11 +722,22 @@ async fn associations__has_many_associations__test_select_query_method() {
 
 #[tokio::test]
 async fn associations__has_many_associations__test_transactions_when_adding_to_persisted() {
-    // Rails L1097: callback-chain
-    if gap("callback-chain") {
-        return;
-    }
-    unreachable!("known gap: callback-chain");
+    // `clients_of_firm.concat(good, bad)` saves the new records in one transaction; `bad`
+    // raises, so `good` is rolled back with it. The unsaved pair goes through a graph save.
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = AuRaiseFirm::find(1, &tx).await.unwrap();
+    let good = AuRaiseClient::new().type_("Client").name("Good");
+    let bad = AuRaiseClient::new().type_("Client").name("Bad");
+    let saved = Graph::of(&firm)
+        .has_many(AuRaiseFirm::clients_of_firm, Graph::create(good))
+        .has_many(AuRaiseFirm::clients_of_firm, Graph::create(bad))
+        .save(&tx)
+        .await;
+    saved.unwrap_err();
+    let rows = firm.related(AuRaiseFirm::clients_of_firm).all(&tx).await.unwrap();
+    let rows: Vec<AsRails<'_, AuRaiseClient>> = rows.iter().map(AsRails).collect();
+    check("L1106", &relation("Client", &Ok(rows)));
 }
 
 #[tokio::test]
@@ -1211,16 +1223,6 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
     check("L2941", &car.saved_change_to(AuCar::name));
     check("L2943", &car.related(AuCar::bulbs).count(&tx).await.unwrap());
     check("L2944", &car.related(AuCar::tires).count(&tx).await.unwrap());
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched(
-) {
-    // Rails L3028: scope-select
-    if gap("scope-select") {
-        return;
-    }
-    unreachable!("known gap: scope-select");
 }
 
 #[tokio::test]

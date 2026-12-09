@@ -668,16 +668,6 @@ async fn counter_cache__test_reset_counter_of_has_many_through_association() {
 // `test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name` is the compile-fail row
 // `tests/ui/associations__counter_cache__test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name.rs`.
 
-/// `has_many :lightweight_special_replies, -> { select("topics.id") }`: a select on a relation scope
-/// is not a thing (`partial-select`).
-#[tokio::test]
-async fn counter_cache__test_reset_counter_works_with_select_declared_on_association() {
-    if gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
-}
-
 /// `Car.new(engines_count: 0)`, two built engines, `save!`. A row is a value, so the in-memory
 /// `car.engines_count` Rails reads is the stored counter here: read once after the engines are
 /// created (L299) and once after a reload (L300).
