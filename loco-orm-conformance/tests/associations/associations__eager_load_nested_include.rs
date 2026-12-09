@@ -1,21 +1,83 @@
-//! `associations/eager_load_nested_include_test.rb` (unit HY, D242): the missing-data row is ported; the polymorphic include row is a gap.
+//! `associations/eager_load_nested_include_test.rb` (unit HY, D242): the missing-data row and the polymorphic include row (D449).
 
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
-
-/// A gap on both dialects.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 #[tokio::test]
 async fn associations__eager_load_nested_include__test_include_query() {
-    // `ShapeExpression.includes(:shape, { paint: :non_poly })`: the nested include sits under a
-    // polymorphic `belongs_to` (`paint`), and a morph preload loads one level.
-    if gap("morph-nested-preload") {
-        return;
+    use loco_orm_conformance::ar::assoc::mp::{
+        MpCircle, MpNonPolyOne, MpNonPolyTwo, MpPaintColor, MpPaintTexture, MpPaintRecord,
+        MpShapeExpression, MpSquare, MpTriangle,
+    };
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `generate_test_object_graphs`: simple objects, then paints pointing at them, then shape
+    // expressions over every (shape, paint) type. Rails samples the types at random; the rows
+    // here cycle through all of them, so every statement of the preload runs.
+    let (mut circles, mut squares, mut triangles) = (vec![], vec![], vec![]);
+    let (mut ones, mut twos) = (vec![], vec![]);
+    for _ in 0..50 {
+        circles.push(MpCircle::new().create(&tx).await.unwrap());
+        squares.push(MpSquare::new().create(&tx).await.unwrap());
+        triangles.push(MpTriangle::new().create(&tx).await.unwrap());
+        ones.push(MpNonPolyOne::new().create(&tx).await.unwrap());
+        twos.push(MpNonPolyTwo::new().create(&tx).await.unwrap());
     }
-    unreachable!("known gap: morph-nested-preload");
+    let (mut colors, mut textures) = (vec![], vec![]);
+    for i in 0..50 {
+        colors.push(
+            MpPaintColor::new().non_poly_one_id(ones[i].id).create(&tx).await.unwrap(),
+        );
+        textures.push(
+            MpPaintTexture::new().non_poly_two_id(twos[i].id).create(&tx).await.unwrap(),
+        );
+    }
+    for i in 0..100usize {
+        let shape = match i % 3 {
+            0 => MpShapeExpression::new().shape(circles[i % 50].id),
+            1 => MpShapeExpression::new().shape(squares[i % 50].id),
+            _ => MpShapeExpression::new().shape(triangles[i % 50].id),
+        };
+        let paint = if i % 2 == 0 { shape.paint(colors[i % 50].id) } else { shape.paint(textures[i % 50].id) };
+        paint.create(&tx).await.unwrap();
+    }
+    // `ShapeExpression.all.merge!(includes: [:shape, { paint: :non_poly }]).to_a`
+    let (res, sql) = capture(async {
+        MpShapeExpression::query()
+            .with(MpShapeExpression::shape)
+            .with(
+                MpShapeExpression::paint
+                    .under::<MpPaintColor, _>(MpPaintColor::non_poly)
+                    .under::<MpPaintTexture, _>(MpPaintTexture::non_poly),
+            )
+            .all(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L95", &res.len());
+    // The recorded run: the expressions, the three shape tables, the two paint tables, then the
+    // two `non_poly` tables (`eager_load_nested_include_test_trace`, L95's statements).
+    assert_eq!(sql.statements.len(), 8);
+    // `assert_no_queries { each se.paint.non_poly / se.shape not nil }`
+    let (seen, sql) = capture(async {
+        res.iter()
+            .map(|se| {
+                let paint = se.paint().expect("paint");
+                let non_poly = match &**paint {
+                    MpPaintRecord::MpPaintColor(_) => {
+                        paint.nested::<MpPaintColor, _>().expect("slot").is_some()
+                    }
+                    MpPaintRecord::MpPaintTexture(_) => {
+                        paint.nested::<MpPaintTexture, _>().expect("slot").is_some()
+                    }
+                };
+                non_poly && se.shape().is_some()
+            })
+            .all(|ok| ok)
+    })
+    .await;
+    assert!(seen);
+    assert_eq!(sql.statements.len(), 0);
 }
 
 #[tokio::test]

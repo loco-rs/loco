@@ -47,3 +47,6 @@ pub mod sr;
 /// Unit AG (D416): models whose hooks build children (`src/ar/assoc/bk.rs`).
 #[path = "../../../src/ar/assoc/bk.rs"]
 pub mod bk;
+/// Unit QR (D449): nested preloads under a polymorphic reference (`src/ar/assoc/mp.rs`).
+#[path = "../../../src/ar/assoc/mp.rs"]
+pub mod mp;
