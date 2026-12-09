@@ -99,7 +99,11 @@ async fn dup__test_dup_attributes_are_independent() {
 fn plain(c: &str) -> String {
     c.strip_prefix("--- ").map_or_else(
         || c.to_owned(),
-        |rest| rest.trim_end_matches("\n...\n").trim_end_matches('\n').to_owned(),
+        |rest| {
+            rest.trim_end_matches("\n...\n")
+                .trim_end_matches('\n')
+                .to_owned()
+        },
     )
 }
 
@@ -126,8 +130,10 @@ fn topic_changes(changes: &[loco_orm::AttributeChange<Topic>]) -> serde_json::Va
                     .map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()),
             ]),
             "bonus_time" => serde_json::json!([
-                ch.was(Topic::bonus_time).map(|t| format!("2000-01-01T{t}.000000Z")),
-                ch.now(Topic::bonus_time).map(|t| format!("2000-01-01T{t}.000000Z")),
+                ch.was(Topic::bonus_time)
+                    .map(|t| format!("2000-01-01T{t}.000000Z")),
+                ch.now(Topic::bonus_time)
+                    .map(|t| format!("2000-01-01T{t}.000000Z")),
             ]),
             "last_read" => pair!(ch, last_read),
             // `serialize :content` (YAML): the oracle holds the text the coder wraps.
