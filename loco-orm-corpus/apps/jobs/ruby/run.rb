@@ -32,6 +32,116 @@ STEPS["J08"] = lambda do
   end
 end
 
+def qid(name) = JobQueue.find_by!(name: name).id
+
+# J01 queue_overview
+STEPS["J01"] = lambda do
+  JobQueue.order(:name).map do |q|
+    c = ->(st) { Job.where(queue_id: q.id, status: st).count }
+    { queue: q.name, paused: q.paused, ready: c.("ready"), scheduled: c.("scheduled"),
+      claimed: c.("claimed"), blocked: c.("blocked") }
+  end
+end
+
+# J02 status_histogram
+STEPS["J02"] = lambda do
+  %w[blocked cancelled claimed discarded failed ready scheduled succeeded].filter_map do |st|
+    n = Job.where(status: st).count
+    { status: st, count: n } if n > 0
+  end
+end
+
+# J03 peek_next
+STEPS["J03"] = lambda do
+  Job.where(queue_id: qid("default"), status: "ready").where("run_at <= ?", NOW)
+     .order(:priority, :run_at, :id).limit(20).map do |j|
+    { id: j.id, job_class: j.job_class, priority: j.priority, run_at: ts(j.run_at) }
+  end
+end
+
+# J04 queue_latency
+STEPS["J04"] = lambda do
+  JobQueue.where(paused: false).order(:name).filter_map do |q|
+    j = Job.where(queue_id: q.id, status: "ready").where("run_at <= ?", NOW).order(:run_at).first
+    { queue: q.name, latency_seconds: (NOW - j.run_at).to_i } if j
+  end
+end
+
+# J05 failed_page
+STEPS["J05"] = lambda do
+  scope = Job.where(status: "failed")
+  rows = scope.order(finished_at: :desc, id: :desc).limit(25).offset(50).map do |j|
+    { id: j.id, job_class: j.job_class, attempts: j.attempts,
+      finished_at: j.finished_at && ts(j.finished_at), error_head: j.last_error&.slice(0, 200) }
+  end
+  { total: scope.count, rows: rows }
+end
+
+# J06 job_detail
+STEPS["J06"] = lambda do
+  q = JobQueue.find_by!(name: "mailers")
+  j = Job.find_by!(queue_id: q.id, idempotency_key: "anchor:retried-3")
+  ex = JobExecution.where(job_id: j.id).order(:attempt).map do |e|
+    { attempt: e.attempt, worker_name: e.worker_name, outcome: e.outcome,
+      error_class: e.error_class, duration_ms: e.duration_ms }
+  end
+  { id: j.id, queue: q.name, job_class: j.job_class, status: j.status, attempts: j.attempts,
+    result: j.result, executions: ex }
+end
+
+# J07 batch_progress_literal_prefix
+STEPS["J07"] = lambda do
+  Batch.where("substr(label, 1, 8) = ?", "nightly_").order(:label, :id).map do |b|
+    { label: b.label, total_jobs: b.total_jobs, pending_jobs: b.pending_jobs,
+      failed_jobs: b.failed_jobs, finished_at: b.finished_at && ts(b.finished_at) }
+  end
+end
+
+# J08 order kept above
+
+# J09 jobs_for_tenant
+STEPS["J09"] = lambda do
+  ids = Job.where(queue_id: qid("webhooks"), status: %w[ready scheduled]).order(:id)
+           .select { |j| j.args.is_a?(Hash) && j.args["tenant_id"].is_a?(Numeric) && j.args["tenant_id"] == 42 }
+           .map(&:id)
+  { count: ids.size, ids: ids }
+end
+
+# J10 class_failure_counts
+STEPS["J10"] = lambda do
+  Job.where(status: "failed").where("substr(job_class, 1, 9) = ?", "Billing::")
+     .group(:job_class).order(:job_class).count.map { |c, n| { job_class: c, count: n } }
+end
+
+# J12 chain_walk
+STEPS["J12"] = lambda do
+  keys = []
+  cur = Job.find_by(idempotency_key: "anchor:chain-50")
+  while cur
+    keys << cur.idempotency_key
+    cur = cur.parent_job_id && Job.find_by(id: cur.parent_job_id)
+  end
+  keys.reverse
+end
+
+# J13 worker_load
+STEPS["J13"] = lambda do
+  Worker.order(:name).map { |w| { name: w.name, claimed: Job.where(status: "claimed", locked_by: w.name).count } }
+end
+
+# J15 recurring_due_at_tick
+STEPS["J15"] = lambda do
+  RecurringTask.where(enabled: true).order(:key).filter_map do |t|
+    t.key unless RecurringExecution.where(recurring_task_id: t.id, scheduled_at: NOW).exists?
+  end
+end
+
+# J16 orphan_locks
+STEPS["J16"] = lambda do
+  names = Worker.pluck(:name)
+  Job.where(status: "claimed").order(:id).reject { |j| j.locked_by && names.include?(j.locked_by) }.map(&:id)
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })

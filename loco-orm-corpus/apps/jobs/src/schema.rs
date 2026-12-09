@@ -159,6 +159,8 @@ pub struct Job {
     pub id: Id<Job>,
     pub queue_id: i64,
     pub job_class: String,
+    pub args: serde_json::Value,
+    pub result: Option<serde_json::Value>,
     pub priority: i16,
     pub status: String,
     pub run_at: NaiveDateTime,
@@ -177,4 +179,41 @@ pub struct Worker {
     pub id: Id<Worker>,
     pub name: String,
     pub last_heartbeat_at: NaiveDateTime,
+}
+
+#[model]
+pub struct Batch {
+    pub id: Id<Batch>,
+    pub label: String,
+    pub total_jobs: i32,
+    pub pending_jobs: i32,
+    pub failed_jobs: i32,
+    pub finished_at: Option<NaiveDateTime>,
+}
+
+#[model]
+pub struct JobExecution {
+    pub id: Id<JobExecution>,
+    pub job_id: i64,
+    pub attempt: i32,
+    pub worker_name: String,
+    pub finished_at: Option<NaiveDateTime>,
+    pub outcome: String,
+    pub error_class: Option<String>,
+    pub duration_ms: Option<i32>,
+}
+
+#[model]
+pub struct RecurringTask {
+    pub id: Id<RecurringTask>,
+    #[column(name = "key")]
+    pub task_key: String,
+    pub enabled: bool,
+}
+
+#[model]
+pub struct RecurringExecution {
+    pub id: Id<RecurringExecution>,
+    pub recurring_task_id: i64,
+    pub scheduled_at: NaiveDateTime,
 }
