@@ -560,6 +560,13 @@ pub enum Error {
     /// A `before_*` hook stopped the write (Rails `throw :abort`: `save` answers false,
     /// `save!` raises `RecordNotSaved`). No statement was sent.
     Aborted { model: &'static str, operation: Op },
+    /// Replacing a collection (`firm.accounts = [..]`) could not save one of the new members: a
+    /// failed validation or a `before_*` hook that stopped it (Rails `RecordNotSaved`). The
+    /// replacement is undone. Labelled `aborted`, like [`Error::Aborted`].
+    ReplaceNotSaved { association: &'static str },
+    /// Replacing a collection could not destroy a member that leaves it: its `before_destroy`
+    /// hook stopped it (Rails `RecordNotDestroyed`). The replacement is undone. Labelled `aborted`.
+    NotDestroyed { model: &'static str, key: String },
     /// Validation failed before any statement was sent.
     Validation(ValidationErrors),
     /// A stored value could not be decoded into the declared Rust type.
@@ -786,6 +793,8 @@ impl Error {
             Self::MultipleRows { .. } => "multiple_rows",
             Self::Stale { .. } => "stale",
             Self::Aborted { .. } => "aborted",
+            Self::ReplaceNotSaved { .. } => "aborted",
+            Self::NotDestroyed { .. } => "aborted",
             Self::Validation(_) => "validation",
             Self::Decode { .. } => "decode",
             Self::UniqueViolation(_) => "unique_violation",
@@ -883,6 +892,11 @@ impl fmt::Display for Error {
             Self::Aborted { model, operation } => {
                 write!(f, "{model}: a before hook stopped the {operation:?}")
             }
+            Self::ReplaceNotSaved { association } => write!(
+                f,
+                "Failed to replace {association} because one or more of the new records could not be saved."
+            ),
+            Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
             Self::Validation(errors) => write!(f, "validation failed: {errors}"),
             Self::Decode {
                 model,

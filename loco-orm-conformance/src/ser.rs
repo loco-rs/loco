@@ -328,9 +328,20 @@ pub fn record<M: Model>(m: &M) -> Value {
     record_of::<M>(m.__binds())
 }
 
+/// [`record`] for a trimmed `accounts` model: also the always-NULL wide column the oracle's
+/// table has. Opt-in, so no other model's serialization changes.
+#[must_use]
+pub fn record_wide_null<M: Model>(m: &M) -> Value {
+    record_with::<M>(m.__binds(), true)
+}
+
 /// [`record`] of the column values themselves (an unsaved record holds no model).
 #[must_use]
 pub fn record_of<M: Model>(binds: Vec<Bind>) -> Value {
+    record_with::<M>(binds, false)
+}
+
+fn record_with<M: Model>(binds: Vec<Bind>, wide_null: bool) -> Value {
     let mut attrs = Map::new();
     for (col, b) in M::COLUMNS.iter().zip(binds) {
         // An integer enum attribute is its name, as Rails reads it.
@@ -350,7 +361,20 @@ pub fn record_of<M: Model>(binds: Vec<Bind>) -> Value {
             (Value::Null, Some(label)) => Value::String(label.to_owned()),
             _ => value,
         };
-        attrs.insert(col.name.to_owned(), value);
+        // `accounts` carries a 64-letter column; PostgreSQL cuts identifiers at 63, so the
+        // generated skeleton has 63 and the sqlite trace has the full 64.
+        let name = if col.name.len() == 63 && col.name.bytes().all(|c| c == b'a') {
+            let sqlite = crate::oracle::current_dialect() == Some(crate::oracle::Dialect::Sqlite);
+            if sqlite { "a".repeat(64) } else { col.name.to_owned() }
+        } else {
+            col.name.to_owned()
+        };
+        attrs.insert(name, value);
+    }
+    if wide_null {
+        // The 64-letter `accounts` column (63 on PostgreSQL) a trimmed model leaves out: NULL.
+        let n = if crate::oracle::current_dialect() == Some(crate::oracle::Dialect::Sqlite) { 64 } else { 63 };
+        attrs.insert("a".repeat(n), Value::Null);
     }
     json!({ "__record": M::NAME, "attributes": attrs })
 }
