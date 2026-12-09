@@ -84,3 +84,53 @@ async fn transactions__test_savepoints_name() {
     check("L1034", &names.2);
     check("L1035", &names.2);
 }
+
+// D622: `TransactionState`, read from the transaction or from a handle that outlives it.
+
+#[tokio::test]
+async fn transactions__test_transaction_open() {
+    let cx = Cx::new(&[]).await;
+    // A transaction of its own, no fixtures: `commit` really commits, so it must write nothing.
+    let tx = cx.db().begin().await.unwrap();
+    // `Topic.transaction { assert_predicate current_transaction, :open? }` (L22). The
+    // closed-outside checks (L18, L25, L35) have nothing to read: no transaction, no handle.
+    check("L22", &(tx.state() == TransactionState::Open));
+}
+
+#[tokio::test]
+async fn transactions__test_blank() {
+    let cx = Cx::new(&[]).await;
+    // A transaction of its own, no fixtures: `commit` really commits, so it must write nothing.
+    let tx = cx.db().begin().await.unwrap();
+    // `refute_predicate current_transaction, :blank?` inside a transaction (L208): a held
+    // transaction is always open, never the null one.
+    check("L208", &(tx.state() != TransactionState::RolledBack));
+}
+
+#[tokio::test]
+async fn transactions__test_transactions_state_from_rollback() {
+    let cx = Cx::new(&[]).await;
+    // A transaction of its own, no fixtures: `commit` really commits, so it must write nothing.
+    let tx = cx.db().begin().await.unwrap();
+    let handle = tx.handle();
+    check("L1375", &(handle.state() == TransactionState::Open));
+    check("L1376", &(handle.state() != TransactionState::RolledBack));
+    check("L1377", &(handle.state() != TransactionState::Committed));
+    tx.rollback().await.unwrap();
+    check("L1381", &(handle.state() == TransactionState::RolledBack));
+    check("L1382", &(handle.state() != TransactionState::Committed));
+}
+
+#[tokio::test]
+async fn transactions__test_transactions_state_from_commit() {
+    let cx = Cx::new(&[]).await;
+    // A transaction of its own, no fixtures: `commit` really commits, so it must write nothing.
+    let tx = cx.db().begin().await.unwrap();
+    let handle = tx.handle();
+    check("L1389", &(handle.state() == TransactionState::Open));
+    check("L1390", &(handle.state() != TransactionState::RolledBack));
+    check("L1391", &(handle.state() != TransactionState::Committed));
+    tx.commit().await.unwrap();
+    check("L1395", &(handle.state() != TransactionState::RolledBack));
+    check("L1396", &(handle.state() == TransactionState::Committed));
+}

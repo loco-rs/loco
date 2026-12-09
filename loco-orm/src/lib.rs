@@ -80,8 +80,8 @@ pub use exec::{
     DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry,
     FixedClock, InTransaction, InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch,
     Operation, Primary, Purpose, QueuesCommit, Replica, Savepoint, Signing, StatementEvent,
-    Suppressed, SystemClock, Transact, Transaction, TransactionEvent, TransactionKind,
-    TransactionOutcome,
+    Suppressed, SystemClock, Transact, Transaction, TransactionEvent, TransactionHandle,
+    TransactionKind, TransactionOutcome, TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
@@ -134,7 +134,9 @@ pub use write::{
 pub mod prelude {
     pub use crate::coded::{Codec, Coded};
     pub use crate::error::{Error, Result};
-    pub use crate::exec::{Db, Executor, Isolation, Transaction, TxOptions};
+    pub use crate::exec::{
+        Db, Executor, Isolation, Transaction, TransactionHandle, TransactionState, TxOptions,
+    };
     pub use crate::expr::{Cond, Expr};
     pub use crate::filter::AttrFilter;
     pub use crate::load::Nested;
