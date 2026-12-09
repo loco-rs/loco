@@ -52,6 +52,53 @@ impl crate::ser::Ser for AhOptTaggableRecord {
     }
 }
 
+// ---- has_one_associations_test.rb: a polymorphic has_one that nullifies both columns ---------
+
+/// `DrinkDesignerWithPolymorphicDependentNullifyChef` (`drink_designers`): `has_one :chef, as:
+/// :employable, dependent: :nullify`.
+#[model(table = "drink_designers")]
+#[has_one(chef: AhNullChef, as = employable, dependent = nullify)]
+pub struct AhNullDesigner {
+    pub id: Id<AhNullDesigner>,
+    pub name: Option<String>,
+}
+crate::ser_model!(AhNullDesigner);
+
+/// `Chef` (`chefs`) with `belongs_to :employable, polymorphic: true` left optional, so a
+/// `nullify` can clear the pair.
+#[model(table = "chefs")]
+pub struct AhNullChef {
+    pub id: Id<AhNullChef>,
+    #[morph_to(AhNullDesigner = "DrinkDesignerWithPolymorphicDependentNullifyChef")]
+    pub employable: Option<AhNullEmployable>,
+    pub department_id: Option<Id<crate::ar::assoc::n1::Department>>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(AhNullChef);
+
+/// `HasOneStaleTypeOwner` (`humans`): `has_one :stale_type_child, as: :poly_human_without_inverse`.
+#[model(table = "humans")]
+#[has_one(stale_type_child: AhStaleChild, as = poly_human_without_inverse)]
+pub struct AhStaleOwner {
+    pub id: Id<AhStaleOwner>,
+    pub name: Option<String>,
+}
+crate::ser_model!(AhStaleOwner);
+
+/// `HasOneStaleTypeChild` (`faces`): `belongs_to :poly_human_without_inverse, polymorphic: true`.
+#[model(table = "faces")]
+pub struct AhStaleChild {
+    pub id: Id<AhStaleChild>,
+    pub description: Option<String>,
+    pub human_id: Option<i32>,
+    #[morph_to(AhStaleOwner = "HasOneStaleTypeOwner")]
+    pub poly_human_without_inverse: Option<AhStaleRef>,
+}
+crate::ser_model!(AhStaleChild);
+
 // ---- nested_through_associations_test.rb: `has_many :through` over an STI link ---------------
 
 /// The class names stored in `comments.type`.
