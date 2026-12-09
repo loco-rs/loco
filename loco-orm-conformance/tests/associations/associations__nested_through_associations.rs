@@ -20,7 +20,7 @@ use loco_orm_conformance::ar::assoc::f1::{Author as F1Author, Comment, Post as F
 use loco_orm_conformance::ar::assoc::n1::*;
 use loco_orm_conformance::ar::pk::{PkAuthor, PkMember};
 use loco_orm_conformance::fixtures::{
-    categories, jobs, member_details, people, posts, references, sponsors,
+    categories, jobs, member_details, organizations, people, posts, references, sponsors,
 };
 use loco_orm_conformance::prelude::*;
 
@@ -786,12 +786,28 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 #[tokio::test]
 async fn associations__nested_through_associations__test_nested_has_many_through_with_foreign_key_option_on_the_source_reflection_through_reflection(
 ) {
-    // `Organization#author_essay_categories`: `authors.organization_id` is a string naming
-    // `organizations.name`, not the primary key.
-    if gap("relation-primary-key-through") {
-        return;
-    }
-    unreachable!("known gap: relation-primary-key-through");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let nsa = Organization::find(organizations::NSA, &tx).await.unwrap();
+    let general = Id::<Category>::new(categories::GENERAL);
+    let categories = nsa.related(Organization::author_essay_categories).order_by(Category::id).all(&tx).await;
+    check("L589", &relation("Category", &categories));
+    let orgs = Organization::query()
+        .join(Organization::author_essay_categories)
+        .filter(Category::id.eq(general))
+        .order_by(Organization::id)
+        .all(&tx)
+        .await;
+    check("L593", &relation("Organization", &orgs));
+    let owned = nsa.related(Organization::author_owned_essay_category).first(&tx).await.unwrap();
+    check("L595", &owned);
+    let orgs = Organization::query()
+        .join(Organization::author_owned_essay_category)
+        .filter(Category::id.eq(general))
+        .order_by(Organization::id)
+        .all(&tx)
+        .await;
+    check("L599", &relation("Organization", &orgs));
 }
 
 // ---- polymorphic source -----------------------------------------------------------------------

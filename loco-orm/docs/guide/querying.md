@@ -6307,6 +6307,8 @@ A row compared with exactly one tuple renders as Rails writes it: `(a, b).in_lis
 
 An `order_by` with no limit on `update_all`/`delete_all` stays in the key subselect (`WHERE key IN (SELECT key .. ORDER BY ..)`), as Rails keeps it. `Author::query().all_rows().order_by(Author::id.desc()).change().rekey_with(expr).update_all(&db)` writes the single-column key (`SET id = id + 1`); `rekey_with` panics on a composite or missing key (D394).
 
+A relation's declared `select` has no typed form: a select ends a `Query`, so neither an association scope nor an ambient `Scoped` can hold one, and `select_partial` takes the model's own columns with no loads or string aliases. Port those checks as an explicit chain: `Developer::filter(..).select_partial((Developer::id, Developer::name)).first(&tx)` answers a `Partial` whose `has(col)`, `get(col)` and `attribute_names()` read what the select carried (D394 add. 3).
+
 ## 152. Nested entries as targets, and their add callbacks (AG, D392)
 
 `Graph::targets(relation)` lists what a graph holds under a relation, nested entries included. For
@@ -6369,6 +6371,7 @@ async fn before_write_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op,
 
 A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the committing transaction, so its write commits or rolls back with it) or `after_commit_in(&self, op, db)` (on the pool, after the COMMIT). The write an `after_commit_in` makes runs its own `after_commit_in`: guard on `op`, as Rails guards with `on:`.
 
+`chain.before_destroy_by(|row, by_association| ..)` registers a `before_destroy` hook that is told whether the row is being destroyed by its owner's `dependent: :destroy` (a cascade, or a has_one/has_many replace or clear) rather than directly. The hook is a plain `fn` without a record, so the answer is an argument, not ambient state (D392).
 
 A `has_one` with `touch` stamps the owned row at the end of the save, so a child the same graph save inserts is touched too: the owner is inserted, then the child, then the child's `updated_at` is written.
 
