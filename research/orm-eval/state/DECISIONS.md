@@ -1565,3 +1565,7 @@ Patch for `scripts/orm/verify.sh` so a perturbation test binary that aborts fail
 ## D444b
 
 The three `associated-*` validation rows are stale (built by D249, rows already ported); docs-only verdict, GAPS-PP rows closed, see `research/orm-eval/state/decisions/D444b.md`.
+
+## D446
+
+OPEN-RANKED.md: the 106 open gap-carrier slugs (152 rows) ranked by rows flipped per size, with lane and where to build; docs-only, see `research/orm-eval/state/OPEN-RANKED.md`.
