@@ -574,6 +574,8 @@ pub struct CteAst {
     pub columns: Vec<&'static str>,
     pub query: SelectAst,
     pub recursive: bool,
+    /// `AS MATERIALIZED (..)` (`Some(true)`) / `AS NOT MATERIALIZED (..)` (`Some(false)`); `None` leaves it to the planner.
+    pub materialized: Option<bool>,
 }
 
 /// A `SELECT`.

@@ -427,6 +427,26 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_
     check_sql("L18", &sql);
 }
 
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_a_materialized_modifier(
+) {
+    let cx = Cx::arel().await;
+    let q = Query::<Foo>::cte_materialized(Bar::query().select((Bar::id, Bar::score)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_a_not_materialized_modifier(
+) {
+    let cx = Cx::arel().await;
+    let q = Query::<Foo>::cte_not_materialized(Bar::query().select((Bar::id, Bar::score)));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L18", &sql);
+}
+
 /// `users.id IN (subquery)`: the node of the four "can handle subqueries" rows.
 /// Arel projects the bare name (`project(:id)`); a typed select names the column
 /// of its table.
