@@ -84,6 +84,7 @@ async fn inheritance__test_eager_load_belongs_to_primary_key_quoting() {
     let hit = sql.statements.iter().any(|s| {
         let plain = s.replace('"', "");
         plain.contains("companies.id = ?")
+            || plain.contains("companies.id = $1")
             || plain.contains("companies.id = 1")
             || plain.contains("companies.id IN")
     });

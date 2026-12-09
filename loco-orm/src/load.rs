@@ -545,6 +545,24 @@ impl HopScope {
     }
 }
 
+/// The scope of the link a `through` relation runs over, when it takes the owner (`has_many
+/// :comments, ->(developer) { where(..) }`, `has_many :ratings, through: :comments`): its
+/// condition on the middle table joins the read of `owner`'s target rows.
+#[doc(hidden)]
+#[must_use]
+pub fn through_owner_scope<R: Relation, T: Model>(query: Query<T>, owner: &R::Source) -> Query<T> {
+    if !R::OWNER_SCOPED {
+        return query;
+    }
+    match R::owner_scope(Query::<R::Target>::raw(), owner)
+        .into_ast()
+        .filter
+    {
+        Some(node) => query.filter_node(node),
+        None => query,
+    }
+}
+
 /// The blank and the scoped select of an owner-scoped link (`None`: the link reads no owner).
 #[doc(hidden)]
 pub type LinkScope = Option<(SelectAst, SelectAst)>;
@@ -1025,6 +1043,8 @@ pub(crate) fn push_forward_joins<R: Relation>(
         }
     }
     let mut used: Vec<&'static str> = vec![ast.table];
+    // The name the query reads its own table under (`from_alias`) is taken too.
+    used.extend(ast.alias);
     used.extend(ast.joins.iter().map(|j| j.alias.unwrap_or(j.table)));
     // The target keeps its own name; going back from it, a link's table that is taken by the
     // source, an earlier join or a later link is read under an alias, as Rails aliases the
@@ -1052,7 +1072,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         if used.contains(&hops[at].to_table) {
             // An eager load names a chain link as Rails does, `<table>_<parent>_join`
             // (`developers_projects_projects_join`); the other joins keep `table_n`.
-            names[at] = if target_alias.is_some() {
+            names[at] = if target_alias.is_some() || ast.alias == Some(hops[at].to_table) {
                 chain_link_alias(hops[at].to_table, hops[0].from_table, &used)
             } else {
                 fresh_alias(hops[at].to_table, &used)
@@ -1089,6 +1109,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
             source: None,
             left,
             full: false,
+            right: false,
             assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
             table: hop.to_table,
             alias: (name != hop.to_table).then_some(name),
@@ -1473,6 +1494,7 @@ pub(crate) fn chain_select_in(
             source: None,
             left: false,
             full: false,
+            right: false,
             assoc: None,
             table: hop.from_table,
             alias: (names[j] != hop.from_table).then_some(names[j]),
@@ -1549,6 +1571,14 @@ pub(crate) fn reaches(hops: &[Hop], target: &'static str) -> Node {
 /// `attach` and `detach` write its rows.
 #[doc(hidden)]
 pub trait Habtm: Relation {}
+
+/// The scope of a query over a `through` relation's target: the target and the middle table the
+/// read joins (D547). A relation read without joins (`disable_joins`) has none.
+#[doc(hidden)]
+pub trait ThroughScope: Relation {
+    /// `(Target, Middle)`.
+    type Scope;
+}
 
 /// A relation constant such as `Post::comments`.
 pub trait Relation: Copy + Send + Sync + 'static {
@@ -1660,6 +1690,12 @@ pub trait Relation: Copy + Send + Sync + 'static {
     #[doc(hidden)]
     fn link_owner_scope_ast(_owner: &Self::Source) -> LinkScope {
         None
+    }
+    /// The owner-taking scope of a `through` relation's link, merged into the read of `related`
+    /// only (the preloaders carry the link scope by [`Relation::link_owner_scope_ast`], D548).
+    #[doc(hidden)]
+    fn link_scope_merge(query: Query<Self::Target>, _owner: &Self::Source) -> Query<Self::Target> {
+        query
     }
     /// A scope that takes the owner (`->(author) { .. }`, K1, D121): applied by `related`.
     #[doc(hidden)]
@@ -5347,6 +5383,7 @@ mod scope_join_tests {
             source: None,
             left: true,
             full: false,
+            right: false,
             assoc: Some(assoc),
             table: "shops",
             alias: None,

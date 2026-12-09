@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlXMLTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-xml)"
 
 [[test]]
 id = "adapters__postgresql__xml__test_null_xml"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_null_xml"
 class = "PostgresqlXMLTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-xml)"
 
 [[test]]
 id = "adapters__postgresql__xml__test_round_trip"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_round_trip"
 class = "PostgresqlXMLTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-xml)"
 
 [[test]]
 id = "adapters__postgresql__xml__test_update_all"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_update_all"
 class = "PostgresqlXMLTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-xml)"
 
 [[test]]
 id = "adapters__postgresql__xml__test_schema_dump_with_shorthand"
@@ -47,4 +47,4 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlXMLTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"

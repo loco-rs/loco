@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_can_decrypt_encrypted_value_encrypted_with_a_different_encryption_scheme"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_when_defining_previous_encryption_schemes_you_still_get_decryption_errors_when_using_invalid_clear_values"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_when_defining_previous_encryption_schemes,_you_still_get_Decryption_errors_when_using_invalid_clear_values"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_use_a_custom_encryptor"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_use_a_custom_encryptor"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_support_previous_contexts"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_support_previous_contexts"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes_with_unencrypted_data"
@@ -56,7 +56,7 @@ area = "encryption"
 ruby = "test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes_with_unencrypted_data"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_returns_ciphertext_all_the_previous_schemes_fail_to_decrypt_and_support_for_unencrypted_data_is_on"
@@ -65,7 +65,7 @@ area = "encryption"
 ruby = "test_returns_ciphertext_all_the_previous_schemes_fail_to_decrypt_and_support_for_unencrypted_data_is_on"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_raise_decryption_error_when_all_the_previous_schemes_fail_to_decrypt"
@@ -74,7 +74,7 @@ area = "encryption"
 ruby = "test_raise_decryption_error_when_all_the_previous_schemes_fail_to_decrypt"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_deterministic_encryption_is_fixed_by_default_it_will_always_use_the_oldest_scheme_to_encrypt_data"
@@ -83,7 +83,7 @@ area = "encryption"
 ruby = "test_deterministic_encryption_is_fixed_by_default:_it_will_always_use_the_oldest_scheme_to_encrypt_data"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_don_t_use_global_previous_schemes_with_a_different_deterministic_nature"
@@ -92,7 +92,7 @@ area = "encryption"
 ruby = "test_don't_use_global_previous_schemes_with_a_different_deterministic_nature"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_deterministic_encryption_will_use_the_newest_encryption_scheme_to_encrypt_data_when_setting_it_to_fixed_false"
@@ -101,7 +101,7 @@ area = "encryption"
 ruby = "test_deterministic_encryption_will_use_the_newest_encryption_scheme_to_encrypt_data_when_setting_it_to_{_fixed:_false_}"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_use_global_previous_schemes_when_performing_queries"
@@ -110,7 +110,7 @@ area = "encryption"
 ruby = "test_use_global_previous_schemes_when_performing_queries"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__encryption_schemes__test_don_t_use_global_previous_schemes_with_a_different_deterministic_nature_when_performing_queries"
@@ -119,4 +119,4 @@ area = "encryption"
 ruby = "test_don't_use_global_previous_schemes_with_a_different_deterministic_nature_when_performing_queries"
 class = "ActiveRecord::Encryption::EncryptionSchemesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"

@@ -712,7 +712,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
-    fn rescope<S2>(self) -> Query<M, S2, L> {
+    pub(crate) fn rescope<S2>(self) -> Query<M, S2, L> {
         Query {
             ast: self.ast,
             loads: self.loads,
@@ -1031,6 +1031,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             source: Some(Box::new(select.ast)),
             left: false,
             full: false,
+            right: false,
             assoc: None,
             table: N::TABLE,
             alias: Some(N::TABLE),
@@ -1056,6 +1057,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             source: Some(Box::new(select.ast)),
             left: true,
             full: false,
+            right: false,
             assoc: None,
             table: N::TABLE,
             alias: Some(N::TABLE),
@@ -1083,6 +1085,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             source: Some(Box::new(select.ast)),
             left: false,
             full: false,
+            right: false,
             assoc: None,
             table: N::TABLE,
             alias: Some(N::TABLE),
@@ -1108,6 +1111,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             source: Some(Box::new(select.ast)),
             left: true,
             full: false,
+            right: false,
             assoc: None,
             table: N::TABLE,
             alias: Some(N::TABLE),
@@ -1129,6 +1133,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             source: None,
             left: false,
             full: false,
+            right: false,
             assoc: None,
             table: N::TABLE,
             alias: None,
@@ -1149,6 +1154,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             source: None,
             left: true,
             full: false,
+            right: false,
             assoc: None,
             table: N::TABLE,
             alias: None,
@@ -2350,7 +2356,7 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
     query.ast.reports.extend(crate::load::uses_of_type::<R>(
         crate::ast::UseContext::Method(crate::ast::MethodKind::Read),
     ));
-    R::owner_scope(query, owner)
+    R::owner_scope(R::link_scope_merge(query, owner), owner)
 }
 
 /// The rows of one owner's read of `R` for a preload of an owner-dependent scope (EP, D248): the

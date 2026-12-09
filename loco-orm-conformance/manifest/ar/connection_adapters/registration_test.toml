@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_#register_registers_a_new_database_adapter_and_#resolve_can_find_it_and_raises_if_it_cannot"
 class = "ActiveRecord::ConnectionAdapters::RegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_adapters__registration__test_register_allows_for_symbol_key"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_#register_allows_for_symbol_key"
 class = "ActiveRecord::ConnectionAdapters::RegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_adapters__registration__test_resolve_allows_for_symbol_key"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_#resolve_allows_for_symbol_key"
 class = "ActiveRecord::ConnectionAdapters::RegistrationTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "connection_adapters__registration__test_resolve_raises_if_the_adapter_is_using_the_pre_7_2_adapter_registration_api"
@@ -38,4 +38,4 @@ area = "adapters"
 ruby = "test_#resolve_raises_if_the_adapter_is_using_the_pre_7.2_adapter_registration_API"
 class = "ActiveRecord::ConnectionAdapters::RegistrationIsolatedTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"

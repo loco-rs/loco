@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_virtual_column"
 class = "VirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__virtual_column__test_stored_column"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_stored_column"
 class = "VirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__virtual_column__test_change_table"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_change_table"
 class = "VirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__virtual_column__test_schema_dumping"
@@ -38,4 +38,4 @@ area = "adapters"
 ruby = "test_schema_dumping"
 class = "VirtualColumnTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

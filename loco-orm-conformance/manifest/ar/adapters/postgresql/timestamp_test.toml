@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_timestamp_with_zone_values_with_rails_time_zone_support_and_no_time_zone_set"
 class = "PostgresqlTimestampTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_timestamp_with_zone_values_without_rails_time_zone_support"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_timestamp_with_zone_values_without_rails_time_zone_support"
 class = "PostgresqlTimestampTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_timestamp_with_zone_values_with_rails_time_zone_support_and_time_zone_set"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_timestamp_with_zone_values_with_rails_time_zone_support_and_time_zone_set"
 class = "PostgresqlTimestampWithAwareTypesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_timestamp_with_zone_values_with_rails_time_zone_support_and_timestamptz_and_no_time_zone_set"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_timestamp_with_zone_values_with_rails_time_zone_support_and_timestamptz_and_no_time_zone_set"
 class = "PostgresqlTimestampWithTimeZoneTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_timestamp_with_zone_values_with_rails_time_zone_support_and_timestamptz_and_time_zone_set"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_timestamp_with_zone_values_with_rails_time_zone_support_and_timestamptz_and_time_zone_set"
 class = "PostgresqlTimestampWithTimeZoneTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_group_by_date"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_group_by_date"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_load_infinity_and_beyond"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_load_infinity_and_beyond"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_save_infinity_and_beyond"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_save_infinity_and_beyond"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_bc_timestamp"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_bc_timestamp"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_bc_timestamp_leap_year"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_bc_timestamp_leap_year"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_bc_timestamp_year_zero"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_bc_timestamp_year_zero"
 class = "PostgresqlTimestampFixtureTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_adds_column_as_timestamp"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_adds_column_as_timestamp"
 class = "PostgresqlTimestampMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_adds_column_as_timestamptz_if_datetime_type_changed"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_adds_column_as_timestamptz_if_datetime_type_changed"
 class = "PostgresqlTimestampMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table)"
 
 [[test]]
 id = "adapters__postgresql__timestamp__test_adds_column_as_custom_type"
@@ -128,4 +128,4 @@ area = "adapters"
 ruby = "test_adds_column_as_custom_type"
 class = "PostgresqlTimestampMigrationTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(change-table)"

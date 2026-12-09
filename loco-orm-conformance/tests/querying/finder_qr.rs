@@ -251,3 +251,21 @@ mod aggregate {
         check("L1730", &found);
     }
 }
+
+#[tokio::test]
+async fn finder__test_find_by_one_attribute_bang_with_blank_defined() {
+    use loco_orm_conformance::ar::assoc::t3::BlankTopic;
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    BlankTopic::new()
+        .title("The Blank One")
+        .author_email_address("test@test.com")
+        .written_on(tx.now().naive_utc())
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = BlankTopic::find_by(BlankTopic::title.eq("The Blank One"), &tx)
+        .await
+        .required();
+    check("L1692", &found);
+}

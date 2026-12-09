@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_exec_insert"
 class = "DatabaseStatementsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "database_statements__test_insert_should_return_the_inserted_id"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_insert_should_return_the_inserted_id"
 class = "DatabaseStatementsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "database_statements__test_create_should_return_the_inserted_id"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_create_should_return_the_inserted_id"
 class = "DatabaseStatementsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "database_statements__test_extract_table_ref_from_insert_sql_with_hyphen_in_table_name"
@@ -38,4 +38,4 @@ area = "adapters"
 ruby = "test_extract_table_ref_from_insert_sql_with_hyphen_in_table_name"
 class = "DatabaseStatementsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"

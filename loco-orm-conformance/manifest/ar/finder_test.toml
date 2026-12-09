@@ -2024,7 +2024,9 @@ area = "querying"
 ruby = "test_find_by_one_attribute_bang_with_blank_defined"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D820"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_one_attribute_with_conditions"
