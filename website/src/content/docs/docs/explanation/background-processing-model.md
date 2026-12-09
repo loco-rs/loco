@@ -29,7 +29,7 @@ The batch pair, `perform_all_later` and `perform_all_later_with_priority`, follo
 
 Postgres and SQLite queueing used to be two independent, parallel implementations that had to be kept in sync by hand. As of the 1.0 line they're de-duplicated behind one internal `Driver` trait:
 
-```rust no-syntax-check="trait sketch with `...` standing in for the real types"
+```rust no-syntax-check="trait sketch; ... stands in for the real types"
 pub(crate) trait Driver {
     type Pool;
     fn idle_count(&self) -> ...;

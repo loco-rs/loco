@@ -23,7 +23,9 @@
 //! The meta is consumed by the site's code renderer, so neither the marker
 //! nor the reason reaches the rendered page — verified against `dist/`. An
 //! opt-out nobody has to justify is how a check stops meaning anything, so
-//! the reason is not optional.
+//! the reason is not optional. It must not contain a backtick: CommonMark
+//! rejects a backtick fence whose info string has one, which silently turns
+//! the block and every heading after it into prose on the site.
 
 use std::{
     fs,
@@ -181,6 +183,14 @@ fn rustdoc_code(code: &str) -> String {
         .join("\n")
 }
 
+/// CommonMark forbids backticks in a backtick fence's info string. When one
+/// slips into the meta, the renderer treats the fence as ordinary text and the
+/// block — plus every heading and fence after it — renders as prose. The site
+/// build still succeeds, so catch it at the source.
+fn fence_info_contains_backtick(line: &str) -> bool {
+    line.trim_start().trim_start_matches('`').contains('`')
+}
+
 fn collect(dir: &Path, out: &mut Vec<Block>) -> Result<()> {
     let fence = Regex::new(r"^\s*```\s*rust\b").expect("static regex");
     // CommonMark lets a closing fence be *longer* than the opening one, and
@@ -212,6 +222,15 @@ fn collect(dir: &Path, out: &mut Vec<Block>) -> Result<()> {
                 continue;
             }
             let opened_at = index;
+            if fence_info_contains_backtick(lines[opened_at]) {
+                bail!(
+                    "{}:{}: a backtick fence's info string cannot contain a backtick — \
+                     CommonMark renders the fence as text and everything after it as prose. \
+                     Reword the meta without backticks, e.g. {SKIP_MARKER}=\"why this is not Rust\".",
+                    path.display(),
+                    opened_at + 1
+                );
+            }
             // A bare `no-syntax-check` with no reason is rejected rather than
             // honoured — see the module docs.
             let skipped = match lines[opened_at].find(SKIP_MARKER) {
@@ -284,5 +303,17 @@ mod tests {
     #[test]
     fn plain_snippets_remain_strict() {
         assert!(parse("# let value = 42;").is_err());
+    }
+
+    #[test]
+    fn catches_backticks_in_fence_info() {
+        assert!(fence_info_contains_backtick(
+            "```rust no-syntax-check=\"`...` elides the body\""
+        ));
+        assert!(fence_info_contains_backtick("```rust title=\"a `b`\""));
+        assert!(!fence_info_contains_backtick(
+            "```rust no-syntax-check=\"... elides the body\""
+        ));
+        assert!(!fence_info_contains_backtick("```rust"));
     }
 }

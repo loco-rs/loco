@@ -157,7 +157,7 @@ goes one way: `Error: From<ModelError>`, never the reverse. So the moment a
 model method calls a *framework* helper that returns `loco_rs::Result` — the
 pagination helpers are the usual case — `?` stops working.
 
-```rust no-syntax-check="two signatures contrasted; `..` stands in for the argument list"
+```rust no-syntax-check="two signatures contrasted; .. stands in for the argument list"
 // does not compile: query::paginate returns Result, the method promises ModelResult
 pub async fn search(..) -> ModelResult<query::PageResponse<Self>> {
     Ok(query::paginate(db, Entity::find(), Some(cond), pagination).await?)

@@ -155,7 +155,7 @@ Tera 2 changed the signatures. Filters now receive `(Arg, Kwargs, &State)` over
 Tera's own `Value` type, instead of `(&Value, &HashMap<String, Value>)` over
 `serde_json::Value`:
 
-```rust no-syntax-check="before/after signature comparison; the bodies are elided `{ ... }`"
+```rust no-syntax-check="before/after signature comparison; the bodies are elided { ... }"
 // Tera 1
 fn my_filter(value: &serde_json::Value, args: &HashMap<String, serde_json::Value>)
     -> tera::Result<serde_json::Value> { ... }
@@ -859,7 +859,7 @@ Testing code involving the seed function must also be updated accordingly.
 
 from:
 
-```rust no-syntax-check="`...` elides the rest of the closure body"
+```rust no-syntax-check="... elides the rest of the closure body"
 async fn load_page() {
     request::<App, _, _>(|request, ctx| async move {
         seed::<App>(&ctx.db).await.unwrap();
@@ -871,7 +871,7 @@ async fn load_page() {
 
 to
 
-```rust no-syntax-check="`...` elides the rest of the closure body"
+```rust no-syntax-check="... elides the rest of the closure body"
 async fn load_page() {
     request::<App, _, _>(|request, ctx| async move {
         seed::<App>(&ctx).await.unwrap();
