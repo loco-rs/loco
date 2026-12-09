@@ -92,6 +92,40 @@ where
     type Null = <X::Null as Nullability>::Or<Y::Null>;
 }
 
+/// Witness: the one table of a one-column group is in scope (`GROUP BY CUBE ((a))`, D566).
+pub struct One<I>(PhantomData<fn() -> I>);
+/// Witness: all three tables of a three-column group are in scope (D566).
+pub struct Three<I, J, K>(PhantomData<fn() -> (I, J, K)>);
+/// Witness: all four tables of a four-column group are in scope (D566).
+pub struct Four<I, J, K, L>(PhantomData<fn() -> (I, J, K, L)>);
+
+impl<S, X, I> Within<S, One<I>> for (X,)
+where
+    X: Within<S, I>,
+{
+    type Null = X::Null;
+}
+
+impl<S, X, Y, Z, I, J, K> Within<S, Three<I, J, K>> for (X, Y, Z)
+where
+    X: Within<S, I>,
+    Y: Within<S, J>,
+    Z: Within<S, K>,
+{
+    type Null = <<X::Null as Nullability>::Or<Y::Null> as Nullability>::Or<Z::Null>;
+}
+
+impl<S, X, Y, Z, V, I, J, K, L> Within<S, Four<I, J, K, L>> for (X, Y, Z, V)
+where
+    X: Within<S, I>,
+    Y: Within<S, J>,
+    Z: Within<S, K>,
+    V: Within<S, L>,
+{
+    type Null =
+        <<<X::Null as Nullability>::Or<Y::Null> as Nullability>::Or<Z::Null> as Nullability>::Or<V::Null>;
+}
+
 macro_rules! within_pos {
     ($n:literal, $k:literal, [$($all:ident),+], $sel:ident) => {
         impl<$($all),+> Within<($($all,)+), Pos<$n, $k>> for $sel {

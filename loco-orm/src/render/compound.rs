@@ -107,7 +107,11 @@ pub(crate) fn with_clause<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) 
         } else {
             out.push_char(' ');
         }
-        out.push("AS (");
+        out.push(match cte.materialized {
+            Some(true) => "AS MATERIALIZED (",
+            Some(false) => "AS NOT MATERIALIZED (",
+            None => "AS (",
+        });
         statement::<D, S>(&cte.query, false, out)?;
         out.push(") ");
     }

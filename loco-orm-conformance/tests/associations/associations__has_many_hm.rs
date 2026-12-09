@@ -7,7 +7,7 @@
 //! on term order).
 use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::sql::Sql;
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
@@ -624,15 +624,6 @@ async fn associations__has_many_associations__test_no_sql_should_be_fired_if_ass
     check("L552/1:assert_equal", &sql.statements.len());
     let (_, sql) = capture(async { bulbs.last().map(|b| b.id) }).await;
     check("L556/1:assert_equal", &sql.statements.len());
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_find_should_append_to_association_order() {
-    // Rails L673: order_values
-    if gap("order_values") {
-        return;
-    }
-    unreachable!("known gap: order_values");
 }
 
 #[tokio::test]

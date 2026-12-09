@@ -3,6 +3,7 @@
 #![allow(non_snake_case)]
 
 mod base_test;
+mod r10;
 mod quoting;
 mod small;
 mod instrumentation;

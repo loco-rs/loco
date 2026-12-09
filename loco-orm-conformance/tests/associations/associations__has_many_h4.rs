@@ -287,6 +287,32 @@ async fn omg_firm(db: &Transaction<'_>) -> CFirm {
     CFirm::new().type_("Firm").name("omg").create(db).await.unwrap()
 }
 
+/// `firm.clients_of_firm.where(name: "lol").first_or_initialize { assert_equal 5, Client.count }`:
+/// the lookup finds nothing, and the draft joins the firm's pending targets (a `Graph`, D93)
+/// instead of an association cache. The draft's other attributes (the `client_of` key of the
+/// owner, the column defaults) are read by Rails off an unsaved record and have no typed read
+/// on a draft, so `L2747` is not checked.
+#[tokio::test]
+async fn associations__has_many_associations__test_first_or_initialize_adds_the_record_to_the_association() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = omg_firm(&tx).await;
+    let found = firm
+        .related(CFirm::clients_of_firm)
+        .filter(CClient::name.eq("lol"))
+        .first(&tx)
+        .await
+        .unwrap();
+    if found.is_some() {
+        panic!("the lookup found a client");
+    }
+    let count = client_count(&tx).await;
+    let graph = Graph::of(&firm).has_many(CFirm::clients_of_firm, CClient::new().type_("Client").name("lol"));
+    check("L2744", &count);
+    let targets = graph.targets(CFirm::clients_of_firm);
+    check("L2746", &targets[0].get(CClient::name).unwrap());
+}
+
 #[tokio::test]
 async fn associations__has_many_associations__test_first_or_create_adds_the_record_to_the_association() {
     let cx = Cx::new(FIXTURES).await;

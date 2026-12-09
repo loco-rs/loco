@@ -6565,7 +6565,7 @@ preload; a loaded middle level of a through chain is not supported.
 `build` is a pure value (a create shape), so it has no database handle to report a deprecated association to.
 `assoc(Rel).build_on(new, &db)` is `build` that first reports the use, as Rails' `build_deprecated_car` does:
 
-```rust
+```rust,ignore
 let uses = db.on_deprecated_association(|u, _| println!("{}#{}", u.model, u.association));
 // reports `Bulb#deprecated_car`, context `UseContext::Method(MethodKind::Build)`
 let car = bulb.assoc(Bulb::deprecated_car).build_on(Car::new(), &db)?;
@@ -6577,6 +6577,24 @@ No statement is sent; `db` only receives the report (and, in `Raise` mode, the e
 Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).with(AuthorFavorite::author)
 .with(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
 loaded rows without a statement (`inverse-of`, D541).
+
+A through preload reads hop by hop, in the order the includes were written, as Rails' `Preloader` does:
+
+```rust,ignore
+// 1. SELECT pirates.* ... LIMIT 1
+// 2. SELECT treasures.* WHERE looter_type = ? AND looter_id = ? /* yarrr */   (the through scope's `annotate`)
+// 3. SELECT treasures.* WHERE looter_type = ? AND looter_id = ?               (the plain include)
+// no `price_estimates` read: the first hop found no treasure
+let pirate = SpacePirate::query()
+    .with(SpacePirate::treasure_estimates_with_annotation)
+    .with(SpacePirate::treasures)
+    .first(&tx)
+    .await?;
+```
+
+One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type column on the table it reads, and
+the relation's `annotate` comment rides every statement of the chain. The through hop's middle table is read as
+`t.*` and its keys are found by column name (`through-annotation-sql`, D542).
 
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
@@ -6659,12 +6677,28 @@ let rows = company
 A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
 back-filled through a through. Rails: `inverse_of` on a through reflection.
 
+## 161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)
+
+```rust,ignore
+alias!(pub AuthorAddressesAuthors = AuthorAddress as "author_addresses_authors");
+
+let posts = Post::query()
+    .eager_load(Post::author.eager_load(Author::author_address))
+    .eager_load(Post::authors.eager_load(Author::author_address))
+    .reads_alias::<AuthorAddressesAuthors>()
+    .filter(AuthorAddressesAuthors::col(AuthorAddress::id).is_not_null())
+    .order_by(AuthorAddressesAuthors::col(AuthorAddress::id).desc())
+    .limit(3)
+    .all(&tx)
+    .await?;
+```
+
 ## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
 
 Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still
 `fn(Query<Shop>) -> Query<Shop>`; it narrows with `narrow_select`:
 
-```rust
+```rust,ignore
 fn names_only(q: Query<Shop>) -> Query<Shop> {
     q.narrow_select(Shop::name)
 }
@@ -6679,8 +6713,181 @@ let n = names_only(Shop::query()).count(db).await?; // counts the name column
 `Shop::query().join(Shop::items).select(Shop::name).merge_select(Item::query().select(Item::name))` reads
 `(String, String)` rows. `tests/mg_query_features.rs` runs this page (`guide_narrowed_scope`).
 
-**from_alias** reads the model's table under another name (Rails
-`Relation.create(Developer, table: Developer.arel_table.alias("omg_developers"))`):
-`Shop::query().from_alias("north").filter(Shop::name.eq("North"))` is
-`SELECT "north"."id", .. FROM "mg_shops" AS "north" WHERE "north"."name" = ?`; the columns, aggregates and
-cache key read the alias too. `tests/mg_query_features.rs` runs it (`guide_alias`).
+A projected select can also carry loads: `Post::query().select(upper(Post::title)).eager_load(Post::comments)`
+joins the relation (rows stay the projected value), while `.with(Post::comments)` is a no-op there, as in Rails.
+
+## 162. A polymorphic reference's changes (PY, D530)
+
+`change.morph_changed(Comment::author)` is `comment.author_changed?` of a `belongs_to :author,
+polymorphic: true`: true when the changeset sets the reference's key column(s) or its kind column.
+`saved.morph_previously_changed(Comment::author)` is `author_previously_changed?` of the `Saved` a
+write answers. Moving from an `Author` to a `Company` with the same id still changes the kind column,
+so both answer true.
+
+```rust,ignore
+let assigned = comment.change().author(Some(CommentAuthor::Company(id)));
+assert!(assigned.morph_changed(Comment::author));
+let saved = assigned.update_saved(&db).await?;
+assert!(saved.morph_previously_changed(Comment::author));
+```
+
+### A value the column type refuses (D531)
+
+A custom `AttributeType` may refuse to serialise a value (`try_serialize` returns `Err`, Rails'
+`serialize` raising). Rails serialises at save, not at assignment, so the value is the model's
+value until then: it can be assigned again and read back, and only the write fails, with
+`Error::Configuration`, before anything is sent.
+
+```rust,ignore
+let note = Note::new().body(Attr::<Picky>("!first".into())).body(Attr::<Picky>("!second".into()));
+assert_eq!(note.attribute(Note::body).map(|a| a.0), Some("!second".to_owned()));
+assert!(note.create(&db).await.is_err());
+```
+
+When one eager tree reaches a table twice, the first visit keeps the table name and the second is joined under
+`<plural_name>_<parent table>` (Rails' alias, here `author_addresses_authors`). `reads_alias::<A>()` says the
+statement filters or orders on that second visit: `A` is a declared `alias!` over the same table, and afterwards
+`A::col(..)` is a legal term. It adds no join; it fails the query (an `Error`, not a silent string) when the
+statement has no eager join of that table under that alias. A limit over the joined collection reads the
+distinct parent keys first (SQLite: the key alone; PostgreSQL: the order expression `AS alias_0`, then the key).
+
+### Group by an association (D526)
+
+Rails `Item.group(:shop).count` answers the *shop records* with their counts. `group_by_relation` does the same
+for a `belongs_to`: one grouped `COUNT(*)` over the foreign key (every column of a composite key), then the
+records those keys name, in the order of the groups.
+
+```rust,ignore
+let counts: Vec<(Shop, i64)> = Item::query()
+    .group_by_relation(Item::shop, &tx)
+    .await?;
+```
+
+Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is left out. The
+relation's key must be the target's key; a `through` relation is an `Unsupported` error.
+
+## 167. `CUBE`, `ROLLUP` and `GROUPING SETS` (AR, D566)
+
+PostgreSQL can group by several dimensions in one pass. `cube`, `rollup` and `grouping_sets` take a tuple of
+columns and go to `group_by`; `together` makes one parenthesised dimension out of several columns. SQLite has none
+of these and answers `Error::Unsupported`.
+
+```rust,ignore
+use loco_orm::sql::*;
+
+// GROUP BY ROLLUP ("users"."name", "users"."bool")
+let totals = User::query()
+    .group_by(rollup((User::name, User::bool)))
+    .select(count_of(User::id));
+
+// GROUP BY CUBE (("users"."name"), ("users"."bool", "users"."created_at"))
+let cells = User::query()
+    .group_by(cube((together((User::name,)), together((User::bool, User::created_at)))))
+    .select(count_of(User::id));
+```
+
+Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
+
+## 158. Preloading a scope that reads the owner (AH, D448)
+
+```rust,ignore
+#[has_many(posts_mentioning_author: Post, foreign_key = author_id,
+    scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
+#[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
+```
+
+`Preloader::on(authors).with(Author::posts_mentioning_author).run(&tx)` reads **one statement per distinct
+scope**: authors whose scope renders the same share a statement (`... LIKE '%david%' AND author_id IN (1, 4)`),
+each other author has its own. A `through` over such a link does the same for the link and then reads the rest of
+the chain in one statement (3 statements for two scopes). Rails does the same count.
+
+The scope may add a filter and an order; a scope that joins or limits is read per owner. `eager_load`, `join`
+and `exists` refuse a relation whose scope reads the owner, as Rails raises ArgumentError ("The association scope
+'..' is instance dependent .. Eager loading instance dependent scopes is not supported"). Use `with` / `Preloader`.
+
+### Self-joined links under a limit (D527)
+
+Rails `Shop.includes(:items, :parent).where("parents.name = 'North'").limit(1)` reads the table through itself.
+`eager_load_as::<A, _, _>(relation)` joins the self-joined link under the alias `A` (one call per link); a limit over
+the `has_many` first reads the distinct parent keys with the joins and the condition, then the rows of those keys.
+
+```rust,ignore
+let shops = Shop::query()
+    .eager_load(Shop::items)
+    .eager_load_as::<ParentShops, _, _>(Shop::parent)
+    .filter(ParentShops::col(Shop::name).eq("North"))
+    .order_by(Shop::id)
+    .limit(1)
+    .all(&tx)
+    .await?;
+```
+
+## 166. Date parts, `extract` (CW, D561)
+
+```rust,ignore
+use loco_orm::sql::{cast, extract, DatePart};
+
+let years = Event::query()
+    .select(cast::<i64, _>(extract(DatePart::Year, Event::at)))
+    .all(db)
+    .await?;
+```
+
+Rails' Arel `Arel::Nodes::Extract` (`attr.extract("year")`, `.as("y")`). `extract(DatePart::Year, col)` renders
+`EXTRACT(YEAR FROM "events"."at")` on every dialect, the text Arel's ToSql writes. PostgreSQL runs it; SQLite has no
+`EXTRACT` and rejects the statement when it runs, as it does in Rails. The part is a closed enum (`Year`, `Month`,
+`Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`, `DayOfYear`, `Epoch`, `Date`), never a string. The expression is `i64`
+and nullable, as sent: PostgreSQL 14+ answers `numeric`, so wrap it in `cast::<i64, _>(..)` when you read it into an
+integer.
+
+## 170. Lateral joins, `join_lateral` (CW, D562)
+
+```rust,ignore
+let sub = Owner::filter(Owner::name.like("a%")).select(Owner::id);
+let names = Owner::query()
+    .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(Owner::id))
+    .select(Owner::name)
+    .all(db)
+    .await?;
+```
+
+Rails' Arel `Arel::Nodes::Lateral` (`LATERAL (select) alias`). `join_lateral` is `join_derived` with the `LATERAL`
+keyword: `INNER JOIN LATERAL (select) AS "bar" ON ..`, the alias being the table name of the shape `Bar`;
+`left_join_lateral` is the `LEFT JOIN` form and makes the shape optional. It renders the same text on every dialect, as
+Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs. `tests/cw_lateral.rs` runs this page
+(`guide_lateral`).
+
+## 168. An extra value beside each record, with `eager_load` (AR, D567)
+
+`Query::all_with(projection, db)` leads the select list with the projection, reads the records and their
+`eager_load`ed targets after it, and answers each loaded record paired with the projected value of its first
+joined row. A window (`limit`, `offset`) cuts parents, not joined rows.
+
+```rust,ignore
+// Shop.select("shops.rank * 10 AS ten").eager_load(:items)
+let rows = Shop::query()
+    .eager_load(Shop::items)
+    .order_by(Shop::id.asc())
+    .all_with(Shop::rank * 10_i64, &db)
+    .await?;
+for (shop, ten) in &rows {
+    println!("{} {} {}", shop.name, shop.items().len(), ten);
+}
+```
+
+Rails: `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries the attribute `foo`.
+A typed record cannot hold a column its struct does not declare, so the value comes beside the record.
+
+## 171. Named windows
+
+```rust,ignore
+let rows = Order::query()
+    .select((Order::id, count_of(Order::id).over(Window::named("w"))))
+    .window("w", Window::new().partition_by(Order::customer_id).order_by(Order::id))
+    .all(&tx)
+    .await?;
+// SELECT .., COUNT("orders"."id") OVER "w" FROM "orders" WINDOW "w" AS (PARTITION BY .. ORDER BY ..)
+```
+
+`window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
+only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING`. Rails: `Arel` `window`, `over`.

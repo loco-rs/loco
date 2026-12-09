@@ -1,6 +1,6 @@
 {
  "verify": 104,
- "asof": "2026-12-09 11:40 UTC",
+ "asof": "2026-12-09 16:20 UTC · last green full verify v104 (v105 failed on a stack overflow, fixed in 5b6b3542a); v106 running on a15990eb9 (batch 120); batch 121 merged, build check running",
  "hist": [
   [
    16,
@@ -420,94 +420,79 @@
  ],
  "units": [
   [
-   "MI",
-   "STI, touch, write SQL",
-   "Done (v80)"
-  ],
-  [
-   "KQ",
-   "Composite keys, query_constraints",
-   "Done (v82)"
-  ],
-  [
-   "MS",
-   "Select fragments, derived tables",
-   "Done (v82)"
-  ],
-  [
-   "EP",
-   "Nested eager loading",
-   "Done (v80)"
-  ],
-  [
-   "HY",
-   "Required belongs_to, result objects",
-   "Done (v80)"
-  ],
-  [
-   "NQ",
-   "In-memory association reads",
-   "Done (v80)"
-  ],
-  [
-   "SC",
-   "Default scopes",
-   "Done (v80)"
-  ],
-  [
-   "VI",
-   "Attributes API, insert/upsert",
-   "Done (v80)"
-  ],
-  [
-   "AW",
-   "Association writes, counters",
-   "Done (v80)"
-  ],
-  [
-   "AT",
-   "Attributes area (582 tests)",
-   "Done (v83)"
-  ],
-  [
-   "BM",
-   "Misc + serialization (543 tests)",
-   "Done (v82)"
-  ],
-  [
-   "TG",
-   "n/a triage (D397)",
-   "Done (v84)"
-  ],
-  [
-   "AG",
-   "Association writes (D392)",
-   "D416 hooks that build children: precheck"
-  ],
-  [
-   "AH",
-   "Association reads (D393)",
-   "D415 parts 1+2: targeted verify running"
-  ],
-  [
-   "QR",
-   "Relation and query (D394)",
-   "D410 merged v100; D419 GREEN (v101 queue); D422 preload planner"
-  ],
-  [
-   "BE",
-   "Base, STI, enum, callbacks (D395)",
-   "D411 ignored-columns verifying"
+   "AR",
+   "Arel deferred features",
+   "is-distinct-from + bitwise in batch 121; grouping-sets built, V4 pending; xor next"
   ],
   [
    "SR",
-   "Serialization, schema (D396)",
-   "full verify GREEN (v101 queue); D420 table affixes, namespaced STI"
+   "Serialization, Arel joins",
+   "cte-materialized (D523) in batch 121; full-join (D524) verifying"
+  ],
+  [
+   "SX",
+   "Default-scope includes, Arel windows",
+   "default-scope-includes (D537) in batch 121; named-window (20 rows) building"
+  ],
+  [
+   "CW",
+   "create_with, built records, Arel",
+   "D560 in batch 121; date-extract (D561), lateral (D562) building"
+  ],
+  [
+   "CB",
+   "Callbacks, attribute types",
+   "regexp-match building; cache-key, partial-select next"
+  ],
+  [
+   "PY",
+   "Polymorphic, custom types",
+   "polymorphic (D530) in batch 121; invalid-for-database reassign (D531) building"
+  ],
+  [
+   "EA",
+   "Eager alias, group-by",
+   "eager-load-alias-column + group-by-association in batch 121; eager-load-self-join building"
+  ],
+  [
+   "AG",
+   "Association writes",
+   "morph-nested-preload building; c8629cb92 awaits V4; merge-through-scope, merge-through-proc-scope next"
+  ],
+  [
+   "AH",
+   "Association reads",
+   "association-scope(-includes): re-merging base after conflict, then re-verify"
+  ],
+  [
+   "QR",
+   "Relation and query",
+   "preload-grouped-levels, instrumentation: tests running"
+  ],
+  [
+   "HP",
+   "Inverse-of, through annotation",
+   "through-annotation-sql building"
+  ],
+  [
+   "MG",
+   "Query merge, select",
+   "relation-table-alias building"
   ],
   [
    "IN",
-   "Instrumentation (D398)",
-   "D417 ports: verify running"
+   "Instrumentation",
+   "association-target-memory: tests running"
+  ],
+  [
+   "BE",
+   "Base, STI, enum, callbacks",
+   "nested-error-objects building; inverse-of next"
+  ],
+  [
+   "Earlier units: MI KQ MS EP HY NQ SC VI AW AT BM TG",
+   "Waves 0–1: STI, keys, selects, eager loads, scopes, attributes, writes, n/a triage",
+   "Done (v80–v84)"
   ]
  ],
  "kpis": [
@@ -528,13 +513,18 @@
   ],
   [
    "4 No false passes",
-   "0 of 5,038 still pass when broken",
+   "0 of 5,050 still pass when broken",
    "met"
   ],
   [
    "5 Rejected at compile time",
-   "294/294",
+   "303/303",
    "met"
+  ],
+  [
+   "6 No Ruby idioms",
+   "banned 0, layers 0; API scan not yet measured",
+   "not yet measured"
   ],
   [
    "7 Features and guide",
@@ -544,146 +534,98 @@
  ],
  "work": [
   {
-   "unit": "AT",
+   "unit": "AR",
    "now": [
-    "area:attributes"
-   ],
-   "next": []
-  },
-  {
-   "unit": "BM",
-   "now": [
-    "area:misc",
-    "area:serialization"
-   ],
-   "next": []
-  },
-  {
-   "unit": "VI",
-   "now": [
-    "file:attributes",
-    "file:date_time_precision",
-    "file:time_precision"
+    "deferred:grouping-sets"
    ],
    "next": [
-    "slug:i18n-messages",
-    "slug:i18n-generate-message-hook"
+    "deferred:bitwise-ops"
    ]
   },
   {
-   "unit": "EP",
+   "unit": "SR",
    "now": [
-    "slug:eager-load-nested",
-    "slug:eager-load-order-limit"
+    "deferred:full-join"
+   ],
+   "next": []
+  },
+  {
+   "unit": "SX",
+   "now": [
+    "deferred:named-window"
+   ],
+   "next": []
+  },
+  {
+   "unit": "CW",
+   "now": [
+    "deferred:date-extract",
+    "deferred:lateral"
+   ],
+   "next": []
+  },
+  {
+   "unit": "CB",
+   "now": [
+    "deferred:regexp-match"
    ],
    "next": [
-    "slug:morph-nested-preload",
-    "slug:preload-loaded-rows",
+    "deferred:cache-key",
+    "deferred:partial-select"
+   ]
+  },
+  {
+   "unit": "PY",
+   "now": [
+    "slug:custom-attribute-type"
+   ],
+   "next": []
+  },
+  {
+   "unit": "EA",
+   "now": [
+    "slug:eager-load-self-join"
+   ],
+   "next": []
+  },
+  {
+   "unit": "AG",
+   "now": [
+    "slug:merge-through-scope"
+   ],
+   "next": [
+    "slug:merge-through-proc-scope"
+   ]
+  },
+  {
+   "unit": "AH",
+   "now": [
+    "slug:association-scope"
+   ],
+   "next": []
+  },
+  {
+   "unit": "QR",
+   "now": [
     "slug:preload-grouped-statements",
-    "slug:self-join-alias",
-    "slug:habtm-join-alias-name"
-   ]
+    "slug:instrumentation"
+   ],
+   "next": []
   },
   {
-   "unit": "SC",
+   "unit": "IN",
    "now": [
-    "slug:none-to-sql",
-    "slug:blank-args",
-    "slug:reflection-scope-proc",
-    "slug:create-with"
+    "slug:association-target-memory"
    ],
-   "next": [
-    "slug:extension-override",
-    "slug:association-scope-includes",
-    "slug:default-scope-lambda-sql",
-    "slug:scope-select"
-   ]
+   "next": []
   },
   {
-   "unit": "MS",
+   "unit": "BE",
    "now": [
-    "slug:partial-select"
+    "slug:nested-error-objects"
    ],
    "next": [
-    "slug:select-with-loads",
-    "slug:string-select-alias",
-    "slug:merge-raw-order",
-    "slug:merge-through-scope",
-    "slug:raw-sql-fragment"
-   ]
-  },
-  {
-   "unit": "MI",
-   "now": [
-    "prefix:sti-",
-    "prefix:touch-"
-   ],
-   "next": [
-    "slug:prepared-statement-registry",
-    "slug:in-list-bind-limit",
-    "slug:timestamp-second-pair",
-    "slug:before-committed-all-records",
-    "slug:counter-touch-merge",
-    "slug:recorder-placeholder-options"
-   ]
-  },
-  {
-   "unit": "NQ",
-   "now": [
-    "slug:association-target-memory",
-    "slug:inverse-of-polymorphic"
-   ],
-   "next": [
-    "slug:relation-unloaded-sql",
-    "slug:association-scope",
-    "slug:association-scope-link",
-    "slug:collection-proxy",
-    "slug:marked-for-destruction-flag"
-   ]
-  },
-  {
-   "unit": "HY",
-   "now": [
-    "slug:belongs-to-required-fk",
-    "slug:reflection-runtime-options"
-   ],
-   "next": [
-    "slug:polymorphic-optional-morph",
-    "slug:morph-optional",
-    "slug:belongs-to-default"
-   ]
-  },
-  {
-   "unit": "KQ",
-   "now": [
-    "slug:query-constraints",
-    "slug:unsaved-owner-relation"
-   ],
-   "next": [
-    "slug:composite-key-polymorphic",
-    "slug:has-one-through-many",
-    "slug:composite-key-key-change-cascade",
-    "slug:relation-primary-key-through"
-   ]
-  },
-  {
-   "unit": "AW",
-   "now": [
-    "slug:association-callbacks",
-    "slug:callback-writes",
-    "slug:has-many-counter-live",
-    "slug:counter-cache-size"
-   ],
-   "next": [
-    "slug:callback-chain",
-    "slug:association-callbacks-build",
-    "slug:destroyed-by-association",
-    "slug:restrict-with-error",
-    "slug:replace-failure",
-    "slug:autosave",
-    "slug:association-write-statement-count",
-    "slug:association-writers-memory",
-    "slug:before-hook-write"
+    "deferred:inverse-of"
    ]
   }
  ]

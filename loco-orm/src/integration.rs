@@ -364,12 +364,11 @@ impl<M: Model, S, L> Query<M, S, L> {
 
 fn inline_sql<M: Model>(ast: &SelectAst, dialect: crate::exec::Dialect) -> Result<String> {
     let mut ast = ast.clone();
-    let table = ast.root_alias.unwrap_or(M::TABLE);
-    let star = format!("\"{table}\".\"\u{0}\"");
+    let star = format!("\"{}\".\"\u{0}\"", M::TABLE);
     if !M::IGNORED_COLUMNS && ast.columns == crate::query::model_columns_of::<M>() {
         ast.columns = vec![Node::column(M::TABLE, "\u{0}")];
     }
-    Ok(crate::render::select_inline(&ast, dialect)?.replace(&star, &format!("\"{table}\".*")))
+    Ok(crate::render::select_inline(&ast, dialect)?.replace(&star, &format!("\"{}\".*", M::TABLE)))
 }
 
 fn default_stamp<M: Model>() -> Result<(&'static str, LogicalType)> {

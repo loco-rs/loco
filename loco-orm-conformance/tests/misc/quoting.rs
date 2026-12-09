@@ -822,3 +822,14 @@ async fn modules__test_nested_models_should_not_raise_exception_when_using_nulli
     let destroyed = product.delete(&tx).await.map(|()| shown);
     check("L170", &destroyed);
 }
+
+#[tokio::test]
+async fn reserved_word__test_activerecord_introspection() {
+    let m = reserved().await;
+    check(
+        "L119",
+        &m.db().schema().table_exists("group").await.unwrap(),
+    );
+    let columns: Vec<&str> = <RwGroup as Model>::COLUMNS.iter().map(|c| c.name).collect();
+    check("L120", &columns);
+}

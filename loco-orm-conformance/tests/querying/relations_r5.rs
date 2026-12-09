@@ -703,13 +703,13 @@ async fn relations__test_loading_with_one_association_with_non_preload() {
 async fn relations__test_preload_applies_to_all_chained_preloaded_scopes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Post.with_comments.with_tags.first`: the posts, then the comments, then the taggings
-    // (the tags are read through them, and the first post has none).
+    // `Post.with_comments.with_tags.first` (`with_tags` is `preload(:taggings)`): the posts, then
+    // the comments, then the taggings.
     let (post, sql) = capture(
         f1::Post::query()
             .order_by(f1::Post::id.asc())
             .with(f1::Post::comments)
-            .with(f1::Post::tags)
+            .with(f1::Post::taggings)
             .first(&tx),
     )
     .await;

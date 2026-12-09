@@ -83,24 +83,6 @@ fn select_list_sql() {
     );
 }
 
-#[test]
-fn alias_sql() {
-    let sqlite = r#"SELECT "north"."id", "north"."name" FROM "mg_shops" AS "north" WHERE "north"."name" = ? ORDER BY "north"."id" ASC"#;
-    let postgres = &sqlite.replace('?', "$1");
-    snap(
-        "the root table under an alias",
-        |d| {
-            Shop::query()
-                .from_alias("north")
-                .filter(Shop::name.eq("North"))
-                .order_by(Shop::id.asc())
-                .to_sql(d)
-        },
-        sqlite,
-        postgres,
-    );
-}
-
 async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     for statement in ddl {
         raw::execute(statement).run(db).await?;
@@ -111,7 +93,6 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Item::new().shop_id(shop).name(name).create(db).await?;
     }
     guide_narrowed_scope(db).await?;
-    guide_alias(db).await?;
     // `merge_select`: the pair of both lists, the other query's conditions merged.
     let rows = Shop::query()
         .join(Shop::items)
@@ -138,18 +119,6 @@ async fn guide_narrowed_scope(db: &Db) -> Result<()> {
     Ok(())
 }
 
-/// `from_alias` reads the table under a name; reading the table under a name.
-async fn guide_alias(db: &Db) -> Result<()> {
-    let north = Shop::query()
-        .from_alias("north")
-        .filter(Shop::name.eq("North"))
-        .all(db)
-        .await?;
-    assert_eq!(north.len(), 1);
-    assert_eq!(Shop::query().from_alias("s").count(db).await?, 2);
-    Ok(())
-}
-
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
@@ -159,7 +128,7 @@ async fn sqlite() -> Result<()> {
 #[tokio::test]
 async fn postgres() -> Result<()> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
-        eprintln!("mg_query_features: ORM_PG_URL is not set; the Postgres run is skipped");
+        eprintln!("mg_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
     let db = Db::connect(&url).await?;

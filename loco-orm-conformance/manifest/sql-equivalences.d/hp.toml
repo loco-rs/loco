@@ -1,0 +1,31 @@
+[[equivalent]]
+test = "associations__test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading"
+key = "L1759"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "pirates".* FROM "pirates" ORDER BY "pirates"."id" ASC LIMIT ?'
+loco = 'SELECT "pirates"."id", "pirates"."catchphrase", "pirates"."parrot_id", "pirates"."non_validated_parrot_id", "pirates"."created_on", "pirates"."updated_on" FROM "pirates" ORDER BY "pirates"."id" ASC LIMIT ?'
+
+[[equivalent]]
+test = "associations__test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading"
+key = "L1759"
+dialect = "sqlite"
+reason = "star-vs-columns"
+rails = 'SELECT "treasures".* FROM "treasures" WHERE "treasures"."looter_type" = ? AND "treasures"."looter_id" = ?'
+loco = 'SELECT "treasures"."id", "treasures"."name", "treasures"."type", "treasures"."looter_type", "treasures"."looter_id", "treasures"."ship_id" FROM "treasures" WHERE "treasures"."looter_type" = ? AND "treasures"."looter_id" = ?'
+
+[[equivalent]]
+test = "associations__test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading"
+key = "L1759"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "pirates".* FROM "pirates" ORDER BY "pirates"."id" ASC LIMIT $1'
+loco = 'SELECT "pirates"."id", "pirates"."catchphrase", "pirates"."parrot_id", "pirates"."non_validated_parrot_id", "pirates"."created_on", "pirates"."updated_on" FROM "pirates" ORDER BY "pirates"."id" ASC LIMIT $1'
+
+[[equivalent]]
+test = "associations__test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading"
+key = "L1759"
+dialect = "postgres"
+reason = "star-vs-columns"
+rails = 'SELECT "treasures".* FROM "treasures" WHERE "treasures"."looter_type" = $1 AND "treasures"."looter_id" = $2'
+loco = 'SELECT "treasures"."id", "treasures"."name", "treasures"."type", "treasures"."looter_type", "treasures"."looter_id", "treasures"."ship_id" FROM "treasures" WHERE "treasures"."looter_type" = $1 AND "treasures"."looter_id" = $2'

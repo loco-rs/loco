@@ -1608,6 +1608,10 @@ GAPS-PP L21 `persistence-composite-key` was stale (composite keys built; the nam
 ## D431
 
 See `research/orm-eval/state/decisions/D431.md` (AH): `Preloader::spec(..).over(Vec<Row>)` preloads a mixed batch of loaded and plain rows (compile-time, no new runtime probe); associations_test L1333 ported; L930 (loaded middle level) stays gapped.
+
+## D448
+
+See `research/orm-eval/state/decisions/D448.md` (AH): a preload of an owner-dependent scope (`scope_with`) reads one statement per distinct owner scope, also when the scoped relation is the first link of a `through` (3 statements, Rails' count); no new grammar. associations_test L945, L974, L995 ported; `eager_load`/`join`/`exists` of such a relation refuse with Rails' ArgumentError text.
 | D452 | coord | Push cadence (owner, 2026-12-09): push the base after a merge batch whose items each have a unit's green targeted verify plus a clean coordinator cargo check and manifest lint; the full base verify (V0-V4) runs every ~3 h and is the KPI/status record. A full-verify failure is fixed forward on the branch. | — |
 ## D452
 
@@ -1661,6 +1665,11 @@ IN queue slug 4 `relation-extending`: `nested_attributes_test.rb:1219 test_exten
 | D551 | coord | touch-relation destroyed-parent row (belongs_to test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent) ruled na(R17): Rails skips the touch because it holds the parent in memory as destroyed; loco-orm destroy consumes the record by value, so no destroyed parent is held (D433 precedent) | decision |
 | D459 | CW | `Built::read`: an unsaved built row reads set values, then the zero of a NOT NULL defaulted column (slug built-record-value) | decisions/D459.md |
 | D495 | CW | `Query::create_with_nested`: nested attributes through a scoped create (slugs create-with-nested, create-with-nested-attributes) | decisions/D495.md |
+| D560 | CW | sqlite-rebuild-statement-count-divergence ruled an intentional divergence (R17): loco's SQLite rebuild is CREATE __new/INSERT/DROP/RENAME and keeps indexes and views; Rails' 14 is its own table copy. The count half (L425, L442) is dropped from `test_remove_columns_single_statement` / `test_add_timestamps_single_statement` with no gap call; the column checks L430/L447 stay; rows stay `port` | decision |
+| D575 | coord | n/a re-triage of feature-reason rows (R01 lazy load 50, R02 dynamic finder 48, R05 STI 7, R08 implicit tx 5, R10 schema reflection 34, R11 attribute API/serialized/store 71, R13 instrumentation/explain/cache/async 34, R18 autosave/nested 10): many were ruled before the feature landed. Under D205 a row whose feature now exists is not n/a. SR re-checks each against the current API; where a typed form exists the row flips to port with a passing test, citing the original D id; otherwise it stays. Units propose, coordinator rules. Root cause of the flattening curve: the port pool was nearly drained (~70 real rows left), while 2621 in-scope n/a rows were never revisited | decision |
+| D561 | CW | date-extract built: `sql::extract(DatePart, expr)` (additive; `Func::Extract`, `DatePart`) renders Rails' `EXTRACT(PART FROM x)` on every dialect (parent ruling: no SQLite strftime rewrite, SQLite rejects it at run time as Rails does); typed `i64` nullable, no cast in the render (PG numeric is read through `cast::<i64,_>`); the two extract rows are plain `port`; guide §166 | decision |
+| D562 | CW | lateral built: `Query::join_lateral` / `left_join_lateral` (additive; `JoinAst.lateral`) render `JOIN LATERAL (select) AS alias ON ..` on every dialect (SQLite rejects at run time, as Rails); `..encloses_lateral_queries_in_parens` is `port` via sql-equivalences.d/cw.toml; `..produces_lateral_queries_with_alias` stays `deferred(lateral)` (bare Rails alias vs `AS "bar"`, no closed reason); guide §167 | decision |
+| D563 | CW | bare alias after `)` folds to `AS "alias"` in the SQL tokenizer (same rule as the AS case, no new reason); `produces_lateral_queries_with_alias` is `port`, settling D562's deferral | decision |
 
 ## D515
 
@@ -1688,3 +1697,34 @@ IN queue slug 6 `single-connection-memory`: `locking_test.rb test_no_locks_no_wa
 ## D458
 
 See `research/orm-eval/state/decisions/D458.md`.
+| D542 | HP | through-annotation-sql closed: keyed-star stage select (`Node::TableStar`, keys by name), `= ?` for one owner, annotation and polymorphic type term per stage, include-order planning | decisions/D542.md |
+| D523 | SR | cte-materialized (2 Arel rows): `Query::cte_materialized`/`cte_not_materialized`, `CteAst.materialized: Option<bool>`, rendered `AS [NOT] MATERIALIZED (`; equivalence star-vs-columns. |
+| D524 | SR | full-join (1 Arel row): `Query::full_join_as`, `JoinAst.full: bool` (no kind enum existed), rendered `FULL JOIN`; equivalences empty-projection+outer-join-spelling(+explicit-as on pg). |
+| D530 | PY | polymorphic: `morph_changed` / `morph_previously_changed` over a `#[morph_to]` field (key or kind column changed); `test_tracking_polymorphic_changes` ported | decisions/D530.md |
+| D531 | PY | custom-attribute-type: `AttributeType::try_serialize` + typed pending slot `Bind::Held` (a refused value is held, reassigned and read back; only the write fails); `types_test` row ported; time-zone-aware custom attributes re-slugged timestamp-volatile (parked with D427 re-record) | decisions/D531.md |
+| D525 | EA | eager-load-alias-column ported: `Query::reads_alias::<A>()` names the auto-aliased second visit of a table in a filter/order (checked against the joins, no string alias); the limited-ids `DISTINCT` statement takes Rails' per-dialect shape (SQLite key only, Postgres `expr AS alias_N` before the key) | decisions/D525.md |
+| D526 | EA | group-by-association ported: `Query::group_by_relation(relation, db)` groups a belongs_to by its (composite) foreign key and answers `(Target, count)`; through relations are Unsupported | decisions/D526.md |
+| D537 | SX | `default-scope-includes`: nested_through default-scope test ported for includes/preload via `default_load`; joins/eager_load passes stay unexpressible | decisions/D537.md |
+| D567 | AR | select-with-loads: `Query::all_with(projection, db)` answers `(record, value)` for an `eager_load` query | decisions/D567.md |
+| D524 | SR | full-join (1 Arel row): `Query::full_join_as`, `JoinAst.full: bool` (no kind enum existed), rendered `FULL JOIN`; equivalences empty-projection+outer-join-spelling(+explicit-as on pg). |
+| D565 | AR | is-distinct-from (9 rows) and bitwise-ops (5 of 6) ported; bitwise xor stays deferred (SQLite `^` has no closed reason, needs a protected-file change) | decisions/D565.md |
+| D566 | AR | grouping-sets: `Node::Grouping`, `sql::{cube, rollup, grouping_sets, together}` for `group_by` (PostgreSQL; SQLite Unsupported) | decisions/D566.md |
+## D517
+
+IN queue slug 7 `association-target-memory`, equivalences: `manifest/sql-equivalences.d/in.toml` gains two entries (`test_build_then_save_with_has_many_inverse` L381 and `..has_one_inverse` L390), reason `star-vs-columns+bind-vs-literal` from the closed list: Rails' recorded value is the unloaded relation `SELECT "people".* .. WHERE "readers"."post_id" = 2`; the port reads `post.related(people)` and sends the column list with a bind.
+
+## D518
+
+IN queue slug 7 `association-target-memory`, ported rows: `test_build_then_save_with_has_many_inverse` and `test_build_then_save_with_has_one_inverse` (has_many_through_associations_test.rb L375, L384). A built through target is saved with its owner (`Graph::of(&post).through(..)`, which writes the join row Rails writes through the inverse), the post is reloaded, and the relation's SQL is compared (`check_relation_sql`) with the saved person required in it. `f1::Post` gains `single_people` (has_many through readers). The two names leave the gap row; the other rows of the slug stay.
+
+## D519
+
+IN queue slug 7 `association-target-memory`, design and first group (coordinator: build the 13 rows, D205): the pending-target slot is the existing `Graph` (`has_many`/`through` push a typed draft, `targets`/`attached` read it, `Attached::marked_for_destruction` is the flag); no hidden cache is added to a record. `first_or_initialize` is the lookup (`first`, nothing found) followed by `Graph::of(&owner).has_many(rel, draft)`; `test_first_or_initialize_adds_the_record_to_the_association` is ported that way (L2744 the count taken between lookup and draft, L2746 the draft's name). L2747 (the draft's whole attribute list: the owner key, the column defaults) is not checked: a draft has no typed read of the columns it does not set. Next groups: belongs_to `failing_create`, `marked_for_destruction`/nested, polymorphic has_one.
+| D567 | AR | select-with-loads: `Query::all_with(projection, db)` answers `(record, value)` for an `eager_load` query | decisions/D567.md |
+| D527 | EA | eager-load-self-join closed: `eager_load` plus one `eager_load_as` per self-joined link under a limit over a has_many (no new API); L1020 limited-ids SQL compare waits on `oracle-join-alias-qualifier` | decisions/D527.md |
+| D537 | SX | `default-scope-includes`: nested_through default-scope test ported for includes/preload via `default_load`; joins/eager_load passes stay unexpressible | decisions/D537.md |
+| D538 | SX | `named-window`: `Query::window`, `Window::named`/`named_unquoted`, single-bound `Frame::*_from`, `Query::bare_select` render Arel's WINDOW / OVER name / bare SELECT text | decisions/D538.md |
+| D527 | EA | eager-load-self-join closed: `eager_load` plus one `eager_load_as` per self-joined link under a limit over a has_many (no new API); L1020 limited-ids SQL compare waits on `oracle-join-alias-qualifier` | decisions/D527.md |
+| D576 | IN | marked_for_destruction on the pending target: `Graph::..has_many(rel, Destroy(rec))` + `targets(..)[0].marked_for_destruction()`; associations_test `..keep_child_records_marked_for_destruction` ported (L77) | decisions/D576.md |
+| D532 | PY | D575 R11 triage: 57 rows (not 71); none flipped (no oracle traces, protected); 9 have a typed form and wait for traces, 48 stay na(R11) with one line each | decisions/D532.md |
+| D533 | PY | D575 R11 ports: 8 of D532's 9 candidates flipped to `port` against the existing Rails traces (serialized 4, store 2, read_attribute_for_database, enum attributes_for_database); `attributes_for_database` (attribute_methods) stays na(R11); D532's no-traces claim withdrawn | decisions/D533.md |

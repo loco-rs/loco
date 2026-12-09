@@ -1,0 +1,82 @@
+//! Unit EA (D575 re-triage): rows once ruled `na(R04)` for an untyped argument ("`joins([])`,
+//! `includes(nil)`") that now have a typed form: `()` is the empty join / preload list
+//! (`Query::join(())`, `left_join(())`, `with(())`, D61) and joins or loads nothing.
+
+use loco_orm_conformance::ar::assoc::{Author as AssocAuthor, Post as AssocPost};
+use loco_orm_conformance::ar::ij::Author;
+use loco_orm_conformance::prelude::*;
+
+const JOIN_FIXTURES: &[&str] = &[
+    "authors",
+    "author_addresses",
+    "essays",
+    "posts",
+    "comments",
+    "ratings",
+    "categorizations",
+    "people",
+];
+
+/// `Author.left_outer_joins({}).to_a` sends no `LEFT OUTER JOIN`.
+#[tokio::test]
+async fn associations__left_outer_join_association__test_construct_finder_sql_ignores_empty_left_outer_joins_hash(
+) {
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(Author::query().left_join(()).all(&tx)).await;
+    rows.unwrap();
+    check_sql("L73", &sql);
+    check(
+        "L73",
+        &sql.statements.iter().all(|s| !s.contains("LEFT JOIN")),
+    );
+}
+
+/// `Author.left_outer_joins([]).to_a`: the same, for the empty array.
+#[tokio::test]
+async fn associations__left_outer_join_association__test_construct_finder_sql_ignores_empty_left_outer_joins_array(
+) {
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    let (rows, sql) = capture(Author::query().left_join(()).all(&tx)).await;
+    rows.unwrap();
+    check_sql("L78", &sql);
+    check(
+        "L78",
+        &sql.statements.iter().all(|s| !s.contains("LEFT JOIN")),
+    );
+}
+
+/// `Author.joins([]).to_sql` has no `JOIN`.
+#[tokio::test]
+async fn associations__inner_join_association__test_construct_finder_sql_ignores_empty_joins_array(
+) {
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let dialect = cx.db().dialect();
+    check_relation_sql("L111", &Sql::of(&Author::query().join(()), dialect));
+}
+
+/// `Author.includes(nil)`, `includes([:posts, nil])`, `includes(posts: nil)`: `()` loads
+/// nothing, so the first is one statement and the others load only the posts.
+#[tokio::test]
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_nil_associations(
+) {
+    let cx = Cx::new(&["authors", "author_addresses", "posts"]).await;
+    let tx = cx.tx().await;
+    let authors = AssocAuthor::query().with(()).all(&tx).await.unwrap();
+    check("L82", &authors.len());
+    let authors = AssocAuthor::query()
+        .with(AssocAuthor::posts)
+        .with(())
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L85", &authors.len());
+    let authors = AssocAuthor::query()
+        .with(AssocAuthor::posts)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L88", &authors.len());
+    let _ = AssocPost::query();
+}

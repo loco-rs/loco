@@ -322,7 +322,7 @@ area = "attributes"
 ruby = "test_read_attribute_for_database"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -453,7 +453,7 @@ area = "attributes"
 ruby = "test_write_attribute_does_not_raise_when_the_attribute_isn't_selected"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(partial-select)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -945,8 +945,8 @@ area = "attributes"
 ruby = "test_time_zone-aware_custom_attributes"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "deferred(custom-attribute-type)"
-decision = "D254"
+status = "deferred(timestamp-volatile)"
+decision = "D531"
 
 [[test]]
 id = "attribute_methods__test_setting_a_time_zone_conversion_for_attributes_should_write_the_value_on_a_class_variable"

@@ -99,7 +99,8 @@ area = "persistence"
 ruby = "test_nullable_number_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
+decision = "D575"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -109,7 +110,8 @@ area = "persistence"
 ruby = "test_nullable_decimal_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
+decision = "D575"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -119,7 +121,8 @@ area = "persistence"
 ruby = "test_nullable_float_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
+decision = "D575"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -129,7 +132,8 @@ area = "persistence"
 ruby = "test_nullable_datetime_not_marked_as_changed_if_new_value_is_blank"
 class = "DirtyTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
+decision = "D575"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]

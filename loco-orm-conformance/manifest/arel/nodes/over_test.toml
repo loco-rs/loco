@@ -20,7 +20,7 @@ area = "arel"
 ruby = "test_with literal should reference the window definition by name"
 class = "Arel::Nodes::OverTest"
 kind = "it"
-status = "deferred(named-window)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__over__test_with_sql_literal_should_reference_the_window_definition_by_name"
@@ -29,7 +29,7 @@ area = "arel"
 ruby = "test_with SQL literal should reference the window definition by name"
 class = "Arel::Nodes::OverTest"
 kind = "it"
-status = "deferred(named-window)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__over__test_with_no_expression_should_use_empty_definition"

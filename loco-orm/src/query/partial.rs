@@ -4,7 +4,7 @@
 //! another one is read. [`Query::select_partial`] reads the same way: the rows are
 //! [`Partial<M>`] values that know which columns they carry ([`attribute_names`](Partial::attribute_names),
 //! [`has`](Partial::has)) and read one at its own type ([`get`](Partial::get)); a column that was
-//! not selected is [`Error::MissingAttribute`], not a `None`. A `Partial` has no write API.
+//! not selected is [`Error::MissingAttribute`], not a `None`. [`set`](Partial::set) writes one in memory, selected or not (Rails `topic[:title] = ..`); it never touches the database.
 
 use std::marker::PhantomData;
 
@@ -45,6 +45,17 @@ impl<M: Model> Partial<M> {
     #[must_use]
     pub fn has<C: Column<Model = M>>(&self, _column: C) -> bool {
         self.cells.iter().any(|(name, _)| *name == C::NAME)
+    }
+
+    /// Rails `write_attribute` on a partial record: store `value` for the column, whether or not
+    /// the query selected it (no `MissingAttributeError` on a write). The row now carries the
+    /// column. In memory only.
+    pub fn set<C: Column<Model = M>>(&mut self, _column: C, value: C::Type) {
+        let bind = Some(<C::Type as SqlType>::to_bind(&value));
+        match self.cells.iter_mut().find(|(name, _)| *name == C::NAME) {
+            Some(cell) => cell.1 = bind,
+            None => self.cells.push((C::NAME, bind)),
+        }
     }
 
     /// The value of a selected column, at the column's own type (`Option<T>` for a nullable
