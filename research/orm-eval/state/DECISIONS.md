@@ -1696,3 +1696,4 @@ See `research/orm-eval/state/decisions/D458.md`.
 | D525 | EA | eager-load-alias-column ported: `Query::reads_alias::<A>()` names the auto-aliased second visit of a table in a filter/order (checked against the joins, no string alias); the limited-ids `DISTINCT` statement takes Rails' per-dialect shape (SQLite key only, Postgres `expr AS alias_N` before the key) | decisions/D525.md |
 | D526 | EA | group-by-association ported: `Query::group_by_relation(relation, db)` groups a belongs_to by its (composite) foreign key and answers `(Target, count)`; through relations are Unsupported | decisions/D526.md |
 | D537 | SX | `default-scope-includes`: nested_through default-scope test ported for includes/preload via `default_load`; joins/eager_load passes stay unexpressible | decisions/D537.md |
+| D567 | AR | select-with-loads: `Query::all_with(projection, db)` answers `(record, value)` for an `eager_load` query | decisions/D567.md |
