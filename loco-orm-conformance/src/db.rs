@@ -163,7 +163,7 @@ impl Cx {
     /// # Panics
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn new(fixtures: &[&str]) -> Self {
-        Self::open_with(fixtures, false, false, ClockChoice::System).await
+        Self::open_with(fixtures, false, false, false, ClockChoice::System).await
     }
 
     /// An ActiveRecord-area test whose clock [`Cx::travel`] moves (Rails `travel 2.minutes`).
@@ -175,7 +175,7 @@ impl Cx {
             millis: AtomicI64::new(0),
             anchor: None,
         });
-        let mut cx = Self::open_with(fixtures, false, false, ClockChoice::Travel(clock.clone())).await;
+        let mut cx = Self::open_with(fixtures, false, false, false, ClockChoice::Travel(clock.clone())).await;
         cx.travel = Some(clock);
         cx
     }
@@ -191,7 +191,7 @@ impl Cx {
             millis: AtomicI64::new(0),
             anchor: Some(Timestamp::from_timestamp(chrono::Utc::now().timestamp(), 0).unwrap_or_default()),
         });
-        let mut cx = Self::open_with(fixtures, false, false, ClockChoice::Travel(clock.clone())).await;
+        let mut cx = Self::open_with(fixtures, false, false, false, ClockChoice::Travel(clock.clone())).await;
         cx.travel = Some(clock);
         cx
     }
@@ -214,7 +214,7 @@ impl Cx {
     /// # Panics
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn at(fixtures: &[&str], now: Timestamp) -> Self {
-        Self::open_with(fixtures, false, false, ClockChoice::At(now)).await
+        Self::open_with(fixtures, false, false, false, ClockChoice::At(now)).await
     }
 
     /// An Arel-area test: the `FakeRecord` schema, no fixtures.
@@ -222,7 +222,7 @@ impl Cx {
     /// # Panics
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn arel() -> Self {
-        Self::open_with(&[], true, false, ClockChoice::System).await
+        Self::open_with(&[], true, false, false, ClockChoice::System).await
     }
 
     /// An ActiveRecord-area test that commits for real: its own database, so what it
@@ -234,7 +234,25 @@ impl Cx {
     /// # Panics
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn isolated(fixtures: &[&str]) -> Self {
-        let mut cx = Self::open_with(fixtures, false, true, ClockChoice::System).await;
+        let mut cx = Self::open_with(fixtures, false, true, false, ClockChoice::System).await;
+        if cx.private.is_some() && !cx.fixtures.is_empty() {
+            let tx = cx.tx().await;
+            tx.commit()
+                .await
+                .unwrap_or_else(|e| panic!("oracle: fixtures commit failed: {e}"));
+            cx.fixtures.clear();
+        }
+        cx
+    }
+
+    /// Like [`Cx::isolated`], but on SQLite the database is a file with two connections, so
+    /// two transactions can overlap (opt-in: every other test keeps its one in-memory
+    /// connection). On PostgreSQL it is [`Cx::isolated`].
+    ///
+    /// # Panics
+    /// When the database cannot be set up or the test has no recorded trace.
+    pub async fn isolated_file(fixtures: &[&str]) -> Self {
+        let mut cx = Self::open_with(fixtures, false, true, true, ClockChoice::System).await;
         if cx.private.is_some() && !cx.fixtures.is_empty() {
             let tx = cx.tx().await;
             tx.commit()
@@ -249,6 +267,7 @@ impl Cx {
         fixtures: &[&str],
         arel: bool,
         isolated: bool,
+        file: bool,
         clock: ClockChoice,
     ) -> Self {
         // The permit is handed back by `Drop for Cx` (a guard field would make every
@@ -273,7 +292,7 @@ impl Cx {
         let fixtures: Vec<Fixture> = fixtures.iter().filter_map(|s| load_fixture(s)).collect();
         let mut private = None;
         let db = match dialect {
-            Dialect::Sqlite => sqlite(arel, &fixtures, &clock).await,
+            Dialect::Sqlite => sqlite(arel, &fixtures, &clock, file.then(|| id.as_str())).await,
             Dialect::Postgres if isolated => {
                 let (db, name) = postgres_private(&id).await;
                 private = Some(name);
@@ -420,8 +439,20 @@ fn with_clock(options: ConnectOptions, clock: &ClockChoice) -> ConnectOptions {
     }
 }
 
-async fn sqlite(arel: bool, fixtures: &[Fixture], clock: &ClockChoice) -> Db {
-    let options = ConnectOptions::new("sqlite::memory:");
+async fn sqlite(arel: bool, fixtures: &[Fixture], clock: &ClockChoice, file: Option<&str>) -> Db {
+    // `file`: a database file with two connections (Rails' own SQLite run of a test that
+    // overlaps two transactions); the default is one in-memory connection.
+    let options = match file {
+        None => ConnectOptions::new("sqlite::memory:"),
+        Some(id) => {
+            let path = std::env::temp_dir()
+                .join(format!("loco-orm-cx-{}-{id}.db", std::process::id()));
+            for suffix in ["", "-wal", "-shm", "-journal"] {
+                let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+            }
+            ConnectOptions::new(format!("sqlite://{}?mode=rwc", path.display())).max_connections(2)
+        }
+    };
     let db = Db::connect_with(with_clock(options, clock))
     .await
     .unwrap_or_else(|e| panic!("oracle: cannot open SQLite: {e}"));
