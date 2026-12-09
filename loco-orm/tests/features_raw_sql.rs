@@ -114,6 +114,23 @@ async fn every_check(db: &Db) -> Result<()> {
         .all(db)
         .await
         .is_err());
+    // Portable text: one `?` spelling on both dialects, a NULL bind, a `?` in a literal.
+    let n = raw::execute("INSERT INTO frs_books (title, year, note) VALUES (?, ?, NULL)")
+        .portable()
+        .bind("Solaris".to_owned())
+        .bind(1961_i32)
+        .run(db)
+        .await?;
+    assert_eq!(n, 1);
+    let found: Vec<(String, Option<String>)> = raw::query(
+        "SELECT title, CASE WHEN year > ? THEN 'new?' ELSE note END FROM frs_books WHERE title = ?",
+    )
+    .portable()
+    .bind(1900_i32)
+    .bind("Solaris".to_owned())
+    .all(db)
+    .await?;
+    assert_eq!(found, vec![("Solaris".to_owned(), Some("new?".to_owned()))]);
     Ok(())
 }
 

@@ -619,6 +619,12 @@ async fn try_send(
         {
             return Ok((m, vec![]));
         }
+        // The row lock serialises the next-seq read on PostgreSQL (Rails `Conversation.lock.find`);
+        // SQLite has no row locks and already serialises writers.
+        Conversation::filter(Conversation::id.eq(conv))
+            .for_update()
+            .first(tx)
+            .await?;
         let c = Conversation::find(conv, tx).await?;
         let seq = c.last_message_seq + 1;
         let now = crate::r#gen::now();
@@ -1107,12 +1113,9 @@ async fn m27(db: &Db) -> Value {
     Membership::filter(
         Membership::user_id.eq(uuid(&a(101))) & Membership::conversation_id.in_query(in_acme),
     )
-    .change()
-    .last_read_seq(loco_orm::expr::coalesce_of(
-        latest,
-        Membership::last_read_seq,
-    ))
-    .update_all(db)
+    .portable()
+    .bind(uuid(&a(101)))
+    .run(db)
     .await
     .unwrap();
     let after = alice_marks(db).await;

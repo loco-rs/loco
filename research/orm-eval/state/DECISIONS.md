@@ -1925,6 +1925,7 @@ D871: change_column using/using_back (PG USING), tests + guide; change-table row
 | D1100 | coord | layers.py: `constraints` rank 6 (BK D889 module) | decisions/D1100.md |
 | D633 | HP | triage of the 10 base-merge failures: five stale test expectations fixed (preload key column, = ? for one owner, PG alias without AS, SQLite join-table integer); au stack overflow and ui trybuild wording are environment noise | decisions/D633.md |
 | D857 | AH | R01 re-triage batch 1: `valid?` sends no queries, nested_attributes 1091/1148 ported | decisions/D857.md |
+| D906 | CM | PG parity across the corpus: untyped bind for blank-padded char(n) lookups on PG, adapter-conditional Ruby and dialect placeholders in the six apps, harness SCHED_IDS/PG_SKIP; 0 differences on booking, legacy, messaging, saas, ledger, analytics | decisions/D906.md |
 | D648 | SX | jobs SPEC 5.3 shapes via CORPUS_SHAPES/CORPUS_SCALE env on setup; 2 shape sets x SQLite+PG 0 diffs; pg_load jsonb number fix | decisions/D648.md |
 | D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
 | D1022 | HP | `Query::limit_per(partition, order, n)`: ROW_NUMBER per partition in a derived table keeping the model's columns; social.10 switched | decisions/D1022.md |
@@ -1997,3 +1998,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D747 | MG | Correction to D746: base already maps SQLite 1811 plus the foreign key message to `ForeignKeyViolation` in `by_code` (SX), so MG removed its duplicate `translate_for` arm. D744 and D745 stand | decision |
 | D748 | MG | KPI 9 measured AFTER: a fresh guide-only agent wrote 20 new tasks (different, harder set than D744): 14/20 compile first try (70%), 20/20 pass after one repair (100%). Open causes, not fixed here: validations return shapes (basics 18.1: `ValidationErrors::on` is an iterator, `validate_with` returns `Error`), `#[morph_to]` placement (associations 4.1), `raw::query().bind(&str)` and no `order_by` after `group_by` | decision |
 | D611 | AR | Re-bless 3 loco-orm and 6 conformance ui .stderr files for toolchain wording drift (already failing on base 24871b9d3) | decisions/D611.md |
+| D949 | SA | `raw::execute/query(..).portable()`: `?` placeholders rewritten per dialect (`raw::portable_sql`); saas.39 uses one text, still deferred(null-into-not-null) | decisions/D949.md |

@@ -9,8 +9,9 @@ include ActiveSupport::Testing::TimeHelpers
 NOW = Time.utc(2026, 3, 1, 12, 0, 0)
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path)
+IS_PG = DIALECT == :postgres
 
 class Book < ActiveRecord::Base; end
 class Account < ActiveRecord::Base
