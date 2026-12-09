@@ -1664,13 +1664,32 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     }
 }
 
-/// `developers(:david).shared_computers.first` needs the `computers_developers` fixture rows, which the oracle fixtures do not hold (GAPS-PP `harness-schema-computers_developers`).
+/// `developers(:david).shared_computers.first`: Rails fills `computers_developers` from the
+/// `shared_computers: laptop` label in `developers.yml`; the recorded fixtures hold no join rows,
+/// so the port inserts the one row that label stands for (david, the `laptop` computer).
 #[tokio::test]
 async fn associations__has_and_belongs_to_many_associations__test_habtm_with_reflection_using_class_name_and_fixtures() {
-    if crate::common::gap("harness-schema-computers_developers") {
-        return;
-    }
-    unreachable!("known gap: harness-schema-computers_developers");
+    use loco_orm_conformance::ar::assoc::bm_a::{BmComputer, BmDeveloper, BmaComputersDeveloper};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    BmaComputersDeveloper::new()
+        .developer_id(Some(1))
+        .computer_id(Some(536_958_526))
+        .create(&tx)
+        .await
+        .unwrap();
+    let david = BmDeveloper::find(Id::new(1), &tx).await.unwrap();
+    // `assert_equal computers(:laptop), developers(:david).shared_computers.first`: the join read,
+    // then the fixture accessor's own load.
+    let (rows, sql) = capture(async {
+        let first = david.related(BmDeveloper::shared_computers).first(&tx).await?;
+        let laptop = BmComputer::find(Id::new(536_958_526), &tx).await?;
+        Ok::<_, loco_orm::Error>((first, laptop))
+    })
+    .await;
+    let (first, _laptop) = rows.unwrap();
+    check("L922", &first);
+    check_sql_tail("L922", &sql);
 }
 
 #[tokio::test]

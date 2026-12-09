@@ -1624,3 +1624,5 @@ Owner ruling: the section 4 exclusions of OPEN-RANKED.md are marked n/a with the
 
 ## D457
 Owner asked for half the remaining time. Two changes. (1) Unit loop: per slug, failing test, implement, `verify.sh unit --through V4 --only <bins>`, push, GREEN, next slug at once; no base re-merge and re-verify on the unit (the coordinator merges and runs the post-merge checks, D452); doc tests only when docs change. (2) Three more Sonnet units on disjoint lanes: MG takes the query.rs merge/select/eager slugs from QR, CW the create_with/Built/touch slugs from AG, CB the association-callback and attribute-type slugs from BE. Guide sections 158-160.
+| D462 | SR | composite-key-large-to-sql closed: the 1500-key `to_sql` text is checked through `check_relation_sql`; no ORM change | decisions/D462.md |
+| D463 | SR | harness-schema-computers_developers closed (join row inserted, full Computer model, star-vs-columns entries); order_values candidate; fixture-date-postgres skipped (protected fixtures); D462 gains a redundant-parentheses entry | decisions/D463.md |
