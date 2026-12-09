@@ -172,7 +172,7 @@ area = "arel"
 ruby = "test_skip should add an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -183,7 +183,7 @@ area = "arel"
 ruby = "test_skip should chain"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -194,7 +194,7 @@ area = "arel"
 ruby = "test_offset should add an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
@@ -205,7 +205,7 @@ area = "arel"
 ruby = "test_offset should remove an offset"
 class = "Arel::SelectManagerTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 decision = "D66"
 tags = ["pp:was:port"]
 
