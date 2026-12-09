@@ -2054,21 +2054,6 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send;
     #[doc(hidden)]
     fn plan(&self, parents: &[M], plan: &mut Plan);
-    /// Load every relation of the set through one [`Plan`], so includes that read the same
-    /// statement shape (at any level) send it once (Rails' grouped `Preloader`).
-    #[doc(hidden)]
-    fn load_batched<E: Executor>(
-        &self,
-        parents: &[M],
-        db: &E,
-    ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
-        async move {
-            let mut plan = Plan::default();
-            self.plan(parents, &mut plan);
-            let fetched = plan.run(db).await?;
-            self.load_planned(parents, &fetched, db).await
-        }
-    }
     #[doc(hidden)]
     fn load_planned<E: Executor>(
         &self,
