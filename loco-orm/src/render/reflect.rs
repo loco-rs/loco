@@ -14,6 +14,8 @@ pub enum Reflect {
     Tables,
     /// `(view)`, no bind.
     Views,
+    /// PostgreSQL only: `(foreign_table)`, no bind.
+    ForeignTables,
     /// PostgreSQL: `(table, column, type, not_null, default, identity, generated, comment,
     /// primary_key)`. SQLite: `(table, column, type, not_null, default, pk_position, hidden, pk_columns, table_sql)`.
     /// Bind: the optional table filter. Views are listed too.
@@ -54,6 +56,8 @@ pub enum Reflect {
     HasTable,
     /// One row when the named view exists. Bind: the view.
     HasView,
+    /// PostgreSQL only: one row when the named foreign table exists. Bind: the table.
+    HasForeignTable,
     /// One row when the table has an index of this name. Binds: the table, then the index.
     HasIndex,
     /// One row when the table has an index on exactly these plain columns, in order.
@@ -109,6 +113,15 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
         Reflect::Views => {
             "SELECT table_name::text FROM information_schema.views \
              WHERE table_schema = current_schema() ORDER BY 1"
+        }
+        Reflect::ForeignTables => {
+            "SELECT c.relname::text FROM pg_class c \
+             JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE c.relkind = 'f' AND n.nspname = current_schema() ORDER BY 1"
+        }
+        Reflect::HasForeignTable => {
+            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE c.relkind = 'f' AND n.nspname = current_schema() AND c.relname = $1::text"
         }
         Reflect::Columns => {
             concat!(pg_columns!(), " ORDER BY c.relname, a.attnum")
@@ -312,7 +325,9 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
              AND (SELECT group_concat(name, ',') FROM \
                   (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
         }
-        Reflect::Extensions
+        Reflect::ForeignTables
+        | Reflect::HasForeignTable
+        | Reflect::Extensions
         | Reflect::Enums
         | Reflect::Uniques
         | Reflect::Exclusions => return None,
@@ -380,6 +395,8 @@ mod tests {
             Reflect::Exclusions,
             Reflect::Enums,
             Reflect::Extensions,
+            Reflect::ForeignTables,
+            Reflect::HasForeignTable,
         ] {
             assert!(statement(Dialect::Sqlite, read).is_none(), "{read:?}");
             assert!(
