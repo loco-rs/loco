@@ -1608,8 +1608,6 @@ OPEN-RANKED.md: the 106 open gap-carrier slugs (152 rows) ranked by rows flipped
 - D447b: `HasManyOf::delete_many` built (one DELETE for delete_all), `test_sharded_deleting_models` ported, GAPS-PP `has-many-delete-many` deleted. `draft-no-readers` is a SPEC 1.1 exclusion, not a build. See decisions/D447b.md.
 - D447 item 1: two `morph_to` over one column pair (alias fields), `test_polymorphic_with_custom_foreign_type` ported, GAPS-PP `polymorphic-alias` deleted. See decisions/D447.md.
 | D441 | SR | sqlite-bigint-declared-type: global change measured (+1/-3, rejected); built as ColType::JoinKey for create_join_table keys only (+1/-0) | decisions/D441.md |
-## D431
-
 ## D451
 
 The default load list reaches `related` and `merge`: `association-scope-includes` (2) and `preload-default-scope-merge` (1) ported with a same-table second model + `default_load`; `default-scope-includes` stays gapped. OPEN-RANKED.md §3.1 lists the 38 R17 rows by manifest id. See `research/orm-eval/state/decisions/D451.md`.
