@@ -378,13 +378,6 @@ async fn base__test_load_with_condition() {
 
 #[tokio::test]
 async fn base__test_table_name_guesses() {
-    // `Smarts` (a class named for an already-plural word) reads `smartses`: the pluralizer adds
-    // `es` where Rails' inflector keeps `smarts`.
-    if known_gap(OracleDialect::Sqlite, "plural-table-name")
-        || known_gap(OracleDialect::Postgres, "plural-table-name")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let _tx = cx.tx().await;
     check("L407", &<Topic as Model>::TABLE);

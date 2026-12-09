@@ -358,7 +358,7 @@ ruby = "test_table_name_guesses"
 class = "BasicsTest"
 kind = "def"
 status = "port"
-decision = "D255"
+decision = "D404"
 
 [[test]]
 id = "base__test_singular_table_name_guesses"

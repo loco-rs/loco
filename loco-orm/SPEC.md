@@ -125,6 +125,8 @@ reports drift instead.
 
 ### 2.2 Struct attributes
 
+The derived table name follows Rails' inflector: a word already ending in `s` is kept (`Smarts` is `smarts`), except `ss`, `alias`, `status` and `bus`, which take `es` (D404).
+
 | Attribute | Meaning | Default |
 |---|---|---|
 | `#[model]` | generate everything in §2.5 | |

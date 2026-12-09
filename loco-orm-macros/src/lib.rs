@@ -150,7 +150,17 @@ fn pluralize(snake: &str) -> String {
     let vowel = |c: char| matches!(c, 'a' | 'e' | 'i' | 'o' | 'u');
     let chars: Vec<char> = last.chars().collect();
     let n = chars.len();
-    let plural = if last.ends_with('s')
+    // Rails' inflector: `ss`, `alias`, `status`, `bus` take `es`; any other word already ending in
+    // `s` is left alone (`Smarts` -> `smarts`).
+    let already_plural = last.ends_with('s')
+        && !(last.ends_with("ss")
+            || last.ends_with("alias")
+            || last.ends_with("status")
+            || last == "bus"
+            || last.ends_with("_bus"));
+    let plural = if already_plural {
+        last.to_owned()
+    } else if last.ends_with('s')
         || last.ends_with('x')
         || last.ends_with('z')
         || last.ends_with("ch")
