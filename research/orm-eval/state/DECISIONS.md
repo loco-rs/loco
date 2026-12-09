@@ -1665,3 +1665,5 @@ IN queue slug 5 `async-load`: `has_many_associations_test.rb:3295 test_async_loa
 ## D550
 
 Coordinator ruling: the habtm rows `test_join_table_alias` and `test_join_with_group` assert the generated alias `developers_projects_projects_join` / `developers_projects_2` by writing it as a string, in a string condition and a raw `group`. D214 rules out string table names and D118/D247 rule out raw string terms, so the subject of both tests is excluded by design: na(R03), not a missing feature (D205 does not apply). SR's D473 written reason is superseded. The two gap tests and the GAPS-PP row are removed.
+| D565 | AR | is-distinct-from (9 rows) and bitwise-ops (5 of 6) ported; bitwise xor stays deferred (SQLite `^` has no closed reason, needs a protected-file change) | decisions/D565.md |
+| D566 | AR | grouping-sets: `Node::Grouping`, `sql::{cube, rollup, grouping_sets, together}` for `group_by` (PostgreSQL; SQLite Unsupported) | decisions/D566.md |

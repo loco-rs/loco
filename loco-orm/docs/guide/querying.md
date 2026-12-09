@@ -6604,3 +6604,25 @@ target already stored (Rails: the child is visible to the join model's add callb
 `car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and
 reads them from `NewValues`. Rails: `attributes_after_initialize["car_id"]` is the owner's id. `after_initialize`
 itself still runs, without the key, when the builder is created.
+
+## 167. `CUBE`, `ROLLUP` and `GROUPING SETS` (AR, D566)
+
+PostgreSQL can group by several dimensions in one pass. `cube`, `rollup` and `grouping_sets` take a tuple of
+columns and go to `group_by`; `together` makes one parenthesised dimension out of several columns. SQLite has none
+of these and answers `Error::Unsupported`.
+
+```rust
+use loco_orm::sql::*;
+
+// GROUP BY ROLLUP ("users"."name", "users"."bool")
+let totals = User::query()
+    .group_by(rollup((User::name, User::bool)))
+    .select(count_of(User::id));
+
+// GROUP BY CUBE (("users"."name"), ("users"."bool", "users"."created_at"))
+let cells = User::query()
+    .group_by(cube((together((User::name,)), together((User::bool, User::created_at)))))
+    .select(count_of(User::id));
+```
+
+Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.

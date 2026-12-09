@@ -167,3 +167,129 @@ async fn arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_nil()
     rows.expect("query");
     check_sql("L15", &sql);
 }
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with_array_arguments() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by(cube((User::name, User::bool)))
+        .select(count_of(User::id));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with_cubedimension_argument() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by(cube((User::name, User::bool)))
+        .select(count_of(User::id));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by(cube((together((User::name,)), together((User::bool, User::created_at)))))
+        .select(count_of(User::id));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_array_arguments() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by(grouping_sets((User::name, User::bool)))
+        .select(count_of(User::id));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_cubedimension_argument() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by(grouping_sets((User::name, User::bool)))
+        .select(count_of(User::id));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by(grouping_sets((together((User::name,)), together((User::bool, User::created_at)))))
+        .select(count_of(User::id));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_array_arguments() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by(rollup((User::name, User::bool)))
+        .select(count_of(User::id));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_cubedimension_argument() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by(rollup((User::name, User::bool)))
+        .select(count_of(User::id));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .group_by(rollup((together((User::name,)), together((User::bool, User::created_at)))))
+        .select(count_of(User::id));
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
+    check_sql("L15", &sql);
+}

@@ -3,7 +3,7 @@
 use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
 
-use crate::ast::{BinOp, FrameBound, FrameUnit, Func, Node, Nulls, OrderAst, WindowAst};
+use crate::ast::{BinOp, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, WindowAst};
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
@@ -2247,3 +2247,95 @@ expr_arithmetic! {
     Mul, mul, Mul;
     Div, div, Div;
 }
+
+/// A `GROUP BY` element that groups by several dimensions at once (PostgreSQL's
+/// `CUBE`, `ROLLUP` and `GROUPING SETS`; D565). Built by [`cube`], [`rollup`] and
+/// [`grouping_sets`], read by `group_by`. SQLite has none of them: the statement fails
+/// with `Error::Unsupported`.
+#[derive(Clone, Debug)]
+pub struct GroupingElement<S> {
+    pub(crate) node: Node,
+    _marker: PhantomData<fn() -> S>,
+}
+
+/// One dimension of a grouping: a column or expression, or a parenthesised group of them
+/// built by [`together`].
+pub trait Dimension {
+    /// The tables the dimension reads.
+    type Scope;
+    #[doc(hidden)]
+    fn dimension_node(self) -> Node;
+}
+
+impl<X: IntoExpr> Dimension for X {
+    type Scope = X::Scope;
+    fn dimension_node(self) -> Node {
+        self.into_node()
+    }
+}
+
+/// Several columns that form one dimension: `CUBE ((a, b), c)` rather than `CUBE (a, b, c)`.
+#[derive(Clone, Debug)]
+pub struct Together<T>(T);
+
+/// A parenthesised group of columns taken as one dimension of [`cube`], [`rollup`] or
+/// [`grouping_sets`].
+pub fn together<T: RowCompare>(columns: T) -> Together<T> {
+    Together(columns)
+}
+
+impl<T: RowCompare> Dimension for Together<T> {
+    type Scope = T::Scope;
+    fn dimension_node(self) -> Node {
+        self.0.row_node()
+    }
+}
+
+/// A tuple of [`Dimension`]s.
+pub trait Dimensions {
+    /// The tables the dimensions read.
+    type Scope;
+    #[doc(hidden)]
+    fn dimension_nodes(self) -> Vec<Node>;
+}
+
+macro_rules! dimensions {
+    ($(($t:ident, $i:tt)),+) => {
+        impl<$($t: Dimension),+> Dimensions for ($($t,)+) {
+            type Scope = ($($t::Scope,)+);
+            fn dimension_nodes(self) -> Vec<Node> {
+                vec![$(self.$i.dimension_node()),+]
+            }
+        }
+    };
+}
+dimensions!((A, 0));
+dimensions!((A, 0), (B, 1));
+dimensions!((A, 0), (B, 1), (C, 2));
+dimensions!((A, 0), (B, 1), (C, 2), (D, 3));
+
+fn grouping<D: Dimensions>(kind: GroupingKind, dimensions: D) -> GroupingElement<D::Scope> {
+    GroupingElement {
+        node: Node::Grouping(kind, dimensions.dimension_nodes()),
+        _marker: PhantomData,
+    }
+}
+
+/// `CUBE (a, b, ..)`: a group for every combination of the dimensions (PostgreSQL).
+pub fn cube<D: Dimensions>(dimensions: D) -> GroupingElement<D::Scope> {
+    grouping(GroupingKind::Cube, dimensions)
+}
+
+/// `ROLLUP (a, b, ..)`: a group for every prefix of the dimensions (PostgreSQL).
+pub fn rollup<D: Dimensions>(dimensions: D) -> GroupingElement<D::Scope> {
+    grouping(GroupingKind::Rollup, dimensions)
+}
+
+/// `GROUPING SETS (a, b, ..)`: a group for each listed dimension (PostgreSQL).
+pub fn grouping_sets<D: Dimensions>(dimensions: D) -> GroupingElement<D::Scope> {
+    grouping(GroupingKind::Sets, dimensions)
+}
+
+/// Witness: a [`GroupingElement`] given to `group_by`.
+#[doc(hidden)]
+pub struct ByGrouping<I>(PhantomData<fn() -> I>);
