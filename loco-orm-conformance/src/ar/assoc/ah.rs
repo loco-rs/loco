@@ -281,6 +281,57 @@ pub struct AhEssayRaw {
 }
 crate::ser_model!(AhEssayRaw);
 
+// ---- eager_test.rb L1472: preloading the polymorphic `writer` of an author's essays (SR) --------
+
+/// `Author` with `has_many :essays, primary_key: :name, as: :writer`.
+#[model(table = "authors")]
+#[has_many(essays: SrEssay, as = writer, primary_key = name)]
+pub struct SrAuthor {
+    pub id: Id<SrAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+crate::ser_model!(SrAuthor);
+
+/// `Owner` (`owners`, keyed on `owner_id`), read by the essay's name.
+#[model(table = "owners")]
+pub struct SrOwner {
+    #[key]
+    pub owner_id: Id<SrOwner>,
+    pub name: Option<String>,
+    pub essay_id: Option<String>,
+}
+crate::ser_model!(SrOwner);
+
+/// `Essay`: `belongs_to :writer, primary_key: :name, polymorphic: true`, `has_one :owner,
+/// primary_key: :name`.
+#[model(table = "essays")]
+#[has_one(owner: SrOwner, foreign_key = essay_id, primary_key = name)]
+pub struct SrEssay {
+    pub id: Id<SrEssay>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+    #[morph_to(SrAuthor = "Author", primary_key = name)]
+    pub writer: Option<SrEssayWriter>,
+    pub category_id: Option<String>,
+    pub author_id: Option<String>,
+    pub book_id: Option<i64>,
+}
+crate::ser_model!(SrEssay);
+
+impl crate::ser::Ser for SrEssayWriterRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::SrAuthor(a) => a.ser(),
+        }
+    }
+}
+
 // ---- join_model_test.rb: a stored tagging adopted by a new post (D436) -----------------------
 
 /// `Post` with `has_one :tagging, as: :taggable` (`join_model_test.rb:145`); `title` and `body`
@@ -306,3 +357,59 @@ pub struct AhOneTagging {
     pub taggable: Option<AhOneTaggable>,
 }
 crate::ser_model!(AhOneTagging);
+
+// ---- nested_through_associations_test.rb L642: a through over a string key with `as: :writer` (SR) ----
+
+/// `Post`: `has_and_belongs_to_many :categories`, `has_many :essays, through: :categories`,
+/// `has_many :authors_of_essays_named_bob, -> { where(name: "Bob") }, through: :essays,
+/// source: :writer, source_type: "Author"`.
+#[model(table = "posts")]
+#[has_and_belongs_to_many(categories: SrNCategory, join_table = "categories_posts", foreign_key = "post_id", association_foreign_key = "category_id")]
+#[has_many(essays: SrNEssay, through = categories, source = essays)]
+#[has_many(authors_of_essays_named_bob: SrAuthor, through = essays, source = writer, scope = |q| q.filter(SrAuthor::name.eq("Bob")))]
+pub struct SrNPost {
+    pub id: Id<SrNPost>,
+    pub title: String,
+    pub body: String,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+}
+crate::ser_model!(SrNPost);
+
+/// `Category#essays`: `has_many :essays, primary_key: :name`, the `Author`-written ones (the
+/// `writer_type` test of the `source_type` is the link's filter, as for `HmCategory`).
+#[model(table = "categories")]
+#[has_many(essays: SrNEssay, foreign_key = category_id, primary_key = name, scope = |q| q.filter(SrNEssay::writer_type.eq("Author")))]
+pub struct SrNCategory {
+    pub id: Id<SrNCategory>,
+    pub name: String,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub categorizations_count: Option<i32>,
+}
+crate::ser_model!(SrNCategory);
+
+/// `Essay#writer` over `authors.name`, read as a plain `belongs_to`.
+#[model(table = "essays")]
+#[belongs_to(writer: SrAuthor, foreign_key = writer_id, primary_key = name)]
+pub struct SrNEssay {
+    pub id: Id<SrNEssay>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub name: Option<String>,
+    pub writer_id: Option<String>,
+    pub writer_type: Option<String>,
+    pub category_id: Option<String>,
+    pub author_id: Option<String>,
+    pub book_id: Option<i64>,
+}
+crate::ser_model!(SrNEssay);
+
+/// `Post::CategoryPost` (`categories_posts`).
+#[model(table = "categories_posts")]
+pub struct SrNCategoryPost {
+    pub id: Id<SrNCategoryPost>,
+    pub category_id: Id<SrNCategory>,
+    pub post_id: Id<SrNPost>,
+}
+crate::ser_model!(SrNCategoryPost);

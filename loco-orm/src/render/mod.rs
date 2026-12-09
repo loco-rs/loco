@@ -22,6 +22,38 @@ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     Ok(statement)
 }
 
+/// Rails' limited-ids select (`eager_load` under a limit): `DISTINCT`, the key alone on SQLite, or
+/// each order expression `AS alias_N` ahead of the key on Postgres (which requires an `ORDER BY`
+/// expression in a `DISTINCT` select list). Returns the statement and the key's column position.
+pub fn limited_ids(
+    ast: &SelectAst,
+    key: crate::ast::Node,
+    dialect: Dialect,
+) -> Result<(Statement, usize)> {
+    use crate::ast::Node;
+    const ALIASES: [&str; 8] = [
+        "alias_0", "alias_1", "alias_2", "alias_3", "alias_4", "alias_5", "alias_6", "alias_7",
+    ];
+    let mut inner = ast.clone();
+    let (columns, key_at) = if dialect == Dialect::Postgres {
+        let mut columns: Vec<Node> = inner
+            .order
+            .iter()
+            .zip(ALIASES)
+            .map(|(o, a)| Node::Aliased(Box::new(o.expr.clone()), a))
+            .collect();
+        let at = columns.len();
+        columns.push(key);
+        (columns, at)
+    } else {
+        (vec![key], 0)
+    };
+    inner.columns = columns;
+    inner.group_by = Vec::new();
+    inner.distinct = true;
+    Ok((select(&inner, dialect)?, key_at))
+}
+
 /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).
 pub fn select_inline(ast: &SelectAst, dialect: Dialect) -> Result<String> {
     select::select_inline(ast, dialect)

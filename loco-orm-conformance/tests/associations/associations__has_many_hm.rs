@@ -7,7 +7,7 @@
 //! on term order).
 use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::sql::Sql;
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm::has_inverse;
 use loco_orm_conformance::ar::assoc::f1::{Post as F1Post, Reader as F1Reader};
 use loco_orm_conformance::ar::assoc::h3::{HMinivan, HSpeedometer};
@@ -18,6 +18,7 @@ use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm::validate::{Valid, ValidationContext};
 use loco_orm_conformance::ar::vi::{ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFamousShipContext};
 use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, ShBlogPost, ShComment};
+use loco_orm_conformance::ar::assoc::mg::{MgDeveloper, MgFirm};
 use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::ab::CountedTaggedPost;
 use loco_orm_conformance::ar::assoc::nq::NqPost;
@@ -623,15 +624,6 @@ async fn associations__has_many_associations__test_no_sql_should_be_fired_if_ass
     check("L552/1:assert_equal", &sql.statements.len());
     let (_, sql) = capture(async { bulbs.last().map(|b| b.id) }).await;
     check("L556/1:assert_equal", &sql.statements.len());
-}
-
-#[tokio::test]
-async fn associations__has_many_associations__test_find_should_append_to_association_order() {
-    // Rails L673: order_values
-    if gap("order_values") {
-        return;
-    }
-    unreachable!("known gap: order_values");
 }
 
 #[tokio::test]
@@ -1251,6 +1243,29 @@ async fn associations__has_many_associations__test_associations_autosaves_when_o
     check("L2941", &car.saved_change_to(AuCar::name));
     check("L2943", &car.related(AuCar::bulbs).count(&tx).await.unwrap());
     check("L2944", &car.related(AuCar::tires).count(&tx).await.unwrap());
+}
+
+#[tokio::test]
+async fn associations__has_many_associations__test_association_size_calculation_works_with_default_scoped_selects_when_not_previously_fetched(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Firm.has_many :developers_with_select, -> { select("id, name, first_name") }`: `size`
+    // counts the rows without reading them.
+    let firm = MgFirm::new().name("Firm").create(&tx).await.unwrap();
+    for _ in 0..5 {
+        MgDeveloper::new()
+            .name("Developer")
+            .firm_id(firm.id)
+            .create(&tx)
+            .await
+            .unwrap();
+    }
+    let same_firm = MgFirm::find(firm.id, &tx).await.unwrap();
+    check(
+        "L3033",
+        &(same_firm.related(MgFirm::developers_with_select).size(&tx).await.unwrap() as i64),
+    );
 }
 
 #[tokio::test]

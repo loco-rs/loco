@@ -16,7 +16,7 @@ pub use assoc::{
 pub(crate) use graph::validates as validates_children;
 pub use graph::{Belongs, BelongsBoth, BelongsMorph, Attached, Destroy, Graph, HabtmKid, InnerError, NestedError, Has, IntoChild, Kid, Kids, Member, NewValues, Owner, Parent, Pending, RawTarget, SetIds, Through};
 pub use nested::{
-    nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
+    nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel, ScopedGraph,
     NestedParams, NestedRel,
 };
 pub mod callbacks;
@@ -2315,6 +2315,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self.changes()
             .iter()
             .any(|c| columns.contains(&c.column().name()))
+    }
+
+    /// Whether the changeset changes the polymorphic reference `field` (Rails
+    /// `author_changed?` of a `belongs_to :author, polymorphic: true`): its key columns or its
+    /// kind column. Moving to another model with the same key still changes the kind.
+    #[must_use]
+    pub fn morph_changed<P: crate::model::Morph<Model = M>>(&self, _field: P) -> bool {
+        self.changes().iter().any(|c| {
+            let name = c.column().name();
+            name == P::TYPE_COLUMN || P::ID_COLUMNS.contains(&name)
+        })
     }
 
     /// Drop every pending change (Rails `restore_attributes`).

@@ -98,14 +98,37 @@ async fn relations__test_count_with_distinct() {
 
 #[tokio::test]
 async fn relations__test_preloading_with_associations_and_merges() {
-    // `Comment.joins(:post).merge(Post.preload(:readers).joins(:readers))` and then
-    // `result_comment.post.readers`: a preload of the merged-in model's relation. `merge_joined`
-    // takes the other query's conditions, order and joins, not its loads (GAPS-PP).
-    if known_gap(OracleDialect::Sqlite, "merge-foreign-preload")
-        || known_gap(OracleDialect::Postgres, "merge-foreign-preload")
-    {
-        return;
-    }
+    use loco_orm_conformance::ar::assoc::cb::{MpComment, MpPost, MpReader};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = MpPost::new().title("Uhuu").body("body").create(&tx).await.unwrap();
+    let reader = MpReader::new()
+        .post_id(i32::try_from(*post.id.get()).unwrap())
+        .person_id(1)
+        .create(&tx)
+        .await
+        .unwrap();
+    let comment = MpComment::new().post_id(post.id).body("body").create(&tx).await.unwrap();
+    // `Post.preload(:readers).joins(:readers).where(title: "Uhuu")` merged into `Comment.joins(:post)`:
+    // the merged query's loads come with it, under `post`.
+    let post_rel = MpPost::query()
+        .with(MpPost::readers)
+        .join(MpPost::readers)
+        .filter(MpPost::title.eq("Uhuu"));
+    let found = MpComment::query()
+        .join(MpComment::post)
+        .merge_joined_loading(MpComment::post, post_rel)
+        .all(&tx)
+        .await
+        .unwrap();
+    let result = found.first().unwrap();
+    // `assert_no_queries { result_comment.post.readers.to_a }`: the readers are loaded.
+    let readers = result.post().readers().to_vec();
+    check("L720/0:assert", &(result.id == comment.id));
+    check("L722/1:assert", &(result.post().id == post.id));
+    check("L722/2:assert_equal", &readers);
+    check("L729/0:assert", &(result.id == comment.id));
+    check("L731/2:assert_equal", &readers);
 }
 
 // `skip_query_cache!` (D119): `Post.cache { .. }` is a `Cached` over the transaction.

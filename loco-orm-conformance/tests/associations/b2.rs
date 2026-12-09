@@ -1,5 +1,4 @@
 //! Unit B2 (D184): the `belongs_to_associations_test` remainder.
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::b2::*;
 use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhEssayRaw, AhEssayWriter};
 use loco_orm_conformance::ar::assoc::Author;
@@ -565,16 +564,6 @@ async fn associations__belongs_to_associations__test_optional_relation() {
     let account = Account::new().credit_limit(10).create(&tx).await.unwrap();
     let stored = Account::find(account.id, &tx).await.unwrap();
     check("L158", &stored.firm_id.is_none());
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_destroy_with_destroyed_parent(
-) {
-    // Loco sends the parent `UPDATE` when the parent row is gone; Rails sends none.
-    if gap("touch-relation") {
-        return;
-    }
-    unreachable!("known gap: touch-relation");
 }
 
 #[tokio::test]

@@ -99,6 +99,7 @@ crate::ser_model!(AuthorFavorite);
 #[has_many(people_with_callbacks: Person, through = readers, source = person,
     before_add = pwc_before_add, after_add = pwc_after_add,
     before_remove = pwc_before_remove, after_remove = pwc_after_remove)]
+#[has_many(single_people: Person, through = readers, source = person)]
 #[has_many(taggings: PostTagging, as = taggable)]
 #[has_many(tags: Tag, through = taggings, source = tag)]
 pub struct Post {

@@ -186,3 +186,37 @@ impl Callbacks for CbBulb {
         });
     }
 }
+
+// ---- `Comment.joins(:post).merge(Post.preload(:readers))` (relations_test.rb L711) ------------
+
+/// `Reader` of a `MpPost`.
+#[model(table = "readers")]
+pub struct MpReader {
+    pub id: Id<MpReader>,
+    pub post_id: i32,
+    pub person_id: i32,
+    #[column(default)]
+    pub skimmer: Option<bool>,
+    pub first_post_id: Option<i32>,
+}
+crate::ser_model!(MpReader);
+
+/// `Post`: `has_many :readers`.
+#[model(table = "posts")]
+#[has_many(readers: MpReader, foreign_key = post_id)]
+pub struct MpPost {
+    pub id: Id<MpPost>,
+    pub title: String,
+    pub body: String,
+}
+crate::ser_model!(MpPost);
+
+/// `Comment`: `belongs_to :post`.
+#[model(table = "comments")]
+#[belongs_to(post: MpPost)]
+pub struct MpComment {
+    pub id: Id<MpComment>,
+    pub post_id: Id<MpPost>,
+    pub body: String,
+}
+crate::ser_model!(MpComment);
