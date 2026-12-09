@@ -287,6 +287,201 @@ STEPS["cms.20"] = lambda do
       .pluck("pages.path", Arel.sql("COUNT(c.id)")).map { |p, c| { path: p, children: c } }
 end
 
+# ---------------------------------------------------------------- writes
+
+# Closed error labels for the AR exceptions a unit can raise.
+def ar_err(e)
+  case e
+  when ActiveRecord::RecordNotUnique then { error: "unique_violation" }
+  when ActiveRecord::InvalidForeignKey then { error: "foreign_key_violation" }
+  when ActiveRecord::StaleObjectError then { error: "stale" }
+  when ActiveRecord::NotNullViolation then { error: "not_null_violation" }
+  when ActiveRecord::CheckViolation then { error: "check_violation" }
+  else raise e
+  end
+end
+
+# Insert a page, its version 1, and point current_version_id at it (cms.21/22/23/40).
+def create_page(site, parent_id, slug, title, body, author)
+  slug = nfc(slug)
+  parent = parent_id && Page.find(parent_id)
+  path = parent ? "#{parent.path}/#{slug}" : "/#{slug}"
+  depth = parent ? parent.depth + 1 : 0
+  position = (Page.where(site_id: site, parent_id: parent_id).maximum(:position) || 0) + 1
+  page = Page.create!(site_id: site, parent_id: parent_id, slug: slug, path: path, path_digest: digest(path),
+                      depth: depth, position: position, title: title, status: "draft", author_id: author,
+                      template: "default", metadata: {}, created_at: NOW, updated_at: NOW)
+  v = PageVersion.create!(page_id: page.id, version_number: 1, title: title, body: body, body_format: "markdown",
+                          author_id: author, change_note: nil, created_at: NOW)
+  page.update_columns(current_version_id: v.id)
+  [page, v]
+end
+
+def create_page_unit(parent_id, slug)
+  ActiveRecord::Base.transaction do
+    page, v = create_page(1, parent_id, slug, "Careers", "# Careers\n", 2)
+    { page: { id: page.id, path: page.path, depth: page.depth, position: page.position }, version_id: v.id }
+  end
+rescue ActiveRecord::ActiveRecordError => e
+  ar_err(e)
+end
+
+# cms.21 create_page_with_version.
+STEPS["cms.21"] = -> { create_page_unit(2, "careers") }
+# cms.22 duplicate_child_slug.
+STEPS["cms.22"] = -> { create_page_unit(2, "team") }
+# cms.23 duplicate_root_slug.
+STEPS["cms.23"] = -> { create_page_unit(nil, "home") }
+
+# Edit a page loaded earlier: new version + optimistic update (cms.24/25).
+def edit_page(page, title, body, author)
+  ActiveRecord::Base.transaction do
+    n = PageVersion.where(page_id: page.id).maximum(:version_number)
+    v = PageVersion.create!(page_id: page.id, version_number: n + 1, title: title, body: body,
+                            body_format: "markdown", author_id: author, change_note: nil, created_at: NOW)
+    page.update!(title: title, current_version_id: v.id, updated_at: NOW)
+    { version_number: n + 1, lock_version: page.lock_version }
+  end
+rescue ActiveRecord::ActiveRecordError => e
+  ar_err(e)
+end
+
+# cms.24 edit_page_new_version.
+STEPS["cms.24"] = -> { edit_page(Page.find(2), "About us", "About us, rewritten.\n", 1) }
+
+# cms.25 edit_page_stale.
+STEPS["cms.25"] = lambda do
+  a = Page.find(2)
+  b = Page.find(2)
+  { a: edit_page(a, "About us", "About us, rewritten.\n", 1), b: edit_page(b, "About B", "About B.\n", 1) }
+end
+
+SUBTREE = <<~SQL
+  WITH RECURSIVE t(id, path, depth) AS (
+    SELECT id, path, depth FROM pages WHERE id = ?
+    UNION ALL SELECT p.id, p.path, p.depth FROM pages p JOIN t ON p.parent_id = t.id)
+  SELECT id, path, depth FROM t ORDER BY depth, id
+SQL
+
+# Re-parent and/or rename a page; rewrite path, digest and depth of its subtree (cms.26/43).
+def relocate(root, new_parent, new_slug, new_position)
+  tree = rows(SUBTREE, root)
+  _, old_root, old_depth = tree[0]
+  page = Page.find(root)
+  parent_id = new_parent || page.parent_id
+  raise ConflictError if new_parent && tree.any? { |id, _, _| id == new_parent }
+  slug = nfc(new_slug || page.slug)
+  if parent_id
+    pp = Page.find(parent_id)
+    new_root = "#{pp.path}/#{slug}"
+    new_depth = pp.depth + 1
+  else
+    new_root = "/#{slug}"
+    new_depth = 0
+  end
+  tree.map do |id, path, depth|
+    new = new_root + path[old_root.length..]
+    d = depth - old_depth + new_depth
+    attrs = { path: new, path_digest: digest(new), depth: d, updated_at: NOW }
+    attrs.merge!(parent_id: parent_id, slug: slug, position: new_position || page.position) if id == root
+    Page.where(id: id).update_all(attrs)
+    { id: id, old: path, new: new, depth: d }
+  end
+end
+
+class ConflictError < StandardError; end
+
+def add_redirect(from, to)
+  Redirect.create!(site_id: 1, from_path: from, from_path_digest: digest(from), to_path: to, status_code: 301,
+                   hits: 0, last_hit_at: nil, created_at: NOW, updated_at: NOW)
+end
+
+def app_err(e)
+  case e
+  when ConflictError then { error: "conflict" }
+  else raise e
+  end
+end
+
+# cms.26 move_subtree.
+STEPS["cms.26"] = lambda do
+  ActiveRecord::Base.transaction do
+    moved = relocate(3, 1, nil, 1)
+    moved.each { |m| add_redirect(m[:old], m[:new]) }
+    { moved: moved.sort_by { |m| m[:new] }.map { |m| { id: m[:id], path: m[:new], depth: m[:depth] } },
+      redirects: moved.size }
+  end
+rescue ConflictError, ActiveRecord::ActiveRecordError => e
+  e.is_a?(ConflictError) ? app_err(e) : ar_err(e)
+end
+
+# cms.27 move_into_own_subtree.
+STEPS["cms.27"] = lambda do
+  ActiveRecord::Base.transaction do
+    relocate(2, 5, nil, nil)
+    nil
+  end
+rescue ConflictError => e
+  app_err(e)
+end
+
+# cms.28 delete_page_with_children.
+STEPS["cms.28"] = lambda do
+  Page.where(id: 2).delete_all
+  { deleted: true }
+rescue ActiveRecord::ActiveRecordError => e
+  ar_err(e)
+end
+
+# cms.29 delete_leaf_page_cleanup.
+STEPS["cms.29"] = lambda do
+  ActiveRecord::Base.transaction do
+    taggings = Tagging.where(taggable_type: "Page", taggable_id: 4)
+    comments = Comment.where(commentable_type: "Page", commentable_id: 4)
+    attachments = Attachment.where(attachable_type: "Page", attachable_id: 4)
+    out = { taggings: taggings.count, comments: comments.count, attachments_detached: attachments.count,
+            versions: PageVersion.where(page_id: 4).count }
+    taggings.order(:id).pluck(:tag_id).each { |t| Tag.where(id: t).update_all("taggings_count = taggings_count - 1") }
+    taggings.delete_all
+    comments.delete_all
+    attachments.update_all(attachable_type: nil, attachable_id: nil, updated_at: NOW)
+    Page.where(id: 4).delete_all
+    out
+  end
+end
+
+# One publish pass over due pages and posts (cms.30/31).
+def publish_due
+  ActiveRecord::Base.transaction do
+    [Page, Post].map do |m|
+      ids = m.where(status: "scheduled").where("publish_at <= ?", NOW).order(:id).pluck(:id)
+      ids.each do |id|
+        m.where(id: id).update_all(["status = 'published', published_at = publish_at, publish_at = NULL, updated_at = ?", NOW])
+      end
+      ids
+    end
+  end
+end
+
+# cms.30 publish_due.
+STEPS["cms.30"] = lambda do
+  pages, posts = publish_due
+  { pages: pages, posts: posts }
+end
+
+# cms.43 rename_slug_with_redirects.
+STEPS["cms.43"] = lambda do
+  ActiveRecord::Base.transaction do
+    moved = relocate(2, nil, "about-us", nil)
+    repointed = 0
+    moved.each do |m|
+      repointed += Redirect.where(to_path: m[:old]).update_all(to_path: m[:new], updated_at: NOW)
+    end
+    moved.each { |m| add_redirect(m[:old], m[:new]) }
+    { pages_updated: moved.size, redirects_created: moved.size, redirects_repointed: repointed }
+  end
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })

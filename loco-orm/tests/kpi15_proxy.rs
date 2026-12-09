@@ -46,7 +46,7 @@ async fn rig_with(table: &str, deadline: Option<Duration>) -> Option<Rig> {
     let (proxy, via) = Proxy::start(&url).await;
     let mut options = ConnectOptions::new(&via).max_connections(1);
     if let Some(d) = deadline {
-        options = options.client_timeout(d).acquire_timeout(d * 2);
+        options = options.client_timeout(d);
     }
     let through = Db::connect_with(options).await.unwrap();
     Some(Rig {
@@ -481,14 +481,13 @@ async fn blackhole_streamed_read_ends_by_the_deadline() {
         started.elapsed()
     );
     // Between two batches the pool's release ping meets the blackhole and drops the connection;
-    // the reconnect then waits in the same blackhole until `acquire_timeout`. Either end is
-    // retryable and bounded.
+    // the reconnect is bounded by the same deadline (D631), so it is `ConnectionLost` too.
     assert!(
         matches!(
             err,
             Error::ConnectionLost {
                 phase: Phase::BeforeSend
-            } | Error::PoolTimeout
+            }
         ) && err.is_retryable(),
         "{err:?}"
     );

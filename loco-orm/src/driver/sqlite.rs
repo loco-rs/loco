@@ -171,7 +171,10 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             Bind::Date(v) => query.bind(v.format(DATE_FORMAT).to_string()),
             Bind::Time(v) => query.bind(v.format(TIME_FORMAT).to_string()),
             Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
-            Bind::Decimal(v) => query.bind(v.to_string()),
+            Bind::Decimal(v) => match decimal_as_real(&v) {
+                Some(real) => query.bind(real),
+                None => query.bind(v.to_string()),
+            },
             Bind::Numeric(v) => query.bind(v),
             Bind::Json(v) => query.bind(v.to_string()),
             Bind::Array(..) => return Err(NO_ARRAYS),
@@ -391,6 +394,16 @@ pub(super) fn get_uuid(row: &SqliteRow, index: usize) -> Result<Option<Uuid>> {
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a UUID: {e}"))),
     }
+}
+
+/// A decimal SQLite compares correctly against a numeric expression such as `SUM(..)`: bound as
+/// a number when the float reads back as the same decimal, else as text (a text bind is only
+/// coerced by a column's affinity, never against an aggregate).
+pub(super) fn decimal_as_real(v: &Decimal) -> Option<f64> {
+    use std::str::FromStr;
+    let f = f64::try_from(*v).ok()?;
+    let back = Decimal::from_str(&format!("{f}")).ok()?;
+    (back == *v).then_some(f)
 }
 
 pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decimal>> {

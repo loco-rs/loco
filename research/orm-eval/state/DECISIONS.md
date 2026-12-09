@@ -1761,6 +1761,7 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D763 | IN | KPI 14 AR leg run live: qgen dumps seeded trees as JSON, Ruby/Arel (Rails 8.1.4.1) rebuilds them on sqlite+pg, diff vs loco: 4200 (tree,dialect) pairs, 0 diffs | decisions/D763.md |
 | D764 | IN | KPI 14 AR leg extended: grouped count/sum/min/max + explicit nulls_first/last ordering vs live ActiveRecord, seeds default+777, 4200 pairs, 0 diffs | decisions/D764.md |
 | D765 | IN | KPI 17 perf vs raw sqlx (loco-orm/benches/kpi17.rs): 6 ops x sqlite/pg, ratios 1.00-1.25; only sqlite insert_many of 1000 over 1.5x (1.52, pg 1.43), per-row Bind/coercion cost, flagged | decisions/D765.md |
+| D766 | IN | insert_many(1000): render moves binds (insert_owned), sqlite 1.52 -> 1.18; pg stays 1.3-1.47 because D145 COPY runs at 1000 rows (nocopy 1.00-1.23); threshold left to parent | decisions/D766.md |
 | D543 | HP | D575 R01 triage: 50 rows, 5 flipped to port (strict_loading preload reads x4, `related(..).find` leaves the association unloaded), 45 stay na(R01) with the access as the subject | decisions/D543.md |
 | D583 | PY | D575 R09 in s–z: 61 rows read; 2 ported (transactions break/return commit), 1 has a typed form but needs a new model, 58 proposed n/a with reasons | decisions/D583.md |
 | D584 | PY | D575 R04 in n–z: 14 rows read; 0 ported, 14 proposed n/a (string/untyped inputs, runtime type registry, no-rounding decimal) | decisions/D584.md |
@@ -1796,6 +1797,7 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D623 | HP | relation/structural_compatibility_test: 4 rows ported by asking `Query::or` (D118) the compatibility question; no new API | decisions/D623.md |
 | D624 | HP | transactions_test test_transaction_per_thread ported: three tokio tasks, one transaction each, isolated db; no new API | decisions/D624.md |
 | D783 | SR | KPI 3 audit, seed 20261209: 244 sampled, 5 disagree (2.0%), 12 code-only mismatches; no rows flipped | decisions/D783.md |
+| D784 | SR | KPI 3 follow-up: 3 rows ported, persistence _3 stays na(R15) (MySQL-only; corrected 4/244 = 1.6%), polymorphic exists open, 11 reason codes fixed | decisions/D784.md |
 | D845 | AH | na(R12) re-triage: default_scoping L688 ported; L486/named L443/where_chain L218 proposed na | decisions/D845.md |
 D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest proposed n/a
 | D625 | HP | D575 re-triage of na(R13)/na(R07) approved by the coordinator: 7 groups stay na with their codes (schema_dumper datetime-type rows move to na(R15)), s* R09 leftovers stay na(R09); per_thread and structural_compatibility ported (D623/D624) | decisions/D625.md |
@@ -1809,10 +1811,11 @@ D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest propose
 D862: KPI 13 audit: 10/10 specs + invariants exist; 0/10 apps implemented (no ruby/, src/, gen.rs, corpus crate, corpus_diff.py)
 D863: KPI 13 ledger pilot slice 1: loco-orm-corpus crate + corpus_diff.py + G01 agrees with ActiveRecord
 | D846 | AH | calculations_test na(R03) re-triage: 13 rows ported (grouped functions, from option, multi-table pluck, having through association) | decisions/D846.md |
+| D640 | SX | KPI 13 jobs: timestamp text spelling normalised in corpus_diff; AR insert_all clock set explicitly (intentional, harness-side) | decisions/D640.md |
+| D702 | CB | KPI 13 analytics slice 1 (7/49 steps agree, A02 deferred(date-functions)) + KPI 8 fast mode in run.sh | decisions/D702.md |
 | D741 | MG | `Model::new_from(&record)` leaves out the lock version, as it leaves out the key and the managed timestamps, and starts from `column_defaults()`: a copy begins at the lock's default and its `changes()` has no lock entry. Fixture `ar::LockedCar` (cars with `#[lock_version]`, `initial = 0`). Unlocks dup test_dup_locking_column_is_cleared, test_dup_locking_column_is_not_dirty | decisions/D741.md |
 | D742 | MG | The readonly marker is not a missing feature: `Query::readonly()` / `Readonly<M>` exist (D219). A draft has no readonly state, so dup `test_not_readonly` is ported as "the copy's `create` does not fail". `test_is_readonly` stays na(R09): Rails keeps the flag on `dup`, D219 makes the copy of a `Readonly<M>` writable on purpose, so the oracle's `true` is a decided divergence | decisions/D742.md |
 D864: KPI 13 ledger slice 2: G02-G15 reads agree with ActiveRecord (15/43 ledger steps); full seed with periods/journals/entries/holds/snapshots/rates
-| D784 | SR | KPI 3 follow-up: 3 rows ported, persistence _3 stays na(R15) (MySQL-only; corrected 4/244 = 1.6%), polymorphic exists open, 11 reason codes fixed | decisions/D784.md |
 | D847 | AH | typed `%` / Rem operator in the expression DSL; calculations L402 ported | decisions/D847.md |
 | D848 | AH | KPI 6 no-Ruby-idioms scan: 0 leaks/dyn-any/ambient/unwrap; rulings needed for MorphLoaded Deref, 10 str-name, 12 expect | decisions/D848.md |
 | D629 | HP | `ConnectOptions::client_timeout(Duration)` (PG, default off, SQLite Unsupported): bounds each statement, commit and rollback; expiry returns `ConnectionLost{phase}` (deviation from `Timeout{Client}`, to match faults.toml) and discards the connection; per-query override not built | decisions/D629.md |
@@ -1823,3 +1826,11 @@ D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF
 | D743 | MG | `Model::new_from` runs the chain's `after_initialize` (with `None`, as `new()` does), as Rails `dup` runs `init_with`. Fixture `ar::DupTopic` (topics, callbacks) sets a flag. Unlocks dup test_dup_after_initialize_callbacks | decisions/D743.md |
 | D850 | AH | guide coverage batch 1: validation errors/messages/contexts written into basics §6, validate plumbing #[doc(hidden)] (unguided 322 → 278) | decisions/D850.md |
 | D851 | AH | guide coverage batch 2: write::* proxies/counters/nested errors/callback-chain spellings written into guide, macro plumbing #[doc(hidden)] (unguided 278 → 216) | decisions/D851.md |
+D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING SUM <> 0; regression test ag_decimal_aggregate; ledger G07 agrees
+D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
+D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; corpus_diff normalises zero-fraction timestamps; 18/19 agree (G13 deferred)
+| D605 | AR | ui probes stable under default and --all-features: guide_bookstore gated off under `cfg(trybuild)`; 25 stale stderr (D566 Within impls, fmt reflow) re-recorded after reading each diff; first-error-line audit lists the generic E0308 probes | decisions/D605.md |
+| D631 | HP | client_timeout also bounds the reconnect after a failed release ping (per-pool lost flag, PG acquire raced against one more deadline); the streamed-read blackhole now ends exactly as ConnectionLost{BeforeSend}; PgOpts is Clone | decisions/D631.md |
+| D900 | CM | cms corpus app harness conventions: six-digit time patch in run.rb, blob rendering in corpus_diff.py canon, one step per diff run, raw-SQL steps | decisions/D900.md |
+| D901 | CM | SQLite ON DELETE RESTRICT refusal (code 1811) maps to ForeignKeyViolation; found by cms.28; test on both dialects | decisions/D901.md |
+| D902 | CM | cms subtree rewrites bump lock_version on both sides (update_all hash semantics) | decisions/D902.md |

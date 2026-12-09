@@ -48,11 +48,15 @@ pub mod statement_cache;
 pub mod structure;
 
 /// The guide's bookstore models, for its doctests. Hidden, not public API.
-#[cfg(feature = "guide")]
+///
+/// Absent from trybuild's probe builds (`--cfg trybuild`): these models implement the column
+/// traits, so under `--all-features` rustc's "other types implement `X`" help list would name
+/// them and the recorded `.stderr` files would differ between feature sets (D605).
+#[cfg(all(feature = "guide", not(trybuild)))]
 #[doc(hidden)]
 #[path = "scope/bookstore.rs"]
 pub mod guide_bookstore;
-#[cfg(feature = "guide")]
+#[cfg(all(feature = "guide", not(trybuild)))]
 #[doc(hidden)]
 pub mod guide {
     pub use crate::guide_bookstore as bookstore;
@@ -183,7 +187,8 @@ pub mod sql {
         abs, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce, coalesce_of,
         concat, count, count_distinct, count_of, cube, dense_rank, extract, greatest,
         grouping_sets, joined, lag, lead, least, length, lower, max, min, null, rank, rollup,
-        row_number, sum, sum_distinct, together, upper, val, Bound, Frame, GroupingElement, Window,
+        row_number, rtrim, sum, sum_distinct, together, upper, val, Bound, Frame, GroupingElement,
+        Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
