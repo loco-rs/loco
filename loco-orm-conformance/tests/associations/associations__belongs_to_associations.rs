@@ -1027,6 +1027,19 @@ async fn associations__belongs_to_associations__test_natural_assignment() {
     let _ = citibank;
 }
 
+#[tokio::test]
+async fn associations__belongs_to_associations__test_natural_assignment_to_nil() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `client.firm = nil; client.save; client.association(:firm).reload`: the writer clears the key,
+    // and the re-read finds no owner.
+    let client = Client::find(3, &tx).await.unwrap();
+    let client = client.assoc(Client::firm).clear(&tx).await.unwrap();
+    let firm = client.related(Client::firm).first(&tx).await.unwrap();
+    check("L543", &firm.map(|f| f.id));
+    check("L544", &client.client_of);
+}
+
 // ---- unit DS (D217): `create_with` through a belongs_to ----------------------------------------------
 
 #[tokio::test]
