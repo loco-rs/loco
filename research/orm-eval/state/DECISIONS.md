@@ -1889,7 +1889,6 @@ D871: change_column using/using_back (PG USING), tests + guide; change-table row
 | D857 | AH | R01 re-triage batch 1: `valid?` sends no queries, nested_attributes 1091/1148 ported | decisions/D857.md |
 | D1030 | BE | pg-hstore/pg-citext/pg-bit-string: `HstoreArray`, `Citext`, `BitString` typed values and migration columns | decisions/D1030.md |
 | D1031 | BE | pool-config: `PoolStatus` busy/min/max, `Db::flush_pool`, `Db::prepopulate_pool`; rows stay deferred (no traces) | decisions/D1031.md |
-| D1032 | BE | sqlite-config: shared-cache mode and `read_uncommitted` isolation on SQLite; rows stay deferred (no traces) | decisions/D1032.md |
 | D961 | RF | PostgreSQL interval as PgInterval | decisions/D961.md |
 | D962 | RF | schema-qualified enum DDL | decisions/D962.md |
 | D963 | RF | range functions and set operators | decisions/D963.md |

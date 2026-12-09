@@ -7358,22 +7358,3 @@ db.flush_pool().await;
 Not built: a `waiting` count and `flush(minimum_idle)` (the driver does not say how long a connection has
 been idle), and a timer-based keepalive (a `keepalive` validates a connection when it is handed out).
 
-
-## 184. SQLite shared cache and `read_uncommitted` (BE, D1032)
-
-Rails' sqlite3 adapter accepts `isolation: :read_uncommitted` only when the database was opened
-with the shared-cache flag. The same here:
-
-```rust,ignore
-let db = Db::connect_with(ConnectOptions::new(url).shared_cache(true)).await?;
-assert!(db.shared_cache());
-db.transaction_with(TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx| {
-    // PRAGMA read_uncommitted = 1 holds here
-    Ok::<_, Error>(())
-}).await?;
-// back to 0 on the connection after the COMMIT or ROLLBACK
-```
-
-Without `shared_cache(true)` the call is `Error::TransactionIsolation` ("You need to enable the
-shared-cache mode in order to use read_uncommitted"). Every other level stays
-`Error::TransactionIsolation` on SQLite. `shared_cache` is ignored on PostgreSQL.
