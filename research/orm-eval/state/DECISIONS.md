@@ -1780,3 +1780,5 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D842 | AH | D575 R03 associations sweep complete: no new ports; eager L1092/L1365/L1501 and has_many L828/L873/L887 proposed n/a under D118 | decisions/D842.md |
 | D843 | AH | Coordinator rulings on D842: eager L1092/L1365/L1501 and has_many L828/L873/L887 stay na(R03) | decisions/D843.md |
 | D844 | AH | na(R12) re-triage: schema_definitions 5 rows ported via Schema::recorded | decisions/D844.md |
+| D623 | HP | relation/structural_compatibility_test: 4 rows ported by asking `Query::or` (D118) the compatibility question; no new API | decisions/D623.md |
+| D624 | HP | transactions_test test_transaction_per_thread ported: three tokio tasks, one transaction each, isolated db; no new API | decisions/D624.md |

@@ -1004,7 +1004,8 @@ area = "transactions"
 ruby = "test_transaction_per_thread"
 class = "ConcurrentTransactionTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
+tags = ["was:na(R07)", "spec:D624"]
 
 [[test]]
 id = "transactions__test_transaction_isolation_read_committed"
