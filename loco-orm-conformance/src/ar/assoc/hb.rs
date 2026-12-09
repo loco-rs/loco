@@ -563,6 +563,46 @@ impl CommentAllAs for loco_orm::Query<F1Comment, F1Comment, ()> {
     }
 }
 
+/// `SuperPirate` (`nested_attributes_test.rb:1220`): `has_many :treasures, as: :looter,
+/// extend: Pirate::PostTreasuresExtension` with `accepts_nested_attributes_for :treasures`.
+#[model(table = "pirates", params)]
+#[has_many(treasures: SuperTreasure, as = looter, nested)]
+pub struct SuperPirate {
+    pub id: Id<SuperPirate>,
+    pub catchphrase: Option<String>,
+}
+crate::ser_model!(SuperPirate);
+
+/// A `Treasure` looted by a `SuperPirate`.
+#[model(table = "treasures", params)]
+pub struct SuperTreasure {
+    pub id: Id<SuperTreasure>,
+    pub name: Option<String>,
+    #[morph_to(SuperPirate)]
+    pub looter: SuperTreasureLooter,
+}
+crate::ser_model!(SuperTreasure);
+
+/// `Pirate::PostTreasuresExtension#build`: `super({ name: "from extension" }.merge(attributes))`.
+/// The nested-attributes path builds each child through the association, so the extension is
+/// applied to the attributes before they become the nested params.
+pub trait PostTreasuresExtension: Sized {
+    /// The params of the child `build` makes from `attributes`.
+    fn build(attributes: serde_json::Value) -> Self;
+}
+
+impl PostTreasuresExtension for SuperTreasureParams {
+    fn build(attributes: serde_json::Value) -> Self {
+        let mut merged = serde_json::json!({ "name": "from extension" });
+        if let (Some(into), Some(from)) = (merged.as_object_mut(), attributes.as_object()) {
+            for (key, value) in from {
+                into.insert(key.clone(), value.clone());
+            }
+        }
+        serde_json::from_value(merged).unwrap()
+    }
+}
+
 /// `Comment::OopsExtension` (`comment.rb:33-43`): `def destroy_all(*) raise OopsError end`, added by
 /// `default_scope { extending OopsExtension }` and `scope :oops_comments`. A trait method cannot
 /// override an inherent one, so `extending` hands back a relation of its own type, whose
