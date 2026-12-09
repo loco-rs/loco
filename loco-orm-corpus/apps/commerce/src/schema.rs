@@ -250,9 +250,10 @@ pub struct Product {
 }
 
 #[model]
+#[belongs_to(product: Product)]
 pub struct Variant {
     pub id: Id<Variant>,
-    pub product_id: i64,
+    pub product_id: Id<Product>,
     pub sku: String,
     #[column(decimal(12, 2))]
     pub price_override: Option<Decimal>,
@@ -268,10 +269,12 @@ pub struct Warehouse {
 }
 
 #[model(table = "inventory_levels")]
+#[belongs_to(variant: Variant)]
+#[belongs_to(warehouse: Warehouse)]
 pub struct InventoryLevel {
     pub id: Id<InventoryLevel>,
-    pub variant_id: i64,
-    pub warehouse_id: i64,
+    pub variant_id: Id<Variant>,
+    pub warehouse_id: Id<Warehouse>,
     pub on_hand: i32,
     pub reserved: i32,
 }
@@ -288,10 +291,11 @@ pub struct DiscountCode {
 }
 
 #[model]
+#[belongs_to(customer: Customer)]
 pub struct Order {
     pub id: Id<Order>,
     pub number: String,
-    pub customer_id: Option<i64>,
+    pub customer_id: Option<Id<Customer>>,
     pub status: String,
     #[column(decimal(12, 2))]
     pub total: Decimal,
@@ -301,10 +305,12 @@ pub struct Order {
 }
 
 #[model(table = "line_items")]
+#[belongs_to(order: Order)]
+#[belongs_to(variant: Variant)]
 pub struct LineItem {
     pub id: Id<LineItem>,
-    pub order_id: i64,
-    pub variant_id: Option<i64>,
+    pub order_id: Id<Order>,
+    pub variant_id: Option<Id<Variant>>,
     pub sku: String,
     pub quantity: i32,
     #[column(decimal(12, 2))]
@@ -316,9 +322,10 @@ pub struct LineItem {
 }
 
 #[model]
+#[belongs_to(order: Order)]
 pub struct Payment {
     pub id: Id<Payment>,
-    pub order_id: i64,
+    pub order_id: Id<Order>,
     pub kind: String,
     pub status: String,
     #[column(decimal(12, 2))]
