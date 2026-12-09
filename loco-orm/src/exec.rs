@@ -2678,7 +2678,12 @@ pub fn after_all_commit<F: FnOnce() + Send + 'static>(blocks: &[&dyn QueuesCommi
         std::sync::Mutex::new(Some(f)),
     ));
     if blocks.is_empty() {
-        if let Some(f) = waiting.1.lock().unwrap().take() {
+        if let Some(f) = waiting
+                    .1
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .take()
+                {
             f();
         }
         return;
@@ -2687,7 +2692,12 @@ pub fn after_all_commit<F: FnOnce() + Send + 'static>(blocks: &[&dyn QueuesCommi
         let waiting = std::sync::Arc::clone(&waiting);
         block.queue_after_commit(Box::new(move || {
             if waiting.0.fetch_sub(1, Ordering::SeqCst) == 1 {
-                if let Some(f) = waiting.1.lock().unwrap().take() {
+                if let Some(f) = waiting
+                    .1
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .take()
+                {
                     f();
                 }
             }

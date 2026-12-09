@@ -155,4 +155,4 @@ where
         self.to_bind()
     }
 }
-impl<X, T, U> Present<X, T> for AsText<U> {}
+impl<X, U> Present<X, AsText<U>> for AsText<U> {}
