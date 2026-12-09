@@ -2398,6 +2398,7 @@ started. `#[has_many(.., deprecated)]` (any relation kind) reports each use as a
 `Db::on_deprecated_association`, or fails it with `Error::DeprecatedAssociation`, per
 `Db::set_deprecated_associations(DeprecatedAssociations { mode: Warn | Raise | Notify, backtrace })`.
 `assoc(Rel).build_on(new, &db)` (has_one, belongs_to; D540) is `build` that first reports `MethodKind::Build` (`build_<name>`).
+A through preload reads hop by hop in include order (D542): one owner binds `= ?`, a polymorphic link tests its type column on the table it reads, the relation's `annotate` rides every stage, and the middle table is read as `t.*` (keys by column name, `Node::TableStar`); the second hop is skipped when the first is empty.
 `StatementEvent::transaction() -> Option<u64>` (D395, Rails `payload[:transaction]`) is the `id` of the
 `Started` event of the innermost open block (a savepoint that restarted its parent reports the parent's id),
 `None` outside a transaction; it is filled only while an `on_transaction` hook is registered.

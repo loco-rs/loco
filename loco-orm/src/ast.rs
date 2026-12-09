@@ -222,6 +222,9 @@ pub enum Node {
     Cast(Box<Self>, LogicalType),
     /// `*`: every column of a derived table.
     Star,
+    /// `"table".*`: every column of a table whose model the statement has not got; a reader
+    /// finds the columns it wants by name (a through hop's middle table, D542).
+    TableStar(&'static str),
     /// `(a, b, ..)`: a row value (a composite key, Rails `where([:a, :b] => [[..]])`).
     Row(Vec<Self>),
     /// `CUBE (a, (b, c))`, `ROLLUP (..)` or `GROUPING SETS (..)` (PostgreSQL, D565): a

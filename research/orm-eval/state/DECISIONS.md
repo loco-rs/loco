@@ -1697,6 +1697,7 @@ IN queue slug 6 `single-connection-memory`: `locking_test.rb test_no_locks_no_wa
 ## D458
 
 See `research/orm-eval/state/decisions/D458.md`.
+| D542 | HP | through-annotation-sql closed: keyed-star stage select (`Node::TableStar`, keys by name), `= ?` for one owner, annotation and polymorphic type term per stage, include-order planning | decisions/D542.md |
 | D523 | SR | cte-materialized (2 Arel rows): `Query::cte_materialized`/`cte_not_materialized`, `CteAst.materialized: Option<bool>`, rendered `AS [NOT] MATERIALIZED (`; equivalence star-vs-columns. |
 | D524 | SR | full-join (1 Arel row): `Query::full_join_as`, `JoinAst.full: bool` (no kind enum existed), rendered `FULL JOIN`; equivalences empty-projection+outer-join-spelling(+explicit-as on pg). |
 | D530 | PY | polymorphic: `morph_changed` / `morph_previously_changed` over a `#[morph_to]` field (key or kind column changed); `test_tracking_polymorphic_changes` ported | decisions/D530.md |
