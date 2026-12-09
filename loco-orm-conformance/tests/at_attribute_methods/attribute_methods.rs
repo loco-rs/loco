@@ -446,6 +446,24 @@ async fn attribute_methods__test_attribute_names_on_a_queried_record() {
 }
 
 #[tokio::test]
+async fn attribute_methods__test_attribute_names_with_a_custom_select() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `@target.select("id").last!`: a row that carries only the selected column.
+    let row = AtTopic::query()
+        .order_by(AtTopic::id.desc())
+        .select_partial(AtTopic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .expect("a topic");
+    check("L1355", &row.attribute_names());
+    // `@target.column_names`: the table has more columns than the select named.
+    let columns: Vec<&str> = AtTopic::COLUMNS.iter().map(|c| c.name).collect();
+    check("L1357", &columns);
+}
+
+#[tokio::test]
 async fn attribute_methods__test_aliases_to_the_same_attribute_name_do_not_conflict_with_each_other(
 ) {
     let cx = Cx::new(FIXTURES).await;
