@@ -1828,6 +1828,47 @@ impl<S, T> Clone for Select<S, T> {
 }
 
 impl<S, T> Select<S, T> {
+    /// `LEFT JOIN` the target of a relation under a projection (Rails
+    /// `Post.select("UPPER(title) AS title").eager_load(:comments)`, D458). A projection has no
+    /// record to hold the loaded target, so the join only joins: the target's columns join the
+    /// scope, nullable, for conditions and order, and the rows are the projection's.
+    #[must_use]
+    pub fn eager_load<E, I>(mut self, spec: E) -> Select<S::Plus<Opt<<E::Rel as Relation>::Target>>, T>
+    where
+        E: crate::load::EagerSpec,
+        <E::Rel as Relation>::Source: Within<S, I>,
+        S: Scope,
+    {
+        let (deleted, unsupported) = spec.__spec();
+        if unsupported {
+            self.ast.invalid = Some(
+                "`eager_load` reads the join: a `filter`, `order_by` or `available` on the relation needs `with`"
+                    .to_owned(),
+            );
+        }
+        crate::load::push_forward_joins::<E::Rel>(&mut self.ast, true, false, deleted);
+        Select {
+            ast: self.ast,
+            decode: self.decode,
+            _marker: PhantomData,
+        }
+    }
+
+    /// Preload a relation under a projection (Rails `Post.select("UPPER(title) AS title")
+    /// .preload(:comments)`, D458). A projection row is a value, not a record, so there is nothing
+    /// to attach the loaded rows to and no statement is sent; the call keeps a query's shape
+    /// when the same chain reads records elsewhere.
+    #[must_use]
+    pub fn with<R, I>(self, _relation: R) -> Self
+    where
+        R: Relation,
+        R::Source: Within<S, I>,
+    {
+        self
+    }
+}
+
+impl<S, T> Select<S, T> {
     /// Replace the select list (Rails `reselect`): `select((a, b)).reselect(a)` reads `a` only.
     /// Conditions, order and grouping stay.
     #[must_use]

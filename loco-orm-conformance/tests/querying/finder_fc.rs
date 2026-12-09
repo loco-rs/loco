@@ -437,13 +437,14 @@ async fn finder__test_find_some_message_with_custom_primary_key() {
 
 #[tokio::test]
 async fn finder__test_custom_select_takes_precedence_over_original_value() {
-    // `Post.select("UPPER(title) AS title")` read as `Post` records, also under `preload(:comments)`
-    // and `eager_load(:comments)`: a typed `select` projects values and carries no loads, and a
-    // record cannot hold a column its struct does not declare.
-    if gap("select-with-loads") {
-        return;
-    }
-    unreachable!("known gap: select-with-loads");
+    // `Post.select("UPPER(title) AS title")`, also under `preload(:comments)` and
+    // `eager_load(:comments)`: a typed projection reads the computed value in each case.
+    let cx = Cx::new(J1_POSTS).await;
+    let tx = cx.tx().await;
+    let posts = || Post::query().select(upper(Post::title)).order_by(Post::id.asc());
+    check("L1888", &posts().first(&tx).await.unwrap());
+    check("L1889", &posts().with(Post::comments).first(&tx).await.unwrap());
+    check("L1890", &posts().eager_load(Post::comments).first(&tx).await.unwrap());
 }
 
 #[tokio::test]
