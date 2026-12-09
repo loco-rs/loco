@@ -1803,3 +1803,4 @@ D862: KPI 13 audit: 10/10 specs + invariants exist; 0/10 apps implemented (no ru
 D863: KPI 13 ledger pilot slice 1: loco-orm-corpus crate + corpus_diff.py + G01 agrees with ActiveRecord
 | D846 | AH | calculations_test na(R03) re-triage: 13 rows ported (grouped functions, from option, multi-table pluck, having through association) | decisions/D846.md |
 | D785 | SR | KPI 13 legacy corpus: 43/43 steps agree; rtrim added; gaps G-TREE, G2, G-CHAR; L43 deadlock n/a on SQLite | decisions/D785.md |
+| D786 | SR | sql::days_between (typed date difference, SQLite+PG): closes G2; legacy L26 on the typed API | decisions/D786.md |

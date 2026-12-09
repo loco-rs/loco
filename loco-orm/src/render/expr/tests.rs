@@ -894,12 +894,26 @@ fn insert_subqueries_render() {
 
 #[test]
 fn rtrim_renders_on_both_dialects() {
-    let filter = Node::Func(Func::RTrim, vec![Node::Column { table: "t", column: "a" }]);
+    let filter = Node::Func(
+        Func::RTrim,
+        vec![Node::Column {
+            table: "t",
+            column: "a",
+        }],
+    );
     for d in [Dialect::Sqlite, Dialect::Postgres] {
-        let sql = dml::delete(&delete_of("t", filter.clone().binary(BinOp::Eq, Node::Bind(Bind::Text("x".into())))), d)
-            .ok()
-            .unwrap()
-            .sql;
+        let sql = dml::delete(
+            &delete_of(
+                "t",
+                filter
+                    .clone()
+                    .binary(BinOp::Eq, Node::Bind(Bind::Text("x".into()))),
+            ),
+            d,
+        )
+        .ok()
+        .unwrap()
+        .sql;
         assert!(sql.contains("RTRIM(\"t\".\"a\") = "), "{d:?}: {sql}");
     }
 }
@@ -907,13 +921,60 @@ fn rtrim_renders_on_both_dialects() {
 #[test]
 fn ltrim_and_trim_render_on_both_dialects() {
     for (func, name) in [(Func::LTrim, "LTRIM"), (Func::Trim, "TRIM")] {
-        let filter = Node::Func(func, vec![Node::Column { table: "t", column: "a" }]);
+        let filter = Node::Func(
+            func,
+            vec![Node::Column {
+                table: "t",
+                column: "a",
+            }],
+        );
         for d in [Dialect::Sqlite, Dialect::Postgres] {
-            let sql = dml::delete(&delete_of("t", filter.clone().binary(BinOp::Eq, Node::Bind(Bind::Text("x".into())))), d)
-                .ok()
-                .unwrap()
-                .sql;
-            assert!(sql.contains(&format!("{name}(\"t\".\"a\") = ")), "{d:?}: {sql}");
+            let sql = dml::delete(
+                &delete_of(
+                    "t",
+                    filter
+                        .clone()
+                        .binary(BinOp::Eq, Node::Bind(Bind::Text("x".into()))),
+                ),
+                d,
+            )
+            .ok()
+            .unwrap()
+            .sql;
+            assert!(
+                sql.contains(&format!("{name}(\"t\".\"a\") = ")),
+                "{d:?}: {sql}"
+            );
         }
     }
+}
+
+#[test]
+fn days_between_renders_per_dialect() {
+    let col = |c| Node::Column {
+        table: "t",
+        column: c,
+    };
+    let f = Node::Func(Func::DaysBetween, vec![col("a"), col("b")]);
+    let sql = |d| {
+        dml::delete(
+            &delete_of("t", f.clone().binary(BinOp::Eq, Node::Bind(Bind::I64(3)))),
+            d,
+        )
+        .ok()
+        .unwrap()
+        .sql
+    };
+    assert!(
+        sql(Dialect::Sqlite)
+            .contains("CAST(julianday(\"t\".\"a\") - julianday(\"t\".\"b\") AS INTEGER) = "),
+        "{}",
+        sql(Dialect::Sqlite)
+    );
+    assert!(
+        sql(Dialect::Postgres)
+            .contains("(CAST(\"t\".\"a\" AS DATE) - CAST(\"t\".\"b\" AS DATE)) = "),
+        "{}",
+        sql(Dialect::Postgres)
+    );
 }

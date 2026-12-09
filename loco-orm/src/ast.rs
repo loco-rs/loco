@@ -65,6 +65,8 @@ pub enum Func {
     Lead,
     /// `EXTRACT(<part> FROM expr)`.
     Extract(DatePart),
+    /// `later - earlier` in whole days (two arguments).
+    DaysBetween,
 }
 
 /// The field `EXTRACT` reads from a date or timestamp (Arel's `Attribute#extract`).

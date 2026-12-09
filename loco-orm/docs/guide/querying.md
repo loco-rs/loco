@@ -6954,3 +6954,20 @@ let rows = Order::query()
 
 `window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
 only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING`. Rails: `Arel` `window`, `over`.
+
+## 172. Days between two dates, `days_between` (SR, D786)
+
+```rust,ignore
+use loco_orm::sql::days_between;
+
+let late = Job::query()
+    .filter(days_between(Job::due, Job::started).gt(7))
+    .count(db)
+    .await?;
+let days: Vec<Option<i64>> = Job::query().select(days_between(Job::due, Job::started)).all(db).await?;
+```
+
+Rails writes the date subtraction by hand, per adapter (`julianday(a) - julianday(b)` on SQLite, `a - b` on PostgreSQL).
+`days_between(later, earlier)` is `later - earlier` in whole days, the same number on both: SQLite renders
+`CAST(julianday(a) - julianday(b) AS INTEGER)`, PostgreSQL `(CAST(a AS DATE) - CAST(b AS DATE))`. The result is
+`i64`, nullable, and NULL when either side is NULL. Test: `tests/sr_days_between.rs` (`guide_days_between`).

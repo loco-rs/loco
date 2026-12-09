@@ -618,20 +618,19 @@ async fn l25(db: &Db) -> Value {
     )
 }
 
-/// L26 late_shipments_2025 (gap G2: day difference computed in the application, as the step allows).
+/// L26 late_shipments_2025 (G2 closed: `days_between` is the typed day difference).
 async fn l26(db: &Db) -> Value {
     let lo = Date::from_ymd_opt(2025, 1, 1).unwrap();
     let hi = Date::from_ymd_opt(2025, 12, 31).unwrap();
-    let rows = Order::filter(Order::order_date.between(lo, hi) & Order::ship_date.is_not_null())
-        .order_by(Order::order_no)
-        .all(db)
-        .await
-        .unwrap();
-    let late: Vec<i32> = rows
-        .iter()
-        .filter(|o| (o.ship_date.unwrap() - o.order_date).num_days() > 14)
-        .map(|o| o.order_no)
-        .collect();
+    let late: Vec<i32> = Order::filter(
+        Order::order_date.between(lo, hi)
+            & days_between(Order::ship_date, Order::order_date).gt(14),
+    )
+    .order_by(Order::order_no)
+    .select(Order::order_no)
+    .all(db)
+    .await
+    .unwrap();
     json!({"count": late.len(), "first": late.iter().take(10).collect::<Vec<_>>()})
 }
 

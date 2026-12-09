@@ -1036,9 +1036,30 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
     Ok(())
 }
 
+fn days_between<D: SqlDialect, S: Sink>(args: &[Node], out: &mut S) -> R {
+    let [later, earlier] = args else {
+        return Err(Error::Configuration(
+            "days_between needs two arguments".to_string(),
+        ));
+    };
+    let (open, mid, close) = match D::DIALECT {
+        Dialect::Sqlite => ("CAST(julianday(", ") - julianday(", ") AS INTEGER)"),
+        Dialect::Postgres => ("(CAST(", " AS DATE) - CAST(", " AS DATE))"),
+    };
+    out.push(open);
+    expr::<D, S>(later, out)?;
+    out.push(mid);
+    expr::<D, S>(earlier, out)?;
+    out.push(close);
+    Ok(())
+}
+
 fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
     if let Func::Extract(part) = func {
         return extract::<D, S>(part, args, out);
+    }
+    if let Func::DaysBetween = func {
+        return days_between::<D, S>(args, out);
     }
     let missing = || Error::Configuration("function called without an argument".to_string());
     // Legacy renders every argument, then uses the first (or all, for COALESCE) and
@@ -1064,7 +1085,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
-        Func::Extract(_) => unreachable!("rendered above"),
+        Func::Extract(_) | Func::DaysBetween => unreachable!("rendered above"),
         Func::Coalesce => ("COALESCE", false, usize::MAX),
         // SQLite's scalar `MAX(a, b)` / `MIN(a, b)` are PostgreSQL's `GREATEST` / `LEAST`.
         Func::Greatest => match D::DIALECT {

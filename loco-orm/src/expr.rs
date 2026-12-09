@@ -2033,6 +2033,19 @@ pub fn extract<X: IntoExpr>(part: DatePart, expr: X) -> Expr<X::Scope, i64, Null
     Expr::from_node(Node::Func(Func::Extract(part), vec![expr.into_node()]))
 }
 
+/// Whole days from `earlier` to `later` (`later - earlier`, truncated toward zero). SQLite
+/// renders `CAST(julianday(a) - julianday(b) AS INTEGER)`, PostgreSQL `(a::date - b::date)`.
+/// NULL when either side is NULL.
+pub fn days_between<A: IntoExpr, B: IntoExpr>(
+    later: A,
+    earlier: B,
+) -> Expr<A::Scope, i64, Nullable> {
+    Expr::from_node(Node::Func(
+        Func::DaysBetween,
+        vec![later.into_node(), earlier.into_node()],
+    ))
+}
+
 /// `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the
 /// argument's.
 pub fn abs<X: IntoExpr>(expr: X) -> Expr<X::Scope, X::Type, X::Null> {
