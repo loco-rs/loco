@@ -1,0 +1,14 @@
+error[E0599]: no associated function or constant named `undertitle` found for struct `Topic` in the current scope
+  --> tests/ui/relation_finder__test_find_by_one_missing_attribute.rs:14:27
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `undertitle` not found for this struct
+...
+14 |     Topic::find_by(Topic::undertitle.eq("The First Topic!"), db).await
+   |                           ^^^^^^^^^^ associated function or constant not found in `Topic`
+   |
+help: there is an associated constant `title` with a similar name
+   |
+14 -     Topic::find_by(Topic::undertitle.eq("The First Topic!"), db).await
+14 +     Topic::find_by(Topic::title.eq("The First Topic!"), db).await
+   |

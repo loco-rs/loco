@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_boolean_types"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__type_lookup__test_string_types"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_string_types"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__type_lookup__test_binary_types"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_binary_types"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__type_lookup__test_text_types"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_text_types"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__type_lookup__test_date_types"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_date_types"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__type_lookup__test_time_types"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_time_types"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__type_lookup__test_datetime_types"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_datetime_types"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__type_lookup__test_decimal_types"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_decimal_types"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__type_lookup__test_float_types"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_float_types"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__type_lookup__test_integer_types"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_integer_types"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__type_lookup__test_bigint_limit"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_bigint_limit"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "connection_adapters__type_lookup__test_decimal_without_scale"
@@ -110,4 +110,4 @@ area = "adapters"
 ruby = "test_decimal_without_scale"
 class = "ActiveRecord::ConnectionAdapters::TypeLookupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"

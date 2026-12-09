@@ -9,6 +9,7 @@ use crate::error::ErrorKind;
 /// What Rails calls `blank?`.
 pub trait Blank {
     /// Nil-like or whitespace only.
+    #[doc(hidden)]
     fn is_blank(&self) -> bool;
 }
 
@@ -41,6 +42,7 @@ impl<M, K> Blank for crate::types::Id<M, K> {
 }
 
 /// What `length` counts.
+#[doc(hidden)]
 pub trait Measure {
     /// Characters of a string, items of a list.
     fn measure(&self) -> usize;
@@ -72,6 +74,7 @@ pub fn acceptance(value: Option<&bool>) -> Option<ErrorKind> {
 
 /// A column type `numericality` accepts: a number. A text column is refused at compile time
 /// (it would pass any text).
+#[doc(hidden)]
 pub trait Numeric {}
 macro_rules! numeric {
     ($($t:ty),*) => {$(impl Numeric for $t {})*};
@@ -82,7 +85,9 @@ numeric!(i16, i32, i64, f32, f64);
 /// else, so only NULL fails (Rails' `not_a_number` with a `nil` value).
 #[must_use]
 pub fn numericality<T: Numeric>(value: Option<&T>) -> Option<ErrorKind> {
-    value.is_none().then_some(ErrorKind::NotANumber { value: None })
+    value
+        .is_none()
+        .then_some(ErrorKind::NotANumber { value: None })
 }
 
 /// `absence`: NULL or blank.
@@ -187,6 +192,7 @@ impl<T: Into<DecimalInput>> From<Option<T>> for DecimalInput {
 /// without a precision it is its shortest text, rounded to the scale as a `BigDecimal` is; text
 /// is `String#to_d` (a numeric prefix, `0` when there is none; blank is nil); a decimal is only
 /// scaled.
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DecimalCast {
     /// Significant digits.
@@ -204,7 +210,9 @@ impl DecimalCast {
 
     fn apply_scale(self, d: rust_decimal::Decimal) -> rust_decimal::Decimal {
         match self.scale {
-            Some(s) => d.round_dp_with_strategy(s, rust_decimal::RoundingStrategy::MidpointAwayFromZero),
+            Some(s) => {
+                d.round_dp_with_strategy(s, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
+            }
             None => d,
         }
     }
@@ -242,11 +250,22 @@ fn ruby_float_round(x: f64, ndigits: u32) -> f64 {
     }
     let (_, exponent) = frexp(x);
     let digits = i32::try_from(ndigits).unwrap_or(i32::MAX);
-    let overflow = digits >= 17 - if exponent > 0 { exponent / 4 } else { exponent / 3 - 1 };
+    let overflow = digits
+        >= 17
+            - if exponent > 0 {
+                exponent / 4
+            } else {
+                exponent / 3 - 1
+            };
     if overflow || digits > 14 {
         return x;
     }
-    let underflow = digits < -(if exponent > 0 { exponent / 3 + 1 } else { exponent / 4 });
+    let underflow = digits
+        < -(if exponent > 0 {
+            exponent / 3 + 1
+        } else {
+            exponent / 4
+        });
     if x > 0.0 && underflow {
         return 0.0;
     }
@@ -272,7 +291,10 @@ fn frexp(x: f64) -> (f64, i32) {
         return (m, e - 54);
     }
     let exponent = raw - 1022;
-    (f64::from_bits((bits & !(0x7ff << 52)) | (1022 << 52)), exponent)
+    (
+        f64::from_bits((bits & !(0x7ff << 52)) | (1022 << 52)),
+        exponent,
+    )
 }
 
 /// Ruby's `String#to_d`: leading whitespace, a sign, digits with single `_` between digits, an
@@ -332,6 +354,7 @@ fn string_to_d(text: &str) -> rust_decimal::Decimal {
 }
 
 /// `value.to_d(digits)`: rounded half away from zero to `digits` significant digits.
+#[doc(hidden)]
 #[must_use]
 pub fn round_digits(value: rust_decimal::Decimal, digits: u32) -> rust_decimal::Decimal {
     value
@@ -342,6 +365,7 @@ pub fn round_digits(value: rust_decimal::Decimal, digits: u32) -> rust_decimal::
 /// `range(min, max, digits = n)` on a decimal: Rails' numericality compares the value and the
 /// bounds each rounded to `digits` significant digits (`Float::DIG`, 15, unless the column says
 /// less); a NULL value passes.
+#[doc(hidden)]
 #[must_use]
 pub fn range_digits(
     value: Option<&rust_decimal::Decimal>,
@@ -384,6 +408,7 @@ pub fn format<T>(value: Option<&T>, ok: fn(&T) -> bool) -> Option<ErrorKind> {
 }
 
 /// `format(predicate)` on text: the predicate takes `&str` (no `&String`).
+#[doc(hidden)]
 #[must_use]
 pub fn format_str(value: Option<&str>, ok: fn(&str) -> bool) -> Option<ErrorKind> {
     value.is_some_and(|v| !ok(v)).then_some(ErrorKind::Invalid)
@@ -436,6 +461,7 @@ pub fn uuid(value: Option<&str>) -> Option<ErrorKind> {
 }
 
 /// What `inclusion` and `exclusion` take: a list or a range of the value's type.
+#[doc(hidden)]
 pub trait Members<T> {
     /// Whether the value is one of them.
     fn has(&self, value: &T) -> bool;
@@ -614,11 +640,7 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
     }
 
     /// `errors.add(:column, "message")`.
-    pub fn error<C: crate::model::Column<Model = M>>(
-        &self,
-        column: C,
-        message: impl Into<String>,
-    ) {
+    pub fn error<C: crate::model::Column<Model = M>>(&self, column: C, message: impl Into<String>) {
         self.errors
             .borrow_mut()
             .add_kind_with(column, ErrorKind::Custom, &message.into());
@@ -764,7 +786,11 @@ impl crate::error::ValidationErrors {
     }
 
     /// [`children`](Self::children) for an owner validated in `context` (D249).
-    pub fn children_in(&mut self, children: impl crate::validate::ChildCheck, context: Option<crate::validate::ContextName>) {
+    pub fn children_in(
+        &mut self,
+        children: impl crate::validate::ChildCheck,
+        context: Option<crate::validate::ContextName>,
+    ) {
         children.__check(self, context);
     }
 }

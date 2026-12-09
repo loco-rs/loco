@@ -143,9 +143,9 @@ area = "querying"
 ruby = "test_middleware_delegates"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D119"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "d575:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_middleware_caches"
@@ -154,9 +154,9 @@ area = "querying"
 ruby = "test_middleware_caches"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
+status = "port"
 decision = "D119"
-tags = ["was:na(R13)"]
+tags = ["was:na(R13)", "d575:was:na(R07)"]
 
 [[test]]
 id = "query_cache__test_cache_enabled_during_call"
@@ -716,6 +716,7 @@ ruby = "test_threads_use_the_same_connection"
 class = "QueryCacheExpiryTest"
 kind = "test"
 status = "na(R07)"
+decision = "D625"
 
 [[test]]
 id = "query_cache__test_payload_without_open_transaction"

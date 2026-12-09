@@ -5,11 +5,11 @@
 //! Rails' own (`join-alias-name` where the names differ).
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::t3::{Post as StiPost, SpecialComment, WhichComment};
+use loco_orm_conformance::ar::cr::{ShBlogPost, ShComment};
 use loco_orm_conformance::ar::ij::{
     AgentsPeople, AgentsPeople2, AgentsPeople3, AgentsPeople4, Author, Category, CategoryPost,
     Friendship, Group, Person, Post, PrimaryContactsPeople, TaggedPost, WelcomePostsAuthors,
 };
-use loco_orm_conformance::ar::cr::{ShBlogPost, ShComment};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as SComment;
 
@@ -325,7 +325,11 @@ async fn associations__inner_join_association__test_joins_a_belongs_to_associati
         .await
         .unwrap();
     // `comments` is the fixture accessor with no names: every `Comment` fixture.
-    let comments = SComment::query().order_by(SComment::id).all(&tx).await.unwrap();
+    let comments = SComment::query()
+        .order_by(SComment::id)
+        .all(&tx)
+        .await
+        .unwrap();
     check("L225", &comments);
     check("L226", &first_post_comments);
 }
@@ -370,4 +374,103 @@ async fn associations__inner_join_association__test_inner_joins_includes_all_nes
         "L242/0:assert",
         &sql.only().contains("\"friendships\".\"follower_id\""),
     );
+}
+
+/// `Person.joins(:agents).joins(<arel join of agents_people on agents_people_2>)`: the explicit
+/// join is a `join_as` with the condition written out; the association keeps `agents_people_2`.
+#[tokio::test]
+async fn associations__inner_join_association__test_construct_finder_sql_does_not_table_name_collide_with_aliased_joins(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Person::query()
+        .join_alias::<AgentsPeople2, _, _>(Person::agents)
+        .join_as::<AgentsPeople, _, _>(
+            AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
+                & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
+        );
+    // `expected = people(:susan)` is a read of its own, before the query.
+    let (rows, sql) = capture(async {
+        Person::find(Id::<Person>::new(3), &tx).await.unwrap();
+        q.all(&tx).await
+    })
+    .await;
+    let _ = rows.unwrap();
+    check_sql("L60", &sql);
+}
+
+/// `Author.joins(<arel join of posts>).joins(:author_address).merge(where("posts.type": ..))`:
+/// the explicit join is `join_on`; the association join follows it.
+#[tokio::test]
+async fn associations__inner_join_association__test_deduplicate_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Author::query()
+        .join_on::<Post, _, _>(Post::author_id.eq(Author::id))
+        .join(Author::author_address)
+        .filter(Post::type_.eq("SpecialPost"));
+    let (rows, sql) = capture(async {
+        Author::find(Id::<Author>::new(1), &tx).await.unwrap();
+        q.all(&tx).await
+    })
+    .await;
+    check("L84", &relation("Author", &rows));
+    check_sql("L84", &sql);
+}
+
+/// `Person.eager_load(:agents).joins(<arel outer join>).count`: the association is a
+/// `left_join_alias`, the explicit join a `left_join_as`; the count is of distinct people.
+#[tokio::test]
+async fn associations__inner_join_association__test_eager_load_with_arel_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let q = Person::query()
+        .left_join_alias::<AgentsPeople2, _, _>(Person::agents)
+        .left_join_as::<AgentsPeople, _, _>(
+            AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
+                & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
+        )
+        .distinct();
+    let (n, sql) = capture(q.count(&tx)).await;
+    check("L101", &n.unwrap());
+    check_sql("L101", &sql);
+}
+
+/// `Person.joins(string_join).joins(arel_join)`: a user-supplied join is kept in the order it
+/// was written; typed, the `agents_people_2` join then the `agents_people` join (D840).
+#[tokio::test]
+async fn associations__inner_join_association__test_user_supplied_joins_order_should_be_preserved()
+{
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let people = Person::query()
+        .join_as::<AgentsPeople2, _, _>(
+            AgentsPeople2::col(Person::primary_contact_id).eq(Person::id),
+        )
+        .join_as::<AgentsPeople, _, _>(
+            AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
+                & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
+        )
+        .all(&tx)
+        .await;
+    check("L74", &relation("Person", &people));
+}
+
+/// `Person.eager_load(:agents).joins("LEFT JOIN people agents_people ON ..").count`: the
+/// association's own join is aliased `agents_people_2`; the string is a left join of
+/// `agents_people` (D840).
+#[tokio::test]
+async fn associations__inner_join_association__test_eager_load_with_string_joins() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let count = Person::query()
+        .eager_load_as::<AgentsPeople2, _, _>(Person::agents)
+        .left_join_as::<AgentsPeople, _, _>(
+            AgentsPeople::col(Person::primary_contact_id).eq(AgentsPeople2::col(Person::id))
+                & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
+        )
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L92", &count);
 }

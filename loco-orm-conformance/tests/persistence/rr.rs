@@ -3,9 +3,9 @@
 //!
 //! A test's id is its function name, so the rows of several Rails files live in this one module.
 use loco_orm_conformance::ar::assoc::c2::CPost;
-use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as FullPerson;
+use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::hm::HmWelcomePost;
 use loco_orm_conformance::ar::lt::{LtOwner, LtPet};
 use loco_orm_conformance::ar::mi::{MiOwner, MiPet};
@@ -661,11 +661,21 @@ async fn readonly__test_association_collection_method_missing_scoping_not_readon
     let post = ExtPost::find(Id::new(1), &tx).await.unwrap();
     let projects = || developer.assoc(ExtDeveloper::projects).query();
     let comments = || post.assoc(ExtPost::comments).query();
-    let via_method = projects().all_as_method().first(&tx).await.unwrap().unwrap();
+    let via_method = projects()
+        .all_as_method()
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L152", &not_readonly(&via_method));
     let via_scope = projects().all_as_scope().first(&tx).await.unwrap().unwrap();
     check("L153", &not_readonly(&via_scope));
-    let comment_method = comments().all_as_method().first(&tx).await.unwrap().unwrap();
+    let comment_method = comments()
+        .all_as_method()
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     check("L155", &not_readonly(&comment_method));
     let comment_scope = comments().all_as_scope().first(&tx).await.unwrap().unwrap();
     check("L156", &not_readonly(&comment_scope));
@@ -891,4 +901,54 @@ async fn touch_later__test_touch_later_respects_no_touching_policy() {
         .await
         .unwrap();
     check_instants("L37", Instants::Equal, time, stamp(touched.updated_at));
+}
+
+// `posts(:welcome).people.find(1) / .first / .last` return plain model rows: a read-only row
+// would be a `Readonly<T>`, which is not a `Model`, so the bound is the `assert_not readonly?`.
+fn plain_row<T: loco_orm::Model>(_row: &T) -> bool {
+    true
+}
+
+#[tokio::test]
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_by_id(
+) {
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(Id::new(1), &tx).await.unwrap();
+    let person = post
+        .related(CPost::people)
+        .find(Id::new(1), &tx)
+        .await
+        .unwrap();
+    check("L111", &plain_row(&person));
+}
+
+#[tokio::test]
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first(
+) {
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(Id::new(1), &tx).await.unwrap();
+    let person = post
+        .related(CPost::people)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L115", &plain_row(&person));
+}
+
+#[tokio::test]
+async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last()
+{
+    let cx = Cx::new(READONLY).await;
+    let tx = cx.tx().await;
+    let post = CPost::find(Id::new(1), &tx).await.unwrap();
+    let person = post
+        .related(CPost::people)
+        .last(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L119", &plain_row(&person));
 }

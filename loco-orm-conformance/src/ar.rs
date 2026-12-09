@@ -587,7 +587,10 @@ pub mod assoc {
                 let status = match attrs.get("status").and_then(serde_json::Value::as_i64) {
                     Some(0) => serde_json::json!("active"),
                     Some(1) => serde_json::json!("suspended"),
-                    _ => attrs.get("status").cloned().unwrap_or(serde_json::Value::Null),
+                    _ => attrs
+                        .get("status")
+                        .cloned()
+                        .unwrap_or(serde_json::Value::Null),
                 };
                 attrs.insert("status".into(), status);
                 attrs.insert("metadata".into(), serde_json::Value::Null);
@@ -1131,7 +1134,10 @@ pub static UPDATE_CALLBACK_TOPIC_COUNT: std::sync::atomic::AtomicI64 =
 
 impl Callbacks for UpdateCallbackTopic {
     fn before_update(changes: &mut Draft<'_, Self>) -> Result<()> {
-        if changes.get(Self::author_name).is_none_or(|n| n.trim().is_empty()) {
+        if changes
+            .get(Self::author_name)
+            .is_none_or(|n| n.trim().is_empty())
+        {
             changes.set(Self::author_name, "David".to_owned());
         }
         Ok(())
@@ -1287,7 +1293,8 @@ pub struct HumanInterest {
 crate::ser_model!(HumanInterest);
 
 /// Whether `DupTopic`'s `after_initialize` has run (`Topic.after_initialize_called`).
-pub static DUP_TOPIC_INITIALIZED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static DUP_TOPIC_INITIALIZED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// `Topic` with an `after_initialize` that sets a flag (`dup_test.rb` `test_dup_after_initialize_callbacks`, D743).
 #[model(table = "topics", callbacks)]
@@ -1298,6 +1305,8 @@ pub struct DupTopic {
 
 impl Callbacks for DupTopic {
     fn callbacks(chain: &mut Chain<Self>) {
-        chain.after_initialize(|_| DUP_TOPIC_INITIALIZED.store(true, std::sync::atomic::Ordering::SeqCst));
+        chain.after_initialize(|_| {
+            DUP_TOPIC_INITIALIZED.store(true, std::sync::atomic::Ordering::SeqCst)
+        });
     }
 }

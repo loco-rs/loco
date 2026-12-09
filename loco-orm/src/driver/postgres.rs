@@ -13,7 +13,10 @@ use crate::types::{
     Bind, Date, Decimal, Element, LogicalType, NaiveDateTime, Time, Timestamp, Uuid,
 };
 
-pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
+pub(super) async fn connect(
+    config: &PoolConfig,
+    lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Result<sqlx::PgPool> {
     // `lock_timeout` and `statement_timeout` are startup options, so every connection has
     // them from its first statement (SPEC §7.5); a transaction narrows them with `SET LOCAL`.
     let mut startup = vec![
@@ -43,6 +46,25 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::PgPool> {
                 }
                 Ok(conn.ping().await.is_ok())
             })
+        })
+        .after_release({
+            let limit = config.client_timeout;
+            move |conn, _meta| {
+                let lost = lost.clone();
+                Box::pin(async move {
+                    use sqlx::Connection as _;
+                    // With a client deadline a connection returned mid-statement may be on a
+                    // dead path; one that cannot answer a ping in time is closed, not pooled.
+                    let Some(d) = limit else { return Ok(true) };
+                    match tokio::time::timeout(d, conn.ping()).await {
+                        Ok(Ok(())) => Ok(true),
+                        _ => {
+                            lost.store(true, std::sync::atomic::Ordering::Release);
+                            Err(sqlx::Error::PoolTimedOut)
+                        }
+                    }
+                })
+            }
         })
         .max_connections(config.max_connections)
         .min_connections(config.min_connections)
@@ -100,9 +122,10 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::Time(v) => query.bind(v),
             Bind::Uuid(v) => query.bind(v),
             Bind::Decimal(v) => query.bind(v),
-            Bind::Numeric(v) => query.bind(v.parse::<bigdecimal::BigDecimal>().map_err(|e| {
-                Error::Configuration(format!("`{v}` is not a numeric: {e}"))
-            })?),
+            Bind::Numeric(v) => query.bind(
+                v.parse::<bigdecimal::BigDecimal>()
+                    .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
+            ),
             Bind::Json(v) => query.bind(v),
             Bind::Array(element, items) => {
                 // The elements as one typed vector, which the driver sends as an array.
@@ -161,6 +184,46 @@ where
         .collect())
 }
 
+/// Column names and types per table, read for `COPY` (D767).
+#[derive(Default, Debug)]
+pub struct TypeCache(
+    std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<Vec<(String, String)>>>>,
+);
+
+impl TypeCache {
+    fn get(&self, table: &str) -> Option<std::sync::Arc<Vec<(String, String)>>> {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(table)
+            .cloned()
+    }
+
+    fn put(
+        &self,
+        table: &str,
+        types: Vec<(String, String)>,
+    ) -> std::sync::Arc<Vec<(String, String)>> {
+        let types = std::sync::Arc::new(types);
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(table.to_owned(), types.clone());
+        types
+    }
+
+    fn forget(&self, table: &str) {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(table);
+    }
+
+    pub(crate) fn clear(&self) {
+        self.0.lock().unwrap_or_else(|p| p.into_inner()).clear();
+    }
+}
+
 /// The copy `statement` should be sent as, when it is a plain multi-row `INSERT` of at
 /// least `copy_at` rows (see `copy.rs`).
 pub(super) fn copy_plan(
@@ -178,16 +241,24 @@ pub(super) async fn copy_or_run(
     conn: &mut sqlx::PgConnection,
     plan: super::copy::Plan,
     statement: Statement,
+    cfg: &super::PgOpts,
 ) -> Result<u64> {
     let fail = |e| translate(e, Dialect::Postgres);
-    let types: Vec<(String, String)> = sqlx::query_as(
-        "SELECT a.attname::text, a.atttypid::regtype::text FROM pg_attribute a \
-         WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped",
-    )
-    .bind(&plan.table)
-    .fetch_all(&mut *conn)
-    .await
-    .map_err(fail)?;
+    let cached = cfg.types.get(&plan.table);
+    let types: std::sync::Arc<Vec<(String, String)>> = match cached {
+        Some(types) => types,
+        None => {
+            let read: Vec<(String, String)> = sqlx::query_as(
+                "SELECT a.attname::text, a.atttypid::regtype::text FROM pg_attribute a \
+                 WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped",
+            )
+            .bind(&plan.table)
+            .fetch_all(&mut *conn)
+            .await
+            .map_err(fail)?;
+            cfg.types.put(&plan.table, read)
+        }
+    };
     let matches = statement.binds.iter().enumerate().all(|(i, bind)| {
         let column = &plan.columns[i % plan.width];
         types
@@ -198,8 +269,15 @@ pub(super) async fn copy_or_run(
     if matches {
         if let Some(data) = super::copy::encode(&statement.binds, plan.width) {
             let mut copy = conn.copy_in_raw(&plan.command).await.map_err(fail)?;
-            copy.send(data).await.map_err(fail)?;
-            return copy.finish().await.map_err(fail);
+            let sent = match copy.send(data).await {
+                Ok(_) => copy.finish().await,
+                Err(e) => Err(e),
+            };
+            if sent.is_err() {
+                // A table changed outside a migration: read its types afresh next time.
+                cfg.types.forget(&plan.table);
+            }
+            return sent.map_err(fail);
         }
     }
     let done = prepare(statement)?
@@ -281,7 +359,9 @@ pub(super) fn get_json(row: &PgRow, index: usize) -> Result<Option<serde_json::V
         Ok(value) => Ok(value),
         Err(first) => match row.try_get::<Option<String>, _>(index) {
             Ok(None) => Ok(None),
-            Ok(Some(text)) => serde_json::from_str(&text).map(Some).map_err(|_| fail(index, first)),
+            Ok(Some(text)) => serde_json::from_str(&text)
+                .map(Some)
+                .map_err(|_| fail(index, first)),
             Err(_) => Err(fail(index, first)),
         },
     }
@@ -308,13 +388,21 @@ pub(super) fn get_key(row: &PgRow, index: usize) -> Result<Option<Bind>> {
     let name = raw.type_info().name().to_ascii_uppercase();
     drop(raw);
     Ok(Some(match name.as_str() {
-        "INT2" => Bind::I16(get_i16(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
-        "INT4" => Bind::I32(get_i32(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
-        "INT8" => Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
-        "UUID" => Bind::Uuid(get_uuid(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?),
-        "TEXT" | "VARCHAR" | "BPCHAR" | "CHAR" => {
-            Bind::Text(get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+        "INT2" => {
+            Bind::I16(get_i16(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
         }
+        "INT4" => {
+            Bind::I32(get_i32(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+        }
+        "INT8" => {
+            Bind::I64(get_i64(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?)
+        }
+        "UUID" => Bind::Uuid(
+            get_uuid(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
+        ),
+        "TEXT" | "VARCHAR" | "BPCHAR" | "CHAR" => Bind::Text(
+            get_string(row, index)?.ok_or_else(|| fail(index, "a key column read as NULL"))?,
+        ),
         other => return Err(fail(index, format!("a `{other}` column is not a key type"))),
     }))
 }

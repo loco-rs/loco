@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_.with_encryption_context_lets_you_override_properties"
 class = "ActiveRecord::Encryption::ContextsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__contexts__test_with_encryption_context_will_restore_previous_context_properties_when_there_is_an_error"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_.with_encryption_context_will_restore_previous_context_properties_when_there_is_an_error"
 class = "ActiveRecord::Encryption::ContextsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__contexts__test_with_encryption_context_can_be_nested_multiple_times"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_.with_encryption_context_can_be_nested_multiple_times"
 class = "ActiveRecord::Encryption::ContextsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__contexts__test_without_encryption_won_t_decrypt_or_encrypt_data_automatically"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_.without_encryption_won't_decrypt_or_encrypt_data_automatically"
 class = "ActiveRecord::Encryption::ContextsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__contexts__test_without_encryption_doesn_t_raise_on_binary_encoded_data"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_.without_encryption_doesn't_raise_on_binary_encoded_data"
 class = "ActiveRecord::Encryption::ContextsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__contexts__test_protecting_encrypted_data_don_t_decrypt_attributes_automatically"
@@ -56,7 +56,7 @@ area = "encryption"
 ruby = "test_.protecting_encrypted_data_don't_decrypt_attributes_automatically"
 class = "ActiveRecord::Encryption::ContextsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__contexts__test_protecting_encrypted_data_allows_db_queries_on_deterministic_attributes"
@@ -65,7 +65,7 @@ area = "encryption"
 ruby = "test_.protecting_encrypted_data_allows_db-queries_on_deterministic_attributes"
 class = "ActiveRecord::Encryption::ContextsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__contexts__test_can_t_encrypt_or_decrypt_in_protected_mode"
@@ -74,7 +74,7 @@ area = "encryption"
 ruby = "test_can't_encrypt_or_decrypt_in_protected_mode"
 class = "ActiveRecord::Encryption::ContextsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"
 
 [[test]]
 id = "encryption__contexts__test_protecting_encrypted_data_will_raise_a_validation_error_when_modifying_encrypting_attributes"
@@ -83,4 +83,4 @@ area = "encryption"
 ruby = "test_.protecting_encrypted_data_will_raise_a_validation_error_when_modifying_encrypting_attributes"
 class = "ActiveRecord::Encryption::ContextsTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(encryption)"

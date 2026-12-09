@@ -92,9 +92,9 @@ area = "associations"
 ruby = "test_polymorphic_has_many_going_through_join_model_with_find"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R17)"
-decision = "D110"
-tags = ["was:na(R01)", "t1f:was:port"]
+status = "port"
+decision = "D689"
+tags = ["was:na(R17)"]
 
 [[test]]
 id = "associations__join_model__test_polymorphic_has_many_going_through_join_model_with_include_on_source_reflection"
@@ -358,8 +358,9 @@ area = "associations"
 ruby = "test_include_polymorphic_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D476"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__join_model__test_include_polymorphic_has_many"
@@ -368,8 +369,9 @@ area = "associations"
 ruby = "test_include_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D476"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_find_all"
@@ -406,8 +408,9 @@ area = "associations"
 ruby = "test_has_many_find_conditions"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D476"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_array_methods_called_by_method_missing"
@@ -416,7 +419,9 @@ area = "associations"
 ruby = "test_has_many_array_methods_called_by_method_missing"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "associations__join_model__test_has_many_going_through_join_model_with_custom_foreign_key"
@@ -461,7 +466,8 @@ area = "associations"
 ruby = "test_has_many_through_with_custom_primary_key_on_has_many_source"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
+status = "deferred(custom-pk-hm-source)"
+decision = "D841"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -546,8 +552,9 @@ area = "associations"
 ruby = "test_has_many_through_has_many_find_all"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D476"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_through_has_many_find_all_with_custom_class"
@@ -556,8 +563,9 @@ area = "associations"
 ruby = "test_has_many_through_has_many_find_all_with_custom_class"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D476"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_through_has_many_find_first"
@@ -566,8 +574,9 @@ area = "associations"
 ruby = "test_has_many_through_has_many_find_first"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D476"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__join_model__test_has_many_through_has_many_find_conditions"
@@ -577,6 +586,7 @@ ruby = "test_has_many_through_has_many_find_conditions"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "na(R03)"
+decision = "D841"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -622,8 +632,9 @@ area = "associations"
 ruby = "test_eager_load_has_many_through_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D841"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__join_model__test_eager_load_has_many_through_has_many_with_conditions"
@@ -846,6 +857,7 @@ ruby = "test_calculations_on_has_many_through_should_not_disambiguate_fields_unl
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "na(R03)"
+decision = "D841"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -903,8 +915,9 @@ area = "associations"
 ruby = "test_preload_polymorphic_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D476"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__join_model__test_preload_polymorph_many_types"
@@ -913,7 +926,8 @@ area = "associations"
 ruby = "test_preload_polymorph_many_types"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
+status = "deferred(polymorphic-preload-multi-type)"
+decision = "D841"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -923,7 +937,8 @@ area = "associations"
 ruby = "test_preload_nil_polymorphic_belongs_to"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
+status = "deferred(polymorphic-preload-multi-type)"
+decision = "D841"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -933,8 +948,9 @@ area = "associations"
 ruby = "test_preload_polymorphic_has_many"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D476"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__join_model__test_belongs_to_shared_parent"
@@ -1013,4 +1029,5 @@ ruby = "test_eager_association_with_scope_with_string_joins"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "na(R03)"
+decision = "D841"
 tags = ["t1e:was:port", "t1f:was:deferred(association-scope)"]

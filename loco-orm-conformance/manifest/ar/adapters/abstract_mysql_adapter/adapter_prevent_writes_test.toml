@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_errors_when_an_insert_query_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__adapter_prevent_writes__test_errors_when_an_update_query_is_called_while_preventing_writes"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_errors_when_an_update_query_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__adapter_prevent_writes__test_errors_when_a_delete_query_is_called_while_preventing_writes"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_errors_when_a_delete_query_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__adapter_prevent_writes__test_errors_when_a_replace_query_is_called_while_preventing_writes"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_errors_when_a_replace_query_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__adapter_prevent_writes__test_doesnt_error_when_a_select_query_is_called_while_preventing_writes"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_select_query_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__adapter_prevent_writes__test_doesnt_error_when_a_show_query_is_called_while_preventing_writes"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_show_query_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__adapter_prevent_writes__test_doesnt_error_when_a_set_query_is_called_while_preventing_writes"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_set_query_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__adapter_prevent_writes__test_doesnt_error_when_a_describe_query_is_called_while_preventing_writes"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_describe_query_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__adapter_prevent_writes__test_doesnt_error_when_a_desc_query_is_called_while_preventing_writes"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_desc_query_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__adapter_prevent_writes__test_doesnt_error_when_a_read_query_with_leading_chars_is_called_while_preventing_writes"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_read_query_with_leading_chars_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__adapter_prevent_writes__test_doesnt_error_when_a_use_query_is_called_while_preventing_writes"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_use_query_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__adapter_prevent_writes__test_doesnt_error_when_a_kill_query_is_called_while_preventing_writes"
@@ -110,4 +110,4 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_kill_query_is_called_while_preventing_writes"
 class = "AdapterPreventWritesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

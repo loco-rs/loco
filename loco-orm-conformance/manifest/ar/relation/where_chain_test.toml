@@ -379,6 +379,7 @@ ruby = "test_not_inverts_where_clause"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__where_chain__test_not_with_nil"
@@ -397,6 +398,7 @@ ruby = "test_association_not_eq"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "na(R12)"
+decision = "D846"
 
 [[test]]
 id = "relation__where_chain__test_not_eq_with_preceding_where"
@@ -406,6 +408,7 @@ ruby = "test_not_eq_with_preceding_where"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__where_chain__test_not_eq_with_succeeding_where"
@@ -415,6 +418,7 @@ ruby = "test_not_eq_with_succeeding_where"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__where_chain__test_chaining_multiple"
@@ -424,6 +428,7 @@ ruby = "test_chaining_multiple"
 class = "ActiveRecord::WhereChainTest"
 kind = "def"
 status = "na(R12)"
+decision = "D844"
 
 [[test]]
 id = "relation__where_chain__test_rewhere_with_one_condition"

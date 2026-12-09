@@ -2,11 +2,11 @@
 //! columns but not its key or its managed timestamps. A draft is a different type from a
 //! stored record, so "is a new record" is that it has no row until `create`.
 
-use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::ar::{DupTopic, LockedCar, DUP_TOPIC_INITIALIZED};
-use std::sync::atomic::Ordering;
+use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::prelude::*;
+use std::sync::atomic::Ordering;
 
 const FIXTURES: &[&str] = &["topics"];
 
@@ -38,7 +38,10 @@ async fn dup__test_dup_not_persisted() {
     // `persisted?` (L36): the draft has no row; `new_record?` (L37): `create` adds one.
     check("L36", &(rows(&tx).await != before));
     let copy = draft.create(&tx).await.unwrap();
-    check("L37", &(copy.id != topic.id && rows(&tx).await == before + 1));
+    check(
+        "L37",
+        &(copy.id != topic.id && rows(&tx).await == before + 1),
+    );
 }
 
 #[tokio::test]
@@ -98,7 +101,11 @@ async fn dup__test_dup_attributes_are_independent() {
 fn plain(c: &str) -> String {
     c.strip_prefix("--- ").map_or_else(
         || c.to_owned(),
-        |rest| rest.trim_end_matches("\n...\n").trim_end_matches('\n').to_owned(),
+        |rest| {
+            rest.trim_end_matches("\n...\n")
+                .trim_end_matches('\n')
+                .to_owned()
+        },
     )
 }
 
@@ -125,8 +132,10 @@ fn topic_changes(changes: &[loco_orm::AttributeChange<Topic>]) -> serde_json::Va
                     .map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()),
             ]),
             "bonus_time" => serde_json::json!([
-                ch.was(Topic::bonus_time).map(|t| format!("2000-01-01T{t}.000000Z")),
-                ch.now(Topic::bonus_time).map(|t| format!("2000-01-01T{t}.000000Z")),
+                ch.was(Topic::bonus_time)
+                    .map(|t| format!("2000-01-01T{t}.000000Z")),
+                ch.now(Topic::bonus_time)
+                    .map(|t| format!("2000-01-01T{t}.000000Z")),
             ]),
             "last_read" => pair!(ch, last_read),
             // `serialize :content` (YAML): the oracle holds the text the coder wraps.
@@ -174,7 +183,10 @@ async fn dup__test_dup_locking_column_is_cleared() {
     let car = car.touch(&tx).await.unwrap();
     check("L125", &car.lock_version);
     let copy = LockedCar::new_from(&car);
-    check("L130", &LockedCar::query().build(copy).get(LockedCar::lock_version));
+    check(
+        "L130",
+        &LockedCar::query().build(copy).get(LockedCar::lock_version),
+    );
 }
 
 /// A copy's lock version is not a change: it is left to the default.
@@ -190,7 +202,10 @@ async fn dup__test_dup_locking_column_is_not_dirty() {
     let copy = LockedCar::new_from(&car);
     check(
         "L140",
-        &!copy.changes().iter().any(|c| c.column().name() == "lock_version"),
+        &!copy
+            .changes()
+            .iter()
+            .any(|c| c.column().name() == "lock_version"),
     );
 }
 

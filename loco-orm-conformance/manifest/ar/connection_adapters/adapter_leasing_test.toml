@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_in_use?"
 class = "ActiveRecord::ConnectionAdapters::AdapterLeasingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__adapter_leasing__test_lease_twice"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_lease_twice"
 class = "ActiveRecord::ConnectionAdapters::AdapterLeasingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__adapter_leasing__test_expire_mutates_in_use"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_expire_mutates_in_use"
 class = "ActiveRecord::ConnectionAdapters::AdapterLeasingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "connection_adapters__adapter_leasing__test_close"
@@ -38,4 +38,4 @@ area = "adapters"
 ruby = "test_close"
 class = "ActiveRecord::ConnectionAdapters::AdapterLeasingTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"

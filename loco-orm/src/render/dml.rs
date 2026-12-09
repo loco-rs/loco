@@ -216,6 +216,62 @@ fn insert_into<D: SqlDialect, S: Sink>(ast: &InsertAst, out: &mut S) -> Out<()> 
     Ok(())
 }
 
+/// [`insert`] for an `INSERT` the caller is done with: the row values move into the statement
+/// instead of being cloned (a 1000-row `insert_many` clones no text), and the buffers are sized
+/// for the rows up front. An insert with `ON CONFLICT`, expression `RETURNING` or no columns
+/// takes the general path.
+pub(crate) fn insert_owned(mut ast: InsertAst, dialect: Dialect) -> Out<Statement> {
+    fn go<D: SqlDialect>(ast: &mut InsertAst) -> Out<Statement> {
+        let width = ast.columns.len();
+        let rows = std::mem::take(&mut ast.rows);
+        let mut out =
+            SqlBuf::<D>::with_capacity(96 + rows.len() * (width * 7 + 4), rows.len() * width);
+        out.push("INSERT INTO ");
+        table_ref(&mut out, ast.table);
+        out.push(" (");
+        out.idents(&ast.columns);
+        out.push(")");
+        if !rows.is_empty() {
+            out.push(" VALUES ");
+            for (i, row) in rows.into_iter().enumerate() {
+                if i > 0 {
+                    out.push(", ");
+                }
+                if row.len() != width {
+                    return Err(Error::Configuration(
+                        "cannot build INSERT: columns and values length mismatch".into(),
+                    ));
+                }
+                out.push_char('(');
+                for (j, bind) in row.into_iter().enumerate() {
+                    if j > 0 {
+                        out.push(", ");
+                    }
+                    out.bind_owned(bind)?;
+                }
+                out.push_char(')');
+            }
+        }
+        returning(&mut out, &ast.returning);
+        if let Some(error) = out.take_deferred() {
+            return Err(error);
+        }
+        if out.bind_count() > D::BIND_LIMIT {
+            return Err(Error::Configuration(
+                "cannot build INSERT: more binds than the driver takes".into(),
+            ));
+        }
+        Ok(out.finish())
+    }
+    if ast.columns.is_empty() || ast.conflict.is_some() || !ast.returning_exprs.is_empty() {
+        return insert(&ast, dialect);
+    }
+    match dialect {
+        Dialect::Sqlite => go::<Sqlite>(&mut ast),
+        Dialect::Postgres => go::<Postgres>(&mut ast),
+    }
+}
+
 /// Render an `INSERT`.
 pub(crate) fn insert(ast: &InsertAst, dialect: Dialect) -> Out<Statement> {
     match dialect {

@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_establishes_connection_without_database"
 class = "ActiveRecord::TrilogyDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_creates_database_with_no_default_options"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_creates_database_with_no_default_options"
 class = "ActiveRecord::TrilogyDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_creates_database_with_given_encoding"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_creates_database_with_given_encoding"
 class = "ActiveRecord::TrilogyDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_creates_database_with_given_collation"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_creates_database_with_given_collation"
 class = "ActiveRecord::TrilogyDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_when_database_created_successfully_outputs_info_to_stdout"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_when_database_created_successfully_outputs_info_to_stdout"
 class = "ActiveRecord::TrilogyDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_create_when_database_exists_outputs_info_to_stderr"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_create_when_database_exists_outputs_info_to_stderr"
 class = "ActiveRecord::TrilogyDBCreateTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_raises_error"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_raises_error"
 class = "ActiveRecord::MysqlDBCreateWithInvalidPermissionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_establishes_connection_to_mysql_database"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_establishes_connection_to_mysql_database"
 class = "ActiveRecord::MySQLDBDropTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_drops_database"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_drops_database"
 class = "ActiveRecord::MySQLDBDropTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_when_database_dropped_successfully_outputs_info_to_stdout"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_when_database_dropped_successfully_outputs_info_to_stdout"
 class = "ActiveRecord::MySQLDBDropTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_establishes_connection_without_database_2"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_establishes_connection_without_database"
 class = "ActiveRecord::MySQLPurgeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_recreates_database_with_no_default_options"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_recreates_database_with_no_default_options"
 class = "ActiveRecord::MySQLPurgeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_recreates_database_with_the_given_options"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_recreates_database_with_the_given_options"
 class = "ActiveRecord::MySQLPurgeTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_db_retrieves_charset"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_db_retrieves_charset"
 class = "ActiveRecord::MysqlDBCharsetTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_db_retrieves_collation"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_db_retrieves_collation"
 class = "ActiveRecord::MysqlDBCollationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_dump"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_structure_dump"
 class = "ActiveRecord::MySQLStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_dump_with_extra_flags"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_structure_dump_with_extra_flags"
 class = "ActiveRecord::MySQLStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_dump_with_hash_extra_flags_for_a_different_driver"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_structure_dump_with_hash_extra_flags_for_a_different_driver"
 class = "ActiveRecord::MySQLStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_dump_with_hash_extra_flags_for_the_correct_driver"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_structure_dump_with_hash_extra_flags_for_the_correct_driver"
 class = "ActiveRecord::MySQLStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_dump_with_ignore_tables"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_structure_dump_with_ignore_tables"
 class = "ActiveRecord::MySQLStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_warn_when_external_structure_dump_command_execution_fails"
@@ -191,7 +191,7 @@ area = "adapters"
 ruby = "test_warn_when_external_structure_dump_command_execution_fails"
 class = "ActiveRecord::MySQLStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_dump_command_failure_does_not_leak_the_password"
@@ -200,7 +200,7 @@ area = "adapters"
 ruby = "test_structure_dump_command_failure_does_not_leak_the_password"
 class = "ActiveRecord::MySQLStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_dump_with_port_number"
@@ -209,7 +209,7 @@ area = "adapters"
 ruby = "test_structure_dump_with_port_number"
 class = "ActiveRecord::MySQLStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_dump_with_ssl"
@@ -218,7 +218,7 @@ area = "adapters"
 ruby = "test_structure_dump_with_ssl"
 class = "ActiveRecord::MySQLStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_dump_ignores_ssl_options_trilogy_does_not_accept"
@@ -227,7 +227,7 @@ area = "adapters"
 ruby = "test_structure_dump_ignores_ssl_options_trilogy_does_not_accept"
 class = "ActiveRecord::MySQLStructureDumpTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_load"
@@ -236,7 +236,7 @@ area = "adapters"
 ruby = "test_structure_load"
 class = "ActiveRecord::MySQLStructureLoadTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_load_with_hash_extra_flags_for_a_different_driver"
@@ -245,7 +245,7 @@ area = "adapters"
 ruby = "test_structure_load_with_hash_extra_flags_for_a_different_driver"
 class = "ActiveRecord::MySQLStructureLoadTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_rake__test_structure_load_with_hash_extra_flags_for_the_correct_driver"
@@ -254,4 +254,4 @@ area = "adapters"
 ruby = "test_structure_load_with_hash_extra_flags_for_the_correct_driver"
 class = "ActiveRecord::MySQLStructureLoadTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

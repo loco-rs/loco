@@ -1,0 +1,157 @@
+//! `finder_test.rb`, unit SR (D575): rows that were n/a(R03) where the string or array condition
+//! is only the vehicle. Each is ported with the typed column condition it stands for.
+
+use loco_orm_conformance::ar::assoc::e3::AsClass;
+use loco_orm_conformance::ar::assoc::t3::Topic;
+use loco_orm_conformance::ar::assoc::Company;
+use loco_orm_conformance::models::Post;
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
+
+const POSTS: &[&str] = &["posts", "comments", "authors", "author_addresses"];
+
+/// The relation the oracle records: `{"__relation": class, "records": [..]}`.
+fn relation(rows: loco_orm::Result<Vec<Post>>) -> loco_orm::Result<serde_json::Value> {
+    rows.map(|r| serde_json::json!({ "__relation": "Post", "records": r.ser() }))
+}
+
+const TOPICS: &[&str] = &["topics"];
+
+/// `Topic.where(<approved>).find(1)` finds the record for `false` and raises for `true`.
+async fn approved_found_then_missing(first: &str, second: &str) {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let one = Id::<Topic>::new(1);
+    check(
+        first,
+        &Topic::filter(Topic::approved.eq(false))
+            .find(one, &tx)
+            .await,
+    );
+    check_err(
+        second,
+        &Topic::filter(Topic::approved.eq(true)).find(one, &tx).await,
+    );
+}
+
+#[tokio::test]
+async fn finder__test_find_on_array_conditions() {
+    approved_found_then_missing("L1375", "L1376").await;
+}
+
+#[tokio::test]
+async fn finder__test_find_on_hash_conditions_with_qualified_attribute_dot_notation_string() {
+    approved_found_then_missing("L1385", "L1386").await;
+}
+
+#[tokio::test]
+async fn finder__test_find_on_hash_conditions_with_qualified_attribute_dot_notation_symbol() {
+    approved_found_then_missing("L1390", "L1391").await;
+}
+
+#[tokio::test]
+async fn finder__test_find_on_hash_conditions_with_hashed_table_name() {
+    approved_found_then_missing("L1395", "L1396").await;
+}
+
+#[tokio::test]
+async fn finder__test_find_on_combined_explicit_and_hashed_table_names() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let one = Id::<Topic>::new(1);
+    let find = |approved: bool, author: &str| {
+        Topic::filter(Topic::approved.eq(approved))
+            .filter(Topic::author_name.eq(author.to_owned()))
+            .find(one, &tx)
+    };
+    check("L1400", &find(false, "David").await);
+    check_err("L1401", &find(true, "David").await);
+    check_err("L1402", &find(false, "Melanie").await);
+}
+
+async fn interpolation(lines: [&str; 4]) {
+    let cx = Cx::new(&["companies", "topics"]).await;
+    let tx = cx.tx().await;
+    let by_name = |name: &str| {
+        Company::filter(Company::name.eq(name.to_owned()))
+            .order_by(Company::id)
+            .first(&tx)
+    };
+    let signals = by_name("37signals").await.unwrap();
+    check(
+        lines[0],
+        &signals
+            .as_ref()
+            .map(|c| serde_json::json!({ "__class": c.type_ })),
+    );
+    let bang = by_name("37signals!").await.unwrap();
+    check(lines[1], &bang.as_ref().map(AsClass));
+    let injected = by_name("37signals!' OR 1=1").await.unwrap();
+    check(lines[2], &injected.as_ref().map(AsClass));
+    let topic = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)))
+        .order_by(Topic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        lines[3],
+        &topic
+            .written_on
+            .map(|_| serde_json::json!({ "__class": "Time" })),
+    );
+}
+
+#[tokio::test]
+async fn finder__test_condition_interpolation() {
+    interpolation(["L1469", "L1470", "L1471", "L1472"]).await;
+}
+
+#[tokio::test]
+async fn finder__test_condition_array_interpolation() {
+    interpolation(["L1476", "L1477", "L1478", "L1479"]).await;
+}
+
+#[tokio::test]
+async fn finder__test_find_by_empty_in_condition() {
+    let cx = Cx::new(POSTS).await;
+    let tx = cx.tx().await;
+    let rows = Post::filter(Post::id.in_list(Vec::<Id<Post>>::new()))
+        .all(&tx)
+        .await;
+    check("L1810", &relation(rows));
+}
+
+#[tokio::test]
+async fn finder__test_find_by_records() {
+    let cx = Cx::new(POSTS).await;
+    let tx = cx.tx().await;
+    let two = Post::query()
+        .order_by(Post::id)
+        .limit(2)
+        .all(&tx)
+        .await
+        .unwrap();
+    let ids: Vec<Id<Post>> = two.iter().map(|p| p.id).collect();
+    let rows = || {
+        Post::filter(Post::id.in_list(ids.clone()))
+            .order_by(Post::id)
+            .all(&tx)
+    };
+    check("L1815", &relation(rows().await));
+    check("L1816", &relation(rows().await));
+}
+
+#[tokio::test]
+async fn finder__test_find_by_id_with_conditions_with_or() {
+    let cx = Cx::new(POSTS).await;
+    let tx = cx.tx().await;
+    let ids = [1, 2, 3].map(Id::<Post>::new);
+    let rows = Post::filter(Cond::any_of([
+        Post::id.le(Id::<Post>::new(3)),
+        Post::type_.eq("Post".to_owned()),
+    ]))
+    .find_many(ids, &tx)
+    .await;
+    check("L1795", &rows);
+}

@@ -2,8 +2,8 @@
 //! Rails ran these on PostgreSQL only; on SQLite the trace has no SQL and the
 //! oracle skips.
 
-use loco_orm_conformance::arel::{name_does_not_match, name_matches, Product, User};
 use loco_orm::model;
+use loco_orm_conformance::arel::{name_does_not_match, name_matches, Product, User};
 use loco_orm_conformance::prelude::*;
 
 /// The derived table `bar` of `Arel::Nodes::Lateral.new(subquery.as("bar"))`: its one column, `id`.
@@ -140,7 +140,8 @@ async fn arel__visitors__postgres__test_nodes_infixoperation_should_handle_conta
 }
 
 #[tokio::test]
-async fn arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides() {
+async fn arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides(
+) {
     let cx = Cx::arel().await;
     let q = User::query().select(User::first_name.is_not_distinct_from(User::last_name));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -192,7 +193,8 @@ async fn regexp_in_subquery(cond: Cond<User>) {
 }
 
 #[tokio::test]
-async fn arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides() {
+async fn arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides(
+) {
     let cx = Cx::arel().await;
     let q = User::query().select(User::first_name.is_distinct_from(User::last_name));
     let (rows, sql) = capture(q.all(cx.db())).await;
@@ -223,7 +225,8 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with
 }
 
 #[tokio::test]
-async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with_cubedimension_argument() {
+async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with_cubedimension_argument(
+) {
     if rails_skipped() {
         return;
     }
@@ -236,12 +239,16 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with
 }
 
 #[tokio::test]
-async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions() {
+async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions(
+) {
     if rails_skipped() {
         return;
     }
     let q = User::query()
-        .group_by(cube((together((User::name,)), together((User::bool_, User::created_at)))))
+        .group_by(cube((
+            together((User::name,)),
+            together((User::bool_, User::created_at)),
+        )))
         .select(count_of(User::id));
     let _cx = Cx::arel().await;
     let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
@@ -249,7 +256,8 @@ async fn arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_p
 }
 
 #[tokio::test]
-async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_array_arguments() {
+async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_array_arguments(
+) {
     if rails_skipped() {
         return;
     }
@@ -262,7 +270,8 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_vis
 }
 
 #[tokio::test]
-async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_cubedimension_argument() {
+async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_cubedimension_argument(
+) {
     if rails_skipped() {
         return;
     }
@@ -275,12 +284,16 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_vis
 }
 
 #[tokio::test]
-async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions() {
+async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions(
+) {
     if rails_skipped() {
         return;
     }
     let q = User::query()
-        .group_by(grouping_sets((together((User::name,)), together((User::bool_, User::created_at)))))
+        .group_by(grouping_sets((
+            together((User::name,)),
+            together((User::bool_, User::created_at)),
+        )))
         .select(count_of(User::id));
     let _cx = Cx::arel().await;
     let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
@@ -288,7 +301,8 @@ async fn arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_gen
 }
 
 #[tokio::test]
-async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_array_arguments() {
+async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_array_arguments()
+{
     if rails_skipped() {
         return;
     }
@@ -301,7 +315,8 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_wi
 }
 
 #[tokio::test]
-async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_cubedimension_argument() {
+async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_cubedimension_argument(
+) {
     if rails_skipped() {
         return;
     }
@@ -314,12 +329,16 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_wi
 }
 
 #[tokio::test]
-async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions() {
+async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions(
+) {
     if rails_skipped() {
         return;
     }
     let q = User::query()
-        .group_by(rollup((together((User::name,)), together((User::bool_, User::created_at)))))
+        .group_by(rollup((
+            together((User::name,)),
+            together((User::bool_, User::created_at)),
+        )))
         .select(count_of(User::id));
     let _cx = Cx::arel().await;
     let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
@@ -382,5 +401,14 @@ async fn arel__visitors__postgres__test_produces_lateral_queries_with_alias() {
         .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(User::id))
         .select(User::id);
     let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L15", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__postgres__test_nodes_bindparam_increments_each_bind_param() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::name.eq("Aaron") & User::id.eq(Id::<User>::new(1))).select(User::id);
+    let (rows, sql) = capture(q.all(cx.db())).await;
+    rows.expect("query");
     check_sql("L15", &sql);
 }

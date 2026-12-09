@@ -327,10 +327,10 @@ fn update_sets_and_returning_snapshot() {
 
 // Transcript digests (`snap.rs`). Pinned from the writer after it matched sea-query on these
 // seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
-const DIGEST_DELETE: u64 = 0xe577_a912_21e4_5e18;
-const DIGEST_UPDATE: u64 = 0x856d_27a9_02e0_657c;
-const DIGEST_INSERT: u64 = 0xc0bc_191d_85d0_b5db;
-const DIGEST_INSERT_SELECT: u64 = 0x47c8_8313_8587_41ce;
+const DIGEST_DELETE: u64 = 0x9274_dfe7_62e3_c695;
+const DIGEST_UPDATE: u64 = 0x309f_6192_bcd7_3ddc;
+const DIGEST_INSERT: u64 = 0x8d23_7e0c_4b5c_926d;
+const DIGEST_INSERT_SELECT: u64 = 0x16c1_1c0d_13cd_f7d3;
 
 // ---- the prec table ----------------------------------------------------------------
 
@@ -814,6 +814,42 @@ fn insert_expression_lists_are_pinned() {
     assert!(out.ends_with(r#"RETURNING UPPER("books"."name")"#), "{out}");
 }
 
+#[test]
+fn date_function_is_pinned_per_dialect() {
+    // D941: the calendar date of a timestamp.
+    let at = Node::Column {
+        table: "issues",
+        column: "closed_at",
+    };
+    let filter = Node::Func(Func::Date, vec![at]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, filter.clone()).as_deref(),
+        Some(r#"date("issues"."closed_at")"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, filter).as_deref(),
+        Some(r#"CAST("issues"."closed_at" AS DATE)"#)
+    );
+}
+
+#[test]
+fn cast_to_decimal_is_pinned_per_dialect() {
+    // D943: a typed cast to Decimal; SQLite has no exact decimal, so it is REAL there.
+    let cents = Node::Column {
+        table: "products",
+        column: "cents",
+    };
+    let filter = Node::Cast(Box::new(cents), crate::types::LogicalType::Decimal);
+    assert_eq!(
+        where_of(Dialect::Sqlite, filter.clone()).as_deref(),
+        Some(r#"CAST("products"."cents" AS REAL)"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, filter).as_deref(),
+        Some(r#"CAST("products"."cents" AS NUMERIC)"#)
+    );
+}
+
 fn plain_select(rng: &mut Rng, columns: usize) -> crate::ast::SelectAst {
     let mut select = crate::ast::SelectAst::new(
         rng.pick(&TABLES),
@@ -889,5 +925,69 @@ fn insert_subqueries_render() {
         let ours = dml::insert(&ast, dialect).unwrap_or_else(|e| panic!("{dialect:?}: {e:?}"));
         let public = crate::render::insert(&ast, dialect).expect("render::insert");
         assert_eq!(format!("{ours:?}"), format!("{public:?}"), "{dialect:?}");
+    }
+}
+
+#[test]
+fn modulo_is_an_arithmetic_operator() {
+    assert_eq!(Op::Mod.text(), "%");
+    assert!(Op::Mod.arithmetic());
+    assert!(matches!(bin_op(BinOp::Mod), Op::Mod));
+}
+
+#[test]
+fn rtrim_renders_on_both_dialects() {
+    let filter = Node::Func(
+        Func::RTrim,
+        vec![Node::Column {
+            table: "t",
+            column: "a",
+        }],
+    );
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let sql = dml::delete(
+            &delete_of(
+                "t",
+                filter
+                    .clone()
+                    .binary(BinOp::Eq, Node::Bind(Bind::Text("x".into()))),
+            ),
+            d,
+        )
+        .ok()
+        .unwrap()
+        .sql;
+        assert!(sql.contains("RTRIM(\"t\".\"a\") = "), "{d:?}: {sql}");
+    }
+}
+
+#[test]
+fn ltrim_and_trim_render_on_both_dialects() {
+    for (func, name) in [(Func::LTrim, "LTRIM"), (Func::Trim, "TRIM")] {
+        let filter = Node::Func(
+            func,
+            vec![Node::Column {
+                table: "t",
+                column: "a",
+            }],
+        );
+        for d in [Dialect::Sqlite, Dialect::Postgres] {
+            let sql = dml::delete(
+                &delete_of(
+                    "t",
+                    filter
+                        .clone()
+                        .binary(BinOp::Eq, Node::Bind(Bind::Text("x".into()))),
+                ),
+                d,
+            )
+            .ok()
+            .unwrap()
+            .sql;
+            assert!(
+                sql.contains(&format!("{name}(\"t\".\"a\") = ")),
+                "{d:?}: {sql}"
+            );
+        }
     }
 }

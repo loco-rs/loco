@@ -11,8 +11,9 @@ area = "associations"
 ruby = "test_eager_loading_should_not_change_count_of_children"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D478"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__test_allocated_record_can_see_assocations"
@@ -72,8 +73,9 @@ area = "associations"
 ruby = "test_include_with_order_works"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D478"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "associations__test_bad_collection_keys"
@@ -140,9 +142,9 @@ area = "associations"
 ruby = "test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(reflection-inverse)"
 decision = "D407"
-tags = ["was:na(R01)", "h3:was:deferred(inverse-of)"]
+tags = ["was:na(R09)", "was:na(R01)", "h3:was:deferred(inverse-of)"]
 
 [[test]]
 id = "associations__test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of"
@@ -151,9 +153,9 @@ area = "associations"
 ruby = "test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of"
 class = "AssociationsTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(reflection-inverse)"
 decision = "D407"
-tags = ["was:na(R01)", "h3:was:deferred(inverse-of)"]
+tags = ["was:na(R09)", "was:na(R01)", "h3:was:deferred(inverse-of)"]
 
 [[test]]
 id = "associations__test_belongs_to_a_cpk_model_by_id_attribute"
@@ -478,9 +480,9 @@ area = "associations"
 ruby = "test_push_does_not_lose_additions_to_new_record"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R18)"]
+tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
 id = "associations__test_append_behaves_like_push"
@@ -489,9 +491,9 @@ area = "associations"
 ruby = "test_append_behaves_like_push"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R18)"]
+tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
 id = "associations__test_prepend_is_not_defined"
@@ -1048,6 +1050,7 @@ ruby = "test_multi_database_polymorphic_preload_with_same_table_name"
 class = "PreloaderTest"
 kind = "def"
 status = "na(R07)"
+decision = "D625"
 
 [[test]]
 id = "associations__test_preload_with_available_records"
@@ -1166,9 +1169,9 @@ area = "associations"
 ruby = "test_preload_with_unpersisted_records_no_ops"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R09)"
+status = "deferred(unsaved-owner)"
 decision = "D115"
-tags = ["was:na(R18)"]
+tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
 id = "associations__test_preload_with_unpersisted_records_with_composite_foreign_key_no_ops"

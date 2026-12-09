@@ -40,6 +40,7 @@ ruby = "test_should_count_with_group_by_qualified_name_on_loaded"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R03)"
+decision = "D846"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -225,8 +226,9 @@ area = "querying"
 ruby = "test_should_group_by_multiple_fields_having_functions"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_group_by_summed_field"
@@ -290,8 +292,8 @@ area = "querying"
 ruby = "test_should_order_by_grouped_field"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_order_by_calculation"
@@ -300,8 +302,8 @@ area = "querying"
 ruby = "test_should_order_by_calculation"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_limit_calculation"
@@ -415,6 +417,7 @@ ruby = "test_count_on_invalid_columns_raises"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R03)"
+decision = "D846"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -464,8 +467,9 @@ area = "querying"
 ruby = "test_distinct_count_all_with_custom_select_and_order"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_distinct_count_with_order_and_limit"
@@ -537,8 +541,8 @@ area = "querying"
 ruby = "test_distinct_count_with_group_by_and_order_and_limit"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_count_for_a_composite_primary_key_model"
@@ -595,8 +599,8 @@ area = "querying"
 ruby = "test_should_group_by_summed_field_having_condition_from_select"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_group_by_summed_association"
@@ -642,8 +646,9 @@ area = "querying"
 ruby = "test_should_return_type_casted_values_with_group_and_expression"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_group_by_summed_field_with_conditions"
@@ -661,8 +666,8 @@ area = "querying"
 ruby = "test_should_group_by_summed_field_with_conditions_and_having"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_group_by_fields_with_table_alias"
@@ -671,8 +676,8 @@ area = "querying"
 ruby = "test_should_group_by_fields_with_table_alias"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_calculate_grouped_with_longer_field"
@@ -682,6 +687,7 @@ ruby = "test_should_calculate_grouped_with_longer_field"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R03)"
+decision = "D846"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -739,8 +745,9 @@ area = "querying"
 ruby = "test_should_calculate_grouped_by_function"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_calculate_grouped_by_function_with_table_alias"
@@ -749,8 +756,9 @@ area = "querying"
 ruby = "test_should_calculate_grouped_by_function_with_table_alias"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_not_overshadow_enumerable_sum"
@@ -804,8 +812,9 @@ area = "querying"
 ruby = "test_should_group_by_summed_field_through_association_and_having"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_count_selected_field_with_include"
@@ -860,8 +869,8 @@ area = "querying"
 ruby = "test_should_count_manual_select_with_include"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_count_manual_select_with_count_all"
@@ -870,8 +879,8 @@ area = "querying"
 ruby = "test_should_count_manual_select_with_count_all"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_count_with_manual_distinct_select_and_distinct"
@@ -880,8 +889,8 @@ area = "querying"
 ruby = "test_should_count_with_manual_distinct_select_and_distinct"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_count_manual_select_with_group_with_count_all"
@@ -890,8 +899,8 @@ area = "querying"
 ruby = "test_should_count_manual_select_with_group_with_count_all"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_should_count_manual_with_count_all"
@@ -1036,7 +1045,7 @@ area = "querying"
 ruby = "test_count_with_no_parameters_isnt_deprecated"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R16)"
+status = "port"
 
 [[test]]
 id = "calculations__test_count_with_too_many_parameters_raises"
@@ -1099,8 +1108,8 @@ area = "querying"
 ruby = "test_should_sum_expression"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_sum_expression_returns_zero_when_no_records_to_sum"
@@ -1109,8 +1118,8 @@ area = "querying"
 ruby = "test_sum_expression_returns_zero_when_no_records_to_sum"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_count_with_from_option"
@@ -1119,8 +1128,9 @@ area = "querying"
 ruby = "test_count_with_from_option"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_sum_with_from_option"
@@ -1129,8 +1139,9 @@ area = "querying"
 ruby = "test_sum_with_from_option"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_average_with_from_option"
@@ -1139,8 +1150,9 @@ area = "querying"
 ruby = "test_average_with_from_option"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_minimum_with_from_option"
@@ -1149,8 +1161,9 @@ area = "querying"
 ruby = "test_minimum_with_from_option"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_maximum_with_from_option"
@@ -1159,8 +1172,9 @@ area = "querying"
 ruby = "test_maximum_with_from_option"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_no_queries_for_empty_relation_on_count"
@@ -1250,7 +1264,7 @@ area = "querying"
 ruby = "test_from_option_with_specified_index"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R15)"
+status = "deferred(raw-from)"
 
 [[test]]
 id = "calculations__test_from_option_with_table_different_than_class"
@@ -1260,6 +1274,7 @@ ruby = "test_from_option_with_table_different_than_class"
 class = "CalculationsTest"
 kind = "def"
 status = "na(R03)"
+decision = "D846"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -1423,8 +1438,8 @@ area = "querying"
 ruby = "test_pluck_with_qualified_column_name"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_pluck_auto_table_name_prefix"
@@ -1461,8 +1476,8 @@ area = "querying"
 ruby = "test_pluck_with_selection_clause"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_pluck_with_hash_argument"
@@ -1471,8 +1486,8 @@ area = "querying"
 ruby = "test_pluck_with_hash_argument"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_pluck_with_hash_argument_with_multiple_tables"
@@ -1481,8 +1496,9 @@ area = "querying"
 ruby = "test_pluck_with_hash_argument_with_multiple_tables"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_pluck_with_hash_argument_containing_non_existent_field"
@@ -1786,8 +1802,8 @@ area = "querying"
 ruby = "test_group_by_with_quoted_count_and_order_by_alias"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_pluck_not_auto_table_name_prefix_if_column_included"
@@ -1814,7 +1830,8 @@ area = "querying"
 ruby = "test_pluck_with_multiple_columns_and_selection_clause"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+tags = ["d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_pluck_with_line_endings"
@@ -1823,7 +1840,8 @@ area = "querying"
 ruby = "test_pluck_with_line_endings"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
+status = "port"
+tags = ["d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_pluck_with_multiple_columns_and_includes"
@@ -1859,8 +1877,9 @@ area = "querying"
 ruby = "test_pluck_with_qualified_name_on_loaded"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_pluck_columns_with_same_name"
@@ -1869,8 +1888,9 @@ area = "querying"
 ruby = "test_pluck_columns_with_same_name"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D846"
+tags = ["t1e:was:port", "t1f:was:na(R03)"]
 
 [[test]]
 id = "calculations__test_pluck_functions_with_alias"
@@ -1879,8 +1899,8 @@ area = "querying"
 ruby = "test_pluck_functions_with_alias"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_pluck_functions_without_alias"
@@ -1889,8 +1909,8 @@ area = "querying"
 ruby = "test_pluck_functions_without_alias"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "d575:was:na(R03)", "was:na(R03)"]
 
 [[test]]
 id = "calculations__test_calculation_with_polymorphic_relation"

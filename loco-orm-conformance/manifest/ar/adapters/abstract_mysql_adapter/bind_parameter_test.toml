@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_update_question_marks"
 class = "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::BindParameterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__bind_parameter__test_create_question_marks"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_create_question_marks"
 class = "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::BindParameterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__bind_parameter__test_update_null_bytes"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_update_null_bytes"
 class = "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::BindParameterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__bind_parameter__test_create_null_bytes"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_create_null_bytes"
 class = "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::BindParameterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__bind_parameter__test_where_with_string_for_string_column_using_bind_parameters"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_where_with_string_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::BindParameterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_where_with_integer_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::BindParameterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__bind_parameter__test_where_with_float_for_string_column_using_bind_parameters"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_where_with_float_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::BindParameterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__bind_parameter__test_where_with_boolean_for_string_column_using_bind_parameters"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_where_with_boolean_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::BindParameterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__bind_parameter__test_where_with_decimal_for_string_column_using_bind_parameters"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_where_with_decimal_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::BindParameterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters"
@@ -92,4 +92,4 @@ area = "adapters"
 ruby = "test_where_with_rational_for_string_column_using_bind_parameters"
 class = "ActiveRecord::ConnectionAdapters::AbstractMysqlAdapter::BindParameterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"

@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_renaming_a_table_also_renames_the_primary_key_sequence"
 class = "PostgresqlRenameTableTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-rename-table-objects)"
 
 [[test]]
 id = "adapters__postgresql__rename_table__test_renaming_a_table_also_renames_the_primary_key_index"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_renaming_a_table_also_renames_the_primary_key_index"
 class = "PostgresqlRenameTableTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-rename-table-objects)"
 
 [[test]]
 id = "adapters__postgresql__rename_table__test_renaming_a_table_with_uuid_primary_key_and_uuid_generate_v4_default_also_renames_the_primary_key_index"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_renaming_a_table_with_uuid_primary_key_and_uuid_generate_v4()_default_also_renames_the_primary_key_index"
 class = "PostgresqlRenameTableTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-rename-table-objects)"
 
 [[test]]
 id = "adapters__postgresql__rename_table__test_renaming_a_table_with_uuid_primary_key_and_gen_random_uuid_default_also_renames_the_primary_key_index"
@@ -38,4 +38,4 @@ area = "adapters"
 ruby = "test_renaming_a_table_with_uuid_primary_key_and_gen_random_uuid()_default_also_renames_the_primary_key_index"
 class = "PostgresqlRenameTableTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-rename-table-objects)"

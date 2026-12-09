@@ -368,6 +368,9 @@ pub struct ColumnInfo {
 `#[transient]` fields, each in declaration order (Rails `attribute_names`). `Model::COLUMNS` stays
 columns-only.
 
+`#[model(alias_attribute(new_name = "column"))]` records a second spelling in `Model::ALIASES: &[(alias, column)]`;
+`Model::has_attribute(name)` is true for an attribute or an alias (Rails `has_attribute?`, D700).
+
 ## 3. Conditions and expressions
 
 ### 3.1 Expressions
@@ -1817,9 +1820,10 @@ matched is `Error::Stale { model, key }` whether the row changed or vanished (Ra
 `StaleObjectError`). A changeset with no changes sends nothing and does not bump the
 version. The field has no changeset setter (the database moves it); the create shape
 may set it, as Rails allows. `touch` and `touch_columns` check and bump the version
-as `update` does. `update_all` ignores the lock column (Rails' `update_all` and
-counters do too) unless `.bump_lock_version()` is called on the changeset, which adds
-`lock_version = lock_version + 1`. Counter updates (Rails `update_counters`, `increment_counter`) are `Model::counters(keys)` (§5.2, D165), which bumps the lock itself.
+as `update` does. `update_all` sets `lock_version = lock_version + 1` besides its SET, with a column
+expression or a value alike (Rails' hash form; D904); `.keep_version()` on the changeset
+leaves the lock column out (Rails' string form). `.bump_lock_version()` is kept for
+generated code and changes nothing. Counter updates (Rails `update_counters`, `increment_counter`) are `Model::counters(keys)` (§5.2, D165), which bumps the lock itself.
 Upserts do not check or bump the lock.
 
 The lock field may be an `Option<i32>`/`Option<i64>` for a column without a default
@@ -2236,6 +2240,9 @@ A named savepoint (`tx.savepoint("first")`, Rails `create_savepoint`) is the sam
 under a name the caller chose. The name is a `&'static str` that is a plain identifier
 (letters, digits, `_`, at most 63, not starting with a digit or `loco_sp_`); anything else
 is `Error::Configuration` before any SQL, because the name is written unquoted.
+`Savepoint::savepoint_name()` (D621) reports the Rails name of a block savepoint, `active_record_<depth>` from 1, or the name a `savepoint("..")` was given; the SQL sent keeps its own identifier.
+`Transaction::state()` / `Transaction::handle()` (D622): `TransactionState` is `Open`, `Committed` or `RolledBack`; the `TransactionHandle` is a cheap clone that keeps reading the end state after `commit` / `rollback` consumed the transaction. A failed commit reads `RolledBack`.
+
 `rollback_to(&self)` undoes the writes since the savepoint opened and keeps it open, so
 the block can write again and still `release`; the `after_commit` callbacks of the undone
 writes are dropped and their `after_rollback` callbacks run (§6.9). `release(self)` takes
@@ -2327,7 +2334,10 @@ PostgreSQL (`TxOptions::lock_timeout` / `statement_timeout`; SQLite: `Error::Uns
 sets the deadline for one statement. After any timeout the pool remains usable.
 SQLite `SQLITE_BUSY`/`SQLITE_LOCKED` is `LockTimeout` (D22), not `StatementTimeout`.
 The PostgreSQL server-side `lock_timeout` and `statement_timeout` are applied (D216); the client-side deadline
-(last table row, `Query::timeout`) is not built yet (GAPS-PP `statement-client-deadline`).
+is `ConnectOptions::client_timeout(Duration)` (D629, PostgreSQL; default off, SQLite `Unsupported`): it bounds each
+statement round-trip, commit and rollback, and on expiry returns `ConnectionLost { phase }` (the phase says whether the
+outcome is unknown; `StatementTimeout { by: Client }` is not used, because a silent peer is a lost connection, not a slow
+statement) and discards the connection. `Query::timeout` (per-query override) is not built (GAPS-PP `statement-client-deadline`).
 
 ### 7.6 Replicas
 
@@ -3458,6 +3468,8 @@ A raw row that is a model followed by extra columns is `raw::query::<WithValues<
 `Query::build` / `build_many` start an unsaved `Built<M>` over the query's scope (Rails `relation.new`); `Built::get` reads a value and `Built::validate` is `valid?`. `first_or_initialize` and `find_or_initialize_by` answer `OrNew<M>` (`Found` or `New`); `find_or_create_by` is Rails' `find_by || create_or_find_by` (`relation.rb`), and `find_by` is `take` (no implicit `ORDER BY`), so a row committed between its read and its insert is read back. `Grouped::records()` reads a grouped query as whole records (D199, guide §101).
 
 A relation scope joined under an alias (`join_alias`, `left_join_alias`, a scoped link of a `through` chain read twice) names the alias in its `ON`; a relation joined again with the same table, alias and condition is one join; `join` / `left_join` read a target an earlier join already reads as `<table>_<n>`; a `has_one` / `belongs_to` preload keeps the first row per owner before its nested loads (D195, guide §97).
+
+A habtm (or `through`) join from a table read under `from_alias` reads its join table as Rails does, `<join_table>_<parent>_join` (`categories_posts_posts_join` under `from_alias::<CategoriesPosts>()`), since the alias takes the join table's own name (D582).
 `#[morph_to(A, B, counter_cache = col)]` (D197, guide §99) keeps the count column `col` that every target carries: a create adds 1 to the target the reference names, a delete subtracts 1, a move subtracts from the old and adds to the new, and the parent's `#[lock_version]` moves with it; `has_many(.., as = x, counter_cache = col)` names the column for `reset`. `Query::merge` takes the merged query's `from_query` when the receiver has none; a merged join to a table the query already reads is read under the alias `<table>_<source table>` (a condition on the aliased table refuses the query: `Error::Unsupported`); an aggregate-only select over an empty set is sent (`COUNT(*)` is `0`), while `Query::sum` / `count` / `minimum` / `maximum` / `average` send nothing over one.
 Deleting the join rows of a `has_many … through` (`post.tags.delete(tag)`, `clear`, `replace`) moves the counter a join model with `counter_cache` keeps on its owner (D200, guide §102). `#[validate(numericality)]` fails a NULL number column of a number type (`i16`, `i32`, `i64`, `f32`, `f64`; a text column does not compile) with `ErrorKind::NotANumber { value }` (`not_a_number`, "is not a number"; `value` is `None` for NULL) (D200).
 
@@ -3486,6 +3498,7 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 ### 4.12.1 The result object (D250; follows §4.12)
 
 `raw::select_all(sql).bind(v).run(db)` returns a `ResultSet`: `columns()`, `rows()` (`Vec<Vec<Cast>>`, `Cast` = `Null | Int | Float | Text`, read as integer, then float, then text), `len()`. `ResultSet::new(columns, rows, types)` builds one by hand. `CastType` (`Integer`, `Float`, `Identity`) casts a column: `cast_values()`, `cast_values_with(&[(column, type)])`, `cast_column()` (the flat form of a one-column result, `None` for another width), `column_type(name)` (`Identity` for a column without a type). A statement that returns no row has no column names.
+`ResultSet` also reads as Rails' `ActiveRecord::Result` (D680): `includes_column(name)`, `to_a()` / `first()` / `first_n(n)` / `last()` / `last_n(n)` / `iter()` (an `ExactSizeIterator`) over `ResultRow`s (column name to `Cast`, in column order; a repeated column name keeps its first place and its last value), `column_indexes()` (a repeated name keeps its last position), `column_types()` (only columns given a type), and `with_affected_rows(n)` / `affected_rows()`. `Clone` is `dup`.
 
 ### 10.14 The schema cache file (D250)
 
@@ -3532,3 +3545,6 @@ Lateral joins (D562): `Query::join_lateral::<N>(select, cond)` / `left_join_late
 
 `group_by(cube((a, b)))`, `rollup(..)` and `grouping_sets(..)` (in `loco_orm::sql`) group by several dimensions at once; `together((a, b))` is one parenthesised dimension (`CUBE ((a, b), c)`). PostgreSQL only: SQLite fails with `Error::Unsupported` naming the clause.
 Self-joined eager links under a limit (EA, D527, guide §161): `eager_load` of a `has_many` plus one `eager_load_as::<A, _, _>` per self-joined `belongs_to`, filtered on the alias's columns, takes the two-statement limited-ids shape; no new API (eager_test L1019).
+Refusing writes (ST, D1000, guide §172): `db.preventing_writes()` wraps an executor in `PreventWrites`; any statement whose first keyword is not a read word (`SELECT`/`WITH`/`EXPLAIN`/`SHOW`/`PRAGMA`/transaction words/`SET`, after comments and parens) is `Error::ReadOnly`; `is_preventing_writes()`, `is_read_statement(sql)`.
+Connection URLs as values (ST, D1001, guide §173): `DatabaseUrl::parse` (adapter enum, percent-decoding, sqlite path forms, `user`/`password`/`dbname` query keys), `.over(base)` merge, `DatabaseConfigs::resolve(env, url)` with the URL passed as a value.
+Pool keys as values (ST, D1002, guide §174): `PoolSettings::from_pairs` (Rails defaults; nil/false/0/-1 meanings; `pool` alias; Ambiguous-configuration errors), `max_threads()`, `max_queue()`, `apply(ConnectOptions)`.

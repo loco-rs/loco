@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_connection_error"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reconnection_error"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_reconnection_error"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_bad_connection"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_bad_connection"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_bad_connection_to_postgres_database"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_bad_connection_to_postgres_database"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_connection_on_check_version_with_0_return"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_reconnect_after_bad_connection_on_check_version_with_0_return"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reconnect_after_bad_connection_on_check_version_with_native_exception"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_reconnect_after_bad_connection_on_check_version_with_native_exception"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_schema_search_path_is_reapplied_after_reconnect"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_schema_search_path_is_reapplied_after_reconnect"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_schema_search_path_is_reapplied_after_reset"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_schema_search_path_is_reapplied_after_reset"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_database_exists_returns_false_when_the_database_does_not_exist"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_database_exists_returns_false_when_the_database_does_not_exist"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_database_exists_returns_true_when_the_database_exists"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_database_exists_returns_true_when_the_database_exists"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-tasks)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_primary_key"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_primary_key"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_primary_key_works_tables_containing_capital_letters"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_primary_key_works_tables_containing_capital_letters"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_non_standard_primary_key"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_non_standard_primary_key"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_primary_key_returns_nil_for_no_pk"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_primary_key_returns_nil_for_no_pk"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_with_returning_disabled"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_exec_insert_with_returning_disabled"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_with_returning_disabled_and_no_sequence_name_given"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_exec_insert_with_returning_disabled_and_no_sequence_name_given"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_default_values_with_returning_disabled_and_no_sequence_name_given"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_exec_insert_default_values_with_returning_disabled_and_no_sequence_name_given"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_default_values_quoted_schema_with_returning_disabled_and_no_sequence_name_given"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_exec_insert_default_values_quoted_schema_with_returning_disabled_and_no_sequence_name_given"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_serial_sequence"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_serial_sequence"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_default_sequence_name"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_default_sequence_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_default_sequence_name_bad_table"
@@ -191,7 +191,7 @@ area = "adapters"
 ruby = "test_default_sequence_name_bad_table"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for"
@@ -200,7 +200,7 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with_non_standard_primary_key"
@@ -209,7 +209,7 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_with_non_standard_primary_key"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_returns_nil_if_no_seq"
@@ -218,7 +218,7 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_returns_nil_if_no_seq"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_returns_nil_if_no_pk"
@@ -227,7 +227,7 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_returns_nil_if_no_pk"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_returns_nil_if_table_not_found"
@@ -236,7 +236,7 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_returns_nil_if_table_not_found"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with_collision_pg_class_oid"
@@ -245,7 +245,7 @@ area = "adapters"
 ruby = "test_pk_and_sequence_for_with_collision_pg_class_oid"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_table_alias_length"
@@ -254,7 +254,7 @@ area = "adapters"
 ruby = "test_table_alias_length"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_no_binds"
@@ -263,7 +263,7 @@ area = "adapters"
 ruby = "test_exec_no_binds"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_with_binds"
@@ -272,7 +272,7 @@ area = "adapters"
 ruby = "test_exec_with_binds"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_typecasts_bind_vals"
@@ -281,7 +281,7 @@ area = "adapters"
 ruby = "test_exec_typecasts_bind_vals"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_partial_index"
@@ -290,7 +290,7 @@ area = "adapters"
 ruby = "test_partial_index"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_partial_index_on_column_named_like_keyword"
@@ -299,7 +299,7 @@ area = "adapters"
 ruby = "test_partial_index_on_column_named_like_keyword"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_include_index"
@@ -308,7 +308,7 @@ area = "adapters"
 ruby = "test_include_index"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_include_multiple_columns_index"
@@ -317,7 +317,7 @@ area = "adapters"
 ruby = "test_include_multiple_columns_index"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_include_keyword_column_name"
@@ -326,7 +326,7 @@ area = "adapters"
 ruby = "test_include_keyword_column_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_include_escaped_quotes_column_name"
@@ -335,7 +335,7 @@ area = "adapters"
 ruby = "test_include_escaped_quotes_column_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_expression_index"
@@ -344,7 +344,7 @@ area = "adapters"
 ruby = "test_expression_index"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_index_with_opclass"
@@ -353,7 +353,7 @@ area = "adapters"
 ruby = "test_index_with_opclass"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_invalid_index"
@@ -362,7 +362,7 @@ area = "adapters"
 ruby = "test_invalid_index"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_index_with_not_distinct_nulls"
@@ -371,7 +371,7 @@ area = "adapters"
 ruby = "test_index_with_not_distinct_nulls"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_index_keyword_column_name"
@@ -380,7 +380,7 @@ area = "adapters"
 ruby = "test_index_keyword_column_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_index_escaped_quotes_column_name"
@@ -389,7 +389,7 @@ area = "adapters"
 ruby = "test_index_escaped_quotes_column_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_index_with_comment_on_table_with_schema"
@@ -398,7 +398,7 @@ area = "adapters"
 ruby = "test_index_with_comment_on_table_with_schema"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_zero_orders"
@@ -407,7 +407,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_zero_orders"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_one_order"
@@ -416,7 +416,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_one_order"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_few_orders"
@@ -425,7 +425,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_few_orders"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_with_case"
@@ -434,7 +434,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_with_case"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_blank_not_nil_orders"
@@ -443,7 +443,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_blank_not_nil_orders"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_with_arel_order"
@@ -452,7 +452,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_with_arel_order"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_with_nulls"
@@ -461,7 +461,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_with_nulls"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_columns_for_distinct_without_order_specifiers"
@@ -470,7 +470,7 @@ area = "adapters"
 ruby = "test_columns_for_distinct_without_order_specifiers"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_raise_error_when_cannot_translate_exception"
@@ -479,7 +479,7 @@ area = "adapters"
 ruby = "test_raise_error_when_cannot_translate_exception"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_translate_no_connection_exception_to_not_established"
@@ -488,7 +488,7 @@ area = "adapters"
 ruby = "test_translate_no_connection_exception_to_not_established"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newly_defined_types"
@@ -497,7 +497,7 @@ area = "adapters"
 ruby = "test_reload_type_map_for_newly_defined_types"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_only_reload_type_map_once_for_every_unrecognized_type"
@@ -506,7 +506,7 @@ area = "adapters"
 ruby = "test_only_reload_type_map_once_for_every_unrecognized_type"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_only_warn_on_first_encounter_of_unrecognized_oid"
@@ -515,7 +515,7 @@ area = "adapters"
 ruby = "test_only_warn_on_first_encounter_of_unrecognized_oid"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_unparsed_defaults_are_at_least_set_when_saving"
@@ -524,7 +524,7 @@ area = "adapters"
 ruby = "test_unparsed_defaults_are_at_least_set_when_saving"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R10)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_only_check_for_insensitive_comparison_capability_once"
@@ -533,7 +533,7 @@ area = "adapters"
 ruby = "test_only_check_for_insensitive_comparison_capability_once"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_extensions_omits_current_schema_name"
@@ -542,7 +542,7 @@ area = "adapters"
 ruby = "test_extensions_omits_current_schema_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-extensions)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_extensions_includes_non_current_schema_name"
@@ -551,7 +551,7 @@ area = "adapters"
 ruby = "test_extensions_includes_non_current_schema_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-extensions)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_ignores_warnings_when_behavior_ignore"
@@ -560,7 +560,7 @@ area = "adapters"
 ruby = "test_ignores_warnings_when_behavior_ignore"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_logs_warnings_when_behavior_log"
@@ -569,7 +569,7 @@ area = "adapters"
 ruby = "test_logs_warnings_when_behavior_log"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_raises_warnings_when_behavior_raise"
@@ -578,7 +578,7 @@ area = "adapters"
 ruby = "test_raises_warnings_when_behavior_raise"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reports_when_behavior_report"
@@ -587,7 +587,7 @@ area = "adapters"
 ruby = "test_reports_when_behavior_report"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_warnings_behavior_can_be_customized_with_a_proc"
@@ -596,7 +596,7 @@ area = "adapters"
 ruby = "test_warnings_behavior_can_be_customized_with_a_proc"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_clears_warnings_after_handling_non_execute_query"
@@ -605,7 +605,7 @@ area = "adapters"
 ruby = "test_clears_warnings_after_handling_non_execute_query"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_clears_warnings_after_non_execute_warning_action_raises"
@@ -614,7 +614,7 @@ area = "adapters"
 ruby = "test_clears_warnings_after_non_execute_warning_action_raises"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_handles_warnings_after_non_execute_query_raises"
@@ -623,7 +623,7 @@ area = "adapters"
 ruby = "test_handles_warnings_after_non_execute_query_raises"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_warning_action_does_not_hide_non_execute_query_error"
@@ -632,7 +632,7 @@ area = "adapters"
 ruby = "test_warning_action_does_not_hide_non_execute_query_error"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_allowlist_of_warnings_to_ignore"
@@ -641,7 +641,7 @@ area = "adapters"
 ruby = "test_allowlist_of_warnings_to_ignore"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_allowlist_of_warning_codes_to_ignore"
@@ -650,7 +650,7 @@ area = "adapters"
 ruby = "test_allowlist_of_warning_codes_to_ignore"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_does_not_raise_notice_level_warnings"
@@ -659,7 +659,7 @@ area = "adapters"
 ruby = "test_does_not_raise_notice_level_warnings"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R13)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_date_decoding_enabled"
@@ -668,7 +668,7 @@ area = "adapters"
 ruby = "test_date_decoding_enabled"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_date_decoding_disabled"
@@ -677,7 +677,7 @@ area = "adapters"
 ruby = "test_date_decoding_disabled"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "na(R04)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_disable_extension_with_schema"
@@ -686,7 +686,7 @@ area = "adapters"
 ruby = "test_disable_extension_with_schema"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-extensions)"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_disable_extension_without_schema"
@@ -695,4 +695,4 @@ area = "adapters"
 ruby = "test_disable_extension_without_schema"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-extensions)"

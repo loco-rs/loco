@@ -5,10 +5,11 @@
 //! that is the rows it loads.
 
 use loco_orm::sql::abs;
-use loco_orm_conformance::ar::ms::MsPopularPosts;
-use loco_orm_conformance::ar::rq::{RqPost, RqPostsWithComments, RqPostsWithTags};
+use loco_orm_conformance::ar::assoc::ag::{AgDev, AgDevComment, AgDevRating};
 use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
 use loco_orm_conformance::ar::assoc::{Author, Comment, Developer, Post};
+use loco_orm_conformance::ar::ms::MsPopularPosts;
+use loco_orm_conformance::ar::rq::{RqPost, RqPostsWithComments, RqPostsWithTags};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
@@ -637,10 +638,51 @@ async fn relation__merging__test_merging_order_relations_using_a_hash_argument()
 
 #[tokio::test]
 async fn relation__merging__test_relation_merging_using_a_proc_argument() {
-    if gap("merge-through-proc-scope") {
-        return;
-    }
-    unreachable!("known gap: merge-through-proc-scope");
+    let cx = Cx::new(&["developers", "authors", "author_addresses", "posts"]).await;
+    let tx = cx.tx().await;
+    let dev = AgDev::filter(AgDev::name.eq("Jamis"))
+        .order_by(AgDev::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let post = Post::query()
+        .order_by(Post::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let comment_1 = dev
+        .assoc(AgDev::comments)
+        .create(
+            AgDevComment::new()
+                .post_id(*post.id.get())
+                .body("I'm Jamis"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    let rating_1 = comment_1
+        .assoc(AgDevComment::ratings)
+        .create(AgDevRating::new(), &tx)
+        .await
+        .unwrap();
+    let comment_2 = dev
+        .assoc(AgDev::comments)
+        .create(
+            AgDevComment::new().post_id(*post.id.get()).body("I'm John"),
+            &tx,
+        )
+        .await
+        .unwrap();
+    comment_2
+        .assoc(AgDevComment::ratings)
+        .create(AgDevRating::new(), &tx)
+        .await
+        .unwrap();
+    let ratings = dev.related(AgDev::ratings).all(&tx).await.unwrap();
+    check("L363", &ratings);
+    let _ = rating_1;
 }
 
 #[tokio::test]
@@ -667,7 +709,10 @@ async fn relation__merging__test_merging_relation_with_common_table_expression()
         .all(&tx)
         .await
         .unwrap();
-    check("L380", &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>());
+    check(
+        "L380",
+        &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>(),
+    );
 }
 
 #[tokio::test]
@@ -692,7 +737,10 @@ async fn relation__merging__test_merging_multiple_relations_with_common_table_ex
         .all(&tx)
         .await
         .unwrap();
-    check("L389", &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>());
+    check(
+        "L389",
+        &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>(),
+    );
 }
 
 #[tokio::test]
@@ -700,7 +748,11 @@ async fn relation__merging__test_relation_merger_leaves_to_database_to_decide_wh
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let columns = (RqPost::id, RqPost::tags_count, RqPost::legacy_comments_count);
+    let columns = (
+        RqPost::id,
+        RqPost::tags_count,
+        RqPost::legacy_comments_count,
+    );
     let posts_with_tags = RqPost::query().with_cte(&Query::<MsPopularPosts>::cte(
         RqPost::filter(RqPost::tags_count.gt(0)).select(columns),
     ));

@@ -1,0 +1,125 @@
+//! `relations_test.rb`: rows whose SQL string is only incidental (`group("salary")`,
+//! `order("comments.id")`, `where("id is not null")`), spelled with typed columns
+//! (unit EA, D691; PLAN §5.2: a test that merely uses a string condition is not R03).
+
+use loco_orm::sql::count_of;
+use loco_orm_conformance::ar::assoc::r3::{RAuthor, RComment, RPost};
+use loco_orm_conformance::models::{Developer, Post};
+use loco_orm_conformance::prelude::*;
+
+/// `fixtures :authors, ... :cars, :minivans, :cpk_orders` (`relations_test.rb:36`).
+const FIXTURES: &[&str] = &[
+    "authors",
+    "author_addresses",
+    "topics",
+    "entrants",
+    "developers",
+    "people",
+    "companies",
+    "developers_projects",
+    "accounts",
+    "categories",
+    "categorizations",
+    "categories_posts",
+    "posts",
+    "comments",
+    "tags",
+    "taggings",
+    "cars",
+    "minivans",
+];
+
+#[tokio::test]
+async fn relations__test_finding_with_group() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Developer.group("salary").select("salary")`.
+    let salaries = Developer::query()
+        .group_by(Developer::salary)
+        .select(Developer::salary)
+        .all(&tx)
+        .await
+        .unwrap();
+    check("L536", &salaries.len());
+    let mut distinct = salaries.clone();
+    distinct.sort();
+    distinct.dedup();
+    check("L537", &distinct.len());
+}
+
+#[tokio::test]
+async fn relations__test_joins_with_select() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.joins(:author).select("id", "authors.author_address_id").order("posts.id").limit(3)`.
+    let rows = RPost::query()
+        .join(RPost::author)
+        .select((RPost::id, RAuthor::author_address_id))
+        .order_by(RPost::id.asc())
+        .limit(3)
+        .all(&tx)
+        .await
+        .unwrap();
+    let ids: Vec<_> = rows.iter().map(|(id, _)| id.clone()).collect();
+    check("L2273", &ids);
+    let addresses: Vec<_> = rows.iter().map(|(_, address)| *address).collect();
+    check("L2274", &addresses);
+}
+
+#[tokio::test]
+async fn relations__test_count_complex_chained_relations() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.select("comments_count").where("id is not null").group("author_id")
+    // .where("legacy_comments_count > 0")`: `comments_count` is `legacy_comments_count`.
+    let counts = Post::query()
+        .filter(Post::id.is_not_null())
+        .filter(Post::legacy_comments_count.gt(0))
+        .group_by(Post::author_id)
+        .select((Post::author_id, count_of(Post::id)))
+        .all(&tx)
+        .await
+        .unwrap();
+    let counts: std::collections::BTreeMap<String, i64> = counts
+        .into_iter()
+        .map(|(k, n)| (k.unwrap().to_string(), n))
+        .collect();
+    check("L1170", &loco_orm::Json(counts));
+}
+
+#[tokio::test]
+async fn relations__test_size_with_eager_loading_and_custom_order() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Post.includes(:comments).order("comments.id")`: the order references the
+    // included table, so it is an eager join.
+    let posts = || {
+        RPost::query()
+            .eager_load(RPost::comments)
+            .order_by(RComment::id.asc())
+    };
+    let (size, sql) = capture(posts().size(&tx)).await;
+    check("L1085", &sql.statements.len());
+    size.unwrap();
+    let (rows, sql) = capture(posts().load(&tx)).await;
+    check("L1086", &sql.statements.len());
+    rows.unwrap();
+}
+
+#[tokio::test]
+async fn relations__test_size_with_eager_loading_and_custom_order_and_distinct() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let posts = || {
+        RPost::query()
+            .eager_load(RPost::comments)
+            .order_by(RComment::id.asc())
+            .distinct()
+    };
+    let (size, sql) = capture(posts().size(&tx)).await;
+    check("L1097", &sql.statements.len());
+    size.unwrap();
+    let (rows, sql) = capture(posts().load(&tx)).await;
+    check("L1098", &sql.statements.len());
+    rows.unwrap();
+}

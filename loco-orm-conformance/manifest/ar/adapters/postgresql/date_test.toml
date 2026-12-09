@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_load_infinity_and_beyond"
 class = "PostgresqlDateTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__date__test_save_infinity_and_beyond"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_save_infinity_and_beyond"
 class = "PostgresqlDateTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__date__test_bc_date"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_bc_date"
 class = "PostgresqlDateTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__date__test_bc_date_leap_year"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_bc_date_leap_year"
 class = "PostgresqlDateTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__date__test_bc_date_year_zero"
@@ -47,4 +47,4 @@ area = "adapters"
 ruby = "test_bc_date_year_zero"
 class = "PostgresqlDateTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(pg-infinity)"

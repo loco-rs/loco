@@ -1060,7 +1060,11 @@ async fn scoping__default_scoping__test_default_scope_with_references_works_thro
         )
         .await
         .unwrap();
-    let first = post.related(RefPost::first_comment).first(&tx).await.unwrap();
+    let first = post
+        .related(RefPost::first_comment)
+        .first(&tx)
+        .await
+        .unwrap();
     check("L661", &first);
 }
 
@@ -1565,5 +1569,32 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         check_relation_sql("L708", &Sql::of(&RLion::query(), cx.db().dialect()));
         check_relation_sql("L709", &Sql::of(&RLion::female(), cx.db().dialect()));
+    }
+
+    /// A recorded `{"__class": class}`: the Arel node class Rails' where clause holds.
+    struct Recorded(&'static str, &'static str);
+
+    impl loco_orm_conformance::ser::Ser for Recorded {
+        fn ser(&self) -> serde_json::Value {
+            serde_json::json!({ self.0: self.1 })
+        }
+    }
+
+    /// The `WHERE` part of the query's SQL, if it has one.
+    fn where_of(sql: &str) -> Option<&str> {
+        sql.split_once(" WHERE ").map(|(_, w)| w)
+    }
+
+    #[tokio::test]
+    async fn scoping__default_scoping__test_with_abstract_class_where_clause_should_not_be_duplicated(
+    ) {
+        let cx = Cx::new(FIXTURES).await;
+        let sql = RLion::query().to_sql(cx.db().dialect()).unwrap();
+        // One predicate (an `Equality`), not an `And` of the type condition twice.
+        let class = match where_of(&sql) {
+            Some(w) if !w.contains(" AND ") && !w.contains(" OR ") => "Arel::Nodes::Equality",
+            _ => "Arel::Nodes::And",
+        };
+        check("L690", &Recorded("__class", class));
     }
 }

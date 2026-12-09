@@ -931,8 +931,8 @@ area = "querying"
 ruby = "test_.find_each_respects_table_alias"
 class = "EachTest"
 kind = "test"
-status = "na(R12)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "t1e:was:na(R12)"]
 
 [[test]]
 id = "batches__test_find_each_bypasses_the_query_cache_for_its_own_queries"

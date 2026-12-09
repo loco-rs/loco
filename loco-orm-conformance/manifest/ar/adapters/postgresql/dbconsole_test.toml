@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_postgresql"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__postgresql__dbconsole__test_postgresql_full"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_postgresql_full"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__postgresql__dbconsole__test_postgresql_with_ssl"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_postgresql_with_ssl"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__postgresql__dbconsole__test_postgresql_include_password"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_postgresql_include_password"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__postgresql__dbconsole__test_postgresql_include_variables"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_postgresql_include_variables"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "adapters__postgresql__dbconsole__test_postgresql_can_use_alternative_cli"
@@ -56,4 +56,4 @@ area = "adapters"
 ruby = "test_postgresql_can_use_alternative_cli"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"

@@ -11,7 +11,7 @@ area = "fixtures"
 ruby = "test_clean_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_bulk_insert"
@@ -20,7 +20,7 @@ area = "fixtures"
 ruby = "test_bulk_insert"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_bulk_insert_multiple_table_with_a_multi_statement_query"
@@ -29,7 +29,7 @@ area = "fixtures"
 ruby = "test_bulk_insert_multiple_table_with_a_multi_statement_query"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "fixtures__test_bulk_insert_with_a_multi_statement_query_raises_an_exception_when_any_insert_fails"
@@ -38,7 +38,7 @@ area = "fixtures"
 ruby = "test_bulk_insert_with_a_multi_statement_query_raises_an_exception_when_any_insert_fails"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "fixtures__test_bulk_insert_with_a_multi_statement_query_in_a_nested_transaction"
@@ -47,7 +47,7 @@ area = "fixtures"
 ruby = "test_bulk_insert_with_a_multi_statement_query_in_a_nested_transaction"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "fixtures__test_bulk_insert_with_multi_statements_enabled"
@@ -56,7 +56,7 @@ area = "fixtures"
 ruby = "test_bulk_insert_with_multi_statements_enabled"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "fixtures__test_bulk_insert_with_multi_statements_disabled"
@@ -65,7 +65,7 @@ area = "fixtures"
 ruby = "test_bulk_insert_with_multi_statements_disabled"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "fixtures__test_insert_fixtures_set_raises_an_error_when_max_allowed_packet_is_smaller_than_fixtures_set_size"
@@ -74,7 +74,7 @@ area = "fixtures"
 ruby = "test_insert_fixtures_set_raises_an_error_when_max_allowed_packet_is_smaller_than_fixtures_set_size"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "fixtures__test_insert_fixture_set_when_max_allowed_packet_is_bigger_than_fixtures_set_size"
@@ -83,7 +83,7 @@ area = "fixtures"
 ruby = "test_insert_fixture_set_when_max_allowed_packet_is_bigger_than_fixtures_set_size"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "fixtures__test_insert_fixtures_set_split_the_total_sql_into_two_chunks_smaller_than_max_allowed_packet"
@@ -92,7 +92,7 @@ area = "fixtures"
 ruby = "test_insert_fixtures_set_split_the_total_sql_into_two_chunks_smaller_than_max_allowed_packet"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "fixtures__test_insert_fixtures_set_concat_total_sql_into_a_single_packet_smaller_than_max_allowed_packet"
@@ -101,7 +101,7 @@ area = "fixtures"
 ruby = "test_insert_fixtures_set_concat_total_sql_into_a_single_packet_smaller_than_max_allowed_packet"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "fixtures__test_auto_value_on_primary_key"
@@ -110,7 +110,7 @@ area = "fixtures"
 ruby = "test_auto_value_on_primary_key"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_broken_yaml_exception"
@@ -119,7 +119,7 @@ area = "fixtures"
 ruby = "test_broken_yaml_exception"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_create_fixtures"
@@ -128,7 +128,7 @@ area = "fixtures"
 ruby = "test_create_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_multiple_clean_fixtures"
@@ -137,7 +137,7 @@ area = "fixtures"
 ruby = "test_multiple_clean_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_create_symbol_fixtures"
@@ -146,7 +146,7 @@ area = "fixtures"
 ruby = "test_create_symbol_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_attributes"
@@ -155,7 +155,7 @@ area = "fixtures"
 ruby = "test_attributes"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_no_args_returns_all"
@@ -164,7 +164,7 @@ area = "fixtures"
 ruby = "test_no_args_returns_all"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_no_args_record_returns_all_without_array"
@@ -173,7 +173,7 @@ area = "fixtures"
 ruby = "test_no_args_record_returns_all_without_array"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_nil_raises"
@@ -182,7 +182,7 @@ area = "fixtures"
 ruby = "test_nil_raises"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_inserts"
@@ -191,7 +191,7 @@ area = "fixtures"
 ruby = "test_inserts"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_inserts_with_pre_and_suffix"
@@ -200,7 +200,7 @@ area = "fixtures"
 ruby = "test_inserts_with_pre_and_suffix"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_insert_with_datetime"
@@ -209,7 +209,7 @@ area = "fixtures"
 ruby = "test_insert_with_datetime"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_insert_with_default_function"
@@ -218,7 +218,7 @@ area = "fixtures"
 ruby = "test_insert_with_default_function"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_insert_with_default_value"
@@ -227,7 +227,7 @@ area = "fixtures"
 ruby = "test_insert_with_default_value"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_logger_level_invariant"
@@ -236,7 +236,7 @@ area = "fixtures"
 ruby = "test_logger_level_invariant"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_instantiation"
@@ -245,7 +245,7 @@ area = "fixtures"
 ruby = "test_instantiation"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_complete_instantiation"
@@ -254,7 +254,7 @@ area = "fixtures"
 ruby = "test_complete_instantiation"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_fixtures_from_root_yml_with_instantiation"
@@ -263,7 +263,7 @@ area = "fixtures"
 ruby = "test_fixtures_from_root_yml_with_instantiation"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_erb_in_fixtures"
@@ -272,7 +272,7 @@ area = "fixtures"
 ruby = "test_erb_in_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_empty_yaml_fixture"
@@ -281,7 +281,7 @@ area = "fixtures"
 ruby = "test_empty_yaml_fixture"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_empty_yaml_fixture_with_a_comment_in_it"
@@ -290,7 +290,7 @@ area = "fixtures"
 ruby = "test_empty_yaml_fixture_with_a_comment_in_it"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_nonexistent_fixture_file"
@@ -299,7 +299,7 @@ area = "fixtures"
 ruby = "test_nonexistent_fixture_file"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_dirty_dirty_yaml_file"
@@ -308,7 +308,7 @@ area = "fixtures"
 ruby = "test_dirty_dirty_yaml_file"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_yaml_file_with_one_invalid_fixture"
@@ -317,7 +317,7 @@ area = "fixtures"
 ruby = "test_yaml_file_with_one_invalid_fixture"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_yaml_file_with_invalid_column"
@@ -326,7 +326,7 @@ area = "fixtures"
 ruby = "test_yaml_file_with_invalid_column"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_yaml_file_with_symbol_columns"
@@ -335,7 +335,7 @@ area = "fixtures"
 ruby = "test_yaml_file_with_symbol_columns"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_omap_fixtures"
@@ -344,7 +344,7 @@ area = "fixtures"
 ruby = "test_omap_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_yml_file_in_subdirectory"
@@ -353,7 +353,7 @@ area = "fixtures"
 ruby = "test_yml_file_in_subdirectory"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_subsubdir_file_with_arbitrary_name"
@@ -362,7 +362,7 @@ area = "fixtures"
 ruby = "test_subsubdir_file_with_arbitrary_name"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_binary_in_fixtures"
@@ -371,7 +371,7 @@ area = "fixtures"
 ruby = "test_binary_in_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_serialized_fixtures"
@@ -380,7 +380,7 @@ area = "fixtures"
 ruby = "test_serialized_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_fixtures_are_set_up_with_database_env_variable"
@@ -389,7 +389,7 @@ area = "fixtures"
 ruby = "test_fixtures_are_set_up_with_database_env_variable"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_fixtures"
@@ -398,7 +398,7 @@ area = "fixtures"
 ruby = "test_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_fixture_method_and_private_alias"
@@ -407,7 +407,7 @@ area = "fixtures"
 ruby = "test_fixture_method_and_private_alias"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_fixture_method_does_not_clash_with_a_test_case_method"
@@ -416,7 +416,7 @@ area = "fixtures"
 ruby = "test_fixture_method_does_not_clash_with_a_test_case_method"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_fixtures_2"
@@ -425,7 +425,7 @@ area = "fixtures"
 ruby = "test_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_has_many_through_with_join_table_name_changed_to_match_habtm_table_name"
@@ -434,7 +434,7 @@ area = "fixtures"
 ruby = "test_has_many_through_with_join_table_name_changed_to_match_habtm_table_name"
 class = "HasManyThroughFixture"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_has_many_through_with_default_table_name_on_join_table"
@@ -443,7 +443,7 @@ area = "fixtures"
 ruby = "test_has_many_through_with_default_table_name_on_join_table"
 class = "HasManyThroughFixture"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_has_and_belongs_to_many_order"
@@ -452,7 +452,7 @@ area = "fixtures"
 ruby = "test_has_and_belongs_to_many_order"
 class = "HasManyThroughFixture"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence"
@@ -461,7 +461,7 @@ area = "fixtures"
 ruby = "test_resets_to_min_pk_with_specified_pk_and_sequence"
 class = "FixturesResetPkSequenceTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_resets_to_min_pk_with_default_pk_and_sequence"
@@ -470,7 +470,7 @@ area = "fixtures"
 ruby = "test_resets_to_min_pk_with_default_pk_and_sequence"
 class = "FixturesResetPkSequenceTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_create_fixtures_resets_sequences_when_not_cached"
@@ -479,7 +479,7 @@ area = "fixtures"
 ruby = "test_create_fixtures_resets_sequences_when_not_cached"
 class = "FixturesResetPkSequenceTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_without_complete_instantiation"
@@ -488,7 +488,7 @@ area = "fixtures"
 ruby = "test_without_complete_instantiation"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_fixtures_from_root_yml_without_instantiation"
@@ -497,7 +497,7 @@ area = "fixtures"
 ruby = "test_fixtures_from_root_yml_without_instantiation"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_visibility_of_accessor_method"
@@ -506,7 +506,7 @@ area = "fixtures"
 ruby = "test_visibility_of_accessor_method"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_accessor_methods"
@@ -515,7 +515,7 @@ area = "fixtures"
 ruby = "test_accessor_methods"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_accessor_methods_with_multiple_args"
@@ -524,7 +524,7 @@ area = "fixtures"
 ruby = "test_accessor_methods_with_multiple_args"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_reloading_fixtures_through_accessor_methods"
@@ -533,7 +533,7 @@ area = "fixtures"
 ruby = "test_reloading_fixtures_through_accessor_methods"
 class = "FixturesWithoutInstantiationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_without_instance_instantiation"
@@ -542,7 +542,7 @@ area = "fixtures"
 ruby = "test_without_instance_instantiation"
 class = "FixturesWithoutInstanceInstantiationTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_destroy"
@@ -551,7 +551,7 @@ area = "fixtures"
 ruby = "test_destroy"
 class = "TransactionalFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_destroy_just_kidding"
@@ -560,7 +560,7 @@ area = "fixtures"
 ruby = "test_destroy_just_kidding"
 class = "TransactionalFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_fixture_table_names"
@@ -569,7 +569,7 @@ area = "fixtures"
 ruby = "test_fixture_table_names"
 class = "MultipleFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_nothing"
@@ -578,7 +578,7 @@ area = "fixtures"
 ruby = "test_nothing"
 class = "SetupTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_subclassing_should_preserve_setups"
@@ -587,7 +587,7 @@ area = "fixtures"
 ruby = "test_subclassing_should_preserve_setups"
 class = "SetupSubclassTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_fixture_table_names_2"
@@ -596,7 +596,7 @@ area = "fixtures"
 ruby = "test_fixture_table_names"
 class = "OverlappingFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_number1"
@@ -605,7 +605,7 @@ area = "fixtures"
 ruby = "test_number1"
 class = "ForeignKeyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_number2"
@@ -614,7 +614,7 @@ area = "fixtures"
 ruby = "test_number2"
 class = "ForeignKeyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_raises_fk_violations"
@@ -623,7 +623,7 @@ area = "fixtures"
 ruby = "test_raises_fk_violations"
 class = "FixturesWithForeignKeyViolationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_does_not_raise_if_no_fk_violations"
@@ -632,7 +632,7 @@ area = "fixtures"
 ruby = "test_does_not_raise_if_no_fk_violations"
 class = "FixturesWithForeignKeyViolationsTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_fixture_methods_can_be_overridden"
@@ -641,7 +641,7 @@ area = "fixtures"
 ruby = "test_fixture_methods_can_be_overridden"
 class = "OverRideFixtureMethodTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_uses_fixture_class_defined_in_yaml"
@@ -650,7 +650,7 @@ area = "fixtures"
 ruby = "test_uses_fixture_class_defined_in_yaml"
 class = "FixtureWithSetModelClassTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_loads_the_associations_to_fixtures_with_set_model_class"
@@ -659,7 +659,7 @@ area = "fixtures"
 ruby = "test_loads_the_associations_to_fixtures_with_set_model_class"
 class = "FixtureWithSetModelClassTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_uses_set_fixture_class"
@@ -668,7 +668,7 @@ area = "fixtures"
 ruby = "test_uses_set_fixture_class"
 class = "SetFixtureClassPrevailsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_model_class_in_fixture_file_is_respected"
@@ -677,7 +677,7 @@ area = "fixtures"
 ruby = "test_model_class_in_fixture_file_is_respected"
 class = "FixtureWithSetModelClassPrevailsOverNamingConventionTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_table_method"
@@ -686,7 +686,7 @@ area = "fixtures"
 ruby = "test_table_method"
 class = "CheckSetTableNameFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_named_accessor"
@@ -695,7 +695,7 @@ area = "fixtures"
 ruby = "test_named_accessor"
 class = "FixtureNameIsNotTableNameFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_named_accessor_of_differently_named_fixture"
@@ -704,7 +704,7 @@ area = "fixtures"
 ruby = "test_named_accessor_of_differently_named_fixture"
 class = "FixtureNameIsNotTableNameMultipleFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_named_accessor_of_same_named_fixture"
@@ -713,7 +713,7 @@ area = "fixtures"
 ruby = "test_named_accessor_of_same_named_fixture"
 class = "FixtureNameIsNotTableNameMultipleFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_leaky_destroy"
@@ -722,7 +722,7 @@ area = "fixtures"
 ruby = "test_leaky_destroy"
 class = "CustomConnectionFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_it_twice_in_whatever_order_to_check_for_fixture_leakage"
@@ -731,7 +731,7 @@ area = "fixtures"
 ruby = "test_it_twice_in_whatever_order_to_check_for_fixture_leakage"
 class = "CustomConnectionFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_leaky_destroy_2"
@@ -740,7 +740,7 @@ area = "fixtures"
 ruby = "test_leaky_destroy"
 class = "TransactionalFixturesOnCustomConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_it_twice_in_whatever_order_to_check_for_fixture_leakage_2"
@@ -749,7 +749,7 @@ area = "fixtures"
 ruby = "test_it_twice_in_whatever_order_to_check_for_fixture_leakage"
 class = "TransactionalFixturesOnCustomConnectionTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_transaction_created_on_connection_notification"
@@ -758,7 +758,7 @@ area = "fixtures"
 ruby = "test_transaction_created_on_connection_notification"
 class = "TransactionalFixturesOnConnectionNotification"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "fixtures__test_notification_established_transactions_are_rolled_back"
@@ -767,7 +767,7 @@ area = "fixtures"
 ruby = "test_notification_established_transactions_are_rolled_back"
 class = "TransactionalFixturesOnConnectionNotification"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_transaction_created_on_connection_notification_for_shard"
@@ -776,7 +776,7 @@ area = "fixtures"
 ruby = "test_transaction_created_on_connection_notification_for_shard"
 class = "TransactionalFixturesOnConnectionNotification"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "fixtures__test_raises_error"
@@ -785,7 +785,7 @@ area = "fixtures"
 ruby = "test_raises_error"
 class = "InvalidTableNameFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_proper_escaped_fixture"
@@ -794,7 +794,7 @@ area = "fixtures"
 ruby = "test_proper_escaped_fixture"
 class = "CheckEscapedYamlFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_this_should_run_cleanly"
@@ -803,7 +803,7 @@ area = "fixtures"
 ruby = "test_this_should_run_cleanly"
 class = "ManyToManyFixturesWithClassDefined"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_no_rollback_in_teardown_unless_transaction_active"
@@ -812,7 +812,7 @@ area = "fixtures"
 ruby = "test_no_rollback_in_teardown_unless_transaction_active"
 class = "FixturesBrokenRollbackTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_all_there"
@@ -821,7 +821,7 @@ area = "fixtures"
 ruby = "test_all_there"
 class = "LoadAllFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_all_there_2"
@@ -830,7 +830,7 @@ area = "fixtures"
 ruby = "test_all_there"
 class = "LoadAllFixturesWithArrayTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_all_there_3"
@@ -839,7 +839,7 @@ area = "fixtures"
 ruby = "test_all_there"
 class = "LoadAllFixturesWithPathnameTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_cache"
@@ -848,7 +848,7 @@ area = "fixtures"
 ruby = "test_cache"
 class = "FasterFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_identifies_strings"
@@ -857,7 +857,7 @@ area = "fixtures"
 ruby = "test_identifies_strings"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_identifies_symbols"
@@ -866,7 +866,7 @@ area = "fixtures"
 ruby = "test_identifies_symbols"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_identifies_consistently"
@@ -875,7 +875,7 @@ area = "fixtures"
 ruby = "test_identifies_consistently"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_populates_timestamp_columns"
@@ -884,7 +884,7 @@ area = "fixtures"
 ruby = "test_populates_timestamp_columns"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_does_not_populate_timestamp_columns_if_model_has_set_record_timestamps_to_false"
@@ -893,7 +893,7 @@ area = "fixtures"
 ruby = "test_does_not_populate_timestamp_columns_if_model_has_set_record_timestamps_to_false"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_populates_all_columns_with_the_same_time"
@@ -902,7 +902,7 @@ area = "fixtures"
 ruby = "test_populates_all_columns_with_the_same_time"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_only_populates_columns_that_exist"
@@ -911,7 +911,7 @@ area = "fixtures"
 ruby = "test_only_populates_columns_that_exist"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_preserves_existing_fixture_data"
@@ -920,7 +920,7 @@ area = "fixtures"
 ruby = "test_preserves_existing_fixture_data"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "fixtures__test_generates_unique_ids"
@@ -929,7 +929,7 @@ area = "fixtures"
 ruby = "test_generates_unique_ids"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_automatically_sets_primary_key"
@@ -938,7 +938,7 @@ area = "fixtures"
 ruby = "test_automatically_sets_primary_key"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_preserves_existing_primary_key"
@@ -947,7 +947,7 @@ area = "fixtures"
 ruby = "test_preserves_existing_primary_key"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "fixtures__test_resolves_belongs_to_symbols"
@@ -956,7 +956,7 @@ area = "fixtures"
 ruby = "test_resolves_belongs_to_symbols"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_ignores_belongs_to_symbols_if_association_and_foreign_key_are_named_the_same"
@@ -965,7 +965,7 @@ area = "fixtures"
 ruby = "test_ignores_belongs_to_symbols_if_association_and_foreign_key_are_named_the_same"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_supports_join_tables"
@@ -974,7 +974,7 @@ area = "fixtures"
 ruby = "test_supports_join_tables"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_supports_timestamps_in_join_tables"
@@ -983,7 +983,7 @@ area = "fixtures"
 ruby = "test_supports_timestamps_in_join_tables"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_supports_inline_habtm"
@@ -992,7 +992,7 @@ area = "fixtures"
 ruby = "test_supports_inline_habtm"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_supports_inline_habtm_with_specified_id"
@@ -1001,7 +1001,7 @@ area = "fixtures"
 ruby = "test_supports_inline_habtm_with_specified_id"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_supports_yaml_arrays"
@@ -1010,7 +1010,7 @@ area = "fixtures"
 ruby = "test_supports_yaml_arrays"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_strips_defaults_key"
@@ -1019,7 +1019,7 @@ area = "fixtures"
 ruby = "test_strips_DEFAULTS_key"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_supports_label_interpolation"
@@ -1028,7 +1028,7 @@ area = "fixtures"
 ruby = "test_supports_label_interpolation"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_supports_label_string_interpolation"
@@ -1037,7 +1037,7 @@ area = "fixtures"
 ruby = "test_supports_label_string_interpolation"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_supports_label_interpolation_for_integer_label"
@@ -1046,7 +1046,7 @@ area = "fixtures"
 ruby = "test_supports_label_interpolation_for_integer_label"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_supports_polymorphic_belongs_to"
@@ -1055,7 +1055,7 @@ area = "fixtures"
 ruby = "test_supports_polymorphic_belongs_to"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_only_generates_a_pk_if_necessary"
@@ -1064,7 +1064,7 @@ area = "fixtures"
 ruby = "test_only_generates_a_pk_if_necessary"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_supports_sti"
@@ -1073,7 +1073,7 @@ area = "fixtures"
 ruby = "test_supports_sti"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "fixtures__test_supports_sti_with_respective_files"
@@ -1082,7 +1082,7 @@ area = "fixtures"
 ruby = "test_supports_sti_with_respective_files"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "fixtures__test_resolves_enums_in_sti_subclasses"
@@ -1091,7 +1091,7 @@ area = "fixtures"
 ruby = "test_resolves_enums_in_sti_subclasses"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R05)"
 
 [[test]]
 id = "fixtures__test_namespaced_models"
@@ -1100,7 +1100,7 @@ area = "fixtures"
 ruby = "test_namespaced_models"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_resolves_enums"
@@ -1109,7 +1109,7 @@ area = "fixtures"
 ruby = "test_resolves_enums"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_foo"
@@ -1118,7 +1118,7 @@ area = "fixtures"
 ruby = "test_foo"
 class = "ActiveSupportSubclassWithFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_named_accessor_for_randomly_named_fixture_and_class"
@@ -1127,7 +1127,7 @@ area = "fixtures"
 ruby = "test_named_accessor_for_randomly_named_fixture_and_class"
 class = "CustomNameForFixtureOrModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_named_accessor_for_randomly_named_namespaced_fixture_and_class"
@@ -1136,7 +1136,7 @@ area = "fixtures"
 ruby = "test_named_accessor_for_randomly_named_namespaced_fixture_and_class"
 class = "CustomNameForFixtureOrModelTest"
 kind = "def"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_table_name_is_defined_in_the_model"
@@ -1145,7 +1145,7 @@ area = "fixtures"
 ruby = "test_table_name_is_defined_in_the_model"
 class = "CustomNameForFixtureOrModelTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_ignores_books_fixtures"
@@ -1154,7 +1154,7 @@ area = "fixtures"
 ruby = "test_ignores_books_fixtures"
 class = "IgnoreFixturesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_ignores_parrots_fixtures"
@@ -1163,7 +1163,7 @@ area = "fixtures"
 ruby = "test_ignores_parrots_fixtures"
 class = "IgnoreFixturesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_inserts_fixtures_excluded_by_a_default_scope"
@@ -1172,7 +1172,7 @@ area = "fixtures"
 ruby = "test_inserts_fixtures_excluded_by_a_default_scope"
 class = "FixturesWithDefaultScopeTest"
 kind = "test"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "fixtures__test_allows_access_to_fixtures_excluded_by_a_default_scope"
@@ -1181,7 +1181,7 @@ area = "fixtures"
 ruby = "test_allows_access_to_fixtures_excluded_by_a_default_scope"
 class = "FixturesWithDefaultScopeTest"
 kind = "test"
-status = "untriaged"
+status = "na(R06)"
 
 [[test]]
 id = "fixtures__test_creates_fixtures_with_belongs_to_associations_defined_in_abstract_base_classes"
@@ -1190,7 +1190,7 @@ area = "fixtures"
 ruby = "test_creates_fixtures_with_belongs_to_associations_defined_in_abstract_base_classes"
 class = "FixturesWithAbstractBelongsTo"
 kind = "test"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_fixture_class_names_returns_nil_for_unregistered_identifier"
@@ -1199,7 +1199,7 @@ area = "fixtures"
 ruby = "test_fixture_class_names_returns_nil_for_unregistered_identifier"
 class = "FixtureClassNamesTest"
 kind = "test"
-status = "untriaged"
+status = "na(R14)"
 
 [[test]]
 id = "fixtures__test_fixtures_are_properly_loaded"
@@ -1208,7 +1208,7 @@ area = "fixtures"
 ruby = "test_fixtures_are_properly_loaded"
 class = "SameNameDifferentDatabaseFixturesTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_raises_an_error_when_all_fixtures_loaded"
@@ -1217,7 +1217,7 @@ area = "fixtures"
 ruby = "test_raises_an_error_when_all_fixtures_loaded"
 class = "NilFixturePathTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_ignores_file_fixtures"
@@ -1226,7 +1226,7 @@ area = "fixtures"
 ruby = "test_ignores_file_fixtures"
 class = "FileFixtureConflictTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_generates_the_correct_value"
@@ -1235,7 +1235,7 @@ area = "fixtures"
 ruby = "test_generates_the_correct_value"
 class = "PrimaryKeyErrorTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_uses_writing_connection_for_fixtures"
@@ -1244,7 +1244,7 @@ area = "fixtures"
 ruby = "test_uses_writing_connection_for_fixtures"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "fixtures__test_writing_and_reading_connections_are_the_same"
@@ -1253,7 +1253,7 @@ area = "fixtures"
 ruby = "test_writing_and_reading_connections_are_the_same"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "fixtures__test_writing_and_reading_connections_are_the_same_for_non_default_shards"
@@ -1262,7 +1262,7 @@ area = "fixtures"
 ruby = "test_writing_and_reading_connections_are_the_same_for_non_default_shards"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "fixtures__test_only_existing_connections_are_replaced"
@@ -1271,7 +1271,7 @@ area = "fixtures"
 ruby = "test_only_existing_connections_are_replaced"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "fixtures__test_only_existing_connections_are_restored"
@@ -1280,7 +1280,7 @@ area = "fixtures"
 ruby = "test_only_existing_connections_are_restored"
 class = "MultipleFixtureConnectionsTest"
 kind = "def"
-status = "untriaged"
+status = "na(R07)"
 
 [[test]]
 id = "fixtures__test_supports_inline_habtm_2"
@@ -1289,7 +1289,7 @@ area = "fixtures"
 ruby = "test_supports_inline_habtm"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_generates_composite_primary_key_for_partially_filled_fixtures"
@@ -1298,7 +1298,7 @@ area = "fixtures"
 ruby = "test_generates_composite_primary_key_for_partially_filled_fixtures"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_generates_composite_primary_key_ids"
@@ -1307,7 +1307,7 @@ area = "fixtures"
 ruby = "test_generates_composite_primary_key_ids"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_generates_composite_primary_key_with_unique_components"
@@ -1316,7 +1316,7 @@ area = "fixtures"
 ruby = "test_generates_composite_primary_key_with_unique_components"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_resolves_associations_using_composite_primary_keys"
@@ -1325,7 +1325,7 @@ area = "fixtures"
 ruby = "test_resolves_associations_using_composite_primary_keys"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_resolves_associations_using_composite_primary_keys_with_partially_filled_values"
@@ -1334,7 +1334,7 @@ area = "fixtures"
 ruby = "test_resolves_associations_using_composite_primary_keys_with_partially_filled_values"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_association_with_custom_primary_key"
@@ -1343,7 +1343,7 @@ area = "fixtures"
 ruby = "test_association_with_custom_primary_key"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_composite_identify_resolves_to_same_values"
@@ -1352,7 +1352,7 @@ area = "fixtures"
 ruby = "test_composite_identify_resolves_to_same_values"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_composite_identify_returns_hash_with_key_names"
@@ -1361,7 +1361,7 @@ area = "fixtures"
 ruby = "test_composite_identify_returns_hash_with_key_names"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_composite_identify_uses_same_hashing_algorithm_as_identify_for_first_attribute"
@@ -1370,7 +1370,7 @@ area = "fixtures"
 ruby = "test_composite_identify_uses_same_hashing_algorithm_as_identify_for_first_attribute"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_composite_identify_hashes_one_label_to_same_values_irrespective_of_column_names"
@@ -1379,7 +1379,7 @@ area = "fixtures"
 ruby = "test_composite_identify_hashes_one_label_to_same_values_irrespective_of_column_names"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"
 
 [[test]]
 id = "fixtures__test_composite_identify_hashes_to_same_values_based_on_position_in_key"
@@ -1388,4 +1388,4 @@ area = "fixtures"
 ruby = "test_composite_identify_hashes_to_same_values_based_on_position_in_key"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(fixtures)"

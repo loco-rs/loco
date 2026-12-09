@@ -655,6 +655,81 @@ returns one `Drift` per difference: `table`, `column`, a `DriftKind` and a sente
 
 An empty list means they agree; run it in a test after `up()`.
 
+## 8a. Reference: constraints, reflection and database tasks
+
+The pieces the sections above use without naming, in one place.
+
+### Constraints and table shapes
+
+- **Unique and exclusion constraints (PostgreSQL).** A table-level `UNIQUE` is a `UniqueSpec`,
+  built with a `UniqueBuilder` (`name(..)`, `deferrable()` / `deferrable_immediate()`); an exclusion constraint is an
+  `ExclusionSpec`, built with an `ExclusionBuilder` (`using(..)`, `where_(..)`, `name(..)`, `deferrable()` / `deferrable_immediate()`).
+  Both can be added and removed: in `change_table`, `t.exclusion_constraint(expr)` adds one,
+  `t.remove_exclusion_constraint(expr)` removes it and `t.remove_exclusion_constraint_named("..")`
+  removes one by name (the named form has no inverse), and `Schema::remove_exclusion_constraint`
+  / `remove_exclusion_constraint_named` are the same on the schema. The default names are Rails':
+  `unique_constraint_name` is `uniq_rails_` and a hash of the table and columns, and
+  `exclusion_constraint_name` is `excl_rails_` and a hash of the table and expression. `Deferral` is the
+  `DEFERRABLE INITIALLY IMMEDIATE` or `DEFERRABLE INITIALLY DEFERRED` they set.
+- **A reference by name.** `t.foreign_key_to("authors")` is a foreign key to `authors(id)` from
+  `author_id`. A polymorphic reference is a `MorphSpec`: `<name>_type`, `<name>_id` and an
+  index unless `index(false)`. `TimestampsSpec` is `created_at` and `updated_at` added to, or
+  removed from, an existing table; `Schema::remove_timestamps_with(..)` removes the ones defined
+  with those options.
+- **A join table with options.** `join_table(a, b)` returns a `JoinTable` (described by a
+  `JoinTableSpec`: the two tables as given and the `table_name(..)` override); finish it with
+  `.create(..)` or `.drop(..)`.
+- **A table from a query.** `Schema::create_table_as_query(name, &source)` takes a `SelectSource`: a `Query` or
+  raw SQL; `select_sql(dialect)` shows the statement it will run, values written in place.
+- **Drop if exists.** `Schema::drop_table_with_if_exists(name, ..)` is
+  `drop_table(name, if_exists: true) { … }`: reversible, and `IF EXISTS`.
+- **`reversible`.** `reversible(|dir| …)` runs the operations `dir.up` recorded going up and the
+  operations `dir.down` recorded going down (`Reversible`).
+
+### Migration files and scopes
+
+A file is `<version>_<name>[.<scope>].<ext>`, a `MigrationFile`; `migrate::scan(dir)` reads every
+one under `dir`, subdirectories too, ordered by version. A scope is a Rails engine's migrations:
+`Migrations::add_scoped(version, name, scope, migration)` adds one, `Migrations::in_scope(Some(scope))` lists a scope's
+(`None`: the unscoped ones) in the order they were added, and `from_dir_in(base, dir)` reads
+`dir` relative to `base`. `CopyOptions::on_copy` is called with `(scope, copy, original path)`
+after each copy. `Migrator::ledger_table_name()` is the ledger table's name
+(`schema_migrations`, with any affixes), `Migrator::take_messages()` hands over the progress
+lines written so far and forgets them, and `InternalMetadata::is_enabled()` / `named_with(prefix,
+suffix)` say whether the `ar_internal_metadata` table is kept and what it is called.
+`MigrateOutcome` is what `migrate` answers.
+
+### Reading the schema back
+
+`db.schema()` is a `SchemaReader`. It answers by typed column or by table name:
+`schema.column_of(Post::title)`, `primary_key_of`, `table_exists_of`, `foreign_keys_of`,
+`check_constraints_of`, `foreign_key_exists_of(Post::author_id)` and `index_exists_of(Post::slug)`
+(an index on exactly that one column) for a model; `index_name_exists("by_slug")`,
+`data_sources()` (tables, then views) and `virtual_tables()` (SQLite; empty elsewhere) by name.
+What it reads is typed: a `DbColumn` (`default_bool()` for a boolean literal, `default_expression()`
+for one like `now()`), a `DbForeignKey` (a composite key has several `columns`; its `DbAction` is
+what it does when the referenced row changes), a `DbCheck`, a `DbUnique`, a `DbExclusion` and a
+`DbVirtualTable` (`CREATE VIRTUAL TABLE name USING module(values)`).
+
+### Dumping and database tasks
+
+`SchemaDump` is a database's schema, read back and ready to render; `SchemaFile` says where a
+database's schema is dumped and `SchemaFormat` what the file holds. `DumpOptions::ignore_where(..)`
+leaves out every table the predicate answers `true` for (`ignore_tables = [/^x/]`) and
+`fk_ignore_where(..)` dumps a foreign key without its name when the predicate answers `true` for
+it. `DbConfig` knows `is_local()` (SQLite files and servers on this machine, which a task may
+change), `schema_file()` and `schema_cache_path()`.
+
+`DatabaseTasks` is `rails db:*`. `create_all`, `drop_all` and `purge` (drop, then create) act on
+every local database and leave one on a remote host alone; their answer is a `CreateReport`.
+`drop_checked` and `purge_checked` are `db:drop` and `db:purge`: first
+`check_protected_environments`, which reads the environment stored in the database and refuses
+when it is protected, then the work. `truncate_all` empties every table except
+`schema_migrations`, `dump_all` dumps every database (a file two databases share is written
+once), `schema_dump_path` says where a config's schema is dumped, `db_dir` is the database
+directory and `target_version(Some("042"))` reads `VERSION` as a number (`042` is 42, as is
+`2000_01_01_000042`).
+
 ## 8. Notes per database
 
 ### 8.1 PostgreSQL

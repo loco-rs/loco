@@ -41,7 +41,9 @@ area = "querying"
 ruby = "test_should_respond_to_find_by_one_attribute_before_caching"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "finder_respond_to__test_should_respond_to_find_by_with_bang"
@@ -50,7 +52,9 @@ area = "querying"
 ruby = "test_should_respond_to_find_by_with_bang"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "finder_respond_to__test_should_respond_to_find_by_two_attributes"
@@ -59,7 +63,9 @@ area = "querying"
 ruby = "test_should_respond_to_find_by_two_attributes"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "finder_respond_to__test_should_respond_to_find_all_by_an_aliased_attribute"
@@ -68,7 +74,9 @@ area = "querying"
 ruby = "test_should_respond_to_find_all_by_an_aliased_attribute"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R02)"
+status = "na(R09)"
+decision = "D724"
+tags = ["was:na(R02)", "spec:D724"]
 
 [[test]]
 id = "finder_respond_to__test_should_not_respond_to_find_by_one_missing_attribute"
@@ -77,7 +85,8 @@ area = "querying"
 ruby = "test_should_not_respond_to_find_by_one_missing_attribute"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "finder_respond_to__test_should_not_respond_to_find_by_invalid_method_syntax"
@@ -86,4 +95,5 @@ area = "querying"
 ruby = "test_should_not_respond_to_find_by_invalid_method_syntax"
 class = "FinderRespondToTest"
 kind = "def"
-status = "na(R02)"
+status = "compile-fail"
+tags = ["was:na(R02)", "spec:D575"]

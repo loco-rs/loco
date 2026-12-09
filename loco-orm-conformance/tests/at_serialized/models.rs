@@ -395,7 +395,9 @@ impl<T> Encrypted<T> {
     }
 }
 
-impl<T: loco_orm::types::AttributeType<Db = String>> loco_orm::types::AttributeType for Encrypted<T> {
+impl<T: loco_orm::types::AttributeType<Db = String>> loco_orm::types::AttributeType
+    for Encrypted<T>
+{
     type Value = T::Value;
     type Db = String;
     fn cast(input: loco_orm::types::AttributeInput) -> loco_orm::Result<Option<T::Value>> {

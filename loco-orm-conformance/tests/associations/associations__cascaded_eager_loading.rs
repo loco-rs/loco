@@ -7,8 +7,8 @@ use crate::common::gap;
 use loco_orm_conformance::ar::assoc::f1::{
     Author as F1Author, Category, Comment as F1Comment, Post as F1Post, Vertex,
 };
-use loco_orm_conformance::ar::assoc::{Author, Post};
 use loco_orm_conformance::ar::assoc::j1 as ij_cat;
+use loco_orm_conformance::ar::assoc::{Author, Post};
 use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::prelude::*;
 
@@ -95,7 +95,6 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     check("L110", &authors[0].posts().len());
 }
 
-
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_eager_association_loading_with_cascaded_two_levels_and_one_level(
 ) {
@@ -161,8 +160,8 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
 
 /// `Author.joins(:special_posts).includes([:posts, :categorizations])`: the count ignores the includes, and the load is the authors plus one statement per include.
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_eager_association_loading_with_join_for_count(
-) {
+async fn associations__cascaded_eager_loading__test_eager_association_loading_with_join_for_count()
+{
     use loco_orm_conformance::ar::assoc::t3::Author as T3Author;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -219,7 +218,10 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
         .await
         .unwrap();
     check("L115", &firms.len());
-    let ping_pong = firms[0].account().and_then(|a| a.firm()).and_then(|f| f.account());
+    let ping_pong = firms[0]
+        .account()
+        .and_then(|a| a.firm())
+        .and_then(|f| f.account());
     check("L116", &ping_pong);
     check("L117#1", &ping_pong);
     check("L118#1", &ping_pong);
@@ -297,7 +299,10 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let sink = ij::Vertex::query()
-        .with(ij::Vertex::sources.with(ij::Vertex::sources.with(ij::Vertex::sources.with(ij::Vertex::sources))))
+        .with(
+            ij::Vertex::sources
+                .with(ij::Vertex::sources.with(ij::Vertex::sources.with(ij::Vertex::sources))),
+        )
         .order_by(ij::Vertex::id.desc())
         .first(&tx)
         .await
@@ -341,8 +346,7 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
 
 /// `author.posts.includes(author: :first_posts)`: each post reaches its author once, and the author's `first_posts` (a `default_scope { where(id: 1) }`) is that one row, not repeated per post.
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_preloaded_records_are_not_duplicated(
-) {
+async fn associations__cascaded_eager_loading__test_preloaded_records_are_not_duplicated() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = ij::Author::query()
@@ -645,22 +649,32 @@ mod sti {
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_duplicated_includes() {
+async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_duplicated_includes(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `includes(:categorizations).includes(categorizations: :author)` where `categorizations.id is not
     // null`: both includes name the categorizations, one join tree reads them with their authors.
     let categories = || {
         ij_cat::Category::query()
-            .eager_load(ij_cat::Category::categorizations.eager_load(ij_cat::Categorization::author))
+            .eager_load(
+                ij_cat::Category::categorizations.eager_load(ij_cat::Categorization::author),
+            )
             .filter(ij_cat::Categorization::id.is_not_null())
     };
-    check("L59/0:assert_equal", &categories().count(&tx).await.unwrap());
-    check("L59/2:assert_equal", &categories().all(&tx).await.unwrap().len());
+    check(
+        "L59/0:assert_equal",
+        &categories().count(&tx).await.unwrap(),
+    );
+    check(
+        "L59/2:assert_equal",
+        &categories().all(&tx).await.unwrap().len(),
+    );
 }
 
 #[tokio::test]
-async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_twice_includes_edge_cases() {
+async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_twice_includes_edge_cases(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `includes(categorizations: :author).includes(categorizations: :post)` where `posts.id is not
@@ -674,6 +688,12 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
             )
             .filter(ij_cat::Post::id.is_not_null())
     };
-    check("L67/0:assert_equal", &categories().count(&tx).await.unwrap());
-    check("L67/2:assert_equal", &categories().all(&tx).await.unwrap().len());
+    check(
+        "L67/0:assert_equal",
+        &categories().count(&tx).await.unwrap(),
+    );
+    check(
+        "L67/2:assert_equal",
+        &categories().all(&tx).await.unwrap().len(),
+    );
 }

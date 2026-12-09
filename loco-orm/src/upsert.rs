@@ -33,6 +33,7 @@ type Tag<T> = PhantomData<fn() -> T>;
     message = "`{Self}` is not a column, or a tuple of columns, of `{M}`",
     label = "expected `{M}::column` or `({M}::a, {M}::b)`"
 )]
+#[doc(hidden)]
 pub trait ColumnSet<M: Model> {
     /// The column names, in the order given.
     #[doc(hidden)]
@@ -104,6 +105,7 @@ mod sealed {
     message = "`update(cols)` (Rails `update_only:`) cannot follow `set` or `update_all_columns` (Rails `on_duplicate:`)",
     label = "an upsert either copies the named columns or runs assignments"
 )]
+#[doc(hidden)]
 pub trait CanCopy: sealed::Sealed {}
 impl CanCopy for Pending {}
 impl CanCopy for Copying {}
@@ -114,6 +116,7 @@ impl CanCopy for Copying {}
     message = "`set` / `update_all_columns` (Rails `on_duplicate:`) cannot follow `update(cols)` (Rails `update_only:`)",
     label = "an upsert either copies the named columns or runs assignments"
 )]
+#[doc(hidden)]
 pub trait CanSet: sealed::Sealed {}
 impl CanSet for Pending {}
 impl CanSet for Updating {}
@@ -126,6 +129,7 @@ impl Updates for Copying {}
 impl Updates for Setting {}
 
 /// A state that can run.
+#[doc(hidden)]
 pub trait Ready: sealed::Sealed {}
 impl Ready for Updating {}
 impl Ready for Copying {}
@@ -376,11 +380,15 @@ async fn check_target<M: Model, E: Executor>(
     let schema = db.schema();
     let mut found = !partial && same(&schema.primary_key_of::<M>().await?);
     if !found {
-        found = schema.conflict_indexes(M::TABLE).await?.iter().any(|index| {
-            index.expressions.is_empty()
-                && index.where_clause.is_some() == partial
-                && same(&index.columns)
-        });
+        found = schema
+            .conflict_indexes(M::TABLE)
+            .await?
+            .iter()
+            .any(|index| {
+                index.expressions.is_empty()
+                    && index.where_clause.is_some() == partial
+                    && same(&index.columns)
+            });
     }
     if !found {
         return Err(crate::error::Error::Configuration(format!(

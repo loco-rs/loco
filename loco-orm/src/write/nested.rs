@@ -24,14 +24,15 @@ use serde::de::{DeserializeOwned, Deserializer, Error as _};
 use serde::Deserialize;
 
 use super::assoc::{
-    habtm_link, habtm_unlink, link_values, with_scope_defaults, null_bind, one_hop, through_hops, write_columns,
+    habtm_link, habtm_unlink, link_values, null_bind, one_hop, through_hops, with_scope_defaults,
+    write_columns,
 };
 use super::graph::{after_add, before_add, Kid, Member, NewValues, RawTarget, Sized};
 use super::{delete_record, insert_in, validate_new, Dependent, Graph};
 use crate::ast::Node;
-use crate::load::Hop;
 use crate::error::{Error, Result, ValidationErrors};
 use crate::exec::Executor;
+use crate::load::Hop;
 use crate::load::{Inverse, Relation};
 use crate::model::{Keyed, Model, Writable};
 use crate::query::{fetch_models, related_query};
@@ -39,12 +40,14 @@ use crate::types::{Bind, SqlType};
 
 /// A model whose rows can arrive as nested attributes: `#[model(params)]` generates
 /// `<Model>Params` and this impl.
+#[doc(hidden)]
 pub trait NestedModel: Keyed + Writable {
     /// The serde shape of one nested record.
     type Params: NestedParams;
 }
 
 /// One nested record's attributes (generated).
+#[doc(hidden)]
 pub trait NestedParams: Send + Sync + 'static {
     /// The `id` given, if any.
     #[doc(hidden)]
@@ -88,6 +91,7 @@ pub(super) fn bind_text(bind: &Bind) -> String {
 }
 
 /// What a relation says about its nested attributes (the `nested(..)` option).
+#[doc(hidden)]
 pub trait NestedRel: Relation
 where
     Self::Target: NestedModel,
@@ -166,6 +170,7 @@ impl<'de, P: Deserialize<'de>> Deserialize<'de> for NestedMany<P> {
 
 /// What can be given to `.nested(Rel, ..)` for params `P`: one record, a list, or the
 /// deserialized [`NestedMany`].
+#[doc(hidden)]
 pub trait IntoEntries<P> {
     /// The records.
     fn into_entries(self) -> Vec<P>;

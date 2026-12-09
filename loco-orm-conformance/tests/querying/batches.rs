@@ -1029,7 +1029,11 @@ async fn batches__test_in_batches_iterating_using_custom_columns() {
 async fn batches__test_each_should_return_a_sized_enumerator() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let all = Post::query().in_batches(1).each_record(&tx, async |_| Ok(())).await.unwrap();
+    let all = Post::query()
+        .in_batches(1)
+        .each_record(&tx, async |_| Ok(()))
+        .await
+        .unwrap();
     check("L43", &all);
     let from7 = Post::query()
         .in_batches(1)
@@ -1051,12 +1055,64 @@ async fn batches__test_each_should_return_a_sized_enumerator() {
 async fn batches__test_find_in_batches_should_return_a_sized_enumerator() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L903", &Post::query().in_batches(1).each(&tx, async |_| Ok(())).await.unwrap());
-    check("L904", &Post::query().in_batches(2).each(&tx, async |_| Ok(())).await.unwrap());
+    check(
+        "L903",
+        &Post::query()
+            .in_batches(1)
+            .each(&tx, async |_| Ok(()))
+            .await
+            .unwrap(),
+    );
+    check(
+        "L904",
+        &Post::query()
+            .in_batches(2)
+            .each(&tx, async |_| Ok(()))
+            .await
+            .unwrap(),
+    );
     check(
         "L905",
-        &Post::query().in_batches(2).start(4).each(&tx, async |_| Ok(())).await.unwrap(),
+        &Post::query()
+            .in_batches(2)
+            .start(4)
+            .each(&tx, async |_| Ok(()))
+            .await
+            .unwrap(),
     );
-    check("L906", &Post::query().in_batches(3).each(&tx, async |_| Ok(())).await.unwrap());
-    check("L907", &Post::query().in_batches(10_000).each(&tx, async |_| Ok(())).await.unwrap());
+    check(
+        "L906",
+        &Post::query()
+            .in_batches(3)
+            .each(&tx, async |_| Ok(()))
+            .await
+            .unwrap(),
+    );
+    check(
+        "L907",
+        &Post::query()
+            .in_batches(10_000)
+            .each(&tx, async |_| Ok(()))
+            .await
+            .unwrap(),
+    );
+}
+
+loco_orm::alias!(
+    /// `Post.arel_table.alias("omg_posts")`.
+    OmgPosts = Post as "omg_posts"
+);
+
+#[tokio::test]
+async fn batches__test_find_each_respects_table_alias() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Relation.create(Post, table: table_alias).find_each`: one statement, over the alias.
+    let (_, sql) = capture(Post::query().from_alias::<OmgPosts>().find_each(
+        1000,
+        &tx,
+        async |_| Ok(()),
+    ))
+    .await;
+    check("L985", &sent(&sql));
 }

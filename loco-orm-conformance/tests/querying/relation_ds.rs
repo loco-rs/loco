@@ -2,8 +2,8 @@
 //! that wait on a framework limit (GAPS-PP.md, slugs in each stub).
 #![allow(non_snake_case)]
 
-use loco_orm_conformance::ar::assoc::q3::Relation;
 use loco_orm_conformance::ar::assoc::cw::{CwDeveloper, CwProject, CwProjectParams};
+use loco_orm_conformance::ar::assoc::q3::Relation;
 use loco_orm_conformance::ar::assoc::r5::RDeveloper;
 use loco_orm_conformance::ar::sc::{DeveloperFilteredOnJoins, StarSelect};
 use loco_orm_conformance::models::Developer;
@@ -50,10 +50,17 @@ async fn scoping__relation_scoping__test_delete_all_default_scope_filters_on_joi
     let tx = cx.tx().await;
     let before = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
     check("L287", &Relation("DeveloperFilteredOnJoins", before));
-    DeveloperFilteredOnJoins::query().delete_all(&tx).await.unwrap();
+    DeveloperFilteredOnJoins::query()
+        .delete_all(&tx)
+        .await
+        .unwrap();
     let after = DeveloperFilteredOnJoins::query().all(&tx).await.unwrap();
     check("L291", &Relation("DeveloperFilteredOnJoins", after));
-    let others = RDeveloper::query().order_by(RDeveloper::id.asc()).all(&tx).await.unwrap();
+    let others = RDeveloper::query()
+        .order_by(RDeveloper::id.asc())
+        .all(&tx)
+        .await
+        .unwrap();
     check(
         "L292",
         &Relation("Developer", others.into_iter().map(StarSelect).collect()),

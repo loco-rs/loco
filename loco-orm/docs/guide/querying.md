@@ -2974,6 +2974,10 @@ for does not compile. The tested versions are `guide_in_batches` and `guide_load
 a block; transactions and explainable statements are events you subscribe to. The tested version is
 `guide_section_66` in `loco-orm/tests/z1_features.rs`.
 
+The hook's first argument is an `AssociationUse`: the `model` the association is declared on, its
+`association` name and the `context` (`UseContext`) that reached it. `used.message()` is Rails' report
+text, `The association Shop#old_items is deprecated, ...`.
+
 ```rust,ignore
 #[model(table = "shops")]
 #[has_many(items: Item)]
@@ -6601,6 +6605,55 @@ One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type
 the relation's `annotate` comment rides every statement of the chain. The through hop's middle table is read as
 `t.*` and its keys are found by column name (`through-annotation-sql`, D542).
 
+### A client deadline for a silent server (`ConnectOptions::client_timeout`, HP, D629)
+
+PostgreSQL only; off by default. When the server stops answering (a dropped route, a stalled proxy), a statement
+otherwise waits for the OS. With a deadline each statement round-trip, commit and rollback ends in `ConnectionLost`
+and the connection is discarded, so the pool serves the next query:
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new("postgres://app@db/app").client_timeout(Duration::from_secs(5)),
+)
+.await?;
+// a read: ConnectionLost { phase: BeforeSend }, retryable
+// an autocommit write: ConnectionLost { phase: AutocommitWrite }, outcome unknown, not retryable
+// in a transaction: ConnectionLost { phase: InTransaction }, retryable, nothing applied
+```
+
+### Savepoint names (D621)
+
+```rust,ignore
+db.transaction::<_, _, Error>(async |tx| {
+    tx.transaction(async |sp| {
+        assert_eq!(sp.savepoint_name(), "active_record_1");
+        sp.transaction(async |inner| {
+            assert_eq!(inner.savepoint_name(), "active_record_2");
+            Ok(())
+        })
+        .await
+    })
+    .await
+})
+.await?;
+```
+
+Rails: `connection.current_transaction.savepoint_name`. A block savepoint reports `active_record_<depth>`; a named one
+(`tx.savepoint("first")`) keeps its name. The outer transaction has no savepoint, so it has no such method.
+
+
+### Transaction state (D622)
+
+`commit` and `rollback` consume the transaction, so keep a handle to read how it ended:
+
+```rust,ignore
+let tx = db.begin().await?;
+let handle = tx.handle();
+assert_eq!(handle.state(), TransactionState::Open);
+tx.rollback().await?;
+assert_eq!(handle.state(), TransactionState::RolledBack);
+```
+
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
 ```rust,ignore
@@ -6698,6 +6751,17 @@ let posts = Post::query()
     .await?;
 ```
 
+### Reading a result as row hashes (EA, D680)
+
+```rust,ignore
+let result = raw::select_all("SELECT id, title FROM posts ORDER BY id").run(&tx).await?;
+assert!(result.includes_column("title"));
+let first = result.first().unwrap();            // ResultRow: column name -> Cast
+assert_eq!(first.keys(), ["id", "title"]);
+let last_two = result.last_n(2);                // Vec<ResultRow>, in row order
+let n = result.iter().len();                    // each without a block is a sized iterator
+```
+
 ## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
 
 Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still
@@ -6792,6 +6856,25 @@ let cells = User::query()
 ```
 
 Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
+
+## 165. `alias_attribute`, `has_attribute` and a table alias for `from` (CB, D556, D700)
+
+`#[model(alias_attribute(new_name = "column"))]` names a second spelling of a column. `Model::has_attribute(name)` is
+true for a column, a `#[transient]` field or an alias, and false for anything else (Rails `has_attribute?`).
+
+```rust,ignore
+#[model(table = "companies", alias_attribute(new_name = "name"))]
+pub struct Company { /* .. */ #[transient] pub metadata: String }
+
+assert!(Company::has_attribute("name"));
+assert!(Company::has_attribute("new_name"));
+assert!(!Company::has_attribute("nope"));
+```
+
+`Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
+subselect or a self-join can name its own table.
+
+Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 
 ## 158. Preloading a scope that reads the owner (AH, D448)
 
@@ -6896,3 +6979,203 @@ let rows = Order::query()
 
 `window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
 only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING`. Rails: `Arel` `window`, `over`.
+
+## 172. Refusing writes, `preventing_writes()` (ST, D1000)
+
+Rails' `while_preventing_writes { .. }` is a thread-local switch. Here it is a value: wrap an
+executor and a write through the wrapper is `Error::ReadOnly` before it reaches the database.
+
+```rust,ignore
+let ro = db.preventing_writes();
+assert!(ro.is_preventing_writes());
+Subscriber::query().count(&ro).await?;                       // reads go through
+let err = Subscriber::new().nick("a").create(&ro).await;     // Err(Error::ReadOnly)
+```
+
+A statement is a read when its first keyword (after whitespace, `(` and `--` / `/* */`
+comments) is `SELECT`, `WITH`, `EXPLAIN`, `SHOW`, `PRAGMA`, a transaction word (`BEGIN`,
+`COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE`) or `SET`; anything else is refused.
+`is_read_statement(sql)` is public. The guard composes with `no_touch()` and `suppress()`. It is a
+value, so a task that holds `db` still writes; hand `&ro` to code that must not.
+
+## 173. Connection URLs as values, `DatabaseUrl` (ST, D1001)
+
+`DATABASE_URL` and `url:` keys are parsed into typed parts. The adapter is an enum, so an
+unknown scheme is an `Error::Configuration` at parse time; nothing reads the environment.
+
+```rust,ignore
+use loco_orm::database_url::{DatabaseConfigs, DatabaseUrl};
+
+let u = DatabaseUrl::parse("postgres://app:p%40ss@db:5433/shop?sslmode=require")?;
+assert_eq!(u.password.as_deref(), Some("p@ss"));           // percent-decoded
+assert_eq!(u.param("sslmode"), Some("require"));
+
+// The URL beats explicit keys part by part; what it leaves out keeps the explicit value.
+let configs = DatabaseConfigs::new().env("production", DatabaseUrl::parse("postgres://prod/app")?);
+let found = std::env::var("DATABASE_URL").ok();             // the caller reads it, once
+let effective = configs.resolve("production", found.as_deref())?;
+```
+
+SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is relative,
+`sqlite3::memory:` is in memory. `user`, `password` and `dbname` query keys set those fields.
+
+## 174. Pool keys as values, `PoolSettings` (ST, D1002)
+
+A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
+`-1` keep their per-key meaning; an absent key takes its default.
+
+```rust,ignore
+use loco_orm::pool_settings::PoolSettings;
+
+let pool = PoolSettings::from_pairs(&[("max_connections", Some("10")), ("keepalive", Some("false"))])?;
+assert_eq!(pool.keepalive, None);                      // false or 0 disables it
+let db = Db::connect_with(pool.apply(ConnectOptions::new(url))).await?;
+```
+
+`max_connections` default 5 (`nil` / `-1` unlimited); `min_connections` 0; `max_age` forever;
+`keepalive` 600 s; `checkout_timeout` 5 s; `reaping_frequency` 20 s, lowered to `keepalive`;
+`idle_timeout` 300 s (`<= 0` is none). `pool` is the legacy name of `max_connections`; setting it to
+a different value, or beside `min_connections`, is an `Error::Configuration`. `max_threads()` and
+`max_queue()` (four per thread) are derived. The driver has no timer keepalive, so a `keepalive`
+turns on `test_before_acquire`, which validates an idle connection when it is handed out.
+
+## 175. Case arms, grouping elements, row comparison and the rest of the expression kit
+
+`case_of(operand)` starts a `CASE operand` (a `CaseOfStart`, with no arm yet); adding an arm gives a `CaseOf`, which has at
+least one arm and is typed by what the arms return. `coalesce_of(a, b)` is `COALESCE(a, b)`: `a` unless it is NULL, else
+`b` (the fallback is an expression, possibly of another table).
+
+A `GROUP BY` that groups by several dimensions at once takes a `GroupingElement`, built by `cube`, `rollup` and
+`grouping_sets` (PostgreSQL's `CUBE`, `ROLLUP` and `GROUPING SETS`). Each is a `Dimension`: a column or expression, or a
+parenthesised group built by `together` (`Together`: several columns that form one dimension, `CUBE ((a, b), c)` rather than
+`CUBE (a, b, c)`).
+
+A tuple of two to four expressions is a `RowCompare` (Rails `where([:a, :b] => [[1, 2], [3, 4]])`), compared as one row:
+`(a, b) IN ((1, 2), (3, 4))`.
+
+`Text` gains the PostgreSQL regexp family: `regexp_ci` is `~*`, `not_regexp` is `!~` and `not_regexp_ci` is `!~*`. The
+operators of a `Json<T>` expression (`JsonDoc`) are PostgreSQL only (`jsonb`); on SQLite each is `Error::Unsupported`.
+
+Window frames: `Frame::range_from(start)` is `RANGE start` and `Frame::groups_from(start)` is `GROUPS start`, each running
+from `start` to the current row. `Window::named_unquoted(name)` is `Window::named` with the name written as given instead of
+quoted: `OVER name` (Arel's `over(Arel.sql("name"))`).
+
+`set_default` returns a `DefaultFilters` guard: dropping it restores the default filters set before.
+
+`Model::insert_select` builds an `InsertSelect`, an `INSERT … SELECT` waiting to run.
+
+## 176. Reference: batches, loaded rows, aliased joins and query flags
+
+**Batch walks.** `Query::in_batches` gives an `InBatches`: a walk in cursor order, `of` rows at a time. The `Cursor` is the
+column or columns it is ordered and bounded by (Rails' `cursor:`): the model's key by default (`PrimaryKey`), a typed column
+(`Post::id`) or a tuple of two to four. `start_at` and `finish_at` are `start:` and `finish:` (inclusive); `use_ranges`
+forces range batches (`key > a AND key <= b`) on a constrained query, or `false` forces `key IN (..)` on an unconstrained
+one; `touch_all` is one `UPDATE` of the timestamp columns per batch, answering the rows written. `Loaded::in_batches` is the
+same walk over rows already in memory (`LoadedBatches`): no executor is taken, so no statement can be sent.
+
+**Loaded rows.** `Loaded::into_records` takes the rows out, leaving the handle reset; `one_of`, `many_of` and `none_of` are
+Rails' `one? { }`, `many? { }` and `none? { }`. `Loading::is_background` says whether a query runs in the background
+rather than on first read, and `Query::exists_async` starts asking whether any row matches (`async_exists?`).
+
+**Aliased joins.** `Query::left_join_alias` is a `LEFT JOIN` along a relation under an alias (the alias's columns become
+nullable); `left_join_alias_from` and `join_alias_from` start from a table already joined under an alias. `full_join_as` and
+`right_join_as` are `FULL JOIN <table> AS <alias> ON <condition>` and `RIGHT JOIN ..`: the unmatched rows are kept, so the
+columns of the optional side are nullable in a projection. A `TableAlias` is a second name for a model's table, declared with
+`alias!`. `merge_joined_loading` is `merge_joined` that keeps the other query's loads, nested under the relation that joins it.
+
+**CTEs and select shape.** `cte_materialized` is `cte` with `AS MATERIALIZED (..)` (computed once) and `cte_not_materialized`
+is `AS NOT MATERIALIZED (..)` (the planner may inline it). `bare_select` renders the select with no projection at all
+(`SELECT FROM ..`, as Arel does); it is compile-only, databases reject it.
+
+**Conditions and defaults.** `invert_where` negates every condition as one, `NOT (a AND b)`; a query with no condition stays
+as it is. `first_or_create_many` is `first_or_create([{..}, {..}])`: the first matching row alone, else every shape created
+through the query. A `ScopeForCreate` is the column values a new row of a query starts with (`scope_for_create`): the
+equality conditions, then the `create_with` values over them; `without_create_with` forgets every one (`create_with(nil)`).
+
+**Flags.** `readonly_value` (on `Query` and `ReadonlyQuery`) is Rails' `readonly_value`: `None` for a query that never said
+`readonly`, `Some(false)` after `writable`. `skips_query_cache` is `skip_query_cache_value`. `AggregateInfo` is Rails'
+`AggregateReflection` of one `composed_of`: `Customer.reflect_on_aggregation(:address)`. A `ReadonlyQuery` is a query whose
+rows are `Readonly`; its terminals are `Query`'s, wrapped.
+
+## 177. The date of a timestamp, `date` (SA, D941)
+
+```rust,ignore
+use loco_orm::sql::{count, date};
+
+// Issue.group("date(closed_at)").order("date(closed_at)").pluck("date(closed_at)", "count(*)")
+let per_day: Vec<(Option<NaiveDate>, i64)> = Issue::query()
+    .group_by(date(Issue::closed_at))
+    .select((date(Issue::closed_at), count()))
+    .order_by(date(Issue::closed_at))
+    .all(db)
+    .await?;
+```
+
+`date(expr)` is the calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL. It is a
+`Date` (`NaiveDate`), NULL for a NULL argument, and works in `select`, `filter`, `group_by` and `order_by`.
+
+## 178. A bulk expression update without the `updated_at` stamp (SA, D941)
+
+```rust,ignore
+// User.where(id: 1).update_all("sign_in_count = sign_in_count + 1")  (no updated_at, like update_columns)
+User::filter(User::id.eq(Id::new(1)))
+    .change()
+    .sign_in_count(User::sign_in_count + 1)
+    .no_touch()
+    .update_all(db)
+    .await?;
+```
+
+`no_touch()` on a change builder skips every `#[timestamp(updated)]` stamp; setters take expressions, so a counter bump
+needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with a timestamp.
+
+## Left join a subquery, read its column without `Option` (SA, D942)
+
+```rust,ignore
+// Variant.joins("LEFT JOIN (SELECT variant_id, SUM(on_hand - reserved) AS available
+//                           FROM levels JOIN warehouses .. WHERE active GROUP BY variant_id) stock
+//                ON stock.variant_id = variants.id")
+//        .select("sku, COALESCE(stock.available, 0)")
+use loco_orm::sql::{coalesce_joined, sum};
+
+let stock = Level::query()
+    .join(Level::warehouse)
+    .filter(Warehouse::active.eq(true))
+    .group_by(Level::variant_id)
+    .select((Level::variant_id.as_(Stock::variant), sum(Level::on_hand - Level::reserved).as_(Stock::available)));
+let rows: Vec<(String, i64)> = Variant::query()
+    .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
+    .order_by(Variant::id.asc())
+    .select((Variant::sku, coalesce_joined(Stock::available, 0)))
+    .all(db)
+    .await?;
+```
+
+`left_join_derived` joins a select under the shape model `Stock` with an ON condition. A column of a left-joined table
+projects as `Option`, and `coalesce` keeps that scope, so `coalesce(Stock::available, 0)` still reads `Option<i64>`.
+`coalesce_joined(col, fallback)` is the same `COALESCE`, and the projection is the column's own type (`i64`). Declare the
+shape's `SUM` column as the nullable type the select gives (`Option<i64>`), or coalesce inside the subquery as well.
+
+## Cast to a decimal (SA, D943)
+
+```rust,ignore
+// Product.where("compare_at_price_cents > price * 100")   # integer cents against a decimal
+use loco_orm::sql::cast;
+use rust_decimal::Decimal;
+
+let handles: Vec<String> = Product::filter(
+    cast::<Decimal, _>(Product::compare_at_price_cents).gt(Product::price * Decimal::from(100)),
+)
+.order_by(Product::handle)
+.select(Product::handle)
+.all(db)
+.await?;
+```
+
+`cast::<Decimal, _>(expr)` renders `CAST(x AS NUMERIC)` on PostgreSQL and `CAST(x AS REAL)` on SQLite, and the value
+decodes as a `Decimal` on both (SQLite reads a `REAL` back as its shortest decimal form, as `decimal` columns do).
+
+**SQLite's precision limit.** SQLite has no exact decimal type: `REAL` is a 64-bit double, about 15-17 significant
+digits, and decimal columns are stored the same way. Arithmetic is float arithmetic, so a comparison that is exact on
+PostgreSQL can differ in the last bit: `1999 > 19.99 * 100` is true on SQLite (`19.99 * 100` is `1998.9999999999998`)
+and false on PostgreSQL. Compare in integer cents (cast the decimal side down, or round) where equality matters.

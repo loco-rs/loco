@@ -156,8 +156,8 @@ area = "querying"
 ruby = "test_order:_always_allows_Arel"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "unsafe_raw_sql__test_order_allows_arel_sql_with_binds"
@@ -346,8 +346,8 @@ area = "querying"
 ruby = "test_pluck:_always_allows_Arel"
 class = "UnsafeRawSqlTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+tags = ["t1e:was:port", "was:na(R03)", "spec:D575"]
 
 [[test]]
 id = "unsafe_raw_sql__test_pluck_disallows_dangerous_query_method"

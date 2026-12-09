@@ -616,7 +616,9 @@ struct Key {
 }
 
 fn parse_key(key: &str) -> Key {
-    let bad = || -> ! { panic!("oracle: key {key:?} must look like \"L703\", \"L703#1\", \"L703/2:assert_equal\" or \"L703#1/2:refute\" (a nested key names the inner kind)") };
+    let bad = || -> ! {
+        panic!("oracle: key {key:?} must look like \"L703\", \"L703#1\", \"L703/2:assert_equal\" or \"L703#1/2:refute\" (a nested key names the inner kind)")
+    };
     let k = key.strip_prefix('L').unwrap_or_else(|| bad());
     let (k, inner) = k.split_once('/').map_or((k, None), |(l, i)| (l, Some(i)));
     let (line, occ) = k.split_once('#').map_or((k, None), |(l, o)| (l, Some(o)));
@@ -633,9 +635,17 @@ fn parse_key(key: &str) -> Key {
 
 /// The recorded entry for `key`: an assertion (Active Record) or a compile (Arel).
 fn lookup(st: &mut State, key: &str, sql_side: bool) -> Value {
-    let Key { line, occ: explicit, inner } = parse_key(key);
+    let Key {
+        line,
+        occ: explicit,
+        inner,
+    } = parse_key(key);
     if inner.is_some() {
-        assert!(!sql_side, "oracle: `{}`: nested key {key} cannot address SQL", st.id);
+        assert!(
+            !sql_side,
+            "oracle: `{}`: nested key {key} cannot address SQL",
+            st.id
+        );
     }
     // A nested key addresses a recorded outer block: it never advances the
     // occurrence counter of the outer line (write `#n` to pick a repeat).
@@ -694,7 +704,9 @@ fn nested(id: &str, key: &str, outer: &Value, k: usize, kind: &str) -> Value {
         )
     });
     // `assert_not_x` is recorded as `refute_x`.
-    let want = kind.strip_prefix("assert_not").map_or_else(|| kind.to_owned(), |r| format!("refute{r}"));
+    let want = kind
+        .strip_prefix("assert_not")
+        .map_or_else(|| kind.to_owned(), |r| format!("refute{r}"));
     assert!(
         rec["kind"].as_str() == Some(want.as_str()),
         "oracle: `{id}`: key {key}: inner {k} was recorded as {}, not {kind}",
@@ -702,7 +714,12 @@ fn nested(id: &str, key: &str, outer: &Value, k: usize, kind: &str) -> Value {
     );
     let prefix = format!("inner[{k}].");
     let mut paths = Vec::new();
-    for p in outer["volatile_paths"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+    for p in outer["volatile_paths"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
         if let Some(rest) = p.strip_prefix(&prefix) {
             paths.push(json!(rest));
         } else if p == format!("inner[{k}]") {
@@ -806,7 +823,11 @@ fn mask_later_rows(v: &mut Value, path: &str) {
     {
         return;
     }
-    let rows = if relation { v.get_mut("records") } else { Some(v) };
+    let rows = if relation {
+        v.get_mut("records")
+    } else {
+        Some(v)
+    };
     let Some(rows) = rows.and_then(Value::as_array_mut) else {
         return;
     };
@@ -1200,12 +1221,22 @@ pub fn check_files_below(key: &str, files: &[std::path::PathBuf], root: &std::pa
             other => other.clone(),
         }
     };
-    let expected = if perturb_on() { perturb(&expected) } else { expected };
+    let expected = if perturb_on() {
+        perturb(&expected)
+    } else {
+        expected
+    };
     let expected = below(&expected);
     let actual = Value::Array(
         files
             .iter()
-            .map(|f| json!(f.strip_prefix(root).unwrap_or(f).to_string_lossy().replace('\\', "/")))
+            .map(|f| {
+                json!(f
+                    .strip_prefix(root)
+                    .unwrap_or(f)
+                    .to_string_lossy()
+                    .replace('\\', "/"))
+            })
             .collect(),
     );
     match compare(&expected, &actual, "") {
@@ -1909,11 +1940,15 @@ fn mode(
 mod tests {
     #[test]
     fn expected_timestamps_mask_every_row_of_a_relation_value() {
-        let row = |id: i64, t: &str| json!({"__record": "D", "attributes": {"id": id, "created_at": t}});
+        let row =
+            |id: i64, t: &str| json!({"__record": "D", "attributes": {"id": id, "created_at": t}});
         let mut v = json!({"__relation": "D", "records": [row(1, "a"), row(2, "b"), row(3, "c")]});
         mask_timestamps_like_expected(&mut v, "expected[0].attributes.created_at");
         for i in 0..3 {
-            assert_eq!(v["records"][i]["attributes"]["created_at"], json!({"__masked": true}));
+            assert_eq!(
+                v["records"][i]["attributes"]["created_at"],
+                json!({"__masked": true})
+            );
         }
         // A stable value on row 3 stays compared, and `id` is never masked.
         assert_eq!(v["records"][2]["attributes"]["id"], json!(3));
@@ -1938,7 +1973,8 @@ mod tests {
 
     #[test]
     fn expected_timestamps_skip_null_cells() {
-        let mut v = json!([{"attributes": {"deleted_at": null}}, {"attributes": {"deleted_at": "t"}}]);
+        let mut v =
+            json!([{"attributes": {"deleted_at": null}}, {"attributes": {"deleted_at": "t"}}]);
         mask_timestamps_like_expected(&mut v, "expected[0].attributes.deleted_at");
         assert_eq!(v[0]["attributes"]["deleted_at"], json!(null));
         assert_eq!(v[1]["attributes"]["deleted_at"], json!({"__masked": true}));
@@ -2012,9 +2048,15 @@ mod tests {
     #[test]
     fn nested_keys_parse() {
         let k = parse_key("L7#2/3:assert_equal");
-        assert_eq!((k.line, k.occ, k.inner), (7, Some(2), Some((3, "assert_equal".into()))));
+        assert_eq!(
+            (k.line, k.occ, k.inner),
+            (7, Some(2), Some((3, "assert_equal".into())))
+        );
         let k = parse_key("L7/0:refute");
-        assert_eq!((k.line, k.occ, k.inner), (7, None, Some((0, "refute".into()))));
+        assert_eq!(
+            (k.line, k.occ, k.inner),
+            (7, None, Some((0, "refute".into())))
+        );
         let k = parse_key("L7");
         assert_eq!((k.line, k.occ, k.inner), (7, None, None));
     }
@@ -2026,12 +2068,21 @@ mod tests {
         other["inner"] = json!([{"kind": "assert", "value": false}]);
         other["volatile"] = Value::Null;
         let mut st = state(&json!([block(), other]));
-        assert_eq!(lookup(&mut st, "L10", false)["kind"], "assert_queries_count");
+        assert_eq!(
+            lookup(&mut st, "L10", false)["kind"],
+            "assert_queries_count"
+        );
         assert_eq!(lookup(&mut st, "L10/0:assert", false)["value"], json!(true));
-        assert_eq!(lookup(&mut st, "L10/2:assert_equal", false)["value"], json!(7));
+        assert_eq!(
+            lookup(&mut st, "L10/2:assert_equal", false)["value"],
+            json!(7)
+        );
         // a repeat of the outer block is picked with `#n`, and the outer counter
         // is not advanced by nested lookups
-        assert_eq!(lookup(&mut st, "L10#1/0:assert", false)["value"], json!(false));
+        assert_eq!(
+            lookup(&mut st, "L10#1/0:assert", false)["value"],
+            json!(false)
+        );
         assert_eq!(lookup(&mut st, "L10", false)["occurrence"], json!(1));
     }
 
@@ -2047,18 +2098,43 @@ mod tests {
         let outer = block();
         // volatile path inside inner 1 is masked, the rest compares
         let rec = nested("t", "L10/1:assert_equal", &outer, 1, "assert_equal");
-        let Expected::Value(mut e) = expected_of(&rec) else { panic!("skip") };
+        let Expected::Value(mut e) = expected_of(&rec) else {
+            panic!("skip")
+        };
         let got = json!({"__record": "B", "attributes": {"id": 1, "updated_at": "other"}});
         assert_eq!(compare(&e, &got, ""), Ok(()));
         e = perturb(&e);
         assert!(compare(&e, &got, "").is_err());
         let wrong_id = json!({"__record": "B", "attributes": {"id": 2, "updated_at": "other"}});
-        let Expected::Value(e) = expected_of(&rec) else { panic!("skip") };
+        let Expected::Value(e) = expected_of(&rec) else {
+            panic!("skip")
+        };
         assert!(compare(&e, &wrong_id, "").is_err());
         // a volatile root is a skip, an opaque inner is a skip, a stable inner compares
-        assert!(matches!(expected_of(&nested("t", "L10/2:assert_equal", &outer, 2, "assert_equal")), Expected::Skip(_)));
-        assert!(matches!(expected_of(&nested("t", "L10/3:assert_equal", &outer, 3, "assert_equal")), Expected::Skip(_)));
-        let Expected::Value(v) = expected_of(&nested("t", "L10/0:assert", &outer, 0, "assert")) else { panic!("skip") };
+        assert!(matches!(
+            expected_of(&nested(
+                "t",
+                "L10/2:assert_equal",
+                &outer,
+                2,
+                "assert_equal"
+            )),
+            Expected::Skip(_)
+        ));
+        assert!(matches!(
+            expected_of(&nested(
+                "t",
+                "L10/3:assert_equal",
+                &outer,
+                3,
+                "assert_equal"
+            )),
+            Expected::Skip(_)
+        ));
+        let Expected::Value(v) = expected_of(&nested("t", "L10/0:assert", &outer, 0, "assert"))
+        else {
+            panic!("skip")
+        };
         assert_eq!(v, json!(true));
         assert_eq!(perturb(&v), json!(false));
     }
@@ -2067,17 +2143,25 @@ mod tests {
     fn nested_of_failed_outer_is_skip() {
         let mut outer = block();
         outer["passed"] = json!(false);
-        assert!(matches!(expected_of(&nested("t", "L10/0:assert", &outer, 0, "assert")), Expected::Skip(_)));
+        assert!(matches!(
+            expected_of(&nested("t", "L10/0:assert", &outer, 0, "assert")),
+            Expected::Skip(_)
+        ));
     }
 
     #[test]
     #[should_panic(expected = "an empty capture on both sides compares nothing")]
     fn check_sql_rejects_an_empty_capture() {
         // Rails recorded no statement for the line and loco-orm sent none: nothing was compared.
-        let mut st = state(&json!([{"line": 5, "occurrence": 0, "kind": "assert_queries", "statements": []}]));
+        let mut st = state(
+            &json!([{"line": 5, "occurrence": 0, "kind": "assert_queries", "statements": []}]),
+        );
         st.file = PathBuf::from("t.toml");
         *lock(&STATE) = Some(st);
-        let empty = Sql { statements: Vec::new(), binds: Vec::new() };
+        let empty = Sql {
+            statements: Vec::new(),
+            binds: Vec::new(),
+        };
         let outcome = std::panic::catch_unwind(|| check_sql("L5", &empty));
         *lock(&STATE) = None;
         if let Err(e) = outcome {
@@ -2108,7 +2192,8 @@ mod tests {
     #[test]
     fn nested_assert_not_names_refute_and_whole_inner_volatile_skips() {
         let mut outer = block();
-        outer["inner"] = json!([{"kind": "refute", "value": false}, {"kind": "assert", "value": true}]);
+        outer["inner"] =
+            json!([{"kind": "refute", "value": false}, {"kind": "assert", "value": true}]);
         outer["volatile_paths"] = json!(["inner[1]"]);
         let rec = nested("t", "L10/0:assert_not", &outer, 0, "assert_not");
         assert_eq!(rec["kind"], "refute");

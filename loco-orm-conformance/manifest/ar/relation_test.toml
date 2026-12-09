@@ -208,7 +208,7 @@ area = "querying"
 ruby = "test_merging_an_empty_hash_into_a_relation"
 class = "ActiveRecord::RelationTest"
 kind = "test"
-status = "na(R03)"
+status = "na(R12)"
 decision = "D118"
 tags = ["spec-gap:11:merge"]
 

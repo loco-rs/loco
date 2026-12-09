@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
+index b0330de9e..b079f3924 100644
+--- a/loco-orm/src/write.rs
++++ b/loco-orm/src/write.rs
+@@ -540,7 +540,7 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
+     }
+     let mut errors = crate::error::ValidationErrors::new();
+     if let Some(chain) = chain {
+-        let op = if draft.record().is_none() {
++        let op = if draft.record().is_some() {
+             Op::Create
+         } else {
+             Op::Update

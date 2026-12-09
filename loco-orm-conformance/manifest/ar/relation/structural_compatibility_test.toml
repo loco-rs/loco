@@ -11,8 +11,8 @@ area = "querying"
 ruby = "test_compatible_values"
 class = "ActiveRecord::StructuralCompatibilityTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R12)"]
+status = "port"
+tags = ["t1e:was:na(R12)", "was:na(R09)", "spec:D623"]
 
 [[test]]
 id = "relation__structural_compatibility__test_incompatible_single_value_relations"
@@ -21,8 +21,8 @@ area = "querying"
 ruby = "test_incompatible_single_value_relations"
 class = "ActiveRecord::StructuralCompatibilityTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R12)"]
+status = "port"
+tags = ["t1e:was:na(R12)", "was:na(R09)", "spec:D623"]
 
 [[test]]
 id = "relation__structural_compatibility__test_incompatible_multi_value_relations"
@@ -31,8 +31,8 @@ area = "querying"
 ruby = "test_incompatible_multi_value_relations"
 class = "ActiveRecord::StructuralCompatibilityTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R12)"]
+status = "port"
+tags = ["t1e:was:na(R12)", "was:na(R09)", "spec:D623"]
 
 [[test]]
 id = "relation__structural_compatibility__test_incompatible_unscope"
@@ -41,5 +41,5 @@ area = "querying"
 ruby = "test_incompatible_unscope"
 class = "ActiveRecord::StructuralCompatibilityTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:na(R12)"]
+status = "port"
+tags = ["t1e:was:na(R12)", "was:na(R09)", "spec:D623"]
