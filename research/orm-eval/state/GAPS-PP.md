@@ -717,3 +717,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | connections | `client_deadline` CLOSED (HP, D629): `ConnectOptions::client_timeout` built; blackhole reads, autocommit writes and transactions end by the deadline with `ConnectionLost{phase}` | the deferred row of D628 | none (per-query `Query::timeout` still not built) |
 | scalar-subquery-set | SA | CLOSED (D947): `Correlated::scalar` and `seconds_between` built; analytics.36 typed | D947 |
 | recursive-cte-day-series | SA | CLOSED (D948): `add_days` built; analytics.03 typed with a recursive CTE and LEFT JOIN | D948 |
+| statement-timeout | SA | CLOSED, no new code (D949 not needed): the typed knob already exists (`ConnectOptions::statement_timeout`, `TxOptions::statement_timeout`, `Error::StatementTimeout`; PG enforced, `Error::Unsupported` on SQLite); analytics.19 runs on SQLite where neither side has a timeout | kpi15_faults.rs |
