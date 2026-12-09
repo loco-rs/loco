@@ -664,8 +664,9 @@ area = "querying"
 ruby = "test_finding_with_group"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_select_with_block"
@@ -1313,8 +1314,9 @@ area = "querying"
 ruby = "test_count_complex_chained_relations"
 class = "RelationTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_empty"
@@ -2551,8 +2553,9 @@ area = "querying"
 ruby = "test_joins_with_select"
 class = "RelationTest"
 kind = "test"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D691"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "relations__test_joins_with_select_custom_attribute"
