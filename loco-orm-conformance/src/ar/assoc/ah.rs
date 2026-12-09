@@ -280,3 +280,29 @@ pub struct AhEssayRaw {
     pub writer_type: Option<String>,
 }
 crate::ser_model!(AhEssayRaw);
+
+// ---- join_model_test.rb: a stored tagging adopted by a new post (D436) -----------------------
+
+/// `Post` with `has_one :tagging, as: :taggable` (`join_model_test.rb:145`); `title` and `body`
+/// are the two NOT NULL columns the test sets on `Post.new`.
+#[model(table = "posts")]
+#[has_one(tagging: AhOneTagging, as = taggable)]
+pub struct AhOnePost {
+    pub id: Id<AhOnePost>,
+    pub title: String,
+    pub body: String,
+    #[column(default)]
+    pub tags_count: Option<i32>,
+}
+crate::ser_model!(AhOnePost);
+
+/// `Tagging` whose taggable is optional (`tags(:misc).taggings.create` stores no taggable yet)
+/// and closed over [`AhOnePost`], stored as `Post`.
+#[model(table = "taggings")]
+pub struct AhOneTagging {
+    pub id: Id<AhOneTagging>,
+    pub tag_id: Option<i32>,
+    #[morph_to(AhOnePost = "Post", counter_cache = tags_count)]
+    pub taggable: Option<AhOneTaggable>,
+}
+crate::ser_model!(AhOneTagging);

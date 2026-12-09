@@ -153,6 +153,26 @@ fn filter_of<M: Keyed>(record: &M, expect: Option<i64>, with_lock: bool) -> Node
     }
 }
 
+/// The decimals an insert was given, on SQLite. Its NUMERIC affinity stores a decimal as a
+/// REAL, so the `RETURNING` row holds the float's shortest form; Rails' created object keeps
+/// the assigned `BigDecimal` (D429). The record the insert hands back keeps them too, and a
+/// reload reads the stored value as before. Postgres' `numeric` round-trips: nothing to keep.
+fn kept_decimals(
+    columns: &[&'static str],
+    binds: &[Bind],
+    dialect: Dialect,
+) -> Vec<(&'static str, Bind)> {
+    if dialect != Dialect::Sqlite {
+        return Vec::new();
+    }
+    columns
+        .iter()
+        .zip(binds)
+        .filter(|(_, bind)| matches!(bind, Bind::Decimal(_)))
+        .map(|(column, bind)| (*column, bind.clone()))
+        .collect()
+}
+
 fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
     match rows.first() {
         Some(row) => M::__from_row(row, 0),
@@ -707,6 +727,7 @@ where
         M::__check_generated(&Draft::creating(&mut given))?;
     }
     let (columns, binds) = stored_row::<M>(given, db.now(), M::RECORD_TIMESTAMPS);
+    let kept = kept_decimals(&columns, &binds, db.dialect());
     let ast = InsertAst {
         table: M::TABLE,
         columns,
@@ -719,6 +740,11 @@ where
         .labelled(M::NAME, crate::ast::StatementKind::Create);
     let rows = db.__fetch(statement).await?;
     let record = decode_returned::<M>(&rows)?;
+    let record = if kept.is_empty() {
+        record
+    } else {
+        record.__with_binds(&kept)
+    };
     if M::TOUCHES {
         record.__touch_parents(None, M::COUNTS, db).await?;
     }

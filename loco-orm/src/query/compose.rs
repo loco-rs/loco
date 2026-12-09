@@ -183,6 +183,15 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// Read the rows from a table of this name instead of the model's (Rails
+    /// `Model.from("developers")`): `FROM "name" AS "table"`, so the columns and conditions
+    /// still name `table.col`. A model with `ignored_columns` lists its columns.
+    #[must_use]
+    pub const fn from_table(mut self, name: &'static str) -> Self {
+        self.ast.from_table = Some(name);
+        self
+    }
+
     /// Read the rows of a common table as this model's own table (Rails
     /// `Post.with(posts_with_tags: ..).from("posts_with_tags AS posts")`, D247): the statement
     /// carries the CTE's definition and reads `FROM "posts_with_tags" AS "posts"`, so this
