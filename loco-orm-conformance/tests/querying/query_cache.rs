@@ -744,18 +744,6 @@ async fn query_cache__test_exec_query_clear_cache() {
     }
 }
 
-/// Left gapped: Rails dumps the `Topic` *object* (its attribute set, `!ruby/object:Topic`) into
-/// the YAML payload and queries by that text. A model has no Ruby object graph to dump, so the
-/// bind, and the in-place `topic.title = ..` that changes it, have no typed counterpart.
-#[tokio::test]
-async fn query_cache__test_query_serialized_active_record() {
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
-}
-
 /// `serialize :payload, coder: YAML`: `--- text\n` in the column.
 pub struct YamlText;
 

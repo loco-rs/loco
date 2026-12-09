@@ -538,13 +538,37 @@ async fn associations__has_many_through_associations__test_composite_primary_key
     check("L475", &reason);
 }
 
-/// `Reference.before_destroy` writes `person.update comments:`; a hook gets no executor, so it cannot run a typed write.
+/// `Reference.before_destroy` writes `person.update comments:` on the executor the delete runs on (`before_delete_in`).
+async fn job_count(tx: &Transaction<'_>) -> i64 {
+    t4::Job::query().count(tx).await.unwrap()
+}
+
 #[tokio::test]
 async fn associations__has_many_through_associations__test_delete_through_belongs_to_with_dependent_destroy() {
-    if gap("callback-chain") {
-        return;
-    }
-    unreachable!("known gap: callback-chain");
+    use std::sync::atomic::Ordering;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    t4::MAKE_COMMENTS.store(true, Ordering::SeqCst);
+    let person = t4::Person::find(1, &tx).await.unwrap();
+    let job = t4::Job::find(3, &tx).await.unwrap();
+    let jobs_before = job_count(&tx).await;
+    let own_before = person.related(t4::Person::jobs).count(&tx).await.unwrap();
+    let refs_before = t4::Reference::query().count(&tx).await.unwrap();
+    check("L554", &(own_before >= 2));
+    let done = person.assoc(t4::Person::jobs_with_dependent_destroy).delete(&job, &tx).await;
+    t4::MAKE_COMMENTS.store(false, Ordering::SeqCst);
+    done.unwrap();
+    let jobs_after = job_count(&tx).await;
+    let own_after = person.related(t4::Person::jobs).count(&tx).await.unwrap();
+    let refs_after = t4::Reference::query().count(&tx).await.unwrap();
+    must("no job is destroyed", jobs_after == jobs_before);
+    must("the person has one job fewer", own_after == own_before - 1);
+    must("the join row is destroyed", refs_after == refs_before - 1);
+    check("L556/1:assert_equal", &own_after);
+    check("L556/3:assert_equal", &refs_after);
+    check("L556/6:assert_equal", &jobs_after);
+    let reloaded = t4::Person::find(1, &tx).await.unwrap();
+    check("L563", &reloaded.comments);
 }
 
 /// `author.comments.ratings.to_sql`: `related` of a through answers a `Query` of the target, which has no association of its own.
