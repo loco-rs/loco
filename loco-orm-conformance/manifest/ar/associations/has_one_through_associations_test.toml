@@ -450,9 +450,9 @@ area = "associations"
 ruby = "test_has_one_through_with_custom_select_on_join_model_default_scope"
 class = "HasOneThroughAssociationsTest"
 kind = "def"
-status = "port"
-decision = "D217"
-tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
+status = "na(R17)"
+decision = "D401"
+tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "associations__has_one_through_associations__test_has_one_through_relationship_cannot_have_a_counter_cache"

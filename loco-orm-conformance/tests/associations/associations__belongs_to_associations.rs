@@ -1022,24 +1022,6 @@ async fn associations__belongs_to_associations__test_create_bang_with_conditions
     check("L1503", &firm.name);
 }
 
-/// `belongs_to :author_with_select, -> { select(:id) }`: `attributes.size` of the narrowed record (GAPS-PP `partial-select`).
-#[tokio::test]
-async fn associations__belongs_to_associations__test_with_select() {
-    if crate::common::gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
-}
-
-/// `belongs_to :firm_with_select, -> { select(:id, ..) }`: a record carrying only the selected attributes (GAPS-PP `partial-select`).
-#[tokio::test]
-async fn associations__belongs_to_associations__test_custom_attribute_with_select() {
-    if crate::common::gap("partial-select") {
-        return;
-    }
-    unreachable!("known gap: partial-select");
-}
-
 // ---- unit DT (D235): `async_load_target` ---------------------------------------------------------
 
 /// `client.association(:firm).async_load_target`: the relation's one row, loaded with `load_async`

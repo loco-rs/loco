@@ -461,7 +461,7 @@ ruby = "test_delete_through_belongs_to_with_dependent_destroy"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D202"
+decision = "D392"
 tags = ["t1e:was:port", "t4:was:port"]
 
 [[test]]

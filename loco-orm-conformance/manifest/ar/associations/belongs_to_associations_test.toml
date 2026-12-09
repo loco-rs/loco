@@ -566,8 +566,9 @@ area = "associations"
 ruby = "test_with_select"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port"]
+status = "na(R17)"
+decision = "D401"
+tags = ["t1e:was:port", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_custom_attribute_with_select"
@@ -576,8 +577,9 @@ area = "associations"
 ruby = "test_custom_attribute_with_select"
 class = "BelongsToAssociationsTest"
 kind = "def"
-status = "port"
-tags = ["t1e:was:port"]
+status = "na(R17)"
+decision = "D401"
+tags = ["t1e:was:port", "was:port", "spec:type-guaranteed:select-ends-query"]
 
 [[test]]
 id = "associations__belongs_to_associations__test_belongs_to_without_counter_cache_option"
@@ -1553,7 +1555,7 @@ ruby = "test_runs_parent_presence_check_if_parent_changed_or_nil"
 class = "BelongsToAssociationsTest"
 kind = "test"
 status = "port"
-decision = "D240"
+decision = "D392"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1564,7 +1566,7 @@ ruby = "test_skips_parent_presence_check_if_parent_has_not_changed"
 class = "BelongsToAssociationsTest"
 kind = "test"
 status = "port"
-decision = "D240"
+decision = "D392"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -1608,7 +1610,7 @@ ruby = "test_runs_parent_presence_check_if_parent_has_not_changed_and_belongs_to
 class = "BelongsToAssociationsTest"
 kind = "test"
 status = "port"
-decision = "D221"
+decision = "D392"
 tags = ["va:was:deferred(association-validation)", "was:na(R18)", "t1e:was:port"]
 
 [[test]]

@@ -1162,13 +1162,31 @@ async fn transactions__test_no_automatic_savepoint_for_inner_transaction() {
 }
 
 /// `ActiveRecord.after_all_transactions_commit` waits for every open transaction, on every
-/// connection (`ARUnit2Model.transaction { Topic.transaction { .. } }`). A loco-orm
-/// transaction runs its own `after_commit` callbacks when it commits; no registry of the
-/// transactions open on several `Db`s exists to wait on (`after-all-transactions-commit`).
+/// connection (`ARUnit2Model.transaction { Topic.transaction { .. } }`). With no ambient
+/// connection to ask, the blocks are named: `after_all_commit(&[outer, inner], f)`; the outer
+/// block belongs to a second database, as `ARUnit2Model` does.
 #[tokio::test]
 async fn transactions__test_after_current_transaction_commit_multidb_nested_transactions() {
-    if gap("after-all-transactions-commit") {
-        return;
-    }
-    unreachable!("known gap: after-all-transactions-commit");
+    use std::sync::{atomic::AtomicUsize, Arc};
+    let cx = Cx::isolated(FIXTURES).await;
+    let called = Arc::new(AtomicUsize::new(0));
+    let other = Db::connect("sqlite::memory:").await.unwrap();
+    let (mut inside, mut after_inner) = (0, 0);
+    other
+        .transaction::<_, _, loco_orm::Error>(async |outer| {
+            cx.db()
+                .transaction::<_, _, loco_orm::Error>(async |inner| {
+                    loco_orm::after_all_commit(&[outer, inner], called_by(&called));
+                    inside = seen(&called);
+                    Ok(())
+                })
+                .await?;
+            after_inner = seen(&called);
+            Ok(())
+        })
+        .await
+        .unwrap();
+    check("L85", &inside);
+    check("L87", &after_inner);
+    check("L89", &seen(&called));
 }

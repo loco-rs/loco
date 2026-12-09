@@ -17,7 +17,9 @@ use crate::error::{Dialect, Result};
 
 /// Render a `SELECT`.
 pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
-    select::select(ast, dialect)
+    let mut statement = select::select(ast, dialect)?;
+    statement.label = ast.model.map(|m| crate::ast::Label::new(m, ast.kind));
+    Ok(statement)
 }
 
 /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).

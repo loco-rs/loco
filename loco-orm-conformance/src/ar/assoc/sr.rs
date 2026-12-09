@@ -151,3 +151,73 @@ fn ser_json<S: serde::Serializer>(
 ) -> Result<S::Ok, S::Error> {
     serde::Serialize::serialize(&v.as_ref().map(|j| &j.0), s)
 }
+
+// ---- modules_test.rb: module table-name prefix/suffix (D400, D395 `table_prefix`/`table_suffix`) ----
+
+/// `MyApplication::Business::Company` under `ActiveRecord::Base.table_name_prefix = "global_"`.
+#[model(table_prefix = "global_")]
+pub struct Company {
+    pub id: Id<Company>,
+}
+
+/// `MyApplication::Business::Company` under `ActiveRecord::Base.table_name_suffix = "_global"`.
+pub mod global_suffix {
+    use loco_orm::prelude::*;
+
+    #[model(table_suffix = "_global")]
+    pub struct Company {
+        pub id: Id<Company>,
+    }
+}
+
+/// `Prefixed::Company` and `Prefixed::Nested::Company`: the module's `table_name_prefix =
+/// "prefixed_"`, which the global prefix does not replace.
+pub mod prefixed {
+    use loco_orm::prelude::*;
+
+    #[model(table_prefix = "prefixed_")]
+    pub struct Company {
+        pub id: Id<Company>,
+    }
+
+    pub mod nested {
+        use loco_orm::prelude::*;
+
+        #[model(table_prefix = "prefixed_")]
+        pub struct Company {
+            pub id: Id<Company>,
+        }
+    }
+
+    /// `Prefixed::Firm`: `self.table_name = "companies"`.
+    #[model(table = "companies")]
+    pub struct Firm {
+        pub id: Id<Firm>,
+    }
+}
+
+/// `Suffixed::Company` and `Suffixed::Nested::Company`: the module's `table_name_suffix =
+/// "_suffixed"`.
+pub mod suffixed {
+    use loco_orm::prelude::*;
+
+    #[model(table_suffix = "_suffixed")]
+    pub struct Company {
+        pub id: Id<Company>,
+    }
+
+    pub mod nested {
+        use loco_orm::prelude::*;
+
+        #[model(table_suffix = "_suffixed")]
+        pub struct Company {
+            pub id: Id<Company>,
+        }
+    }
+
+    /// `Suffixed::Firm`: `self.table_name = "companies"`.
+    #[model(table = "companies")]
+    pub struct Firm {
+        pub id: Id<Firm>,
+    }
+}

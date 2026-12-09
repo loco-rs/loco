@@ -403,6 +403,58 @@ pub struct BookWithRequiredOrder {
 }
 crate::ser_model!(BookWithRequiredOrder);
 
+/// `Developer` as the required-parent tests read it: the columns Rails selects.
+#[model(table = "developers")]
+pub struct RqDeveloper {
+    pub id: Id<RqDeveloper>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub salary: Option<i32>,
+    pub firm_id: Option<i64>,
+    pub mentor_id: Option<i32>,
+    pub legacy_created_at: Option<NaiveDateTime>,
+    pub legacy_updated_at: Option<NaiveDateTime>,
+    pub legacy_created_on: Option<NaiveDateTime>,
+    pub legacy_updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(RqDeveloper);
+
+/// `ShipRequired`: `self.table_name = "ships"`, `belongs_to :developer, required: true`.
+#[model(table = "ships")]
+#[belongs_to(developer: RqDeveloper, foreign_key = developer_id, required)]
+pub struct RqShip {
+    pub id: Id<RqShip>,
+    pub name: Option<String>,
+    pub developer_id: Option<Id<RqDeveloper>>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(created)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(RqShip);
+
+/// The `Temp` model of the test: the same with `belongs_to_required_validates_foreign_key = true`.
+#[model(table = "ships")]
+#[belongs_to(developer: RqDeveloper, foreign_key = developer_id, required = always)]
+pub struct RqShipAlways {
+    pub id: Id<RqShipAlways>,
+    pub name: Option<String>,
+    pub developer_id: Option<Id<RqDeveloper>>,
+    #[timestamp(created)]
+    pub created_at: Option<NaiveDateTime>,
+    #[timestamp(created)]
+    pub created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    pub updated_on: Option<NaiveDateTime>,
+}
+crate::ser_model!(RqShipAlways);
+
 // ---- `eager_load_nested_include_test.rb`: `Author.includes(posts: :comments, categorizations:
 // :category, author_favorites: :favorite_author)` (D242, `assoc-fixture-models`) ---------------
 
