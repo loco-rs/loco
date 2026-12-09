@@ -16,8 +16,8 @@ async fn relation__select__test_merging_select_from_different_model() {
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
     let posts = Post::query()
-        .select((Post::id, Post::title))
-        .join(Post::comments);
+        .join(Post::comments)
+        .select((Post::id, Post::title));
     let comments = Comment::filter(Comment::body.eq("Thank you for the welcome"));
     for n in 0..2 {
         let ((id, title), body) = posts
