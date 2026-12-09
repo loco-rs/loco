@@ -522,3 +522,48 @@ pub struct NiAuthorFavorite {
     pub favorite_author_id: Option<Id<NiAuthor>>,
 }
 crate::ser_model!(NiAuthorFavorite);
+
+// ---- cars with a bulb that cannot be destroyed (replace failure) -------------------------------
+
+/// `Car`: `has_many :failed_bulbs, class_name: "FailedBulb", dependent: :destroy` (`car.rb`).
+#[model(table = "cars")]
+#[has_many(failed_bulbs: HyFailedBulb, foreign_key = car_id, dependent = delete)]
+pub struct HyFailedCar {
+    pub id: Id<HyFailedCar>,
+    pub name: Option<String>,
+    pub engines_count: Option<i32>,
+    pub bulbs_count: Option<i32>,
+    #[column(default)]
+    pub wheels_count: i32,
+    #[column(default)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+crate::ser_model!(HyFailedCar);
+
+fn hy_defaulty(q: Query<HyFailedBulb>) -> Query<HyFailedBulb> {
+    q.filter(HyFailedBulb::name.eq("defaulty"))
+}
+
+/// `FailedBulb < Bulb`: `before_destroy { throw(:abort) }`, over `Bulb`'s default scope.
+#[model(table = "bulbs", default_scope = hy_defaulty, callbacks)]
+#[belongs_to(car: HyFailedCar, foreign_key = car_id)]
+pub struct HyFailedBulb {
+    #[column(name = "ID")]
+    pub id: Id<HyFailedBulb>,
+    pub car_id: Option<Id<HyFailedCar>>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub frickinawesome: Option<bool>,
+    pub color: Option<String>,
+}
+crate::ser_model!(HyFailedBulb);
+
+impl Callbacks for HyFailedBulb {
+    fn before_delete(&self) -> Result<()> {
+        Err(Error::aborted::<Self>(Op::Delete))
+    }
+}

@@ -2025,7 +2025,7 @@ ruby = "test_replace_failure"
 class = "HasManyAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D166"
+decision = "D392"
 tags = ["was:na(R18)", "h3:was:deferred(replace-failure)"]
 
 [[test]]
@@ -2944,7 +2944,7 @@ ruby = "test_raises_RecordNotDestroyed_when_replaced_child_can't_be_destroyed"
 class = "HasManyAssociationsTest"
 kind = "test"
 status = "port"
-decision = "D166"
+decision = "D392"
 tags = ["was:na(R18)", "h3:was:deferred(replace-failure)"]
 
 [[test]]

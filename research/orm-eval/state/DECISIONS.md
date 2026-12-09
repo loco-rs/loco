@@ -1528,3 +1528,6 @@ Coordinator (owner request): a unit's GREEN after ACCEPT is a targeted verify (`
 ## D415
 
 See `research/orm-eval/state/decisions/D415.md` (AH): `#[morph_to(.., id_text)]` for a varchar id column closes `morph-string-key` (`test_polymorphic_assignment_foreign_key_type_string`); `primary_key = col` per target (`Author = "Author", primary_key = name`) closes the two Essay rows and `test_polymorphic_assignment_with_nil` (`morph-primary-key`).
+## D418
+
+verify.sh `--only` (D412 unit runs): the guide doctest run calls `run_pkg loco-orm .. --doc --features guide`, and filtered mode dropped `--doc` and ran the planned test binaries again under `guide`, so a unit naming `loco-orm/ui` saw 11-14 spurious trybuild mismatches (guide_bookstore types in rustc's "other types implement" hint). Fix: a doc-only run keeps no `--test`/`--lib` selectors under `--only`. Full (unfiltered) runs are unchanged; the base verifies 96-98 never ran ui with `guide`. Protected-script change in its own commit.

@@ -7626,8 +7626,16 @@ impl<'a> Generator<'a> {
         let mut fields = Vec::new();
         let mut setters = Vec::new();
         let mut values = Vec::new();
+        // The `id` the params carries is the whole key, so a composite key's own `id` column
+        // (`key = (author_id, id)`) is that field, not a second one.
+        let key_id =
+            |f: &FieldInfo| f.ident == "id" && self.composite.iter().any(|k| k.ident == f.ident);
         for field in self.fields.iter().filter(|f| {
-            !f.key && !f.managed && !f.lock_version && matches!(f.kind, FieldKind::Plain)
+            !f.key
+                && !key_id(f)
+                && !f.managed
+                && !f.lock_version
+                && matches!(f.kind, FieldKind::Plain)
         }) {
             let ident = &field.ident;
             let ty = &field.ty;
