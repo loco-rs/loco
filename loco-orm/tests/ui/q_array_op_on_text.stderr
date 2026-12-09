@@ -7,19 +7,52 @@ error[E0599]: the method `overlaps` exists for struct `post::title`, but its tra
  ::: tests/ui/support/models.rs
   |
   | #[model]
-  | -------- method `overlaps` not found for this struct because it doesn't satisfy `post::title: loco_orm::Array`
+  | -------- method `overlaps` not found for this struct because it doesn't satisfy `post::title: GeometricOps`, `post::title: NetOps`, `post::title: RangeOps` or `post::title: loco_orm::Array`
   |
   = note: the following trait bounds were not satisfied:
           `String: loco_orm::expr::ArrayType`
           which is required by `post::title: loco_orm::Array`
+          `String: loco_orm::pg::Geometric`
+          which is required by `post::title: GeometricOps`
+          `String: loco_orm::pg::NetType`
+          which is required by `post::title: NetOps`
+          `String: loco_orm::pg::RangeType`
+          which is required by `post::title: RangeOps`
           `&post::title: loco_orm::expr::IntoExpr`
           which is required by `&post::title: loco_orm::Array`
           `&post::title: Column`
           which is required by `&post::title: loco_orm::Array`
+          `&post::title: loco_orm::expr::IntoExpr`
+          which is required by `&post::title: GeometricOps`
+          `&post::title: Column`
+          which is required by `&post::title: GeometricOps`
+          `&post::title: loco_orm::expr::IntoExpr`
+          which is required by `&post::title: NetOps`
+          `&post::title: Column`
+          which is required by `&post::title: NetOps`
+          `&post::title: loco_orm::expr::IntoExpr`
+          which is required by `&post::title: RangeOps`
+          `&post::title: Column`
+          which is required by `&post::title: RangeOps`
           `&mut post::title: loco_orm::expr::IntoExpr`
           which is required by `&mut post::title: loco_orm::Array`
           `&mut post::title: Column`
           which is required by `&mut post::title: loco_orm::Array`
+          `&mut post::title: loco_orm::expr::IntoExpr`
+          which is required by `&mut post::title: GeometricOps`
+          `&mut post::title: Column`
+          which is required by `&mut post::title: GeometricOps`
+          `&mut post::title: loco_orm::expr::IntoExpr`
+          which is required by `&mut post::title: NetOps`
+          `&mut post::title: Column`
+          which is required by `&mut post::title: NetOps`
+          `&mut post::title: loco_orm::expr::IntoExpr`
+          which is required by `&mut post::title: RangeOps`
+          `&mut post::title: Column`
+          which is required by `&mut post::title: RangeOps`
   = help: items from traits can only be used if the trait is implemented and in scope
-  = note: the following trait defines an item `overlaps`, perhaps you need to implement it:
-          candidate #1: `loco_orm::Array`
+  = note: the following traits define an item `overlaps`, perhaps you need to implement one of them:
+          candidate #1: `GeometricOps`
+          candidate #2: `NetOps`
+          candidate #3: `RangeOps`
+          candidate #4: `loco_orm::Array`

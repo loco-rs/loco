@@ -11,7 +11,7 @@ help: the following other types implement trait `loco_orm::write::Stamped`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `chrono::datetime::DateTime<chrono::offset::utc::Utc>`
    | impl Stamped for crate::types::NaiveDateTime {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::NaiveDateTime`
-   = note: required for `post::title` to implement `StampColumns<Post>`
+   = note: required for `post::title` to implement `loco_orm::write::StampColumns<Post>`
 note: required by a bound in `Record::touch_columns::{anon_assoc#0}`
   --> src/model.rs
    |
@@ -31,7 +31,7 @@ help: the following other types implement trait `loco_orm::write::Stamped`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `chrono::datetime::DateTime<chrono::offset::utc::Utc>`
    | impl Stamped for crate::types::NaiveDateTime {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::NaiveDateTime`
-   = note: required for `post::title` to implement `StampColumns<Post>`
+   = note: required for `post::title` to implement `loco_orm::write::StampColumns<Post>`
 note: required by a bound in `touch_columns`
   --> src/model.rs
    |
@@ -54,7 +54,7 @@ help: the following other types implement trait `loco_orm::write::Stamped`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `chrono::datetime::DateTime<chrono::offset::utc::Utc>`
    | impl Stamped for crate::types::NaiveDateTime {}
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `loco_orm::NaiveDateTime`
-   = note: required for `post::title` to implement `StampColumns<Post>`
+   = note: required for `post::title` to implement `loco_orm::write::StampColumns<Post>`
 note: required by a bound in `touch_columns`
   --> src/model.rs
    |
