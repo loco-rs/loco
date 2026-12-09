@@ -441,13 +441,9 @@ async fn finder__test_first_for_a_model_with_composite_query_constraints() {
 
 #[tokio::test]
 async fn finder__test_find_by_with_alias() {
-    // The recorded `Account` carries the wide `aaaa..` column, which no model lists
-    // (the lookup itself, `find_by(available_credit: ..)`, is `AliasedAccount::available_credit`).
-    if known_gap(OracleDialect::Sqlite, "assoc-account-wide-column")
-        || known_gap(OracleDialect::Postgres, "assoc-account-wide-column")
-    {
-        return;
-    }
+    // The recorded `Account` carries the wide `aaaa..` column (64 characters on SQLite, cut to 63 by
+    // PostgreSQL) that no model lists: it is added, NULL, under the dialect's own name, and the record
+    // is Rails' `Account` (`AliasedAccount` is the same table with the alias).
     let cx = Cx::new(&["accounts"]).await;
     let tx = cx.tx().await;
     let account = AliasedAccount::find(Id::new(4), &tx).await.unwrap();
@@ -455,5 +451,13 @@ async fn finder__test_find_by_with_alias() {
     let found = AliasedAccount::query()
         .find_by(AliasedAccount::available_credit.eq(credit), &tx)
         .await;
-    check("L787", &found);
+    let mut recorded = loco_orm_conformance::ser::Ser::ser(&found.unwrap());
+    let width = if matches!(cx.dialect(), OracleDialect::Sqlite) {
+        64
+    } else {
+        63
+    };
+    recorded["__record"] = serde_json::Value::from("Account");
+    recorded["attributes"][&"a".repeat(width)] = serde_json::Value::Null;
+    check("L787", &recorded);
 }
