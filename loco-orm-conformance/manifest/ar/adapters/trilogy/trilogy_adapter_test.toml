@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_connection_error"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_timeout_in_transaction_doesnt_query_closed_connection"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_timeout_in_transaction_doesnt_query_closed_connection"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_timeout_in_fixture_set_insertion_doesnt_query_closed_connection"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_timeout_in_fixture_set_insertion_doesnt_query_closed_connection"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_timeout_without_referential_integrity_doesnt_query_closed_connection"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_timeout_without_referential_integrity_doesnt_query_closed_connection"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_explain_for_one_query"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_#explain_for_one_query"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_adapter_name_answers_name"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_#adapter_name_answers_name"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_supports_json_answers_true_without_maria_db_and_greater_version"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_#supports_json_answers_true_without_Maria_DB_and_greater_version"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_supports_json_answers_false_without_maria_db_and_lesser_version"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_#supports_json_answers_false_without_Maria_DB_and_lesser_version"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_supports_json_answers_false_with_maria_db"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_#supports_json_answers_false_with_Maria_DB"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_supports_comments_answers_true"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_#supports_comments?_answers_true"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_supports_comments_in_create_answers_true"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_#supports_comments_in_create?_answers_true"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_supports_savepoints_answers_true"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_#supports_savepoints?_answers_true"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_requires_reloading_answers_false"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_#requires_reloading?_answers_false"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_native_database_types_answers_known_types"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_#native_database_types_answers_known_types"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_quote_column_name_answers_quoted_string_when_not_quoted"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_#quote_column_name_answers_quoted_string_when_not_quoted"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_quote_column_name_answers_triple_quoted_string_when_quoted"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_#quote_column_name_answers_triple_quoted_string_when_quoted"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_quote_column_name_answers_quoted_string_for_integer"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_#quote_column_name_answers_quoted_string_for_integer"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_quote_string_answers_string_with_connection"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_#quote_string_answers_string_with_connection"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_quoted_true_answers_true"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_#quoted_true_answers_TRUE"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_quoted_false_answers_false"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_#quoted_false_answers_FALSE"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_active_answers_true_with_connection"
@@ -191,7 +191,7 @@ area = "adapters"
 ruby = "test_#active?_answers_true_with_connection"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_active_answers_false_with_connection_and_exception"
@@ -200,7 +200,7 @@ area = "adapters"
 ruby = "test_#active?_answers_false_with_connection_and_exception"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_reconnect_answers_new_connection_with_existing_connection"
@@ -209,7 +209,7 @@ area = "adapters"
 ruby = "test_#reconnect_answers_new_connection_with_existing_connection"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_reset_answers_new_connection_with_existing_connection"
@@ -218,7 +218,7 @@ area = "adapters"
 ruby = "test_#reset_answers_new_connection_with_existing_connection"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_disconnect_makes_adapter_inactive_with_connection"
@@ -227,7 +227,7 @@ area = "adapters"
 ruby = "test_#disconnect_makes_adapter_inactive_with_connection"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_disconnect_answers_nil_with_connection"
@@ -236,7 +236,7 @@ area = "adapters"
 ruby = "test_#disconnect_answers_nil_with_connection"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_discard_answers_nil_with_connection"
@@ -245,7 +245,7 @@ area = "adapters"
 ruby = "test_#discard_answers_nil_with_connection"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_discard_makes_adapter_inactive_with_connection"
@@ -254,7 +254,7 @@ area = "adapters"
 ruby = "test_#discard_makes_adapter_inactive_with_connection"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_exec_query_fails_with_invalid_query"
@@ -263,7 +263,7 @@ area = "adapters"
 ruby = "test_#exec_query_fails_with_invalid_query"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_execute_answers_results_for_valid_query"
@@ -272,7 +272,7 @@ area = "adapters"
 ruby = "test_#execute_answers_results_for_valid_query"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_execute_fails_with_invalid_query"
@@ -281,7 +281,7 @@ area = "adapters"
 ruby = "test_#execute_fails_with_invalid_query"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_execute_fails_with_invalid_sql"
@@ -290,7 +290,7 @@ area = "adapters"
 ruby = "test_#execute_fails_with_invalid_SQL"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_select_all_when_query_cache_is_enabled_fires_the_same_notification_payload_for_uncached_and_cached_queries"
@@ -299,7 +299,7 @@ area = "adapters"
 ruby = "test_#select_all_when_query_cache_is_enabled_fires_the_same_notification_payload_for_uncached_and_cached_queries"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_execute_answers_result_with_valid_sql"
@@ -308,7 +308,7 @@ area = "adapters"
 ruby = "test_#execute_answers_result_with_valid_SQL"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_execute_emits_a_query_notification"
@@ -317,7 +317,7 @@ area = "adapters"
 ruby = "test_#execute_emits_a_query_notification"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_indexes_answers_indexes_with_existing_indexes"
@@ -326,7 +326,7 @@ area = "adapters"
 ruby = "test_#indexes_answers_indexes_with_existing_indexes"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_indexes_answers_empty_array_with_no_indexes"
@@ -335,7 +335,7 @@ area = "adapters"
 ruby = "test_#indexes_answers_empty_array_with_no_indexes"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_begin_db_transaction_answers_empty_result"
@@ -344,7 +344,7 @@ area = "adapters"
 ruby = "test_#begin_db_transaction_answers_empty_result"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_begin_db_transaction_raises_error"
@@ -353,7 +353,7 @@ area = "adapters"
 ruby = "test_#begin_db_transaction_raises_error"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_commit_db_transaction_answers_empty_result"
@@ -362,7 +362,7 @@ area = "adapters"
 ruby = "test_#commit_db_transaction_answers_empty_result"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_commit_db_transaction_raises_error"
@@ -371,7 +371,7 @@ area = "adapters"
 ruby = "test_#commit_db_transaction_raises_error"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_rollback_db_transaction_raises_error"
@@ -380,7 +380,7 @@ area = "adapters"
 ruby = "test_#rollback_db_transaction_raises_error"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_select_value_returns_a_single_value"
@@ -389,7 +389,7 @@ area = "adapters"
 ruby = "test_#select_value_returns_a_single_value"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_error_number_answers_number_for_exception"
@@ -398,7 +398,7 @@ area = "adapters"
 ruby = "test_#error_number_answers_number_for_exception"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_read_timeout_raises_activerecord_adaptertimeout"
@@ -407,7 +407,7 @@ area = "adapters"
 ruby = "test_read_timeout_raises_ActiveRecord::AdapterTimeout"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_socket_has_precedence_over_host"
@@ -416,7 +416,7 @@ area = "adapters"
 ruby = "test_socket_has_precedence_over_host"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_epipe_raises_activerecord_connectionfailed"
@@ -425,7 +425,7 @@ area = "adapters"
 ruby = "test_EPIPE_raises_ActiveRecord::ConnectionFailed"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_etimedout_raises_activerecord_connectionfailed"
@@ -434,7 +434,7 @@ area = "adapters"
 ruby = "test_ETIMEDOUT_raises_ActiveRecord::ConnectionFailed"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_econnrefused_raises_activerecord_connectionfailed"
@@ -443,7 +443,7 @@ area = "adapters"
 ruby = "test_ECONNREFUSED_raises_ActiveRecord::ConnectionFailed"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_econnreset_raises_activerecord_connectionfailed"
@@ -452,7 +452,7 @@ area = "adapters"
 ruby = "test_ECONNRESET_raises_ActiveRecord::ConnectionFailed"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__trilogy__trilogy_adapter__test_setting_prepared_statements_to_true_raises"
@@ -461,4 +461,4 @@ area = "adapters"
 ruby = "test_setting_prepared_statements_to_true_raises"
 class = "TrilogyAdapterTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"

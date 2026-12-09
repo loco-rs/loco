@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/driver/copy.rs b/loco-orm/src/driver/copy.rs
+index c1b241f87..596d9ffff 100644
+--- a/loco-orm/src/driver/copy.rs
++++ b/loco-orm/src/driver/copy.rs
+@@ -80,7 +80,7 @@ pub(super) fn plan(sql: &str, binds: &[Bind], threshold: usize) -> Option<Plan>
+     }
+     let columns = &target[open + 2..target.len() - 1];
+     let width = columns.split(',').count();
+-    if width == 0 || binds.is_empty() || binds.len() % width != 0 {
++    if width == 0 && binds.is_empty() || binds.len() % width != 0 {
+         return None;
+     }
+     let rows = binds.len() / width;

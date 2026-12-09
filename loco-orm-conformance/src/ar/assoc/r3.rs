@@ -86,6 +86,7 @@ pub struct RBook {
 #[belongs_to(author: RAuthor)]
 #[has_many(comments: RComment, foreign_key = post_id)]
 #[has_one(last_comment: RComment, foreign_key = post_id, scope = |q| q.order_by(RComment::id.desc()))]
+#[has_and_belongs_to_many(categories: crate::ar::assoc::s1::Category, join_table = "categories_posts", foreign_key = "post_id", association_foreign_key = "category_id")]
 pub struct RPost {
     pub id: Id<RPost>,
     pub author_id: Option<Id<RAuthor>>,

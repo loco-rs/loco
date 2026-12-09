@@ -2969,6 +2969,10 @@ for does not compile. The tested versions are `guide_in_batches` and `guide_load
 a block; transactions and explainable statements are events you subscribe to. The tested version is
 `guide_section_66` in `loco-orm/tests/z1_features.rs`.
 
+The hook's first argument is an `AssociationUse`: the `model` the association is declared on, its
+`association` name and the `context` (`UseContext`) that reached it. `used.message()` is Rails' report
+text, `The association Shop#old_items is deprecated, ...`.
+
 ```rust,ignore
 #[model(table = "shops")]
 #[has_many(items: Item)]
@@ -6742,6 +6746,17 @@ let posts = Post::query()
     .await?;
 ```
 
+### Reading a result as row hashes (EA, D680)
+
+```rust,ignore
+let result = raw::select_all("SELECT id, title FROM posts ORDER BY id").run(&tx).await?;
+assert!(result.includes_column("title"));
+let first = result.first().unwrap();            // ResultRow: column name -> Cast
+assert_eq!(first.keys(), ["id", "title"]);
+let last_two = result.last_n(2);                // Vec<ResultRow>, in row order
+let n = result.iter().len();                    // each without a block is a sized iterator
+```
+
 ## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
 
 Rails `default_scope { select(:name) }` narrows every query of the model. In Loco a scope is still
@@ -6836,6 +6851,25 @@ let cells = User::query()
 ```
 
 Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
+
+## 165. `alias_attribute`, `has_attribute` and a table alias for `from` (CB, D556, D700)
+
+`#[model(alias_attribute(new_name = "column"))]` names a second spelling of a column. `Model::has_attribute(name)` is
+true for a column, a `#[transient]` field or an alias, and false for anything else (Rails `has_attribute?`).
+
+```rust,ignore
+#[model(table = "companies", alias_attribute(new_name = "name"))]
+pub struct Company { /* .. */ #[transient] pub metadata: String }
+
+assert!(Company::has_attribute("name"));
+assert!(Company::has_attribute("new_name"));
+assert!(!Company::has_attribute("nope"));
+```
+
+`Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
+subselect or a self-join can name its own table.
+
+Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 
 ## 158. Preloading a scope that reads the owner (AH, D448)
 

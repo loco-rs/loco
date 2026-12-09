@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_unserializable_transaction_raises_SerializationFailure_inside_nested_SavepointTransaction"
 class = "ActiveRecord::PostgresqlTransactionNestedTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(db-error-classes)"
 
 [[test]]
 id = "adapters__postgresql__transaction_nested__test_serializationfailure_inside_nested_savepointtransaction_is_recoverable"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_SerializationFailure_inside_nested_SavepointTransaction_is_recoverable"
 class = "ActiveRecord::PostgresqlTransactionNestedTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(db-error-classes)"
 
 [[test]]
 id = "adapters__postgresql__transaction_nested__test_deadlock_raises_deadlocked_inside_nested_savepointtransaction"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_deadlock_raises_Deadlocked_inside_nested_SavepointTransaction"
 class = "ActiveRecord::PostgresqlTransactionNestedTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(db-error-classes)"
 
 [[test]]
 id = "adapters__postgresql__transaction_nested__test_deadlock_inside_nested_savepointtransaction_is_recoverable"
@@ -38,4 +38,4 @@ area = "adapters"
 ruby = "test_deadlock_inside_nested_SavepointTransaction_is_recoverable"
 class = "ActiveRecord::PostgresqlTransactionNestedTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(db-error-classes)"

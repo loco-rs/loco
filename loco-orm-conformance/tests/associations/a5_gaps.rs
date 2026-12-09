@@ -576,3 +576,91 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
     check("L2497", &two_parts);
     check("L2498", &two_parts);
 }
+
+#[tokio::test]
+async fn autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key(
+) {
+    use loco_orm_conformance::ar::assoc::hs::{HsCakeDesigner, HsChef, HsDrinkDesigner};
+    let cx = Cx::new(&["chefs", "cake_designers", "drink_designers"]).await;
+    let tx = cx.tx().await;
+    let chef_a = HsChef::find(1, &tx).await.unwrap();
+    let chef_b = HsChef::find(2, &tx).await.unwrap();
+    let cake_a = HsCakeDesigner::find(1, &tx).await.unwrap();
+    let cake_b = HsCakeDesigner::find(2, &tx).await.unwrap();
+    let drink_a = HsDrinkDesigner::find(1, &tx).await.unwrap();
+    let drink_b = HsDrinkDesigner::find(3, &tx).await.unwrap();
+    // `cake_designer.update!(chef: chef)`: the chef now belongs to the cake designer.
+    Graph::of(&chef_a)
+        .belongs_to_morph(HsChef::employable, Graph::of(&cake_a))
+        .save(&tx)
+        .await
+        .unwrap();
+    Graph::of(&chef_b)
+        .belongs_to_morph(HsChef::employable, Graph::of(&cake_b))
+        .save(&tx)
+        .await
+        .unwrap();
+    // `swap_chefs(cake, drink)`: `drink.chef = cake.chef; drink.save!; cake.save!`. The same chef
+    // object is handed to the drink designer, then saved again by the cake designer, which takes
+    // it back; the cake designer ends up with the chef.
+    let chef_b = HsChef::find(2, &tx).await.unwrap();
+    Graph::of(&chef_b)
+        .belongs_to_morph(HsChef::employable, Graph::of(&drink_b))
+        .save(&tx)
+        .await
+        .unwrap();
+    let chef_b = HsChef::find(2, &tx).await.unwrap();
+    Graph::of(&chef_b)
+        .belongs_to_morph(HsChef::employable, Graph::of(&cake_b))
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1855",
+        &cake_b
+            .related(HsCakeDesigner::chef)
+            .first(&tx)
+            .await
+            .unwrap()
+            .is_some(),
+    );
+    check(
+        "L1856",
+        &drink_b
+            .related(HsDrinkDesigner::chef)
+            .first(&tx)
+            .await
+            .unwrap()
+            .is_none(),
+    );
+    let chef_a = HsChef::find(1, &tx).await.unwrap();
+    Graph::of(&chef_a)
+        .belongs_to_morph(HsChef::employable, Graph::of(&drink_a))
+        .save(&tx)
+        .await
+        .unwrap();
+    let chef_a = HsChef::find(1, &tx).await.unwrap();
+    Graph::of(&chef_a)
+        .belongs_to_morph(HsChef::employable, Graph::of(&cake_a))
+        .save(&tx)
+        .await
+        .unwrap();
+    check(
+        "L1859",
+        &cake_a
+            .related(HsCakeDesigner::chef)
+            .first(&tx)
+            .await
+            .unwrap()
+            .is_some(),
+    );
+    check(
+        "L1860",
+        &drink_a
+            .related(HsDrinkDesigner::chef)
+            .first(&tx)
+            .await
+            .unwrap()
+            .is_none(),
+    );
+}

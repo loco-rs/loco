@@ -504,8 +504,9 @@ area = "persistence"
 ruby = "test_with_lock_configures_transaction"
 class = "PessimisticLockingTest"
 kind = "def"
-status = "na(R09)"
-tags = ["t1e:was:port"]
+status = "deferred(with-lock-joinable)"
+decision = "D801"
+tags = ["t1e:was:port", "d575:was:na(R09)"]
 
 [[test]]
 id = "locking__test_lock_sending_custom_lock_statement"

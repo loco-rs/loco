@@ -7,7 +7,7 @@
 //! a time column holds one UTC instant, so those blocks are plain statements here.
 #![allow(unused_imports)]
 use chrono::{Datelike, FixedOffset, TimeZone, Timelike};
-use loco_orm::NewRow;
+use loco_orm::{Model as _, NewRow};
 use loco_orm_conformance::ar::assoc::bm_a::*;
 use loco_orm_conformance::ar::assoc::t3;
 use loco_orm_conformance::ar::hm::{topic_written_on, TOPIC_EMAIL};
@@ -1543,4 +1543,98 @@ async fn base__test_dup_does_not_copy_associations() {
         .await
         .unwrap_or_default();
     check("L1038", &relation("Post", &none));
+}
+
+/// `Company.find(3).clone` keeps the row's class: row 3 is a `Client`, so it is found through the
+/// subtype (`type IN ('Client', ..)`) and a draft started from it keeps the discriminator (D205).
+#[tokio::test]
+async fn base__test_clone_preserves_subtype() {
+    use loco_orm_conformance::ar::eg::EgClient;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = EgClient::find(Id::new(3), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    check("L1043", &client);
+    let copy = EgClient::new_from(&client)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let reloaded = Company::find(Id::new(copy.id.into_inner()), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find copy: {e}"));
+    check(
+        "L1044",
+        &json!({ "__class": reloaded.type_.as_deref().unwrap_or("Company") }),
+    );
+}
+
+/// `book.dup` of a composite-key model keeps the title and carries no key: both parts are NULL.
+#[tokio::test]
+async fn base__test_dup_for_a_composite_primary_key_model() {
+    use loco_orm_conformance::models::CpkBook;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let book = CpkBook::find((550_090_038, 342_015_473), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    let draft = CpkBook::new_from(&book);
+    check("L1002", &draft.attribute(CpkBook::title));
+    check(
+        "L1003",
+        &json!([
+            draft.attribute(CpkBook::author_id),
+            draft.attribute(CpkBook::id)
+        ]),
+    );
+}
+
+/// `Company.has_attribute?` / `company.has_attribute?` (base_test.rb:1604): a column, the
+/// `alias_attribute :new_name, :name` alias and the virtual `metadata`; `lastname` and `age`
+/// are none of them. The typed form reads the model's attribute list, so the instance form is
+/// the same check.
+#[tokio::test]
+async fn base__test_has_attribute() {
+    use loco_orm_conformance::ar::be::BeAttrCompany as C;
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let has = |n: &str| C::has_attribute(n);
+    check("L1605", &has("id"));
+    check("L1606", &has("type"));
+    check("L1607", &has("name"));
+    check("L1608", &has("new_name"));
+    check("L1609", &has("metadata"));
+    check("L1610", &has("lastname"));
+    check("L1611", &has("age"));
+    check("L1614", &has("id"));
+    check("L1615", &has("type"));
+    check("L1616", &has("name"));
+    check("L1617", &has("new_name"));
+    check("L1618", &has("metadata"));
+    check("L1619", &has("lastname"));
+    check("L1620", &has("age"));
+}
+
+/// `has_attribute?` with a symbol (base_test.rb:1623): a typed name is one spelling, so the
+/// answers are the string form's.
+#[tokio::test]
+async fn base__test_has_attribute_with_symbol() {
+    use loco_orm_conformance::ar::be::BeAttrCompany as C;
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let has = |n: &str| C::has_attribute(n);
+    check("L1624", &has("id"));
+    check("L1625", &has("type"));
+    check("L1626", &has("name"));
+    check("L1627", &has("new_name"));
+    check("L1628", &has("metadata"));
+    check("L1629", &has("lastname"));
+    check("L1630", &has("age"));
+    check("L1633", &has("id"));
+    check("L1634", &has("type"));
+    check("L1635", &has("name"));
+    check("L1636", &has("new_name"));
+    check("L1637", &has("metadata"));
+    check("L1638", &has("lastname"));
+    check("L1639", &has("age"));
 }

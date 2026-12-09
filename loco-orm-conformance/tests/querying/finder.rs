@@ -231,6 +231,36 @@ async fn finder__test_last_with_integer_and_order_should_keep_the_order() {
     check("L1081", &last_two);
 }
 
+/// `Topic.exists?(...)` with typed conditions (D784). Not ported: L197 (`exists?(["parent_id = ?", 1])`
+/// is a string-array subject), L201 (an id outside bigint, no typed form), L202 and L204 (nil
+/// and array argument shapes).
+#[tokio::test]
+async fn finder__test_exists() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L192", &ST::filter(ST::id.eq(Id::new(1))).exists(&tx).await);
+    check("L193", &ST::filter(ST::id.eq(Id::new(1))).exists(&tx).await);
+    check("L194", &titled("The First Topic").exists(&tx).await);
+    check("L195", &titled("The First Topic").exists(&tx).await);
+    check(
+        "L196",
+        &ST::filter(ST::author_name.eq("Mary"))
+            .filter(ST::approved.eq(true))
+            .exists(&tx)
+            .await,
+    );
+    check(
+        "L198",
+        &ST::filter(ST::id.in_list([Id::new(1), Id::new(9999)]))
+            .exists(&tx)
+            .await,
+    );
+    check(
+        "L200",
+        &ST::filter(ST::id.eq(Id::new(45))).exists(&tx).await,
+    );
+}
+
 // ---- Q5: `exists?` over a joined, distinct, offset relation ---------------------------
 
 /// `fixtures :posts, :comments, ...` (`finder_test.rb:36`), for the rows over `Post`.

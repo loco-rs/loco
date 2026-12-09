@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_db_warnings_action_:raise_on_warning"
 class = "WarningsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__warnings__test_db_warnings_action_ignore_on_warning"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_db_warnings_action_:ignore_on_warning"
 class = "WarningsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__warnings__test_db_warnings_action_log_on_warning"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_db_warnings_action_:log_on_warning"
 class = "WarningsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__warnings__test_db_warnings_action_report_on_warning"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_db_warnings_action_:report_on_warning"
 class = "WarningsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__warnings__test_db_warnings_action_custom_proc_on_warning"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_db_warnings_action_custom_proc_on_warning"
 class = "WarningsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__warnings__test_db_warnings_action_allows_a_list_of_warnings_to_ignore"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_db_warnings_action_allows_a_list_of_warnings_to_ignore"
 class = "WarningsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__warnings__test_db_warnings_action_allows_a_list_of_codes_to_ignore"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_db_warnings_action_allows_a_list_of_codes_to_ignore"
 class = "WarningsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__warnings__test_db_warnings_action_ignores_note_level_warnings"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_db_warnings_action_ignores_note_level_warnings"
 class = "WarningsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__warnings__test_db_warnings_action_handles_when_warning_count_does_not_match_returned_warnings"
@@ -83,4 +83,4 @@ area = "adapters"
 ruby = "test_db_warnings_action_handles_when_warning_count_does_not_match_returned_warnings"
 class = "WarningsTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"

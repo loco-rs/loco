@@ -44,7 +44,7 @@ area = "querying"
 ruby = "test_async_query_foreground_fallback"
 class = "AsynchronousQueriesSharedTests"
 kind = "def"
-status = "na(R09)"
+status = "na(R13)"
 decision = "D130"
 tags = ["was:na(R13)"]
 

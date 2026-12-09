@@ -20,6 +20,8 @@ pub enum BinOp {
     Sub,
     Mul,
     Div,
+    /// `%`, the remainder.
+    Mod,
     /// Text concatenation, `||`.
     Concat,
     BitAnd,
@@ -592,6 +594,8 @@ pub struct JoinAst {
     pub left: bool,
     /// `FULL JOIN` (both sides keep their unmatched rows); `left` is false when set.
     pub full: bool,
+    /// `RIGHT JOIN` (the joined table keeps its unmatched rows); `left` and `full` are false when set.
+    pub right: bool,
     pub table: &'static str,
     /// `table AS alias`: the name the joined table goes by (D79).
     pub alias: Option<&'static str>,

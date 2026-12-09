@@ -698,9 +698,9 @@ area = "transactions"
 ruby = "test_read_attribute_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R11)"
-decision = "D212"
-tags = ["was:na(R11)", "t1e:was:deferred(transaction-callbacks)", "d212:was:compile-fail"]
+status = "port"
+decision = "D700"
+tags = ["was:na(R11)", "spec:D700"]
 
 [[test]]
 id = "transactions__test_read_attribute_with_custom_primary_key_after_rollback"
@@ -709,9 +709,9 @@ area = "transactions"
 ruby = "test_read_attribute_with_custom_primary_key_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R11)"
-decision = "D212"
-tags = ["was:na(R11)", "t1e:was:deferred(transaction-callbacks)", "d212:was:compile-fail"]
+status = "port"
+decision = "D700"
+tags = ["was:na(R11)", "spec:D700"]
 
 [[test]]
 id = "transactions__test_write_attribute_after_rollback"
@@ -720,9 +720,9 @@ area = "transactions"
 ruby = "test_write_attribute_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R11)"
-decision = "D212"
-tags = ["was:na(R11)", "t1e:was:deferred(transaction-callbacks)", "d212:was:compile-fail"]
+status = "compile-fail"
+decision = "D700"
+tags = ["was:na(R11)", "spec:D700"]
 
 [[test]]
 id = "transactions__test_write_attribute_with_custom_primary_key_after_rollback"
@@ -731,9 +731,9 @@ area = "transactions"
 ruby = "test_write_attribute_with_custom_primary_key_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R11)"
-decision = "D212"
-tags = ["was:na(R11)", "t1e:was:deferred(transaction-callbacks)", "d212:was:compile-fail"]
+status = "compile-fail"
+decision = "D700"
+tags = ["was:na(R11)", "spec:D700"]
 
 [[test]]
 id = "transactions__test_rollback_of_frozen_records"

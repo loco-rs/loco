@@ -279,3 +279,19 @@ async fn associations__left_outer_join_association__test_left_outer_joins_with_a
     check("L95", &count.unwrap());
     check_sql("L95", &sql);
 }
+
+/// `Author.left_outer_joins(:posts).joins("LEFT OUTER JOIN comments ON comments.post_id =
+/// posts.id").count`: the string is a left join of `comments` on the posts key, typed as
+/// `left_join_on` (D840).
+#[tokio::test]
+async fn associations__left_outer_join_association__test_left_outer_joins_with_string_join() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let count = Author::query()
+        .left_join(Author::posts)
+        .left_join_on::<ij::Comment, _, _>(ij::Comment::post_id.eq(Post::id))
+        .count(&tx)
+        .await
+        .unwrap();
+    check("L86", &count);
+}

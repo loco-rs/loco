@@ -247,6 +247,34 @@ pub struct ViPeg {
     pub pitch: Option<f64>,
 }
 
+/// `Owner` of `AssociationsNestedErrorWithSingularAssociationTest`: `has_one :pet`,
+/// `accepts_nested_attributes_for :pet`, `validates_associated :pet`.
+#[model(table = "owners")]
+#[has_one(pet: ViNestedPet, foreign_key = owner_id, autosave)]
+pub struct ViNestedOwner {
+    #[key]
+    pub owner_id: Id<ViNestedOwner>,
+    pub name: Option<String>,
+    #[timestamp(none)]
+    pub updated_at: Option<NaiveDateTime>,
+    pub happy_at: Option<NaiveDateTime>,
+    pub essay_id: Option<String>,
+}
+
+/// `Pet` of that test: `validates :name, presence: true`.
+#[model(table = "pets", params)]
+pub struct ViNestedPet {
+    #[key]
+    pub pet_id: Id<ViNestedPet>,
+    #[validate(presence)]
+    pub name: Option<String>,
+    pub owner_id: Option<Id<ViNestedOwner>>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+
 /// The validation errors of a failed write.
 ///
 /// # Panics

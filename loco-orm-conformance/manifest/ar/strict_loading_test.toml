@@ -261,9 +261,9 @@ area = "associations"
 ruby = "test_strict_loading_with_has_many_through_cascade_down_to_middle_records"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "compile-fail"
 decision = "D130"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "was:na(R01)", "spec:D575"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_with_has_one_through_does_not_prevent_creation_of_association"
@@ -513,9 +513,9 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_strict_loading_habtm_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "compile-fail"
 decision = "D130"
-tags = ["needs:habtm"]
+tags = ["needs:habtm", "was:na(R01)", "spec:D575"]
 
 [[test]]
 id = "strict_loading__test_raises_on_lazy_loading_a_habtm_relation_if_strict_loading_by_default"
@@ -524,9 +524,9 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_habtm_relation_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "compile-fail"
 decision = "D130"
-tags = ["needs:habtm"]
+tags = ["needs:habtm", "was:na(R01)", "spec:D575"]
 
 [[test]]
 id = "strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation"
@@ -565,9 +565,9 @@ area = "associations"
 ruby = "test_strict_loading_violation_raises_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
+status = "compile-fail"
 decision = "D130"
-tags = ["was:na(R01)"]
+tags = ["was:na(R01)", "was:na(R01)", "spec:D575"]
 
 [[test]]
 id = "strict_loading__test_strict_loading_violation_can_log_instead_of_raise"

@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_type_casting_infinity_on_a_float_column"
 class = "PostgresqlInfinityTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__infinity__test_type_casting_string_on_a_float_column"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_type_casting_string_on_a_float_column"
 class = "PostgresqlInfinityTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__infinity__test_update_all_with_infinity_on_a_float_column"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_update_all_with_infinity_on_a_float_column"
 class = "PostgresqlInfinityTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__infinity__test_type_casting_infinity_on_a_datetime_column"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_type_casting_infinity_on_a_datetime_column"
 class = "PostgresqlInfinityTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__infinity__test_type_casting_infinity_on_a_date_column"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_type_casting_infinity_on_a_date_column"
 class = "PostgresqlInfinityTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__infinity__test_update_all_with_infinity_on_a_datetime_column"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_update_all_with_infinity_on_a_datetime_column"
 class = "PostgresqlInfinityTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__infinity__test_assigning_infinity_on_a_datetime_column_with_tz_aware_attributes"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_assigning_'infinity'_on_a_datetime_column_with_TZ_aware_attributes"
 class = "PostgresqlInfinityTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__infinity__test_where_clause_with_infinite_range_on_a_datetime_column"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_where_clause_with_infinite_range_on_a_datetime_column"
 class = "PostgresqlInfinityTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-infinity)"
 
 [[test]]
 id = "adapters__postgresql__infinity__test_where_clause_with_infinite_range_on_a_date_column"
@@ -83,4 +83,4 @@ area = "adapters"
 ruby = "test_where_clause_with_infinite_range_on_a_date_column"
 class = "PostgresqlInfinityTest"
 kind = "test"
-status = "untriaged"
+status = "deferred(pg-infinity)"

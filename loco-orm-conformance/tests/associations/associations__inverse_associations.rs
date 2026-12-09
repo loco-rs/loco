@@ -526,6 +526,34 @@ async fn associations__inverse_associations__test_trying_to_access_inverses_that
     check("L1041/0:assert", &face.puzzled_polymorphic_human.is_none());
 }
 
+#[tokio::test]
+async fn associations__inverse_associations__test_that_we_can_create_associations_that_have_the_same_reciprocal_name_from_different_models(
+) {
+    use loco_orm_conformance::ar::assoc::hs::{HsHuman, HsInterest, HsZine};
+    let cx = Cx::new(&["humans", "interests", "zines"]).await;
+    let tx = cx.tx().await;
+    // `interest.build_zine(..); interest.build_human(..); interest.save!`: the human is saved
+    // first (declaration order), then the zine, then one `UPDATE` of both foreign keys.
+    let interest = HsInterest::query()
+        .order_by(HsInterest::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let saved = Graph::of(&interest)
+        .belongs_to(
+            HsInterest::zine,
+            Graph::create(HsZine::new().title("Get Some in Winter! 2008")),
+        )
+        .belongs_to(
+            HsInterest::human,
+            Graph::create(HsHuman::new().name("Gordon")),
+        )
+        .save(&tx)
+        .await;
+    check("L1071", &saved.is_ok());
+}
+
 /// `human.interests.find(interest.id)` is one scoped statement and leaves the association
 /// unloaded (`inverse_associations_test.rb:603`). The owner-scoped `related(..).find` is a
 /// query, so nothing is cached on the proxy.
@@ -547,4 +575,56 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
         .await
         .unwrap();
     check("L608", &!proxy.collection().is_loaded());
+}
+
+// `created_human.interests.<combinator>.detect { .. }` must not hand the wrong parent to the
+// loaded interest: the typed `Query` carries no inverse instance, so `interest.human` is read
+// from its own key.
+async fn wrong_parent_interest(
+    tx: &Transaction<'_>,
+    combine: impl FnOnce(Query<Interest>) -> Query<Interest>,
+) -> Human {
+    let interest = Interest::find(636_861_409, tx).await.unwrap();
+    let created = Human::new().name("wrong human").create(tx).await.unwrap();
+    let found = combine(created.related(Human::interests))
+        .all(tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|i| i.id == interest.id)
+        .unwrap();
+    let found_human = found
+        .related(Interest::human)
+        .first(tx)
+        .await
+        .unwrap()
+        .unwrap();
+    found_human
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_unscope_does_not_set_inverse_when_incorrect() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let human = wrong_parent_interest(&tx, |q| q.unscope(Clause::Where)).await;
+    let mut shown = loco_orm_conformance::ser::Ser::ser(&human);
+    shown["attributes"]["add_callback_called"] = serde_json::json!(false);
+    check("L878", &shown);
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_or_does_not_set_inverse_when_incorrect() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let interest = Interest::find(636_861_409, &tx).await.unwrap();
+    let human = interest
+        .related(Interest::human)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let human = wrong_parent_interest(&tx, |q| q.or(human.related(Human::interests))).await;
+    let mut shown = loco_orm_conformance::ser::Ser::ser(&human);
+    shown["attributes"]["add_callback_called"] = serde_json::json!(false);
+    check("L887", &shown);
 }

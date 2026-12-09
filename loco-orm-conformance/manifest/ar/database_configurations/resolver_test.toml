@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_url_invalid_adapter"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_from_environment"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_url_from_environment"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_sub_key"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_url_sub_key"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_sub_key_merges_correctly"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_url_sub_key_merges_correctly"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_sub_key_merges_correctly_when_query_param"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_url_sub_key_merges_correctly_when_query_param"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_host_no_db"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_url_host_no_db"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_missing_scheme"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_url_missing_scheme"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_host_db"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_url_host_db"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_port"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_url_port"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_encoded_password"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_encoded_password"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_with_authority_for_sqlite3"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_url_with_authority_for_sqlite3"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_absolute_path_for_sqlite3"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_url_absolute_path_for_sqlite3"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_relative_path_for_sqlite3"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_url_relative_path_for_sqlite3"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_memory_db_for_sqlite3"
@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_url_memory_db_for_sqlite3"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_url_sub_key_for_sqlite3"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_url_sub_key_for_sqlite3"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"
 
 [[test]]
 id = "database_configurations__resolver__test_pool_config_with_invalid_type"
@@ -146,4 +146,4 @@ area = "adapters"
 ruby = "test_pool_config_with_invalid_type"
 class = "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest"
 kind = "def"
-status = "untriaged"
+status = "deferred(database-url)"

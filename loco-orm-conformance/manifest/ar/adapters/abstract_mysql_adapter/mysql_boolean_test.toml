@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_column_type_with_emulated_booleans"
 class = "MySQLBooleanTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_boolean__test_column_type_without_emulated_booleans"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_column_type_without_emulated_booleans"
 class = "MySQLBooleanTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_boolean__test_type_casting_with_emulated_booleans"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_type_casting_with_emulated_booleans"
 class = "MySQLBooleanTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_boolean__test_type_casting_without_emulated_booleans"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_type_casting_without_emulated_booleans"
 class = "MySQLBooleanTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_boolean__test_with_booleans_stored_as_1_and_0"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_with_booleans_stored_as_1_and_0"
 class = "MySQLBooleanTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_boolean__test_with_booleans_stored_as_t"
@@ -56,4 +56,4 @@ area = "adapters"
 ruby = "test_with_booleans_stored_as_t"
 class = "MySQLBooleanTest"
 kind = "test"
-status = "untriaged"
+status = "na(R15)"

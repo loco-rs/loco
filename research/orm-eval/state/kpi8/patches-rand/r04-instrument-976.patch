@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/exec/instrument.rs b/loco-orm/src/exec/instrument.rs
+index bb802952a..a7a716e5b 100644
+--- a/loco-orm/src/exec/instrument.rs
++++ b/loco-orm/src/exec/instrument.rs
+@@ -973,7 +973,7 @@ impl TxEvents {
+             let id = f.next;
+             f.next += 1;
+             let restart_of = match f.stack.last() {
+-                Some(parent) if !parent.dirty => Some(f.stack.len() - 1),
++                Some(parent) if parent.dirty => Some(f.stack.len() - 1),
+                 _ => None,
+             };
+             f.stack.push(Frame {
