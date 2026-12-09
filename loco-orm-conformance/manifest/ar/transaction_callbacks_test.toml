@@ -134,6 +134,7 @@ ruby = "test_only_call_after_commit_on_create_and_doesnt_leaky"
 class = "TransactionCallbacksTest"
 kind = "def"
 status = "port"
+decision = "D392"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch"

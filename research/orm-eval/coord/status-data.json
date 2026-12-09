@@ -1,6 +1,6 @@
 {
- "verify": 98,
- "asof": "2026-12-09 06:40 UTC",
+ "verify": 99,
+ "asof": "2026-12-09 07:20 UTC",
  "hist": [
   [
    16,
@@ -391,6 +391,11 @@
    98,
    4786,
    4954
+  ],
+  [
+   99,
+   4795,
+   4963
   ]
  ],
  "units": [
@@ -457,17 +462,17 @@
   [
    "AG",
    "Association writes (D392)",
-   "65dd75e6 GREEN, queued for v99; D416 hooks that build children"
+   "batch 5 merged v99; D416 hooks that build children"
   ],
   [
    "AH",
    "Association reads (D393)",
-   "merged v98; D415 morph id_text/primary_key in progress"
+   "D415 part 1 GREEN pending V4; part 2 primary_key in progress"
   ],
   [
    "QR",
    "Relation and query (D394)",
-   "D410 accepted, verifying after v98"
+   "D410 targeted verify re-run"
   ],
   [
    "BE",
@@ -477,12 +482,12 @@
   [
    "SR",
    "Serialization, schema (D396)",
-   "merging v98, then full verify"
+   "full verify on v98 base"
   ],
   [
    "IN",
    "Instrumentation (D398)",
-   "D414 GREEN, queued for v99; D417 ports"
+   "D414 merged v99; D417 ports"
   ]
  ],
  "kpis": [
@@ -493,7 +498,7 @@
   ],
   [
    "2 ActiveRecord",
-   "sqlite 4786/5005 (95.6%); postgres 4954/5168 (95.9%)",
+   "sqlite 4795/5009 (95.7%); postgres 4963/5172 (96.0%)",
    "not met"
   ],
   [

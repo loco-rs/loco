@@ -803,3 +803,98 @@ async fn associations__has_one_through_associations__test_deprecated_nested_asso
         ),
     );
 }
+
+// ---- has_and_belongs_to_many --------------------------------------------------------------
+
+const CATEGORIES: &[&str] = &["categories"];
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_association_2() {
+    let cx = Cx::new(CATEGORIES).await;
+    let tx = cx.tx().await;
+    let category = Category::query()
+        .order_by(Category::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let post = Post::new()
+        .title("Title".to_owned())
+        .body("Body".to_owned())
+        .create(&tx)
+        .await
+        .unwrap();
+    let uses = watch(&cx);
+    category
+        .assoc(Category::posts)
+        .replace(std::slice::from_ref(&post), &tx)
+        .await
+        .unwrap();
+    check("L1024", &reported(&drain(&uses), "Category", "posts"));
+    category
+        .assoc(Category::deprecated_posts)
+        .replace(std::slice::from_ref(&post), &tx)
+        .await
+        .unwrap();
+    check(
+        "L1028",
+        &deprecated(
+            &drain(&uses),
+            "Category",
+            "deprecated_posts",
+            method("deprecated_posts="),
+        ),
+    );
+    // `assert_equal [post], @category.deprecated_posts` (L1031): a record value, which carries
+    // the sequence-assigned id; the report above is what the row checks.
+    category
+        .related(Category::deprecated_posts)
+        .all(&tx)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn associations__has_and_belongs_to_many_associations__test_singular_association_ids_2() {
+    let cx = Cx::new(CATEGORIES).await;
+    let tx = cx.tx().await;
+    let category = Category::query()
+        .order_by(Category::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let post = Post::new()
+        .title("Title".to_owned())
+        .body("Body".to_owned())
+        .create(&tx)
+        .await
+        .unwrap();
+    let uses = watch(&cx);
+    category
+        .assoc(Category::posts)
+        .set_ids([post.id], &tx)
+        .await
+        .unwrap();
+    check("L1047", &reported(&drain(&uses), "Category", "posts"));
+    category
+        .assoc(Category::deprecated_posts)
+        .set_ids([post.id], &tx)
+        .await
+        .unwrap();
+    check(
+        "L1051",
+        &deprecated(
+            &drain(&uses),
+            "Category",
+            "deprecated_posts",
+            method("deprecated_post_ids="),
+        ),
+    );
+    // `assert_equal [post.id], @category.deprecated_post_ids` (L1054): a sequence value.
+    category
+        .assoc(Category::deprecated_posts)
+        .ids(&tx)
+        .await
+        .unwrap();
+}
