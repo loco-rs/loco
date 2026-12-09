@@ -1830,3 +1830,8 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D902 | CM | cms subtree rewrites bump lock_version on both sides (update_all hash semantics) | decisions/D902.md |
 | D903 | CM | cms concurrency on SQLite: whole-unit retry (200x, short sleep) on deadlock/serialization_failure/busy and lock_timeout (SQLite busy codes map to lock_timeout; no BEGIN IMMEDIATE in TxOptions); scheduling-dependent ids of cms.37 taggings compared as multisets | decisions/D903.md |
 | D904 | CM | `update_all` bumps `#[lock_version]` by default (Rails hash form, matches the code); new `Changes::keep_version()` is the typed form of Rails' string `update_all("hits = hits + 1")` that leaves the version alone; SPEC 6.5 and basics.md corrected; test cm_update_all_expr on SQLite+PG | decisions/D904.md |
+| D852 | AH | guide coverage batch 3: migrate::* constraints/reflection/DatabaseTasks written into migrations §8a (unguided 216 → 143) | decisions/D852.md |
+| D853 | AH | guide coverage batch 4: exec/query_logs/raw/types/coded written into basics §21, 4 plumbing items #[doc(hidden)] (unguided 143 → 97) | decisions/D853.md |
+| D854 | AH | guide coverage batch 5: expr/filter/insert_select written into querying §172, 2 bound traits #[doc(hidden)] (unguided 97 → 79) | decisions/D854.md |
+| D855 | AH | guide coverage batch 6: upsert/integration/load/model/password/rails_time written into basics §22, 5 sealed-bound items #[doc(hidden)] (unguided 79 → 36, all query::) | decisions/D855.md |
+| D856 | AH | guide coverage batch 7: query::* written into querying §173, 3 argument-bound traits #[doc(hidden)] (unguided 36 → 0; scan clean) | decisions/D856.md |

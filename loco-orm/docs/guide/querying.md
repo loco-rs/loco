@@ -6974,3 +6974,61 @@ let rows = Order::query()
 
 `window(name, def)` defines a window once for the whole select; `Window::named(name)` refers to it. A frame with
 only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING`. Rails: `Arel` `window`, `over`.
+
+## 172. Case arms, grouping elements, row comparison and the rest of the expression kit
+
+`case_of(operand)` starts a `CASE operand` (a `CaseOfStart`, with no arm yet); adding an arm gives a `CaseOf`, which has at
+least one arm and is typed by what the arms return. `coalesce_of(a, b)` is `COALESCE(a, b)`: `a` unless it is NULL, else
+`b` (the fallback is an expression, possibly of another table).
+
+A `GROUP BY` that groups by several dimensions at once takes a `GroupingElement`, built by `cube`, `rollup` and
+`grouping_sets` (PostgreSQL's `CUBE`, `ROLLUP` and `GROUPING SETS`). Each is a `Dimension`: a column or expression, or a
+parenthesised group built by `together` (`Together`: several columns that form one dimension, `CUBE ((a, b), c)` rather than
+`CUBE (a, b, c)`).
+
+A tuple of two to four expressions is a `RowCompare` (Rails `where([:a, :b] => [[1, 2], [3, 4]])`), compared as one row:
+`(a, b) IN ((1, 2), (3, 4))`.
+
+`Text` gains the PostgreSQL regexp family: `regexp_ci` is `~*`, `not_regexp` is `!~` and `not_regexp_ci` is `!~*`. The
+operators of a `Json<T>` expression (`JsonDoc`) are PostgreSQL only (`jsonb`); on SQLite each is `Error::Unsupported`.
+
+Window frames: `Frame::range_from(start)` is `RANGE start` and `Frame::groups_from(start)` is `GROUPS start`, each running
+from `start` to the current row. `Window::named_unquoted(name)` is `Window::named` with the name written as given instead of
+quoted: `OVER name` (Arel's `over(Arel.sql("name"))`).
+
+`set_default` returns a `DefaultFilters` guard: dropping it restores the default filters set before.
+
+`Model::insert_select` builds an `InsertSelect`, an `INSERT … SELECT` waiting to run.
+
+## 173. Reference: batches, loaded rows, aliased joins and query flags
+
+**Batch walks.** `Query::in_batches` gives an `InBatches`: a walk in cursor order, `of` rows at a time. The `Cursor` is the
+column or columns it is ordered and bounded by (Rails' `cursor:`): the model's key by default (`PrimaryKey`), a typed column
+(`Post::id`) or a tuple of two to four. `start_at` and `finish_at` are `start:` and `finish:` (inclusive); `use_ranges`
+forces range batches (`key > a AND key <= b`) on a constrained query, or `false` forces `key IN (..)` on an unconstrained
+one; `touch_all` is one `UPDATE` of the timestamp columns per batch, answering the rows written. `Loaded::in_batches` is the
+same walk over rows already in memory (`LoadedBatches`): no executor is taken, so no statement can be sent.
+
+**Loaded rows.** `Loaded::into_records` takes the rows out, leaving the handle reset; `one_of`, `many_of` and `none_of` are
+Rails' `one? { }`, `many? { }` and `none? { }`. `Loading::is_background` says whether a query runs in the background
+rather than on first read, and `Query::exists_async` starts asking whether any row matches (`async_exists?`).
+
+**Aliased joins.** `Query::left_join_alias` is a `LEFT JOIN` along a relation under an alias (the alias's columns become
+nullable); `left_join_alias_from` and `join_alias_from` start from a table already joined under an alias. `full_join_as` and
+`right_join_as` are `FULL JOIN <table> AS <alias> ON <condition>` and `RIGHT JOIN ..`: the unmatched rows are kept, so the
+columns of the optional side are nullable in a projection. A `TableAlias` is a second name for a model's table, declared with
+`alias!`. `merge_joined_loading` is `merge_joined` that keeps the other query's loads, nested under the relation that joins it.
+
+**CTEs and select shape.** `cte_materialized` is `cte` with `AS MATERIALIZED (..)` (computed once) and `cte_not_materialized`
+is `AS NOT MATERIALIZED (..)` (the planner may inline it). `bare_select` renders the select with no projection at all
+(`SELECT FROM ..`, as Arel does); it is compile-only, databases reject it.
+
+**Conditions and defaults.** `invert_where` negates every condition as one, `NOT (a AND b)`; a query with no condition stays
+as it is. `first_or_create_many` is `first_or_create([{..}, {..}])`: the first matching row alone, else every shape created
+through the query. A `ScopeForCreate` is the column values a new row of a query starts with (`scope_for_create`): the
+equality conditions, then the `create_with` values over them; `without_create_with` forgets every one (`create_with(nil)`).
+
+**Flags.** `readonly_value` (on `Query` and `ReadonlyQuery`) is Rails' `readonly_value`: `None` for a query that never said
+`readonly`, `Some(false)` after `writable`. `skips_query_cache` is `skip_query_cache_value`. `AggregateInfo` is Rails'
+`AggregateReflection` of one `composed_of`: `Customer.reflect_on_aggregation(:address)`. A `ReadonlyQuery` is a query whose
+rows are `Readonly`; its terminals are `Query`'s, wrapped.

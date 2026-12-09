@@ -2824,6 +2824,7 @@ impl Savepoint<'_> {
 }
 
 /// A transaction block that can queue a commit callback: [`Transaction`] and [`Savepoint`].
+#[doc(hidden)]
 pub trait QueuesCommit {
     /// Run `f` after the work of this block is committed (dropped on a rollback).
     #[doc(hidden)]
