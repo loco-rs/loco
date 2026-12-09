@@ -1531,3 +1531,7 @@ AG batch 6 (coordinator GO): a `before_save` / `before_create` hook can build ch
 ## D418
 
 verify.sh `--only` (D412 unit runs): the guide doctest run calls `run_pkg loco-orm .. --doc --features guide`, and filtered mode dropped `--doc` and ran the planned test binaries again under `guide`, so a unit naming `loco-orm/ui` saw 11-14 spurious trybuild mismatches (guide_bookstore types in rustc's "other types implement" hint). Fix: a doc-only run keeps no `--test`/`--lib` selectors under `--only`. Full (unfiltered) runs are unchanged; the base verifies 96-98 never ran ui with `guide`. Protected-script change in its own commit.
+
+## D407
+
+n/a batch, see `research/orm-eval/state/decisions/D407.md`: 10 slugs (about 20 rows) to n/a with their existing D rows (D206, D263, D242, D230, D61, D66, D219, D278 extended, D254); the rest stay gap under D205.

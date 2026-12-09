@@ -1766,7 +1766,7 @@ where
         };
         if let Some(saved) = parent.__persist(Vec::new(), MODE_NEW, skip, db).await? {
             values.push((F::TYPE_COLUMN, Bind::Text(<F as crate::model::MorphTo<T>>::STORED.to_owned())));
-            values.push((F::ID_COLUMN, saved.key().to_bind()));
+            values.extend(crate::expr::morph_id_columns::<F>(saved.key().to_bind()));
         }
         Ok(())
     }

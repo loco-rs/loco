@@ -153,22 +153,7 @@ async fn associations__test_loading_cpk_association_when_persisted_and_in_memory
     check("L95", &vec![i64::from(*book.author_id.get()), i64::from(book.id)]);
 }
 
-#[tokio::test]
-async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of() {
-    if gap("inverse-of-identity") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-identity");
-}
 
-#[tokio::test]
-async fn associations__test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of(
-) {
-    if gap("inverse-of-identity") {
-        return;
-    }
-    unreachable!("known gap: inverse-of-identity");
-}
 
 #[tokio::test]
 async fn associations__test_belongs_to_association_does_not_use_parent_query_constraints_if_not_configured_to(

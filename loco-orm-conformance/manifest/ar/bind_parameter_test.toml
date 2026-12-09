@@ -11,8 +11,8 @@ area = "querying"
 ruby = "test_statement_cache"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "port"
-decision = "D61"
+status = "na(R13)"
+decision = "D407"
 tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "querying"
 ruby = "test_statement_cache_with_query_cache"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "port"
-decision = "D61"
+status = "na(R13)"
+decision = "D407"
 tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
 
 [[test]]
@@ -33,8 +33,8 @@ area = "querying"
 ruby = "test_statement_cache_with_find"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "port"
-decision = "D61"
+status = "na(R13)"
+decision = "D407"
 tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
 
 [[test]]
@@ -44,8 +44,8 @@ area = "querying"
 ruby = "test_statement_cache_with_find_by"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "port"
-decision = "D61"
+status = "na(R13)"
+decision = "D407"
 tags = ["was:na(R13)", "ql:was:deferred(statement-cache)", "ql:gap:prepared-statement-registry"]
 
 [[test]]
@@ -88,7 +88,8 @@ area = "querying"
 ruby = "test_too_many_binds_with_query_cache"
 class = "ActiveRecord::BindParameterTest"
 kind = "def"
-status = "port"
+status = "na(R17)"
+decision = "D407"
 
 [[test]]
 id = "bind_parameter__test_bind_from_join_in_subquery"
