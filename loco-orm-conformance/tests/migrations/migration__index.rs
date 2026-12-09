@@ -147,10 +147,17 @@ async fn migration__index__test_add_index_does_not_accept_too_long_index_names()
 async fn migration__index__test_add_index_fallback_to_short_name() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_index("testings", ["foo", "bar", "first_name", "last_name", "administrator"]);
+        s.add_index(
+            "testings",
+            ["foo", "bar", "first_name", "last_name", "administrator"],
+        );
     })
     .await;
-    let exists = name_exists(&mut m, "idx_on_foo_bar_first_name_last_name_administrator_5939248142").await;
+    let exists = name_exists(
+        &mut m,
+        "idx_on_foo_bar_first_name_last_name_administrator_5939248142",
+    )
+    .await;
     check("L122", &exists);
 }
 
@@ -423,7 +430,11 @@ async fn migration__index__test_rename_index_too_long() {
     check_err("L67", &r);
     // L70 matches Rails' message text, which is not loco-orm's: its own states the length
     // in bytes.
-    let message = r.as_ref().err().map(ToString::to_string).unwrap_or_default();
+    let message = r
+        .as_ref()
+        .err()
+        .map(ToString::to_string)
+        .unwrap_or_default();
     check_match(
         "L70",
         &message,

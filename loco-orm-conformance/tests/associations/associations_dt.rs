@@ -13,7 +13,8 @@ fn touch_time() -> loco_orm::Timestamp {
 
 /// `wheel.update!(wheelable: nil)` moves the old parent's `wheels_owned_at` (`touch: :col`).
 #[tokio::test]
-async fn associations__belongs_to_associations__test_polymorphic_with_custom_name_touch_old_belongs_to_model() {
+async fn associations__belongs_to_associations__test_polymorphic_with_custom_name_touch_old_belongs_to_model(
+) {
     let cx = Cx::at(&[], touch_time()).await;
     let tx = cx.tx().await;
     let car = DtCar::new().create(&tx).await.unwrap();
@@ -41,7 +42,9 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
 /// next to `belongs_to :sponsorable, polymorphic: true`: two association names over the same two columns.
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_custom_foreign_type() {
-    use loco_orm_conformance::ar::assoc::ag::{AgSponsor, AgSponsorableRecord, AgThing, AgThingRecord};
+    use loco_orm_conformance::ar::assoc::ag::{
+        AgSponsor, AgSponsorableRecord, AgThing, AgThingRecord,
+    };
     use loco_orm_conformance::ar::assoc::ah::AhMember;
     let cx = Cx::new(&["sponsors", "members"]).await;
     let tx = cx.tx().await;
@@ -74,7 +77,12 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_for
     check("L1417", &thing);
     // `sponsor.thing = other`: the alias writes the pair `sponsorable` reads
     let other = AhMember::find(members::SOME_OTHER_GUY, &tx).await.unwrap();
-    AgSponsor::filter(AgSponsor::id.eq(sponsor.id)).change().thing(AgThing::AhMember(other.id)).update_all(&tx).await.unwrap();
+    AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
+        .change()
+        .thing(AgThing::AhMember(other.id))
+        .update_all(&tx)
+        .await
+        .unwrap();
     let sponsor = load(&tx).await;
     let (sponsorable, thing) = read!(sponsor);
     check("L1421", &sponsorable);

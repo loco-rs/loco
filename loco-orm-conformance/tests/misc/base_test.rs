@@ -7,6 +7,7 @@
 //! a time column holds one UTC instant, so those blocks are plain statements here.
 #![allow(unused_imports)]
 use chrono::{Datelike, FixedOffset, TimeZone, Timelike};
+use loco_orm::NewRow;
 use loco_orm_conformance::ar::assoc::bm_a::*;
 use loco_orm_conformance::ar::assoc::t3;
 use loco_orm_conformance::ar::hm::{topic_written_on, TOPIC_EMAIL};
@@ -16,7 +17,6 @@ use loco_orm_conformance::models::{
 };
 use loco_orm_conformance::oracle::check_sequence_ids;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
-use loco_orm::NewRow;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -548,8 +548,16 @@ async fn base__test_equality_of_new_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic`'s `after_initialize` fills the address, as `new_topic!` does.
-    let one = Topic::new().author_email_address(TOPIC_EMAIL).unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
-    let two = Topic::new().author_email_address(TOPIC_EMAIL).unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
+    let one = Topic::new()
+        .author_email_address(TOPIC_EMAIL)
+        .unsaved(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    let two = Topic::new()
+        .author_email_address(TOPIC_EMAIL)
+        .unsaved(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
     check("L602", &one);
     check("L603", &(one == two));
 }
@@ -578,8 +586,16 @@ async fn base__test_equality_with_blank_ids() {
     // `Subscriber.new(id: "")` twice: two unsaved records with a blank, non-nil key.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let one = BmSubscriber::new().nick("").unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
-    let _two = BmSubscriber::new().nick("").unsaved(&tx).await.unwrap_or_else(|e| panic!("{e}"));
+    let one = BmSubscriber::new()
+        .nick("")
+        .unsaved(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    let _two = BmSubscriber::new()
+        .nick("")
+        .unsaved(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
     check("L618", &one);
 }
 
@@ -1445,3 +1461,130 @@ async fn base__test_attribute_names() {
     );
 }
 
+/// `Topic.find(1).dup` is `Topic::new_from(&topic)` (D255): a draft that holds a copy of every
+/// column but the key; the original is borrowed, so nothing the draft changes reaches it.
+#[tokio::test]
+async fn base__test_dup() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut topic = first_topic(&tx).await;
+    // The copy is a draft: nothing is stored until it is created, and it carries the columns.
+    let copy = Topic::new_from(&topic)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    check("L972", &copy.title);
+    // Attributes are independent of the original.
+    topic.title = Some("a".into());
+    check("L978", &topic.title);
+    let renamed = Topic::new_from(&topic)
+        .title("b")
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    check("L979", &renamed.title);
+    check("L984", &topic.title);
+    check("L987", &copy.author_email_address);
+    // `assert_not_equal duped_topic.id, topic.id` records the original id.
+    check("L992", &topic.id.into_inner());
+    let stored = Topic::new_from(&topic)
+        .title("c")
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let reloaded = Topic::find(stored.id, &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    check("L995", &reloaded.title);
+}
+
+/// `[topic_2, topic_1].sort` orders records of one class by key.
+#[tokio::test]
+async fn base__test_successful_comparison_of_like_class_records() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let one = new_topic!()
+        .approved(true)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let two = new_topic!()
+        .approved(true)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let mut sorted = vec![two, one];
+    sorted.sort_by_key(|t| t.id.into_inner());
+    check("L667", &sorted);
+}
+
+/// A dup is a fresh draft: it carries no associations, so the copy has no posts (D205).
+#[tokio::test]
+async fn base__test_dup_does_not_copy_associations() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = Author::find(Id::new(1), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    let posts = Post::query()
+        .filter(Post::author_id.eq(1))
+        .order_by(Post::id.asc())
+        .all(&tx)
+        .await
+        .unwrap_or_default();
+    check("L1035", &relation("Post", &posts));
+    let copy = Author::new_from(&author)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let none = Post::query()
+        .filter(Post::author_id.eq(copy.id.into_inner()))
+        .all(&tx)
+        .await
+        .unwrap_or_default();
+    check("L1038", &relation("Post", &none));
+}
+
+/// `Company.find(3).clone` keeps the row's class: row 3 is a `Client`, so it is found through the
+/// subtype (`type IN ('Client', ..)`) and a draft started from it keeps the discriminator (D205).
+#[tokio::test]
+async fn base__test_clone_preserves_subtype() {
+    use loco_orm_conformance::ar::eg::EgClient;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = EgClient::find(Id::new(3), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    check("L1043", &client);
+    let copy = EgClient::new_from(&client)
+        .create(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    let reloaded = Company::find(Id::new(copy.id.into_inner()), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find copy: {e}"));
+    check(
+        "L1044",
+        &json!({ "__class": reloaded.type_.as_deref().unwrap_or("Company") }),
+    );
+}
+
+/// `book.dup` of a composite-key model keeps the title and carries no key: both parts are NULL.
+#[tokio::test]
+async fn base__test_dup_for_a_composite_primary_key_model() {
+    use loco_orm_conformance::models::CpkBook;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let book = CpkBook::find((550_090_038, 342_015_473), &tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    let draft = CpkBook::new_from(&book);
+    check("L1002", &draft.attribute(CpkBook::title));
+    check(
+        "L1003",
+        &json!([
+            draft.attribute(CpkBook::author_id),
+            draft.attribute(CpkBook::id)
+        ]),
+    );
+}

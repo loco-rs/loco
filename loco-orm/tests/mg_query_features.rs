@@ -97,7 +97,11 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let rows = Shop::query()
         .join(Shop::items)
         .select(Shop::name)
-        .merge_select(Item::query().filter(Item::name.eq("Mug")).select(Item::name))
+        .merge_select(
+            Item::query()
+                .filter(Item::name.eq("Mug"))
+                .select(Item::name),
+        )
         .all(db)
         .await?;
     assert_eq!(rows, vec![("South".to_owned(), "Mug".to_owned())]);

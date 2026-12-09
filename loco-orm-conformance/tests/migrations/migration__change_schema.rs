@@ -202,9 +202,7 @@ async fn migration__change_schema__test_create_table_with_force_cascade_drops_de
         });
         s.create_table("wagons", |t| {
             t.id();
-            t.references("train_id", "trains")
-                .null()
-                .foreign_key(false);
+            t.references("train_id", "trains").null().foreign_key(false);
         });
         s.add_foreign_key_to("wagons", "trains");
     })

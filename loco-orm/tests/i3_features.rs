@@ -110,14 +110,22 @@ fn insert_sql(log: &Log) -> String {
 async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
     Part::insert_many([Part::new().code("a")]).run(db).await?;
     let sql = insert_sql(log);
-    assert!(sql.contains(r#""created_at""#) && sql.contains(r#""updated_at""#), "{sql}");
+    assert!(
+        sql.contains(r#""created_at""#) && sql.contains(r#""updated_at""#),
+        "{sql}"
+    );
     Part::insert_many([Part::new().code("b")])
         .record_timestamps(false)
         .run(db)
         .await?;
     let sql = insert_sql(log);
-    assert!(!sql.contains("created_at") && !sql.contains("updated_at"), "{sql}");
-    QuietPart::insert_many([QuietPart::new().code("c")]).run(db).await?;
+    assert!(
+        !sql.contains("created_at") && !sql.contains("updated_at"),
+        "{sql}"
+    );
+    QuietPart::insert_many([QuietPart::new().code("c")])
+        .run(db)
+        .await?;
     let sql = insert_sql(log);
     assert!(!sql.contains("created_at"), "{sql}");
     QuietPart::insert_many([QuietPart::new().code("d")])
@@ -125,7 +133,10 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
         .run(db)
         .await?;
     let sql = insert_sql(log);
-    assert!(sql.contains(r#""created_at""#) && sql.contains(r#""updated_at""#), "{sql}");
+    assert!(
+        sql.contains(r#""created_at""#) && sql.contains(r#""updated_at""#),
+        "{sql}"
+    );
     // The rows read back as the SQL says.
     let stamped = |code: &str| Part::query().filter(Part::code.eq(code)).one(db);
     assert!(stamped("a").await?.created_at.is_some());
@@ -133,10 +144,16 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
     assert!(stamped("c").await?.updated_at.is_none());
     assert!(stamped("d").await?.updated_at.is_some());
     // A model that does not record leaves `updated_at` alone on an update too.
-    let quiet = QuietPart::query().filter(QuietPart::code.eq("c")).one(db).await?;
+    let quiet = QuietPart::query()
+        .filter(QuietPart::code.eq("c"))
+        .one(db)
+        .await?;
     quiet.change().code("c2").update(db).await?;
     let sql = std::mem::take(&mut *log.lock().unwrap());
-    let update = sql.iter().find(|s| s.starts_with("UPDATE")).expect("an update");
+    let update = sql
+        .iter()
+        .find(|s| s.starts_with("UPDATE"))
+        .expect("an update");
     let set = update.split(" RETURNING").next().unwrap();
     assert!(!set.contains("updated_at"), "{update}");
     assert!(stamped("c2").await?.updated_at.is_none());
@@ -156,7 +173,9 @@ async fn record_timestamps(db: &Db, log: &Log) -> Result<()> {
 
 /// `on_duplicate: Arel.sql("rank = MAX(rank, 1)")` is `greatest`; `least` likewise.
 async fn greatest_and_least(db: &Db, log: &Log) -> Result<()> {
-    Part::insert_many([Part::new().code("g").rank(5)]).run(db).await?;
+    Part::insert_many([Part::new().code("g").rank(5)])
+        .run(db)
+        .await?;
     log.lock().unwrap().clear();
     let on_g = |rank, code| Part::upsert(Part::new().code(code).rank(rank)).on_conflict(Part::code);
     on_g(1, "g")
@@ -164,17 +183,31 @@ async fn greatest_and_least(db: &Db, log: &Log) -> Result<()> {
         .run(db)
         .await?;
     let sql = insert_sql(log);
-    let function = if db.dialect() == Dialect::Sqlite { "MAX(" } else { "GREATEST(" };
+    let function = if db.dialect() == Dialect::Sqlite {
+        "MAX("
+    } else {
+        "GREATEST("
+    };
     assert!(sql.contains(function), "{sql}");
-    assert_eq!(Part::query().filter(Part::code.eq("g")).one(db).await?.rank, Some(5));
+    assert_eq!(
+        Part::query().filter(Part::code.eq("g")).one(db).await?.rank,
+        Some(5)
+    );
     on_g(1, "g")
         .set(Part::rank, least(Part::rank, 3))
         .run(db)
         .await?;
     let sql = insert_sql(log);
-    let function = if db.dialect() == Dialect::Sqlite { "MIN(" } else { "LEAST(" };
+    let function = if db.dialect() == Dialect::Sqlite {
+        "MIN("
+    } else {
+        "LEAST("
+    };
     assert!(sql.contains(function), "{sql}");
-    assert_eq!(Part::query().filter(Part::code.eq("g")).one(db).await?.rank, Some(3));
+    assert_eq!(
+        Part::query().filter(Part::code.eq("g")).one(db).await?.rank,
+        Some(3)
+    );
     Ok(())
 }
 
@@ -186,7 +219,10 @@ async fn guide_88(db: &Db, log: &Log) -> Result<()> {
     // The owner's key wins over the one the row names.
     owner
         .assoc(Owner::parts)
-        .insert_many([Part::new().code("o1").owner_id(other.id), Part::new().code("o2")])
+        .insert_many([
+            Part::new().code("o1").owner_id(other.id),
+            Part::new().code("o2"),
+        ])
         .run(db)
         .await?;
     let sql = insert_sql(log);
@@ -222,7 +258,11 @@ async fn guide_88(db: &Db, log: &Log) -> Result<()> {
         .run(db)
         .await?;
     assert_eq!(
-        Part::query().filter(Part::code.eq("x3")).one(db).await?.kind,
+        Part::query()
+            .filter(Part::code.eq("x3"))
+            .one(db)
+            .await?
+            .kind,
         Some("Z".to_owned())
     );
     Ok(())
@@ -246,8 +286,14 @@ async fn graph_parents(db: &Db, log: &Log) -> Result<()> {
         .await?;
     assert_eq!(Owner::query().count(db).await? - owners, 2);
     let sql = insert_sql_of(log, "i3_notes");
-    assert!(sql.contains(r#""subject_type""#) && sql.contains(r#""subject_id""#), "{sql}");
-    let owner = Owner::query().filter(Owner::name.eq("Subject")).one(db).await?;
+    assert!(
+        sql.contains(r#""subject_type""#) && sql.contains(r#""subject_id""#),
+        "{sql}"
+    );
+    let owner = Owner::query()
+        .filter(Owner::name.eq("Subject"))
+        .one(db)
+        .await?;
     assert!(matches!(note.subject, NoteSubject::Owner(id) if id == owner.id));
     Ok(())
 }

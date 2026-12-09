@@ -21,7 +21,10 @@ const FIXTURES: &[&str] = &["topics"];
 
 /// Whether a topic with this title is stored (Rails' `topic.persisted?` for a created record).
 async fn stored(tx: &impl Primary, title: &str) -> bool {
-    Topic::filter(Topic::title.eq(title)).exists(tx).await.unwrap()
+    Topic::filter(Topic::title.eq(title))
+        .exists(tx)
+        .await
+        .unwrap()
 }
 
 fn message(result: &Result<TxTopic>) -> Option<String> {
@@ -34,7 +37,12 @@ fn message(result: &Result<TxTopic>) -> Option<String> {
 /// `topic.save` of a new topic whose `after_create` raises, inside the save's own transaction.
 async fn create_in_savepoint(tx: &Transaction<'_>) -> Result<TxTopic> {
     tx.transaction::<_, _, Error>(async |sp| {
-        TxTopic::new().title("A new topic").author_name("Ben").approved(true).create(sp).await
+        TxTopic::new()
+            .title("A new topic")
+            .author_name("Ben")
+            .approved(true)
+            .create(sp)
+            .await
     })
     .await
 }
@@ -88,14 +96,18 @@ async fn transactions__test_callback_rollback_in_create_with_rollback_exception(
 }
 
 #[tokio::test]
-async fn transactions__test_nested_transaction_with_new_transaction_applies_parent_state_on_rollback() {
+async fn transactions__test_nested_transaction_with_new_transaction_applies_parent_state_on_rollback(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     tx.transaction::<_, _, Error>(async |outer| {
         Topic::new().title("A new topic").create(outer).await?;
         outer
             .transaction::<_, _, Error>(async |inner| {
-                Topic::new().title("Another new topic").create(inner).await?;
+                Topic::new()
+                    .title("Another new topic")
+                    .create(inner)
+                    .await?;
                 check("L793", &stored(inner, "A new topic").await);
                 check("L794", &stored(inner, "Another new topic").await);
                 Ok(())
@@ -111,13 +123,17 @@ async fn transactions__test_nested_transaction_with_new_transaction_applies_pare
 }
 
 #[tokio::test]
-async fn transactions__test_nested_transaction_without_new_transaction_applies_parent_state_on_rollback() {
+async fn transactions__test_nested_transaction_without_new_transaction_applies_parent_state_on_rollback(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // A nested block without `requires_new:` joins its parent: the same handle.
     tx.transaction::<_, _, Error>(async |outer| {
         Topic::new().title("A new topic").create(outer).await?;
-        Topic::new().title("Another new topic").create(outer).await?;
+        Topic::new()
+            .title("Another new topic")
+            .create(outer)
+            .await?;
         check("L814", &stored(outer, "A new topic").await);
         check("L815", &stored(outer, "Another new topic").await);
         outer.set_rollback_only();
@@ -135,8 +151,14 @@ async fn transactions__test_double_nested_transaction_applies_parent_state_on_ro
     let tx = cx.tx().await;
     tx.transaction::<_, _, Error>(async |outer| {
         Topic::new().title("A new topic").create(outer).await?;
-        Topic::new().title("Another new topic").create(outer).await?;
-        Topic::new().title("Another new topic of course").create(outer).await?;
+        Topic::new()
+            .title("Another new topic")
+            .create(outer)
+            .await?;
+        Topic::new()
+            .title("Another new topic of course")
+            .create(outer)
+            .await?;
         check("L841", &stored(outer, "A new topic").await);
         check("L842", &stored(outer, "Another new topic").await);
         check("L843", &stored(outer, "Another new topic of course").await);

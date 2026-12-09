@@ -19,7 +19,11 @@ fn note(entry: &str) {
 }
 
 fn take() -> Vec<String> {
-    std::mem::take(&mut *LOG.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+    std::mem::take(
+        &mut *LOG
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    )
 }
 
 fn kind<T>(member: &Member<'_, T>) -> &'static str {
@@ -157,7 +161,9 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     every_check(&db, &POSTGRES_DDL).await?;
     for table in ["cb_stockings", "cb_goods", "cb_items", "cb_shops"] {
-        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }

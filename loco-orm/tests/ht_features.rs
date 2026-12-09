@@ -100,7 +100,11 @@ const POSTGRES_DDL: [&str; 10] = [
 
 async fn counts(post: &Post, db: &Transaction<'_>) -> Result<(i32, i32, i32)> {
     let post = Post::find(post.id, db).await?;
-    Ok((post.tags_count, post.tags_with_destroy_count, post.tags_with_nullify_count))
+    Ok((
+        post.tags_count,
+        post.tags_with_destroy_count,
+        post.tags_with_nullify_count,
+    ))
 }
 
 fn snapshot(name: &str, build: impl Fn(Dialect) -> Result<String>, sqlite: &str, postgres: &str) {
@@ -180,14 +184,24 @@ async fn guide_ht_page(db: &Db) -> Result<()> {
 
         // A plain unlink takes the join rows off the join model's counter (Rails `delete_all`
         // then `update_counter(-count, through_reflection)`).
-        let tag = post.assoc(Post::tags).create(Tag::new().name("a"), tx).await?;
+        let tag = post
+            .assoc(Post::tags)
+            .create(Tag::new().name("a"), tx)
+            .await?;
         assert_eq!(counts(&post, tx).await?, (1, 0, 0));
         post.assoc(Post::tags).delete(&tag, tx).await?;
         assert_eq!(counts(&post, tx).await?, (0, 0, 0));
 
         // `dependent: :destroy` destroys the join row and takes the relation's own count with it.
-        let tag = post.assoc(Post::tags).create(Tag::new().name("b"), tx).await?;
-        post.clone().change().tags_with_destroy_count(1).update(tx).await?;
+        let tag = post
+            .assoc(Post::tags)
+            .create(Tag::new().name("b"), tx)
+            .await?;
+        post.clone()
+            .change()
+            .tags_with_destroy_count(1)
+            .update(tx)
+            .await?;
         assert_eq!(counts(&post, tx).await?, (1, 1, 0));
         post.assoc(Post::tags_with_destroy).delete(&tag, tx).await?;
         assert_eq!(counts(&post, tx).await?, (0, 0, 0));
@@ -195,19 +209,35 @@ async fn guide_ht_page(db: &Db) -> Result<()> {
         // `dependent: :nullify` clears the tag on the join row: it stays, `tags_count` stays,
         // and the relation's own count goes.
         let np = Post::new().create(tx).await?;
-        let tag = np.assoc(Post::tags).create(Tag::new().name("n"), tx).await?;
-        np.clone().change().tags_with_nullify_count(1).update(tx).await?;
+        let tag = np
+            .assoc(Post::tags)
+            .create(Tag::new().name("n"), tx)
+            .await?;
+        np.clone()
+            .change()
+            .tags_with_nullify_count(1)
+            .update(tx)
+            .await?;
         np.assoc(Post::tags_with_nullify).delete(&tag, tx).await?;
         assert_eq!(counts(&np, tx).await?, (1, 0, 0));
-        assert_eq!(Tagging::query().filter(Tagging::tag_id.is_null()).count(tx).await?, 1);
-        assert_eq!(Tagging::query().filter(Tagging::tag_id.eq(tag.id)).count(tx).await?, 0);
+        assert_eq!(
+            Tagging::query()
+                .filter(Tagging::tag_id.is_null())
+                .count(tx)
+                .await?,
+            1
+        );
+        assert_eq!(
+            Tagging::query()
+                .filter(Tagging::tag_id.eq(tag.id))
+                .count(tx)
+                .await?,
+            0
+        );
 
         // A polymorphic source is written with its type: `tag.tagged_posts.create`.
         let tag = Tag::new().name("c").create(tx).await?;
-        let other = tag
-            .assoc(Tag::tagged_posts)
-            .create(Post::new(), tx)
-            .await?;
+        let other = tag.assoc(Tag::tagged_posts).create(Post::new(), tx).await?;
         assert_eq!(other.related(Post::tags).count(tx).await?, 1);
         assert_eq!(counts(&other, tx).await?, (1, 0, 0));
         tag.assoc(Tag::tagged_posts).push(&post, tx).await?;
@@ -219,8 +249,16 @@ async fn guide_ht_page(db: &Db) -> Result<()> {
         assert_eq!(counts(&post, tx).await?, (0, 0, 0));
 
         // `-> { unscope(where: :skimmer) }` reads past `default_scope { where(skimmer: true) }`.
-        Reader::new().post_id(post.id).skimmer(true).create(tx).await?;
-        Reader::new().post_id(post.id).skimmer(false).create(tx).await?;
+        Reader::new()
+            .post_id(post.id)
+            .skimmer(true)
+            .create(tx)
+            .await?;
+        Reader::new()
+            .post_id(post.id)
+            .skimmer(false)
+            .create(tx)
+            .await?;
         assert_eq!(post.related(Post::readers).count(tx).await?, 1);
         assert_eq!(post.related(Post::all_readers).count(tx).await?, 2);
 
@@ -231,7 +269,10 @@ async fn guide_ht_page(db: &Db) -> Result<()> {
         assert_eq!(Num::query().sum(Num::n, tx).await?, Some(4));
         assert_eq!(Num::query().distinct().sum(Num::n, tx).await?, Some(3));
         assert_eq!(Num::query().average(Num::n, tx).await?, Some(4.0 / 3.0));
-        assert_eq!(Num::query().distinct().average(Num::n, tx).await?, Some(1.5));
+        assert_eq!(
+            Num::query().distinct().average(Num::n, tx).await?,
+            Some(1.5)
+        );
         Ok::<_, Error>(())
     })
     .await
