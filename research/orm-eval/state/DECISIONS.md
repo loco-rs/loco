@@ -1777,3 +1777,4 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D604 | AR | D575 R04 in a–m: 61 rows read (73 R04 rows have traces, 13 adapters rows none); 0 ported, all proposed n/a (string/untyped input, before_type_cast, type registry, no-rounding decimal); 6 sqlite3 quoting rows have a typed form but need a trace | decisions/D604.md |
 | D605 | AR | ui probes stable under default and --all-features: guide_bookstore gated off under `cfg(trybuild)`; 25 stale stderr (D566 Within impls, fmt reflow) re-recorded after reading each diff; first-error-line audit lists the generic E0308 probes | decisions/D605.md |
 | D606 | AR | First-line diagnostics naming column and type for 5 model-spanned probes and E0277 routing for set-op/cte probes | decisions/D606.md |
+| D611 | AR | Re-bless 3 loco-orm and 6 conformance ui .stderr files for toolchain wording drift (already failing on base 24871b9d3) | decisions/D611.md |
