@@ -2541,14 +2541,21 @@ async fn associations__eager__test_preloading_the_same_association_twice_works()
 #[tokio::test]
 async fn associations__eager__test_preloading_with_a_polymorphic_association_and_using_the_existential_predicate(
 ) {
-    // Rails L1472: morph-target-primary-key (`Essay.writer`, `primary_key: :name`)
-    if gap("morph-target-primary-key") {
-        return;
-    }
-    unreachable!(
-        "known gap: morph-target-primary-key (needs #[morph_to(.., primary_key = name)]: the id \
-         column holds a target's non-key column, resolved by preload, eq and the writers)"
-    );
+    use loco_orm_conformance::ar::assoc::ag::{AgAuthor, AgEssay};
+    let cx = Cx::new(&["authors", "essays"]).await;
+    let tx = cx.tx().await;
+    let david = AgAuthor::find(Id::new(authors::DAVID), &tx).await.unwrap();
+    // Rails answers `.writer` from the `as: :writer` inverse (the loaded author itself), so only
+    // the essay read is a statement. The SQL is not compared: the morph pair is selected as
+    // (`writer_type`, `writer_id`) where the schema (and Rails' `*`) has `writer_id` first, which
+    // `star-vs-columns` does not cover (D447).
+    let essay = david.related(AgAuthor::essays).with(AgEssay::writer).first(&tx).await.unwrap().unwrap();
+    check("L1473", &essay.writer().map(|w| w.ser()));
+    // `assert_nothing_raised { .. }` (L1475): each read is the `unwrap`.
+    let essays = david.related(AgAuthor::essays);
+    essays.clone().with(AgEssay::writer).all(&tx).await.unwrap();
+    essays.clone().with(AgEssay::writer).exists(&tx).await.unwrap();
+    essays.with(AgEssay::writer).filter(AgEssay::name.is_not_null()).exists(&tx).await.unwrap();
 }
 
 #[tokio::test]
