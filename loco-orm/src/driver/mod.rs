@@ -42,6 +42,8 @@ pub struct PoolConfig {
     pub pragmas: Vec<(String, String)>,
     /// SQLite: open the database read only.
     pub read_only: bool,
+    /// SQLite: shared-cache mode.
+    pub shared_cache: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
@@ -216,7 +218,8 @@ pub enum Conn {
 /// An open transaction. Dropping it rolls back.
 pub enum Tx {
     #[cfg(feature = "sqlite")]
-    Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>),
+    /// The second field is the `read_uncommitted` value to put back, when the transaction set it.
+    Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>, Option<i64>),
     #[cfg(feature = "postgres")]
     Postgres(Option<sqlx::Transaction<'static, sqlx::Postgres>>, PgOpts),
     /// A connection taken out of the pool whose `BEGIN` has not been sent: nothing is open
@@ -539,7 +542,7 @@ impl Tx {
     /// Send the `BEGIN` of a pending transaction (`sql`: `BEGIN IMMEDIATE`, `BEGIN ISOLATION
     /// LEVEL ..`). A transaction already begun is left alone. If the `BEGIN` fails the
     /// connection goes with it.
-    pub(crate) async fn materialize(&mut self, sql: String) -> Result<()> {
+    pub(crate) async fn materialize(&mut self, sql: String, read_uncommitted: bool) -> Result<()> {
         let Self::Pending(_) = self else {
             return Ok(());
         };
@@ -549,12 +552,20 @@ impl Tx {
         let statement = sqlx::AssertSqlSafe(sql);
         match conn {
             #[cfg(feature = "sqlite")]
-            Conn::Sqlite(conn) => {
+            Conn::Sqlite(mut conn) => {
+                let mut restore = None;
+                if read_uncommitted {
+                    restore = Some(
+                        sqlite::set_read_uncommitted(&mut conn)
+                            .await
+                            .map_err(|e| translate(e, Dialect::Sqlite))?,
+                    );
+                }
                 let tx =
                     sqlx::Transaction::begin(conn, Some(sqlx::SqlSafeStr::into_sql_str(statement)))
                         .await
                         .map_err(|e| translate(e, Dialect::Sqlite))?;
-                *self = Self::Sqlite(tx);
+                *self = Self::Sqlite(tx, restore);
             }
             #[cfg(feature = "postgres")]
             Conn::Postgres(conn, copy_at) => {
@@ -591,7 +602,7 @@ impl Tx {
         match self {
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx) => sqlite::fetch(&mut **tx, statement).await,
+            Self::Sqlite(tx, _) => sqlite::fetch(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(
@@ -614,7 +625,7 @@ impl Tx {
         match self {
             Self::Pending(_) | Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx) => sqlite::execute(&mut **tx, statement).await,
+            Self::Sqlite(tx, _) => sqlite::execute(&mut **tx, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(slot, copy_at) => match postgres::copy_plan(&statement, copy_at.copy_at)
             {
@@ -646,10 +657,12 @@ impl Tx {
             Self::Pending(_) => Ok(()),
             Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx) => tx
-                .commit()
-                .await
-                .map_err(|e| commit_error(e, Dialect::Sqlite)),
+            Self::Sqlite(mut tx, restore) => {
+                sqlite::restore_read_uncommitted(&mut tx, restore).await;
+                tx.commit()
+                    .await
+                    .map_err(|e| commit_error(e, Dialect::Sqlite))
+            }
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(o.timeout, Phase::Commit, async move {
@@ -668,10 +681,12 @@ impl Tx {
             Self::Pending(_) => Ok(()),
             Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx) => tx
-                .rollback()
-                .await
-                .map_err(|e| translate(e, Dialect::Sqlite)),
+            Self::Sqlite(mut tx, restore) => {
+                sqlite::restore_read_uncommitted(&mut tx, restore).await;
+                tx.rollback()
+                    .await
+                    .map_err(|e| translate(e, Dialect::Sqlite))
+            }
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(o.timeout, Phase::InTransaction, async move {

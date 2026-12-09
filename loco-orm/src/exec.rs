@@ -88,6 +88,7 @@ pub struct ConnectOptions {
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
     read_only: bool,
+    shared_cache: bool,
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
     copy_threshold: Option<Option<usize>>,
@@ -117,6 +118,7 @@ impl ConnectOptions {
             synchronous: None,
             pragmas: Vec::new(),
             read_only: false,
+            shared_cache: false,
             statement_cache_capacity: 100,
             row_buffer_size: None,
             copy_threshold: None,
@@ -142,6 +144,8 @@ impl ConnectOptions {
                     Some("pragma")
                 } else if self.read_only {
                     Some("read_only")
+                } else if self.shared_cache {
+                    Some("shared_cache")
                 } else if self.row_buffer_size.is_some() {
                     Some("row_buffer_size")
                 } else {
@@ -273,6 +277,16 @@ impl ConnectOptions {
     #[must_use]
     pub const fn read_only(mut self, on: bool) -> Self {
         self.read_only = on;
+        self
+    }
+
+    /// Open the SQLite database in shared-cache mode (Rails `shared_cache?`): connections of
+    /// the pool share one page cache. Only then does a `read_uncommitted` transaction
+    /// (`Isolation::ReadUncommitted`) run; without it that level is `Error::TransactionIsolation`.
+    /// `Error::Unsupported` on PostgreSQL.
+    #[must_use]
+    pub const fn shared_cache(mut self, on: bool) -> Self {
+        self.shared_cache = on;
         self
     }
 
@@ -802,6 +816,7 @@ struct DbInner {
     replica: Option<driver::Pool>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
+    shared_cache: bool,
     hooks: Arc<Hooks>,
     /// More than one connection can be open at once (not an in-memory SQLite database,
     /// not a pool of one): `load_async` can run in the background.
@@ -1038,6 +1053,7 @@ impl Db {
             synchronous: options.synchronous,
             pragmas: options.pragmas,
             read_only: options.read_only,
+            shared_cache: options.shared_cache,
             statement_cache_capacity: options.statement_cache_capacity,
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
@@ -1072,6 +1088,7 @@ impl Db {
                 replica,
                 clock: options.clock,
                 dialect,
+                shared_cache: config.shared_cache,
                 hooks,
                 concurrent,
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
@@ -1087,6 +1104,12 @@ impl Db {
     pub fn raw_connection(&self) -> RawConnection<'_, Self> {
         self.inner.eager_transactions.store(true, Ordering::Relaxed);
         RawConnection { on: self }
+    }
+
+    /// Whether the SQLite pool runs in shared-cache mode (Rails `shared_cache?`).
+    #[must_use]
+    pub fn shared_cache(&self) -> bool {
+        self.inner.shared_cache
     }
 
     /// Lazy transactions again (Rails `enable_lazy_transactions!`): a block that sends no
@@ -1273,7 +1296,12 @@ impl Db {
     /// its own default, and a transaction already open never changes level.
     /// `Error::TransactionIsolation` on SQLite.
     pub fn with_default_isolation(&self, level: Isolation) -> Result<Db> {
-        TxOptions::new().plan(self.inner.dialect, Some(level), true)?;
+        TxOptions::new().plan(
+            self.inner.dialect,
+            Some(level),
+            true,
+            self.inner.shared_cache,
+        )?;
         Ok(Db {
             inner: self.inner.clone(),
             default_isolation: Some(level),
@@ -1315,7 +1343,12 @@ impl Db {
     ) -> Result<Transaction<'_>> {
         let inner = &self.inner;
         let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
-        let plan = options.plan(inner.dialect, self.default_isolation, lazy)?;
+        let plan = options.plan(
+            inner.dialect,
+            self.default_isolation,
+            lazy,
+            inner.shared_cache,
+        )?;
         let tx = inner.pool.begin_pending().await?;
         let eager = !plan.lazy;
         let tx = Transaction {
@@ -2077,7 +2110,10 @@ impl TxCore {
             // The `BEGIN` carries the query-log comment, as Rails comments it (D250).
             let begin = self.control(self.plan.sql.clone()).sql.as_str().to_owned();
             let traced = self.open.hooks.start_control(&begin, self.dialect);
-            instrument::opened(traced, tx.materialize(begin).await)?;
+            instrument::opened(
+                traced,
+                tx.materialize(begin, self.plan.read_uncommitted).await,
+            )?;
             self.open.open.store(true, Ordering::Relaxed);
             for sql in &self.plan.setup {
                 self.traced_execute(tx, bare(sql.clone())).await?;
