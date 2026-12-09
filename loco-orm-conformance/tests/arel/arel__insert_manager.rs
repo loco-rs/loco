@@ -78,3 +78,14 @@ async fn arel__insert_manager__test_insert_inserts_time() {
     check_sql_pinned("L106", &sql);
     clear(&cx).await;
 }
+
+#[tokio::test]
+async fn arel__insert_manager__test_insert_noop_for_empty_list() {
+    let cx = Cx::arel().await;
+    clear(&cx).await;
+    // An empty second `insert []` adds nothing; the typed form is the one-column row.
+    let (n, sql) = capture(User::new().id(Id::new(1)).insert(cx.db())).await;
+    n.expect("insert");
+    check_sql("L135", &sql);
+    clear(&cx).await;
+}
