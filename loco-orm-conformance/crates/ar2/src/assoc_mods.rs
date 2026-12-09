@@ -107,3 +107,7 @@ pub mod bm_d;
 /// Unit SR: models of the `serializable_hash` ports (`src/ar/assoc/sr.rs`).
 #[path = "../../../src/ar/assoc/sr.rs"]
 pub mod sr;
+
+/// Unit CW (D459): create-with / built-record models (`src/ar/assoc/cw.rs`).
+#[path = "../../../src/ar/assoc/cw.rs"]
+pub mod cw;

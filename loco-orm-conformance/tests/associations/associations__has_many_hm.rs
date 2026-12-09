@@ -20,6 +20,7 @@ use loco_orm_conformance::ar::assoc::sd::{SdCollege, SdStudent};
 use loco_orm_conformance::ar::ab::CountedTaggedPost;
 use loco_orm_conformance::ar::assoc::nq::NqPost;
 use loco_orm_conformance::ar::hm::*;
+use loco_orm_conformance::ar::assoc::cw::{CwBulb, CwCar};
 use loco_orm_conformance::ar::assoc::q3::Relation;
 use loco_orm_conformance::ar::sc::{PlainPost, PostCategorization, ScAuthor};
 use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
@@ -570,11 +571,20 @@ async fn associations__has_many_associations__test_build_from_association_should
 #[tokio::test]
 async fn associations__has_many_associations__test_build_and_create_should_not_happen_within_scope()
 {
-    // Rails L505: create-with
-    if gap("create-with") {
-        return;
-    }
-    unreachable!("known gap: create-with");
+    // Rails L505: a record built or created through `foo_bulbs` runs `after_initialize` under the
+    // class scope (`name = 'defaulty'`), not under the association's scope.
+    let cx = Cx::new(&["cars", "bulbs"]).await;
+    let tx = cx.tx().await;
+    let car = CwCar::find(Id::new(1), &tx).await.unwrap();
+    let built = car.assoc(CwCar::foo_bulbs).build(CwBulb::new());
+    assert_eq!(built.get(CwBulb::name).as_deref(), Some("foo"));
+    let at_init = |q: loco_orm::Query<CwBulb>| {
+        serde_json::json!({ "name": q.scope_for_create().get(CwBulb::name) })
+    };
+    check("L510", &at_init(CwBulb::query()));
+    let _ = car.assoc(CwCar::foo_bulbs).build(CwBulb::new()).create(&tx).await.unwrap();
+    check("L513", &at_init(CwBulb::query()));
+    check("L516", &at_init(CwBulb::query()));
 }
 
 #[tokio::test]
