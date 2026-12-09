@@ -2006,3 +2006,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D954 | SA | PG foreign tables: `schema().foreign_tables()` / `foreign_table_exists`, data sources include them, tables do not; model read/write over a foreign table; tests/pg_foreign_table.rs; statuses stay per D960 | decisions/D954.md |
 | D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |
 | D955 | SA | PG enum DDL: `drop_enum_if_exists`, schema-qualified `table_exists`; create/drop/rename-value revert, qualified and search_path-scoped enums; tests/pg_enum_ddl.rs; statuses stay per D960 | decisions/D955.md |
+| D956 | SA | Maturity round: library app (L01-L19, 0 diffs SQLite+PG); SQLite `extract` renders strftime (was invalid EXTRACT); cw_extract now runs both dialects | decisions/D956.md |
