@@ -1617,3 +1617,7 @@ IN queue slug 2 `association-extension-methods`: `readonly_test.rb:148 test_asso
 ## D482
 
 IN queue slug 3 prerequisite: oracle `[exceptions]` maps `OopsError` (comment.rb `class ::OopsError < RuntimeError`, raised by a relation extension override) to `Error::Configuration`, as `RuntimeError` already is. Its own commit.
+
+## D483
+
+IN queue slug 3 `extension-override`: `extension_test.rb:84 test_association_with_default_scope` and `named_scoping_test.rb:600 test_model_class_should_respond_to_extending` ported. An extension that replaces an inherent method (`destroy_all`) cannot be a trait, so `extending(OopsExtension)` returns a wrapper relation (`OopsRelation`) whose own `destroy_all` is the override and which answers `Error::Configuration` for the raised `OopsError` (mapping D482). The gap row is removed.

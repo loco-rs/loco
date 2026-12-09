@@ -409,8 +409,16 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_scope_ca
 
 #[tokio::test]
 async fn associations__extension__test_association_with_default_scope() {
-    if gap("extension-override") {
-        return;
-    }
-    unreachable!("known gap: extension-override");
+    use loco_orm_conformance::ar::assoc::hb::{ExtPost, OopsExtension};
+    use loco_orm_conformance::fixtures::posts as post_fx;
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let welcome = ExtPost::find(post_fx::WELCOME, &tx).await.unwrap();
+    // `assert_raises(OopsError) { posts(:welcome).comments.destroy_all }`
+    let outcome = welcome
+        .assoc(ExtPost::comments)
+        .extending()
+        .destroy_all(&tx)
+        .await;
+    check_err("L84", &outcome);
 }
