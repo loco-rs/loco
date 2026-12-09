@@ -91,6 +91,8 @@ struct TableSet {
     updated: &'static [&'static str],
     /// `(key in the YAML, column it fills)`.
     refs: Vec<(&'static str, &'static str)>,
+    /// `has_and_belongs_to_many`: `(key in the YAML, join table, owner column, target column)`.
+    habtm: Vec<(&'static str, &'static str, &'static str, &'static str)>,
     rows: Vec<Row>,
 }
 
@@ -126,6 +128,7 @@ impl Fixtures {
             created: M::CREATED_AT,
             updated: M::UPDATED_AT,
             refs: Vec::new(),
+            habtm: Vec::new(),
             rows,
         });
         Ok(self)
@@ -167,6 +170,35 @@ impl Fixtures {
         self
     }
 
+    /// Make the key named like the `has_and_belongs_to_many` `relation` a list of labels of the
+    /// target: `projects: [rails, loco]` writes one join row per label, with both ids from
+    /// [`identify`]. Rails' inline habtm fixtures; the join table needs no file of its own.
+    #[must_use]
+    pub fn habtm<R: Relation>(mut self, relation: R) -> Self {
+        let _ = relation;
+        let hops = R::hops();
+        assert!(
+            R::KIND == "has_and_belongs_to_many" && hops.len() == 2,
+            "fixtures: `habtm({})` needs a has_and_belongs_to_many",
+            R::NAME
+        );
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == <R::Source as Model>::TABLE)
+            .unwrap_or_else(|| {
+                panic!(
+                    "fixtures: `habtm({})` before `table::<{}>()`",
+                    R::NAME,
+                    <R::Source as Model>::NAME
+                )
+            });
+        set.habtm
+            .push((R::NAME, hops[0].to_table, hops[0].to_col, hops[1].from_col));
+        self
+    }
+
     /// The labels of `M`'s table, in file order.
     #[must_use]
     pub fn labels<M: Model>(&self) -> Vec<&str> {
@@ -184,6 +216,11 @@ impl Fixtures {
         for set in &self.tables {
             for row in &set.rows {
                 statements.push(set.statement(row, now, db.dialect())?);
+            }
+        }
+        for set in &self.tables {
+            for row in &set.rows {
+                statements.extend(set.joins(row, db.dialect())?);
             }
         }
         let count = statements.len();
@@ -263,12 +300,57 @@ fn scalar_text(value: &Yaml) -> Option<String> {
 }
 
 impl TableSet {
+    /// The join rows of the row's `habtm` keys.
+    fn joins(&self, row: &Row, dialect: Dialect) -> Result<Vec<Statement>> {
+        let mut out = Vec::new();
+        for (key, join, owner, target) in &self.habtm {
+            let Some(value) = row.values.get(*key) else {
+                continue;
+            };
+            let Yaml::Sequence(labels) = value else {
+                return Err(Error::Configuration(format!(
+                    "fixtures {} `{}`: `{key}` must be a list of labels",
+                    self.table, row.label
+                )));
+            };
+            for label in labels {
+                let label = scalar_text(label).ok_or_else(|| {
+                    Error::Configuration(format!(
+                        "fixtures {} `{}`: `{key}` must be a list of labels",
+                        self.table, row.label
+                    ))
+                })?;
+                let sql = match dialect {
+                    Dialect::Sqlite => {
+                        format!("INSERT INTO \"{join}\" (\"{owner}\", \"{target}\") VALUES (?, ?)")
+                    }
+                    Dialect::Postgres => format!(
+                        "INSERT INTO \"{join}\" (\"{owner}\", \"{target}\") VALUES ($1, $2)"
+                    ),
+                };
+                out.push(Statement {
+                    reports: Vec::new(),
+                    skip_cache: false,
+                    asynchronous: false,
+                    internal: false,
+                    label: None,
+                    sql: sql.into(),
+                    binds: vec![Bind::I64(identify(&row.label)), Bind::I64(identify(&label))],
+                });
+            }
+        }
+        Ok(out)
+    }
+
     fn statement(&self, row: &Row, now: Timestamp, dialect: Dialect) -> Result<Statement> {
         let at = |detail: String| {
             Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
         };
         let mut given: BTreeMap<&str, Bind> = BTreeMap::new();
         for (key, value) in &row.values {
+            if self.habtm.iter().any(|(name, ..)| name == key) {
+                continue;
+            }
             if let Some((_, column)) = self.refs.iter().find(|(name, _)| name == key) {
                 let label =
                     scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;

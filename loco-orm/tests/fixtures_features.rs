@@ -26,8 +26,15 @@ pub struct Author {
     pub updated_at: Timestamp,
 }
 
+#[model(table = "fx_tags")]
+pub struct Tag {
+    pub id: Id<Tag>,
+    pub name: String,
+}
+
 #[model(table = "fx_posts")]
 #[belongs_to(author: Author)]
+#[has_and_belongs_to_many(tags: Tag, join_table = "fx_posts_tags")]
 pub struct Post {
     pub id: Id<Post>,
     pub author_id: Id<Author>,
@@ -48,24 +55,36 @@ mary:
   created_at: 2020-01-02 03:04:05
 ";
 
+const TAGS: &str = "
+rust:
+  name: Rust
+orm:
+  name: ORM
+";
+
 const POSTS: &str = "
 welcome:
   title: Welcome
   author: david
   meta: {tags: [a, b], n: 2}
+  tags: [rust, orm]
 second:
   title: Second
   author: mary
   meta: {}
+  tags: [orm]
 ";
 
 fn fixtures() -> Fixtures {
     Fixtures::new()
         .table::<Author>(AUTHORS)
         .unwrap()
+        .table::<Tag>(TAGS)
+        .unwrap()
         .table::<Post>(POSTS)
         .unwrap()
         .refer(Post::author)
+        .habtm(Post::tags)
 }
 
 async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
@@ -91,7 +110,7 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
             "jsonb",
         ),
     };
-    for table in ["fx_posts", "fx_authors"] {
+    for table in ["fx_posts_tags", "fx_posts", "fx_tags", "fx_authors"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
             .run(db)
             .await?;
@@ -103,6 +122,16 @@ async fn schema(db: &Db, dialect: Dialect) -> Result<()> {
     .await?;
     raw::execute(&format!(
         "CREATE TABLE fx_posts (id {pk}, author_id {int} NOT NULL REFERENCES fx_authors(id), title {text} NOT NULL, meta {json} NOT NULL)"
+    ))
+    .run(db)
+    .await?;
+    raw::execute(&format!(
+        "CREATE TABLE fx_tags (id {pk}, name {text} NOT NULL)"
+    ))
+    .run(db)
+    .await?;
+    raw::execute(&format!(
+        "CREATE TABLE fx_posts_tags (post_id {int} NOT NULL, tag_id {int} NOT NULL)"
     ))
     .run(db)
     .await?;
@@ -120,7 +149,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     {
         // Loaded in a transaction, then rolled back by dropping it: the next test starts clean.
         let tx = db.begin().await?;
-        assert_eq!(fx.load(&tx).await?, 4);
+        assert_eq!(fx.load(&tx).await?, 9);
         let david: Author = fx.get("david", &tx).await?;
         assert_eq!(david.id.into_inner(), identify("david"));
         assert_eq!(david.name, "David david", "$LABEL is the row's label");
@@ -141,6 +170,18 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         assert_eq!(welcome.meta.0["tags"][1], "b");
         let author = welcome.related(Post::author).first(&tx).await?.unwrap();
         assert_eq!(author.name, "David david");
+        let tags = welcome
+            .related(Post::tags)
+            .order_by(Tag::name)
+            .all(&tx)
+            .await?;
+        assert_eq!(
+            tags.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
+            ["ORM", "Rust"],
+            "inline habtm labels wrote the join rows"
+        );
+        let second: Post = fx.get("second", &tx).await?;
+        assert_eq!(second.related(Post::tags).all(&tx).await?.len(), 1);
         assert_eq!(Author::query().all(&tx).await?.len(), 2);
         assert_eq!(fx.labels::<Post>(), ["welcome", "second"]);
     }
@@ -183,7 +224,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     fx.load(&tx).await?;
     tx.commit().await?;
     assert_eq!(Post::query().all(db).await?.len(), 2);
-    for table in ["fx_posts", "fx_authors"] {
+    for table in ["fx_posts_tags", "fx_posts", "fx_tags", "fx_authors"] {
         raw::execute(&format!("DROP TABLE {table}")).run(db).await?;
     }
     Ok(())

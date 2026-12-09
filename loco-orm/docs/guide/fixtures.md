@@ -46,6 +46,9 @@ welcome:
   author: david
 ```
 
+`habtm(Post::tags)` makes the key `tags` a list of labels of the target: `tags: [rust, orm]`
+writes one join row per label.
+
 There is no ERB. A `<%` in a value is an error rather than text; compute values in
 Rust, or write them out.
 
@@ -74,7 +77,7 @@ starts from the same rows without truncating tables. `commit` keeps them (a seed
 Not yet implemented, with the Rails behaviour they would match
 (deferred: fixtures):
 
-- Inline `has_and_belongs_to_many` label lists and join-table fixture files.
+- Join-table fixture files (inline lists are built: section 2).
 - Polymorphic label references (`author: david (Person)`), `_fixture: model_class:`
   and enum names in YAML.
 - Fixture files in subdirectories, `omap` ordering and a binary-column file loader.
