@@ -20,11 +20,11 @@
 
 use std::future::Future;
 
-use crate::error::{Op, Result, ValidationErrors};
-use crate::exec::{Executor, Savepoint, Transaction, TxRef};
 use super::assoc::Owns;
 use super::graph::{Has, IntoChild, Kid};
 use super::Writable;
+use crate::error::{Op, Result, ValidationErrors};
+use crate::exec::{Executor, Savepoint, Transaction, TxRef};
 use crate::load::{Many, OptionalOne};
 use crate::model::Keyed;
 use crate::model::{Draft, Model};
@@ -291,7 +291,8 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.before_destroy.push(Box::new(move |row, _| callback(row)));
+        self.before_destroy
+            .push(Box::new(move |row, _| callback(row)));
         self
     }
 
@@ -516,7 +517,8 @@ impl<M: Model + Keyed + Writable> Pending<M> {
         G: IntoChild<R::Target, I>,
         Has<R, G::Child>: Kid<M> + 'static,
     {
-        self.kids.push(Box::new(Has::<R, G::Child>::new(child.__into_child())));
+        self.kids
+            .push(Box::new(Has::<R, G::Child>::new(child.__into_child())));
     }
 
     /// Build the record of a `has_one`.
@@ -527,9 +529,9 @@ impl<M: Model + Keyed + Writable> Pending<M> {
         G: IntoChild<R::Target, I>,
         Has<R, G::Child>: Kid<M> + 'static,
     {
-        self.kids.push(Box::new(Has::<R, G::Child>::new(child.__into_child())));
+        self.kids
+            .push(Box::new(Has::<R, G::Child>::new(child.__into_child())));
     }
-
 }
 
 impl<M: Model> Pending<M> {
@@ -544,7 +546,6 @@ impl<M: Model> Pending<M> {
     pub fn is_empty(&self) -> bool {
         self.kids.is_empty()
     }
-
 }
 
 impl<M: Model> Pending<M> {
@@ -706,7 +707,11 @@ impl<M: Model> Chain<M> {
         kids: &mut K,
         db: &E,
     ) -> Result<()> {
-        let Staged { save, write, mut built } = pending;
+        let Staged {
+            save,
+            write,
+            mut built,
+        } = pending;
         let fresh = op == Op::Create;
         for finish in write.into_iter().rev() {
             finish(row)?;

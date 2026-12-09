@@ -58,7 +58,10 @@ crate::ser_model!(BkAuditLog);
 impl Callbacks for BkDeveloper {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_create_with_children(|_, pending| {
-            pending.build(BkDeveloper::audit_logs, BkAuditLog::new().message("Computer created"));
+            pending.build(
+                BkDeveloper::audit_logs,
+                BkAuditLog::new().message("Computer created"),
+            );
             Ok(())
         });
     }
