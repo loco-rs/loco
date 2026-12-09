@@ -1470,6 +1470,10 @@ struct MorphInfo {
     /// `no_from`: no `From<Key>` per target, for targets that share a key type (D235): the
     /// reference is built from the enum's variants.
     no_from: bool,
+    /// `scope = f`: a `fn(Query<Target>) -> Query<Target>` applied to every target when this
+    /// field is loaded (Rails `belongs_to :x, -> { where .. }, polymorphic: true`, D510b);
+    /// reads only, a write ignores it.
+    scope: Option<Expr>,
     /// `counter_cache = col`: every target's count column, moved when this record is written
     /// (Rails `belongs_to :x, polymorphic: true, counter_cache: true`).
     counter_cache: Option<Ident>,
@@ -2150,6 +2154,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut touch = false;
     let mut touch_columns: Vec<Ident> = Vec::new();
     let mut no_from = false;
+    let mut scope: Option<Expr> = None;
     let mut counter_cache = None;
     let mut foreign_type = None;
     let mut foreign_key = None;
@@ -2249,6 +2254,11 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
                 no_from = true;
                 continue;
             }
+            // `scope = f`: a typed scope over every target (D510b).
+            Meta::NameValue(pair) if pair.path.is_ident("scope") => {
+                scope = Some(pair.value.clone());
+                continue;
+            }
             // The lower-case flag `touch` is not a model: models are CamelCase.
             Meta::Path(path) if path.is_ident("touch") => {
                 touch = true;
@@ -2330,6 +2340,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         touch,
         touch_columns,
         no_from,
+        scope,
         counter_cache,
         foreign_type,
         foreign_key,
@@ -6107,6 +6118,7 @@ impl<'a> Generator<'a> {
                             impl #p::ThroughJoin for #name {
                                 type Via = #via;
                                 type Join = <#through as #p::Relation>::Target;
+                                type JoinRel = #through;
                                 const JOIN_NAME: &'static str = <#through as #p::Relation>::NAME;
                                 const DEPENDENT: ::core::option::Option<#p::Dependent> = #dependent;
                                 #counter
@@ -6495,6 +6507,15 @@ impl<'a> Generator<'a> {
                                     ::std::string::String::clone(__value)
                                 },
                                 #list,
+                                __db,
+                            ).await?;
+                        };
+                    }
+                    if let Some(scope) = &morph.scope {
+                        return quote! {
+                            let #map = #p::load_by_keys_scoped::<#ty, E>(
+                                #list,
+                                { let __s: fn(#p::Query<#ty>) -> #p::Query<#ty> = #scope; __s },
                                 __db,
                             ).await?;
                         };

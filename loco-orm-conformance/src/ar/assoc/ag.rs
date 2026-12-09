@@ -79,12 +79,27 @@ pub struct AgSponsor {
     pub sponsorable: Option<AgSponsorable>,
     #[morph_to(crate::ar::assoc::ah::AhMember = "Member", no_from, foreign_type = sponsorable_type, foreign_key = sponsorable_id)]
     pub thing: Option<AgThing>,
+    #[morph_to(crate::ar::assoc::ah::AhMember = "Member", no_from, foreign_type = sponsorable_type, foreign_key = sponsorable_id, scope = ernie)]
+    pub sponsorable_with_conditions: Option<AgSponsorableWithConditions>,
     pub sponsor_type: Option<String>,
     pub sponsor_id: Option<i64>,
 }
 crate::ser_model!(AgSponsor);
 
 impl crate::ser::Ser for AgSponsorableRecord {
+    fn ser(&self) -> serde_json::Value {
+        match self {
+            Self::AhMember(m) => m.ser(),
+        }
+    }
+}
+
+/// `-> { where name: "Ernie" }` on `sponsorable_with_conditions`.
+fn ernie(q: Query<crate::ar::assoc::ah::AhMember>) -> Query<crate::ar::assoc::ah::AhMember> {
+    q.filter(crate::ar::assoc::ah::AhMember::name.eq("Ernie"))
+}
+
+impl crate::ser::Ser for AgSponsorableWithConditionsRecord {
     fn ser(&self) -> serde_json::Value {
         match self {
             Self::AhMember(m) => m.ser(),
@@ -123,3 +138,25 @@ impl crate::ser::Ser for AgShParentRecord {
         }
     }
 }
+
+/// `Attachment` (`attachment.rb`): `belongs_to :record, polymorphic: true`, over `Author`.
+#[model(table = "attachments")]
+pub struct AgAttachment {
+    pub id: Id<AgAttachment>,
+    #[morph_to(crate::schema::a::Author = "Author", no_from)]
+    pub record: AgAttachmentRecordOf,
+}
+crate::ser_model!(AgAttachment);
+
+/// `Translation` (`translation.rb`): `belongs_to :attachment, autosave: true`.
+#[model(table = "translations")]
+#[belongs_to(attachment: AgAttachment, foreign_key = attachment_id, autosave)]
+pub struct AgTranslation {
+    pub id: Id<AgTranslation>,
+    pub locale: String,
+    #[column(name = "key")]
+    pub key_: String,
+    pub value: String,
+    pub attachment_id: Option<Id<AgAttachment>>,
+}
+crate::ser_model!(AgTranslation);

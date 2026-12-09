@@ -7,6 +7,7 @@ use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, Stric
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::ar::assoc::bk::BkDeveloper;
+use loco_orm_conformance::ar::assoc::f3::AuthorFavorite;
 use loco_orm_conformance::ar::ij;
 use loco_orm_conformance::ar::ij::{Author as IjAuthor, Post as IjPost};
 use loco_orm_conformance::prelude::*;
@@ -97,11 +98,21 @@ async fn associations__has_many_through_associations__test_save_returns_falsy_wh
 #[tokio::test]
 async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks(
 ) {
-    // the callback is on the join association (`has_many :pet_treasures, before_add:`) and reads `added.pet` of the join record a through `<<` builds; a through attach fires the through relation's callbacks, not the join relation's.
-    if gap("association-callbacks-build") {
-        return;
-    }
-    unreachable!("known gap: association-callbacks-build");
+    // the callback is on the join association (`has_many :pet_treasures, before_add:` / `after_add:`)
+    // and reads the join row's pet; a through `<<` runs the join relation's callbacks on the join
+    // row it writes (D460). The owner is stored: an unsaved owner has no typed form.
+    use loco_orm_conformance::ar::assoc::cb::{CbPet, CbTreasure, CbTreasureAfter};
+    let cx = Cx::new(&["pets", "owners"]).await;
+    let tx = cx.tx().await;
+    let mochi = CbPet::find(3, &tx).await.unwrap();
+    let before = CbTreasure::new().name("sentient").create(&tx).await.unwrap();
+    before.assoc(CbTreasure::pets).push(&mochi, &tx).await.unwrap();
+    let pets = before.related(CbTreasure::pets).all(&tx).await;
+    check("L1652", &relation("Pet", &pets));
+    let after = CbTreasureAfter::new().name("sentient").create(&tx).await.unwrap();
+    after.assoc(CbTreasureAfter::pets).push(&mochi, &tx).await.unwrap();
+    let pets = after.related(CbTreasureAfter::pets).all(&tx).await;
+    check("L1652", &relation("Pet", &pets));
 }
 
 #[tokio::test]
@@ -615,10 +626,27 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
 
 #[tokio::test]
 async fn associations__test_preload_with_grouping_sets_inverse_association() {
-    if gap("inverse-of") {
-        return;
-    }
-    unreachable!("known gap: inverse-of");
+    let cx = Cx::new(&["author_favorites", "authors"]).await;
+    let tx = cx.tx().await;
+    let favorites = AuthorFavorite::query().order_by(AuthorFavorite::id).all(&tx).await.unwrap();
+    // `Preloader.new(records: favorites, associations: [:author, :favorite_author])`: both
+    // `belongs_to` read the one `authors` table, so one statement serves the pair.
+    let (favorites, sql) = capture(async {
+        Preloader::on(favorites)
+            .with(AuthorFavorite::author)
+            .with(AuthorFavorite::favorite_author)
+            .run(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    check("L1151", &sql.statements.len());
+    let (_, reads) = capture(async {
+        let first = favorites.first().unwrap();
+        (first.author().is_some(), first.favorite_author().is_some())
+    })
+    .await;
+    check("L1156", &reads.statements.len());
 }
 
 #[tokio::test]
