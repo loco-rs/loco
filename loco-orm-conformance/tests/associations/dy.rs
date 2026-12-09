@@ -8,7 +8,7 @@
 use crate::common::gap;
 use loco_orm_conformance::ar::assoc::Client;
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
-use loco_orm_conformance::ar::dy::DyFirmCompany;
+use loco_orm_conformance::ar::dy::{DyFirmCompany, DyNode};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies`.
@@ -40,26 +40,51 @@ async fn associations__belongs_to_associations__test_eager_loading_wont_mutate_o
     check("L92", &!owner.change().will_save_change_to(Client::firm_id));
 }
 
+/// `fixtures :nodes`.
+const NODES: &[&str] = &["nodes"];
+
 #[tokio::test]
 async fn associations__belongs_to_associations__test_tracking_change_from_persisted_record_to_new_record(
 ) {
-    // `node.parent = Node.new(..)`; `node.save!` saves the new parent first: autosaving a new
-    // `belongs_to` target is unit AU's (D209).
-    if gap("autosave") {
-        return;
-    }
-    unreachable!("known gap: autosave");
+    use loco_orm_conformance::fixtures::nodes::CHILD_ONE_OF_A;
+    let cx = Cx::new(NODES).await;
+    let tx = cx.tx().await;
+    let node = DyNode::query().filter(DyNode::id.eq(Id::new(CHILD_ONE_OF_A))).one(&tx).await.unwrap();
+    // `assert_not_nil node.parent`.
+    let old_parent = DyNode::find(node.parent_id.unwrap(), &tx).await.unwrap();
+    check("L1708", &old_parent);
+    check("L1709", &node.clone().change().association_changed(DyNode::parent));
+    let untouched = node.clone().change().update_saved(&tx).await.unwrap();
+    check("L1710", &untouched.association_previously_changed(DyNode::parent));
+    // `node.parent = Node.new(..)`: nothing is written until the save.
+    let graph = Graph::update(node.clone().change())
+        .belongs_to(DyNode::parent, DyNode::new().name("Child three"));
+    check("L1713", &graph.association_changed(DyNode::parent));
+    check("L1714", &untouched.association_previously_changed(DyNode::parent));
+    let saved = graph.save_saved(&tx).await.unwrap();
+    check("L1717", &(*saved).clone().change().association_changed(DyNode::parent));
+    check("L1718", &saved.association_previously_changed(DyNode::parent));
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_tracking_change_from_nil_to_new_record() {
-    // `node.parent = Node.new(..)` then `parent_changed?` before the save: change tracking is the
-    // foreign-key column (`association_changed`), and an unsaved parent has no key until the save
-    // writes it, so the pre-save `parent_changed?` is not expressible (D209).
-    if gap("autosave") {
-        return;
-    }
-    unreachable!("known gap: autosave");
+    use loco_orm_conformance::fixtures::nodes::GRANDPARENT;
+    let cx = Cx::new(NODES).await;
+    let tx = cx.tx().await;
+    let node = DyNode::query().filter(DyNode::id.eq(Id::new(GRANDPARENT))).one(&tx).await.unwrap();
+    check("L1753", &node.parent_id);
+    // Rails answers `nil` here (`target_changed?` with a nil target); loco's `false` maps to `None`.
+    check("L1754", &node.clone().change().association_changed(DyNode::parent).then_some(true));
+    let untouched = node.clone().change().update_saved(&tx).await.unwrap();
+    check("L1755", &untouched.association_previously_changed(DyNode::parent));
+    // `node.parent = Node.new(..)`.
+    let graph = Graph::update(node.clone().change())
+        .belongs_to(DyNode::parent, DyNode::new().name("Great-grandparent"));
+    check("L1758", &graph.association_changed(DyNode::parent));
+    check("L1759", &untouched.association_previously_changed(DyNode::parent));
+    let saved = graph.save_saved(&tx).await.unwrap();
+    check("L1762", &(*saved).clone().change().association_changed(DyNode::parent));
+    check("L1763", &saved.association_previously_changed(DyNode::parent));
 }
 
 #[tokio::test]
