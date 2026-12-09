@@ -1446,22 +1446,22 @@ async fn calculations__test_should_calculate_grouped_by_function_with_table_alia
 async fn calculations__test_count_with_from_option() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let from = Company::query()
+    let derived = Company::query()
         .from_query(Company::query())
         .count(&tx)
         .await;
-    check("L804", &from);
-    let from = Account::filter(Account::credit_limit.eq(50))
+    check("L804", &derived);
+    let derived = Account::filter(Account::credit_limit.eq(50))
         .from_query(Account::query())
         .count(&tx)
         .await;
-    check("L805", &from);
-    let from = Company::filter(Company::type_.eq("Firm"))
+    check("L805", &derived);
+    let derived = Company::filter(Company::type_.eq("Firm"))
         .from_query(Company::query())
         .select(count_of(Company::type_))
         .one(&tx)
         .await;
-    check("L807", &from);
+    check("L807", &derived);
 }
 
 #[tokio::test]

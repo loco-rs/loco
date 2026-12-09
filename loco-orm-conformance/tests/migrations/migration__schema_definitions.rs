@@ -15,7 +15,9 @@ use loco_orm_conformance::prelude::*;
 
 fn only(s: &Schema) -> RecordedOp {
     let mut ops = s.recorded();
-    assert_eq!(ops.len(), 1, "one recorded operation");
+    if ops.len() != 1 {
+        panic!("one recorded operation expected, got {}", ops.len());
+    }
     ops.remove(0)
 }
 
