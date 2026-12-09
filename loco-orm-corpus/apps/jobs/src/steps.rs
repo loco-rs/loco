@@ -205,11 +205,13 @@ async fn j06(db: &Db) -> Value {
 
 /// J07 batch_progress_literal_prefix: labels starting with the literal `nightly_`.
 async fn j07(db: &Db) -> Value {
-    let mut rows = Batch::all(db).await.unwrap();
-    rows.sort_by(|a, b| (&a.label, a.id.get()).cmp(&(&b.label, b.id.get())));
+    let rows = Batch::filter(Batch::label.starts_with("nightly_"))
+        .order_by((Batch::label, Batch::id))
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         rows.iter()
-            .filter(|b| b.label.starts_with("nightly_"))
             .map(|b| {
                 json!({"label": b.label, "total_jobs": b.total_jobs, "pending_jobs": b.pending_jobs,
                 "failed_jobs": b.failed_jobs, "finished_at": b.finished_at.map(ts)})
@@ -218,6 +220,8 @@ async fn j07(db: &Db) -> Value {
     )
 }
 
+/// GAP(J09): no typed JSON-path predicate (args.tenant_id = 42 as a JSON number), so the
+/// match runs client-side; counts as deferred(json-path-filter), not agree.
 /// J09 jobs_for_tenant: ready/scheduled webhooks jobs whose args.tenant_id equals the JSON number 42.
 async fn j09(db: &Db) -> Value {
     let q = Queue::filter(Queue::name.eq("webhooks".to_string()))
@@ -242,19 +246,15 @@ async fn j09(db: &Db) -> Value {
 /// J10 class_failure_counts: failed jobs whose class starts with the literal `Billing::`.
 async fn j10(db: &Db) -> Value {
     let rows = Job::filter(Job::status.eq("failed".to_string()))
+        .filter(Job::job_class.starts_with("Billing::"))
         .order_by(Job::job_class)
+        .group_by(Job::job_class)
+        .select((Job::job_class, loco_orm::expr::count()))
         .all(db)
         .await
         .unwrap();
-    let mut out: Vec<(String, i64)> = Vec::new();
-    for j in rows.iter().filter(|j| j.job_class.starts_with("Billing::")) {
-        match out.last_mut() {
-            Some((c, n)) if *c == j.job_class => *n += 1,
-            _ => out.push((j.job_class.clone(), 1)),
-        }
-    }
     Value::Array(
-        out.into_iter()
+        rows.into_iter()
             .map(|(c, n)| json!({"job_class": c, "count": n}))
             .collect(),
     )
