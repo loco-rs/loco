@@ -1,6 +1,6 @@
 {
- "verify": 88,
- "asof": "2026-12-09 00:27 UTC: verify 88 green (AG batch 2, BE batch 3 merged); QR, SR, BE, AG, IN accepted and verifying",
+ "verify": 89,
+ "asof": "2026-12-09 00:55 UTC: verify 89 green (BE sti + statement-transaction merged); QR, SR, AG, IN, BE bundle accepted and verifying",
  "hist": [
   [
    16,
@@ -341,6 +341,11 @@
    88,
    4666,
    4817
+  ],
+  [
+   89,
+   4671,
+   4822
   ]
  ],
  "units": [
@@ -407,7 +412,7 @@
   [
    "AG",
    "Association writes (D392)",
-   "Batch 2 merged (v88); batch 3 accepted, verifying"
+   "Batch 3 accepted, verifying"
   ],
   [
    "AH",
@@ -417,17 +422,17 @@
   [
    "QR",
    "Relation and query (D394)",
-   "Batch 3 accepted, verifying"
+   "Batch 3 GREEN pending merge; addendum 3 accepted, verifying"
   ],
   [
    "BE",
    "Base, STI, enum, callbacks (D395)",
-   "Batch 3 merged (v88); STI batch accepted, verifying"
+   "STI batch merged (v89); bundle (after-commit, AsText, schema reflect) accepted, verifying"
   ],
   [
    "SR",
    "Serialization, schema (D396)",
-   "Accepted, verifying"
+   "Accepted, verifying; next batch (ids-writer, readonly, table prefix) building"
   ],
   [
    "IN",
@@ -443,7 +448,7 @@
   ],
   [
    "2 ActiveRecord",
-   "4,666/4,987 SQLite, 4,817/5,150 Postgres (98% target)",
+   "4,671/4,989 SQLite, 4,822/5,152 Postgres (98% target)",
    "not met"
   ],
   [
