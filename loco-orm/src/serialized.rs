@@ -5,7 +5,8 @@
 //! reads NULL (and the JSON text `null`, and a blank blob) as the class' empty value: `{}` for
 //! `Hash`, `[]` for `Array`. [`Serialized<T>`] is that reading for a JSON or `text` column and
 //! [`SerializedBlob<T>`] for a `binary` column that holds the document's bytes. Only the read
-//! side differs from `Json<T>`: a value is written as the document, `None` is written as NULL.
+//! side differs from `Json<T>`: a value is written as the document; `None` and the empty value
+//! (`{}`, `[]`) are written as NULL.
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -30,11 +31,17 @@ pub struct SerializedBlob<T>(pub T);
 
 impl<T> SqlType for Serialized<T>
 where
-    T: Serialize + DeserializeOwned + Default + Clone + Send + Sync + 'static,
+    T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
 {
     const LOGICAL: LogicalType = LogicalType::Json;
+    /// The empty value is written as NULL, as Rails dumps `{}` / `[]` of a class-constrained
+    /// `serialize` as `nil`; a NULL reads back as the empty value, so the round trip holds.
     fn to_bind(&self) -> Bind {
-        Json(self.0.clone()).to_bind()
+        if self.0 == T::default() {
+            Bind::Null(LogicalType::Json)
+        } else {
+            Json(self.0.clone()).to_bind()
+        }
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         match row.get_json(index)? {

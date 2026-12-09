@@ -3483,6 +3483,13 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 
 A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the driver's limit: SQLite 32766, PostgreSQL 65535; Rails' `bind_params_length` is 999 on SQLite) is rendered again with the integer and text values of its `IN` lists written as literals. Other values keep binding; a statement still past the limit fails in the driver.
 
+### 4.9.2 Trimmed JSON (D396)
+
+`Serializable::new(&model).only(..).except(..).include(rel, Spec)` renders a model's serde output with Rails' `serializable_hash` options, columns and relations named by typed constants. `Serialized<T>` writes the empty document as NULL.
+
+### 4.9.3 App-defined column coders (D396)
+
+`Coded<C>` is a `text` column read and written by the app's own `Codec` (`dump(&Value) -> Option<String>`, `load(Option<&str>) -> Result<Value, String>`): Rails' `serialize :x, coder: C` and a custom attribute type over a text column. A `None` dump writes SQL NULL; a `load` error is a decode error that names the column. The model field is `Option<Coded<C>>`, the value is `.0`; the column compares and binds as text. Dumping runs when the statement is built, so an assignment alone never calls the coder.
 ### 4.9.2 Drafts from a record and table-name settings (D395)
 
 `Model::new_from(&record)` is a create shape holding every column but the key and the record timestamps (Rails `dup`); the create shape is `Clone`. A column whose value equals its `#[column(initial = f)]` is not a change of a new record (`will_save_change_to`). `#[model(table_prefix = "..", table_suffix = "..", singular)]` shape the derived table name (`<prefix><name><suffix>`, `singular` keeps the singular); an explicit `table = ".."` is used as written. `Callbacks::before_write_in(draft, op, db)` is a `before_create`/`before_update` that receives a `Primary` executor and may write other rows; an `Err` stops the write, and a hooked update inside a transaction runs in a savepoint so the hook's rows go back with it. `Callbacks::before_commit_in(&self, op, tx)` writes inside the committing transaction (before the COMMIT, once per row) and `Callbacks::after_commit_in(&self, op, db)` writes on the pool after it; they take concrete `&Transaction`/`&Db`, and a write made by `after_commit_in` runs its own hook, so a model guards by `op`.

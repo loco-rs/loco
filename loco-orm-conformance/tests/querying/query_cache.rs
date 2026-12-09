@@ -744,9 +744,11 @@ async fn query_cache__test_exec_query_clear_cache() {
     }
 }
 
+/// Left gapped: Rails dumps the `Topic` *object* (its attribute set, `!ruby/object:Topic`) into
+/// the YAML payload and queries by that text. A model has no Ruby object graph to dump, so the
+/// bind, and the in-place `topic.title = ..` that changes it, have no typed counterpart.
 #[tokio::test]
 async fn query_cache__test_query_serialized_active_record() {
-    // `serialize :topic, coder: YAML` (a model in a YAML column) has no typed counterpart.
     if known_gap(OracleDialect::Sqlite, "serialized-attribute")
         || known_gap(OracleDialect::Postgres, "serialized-attribute")
     {
@@ -754,11 +756,58 @@ async fn query_cache__test_query_serialized_active_record() {
     }
 }
 
+/// `serialize :payload, coder: YAML`: `--- text\n` in the column.
+pub struct YamlText;
+
+impl Codec for YamlText {
+    type Value = String;
+    fn dump(value: &String) -> Option<String> {
+        Some(format!("--- {value}\n"))
+    }
+    fn load(text: Option<&str>) -> Result<String, String> {
+        let text = text.ok_or_else(|| "NULL payload".to_owned())?;
+        text.strip_prefix("--- ")
+            .and_then(|t| t.strip_suffix('\n'))
+            .map(str::to_owned)
+            .ok_or_else(|| format!("not a YAML scalar: {text:?}"))
+    }
+}
+
+/// `QuerySerializedParamTest::YAMLObj` (`yaml_objs`: `payload text`).
+#[model(table = "yaml_objs")]
+pub struct YamlObj {
+    pub id: Id<YamlObj>,
+    pub payload: Option<Coded<YamlText>>,
+}
+
 #[tokio::test]
 async fn query_cache__test_query_serialized_string() {
-    if known_gap(OracleDialect::Sqlite, "serialized-attribute")
-        || known_gap(OracleDialect::Postgres, "serialized-attribute")
-    {
-        return;
-    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `create_table :yaml_objs { |t| t.text :payload }` (the test's own `setup`).
+    let ddl = match OracleDialect::current() {
+        OracleDialect::Sqlite => {
+            "CREATE TABLE yaml_objs (id integer PRIMARY KEY AUTOINCREMENT NOT NULL, payload text)"
+        }
+        OracleDialect::Postgres => "CREATE TABLE yaml_objs (id serial PRIMARY KEY, payload text)",
+    };
+    raw::execute(ddl).run(&tx).await.unwrap();
+    // `YAMLObj.create!(payload: "payload")`, then `YAMLObj.find_by!(payload: "payload")`: the
+    // string is bound as its YAML text, both on the INSERT and in the WHERE.
+    let made = YamlObj::new()
+        .payload(Coded::<YamlText>("payload".to_owned()))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = YamlObj::filter(YamlObj::payload.eq(Coded::<YamlText>("payload".to_owned())))
+        .first(&tx)
+        .await
+        .unwrap();
+    let record = |o: &YamlObj| {
+        serde_json::json!({
+            "__record": "QuerySerializedParamTest::YAMLObj",
+            "attributes": {"id": o.id.get(), "payload": o.payload.as_ref().map(|p| p.0.clone())},
+        })
+    };
+    check("L967", &found.as_ref().map(record));
 }

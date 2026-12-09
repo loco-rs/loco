@@ -9,8 +9,8 @@ help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized
    |
    | / impl<T> SqlType for Serialized<T>
    | | where
-   | |     T: Serialize + DeserializeOwned + Default + Clone + Send + Sync + 'static,
-   | |_______________________________________-------________________________________^
+   | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+   | |_______________________________________-------____________________________________________^
    |                                         |
    |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
@@ -36,8 +36,8 @@ help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized
    |
    | / impl<T> SqlType for Serialized<T>
    | | where
-   | |     T: Serialize + DeserializeOwned + Default + Clone + Send + Sync + 'static,
-   | |_______________________________________-------________________________________^
+   | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+   | |_______________________________________-------____________________________________________^
    |                                         |
    |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
@@ -58,8 +58,8 @@ help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized
    |
    | / impl<T> SqlType for Serialized<T>
    | | where
-   | |     T: Serialize + DeserializeOwned + Default + Clone + Send + Sync + 'static,
-   | |_______________________________________-------________________________________^
+   | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+   | |_______________________________________-------____________________________________________^
    |                                         |
    |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`
@@ -85,8 +85,8 @@ help: the trait `SqlType` is conditionally implemented for `loco_orm::Serialized
    |
    | / impl<T> SqlType for Serialized<T>
    | | where
-   | |     T: Serialize + DeserializeOwned + Default + Clone + Send + Sync + 'static,
-   | |_______________________________________-------________________________________^
+   | |     T: Serialize + DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+   | |_______________________________________-------____________________________________________^
    |                                         |
    |                                         unsatisfied requirement introduced here: `NoDefault: std::default::Default`
    = note: required for `loco_orm::Serialized<NoDefault>` to implement `SqlType`

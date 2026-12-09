@@ -17,5 +17,5 @@ help: the trait `loco_orm::expr::Operand<client::firm_id, loco_orm::Id<Firm>>` i
              `&loco_orm::Id<M, K>` implements `loco_orm::expr::Operand<X, loco_orm::Id<M, K>>`
              `&str` implements `loco_orm::expr::Operand<X, String>`
              `Attr<T>` implements `loco_orm::expr::Operand<X, Attr<T>>`
-             `Expr<S, T, N>` implements `loco_orm::expr::Operand<X, T>`
+             `Coded<C>` implements `loco_orm::expr::Operand<X, Coded<C>>`
            and $N others
