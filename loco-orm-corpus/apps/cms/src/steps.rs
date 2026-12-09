@@ -14,8 +14,8 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::r#gen::{digest, sha_hex};
 use crate::schema::{
-    Attachment, Author, Comment, Page, PageLineage, PageSubtree, PageVersion, Post, RankedPost,
-    Redirect, Tag, Tagging,
+    Attachment, Author, Comment, CommentThread, Page, PageLineage, PageSubtree, PageVersion, Post,
+    RankedPost, Redirect, Tag, Tagging,
 };
 use loco_orm::expr::JsonPath;
 use loco_orm::sql::{count, count_of, row_number, sum, Window};
@@ -326,12 +326,11 @@ async fn s06(db: &Db) -> Value {
     .all(db)
     .await
     .unwrap();
-    fn build(rows: &[Comment], parent: Option<i64>) -> Vec<Value> {
+    fn build(rows: &[Comment], parent: Option<Id<Comment>>) -> Vec<Value> {
         rows.iter()
             .filter(|c| c.parent_id == parent)
             .map(|c| {
-                let id = *c.id.get();
-                json!({"id": id, "author_name": c.author_name, "replies": build(rows, Some(id))})
+                json!({"id": *c.id.get(), "author_name": c.author_name, "replies": build(rows, Some(c.id))})
             })
             .collect()
     }
@@ -1087,19 +1086,20 @@ async fn s32(db: &Db) -> Value {
                 .unwrap(),
         }
         .with_timezone(&Utc);
-        let r = execute(
-            "UPDATE posts SET status = 'scheduled', publish_at = ?, updated_at = ? WHERE id = 3",
-        )
-        .bind(utc)
-        .bind(now())
-        .run(db)
-        .await;
+        let r = Post::filter(Post::id.eq(Id::<Post>::new(3)))
+            .change()
+            .status("scheduled")
+            .publish_at(Some(utc))
+            .updated_at(now())
+            .update_all(db)
+            .await;
         if let Err(e) = r {
             return err(&e);
         }
-        let (p,) = query::<(Timestamp,)>("SELECT publish_at FROM posts WHERE id = 3")
-            .one(db)
+        let p = Post::find(Id::<Post>::new(3), db)
             .await
+            .unwrap()
+            .publish_at
             .unwrap();
         out.push(Value::String(fmt(p)));
     }
@@ -1110,18 +1110,23 @@ async fn s32(db: &Db) -> Value {
 async fn s33(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            execute("UPDATE comments SET status = 1, updated_at = ? WHERE id = 5")
-                .bind(now())
-                .run(tx)
+            let c = Comment::find(Id::<Comment>::new(5), tx).await?;
+            Comment::filter(Comment::id.eq(c.id))
+                .change()
+                .status(1)
+                .updated_at(now())
+                .update_all(tx)
                 .await?;
-            execute("UPDATE posts SET comments_count = comments_count + 1 WHERE id = (SELECT commentable_id FROM comments WHERE id = 5 AND commentable_type = 'Post')")
-                .run(tx)
-                .await?;
-            let (status, count) = query::<(i64, i64)>(
-                "SELECT c.status, p.comments_count FROM comments c JOIN posts p ON p.id = c.commentable_id WHERE c.id = 5",
-            )
-            .one(tx)
-            .await?;
+            if c.commentable_type == "Post" {
+                Post::counters([Id::<Post>::new(c.commentable_id)])
+                    .add(Post::comments_count, 1)
+                    .update(tx)
+                    .await?;
+            }
+            let status = Comment::find(c.id, tx).await?.status;
+            let count = Post::find(Id::<Post>::new(c.commentable_id), tx)
+                .await?
+                .comments_count;
             Ok(json!({"status": status, "comments_count": count}))
         })
         .await;
@@ -1132,24 +1137,25 @@ async fn s33(db: &Db) -> Value {
 async fn s34(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let per_post = query::<(i64, i64)>(
-                "SELECT commentable_id, COUNT(*) FROM comments
-                 WHERE ip_address = '203.0.113.7' AND status = 1 AND commentable_type = 'Post'
-                 GROUP BY commentable_id ORDER BY commentable_id",
-            )
-            .all(tx)
-            .await?;
-            let updated = execute(
-                "UPDATE comments SET status = 2, updated_at = ? WHERE ip_address = '203.0.113.7' AND status IN (0, 1)",
-            )
-            .bind(now())
-            .run(tx)
-            .await?;
+            let spam = || Comment::filter(Comment::ip_address.eq("203.0.113.7"));
+            let per_post = spam()
+                .filter(Comment::status.eq(1i16) & Comment::commentable_type.eq("Post"))
+                .order_by(Comment::commentable_id)
+                .group_by(Comment::commentable_id)
+                .select((Comment::commentable_id, count()))
+                .all(tx)
+                .await?;
+            let updated = spam()
+                .filter(Comment::status.in_list([0i16, 1]))
+                .change()
+                .status(2)
+                .updated_at(now())
+                .update_all(tx)
+                .await?;
             for (post, n) in &per_post {
-                execute("UPDATE posts SET comments_count = comments_count - ? WHERE id = ?")
-                    .bind(*n)
-                    .bind(*post)
-                    .run(tx)
+                Post::counters([Id::<Post>::new(*post)])
+                    .add(Post::comments_count, -*n)
+                    .update(tx)
                     .await?;
             }
             Ok(json!({"updated": updated, "posts_touched": per_post.len()}))
@@ -1162,21 +1168,32 @@ async fn s34(db: &Db) -> Value {
 async fn s35(db: &Db) -> Value {
     let r: Result<Value, E> = db
         .transaction(async |tx| {
-            let (post,) = query::<(i64,)>("SELECT commentable_id FROM comments WHERE id = 1").one(tx).await?;
-            let (n,) = query::<(i64,)>(
-                "WITH RECURSIVE t(id) AS (SELECT id FROM comments WHERE id = 1
-                   UNION ALL SELECT c.id FROM comments c JOIN t ON c.parent_id = t.id)
-                 SELECT COUNT(*) FROM t",
+            let root = Id::<Comment>::new(1);
+            let post = Comment::find(root, tx).await?.commentable_id;
+            let n = Query::<CommentThread>::recursive_cte(
+                Comment::filter(Comment::id.eq(root)).select(Comment::id),
+                |t| {
+                    t.join_on::<Comment, _, _>(Comment::parent_id.eq(CommentThread::id))
+                        .select(Comment::id)
+                },
             )
-            .one(tx)
+            .count(tx)
             .await?;
-            execute("DELETE FROM comments WHERE id = 1").run(tx).await?;
-            execute("UPDATE posts SET comments_count = (SELECT COUNT(*) FROM comments WHERE commentable_type = 'Post' AND commentable_id = ? AND status = 1) WHERE id = ?")
-                .bind(post)
-                .bind(post)
-                .run(tx)
+            Comment::filter(Comment::id.eq(root)).delete_all(tx).await?;
+            let cnt = Comment::filter(
+                Comment::commentable_type.eq("Post")
+                    & Comment::commentable_id.eq(post)
+                    & Comment::status.eq(1i16),
+            )
+            .count(tx)
+            .await?;
+            Post::filter(Post::id.eq(Id::<Post>::new(post)))
+                .change()
+                .comments_count(cnt as i32)
+                .no_touch()
+                .update_all(tx)
                 .await?;
-            let (cc,) = query::<(i64,)>("SELECT comments_count FROM posts WHERE id = ?").bind(post).one(tx).await?;
+            let cc = Post::find(Id::<Post>::new(post), tx).await?.comments_count;
             Ok(json!({"deleted": n, "comments_count": cc}))
         })
         .await;

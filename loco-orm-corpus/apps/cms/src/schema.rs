@@ -255,10 +255,12 @@ pub struct Comment {
     pub id: Id<Comment>,
     pub commentable_type: String,
     pub commentable_id: i64,
-    pub parent_id: Option<i64>,
+    pub parent_id: Option<Id<Comment>>,
     pub author_name: String,
     pub status: i16,
+    pub ip_address: Option<String>,
     pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 #[model]
@@ -347,4 +349,11 @@ pub struct PageSubtree {
     pub id: Id<Page>,
     pub path: String,
     pub depth: i32,
+}
+
+/// The reply walk of cms.35: a comment and every reply below it (a recursive CTE).
+#[model(table = "comment_thread")]
+pub struct CommentThread {
+    #[key]
+    pub id: Id<Comment>,
 }
