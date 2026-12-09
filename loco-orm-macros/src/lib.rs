@@ -3703,6 +3703,7 @@ impl<'a> Generator<'a> {
                             primary_key: #is_key,
                             readonly: #readonly_col,
                             generated: #generated_col,
+                            encryption: <#ty as #p::SqlType>::ENCRYPTION,
                         }
                     });
                     let trimmed = field.char_len.is_some();
@@ -3777,6 +3778,7 @@ impl<'a> Generator<'a> {
                                 primary_key: false,
                                 readonly: false,
                                 generated: false,
+                                encryption: ::core::option::Option::None,
                             }
                         });
                         let mask = morph.shared_mask();
@@ -3794,6 +3796,7 @@ impl<'a> Generator<'a> {
                                     primary_key: false,
                                     readonly: false,
                                     generated: false,
+                                    encryption: ::core::option::Option::None,
                                 }
                             });
                         }

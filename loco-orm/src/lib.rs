@@ -121,8 +121,8 @@ pub use load::{
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
 pub use model::{
-    Callbacks, Column, DelegatedInfo, Draft, Keyed, Model, Op, Ordered, Record, Required,
-    SoftDelete, StiWithin, Writable,
+    Callbacks, Column, DelegatedInfo, Draft, EncryptedColumn, Keyed, Model, Op, Ordered, Record,
+    Required, SoftDelete, StiWithin, Writable,
 };
 pub use present::{Attribute, Attributes};
 pub use query::{

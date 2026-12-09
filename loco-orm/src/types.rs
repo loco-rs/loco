@@ -280,6 +280,9 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// The SQL type.
     #[doc(hidden)]
     const LOGICAL: LogicalType;
+    /// Set by `Encrypted<S>`: how the column is encrypted (Rails `encrypts`).
+    #[doc(hidden)]
+    const ENCRYPTION: Option<crate::model::EncryptedColumn> = None;
     /// The bind for this value.
     #[doc(hidden)]
     fn to_bind(&self) -> Bind;

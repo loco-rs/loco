@@ -280,6 +280,10 @@ impl<S: Scheme> PartialEq for Encrypted<S> {
 
 impl<S: Scheme> SqlType for Encrypted<S> {
     const LOGICAL: LogicalType = LogicalType::Text;
+    const ENCRYPTION: Option<crate::model::EncryptedColumn> = Some(crate::model::EncryptedColumn {
+        deterministic: S::DETERMINISTIC,
+        downcase: S::DOWNCASE,
+    });
     fn to_bind(&self) -> Bind {
         if let Some(text) = &self.2 {
             return Bind::Text(text.clone());
