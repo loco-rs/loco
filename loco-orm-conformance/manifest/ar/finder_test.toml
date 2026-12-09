@@ -206,8 +206,9 @@ area = "querying"
 ruby = "test_exists_with_polymorphic_relation"
 class = "FinderTest"
 kind = "def"
-status = "na(R03)"
-tags = ["t1e:was:port"]
+status = "deferred(fixture-post-taggings-comment)"
+decision = "D784"
+tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]
 id = "finder__test_exists_with_string"

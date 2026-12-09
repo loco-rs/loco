@@ -4,11 +4,13 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
 
+use loco_orm::expr::{count_distinct, sum, Window};
 use loco_orm::prelude::*;
 use rust_decimal::RoundingStrategy;
 use serde_json::{json, Value};
 
-use crate::schema::{Account, Book, Entry, ExchangeRate, Hold, Journal, Period};
+use crate::posting::{self, PostError};
+use crate::schema::{Account, BalanceSnapshot, Book, Entry, ExchangeRate, Hold, Journal, Period};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -28,6 +30,10 @@ pub const ALL: &[(&str, Step)] = &[
     ("G13", |db| Box::pin(g13(db))),
     ("G14", |db| Box::pin(g14(db))),
     ("G15", |db| Box::pin(g15(db))),
+    ("G16", |db| Box::pin(g16(db))),
+    ("G17", |db| Box::pin(g17(db))),
+    ("G18", |db| Box::pin(g18(db))),
+    ("G19", |db| Box::pin(g19(db))),
 ];
 
 fn dec(d: Decimal, scale: u32) -> String {
@@ -46,15 +52,14 @@ fn day(s: &str) -> Date {
     Date::parse_from_str(s, "%Y-%m-%d").unwrap()
 }
 
-/// A posted entry joined to its journal and account (loaded app-side, filters pushed down).
-struct Line {
-    id: i64,
-    journal_id: i64,
-    line_no: i16,
-    date: Date,
-    amount: Decimal,
-    currency: String,
-    account: Account,
+/// Posted entries of one book joined to their journal and account (typed joins).
+macro_rules! posted {
+    ($book:expr) => {
+        Entry::query()
+            .join_on::<Journal, _, _>(Entry::journal_id.eq(Journal::id.raw()))
+            .join_on::<Account, _, _>(Entry::account_id.eq(Account::id.raw()))
+            .filter(Journal::book_id.eq($book) & Journal::status.eq("posted"))
+    };
 }
 
 async fn book_id(db: &Db, slug: &str) -> i64 {
@@ -77,43 +82,8 @@ async fn accounts(db: &Db, book: i64) -> BTreeMap<i64, Account> {
         .collect()
 }
 
-/// Posted entries of `book` whose journal date is in `[from, to]` (either bound optional), in
-/// total order (date, journal id, line_no).
-async fn lines(db: &Db, book: i64, from: Option<&str>, to: Option<&str>) -> Vec<Line> {
-    let accts = accounts(db, book).await;
-    let mut js = Journal::filter(Journal::book_id.eq(book)).filter(Journal::status.eq("posted"));
-    if let Some(f) = from {
-        js = js.filter(Journal::effective_date.ge(day(f)));
-    }
-    if let Some(t) = to {
-        js = js.filter(Journal::effective_date.le(day(t)));
-    }
-    let journals = js.all(db).await.unwrap();
-    let dates: BTreeMap<i64, Date> = journals
-        .iter()
-        .map(|j| (*j.id.get(), j.effective_date))
-        .collect();
-    let ids: Vec<i64> = dates.keys().copied().collect();
-    let mut out = Vec::new();
-    for chunk in ids.chunks(400) {
-        let es = Entry::filter(Entry::journal_id.in_list(chunk.to_vec()))
-            .all(db)
-            .await
-            .unwrap();
-        for e in es {
-            out.push(Line {
-                id: *e.id.get(),
-                journal_id: e.journal_id,
-                line_no: e.line_no,
-                date: dates[&e.journal_id],
-                amount: e.amount,
-                currency: e.currency,
-                account: accts[&e.account_id].clone(),
-            });
-        }
-    }
-    out.sort_by_key(|l| (l.date, l.journal_id, l.line_no));
-    out
+fn z(v: Option<Decimal>) -> Decimal {
+    v.unwrap_or(Decimal::ZERO)
 }
 
 fn display(kind: &str, v: Decimal) -> Decimal {
@@ -143,71 +113,106 @@ async fn g01(db: &Db) -> Value {
     Value::Array(out)
 }
 
-/// G02 trial_balance as of 2026-02-28.
+/// G02 trial_balance as of 2026-02-28: grouped conditional sums.
 async fn g02(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
-    let ls = lines(db, book, None, Some("2026-02-28")).await;
-    let mut accts: BTreeMap<(String, String), (Decimal, Decimal)> = BTreeMap::new();
-    let mut totals: BTreeMap<String, (Decimal, Decimal)> = BTreeMap::new();
-    for l in &ls {
-        let (dr, cr) = if l.amount.is_sign_positive() {
-            (l.amount, Decimal::ZERO)
-        } else {
-            (Decimal::ZERO, -l.amount)
-        };
-        let a = accts
-            .entry((l.account.code.clone(), l.currency.clone()))
-            .or_default();
-        a.0 += dr;
-        a.1 += cr;
-        let t = totals.entry(l.currency.clone()).or_default();
-        t.0 += dr;
-        t.1 += cr;
-    }
+    let asof = day("2026-02-28");
+    let rows = posted!(book)
+        .filter(Journal::effective_date.le(asof))
+        .group_by((Account::code, Entry::currency))
+        .select((
+            Account::code,
+            Entry::currency,
+            sum(Entry::amount).filter(Entry::amount.gt(Decimal::ZERO)),
+            sum(Entry::amount).filter(Entry::amount.lt(Decimal::ZERO)),
+        ))
+        .order_by(Account::code)
+        .all(db)
+        .await
+        .unwrap();
+    let totals = posted!(book)
+        .filter(Journal::effective_date.le(asof))
+        .group_by(Entry::currency)
+        .select((
+            Entry::currency,
+            sum(Entry::amount).filter(Entry::amount.gt(Decimal::ZERO)),
+            sum(Entry::amount).filter(Entry::amount.lt(Decimal::ZERO)),
+        ))
+        .order_by(Entry::currency)
+        .all(db)
+        .await
+        .unwrap();
     json!({
-        "accounts": accts.iter().map(|((code, cur), (d, c))| json!({
-            "code": code, "currency": cur, "debits": dec(*d, 4), "credits": dec(*c, 4), "net": dec(*d - *c, 4)
-        })).collect::<Vec<_>>(),
-        "totals": totals.iter().map(|(cur, (d, c))| json!({
-            "currency": cur, "debits": dec(*d, 4), "credits": dec(*c, 4)
+        "accounts": rows.iter().map(|(code, cur, d, c)| {
+            let (d, c) = (z(*d), Decimal::ZERO - z(*c));
+            json!({"code": code, "currency": cur, "debits": dec(d, 4), "credits": dec(c, 4), "net": dec(d - c, 4)})
+        }).collect::<Vec<_>>(),
+        "totals": totals.iter().map(|(cur, d, c)| json!({
+            "currency": cur, "debits": dec(z(*d), 4), "credits": dec(Decimal::ZERO - z(*c), 4)
         })).collect::<Vec<_>>(),
     })
 }
 
-/// G03 account_statement for 1000, February 2026.
+/// G03 account_statement for 1000, February 2026: opening by `SUM`, running by a window sum.
 async fn g03(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
-    let ls: Vec<Line> = lines(db, book, None, Some("2026-02-28"))
+    let (feb, end) = (day("2026-02-01"), day("2026-02-28"));
+    let opening = z(posted!(book)
+        .filter(Account::code.eq("1000") & Journal::effective_date.lt(feb))
+        .sum(Entry::amount, db)
         .await
-        .into_iter()
-        .filter(|l| l.account.code == "1000")
+        .unwrap());
+    let rows = posted!(book)
+        .filter(
+            Account::code.eq("1000")
+                & Journal::effective_date.ge(feb)
+                & Journal::effective_date.le(end),
+        )
+        .select((
+            Journal::effective_date,
+            Entry::journal_id,
+            Entry::line_no,
+            Entry::amount,
+            sum(Entry::amount).over(Window::new().order_by((
+                Journal::effective_date,
+                Entry::journal_id,
+                Entry::line_no,
+            ))),
+        ))
+        .order_by((Journal::effective_date, Entry::journal_id, Entry::line_no))
+        .all(db)
+        .await
+        .unwrap();
+    let mut closing = opening;
+    let lines: Vec<Value> = rows
+        .iter()
+        .map(|(date, jid, line, amount, cum)| {
+            closing = opening + z(*cum);
+            json!({"effective_date": date.to_string(), "journal_id": jid, "line_no": line,
+                   "amount": dec(*amount, 4), "running": dec(closing, 4)})
+        })
         .collect();
-    let feb = day("2026-02-01");
-    let opening: Decimal = ls.iter().filter(|l| l.date < feb).map(|l| l.amount).sum();
-    let mut running = opening;
-    let mut rows = Vec::new();
-    for l in ls.iter().filter(|l| l.date >= feb) {
-        running += l.amount;
-        rows.push(json!({
-            "effective_date": l.date.to_string(), "journal_id": l.journal_id, "line_no": l.line_no,
-            "amount": dec(l.amount, 4), "running": dec(running, 4)
-        }));
-    }
-    json!({"opening": dec(opening, 4), "lines": rows, "closing": dec(running, 4)})
+    json!({"opening": dec(opening, 4), "lines": lines, "closing": dec(closing, 4)})
 }
 
-/// G04 balance_sheet as of 2025-12-31.
+/// G04 balance_sheet as of 2025-12-31: display balance per kind from grouped sums.
 async fn g04(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
-    let ls = lines(db, book, None, Some("2025-12-31")).await;
-    let mut by: BTreeMap<String, Decimal> = BTreeMap::new();
-    for kind in ["asset", "liability", "equity"] {
-        by.insert(kind.to_owned(), Decimal::ZERO);
-    }
-    for l in &ls {
-        if let Some(t) = by.get_mut(&l.account.kind) {
-            *t += display(&l.account.kind, l.amount);
-        }
+    let rows = posted!(book)
+        .filter(Journal::effective_date.le(day("2025-12-31")))
+        .filter(Account::kind.in_list(vec!["asset", "liability", "equity"]))
+        .group_by(Account::kind)
+        .select((Account::kind, sum(Entry::amount)))
+        .order_by(Account::kind)
+        .all(db)
+        .await
+        .unwrap();
+    let mut by: BTreeMap<String, Decimal> = ["asset", "equity", "liability"]
+        .iter()
+        .map(|k| ((*k).to_owned(), Decimal::ZERO))
+        .collect();
+    for (kind, total) in rows {
+        by.insert(kind.clone(), display(&kind, z(total)));
     }
     Value::Array(
         by.iter()
@@ -216,32 +221,33 @@ async fn g04(db: &Db) -> Value {
     )
 }
 
-/// G05 income_statement_2025.
+/// G05 income_statement_2025: grouped sums over revenue and expense accounts.
 async fn g05(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
-    let ls = lines(db, book, Some("2025-01-01"), Some("2025-12-31")).await;
-    let mut by: BTreeMap<String, (String, Decimal)> = BTreeMap::new();
-    for l in ls
-        .iter()
-        .filter(|l| l.account.kind == "revenue" || l.account.kind == "expense")
-    {
-        let e = by
-            .entry(l.account.code.clone())
-            .or_insert_with(|| (l.account.kind.clone(), Decimal::ZERO));
-        e.1 += display(&l.account.kind, l.amount);
-    }
+    let rows = posted!(book)
+        .filter(
+            Journal::effective_date.ge(day("2025-01-01"))
+                & Journal::effective_date.le(day("2025-12-31")),
+        )
+        .filter(Account::kind.in_list(vec!["revenue", "expense"]))
+        .group_by((Account::code, Account::kind))
+        .select((Account::code, Account::kind, sum(Entry::amount)))
+        .order_by(Account::code)
+        .all(db)
+        .await
+        .unwrap();
     let mut net = Decimal::ZERO;
-    for (kind, v) in by.values() {
+    let mut lines = Vec::new();
+    for (code, kind, total) in rows {
+        let v = display(&kind, z(total));
         if kind == "revenue" {
-            net += *v
+            net += v
         } else {
-            net -= *v
+            net -= v
         }
+        lines.push(json!({"code": code, "kind": kind, "amount": dec(v, 4)}));
     }
-    json!({
-        "lines": by.iter().map(|(c, (k, v))| json!({"code": c, "kind": k, "amount": dec(*v, 4)})).collect::<Vec<_>>(),
-        "net_income": dec(net, 4),
-    })
+    json!({"lines": lines, "net_income": dec(net, 4)})
 }
 
 /// G06 journal_detail of anchor-j-fx.
@@ -269,28 +275,27 @@ async fn g06(db: &Db) -> Value {
     })
 }
 
-/// G07 unbalanced_journals (app-side grouping; the group/having path is a later slice).
+/// G07 unbalanced_journals: `GROUP BY journal, currency HAVING SUM(amount) <> 0`.
 async fn g07(db: &Db) -> Value {
-    let es = Entry::all(db).await.unwrap();
-    let mut sums: BTreeMap<(i64, String), Decimal> = BTreeMap::new();
-    for e in es {
-        *sums.entry((e.journal_id, e.currency)).or_default() += e.amount;
-    }
-    let mut ids: Vec<i64> = sums
-        .iter()
-        .filter(|(_, v)| !v.is_zero())
-        .map(|((j, _), _)| *j)
-        .collect();
+    let rows = Entry::query()
+        .group_by((Entry::journal_id, Entry::currency))
+        .having(sum(Entry::amount).ne(Decimal::ZERO))
+        .select(Entry::journal_id)
+        .order_by(Entry::journal_id)
+        .all(db)
+        .await
+        .unwrap();
+    let mut ids = rows;
     ids.dedup();
     json!(ids)
 }
 
-async fn active_holds(db: &Db, account: i64) -> Vec<Hold> {
-    Hold::filter(Hold::account_id.eq(account))
+async fn holds_sum(db: &Db, account: i64) -> Decimal {
+    z(Hold::filter(Hold::account_id.eq(account))
         .filter(Hold::status.eq("active"))
-        .all(db)
+        .sum(Hold::amount, db)
         .await
-        .unwrap()
+        .unwrap())
 }
 
 /// G08 available_balance.
@@ -301,11 +306,7 @@ async fn g08(db: &Db) -> Value {
     for code in ["W-ALICE", "W-BOB"] {
         let a = accts.values().find(|a| a.code == code).unwrap();
         let disp = display(&a.kind, a.balance);
-        let holds: Decimal = active_holds(db, *a.id.get())
-            .await
-            .iter()
-            .map(|h| h.amount)
-            .sum();
+        let holds = holds_sum(db, *a.id.get()).await;
         out.push(json!({"code": code, "display": dec(disp, 4), "holds": dec(holds, 4), "available": dec(disp - holds, 4)}));
     }
     Value::Array(out)
@@ -315,7 +316,6 @@ async fn g08(db: &Db) -> Value {
 async fn g09(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     let asof = day("2026-02-28");
-    let ls = lines(db, book, None, Some("2026-02-28")).await;
     let accts = accounts(db, book).await;
     let mut list: Vec<&Account> = accts
         .values()
@@ -324,11 +324,11 @@ async fn g09(db: &Db) -> Value {
     list.sort_by(|a, b| a.code.cmp(&b.code));
     let mut out = Vec::new();
     for a in list {
-        let bal: Decimal = ls
-            .iter()
-            .filter(|l| l.account.id.get() == a.id.get())
-            .map(|l| l.amount)
-            .sum();
+        let bal = z(posted!(book)
+            .filter(Account::code.eq(a.code.as_str()) & Journal::effective_date.le(asof))
+            .sum(Entry::amount, db)
+            .await
+            .unwrap());
         let disp = display(&a.kind, bal);
         let r = ExchangeRate::filter(ExchangeRate::base.eq(a.currency.as_str()))
             .filter(ExchangeRate::quote.eq("USD"))
@@ -346,20 +346,26 @@ async fn g09(db: &Db) -> Value {
     Value::Array(out)
 }
 
-/// G10 largest_journals_2025.
+/// G10 largest_journals_2025: grouped conditional sum, ordered by the aggregate.
 async fn g10(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
-    let ls = lines(db, book, Some("2025-01-01"), Some("2025-12-31")).await;
-    let mut by: BTreeMap<i64, Decimal> = BTreeMap::new();
-    for l in ls.iter().filter(|l| l.amount.is_sign_positive()) {
-        *by.entry(l.journal_id).or_default() += l.amount;
-    }
-    let mut v: Vec<(i64, Decimal)> = by.into_iter().collect();
-    v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    let total = || sum(Entry::amount).filter(Entry::amount.gt(Decimal::ZERO));
+    let rows = posted!(book)
+        .filter(
+            Journal::effective_date.ge(day("2025-01-01"))
+                & Journal::effective_date.le(day("2025-12-31")),
+        )
+        .group_by(Journal::id)
+        .select((Journal::id, total()))
+        .order_by((total().desc(), Journal::id))
+        .limit(10)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
-        v.into_iter()
+        rows.into_iter()
             .take(10)
-            .map(|(id, t)| json!({"id": id, "total_debit": dec(t, 4)}))
+            .map(|(id, t)| json!({"id": *id.get(), "total_debit": dec(z(t), 4)}))
             .collect(),
     )
 }
@@ -377,75 +383,104 @@ async fn g11(db: &Db) -> Value {
     Value::Array(ps.iter().map(|p| json!({"starts_on": p.starts_on.to_string(), "ends_on": p.ends_on.to_string(), "status": p.status})).collect())
 }
 
-/// G12 monthly_activity_2025 (application-side month bucketing).
+/// G12 monthly_activity_2025: grouped per day by the database, bucketed by month in the app
+/// (the SPEC allows application-side month truncation).
 async fn g12(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
-    let ls = lines(db, book, Some("2025-01-01"), Some("2025-12-31")).await;
-    let mut m: BTreeMap<String, (std::collections::BTreeSet<i64>, Decimal)> = BTreeMap::new();
-    for i in 1..=12 {
-        m.insert(format!("2025-{i:02}"), Default::default());
-    }
-    for l in &ls {
-        let e = m.get_mut(&l.date.format("%Y-%m").to_string()).unwrap();
-        e.0.insert(l.journal_id);
-        if l.amount.is_sign_positive() {
-            e.1 += l.amount;
-        }
+    let rows = posted!(book)
+        .filter(
+            Journal::effective_date.ge(day("2025-01-01"))
+                & Journal::effective_date.le(day("2025-12-31")),
+        )
+        .group_by(Journal::effective_date)
+        .select((
+            Journal::effective_date,
+            count_distinct(Journal::id),
+            sum(Entry::amount).filter(Entry::amount.gt(Decimal::ZERO)),
+        ))
+        .all(db)
+        .await
+        .unwrap();
+    let mut m: BTreeMap<String, (i64, Decimal)> = (1..=12)
+        .map(|i| (format!("2025-{i:02}"), (0, Decimal::ZERO)))
+        .collect();
+    for (date, n, debits) in rows {
+        let e = m.get_mut(&date.format("%Y-%m").to_string()).unwrap();
+        e.0 += n;
+        e.1 += z(debits);
     }
     Value::Array(
         m.iter()
-            .map(|(k, (j, d))| json!({"month": k, "journals": j.len(), "debits": dec(*d, 4)}))
+            .map(|(k, (j, d))| json!({"month": k, "journals": j, "debits": dec(*d, 4)}))
             .collect(),
     )
 }
 
-/// G13 snapshot_drift.
+/// G13 snapshot_drift: snapshots joined to the entries up to `as_of`, `HAVING SUM <> balance`.
 async fn g13(db: &Db) -> Value {
-    use crate::schema::BalanceSnapshot;
     let book = book_id(db, "acme-us").await;
-    let accts = accounts(db, book).await;
-    let ls = lines(db, book, None, None).await;
-    let mut snaps = BalanceSnapshot::all(db).await.unwrap();
-    snaps.sort_by_key(|s| (accts.get(&s.account_id).map(|a| a.code.clone()), s.as_of));
-    let mut out = Vec::new();
-    for s in snaps {
-        let Some(a) = accts.get(&s.account_id) else {
-            continue;
-        };
-        let live: Decimal = ls
-            .iter()
-            .filter(|l| l.account.id.get() == a.id.get() && l.date <= s.as_of)
-            .map(|l| l.amount)
-            .sum();
-        if live != s.balance {
-            out.push(json!({"code": a.code, "as_of": s.as_of.to_string()}));
-        }
-    }
-    Value::Array(out)
+    let rows = BalanceSnapshot::query()
+        .join_on::<Account, _, _>(
+            Account::id.raw().eq(BalanceSnapshot::account_id) & Account::book_id.eq(book),
+        )
+        .join_on::<Entry, _, _>(Entry::account_id.eq(Account::id.raw()))
+        .join_on::<Journal, _, _>(
+            Journal::id.raw().eq(Entry::journal_id)
+                & Journal::status.eq("posted")
+                & Journal::effective_date.le(BalanceSnapshot::as_of),
+        )
+        .group_by((
+            Account::code,
+            BalanceSnapshot::as_of,
+            BalanceSnapshot::balance,
+        ))
+        .having(sum(Entry::amount).ne(BalanceSnapshot::balance))
+        .select((Account::code, BalanceSnapshot::as_of))
+        .order_by((Account::code, BalanceSnapshot::as_of))
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(
+        rows.iter()
+            .map(|(code, as_of)| json!({"code": code, "as_of": as_of.to_string()}))
+            .collect(),
+    )
 }
 
 /// G14 keyset_vs_offset on W-ALICE, page 3 of 50.
 async fn g14(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
-    let mut ls: Vec<Line> = lines(db, book, None, None)
-        .await
-        .into_iter()
-        .filter(|l| l.account.code == "W-ALICE")
-        .collect();
-    ls.sort_by(|a, b| (b.date, b.id).cmp(&(a.date, a.id)));
-    let page = |from: usize| ls.iter().skip(from).take(50).collect::<Vec<_>>();
-    let keyset: Vec<&Line> = match page(50).last() {
-        Some(last) => ls
-            .iter()
-            .filter(|l| (l.date, l.id) < (last.date, last.id))
-            .take(50)
-            .collect(),
+    let page = |offset: u64| {
+        posted!(book)
+            .filter(Account::code.eq("W-ALICE"))
+            .select((Entry::id, Journal::effective_date, Entry::amount))
+            .order_by((Journal::effective_date.desc(), Entry::id.desc()))
+            .limit(50)
+            .offset(offset)
+    };
+    let page2 = page(50).all(db).await.unwrap();
+    let keyset = match page2.last() {
+        Some((last_id, last_date, _)) => posted!(book)
+            .filter(Account::code.eq("W-ALICE"))
+            .filter(
+                Journal::effective_date.lt(*last_date)
+                    | (Journal::effective_date.eq(*last_date) & Entry::id.lt(last_id.clone())),
+            )
+            .select((Entry::id, Journal::effective_date, Entry::amount))
+            .order_by((Journal::effective_date.desc(), Entry::id.desc()))
+            .limit(50)
+            .all(db)
+            .await
+            .unwrap(),
         None => Vec::new(),
     };
-    let offset = page(100);
-    let equal = keyset.iter().map(|l| l.id).eq(offset.iter().map(|l| l.id));
+    let offset = page(100).all(db).await.unwrap();
+    let equal = keyset
+        .iter()
+        .map(|r| r.0.clone())
+        .eq(offset.iter().map(|r| r.0.clone()));
     json!({
-        "rows": keyset.iter().map(|l| json!({"id": l.id, "effective_date": l.date.to_string(), "amount": dec(l.amount, 4)})).collect::<Vec<_>>(),
+        "rows": keyset.iter().map(|(id, d, a)| json!({"id": *id.get(), "effective_date": d.to_string(), "amount": dec(*a, 4)})).collect::<Vec<_>>(),
         "equal": equal,
     })
 }
@@ -455,7 +490,101 @@ async fn g15(db: &Db) -> Value {
     let book = book_id(db, "acme-us").await;
     let accts = accounts(db, book).await;
     let a = accts.values().find(|a| a.code == "W-ALICE").unwrap();
-    let mut hs = active_holds(db, *a.id.get()).await;
-    hs.sort_by(|a, b| (a.expires_at, &a.reference).cmp(&(b.expires_at, &b.reference)));
+    let hs = Hold::filter(Hold::account_id.eq(*a.id.get()))
+        .filter(Hold::status.eq("active"))
+        .order_by((Hold::expires_at, Hold::reference))
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(hs.iter().map(|h| json!({"reference": h.reference, "amount": dec(h.amount, 4), "expires_at": ts(h.expires_at)})).collect())
+}
+
+fn d(s: &str) -> Decimal {
+    s.parse().unwrap()
+}
+
+/// One posting in its own transaction; a validation error rolls it back and becomes the
+/// step's `{"error": ..}` value.
+async fn post_tx(
+    db: &Db,
+    book: i64,
+    ext_ref: Option<&str>,
+    date: &str,
+    legs: &[(&str, Decimal)],
+) -> Result<posting::Posted, PostError> {
+    db.transaction(async |tx| posting::post(tx, book, ext_ref, day(date), "step", legs, None).await)
+        .await
+}
+
+fn post_error(e: PostError) -> Value {
+    match e {
+        PostError::Validation(r) => json!({"error": format!("validation:{r}")}),
+        PostError::Db(e) if e.is_unique_violation() => json!({"error": "unique_violation"}),
+        PostError::Db(e) => panic!("{e}"),
+    }
+}
+
+async fn balances(db: &Db, book: i64, codes: &[&str], counts: bool) -> Value {
+    let by_code: BTreeMap<String, Account> = accounts(db, book)
+        .await
+        .into_values()
+        .map(|a| (a.code.clone(), a))
+        .collect();
+    Value::Array(
+        codes
+            .iter()
+            .map(|c| {
+                let a = &by_code[*c];
+                if counts {
+                    json!({"code": c, "balance": dec(a.balance, 4), "entries_count": a.entries_count})
+                } else {
+                    json!({"code": c, "balance": dec(a.balance, 4)})
+                }
+            })
+            .collect(),
+    )
+}
+
+/// G16 post_simple.
+async fn g16(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let legs = [("1000", d("125.5000")), ("4000", d("-125.5000"))];
+    match post_tx(db, book, Some("step-g16"), "2026-03-01", &legs).await {
+        Ok(p) => {
+            let j = Journal::find(p.journal_id, db).await.unwrap();
+            json!({"status": j.status, "posted_at": ts(j.posted_at.unwrap()),
+                   "balances": balances(db, book, &["1000", "4000"], true).await})
+        }
+        Err(e) => post_error(e),
+    }
+}
+
+/// G17 post_unbalanced.
+async fn g17(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let legs = [("1000", d("100.00")), ("4000", d("-99.99"))];
+    match post_tx(db, book, Some("step-g17"), "2026-03-01", &legs).await {
+        Ok(_) => json!("posted"),
+        Err(e) => post_error(e),
+    }
+}
+
+/// G18 post_into_closed_period.
+async fn g18(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let legs = [("1000", d("10.00")), ("4000", d("-10.00"))];
+    match post_tx(db, book, Some("step-g18"), "2025-12-15", &legs).await {
+        Ok(_) => json!("posted"),
+        Err(e) => post_error(e),
+    }
+}
+
+/// G19 post_idempotent_existing_ref.
+async fn g19(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let legs = [("1000", d("7.00")), ("4000", d("-7.00"))];
+    match post_tx(db, book, Some("anchor-j-1"), "2026-03-01", &legs).await {
+        Ok(p) => json!({"created": p.created, "journal_id": p.journal_id}),
+        Err(e) => post_error(e),
+    }
 }

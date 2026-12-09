@@ -1060,6 +1060,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::Max => ("MAX", false, 1),
         Func::Lower => ("LOWER", false, 1),
         Func::Upper => ("UPPER", false, 1),
+        Func::RTrim => ("RTRIM", false, 1),
         Func::Length => ("length", false, 1),
         Func::Abs => ("ABS", false, 1),
         Func::RowNumber => ("ROW_NUMBER", false, 0),
