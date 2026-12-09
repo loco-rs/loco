@@ -27,6 +27,7 @@ mod driver;
 mod render;
 
 pub mod coded;
+pub mod database_url;
 pub mod error;
 pub mod exec;
 pub mod expr;

@@ -6992,3 +6992,24 @@ comments) is `SELECT`, `WITH`, `EXPLAIN`, `SHOW`, `PRAGMA`, a transaction word (
 `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE`) or `SET`; anything else is refused.
 `is_read_statement(sql)` is public. The guard composes with `no_touch()` and `suppress()`. It is a
 value, so a task that holds `db` still writes; hand `&ro` to code that must not.
+
+## 173. Connection URLs as values, `DatabaseUrl` (ST, D1001)
+
+`DATABASE_URL` and `url:` keys are parsed into typed parts. The adapter is an enum, so an
+unknown scheme is an `Error::Configuration` at parse time; nothing reads the environment.
+
+```rust
+use loco_orm::database_url::{DatabaseConfigs, DatabaseUrl};
+
+let u = DatabaseUrl::parse("postgres://app:p%40ss@db:5433/shop?sslmode=require")?;
+assert_eq!(u.password.as_deref(), Some("p@ss"));           // percent-decoded
+assert_eq!(u.param("sslmode"), Some("require"));
+
+// The URL beats explicit keys part by part; what it leaves out keeps the explicit value.
+let configs = DatabaseConfigs::new().env("production", DatabaseUrl::parse("postgres://prod/app")?);
+let found = std::env::var("DATABASE_URL").ok();             // the caller reads it, once
+let effective = configs.resolve("production", found.as_deref())?;
+```
+
+SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is relative,
+`sqlite3::memory:` is in memory. `user`, `password` and `dbname` query keys set those fields.
