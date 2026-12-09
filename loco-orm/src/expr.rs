@@ -3,7 +3,7 @@
 use std::marker::PhantomData;
 use std::ops::{BitAnd, BitOr, Not};
 
-use crate::ast::{BinOp, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, WindowAst};
+use crate::ast::{BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, OrderAst, WindowAst};
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
@@ -1930,6 +1930,13 @@ pub fn lower<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::N
 /// `upper(expr)`.
 pub fn upper<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, String, X::Null> {
     Expr::from_node(Node::Func(Func::Upper, vec![expr.into_node()]))
+}
+
+/// `EXTRACT(part FROM expr)`: Arel's `Attribute#extract`. SQLite, which has no `EXTRACT`,
+/// reads the field with `strftime` (`date(..)` for [`DatePart::Date`]). NULL for a NULL
+/// argument.
+pub fn extract<X: IntoExpr>(part: DatePart, expr: X) -> Expr<X::Scope, i64, Nullable> {
+    Expr::from_node(Node::Func(Func::Extract(part), vec![expr.into_node()]))
 }
 
 /// `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the

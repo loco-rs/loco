@@ -38,6 +38,14 @@ pub struct UserStamp {
     pub created_at: Option<NaiveDateTime>,
 }
 
+/// `users` read through a `timestamp` column, the one `extract_test.rb` writes
+/// `table[:timestamp]` for. Only compiled, never read: the table has no such column.
+#[model(table = "users")]
+pub struct UserClock {
+    pub id: Id<User>,
+    pub timestamp: Option<NaiveDateTime>,
+}
+
 /// Arel's `products`.
 ///
 /// `tags` is `TEXT ARRAY` and `metadata` is `JSONB` (PostgreSQL's `jsonb`).

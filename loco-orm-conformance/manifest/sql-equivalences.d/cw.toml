@@ -1,0 +1,9 @@
+# CW (D562): Arel's Lateral node compiles `LATERAL (select)` alone; loco-orm's join carries it.
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_encloses_lateral_queries_in_parens"
+key = "L15"
+dialect = "postgres"
+reason = "unqualified-column+bind-vs-literal"
+rails = "LATERAL (SELECT id FROM \"users\" WHERE \"users\".\"name\" ILIKE 'foo%')"
+loco = 'SELECT "users"."id" FROM "users" INNER JOIN LATERAL (SELECT "users"."id" FROM "users" WHERE "users"."name" ILIKE $1) AS "bar" ON "bar"."id" = "users"."id"'

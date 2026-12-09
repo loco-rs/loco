@@ -164,7 +164,9 @@ pub mod sql {
         count, count_distinct, count_of, dense_rank, joined, lag, lead, length, lower, max, min, null,
         rank, row_number, sum, sum_distinct, upper, val, Bound, Frame, Window,
         cube, grouping_sets, rollup, together, GroupingElement,
+        extract,
     };
+    pub use crate::ast::DatePart;
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
 }

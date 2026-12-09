@@ -120,6 +120,7 @@ fn full_join_is_pinned() {
     ast.joins.push(JoinAst {
         source: None,
         left: false,
+        lateral: false,
         full: true,
         assoc: None,
         table: "users",
@@ -136,6 +137,7 @@ fn full_join_is_pinned() {
 fn join_on_chain_parentheses_are_pinned() {
     let mut ast = posts();
     ast.joins.push(JoinAst {
+        lateral: false,
         source: None,
         left: false,
         full: false,
@@ -153,6 +155,7 @@ fn join_on_chain_parentheses_are_pinned() {
         ),
     });
     ast.joins.push(JoinAst {
+        lateral: false,
         source: None,
         left: true,
         full: false,
@@ -430,6 +433,7 @@ fn row_locks_are_pinned() {
     );
     let mut joined = locked(posts(), LockWait::Nowait);
     joined.joins.push(JoinAst {
+        lateral: false,
         source: None,
         left: true,
         full: false,
@@ -631,6 +635,7 @@ fn plain_random_select(rng: &mut Rng, depth: usize) -> SelectAst {
     }
     for _ in 0..rng.below(3) {
         ast.joins.push(JoinAst {
+            lateral: false,
             source: None,
             left: rng.chance(50),
             full: false,

@@ -60,6 +60,28 @@ pub enum Func {
     DenseRank,
     Lag,
     Lead,
+    /// `EXTRACT(<part> FROM expr)`.
+    Extract(DatePart),
+}
+
+/// The field `EXTRACT` reads from a date or timestamp (Arel's `Attribute#extract`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DatePart {
+    Year,
+    Month,
+    Day,
+    Hour,
+    Minute,
+    Second,
+    /// The day of the week, 0 (Sunday) to 6.
+    DayOfWeek,
+    /// The day of the year.
+    DayOfYear,
+    /// Seconds since the Unix epoch.
+    Epoch,
+    /// Arel's `extract("date")`: spelled `EXTRACT(DATE FROM x)`; PostgreSQL has no such field
+    /// and rejects it, SQLite renders `date(x)`.
+    Date,
 }
 
 /// The unit of a window frame.
@@ -563,6 +585,8 @@ pub struct JoinAst {
     /// A select joined as a derived table (`JOIN (select) AS alias`, D247): `alias` names it and
     /// `table` is unused.
     pub source: Option<Box<SelectAst>>,
+    /// `JOIN LATERAL (select) AS alias` (D562): the derived table may read the tables before it.
+    pub lateral: bool,
     /// The plural name of the relation this join follows, as Rails' `reflection.plural_name`
     /// (`None` for an explicit `join_on`); an alias for a taken table is built from it (D214).
     pub assoc: Option<&'static str>,

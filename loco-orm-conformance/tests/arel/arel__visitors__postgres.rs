@@ -3,7 +3,14 @@
 //! oracle skips.
 
 use loco_orm_conformance::arel::{name_does_not_match, name_matches, Product, User};
+use loco_orm::model;
 use loco_orm_conformance::prelude::*;
+
+/// The derived table `bar` of `Arel::Nodes::Lateral.new(subquery.as("bar"))`: its one column, `id`.
+#[model(table = "bar", key = none)]
+pub struct Bar {
+    pub id: Id<User>,
+}
 
 #[tokio::test]
 async fn arel__visitors__postgres__test_locking_defaults_to_for_update() {
@@ -351,4 +358,17 @@ async fn arel__visitors__postgres__test_nodes_notregexp_can_handle_case_insensit
 #[tokio::test]
 async fn arel__visitors__postgres__test_nodes_notregexp_can_handle_subqueries() {
     regexp_in_subquery(User::name.not_regexp("foo.*")).await;
+}
+
+/// `Nodes::Lateral.new(subquery)`: `LATERAL (SELECT id FROM users WHERE users.name ILIKE 'foo%')`.
+/// The typed join names the derived table, so the statement carries `AS "bar"` after the parens.
+#[tokio::test]
+async fn arel__visitors__postgres__test_encloses_lateral_queries_in_parens() {
+    let cx = Cx::arel().await;
+    let sub = User::filter(name_matches("foo%")).select(User::id);
+    let q = User::query()
+        .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(User::id))
+        .select(User::id);
+    let (_rows, sql) = capture(q.all(cx.db())).await;
+    check_sql("L15", &sql);
 }
