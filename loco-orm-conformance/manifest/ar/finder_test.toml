@@ -2038,7 +2038,9 @@ area = "querying"
 ruby = "test_find_by_one_attribute_that_is_an_aggregate"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_one_attribute_that_is_an_aggregate_with_one_attribute_difference"
@@ -2047,7 +2049,9 @@ area = "querying"
 ruby = "test_find_by_one_attribute_that_is_an_aggregate_with_one_attribute_difference"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_two_attributes_that_are_both_aggregates"
@@ -2056,7 +2060,9 @@ area = "querying"
 ruby = "test_find_by_two_attributes_that_are_both_aggregates"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_find_by_two_attributes_with_one_being_an_aggregate"
@@ -2065,7 +2071,9 @@ area = "querying"
 ruby = "test_find_by_two_attributes_with_one_being_an_aggregate"
 class = "FinderTest"
 kind = "def"
-status = "na(R02)"
+status = "port"
+decision = "D575"
+tags = ["was:na(R02)"]
 
 [[test]]
 id = "finder__test_dynamic_finder_on_one_attribute_with_conditions_returns_same_results_after_caching"
