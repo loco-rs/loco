@@ -7776,3 +7776,22 @@ create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error
 `CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
 (default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
 `Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.
+The stored case is kept on read. PostgreSQL only.
+
+## Generated columns, stored and virtual (SA, D951)
+
+`t.integer("total").generated("qty * price")` is a stored generated column; `t.string("lower_name").virtual_as("LOWER(name)")` is a virtual one (Rails `t.virtual .., as: .., stored: false`), computed when read. Both work in `create_table` and `change_table`. SQLite has both; PostgreSQL has stored columns, and virtual ones from PostgreSQL 18.
+
+`db.schema().table(..)` reports each generated column's expression (read back from the table's SQL on SQLite, where the pragma gives none) and whether it is virtual (`DbColumn::generated_virtual`), and `dump_schema` writes it back as `.generated(..)` or `.virtual_as(..)`.
+
+Mark the model field `#[column(generated)]`: it is read, but the create shape, the changeset and `new_from` have no way to write it, and it never counts as a required column. A raw write to it is refused by the database.
+
+```rust,ignore
+#[model(table = "people")]
+pub struct Person {
+    pub id: Id<Person>,
+    pub qty: i32,
+    #[column(generated)]
+    pub total: Option<i32>, // qty * price, filled by the database
+}
+```

@@ -1704,8 +1704,8 @@ struct FieldInfo {
     soft_delete: bool,
     /// `#[column(readonly)]` (Rails `attr_readonly`): the changeset has no setter for it.
     readonly: bool,
-    /// `#[column(generated)]` (a generated column, D790): the database computes it, so no
-    /// setter, no INSERT or UPDATE column; the row still reads it.
+    /// `#[column(generated)]` (Rails `t.virtual`): the database computes the column. It is
+    /// read back, and no create shape, changeset or params setter writes it.
     generated: bool,
     kind: FieldKind,
     /// The `#[validate(..)]` rules, each a statement over `__v` (the `Option<&T>` value)
@@ -1774,6 +1774,7 @@ struct Rule {
 impl FieldInfo {
     const fn required(&self) -> bool {
         !self.nullable
+            && !self.generated
             && !self.has_default
             && !self.managed
             && !self.key
@@ -2481,7 +2482,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut lock_version = false;
     let mut soft_delete = false;
     let mut readonly = false;
-    let mut gen_col = false;
+    let mut generated = false;
     let mut morph_attr = None;
     let mut rules: Vec<Rule> = Vec::new();
     let mut kept = Vec::new();
@@ -2497,7 +2498,10 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
                     ("readonly", Meta::Path(_)) => readonly = true,
-                    ("generated", Meta::Path(_)) => gen_col = true,
+                    ("generated", Meta::Path(_)) => {
+                        generated = true;
+                        readonly = true;
+                    }
                     ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
                     ("generate", Meta::NameValue(pair)) => {
                         let Expr::Path(path) = &pair.value else {
@@ -2876,8 +2880,8 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         stamp,
         lock_version,
         soft_delete,
-        readonly: readonly || gen_col,
-        generated: gen_col,
+        readonly,
+        generated,
         kind,
         rules,
         generate,

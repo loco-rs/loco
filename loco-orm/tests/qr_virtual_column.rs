@@ -45,10 +45,10 @@ fn sqlite_create(s: &mut Schema) {
         t.id();
         t.string("name");
         t.string("upper_name").generated("UPPER(name)");
-        t.string("lower_name").generated_virtual("LOWER(name)");
-        t.integer("octet_name").generated_virtual("LENGTH(name)");
+        t.string("lower_name").virtual_as("LOWER(name)");
+        t.integer("octet_name").virtual_as("LENGTH(name)");
         t.string("mutated_name")
-            .generated_virtual("REPLACE(name, 'l', 'L')");
+            .virtual_as("REPLACE(name, 'l', 'L')");
         t.integer("column1");
     });
 }
@@ -203,7 +203,7 @@ async fn adapters__virtual_column_test__test_change_table_as_stored_false() {
         &db,
         Some(|s| {
             s.change_table("qrv_virtual_columns", |t| {
-                t.string("reversed_name").generated_virtual("REVERSE(name)");
+                t.string("reversed_name").virtual_as("REVERSE(name)");
             });
         }),
     )
@@ -227,7 +227,7 @@ async fn adapters__virtual_column_test__test_change_table_without_stored_option(
         &db,
         Some(|s| {
             s.change_table("qrv_virtual_columns", |t| {
-                t.string("ascii_name").generated_virtual("ASCII(name)");
+                t.string("ascii_name").virtual_as("ASCII(name)");
             });
         }),
     )
@@ -254,7 +254,7 @@ async fn adapters__virtual_column_test__test_non_persisted_column() {
         Some(|s| {
             s.change_table("qrv_virtual_columns", |t| {
                 t.string("invalid_definition")
-                    .generated_virtual("LOWER(name)");
+                    .virtual_as("LOWER(name)");
             });
         }),
     )
@@ -292,7 +292,7 @@ async fn adapters__virtual_column_test__test_change_table_with_explicit_virtual_
     let db = common::sqlite().await;
     setup_with(&db, |s| {
         s.change_table("qrv_virtual_columns", |t| {
-            t.integer("incr_column1").generated_virtual("column1 + 1");
+            t.integer("incr_column1").virtual_as("column1 + 1");
         });
     })
     .await;
@@ -306,7 +306,7 @@ async fn adapters__virtual_column_test__test_change_table_with_implicit_virtual_
     setup_with(&db, |s| {
         s.change_table("qrv_virtual_columns", |t| {
             t.integer("sqr_column1")
-                .generated_virtual("column1 * column1");
+                .virtual_as("column1 * column1");
         });
     })
     .await;
