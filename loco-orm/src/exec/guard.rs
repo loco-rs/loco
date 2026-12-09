@@ -280,3 +280,4 @@ impl<E: Executor> Executor for AsPrimary<'_, E> {
 }
 
 impl<E: Executor> Primary for AsPrimary<'_, E> {}
+impl<E: Executor> crate::query::Lockable for AsPrimary<'_, E> {}

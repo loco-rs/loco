@@ -4293,6 +4293,13 @@ impl<'a> Generator<'a> {
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     <Self as #p::Callbacks>::after_write(self, op, db)
                 }
+                fn __after_write_in<E: #p::Primary + #p::Lockable>(
+                    &self,
+                    op: #p::Op,
+                    db: &E,
+                ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    <Self as #p::Callbacks>::after_write_in(self, op, db)
+                }
                 fn __before_commit_in(
                     &self,
                     op: #p::Op,

@@ -4165,6 +4165,17 @@ impl Callbacks for Note {
 
 `tests/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
 
+A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `after_write_in` instead: it receives a `Primary + Lockable` executor, so `for_update` is available inside the write's own transaction (D404).
+
+```rust,ignore
+impl Callbacks for Frog {
+    async fn after_write_in<E: Primary + Lockable>(&self, _op: Op, db: &E) -> Result<()> {
+        Self::query().for_update().find(self.id, db).await?;
+        Ok(())
+    }
+}
+```
+
 ## 104. A relation scope that removes the default scope (HM, D201)
 
 A model's default scope is part of every relation that reaches it. A relation scope can take a condition of it off with `unscope`, or replace it with `rewhere` (Rails `has_many :all_bulbs, -> { unscope(where: :name) }`):

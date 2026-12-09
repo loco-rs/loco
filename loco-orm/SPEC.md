@@ -2063,6 +2063,7 @@ impl Error { pub const fn aborted<M: Model>(op: Op) -> Error; }   // Error::Abor
   statement, and the call returns `e` unchanged. `Error::aborted::<M>(op)` is the typed
   halt (Rails `throw :abort`: `save!` raising `RecordNotSaved`, `destroy!` raising
   `RecordNotDestroyed`).
+- `after_write_in<E: Primary + Lockable>` (D404) runs right after `after_write` with a lockable primary executor, so the hook can take a row lock (`after_save { with_lock { } }`: `Self::query().for_update().find(self.id, db)`); an `Err` fails the write like `after_write`.
 - `after_write` runs on the same transaction, after the statement, before `create`/
   `update`/`delete` returns; an error fails the call, so the block that holds the
   transaction rolls back (Rails: an exception in `after_save`).

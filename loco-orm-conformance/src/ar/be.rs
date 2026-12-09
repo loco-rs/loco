@@ -155,3 +155,28 @@ pub struct BeAttrCompany {
     #[transient]
     pub metadata: String,
 }
+
+/// `Frog` (`after_save { with_lock { } }`): the hook takes a row lock on the row it just stored
+/// (`Callbacks::after_write_in`, D404, `lock-in-hook`).
+#[model(table = "frogs", callbacks)]
+pub struct BeFrog {
+    pub id: Id<BeFrog>,
+    pub name: Option<String>,
+}
+
+impl Callbacks for BeFrog {
+    async fn after_write_in<E: loco_orm::Primary + loco_orm::Lockable>(
+        &self,
+        _op: Op,
+        db: &E,
+    ) -> Result<()> {
+        Self::query().for_update().find(self.id, db).await?;
+        Ok(())
+    }
+}
+
+/// `transaction_without_primary_keys` (`transactions_test.rb`): a table with no primary key.
+#[model(table = "transaction_without_primary_keys", key = none)]
+pub struct BeKeyless {
+    pub thing_id: Option<i32>,
+}
