@@ -7494,3 +7494,16 @@ is opened, so a misspelt double-quoted identifier is an error instead of a silen
 real column and single-quoted literals are untouched. The default is off, as in Rails. On PostgreSQL the option is a
 documented no-op. The only `unsafe` is one `sqlite3_db_config` call in the tiny `loco-orm-sqlite-ffi` crate; `loco-orm`
 itself keeps `forbid(unsafe_code)`.
+
+## Geometric operators, NULLs and reflecting PostgreSQL types (RF, D971)
+
+`distance`, `contains`, `contained_by` and `overlaps` work on `box`; `distance` also on `lseg`, `line` and
+`path`. A box-to-box distance is between the centres; a shape and a NULL column never match an operator.
+`DbColumn::pg_kind()` reports which PostgreSQL-only type a reflected column is (`PgKind::Point`,
+`Inet`, `Int4Range`, `Hstore`, ..), with `column.array` saying whether it is an array of it:
+
+```rust,ignore
+for column in db.schema().columns("places").await? {
+    if column.pg_kind() == Some(PgKind::Point) && column.array { /* point[] */ }
+}
+```
