@@ -412,6 +412,8 @@ pub enum DdlOp {
     },
     DropEnum {
         name: String,
+        /// `DROP TYPE IF EXISTS`.
+        if_exists: bool,
     },
     /// `CREATE TYPE .. AS (field type, ..)`, a composite type (PostgreSQL only).
     CreateType {
