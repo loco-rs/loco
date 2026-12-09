@@ -1097,15 +1097,23 @@ async fn alice_marks(db: &Db) -> HashMap<Uuid, i64> {
 /// M27 mark_all_read: one statement; changed rows counted before and after.
 async fn m27(db: &Db) -> Value {
     let before = alice_marks(db).await;
-    // GAP deferred(correlated-subquery-update): `Select::scalar` reads nothing from the enclosing
-    // statement, so `SET col = (SELECT .. WHERE outer.id = ..)` has no typed form (D587, D663).
-    loco_orm::raw::execute(
-        "UPDATE memberships SET last_read_seq = (SELECT last_message_seq FROM conversations \
-         WHERE conversations.id = memberships.conversation_id) WHERE user_id = ? AND \
-         conversation_id IN (SELECT id FROM conversations WHERE workspace_id = 2)",
+    let latest = Conversation::query()
+        .correlate::<Membership>()
+        .filter(Conversation::id.eq(Membership::conversation_id))
+        .select(Conversation::last_message_seq)
+        .scalar();
+    let in_acme = Conversation::query()
+        .filter(Conversation::workspace_id.eq(2))
+        .select(Conversation::id);
+    Membership::filter(
+        Membership::user_id.eq(uuid(&a(101))) & Membership::conversation_id.in_query(in_acme),
     )
-    .bind(uuid(&a(101)))
-    .run(db)
+    .change()
+    .last_read_seq(loco_orm::expr::coalesce_of(
+        latest,
+        Membership::last_read_seq,
+    ))
+    .update_all(db)
     .await
     .unwrap();
     let after = alice_marks(db).await;

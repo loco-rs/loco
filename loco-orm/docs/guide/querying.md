@@ -7217,3 +7217,24 @@ create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error
 `CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
 (default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
 `Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.
+
+## 183. A correlated scalar subquery (PY, D665)
+
+```rust,ignore
+// UPDATE memberships SET last_read_seq = (SELECT last_message_seq FROM conversations
+//   WHERE conversations.id = memberships.conversation_id) WHERE user_id = ?
+let latest = Conversation::query()
+    .correlate::<Membership>()
+    .filter(Conversation::id.eq(Membership::conversation_id))
+    .select(Conversation::last_message_seq)
+    .scalar();
+Membership::filter(Membership::user_id.eq(user))
+    .change()
+    .last_read_seq(coalesce_of(latest, Membership::last_read_seq))
+    .update_all(db)
+    .await?;
+```
+
+`correlate::<O>()` lets the subquery's filter read the enclosing table `O`; `select(..).scalar()` turns it into a
+value usable in a filter or a setter. The value is NULL when no row matches, so a NOT NULL column needs a fallback
+(`coalesce_of`).

@@ -516,6 +516,26 @@ impl<O, S> Correlated<O, S> {
         self.ast.and_filter(condition.into_cond_node());
         self
     }
+
+    /// Select expressions from the subquery, which may read the enclosing table `O`; call
+    /// `.scalar()` for the correlated value
+    /// (`SET last_read_seq = (SELECT last_message_seq FROM conversations WHERE
+    /// conversations.id = memberships.conversation_id)`). Rails: a correlated
+    /// `Arel::Nodes::Grouping` subquery inside `update_all`.
+    pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
+    where
+        P: Projection<S, I>,
+    {
+        let mut ast = self.ast;
+        let mut nodes = Vec::new();
+        projection.nodes(&mut nodes);
+        ast.columns = nodes;
+        Select {
+            ast,
+            decode: super::decoder::<S, I, P>(),
+            _marker: PhantomData,
+        }
+    }
 }
 
 /// A select usable as a subquery: `Out` is the scope of the condition it makes.
