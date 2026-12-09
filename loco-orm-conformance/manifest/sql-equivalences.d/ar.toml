@@ -143,3 +143,35 @@ dialect = "all"
 reason = "empty-projection"
 rails = 'SELECT FROM "users"'
 loco = 'SELECT "users" . "id" FROM "users"'
+
+[[equivalent]]
+test = "arel__select_manager__test_skip_should_add_an_offset"
+key = "L181"
+dialect = "postgres"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_skip_should_chain"
+key = "L187"
+dialect = "postgres"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_offset_should_add_an_offset"
+key = "L196"
+dialect = "postgres"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
+
+[[equivalent]]
+test = "arel__select_manager__test_offset_should_remove_an_offset"
+key = "L203"
+dialect = "postgres"
+reason = "empty-projection+bind-vs-literal"
+rails = 'SELECT FROM "users" OFFSET 10'
+loco = 'SELECT "users" . "id" FROM "users" OFFSET ?'
