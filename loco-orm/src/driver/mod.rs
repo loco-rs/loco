@@ -55,6 +55,8 @@ pub struct PoolConfig {
     pub pragmas: Vec<(String, String)>,
     /// SQLite shared-cache mode.
     pub shared_cache: bool,
+    /// SQLite: double-quoted strings are errors (`loco-orm-sqlite-ffi`).
+    pub strict_strings: bool,
     /// SQLite: open the database read only.
     pub read_only: bool,
     /// Prepared statements cached per connection (LRU).

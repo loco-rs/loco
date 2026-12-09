@@ -86,7 +86,19 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
         }
         options = options.pragma(name.clone(), value.clone());
     }
+    let strict = config.strict_strings;
     let mut pool = SqlitePoolOptions::new()
+        .after_connect(move |conn, _meta| {
+            Box::pin(async move {
+                if strict {
+                    let mut handle = conn.lock_handle().await?;
+                    loco_orm_sqlite_ffi::set_strict_strings(&mut handle, true).map_err(|code| {
+                        sqlx::Error::Protocol(format!("sqlite3_db_config failed: {code}"))
+                    })?;
+                }
+                Ok(())
+            })
+        })
         .acquire_timeout(config.acquire_timeout)
         .test_before_acquire(config.test_before_acquire)
         .before_acquire(|conn, meta| {
