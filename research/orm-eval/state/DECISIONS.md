@@ -1839,3 +1839,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D856 | AH | guide coverage batch 7: query::* written into querying §173, 3 argument-bound traits #[doc(hidden)] (unguided 36 → 0; scan clean) | decisions/D856.md |
 | D723 | CW | D575 R01/R02 batch 2: inverse_associations 611/619 na(R01) -> deferred(inverse-on-related-find); rest proposed n/a to coordinator (see D721.md) | decisions/D721.md |
 | D724 | CW | D575 R01/R02 remaining 50 rows: coordinator ruling applied (21 na(R09), 29 na(R17), 9 stay na(R01)) | decisions/D724.md |
+
+## D940
+KPI 13 saas: corpus_diff.py normalises the schedule-dependent `Concurrent <k>` titles of saas.28 (and the saas.46 hash does the same). Which task takes which issue number is decided by the lock, so only the numbers are comparable. saas.42 uses raw SQL (see GAPS-PP `update-without-touch`).
+| D940 | EA | KPI 13 saas: schedule-dependent titles normalised in corpus_diff; saas.42 raw SQL gap | decisions/D940.md |

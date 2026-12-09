@@ -7,7 +7,7 @@ require "bigdecimal"
 
 ActiveRecord.default_timezone = :utc
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, default_transaction_mode: :immediate)
+ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 5000, default_transaction_mode: :immediate)
 ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
 ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
 
@@ -277,6 +277,7 @@ def err_label(e)
   when ActiveRecord::RecordNotUnique then "unique_violation"
   when ActiveRecord::NotNullViolation then "not_null_violation"
   when ActiveRecord::InvalidForeignKey then "foreign_key_violation"
+  when ActiveRecord::RecordInvalid then "validation"
   else raise e
   end
 end
@@ -296,8 +297,9 @@ def create_issue!(project_id, reporter_id, title, priority)
   project = Project.lock.find(project_id)
   number = project.next_issue_number
   raise Abort.new("out_of_range") if number + 1 > 2_147_483_647
-  issue = Issue.create!(account_id: project.account_id, project_id: project.id, number: number, title: title,
-                        priority: priority, status: "open", reporter_id: reporter_id)
+  issue = Issue.new(account_id: project.account_id, project_id: project.id, number: number, title: title,
+                    priority: priority, status: "open", reporter_id: reporter_id)
+  issue.save!(validate: false)
   project.update!(next_issue_number: number + 1, issues_count: project.issues_count + 1)
   [issue, project]
 end
@@ -404,7 +406,238 @@ STEPS["saas.33"] = lambda do
   end
 end
 
-STEPS.each do |id, f|
+# ---------------------------------------------------------------- batch 2
+
+def with_retry
+  tries = 0
+  begin
+    yield
+  rescue ActiveRecord::Deadlocked, ActiveRecord::SerializationFailure, ActiveRecord::StatementTimeout,
+         ActiveRecord::LockWaitTimeout, SQLite3::BusyException
+    tries += 1
+    retry if tries <= 3
+    raise
+  end
+end
+
+# n threads released together by a start latch; each result is [:ok, v] or [:err, label].
+def concurrently(n)
+  latch = Queue.new
+  threads = (0...n).map do |k|
+    Thread.new do
+      latch.pop
+      ActiveRecord::Base.connection_pool.with_connection do
+        [:ok, with_retry { yield k }]
+      rescue ActiveRecord::StatementTimeout, ActiveRecord::LockWaitTimeout, SQLite3::BusyException
+        [:err, "lock_timeout"]
+      rescue StandardError => e
+        [:err, err_label(e)]
+      end
+    end
+  end
+  n.times { latch << true }
+  threads.map(&:value)
+end
+
+STEPS["saas.28"] = lambda do
+  rs = concurrently(8) { |k| create_issue_audited(2, 1, "Concurrent #{k}", 2) }
+  bad = rs.find { |t, _| t == :err }
+  next({ error: bad[1] }) if bad
+  nums = rs.map { |_, v| v[:number] }.sort
+  { created: nums.size, numbers: nums }
+end
+
+def accept_invitation(token)
+  guarded do
+    ActiveRecord::Base.transaction do
+      inv = Invitation.find_by(token: token) or raise Abort, "not_found"
+      raise Abort, "validation" if inv.accepted_at || inv.expires_at <= NOW
+      n = Invitation.where(id: inv.id, accepted_at: nil).update_all(accepted_at: NOW, updated_at: NOW)
+      raise Abort, "validation" if n.zero?
+      user = User.where("lower(email) = ?", inv.email.downcase).order(:id).first
+      created = user.nil?
+      user ||= User.create!(email: inv.email, name: inv.email.split("@").first, time_zone: "Etc/UTC", sign_in_count: 0)
+      m = Membership.create!(account_id: inv.account_id, user_id: user.id, role: inv.role,
+                             invited_by_id: inv.invited_by_id, accepted_at: NOW)
+      audit!(inv.account_id, ["User", inv.invited_by_id], "membership.created", ["Membership", m.id])
+      { user_id: user.id, membership_id: m.id, created_user: created }
+    end
+  end
+end
+
+STEPS["saas.34"] = -> { %w[a d].map { |t| accept_invitation(t * 32) } }
+STEPS["saas.35"] = -> { accept_invitation("b" * 32) }
+
+STEPS["saas.36"] = lambda do
+  rs = concurrently(2) do
+    r = accept_invitation("c" * 32)
+    raise Abort, r[:error] if r[:error]
+    r
+  end
+  failed = rs.select { |t, _| t == :err }.map { |_, l| l }.sort
+  { succeeded: rs.count { |t, _| t == :ok }, failed: failed.size, failed_errors: failed }
+end
+
+STEPS["saas.37"] = lambda do
+  guarded do
+    ActiveRecord::Base.transaction do
+      cutoff = Time.utc(2024, 12, 10, 15, 30, 0)
+      ids = ApiKey.where(account_id: 2, revoked_at: nil)
+                  .where("last_used_at < ? OR (last_used_at IS NULL AND created_at < ?)", cutoff, cutoff)
+                  .order(:id).pluck(:id)
+      unless ids.empty?
+        ApiKey.where(id: ids).update_all(revoked_at: NOW, updated_at: NOW)
+        AuditEvent.insert_all(ids.map do |i|
+          { account_id: 2, actor_type: "System", actor_id: nil, action: "api_key.revoked",
+            auditable_type: "ApiKey", auditable_id: i, audited_changes: nil, created_at: NOW }
+        end)
+      end
+      { revoked: ids, audit_rows: ids.size }
+    end
+  end
+end
+
+STEPS["saas.38"] = lambda do
+  guarded do
+    n = Account.where(id: 4).delete_all
+    { deleted: n, audit_rows_remaining: AuditEvent.where(account_id: 4).count }
+  end
+end
+
+STEPS["saas.39"] = lambda do
+  rows = [["Imp 1", 1], ["Imp 2", 2], ["Imp 3", nil], ["Imp 4", 1], ["Imp 5", 999_999]]
+  guarded do
+    ActiveRecord::Base.transaction do
+      numbers = []
+      failed = []
+      rows.each_with_index do |(title, rep), i|
+        begin
+          ActiveRecord::Base.transaction(requires_new: true) do
+            issue, = create_issue!(1, rep, title, 2)
+            numbers << issue.number
+          end
+        rescue StandardError => e
+          failed << { index: i, error: err_label(e) }
+        end
+      end
+      { imported: numbers.size, numbers: numbers, failed: failed }
+    end
+  end
+end
+
+STEPS["saas.40"] = lambda do
+  r = guarded do
+    ActiveRecord::Base.transaction do
+      Label.create!(account_id: 2, name: "triage", color: "#cccccc")
+      ActiveRecord::Base.transaction(requires_new: true) do
+        Label.create!(account_id: 2, name: "urgent", color: "#cccccc")
+        begin
+          ActiveRecord::Base.transaction(requires_new: true) do
+            Label.create!(account_id: 2, name: "TRIAGE", color: "#cccccc")
+          end
+        rescue ActiveRecord::RecordNotUnique
+          nil
+        end
+        raise ActiveRecord::Rollback
+      end
+      nil
+    end
+  end
+  next r if r.is_a?(Hash) && r[:error]
+  { labels: Label.where(account_id: 2).pluck(:name).sort_by(&:b) }
+end
+
+def deep_sort(v)
+  case v
+  when Hash then v.keys.sort.to_h { |k| [k, deep_sort(v[k])] }
+  when Array then v.map { |x| deep_sort(x) }
+  else v
+  end
+end
+
+STEPS["saas.41"] = lambda do
+  r = guarded do
+    ActiveRecord::Base.transaction do
+      a = Account.find(1)
+      s = a.settings.deep_dup
+      s["features"] ||= {}
+      s["features"]["beta_board"] = true
+      s["features"]["audit_export"] = "csv"
+      s.delete("legacy_theme")
+      a.update!(settings: deep_sort(s))
+      nil
+    end
+  end
+  next r if r.is_a?(Hash) && r[:error]
+  { settings: deep_sort(Account.find(1).settings) }
+end
+
+def touch_sign_in
+  User.where(id: 1).update_all(["last_sign_in_at = ?, sign_in_count = sign_in_count + 1", NOW])
+end
+
+STEPS["saas.42"] = lambda do
+  guarded do
+    touch_sign_in
+    u = User.find(1)
+    { sign_in_count: u.sign_in_count, last_sign_in_at: ts(u.last_sign_in_at), updated_at: ts(u.updated_at) }
+  end
+end
+
+STEPS["saas.43"] = lambda do
+  rs = concurrently(32) { touch_sign_in }
+  bad = rs.find { |t, _| t == :err }
+  next({ error: bad[1] }) if bad
+  { sign_in_count: User.find(1).sign_in_count }
+end
+
+STEPS["saas.44"] = lambda do
+  [[1, "2.25"], [3, "2.35"], [13, "9999.95"]].map do |id, text|
+    guarded do
+      issue = Issue.find(id)
+      issue.update!(estimate_points: BigDecimal(text).round(1, half: :up))
+      { issue_id: id, estimate_points: dec(Issue.find(id).estimate_points, 1) }
+    rescue ActiveModel::RangeError, ActiveRecord::RangeError
+      { issue_id: id, error: "out_of_range" }
+    end.then { |h| h.key?(:error) && !h.key?(:issue_id) ? h.merge(issue_id: id) : h }
+  end
+end
+
+STEPS["saas.45"] = lambda do
+  cutoff = Time.utc(2024, 3, 10, 15, 30, 0)
+  batches = deleted = 0
+  loop do
+    n = ActiveRecord::Base.transaction do
+      ids = AuditEvent.where("created_at < ?", cutoff).order(:id).limit(1000).pluck(:id)
+      next 0 if ids.empty?
+      AuditEvent.where(id: ids).delete_all
+    end
+    break if n.zero?
+    batches += 1
+    deleted += n
+  end
+  { batches: batches, deleted: deleted }
+end
+
+STEPS["saas.46"] = lambda do
+  d = Digest::SHA256.new
+  rows = batches = sum = last = 0
+  loop do
+    b = Issue.where(account_id: 1).where("id > ?", last).order(:id).limit(500).to_a
+    break if b.empty?
+    batches += 1
+    b.each do |i|
+      title = i.title.start_with?("Concurrent ") ? "Concurrent #" : i.title # saas.28 titles depend on scheduling
+      d << "#{i.id}\t#{i.number}\t#{title}\n"
+      rows += 1
+      sum += i.number
+      last = i.id
+    end
+  end
+  { rows: rows, batches: batches, sum_number: sum, sha256: d.hexdigest }
+end
+
+STEPS.sort_by { |k, _| k }.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })
 end

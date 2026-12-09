@@ -40,11 +40,25 @@ pub const ALL: &[(&str, Step)] = &[
     ("saas.25", |db| Box::pin(s25(db))),
     ("saas.26", |db| Box::pin(s26(db))),
     ("saas.27", |db| Box::pin(s27(db))),
+    ("saas.28", |db| Box::pin(s28(db))),
     ("saas.29", |db| Box::pin(s29(db))),
     ("saas.30", |db| Box::pin(s30(db))),
     ("saas.31", |db| Box::pin(s31(db))),
     ("saas.32", |db| Box::pin(s32(db))),
     ("saas.33", |db| Box::pin(s33(db))),
+    ("saas.34", |db| Box::pin(s34(db))),
+    ("saas.35", |db| Box::pin(s35(db))),
+    ("saas.36", |db| Box::pin(s36(db))),
+    ("saas.37", |db| Box::pin(s37(db))),
+    ("saas.38", |db| Box::pin(s38(db))),
+    ("saas.39", |db| Box::pin(s39(db))),
+    ("saas.40", |db| Box::pin(s40(db))),
+    ("saas.41", |db| Box::pin(s41(db))),
+    ("saas.42", |db| Box::pin(s42(db))),
+    ("saas.43", |db| Box::pin(s43(db))),
+    ("saas.44", |db| Box::pin(s44(db))),
+    ("saas.45", |db| Box::pin(s45(db))),
+    ("saas.46", |db| Box::pin(s46(db))),
 ];
 
 fn ts(t: &Timestamp) -> String {
@@ -928,4 +942,480 @@ async fn s33(db: &Db) -> Value {
         })
         .await;
     r.unwrap_or_else(|e| err_value(&e))
+}
+
+// ------------------------------------------------------------------ batch 2
+
+async fn retry<T, F, Fut>(mut f: F) -> Result<T, E>
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = Result<T, E>>,
+{
+    let mut tries = 0;
+    loop {
+        match f().await {
+            Err(e)
+                if tries < 3
+                    && matches!(e.label(), "deadlock" | "serialization_failure" | "lock_timeout") =>
+            {
+                tries += 1;
+            }
+            r => return r,
+        }
+    }
+}
+
+/// Run `f(0..n)` as `n` tasks released together by a barrier, each retried on contention.
+/// Tasks share one thread (`LocalSet`); the database work still overlaps on the pool.
+async fn concurrently<T, F, Fut>(n: usize, f: F) -> Vec<Result<T, E>>
+where
+    T: 'static,
+    F: Fn(usize) -> Fut + Clone + 'static,
+    Fut: Future<Output = Result<T, E>> + 'static,
+{
+    let local = tokio::task::LocalSet::new();
+    local
+        .run_until(async move {
+            let barrier = std::rc::Rc::new(tokio::sync::Barrier::new(n));
+            let handles: Vec<_> = (0..n)
+                .map(|k| {
+                    let b = barrier.clone();
+                    let f = f.clone();
+                    tokio::task::spawn_local(async move {
+                        b.wait().await;
+                        retry(|| f(k)).await
+                    })
+                })
+                .collect();
+            let mut out = Vec::new();
+            for h in handles {
+                out.push(h.await.expect("task"));
+            }
+            out
+        })
+        .await
+}
+
+async fn s28(db: &Db) -> Value {
+    let db = db.clone();
+    let results = concurrently(8, move |k| {
+        let db = db.clone();
+        async move { create_issue_audited(&db, 2, 1, &format!("Concurrent {k}"), 2).await }
+    })
+    .await;
+    let mut numbers = Vec::new();
+    for r in results {
+        match r {
+            Ok(v) => numbers.push(v["number"].as_i64().unwrap()),
+            Err(e) => return err_value(&e),
+        }
+    }
+    numbers.sort_unstable();
+    json!({"created": numbers.len(), "numbers": numbers})
+}
+
+fn role_of(s: &str) -> Role {
+    match s {
+        "owner" => Role::Owner,
+        "admin" => Role::Admin,
+        "guest" => Role::Guest,
+        _ => Role::Member,
+    }
+}
+
+/// The saas.34 procedure for one invitation token, in its own transaction.
+async fn accept(db: &Db, token: &str) -> Result<Value, E> {
+    db.transaction_with(imm(), async |tx| {
+        let inv = Invitation::filter(Invitation::token.eq(token.to_string()))
+            .first(tx)
+            .await?
+            .ok_or(E::Abort("not_found"))?;
+        if inv.accepted_at.is_some() || inv.expires_at <= now() {
+            return Err(E::Abort("validation"));
+        }
+        let n = Invitation::filter(Invitation::id.eq(inv.id) & Invitation::accepted_at.is_null())
+            .change()
+            .accepted_at(Some(now()))
+            .update_all(tx)
+            .await?;
+        if n == 0 {
+            return Err(E::Abort("validation"));
+        }
+        let found = User::filter(lower(User::email).eq(inv.email.to_lowercase()))
+            .order_by(User::id)
+            .first(tx)
+            .await?;
+        let created = found.is_none();
+        let user = match found {
+            Some(u) => u,
+            None => {
+                User::new()
+                    .email(inv.email.clone())
+                    .name(inv.email.split('@').next().unwrap_or("").to_string())
+                    .time_zone("Etc/UTC".to_string())
+                    .sign_in_count(0)
+                    .create(tx)
+                    .await?
+            }
+        };
+        let m = Membership::new()
+            .account_id(inv.account_id)
+            .user_id(user.id)
+            .role(role_of(&inv.role))
+            .invited_by_id(Some(inv.invited_by_id))
+            .accepted_at(Some(now()))
+            .create(tx)
+            .await?;
+        audit(
+            tx,
+            Some(*inv.account_id.get()),
+            ("User", Some(*inv.invited_by_id.get())),
+            "membership.created",
+            ("Membership", *m.id.get()),
+            None,
+        )
+        .await?;
+        Ok::<_, E>(json!({"user_id": user.id.get(), "membership_id": m.id.get(), "created_user": created}))
+    })
+    .await
+}
+
+async fn s34(db: &Db) -> Value {
+    let mut out = Vec::new();
+    for t in ["a", "d"] {
+        out.push(match accept(db, &t.repeat(32)).await {
+            Ok(v) => v,
+            Err(e) => err_value(&e),
+        });
+    }
+    Value::Array(out)
+}
+
+async fn s35(db: &Db) -> Value {
+    match accept(db, &"b".repeat(32)).await {
+        Ok(v) => v,
+        Err(e) => err_value(&e),
+    }
+}
+
+async fn s36(db: &Db) -> Value {
+    let db = db.clone();
+    let results = concurrently(2, move |_| {
+        let db = db.clone();
+        async move { accept(&db, &"c".repeat(32)).await }
+    })
+    .await;
+    let mut ok = 0;
+    let mut failed: Vec<&'static str> = Vec::new();
+    for r in results {
+        match r {
+            Ok(_) => ok += 1,
+            Err(e) => failed.push(e.label()),
+        }
+    }
+    failed.sort_unstable();
+    json!({"succeeded": ok, "failed": failed.len(), "failed_errors": failed})
+}
+
+async fn s37(db: &Db) -> Value {
+    let cutoff = parse_ts("2024-12-10T15:30:00Z");
+    let r = db
+        .transaction_with(imm(), async |tx| {
+            let ids: Vec<Id<ApiKey>> = ApiKey::filter(
+                ApiKey::account_id.eq(Id::new(2))
+                    & ApiKey::revoked_at.is_null()
+                    & (ApiKey::last_used_at.lt(cutoff)
+                        | (ApiKey::last_used_at.is_null() & ApiKey::created_at.lt(cutoff))),
+            )
+            .order_by(ApiKey::id)
+            .select(ApiKey::id)
+            .all(tx)
+            .await?;
+            if !ids.is_empty() {
+                ApiKey::filter(ApiKey::id.in_list(ids.clone()))
+                    .change()
+                    .revoked_at(Some(now()))
+                    .update_all(tx)
+                    .await?;
+                let rows: Vec<_> = ids
+                    .iter()
+                    .map(|id| {
+                        AuditEvent::new()
+                            .account_id(Some(2))
+                            .actor_type("System".to_string())
+                            .actor_id(None)
+                            .action("api_key.revoked".to_string())
+                            .auditable_type(Some("ApiKey".to_string()))
+                            .auditable_id(Some(*id.get()))
+                            .audited_changes(None)
+                    })
+                    .collect();
+                AuditEvent::insert_many(rows).run(tx).await?;
+            }
+            let raw: Vec<i64> = ids.iter().map(|i| *i.get()).collect();
+            Ok::<_, E>(json!({"revoked": raw, "audit_rows": raw.len()}))
+        })
+        .await;
+    r.unwrap_or_else(|e| err_value(&e))
+}
+
+async fn s38(db: &Db) -> Value {
+    let r: Result<Value, E> = async {
+        let n = Account::query()
+            .with_deleted()
+            .filter(Account::id.eq(Id::new(4)))
+            .force_delete_all(db)
+            .await?;
+        let left = AuditEvent::filter(AuditEvent::account_id.eq(4i64)).count(db).await?;
+        Ok(json!({"deleted": n, "audit_rows_remaining": left}))
+    }
+    .await;
+    r.unwrap_or_else(|e| err_value(&e))
+}
+
+async fn s39(db: &Db) -> Value {
+    let rows: [(&str, Option<i64>); 5] = [
+        ("Imp 1", Some(1)),
+        ("Imp 2", Some(2)),
+        ("Imp 3", None),
+        ("Imp 4", Some(1)),
+        ("Imp 5", Some(999_999)),
+    ];
+    let r = db
+        .transaction_with(imm(), async |tx| {
+            let mut numbers: Vec<i32> = Vec::new();
+            let mut failed = Vec::new();
+            for (i, (title, reporter)) in rows.iter().enumerate() {
+                let res = tx
+                    .transaction(async |sp| {
+                        match reporter {
+                            Some(rep) => {
+                                let (issue, _) = create_issue(sp, 1, *rep, title, 2).await?;
+                                Ok::<_, E>(issue.number)
+                            }
+                            None => {
+                                // A NULL reporter cannot be built through the typed create (the
+                                // column is NOT NULL, so the typestate refuses it): the database
+                                // must be the one to reject it.
+                                let project = Project::filter(Project::id.eq(Id::new(1)))
+                                    .for_update()
+                                    .one(sp)
+                                    .await?;
+                                loco_orm::raw::execute(
+                                    "INSERT INTO issues (account_id, project_id, number, title, status, priority, \
+                                     reporter_id, lock_version, created_at, updated_at) \
+                                     VALUES (?, ?, ?, ?, 'open', 2, NULL, 0, ?, ?)",
+                                )
+                                .bind(*project.account_id.get())
+                                .bind(*project.id.get())
+                                .bind(project.next_issue_number)
+                                .bind(title.to_string())
+                                .bind(now())
+                                .bind(now())
+                                .run(sp)
+                                .await?;
+                                Ok(project.next_issue_number)
+                            }
+                        }
+                    })
+                    .await;
+                match res {
+                    Ok(n) => numbers.push(n),
+                    Err(e) => failed.push(json!({"index": i, "error": e.label()})),
+                }
+            }
+            Ok::<_, E>(json!({"imported": numbers.len(), "numbers": numbers, "failed": failed}))
+        })
+        .await;
+    r.unwrap_or_else(|e| err_value(&e))
+}
+
+async fn new_label(tx: &impl Tx, name: &str) -> Result<Label, Error> {
+    Label::new()
+        .account_id(Id::new(2))
+        .name(name.to_string())
+        .color("#cccccc".to_string())
+        .create(tx)
+        .await
+}
+
+async fn s40(db: &Db) -> Value {
+    let r = db
+        .transaction_with(imm(), async |tx| {
+            new_label(tx, "triage").await?;
+            let _ = tx
+                .transaction(async |sp1| {
+                    new_label(sp1, "urgent").await?;
+                    let inner = sp1
+                        .transaction(async |sp2| {
+                            new_label(sp2, "TRIAGE").await?;
+                            Ok::<_, E>(())
+                        })
+                        .await;
+                    // the duplicate is rolled back to its own savepoint and swallowed
+                    debug_assert!(inner.is_err());
+                    Err::<(), E>(E::Abort("rollback"))
+                })
+                .await;
+            Ok::<_, E>(())
+        })
+        .await;
+    if let Err(e) = r {
+        return err_value(&e);
+    }
+    let mut names: Vec<String> = Label::filter(Label::account_id.eq(Id::new(2)))
+        .select(Label::name)
+        .all(db)
+        .await
+        .unwrap();
+    names.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+    json!({"labels": names})
+}
+
+async fn s41(db: &Db) -> Value {
+    let r = db
+        .transaction_with(imm(), async |tx| {
+            let acct = Account::find(Id::new(1), tx).await?;
+            let mut s = acct.settings.0.clone();
+            let obj = s.as_object_mut().expect("settings is an object");
+            let features = obj
+                .entry("features".to_string())
+                .or_insert_with(|| json!({}))
+                .as_object_mut()
+                .expect("features is an object");
+            features.insert("beta_board".to_string(), json!(true));
+            features.insert("audit_export".to_string(), json!("csv"));
+            obj.remove("legacy_theme");
+            acct.change().settings(Json(s)).update(tx).await?;
+            Ok::<_, E>(())
+        })
+        .await;
+    if let Err(e) = r {
+        return err_value(&e);
+    }
+    let a = Account::find(Id::new(1), db).await.unwrap();
+    json!({"settings": a.settings.0})
+}
+
+/// One `UPDATE` that moves `sign_in_count` as an SQL expression and leaves `updated_at`
+/// alone. `update_all` and `counters` both stamp `updated_at`, and there is no typed
+/// way to opt out, so this is raw SQL (gap logged in GAPS-PP.md).
+async fn touch_sign_in(db: &Db) -> Result<(), E> {
+    loco_orm::raw::execute(
+        "UPDATE users SET last_sign_in_at = ?, sign_in_count = sign_in_count + 1 WHERE id = 1",
+    )
+    .bind(now())
+    .run(db)
+    .await?;
+    Ok(())
+}
+
+async fn s42(db: &Db) -> Value {
+    if let Err(e) = touch_sign_in(db).await {
+        return err_value(&e);
+    }
+    let u = User::find(Id::new(1), db).await.unwrap();
+    json!({
+        "sign_in_count": u.sign_in_count,
+        "last_sign_in_at": u.last_sign_in_at.as_ref().map(ts),
+        "updated_at": ts(&u.updated_at),
+    })
+}
+
+async fn s43(db: &Db) -> Value {
+    let d = db.clone();
+    let results = concurrently(32, move |_| {
+        let db = d.clone();
+        async move { touch_sign_in(&db).await }
+    })
+    .await;
+    if let Some(Err(e)) = results.into_iter().find(Result::is_err) {
+        return err_value(&e);
+    }
+    let u = User::find(Id::new(1), db).await.unwrap();
+    json!({"sign_in_count": u.sign_in_count})
+}
+
+async fn s44(db: &Db) -> Value {
+    let mut out = Vec::new();
+    for (id, text) in [(1i64, "2.25"), (3, "2.35"), (13, "9999.95")] {
+        let d: Decimal = text.parse().unwrap();
+        // round half away from zero to the column scale (inputs are positive)
+        let ten = Decimal::from(10);
+        let rounded = ((d * ten) + Decimal::new(5, 1)).floor() / ten;
+        let r: Result<Value, E> = async {
+            let issue = Issue::find(Id::new(id), db).await?;
+            issue.change().estimate_points(Some(rounded)).update(db).await?;
+            let back = Issue::find(Id::new(id), db).await?;
+            Ok(json!({
+                "issue_id": id,
+                "estimate_points": back.estimate_points.map(|p| format!("{p:.1}")),
+            }))
+        }
+        .await;
+        out.push(match r {
+            Ok(v) => v,
+            Err(e) => json!({"issue_id": id, "error": e.label()}),
+        });
+    }
+    Value::Array(out)
+}
+
+async fn s45(db: &Db) -> Value {
+    let cutoff = parse_ts("2024-03-10T15:30:00Z");
+    let (mut batches, mut deleted) = (0u64, 0u64);
+    loop {
+        let r: Result<u64, E> = db
+            .transaction(async |tx| {
+                let ids: Vec<Id<AuditEvent>> = AuditEvent::filter(AuditEvent::created_at.lt(cutoff))
+                    .order_by(AuditEvent::id)
+                    .limit(1000)
+                    .select(AuditEvent::id)
+                    .all(tx)
+                    .await?;
+                if ids.is_empty() {
+                    return Ok::<_, E>(0);
+                }
+                Ok(AuditEvent::filter(AuditEvent::id.in_list(ids)).delete_all(tx).await?)
+            })
+            .await;
+        match r {
+            Ok(0) => break,
+            Ok(n) => {
+                batches += 1;
+                deleted += n;
+            }
+            Err(e) => return err_value(&e),
+        }
+    }
+    json!({"batches": batches, "deleted": deleted})
+}
+
+async fn s46(db: &Db) -> Value {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    let (mut rows, mut batches, mut sum, mut last) = (0u64, 0u64, 0i64, 0i64);
+    loop {
+        let b = Issue::query()
+            .with_deleted()
+            .filter(Issue::account_id.eq(Id::new(1)) & Issue::id.gt(Id::new(last)))
+            .order_by(Issue::id)
+            .limit(500)
+            .all(db)
+            .await
+            .unwrap();
+        if b.is_empty() {
+            break;
+        }
+        batches += 1;
+        for i in &b {
+            // saas.28 titles depend on task scheduling; their numbers do not
+            let title = if i.title.starts_with("Concurrent ") { "Concurrent #" } else { i.title.as_str() };
+            hasher.update(format!("{}\t{}\t{}\n", i.id.get(), i.number, title).as_bytes());
+            rows += 1;
+            sum += i64::from(i.number);
+            last = *i.id.get();
+        }
+    }
+    json!({"rows": rows, "batches": batches, "sum_number": sum, "sha256": format!("{:x}", hasher.finalize())})
 }
