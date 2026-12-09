@@ -50,11 +50,17 @@ fn unquoted(literal: &str, len: usize) -> String {
 
 #[tokio::test]
 async fn quoting__test_quote_nil() {
-    // A NULL value has no expression (`val` takes a `SqlType`, and `Option<T>` is not one), so
-    // the literal `NULL` cannot be rendered through `to_sql_inline`.
-    if gap("null-literal-render") {
-        return;
-    }
+    let cx = Cx::new(&[]).await;
+    // `quote(nil)`: a typed NULL expression, written as the literal `NULL`.
+    let sql = loco_orm_conformance::models::Topic::query()
+        .select(loco_orm::sql::null::<i64>())
+        .to_sql_inline(cx.db().dialect())
+        .unwrap_or_else(|e| panic!("to_sql_inline: {e}"));
+    let literal = sql
+        .strip_prefix("SELECT ")
+        .and_then(|s| s.strip_suffix(" FROM \"topics\""))
+        .unwrap_or(&sql);
+    check("L138", literal);
 }
 
 #[tokio::test]
