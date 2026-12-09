@@ -105,7 +105,7 @@ pub use present::{Attribute, Attributes};
 pub use coded::{Codec, Coded};
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
-pub use types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
+pub use types::{BigNumeric, CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value};
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::Chain;
 pub use filter::{AttrFilter, DefaultFilters};
@@ -131,7 +131,7 @@ pub mod prelude {
     pub use crate::query::{OrNew, Page, Query, Writes};
     pub use crate::coded::{Codec, Coded};
     pub use crate::serialized::{AsText, Serialized, SerializedBlob};
-    pub use crate::types::{CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
+    pub use crate::types::{BigNumeric, CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
     pub use crate::{alias, db_enum, model, sti_enum};

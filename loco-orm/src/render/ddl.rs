@@ -139,6 +139,7 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         }
         Bind::Decimal(v) if sqlite => text_literal(&v.to_string()),
         Bind::Decimal(v) => v.to_string(),
+        Bind::Numeric(v) => v.clone(),
         Bind::Text(v) => text_literal(v),
         Bind::Bytes(v) => {
             let mut out = String::from(if sqlite { "X'" } else { "'\\x" });

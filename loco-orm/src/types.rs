@@ -80,6 +80,9 @@ pub enum Bind {
     Time(Time),
     Uuid(Uuid),
     Decimal(Decimal),
+    /// An arbitrary-precision number beyond a [`Decimal`]'s 96 bits, as validated digit text
+    /// (see [`BigNumeric`]). Rendered as digits; bound as text (PostgreSQL: under a `numeric` cast).
+    Numeric(String),
     Json(serde_json::Value),
     /// An array of non-null elements, each a bind of the element type (PostgreSQL).
     Array(Element, Vec<Self>),
@@ -178,6 +181,7 @@ impl Bind {
             Self::Time(v) => Value::Time(*v),
             Self::Uuid(v) => Value::Uuid(*v),
             Self::Decimal(v) => Value::Decimal(*v),
+            Self::Numeric(v) => Value::Text(v.clone()),
             Self::Json(v) => Value::Json(v.clone()),
             Self::Array(_, items) => {
                 Value::Array(items.iter().map(Self::to_value).collect::<Option<_>>()?)
@@ -253,6 +257,55 @@ simple_sql_type!(Time, Time, Time, get_time);
 simple_sql_type!(Uuid, Uuid, Uuid, get_uuid);
 simple_sql_type!(Decimal, Decimal, Decimal, get_decimal);
 simple_sql_type!(serde_json::Value, Json, Json, get_json);
+
+/// An arbitrary-precision number: Rails' `Integer` past 64 bits (`1 << 100`) and its
+/// `BigDecimal` past what a [`Decimal`] holds (96 bits). It is validated digit text, so
+/// `to_sql_inline` writes it as plain digits (`1267650600228229401496703205376`), with no
+/// quotes and no rounding. A column of it reads back as a [`Decimal`] when it fits.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BigNumeric(String);
+
+impl BigNumeric {
+    /// `-?digits(.digits)?`; anything else is `None`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let body = text.strip_prefix('-').unwrap_or(text);
+        let (int, frac) = body.split_once('.').map_or((body, None), |(i, f)| (i, Some(f)));
+        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+        (digits(int) && frac.is_none_or(digits)).then(|| Self(text.to_owned()))
+    }
+    /// The digit text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+impl From<i128> for BigNumeric {
+    fn from(v: i128) -> Self {
+        Self(v.to_string())
+    }
+}
+impl From<u128> for BigNumeric {
+    fn from(v: u128) -> Self {
+        Self(v.to_string())
+    }
+}
+impl SqlType for BigNumeric {
+    const LOGICAL: LogicalType = LogicalType::Decimal;
+    fn to_bind(&self) -> Bind {
+        Bind::Numeric(self.0.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(row.get_decimal(index)?.map(|d| Self(d.to_string())))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Numeric(s) => Some(Self(s.clone())),
+            Bind::Decimal(d) => Some(Self(d.to_string())),
+            _ => None,
+        }
+    }
+}
 
 /// A type that can be the element of an array column: `bool`, `i16`, `i32`, `i64`,
 /// `f64`, `String` and `Uuid`.

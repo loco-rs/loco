@@ -193,7 +193,8 @@ impl<D: SqlDialect> Sink for Inline<D> {
         self.sql.push(c);
     }
     fn bind(&mut self, b: &Bind) -> Result<()> {
-        let (bind, _) = normalise(b, D::DIALECT)?;
+        // A big number is its own digits; every other bind goes through the round trip.
+        let bind = if matches!(b, Bind::Numeric(_)) { b.clone() } else { normalise(b, D::DIALECT)?.0 };
         self.sql.push_str(&super::ddl::literal(&bind, D::DIALECT)?);
         Ok(())
     }
@@ -350,6 +351,10 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
             (Bind::Null(LogicalType::Text), Some(array_type(*element)))
         }
         Bind::Unencodable(message) => return Err(Error::Configuration(message.clone())),
+        Bind::Numeric(text) => (
+            Bind::Text(text.clone()),
+            (dialect == Dialect::Postgres).then_some("numeric"),
+        ),
         other => (other.clone(), None),
     })
 }
@@ -357,7 +362,10 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
 /// [`normalise`] for an owned bind: only arrays and `Unencodable` need the borrowed path.
 pub(crate) fn normalise_owned(b: Bind, dialect: Dialect) -> Result<(Bind, Option<&'static str>)> {
     match b {
-        Bind::Array(..) | Bind::Null(LogicalType::Array(_)) | Bind::Unencodable(_) => {
+        Bind::Array(..)
+        | Bind::Null(LogicalType::Array(_))
+        | Bind::Unencodable(_)
+        | Bind::Numeric(_) => {
             normalise(&b, dialect)
         }
         other => Ok((other, None)),
