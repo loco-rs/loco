@@ -14,14 +14,6 @@ name = "social"
 path = "apps/social/src/main.rs"
 
 [[bin]]
-name = "commerce"
-path = "apps/commerce/src/main.rs"
-
-[[bin]]
-name = "saas"
-path = "apps/saas/src/main.rs"
-
-[[bin]]
 name = "analytics"
 path = "apps/analytics/src/main.rs"
 
@@ -32,6 +24,14 @@ path = "apps/jobs/src/main.rs"
 [[bin]]
 name = "cms"
 path = "apps/cms/src/main.rs"
+
+[[bin]]
+name = "commerce"
+path = "apps/commerce/src/main.rs"
+
+[[bin]]
+name = "saas"
+path = "apps/saas/src/main.rs"
 
 [[bin]]
 name = "messaging"

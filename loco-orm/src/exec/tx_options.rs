@@ -11,7 +11,7 @@ use crate::error::{Dialect, Error, Result};
 /// time) does not compile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Isolation {
-    /// PostgreSQL runs it as `ReadCommitted`, as the standard allows.
+    /// PostgreSQL runs it as `ReadCommitted`, as the standard allows. On SQLite it is the only level, and needs a shared-cache connection (D666).
     ReadUncommitted,
     ReadCommitted,
     RepeatableRead,
@@ -242,16 +242,30 @@ impl TxOptions {
         dialect: Dialect,
         default: Option<Isolation>,
         lazy: bool,
+        shared_cache: bool,
     ) -> Result<BeginPlan> {
         let isolation = self.isolation.or(default);
         let lazy = self.lazy.unwrap_or(lazy);
         match dialect {
             Dialect::Sqlite => {
-                if isolation.is_some() {
-                    return Err(Error::TransactionIsolation(
-                        "SQLite transactions are serializable; an isolation level cannot be set",
-                    ));
-                }
+                // Rails: only `:read_uncommitted`, and only on a shared-cache connection (D666).
+                let (setup, teardown) = match isolation {
+                    None => (Vec::new(), Vec::new()),
+                    Some(Isolation::ReadUncommitted) if shared_cache => (
+                        vec!["PRAGMA read_uncommitted = 1".to_owned()],
+                        vec!["PRAGMA read_uncommitted = 0".to_owned()],
+                    ),
+                    Some(Isolation::ReadUncommitted) => {
+                        return Err(Error::TransactionIsolation(
+                            "enable shared_cache on the SQLite connection before setting a transaction isolation level",
+                        ));
+                    }
+                    Some(_) => {
+                        return Err(Error::TransactionIsolation(
+                            "SQLite only supports the read_uncommitted transaction isolation level",
+                        ));
+                    }
+                };
                 for (set, feature) in [
                     (self.read_only, "read_only"),
                     (self.deferrable, "deferrable"),
@@ -269,8 +283,9 @@ impl TxOptions {
                         "BEGIN IMMEDIATE"
                     }
                     .to_owned(),
-                    setup: Vec::new(),
-                    isolation: None,
+                    setup,
+                    teardown,
+                    isolation,
                     lazy,
                 })
             }
@@ -299,6 +314,7 @@ impl TxOptions {
                 Ok(BeginPlan {
                     sql,
                     setup,
+                    teardown: Vec::new(),
                     isolation,
                     lazy,
                 })
@@ -313,6 +329,8 @@ pub(crate) struct BeginPlan {
     pub sql: String,
     /// `SET LOCAL ..`, run right after the `BEGIN`.
     pub setup: Vec<String>,
+    /// Run before the `COMMIT` or `ROLLBACK` (SQLite resets `read_uncommitted`, a connection setting).
+    pub teardown: Vec<String>,
     pub isolation: Option<Isolation>,
     pub lazy: bool,
 }

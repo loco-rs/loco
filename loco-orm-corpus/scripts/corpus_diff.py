@@ -247,7 +247,7 @@ def main():
     un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
     un += [t for t in a.unordered.split(",") if t]
     racy, mask = RACY.get(a.app, (set(), {}))
-    mask = mask if racy & set(steps) else {}
+    mask = mask if (racy & set(steps) or (not steps and racy)) else {}
     dl, da = dump(loco_db, un, mask), dump(ar_db, un, mask)
     for t in sorted(set(dl) | set(da)):
         if dl.get(t) != da.get(t):
