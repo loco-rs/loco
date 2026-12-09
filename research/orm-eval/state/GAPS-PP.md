@@ -706,3 +706,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | null-into-not-null | SA | saas.39 raw INSERT writes NULL into a NOT NULL column (typestate cannot); deferred(null-into-not-null) | D941 |
 | connections | `client_deadline` CLOSED (HP, D629): `ConnectOptions::client_timeout` built; blackhole reads, autocommit writes and transactions end by the deadline with `ConnectionLost{phase}` | the deferred row of D628 | none (per-query `Query::timeout` still not built) |
 | scalar-subquery-set | SA | CLOSED (D947): `Correlated::scalar` and `seconds_between` built; analytics.36 typed | D947 |
+| recursive-cte-day-series | SA | CLOSED (D948): `add_days` built; analytics.03 typed with a recursive CTE and LEFT JOIN | D948 |
