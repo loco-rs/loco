@@ -726,3 +726,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
 - D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
 - D913 (CM): pg-extensions covered by tests/pg_extensions.rs (9 rows); manifest rows unchanged.
+- D914 (CM): validate_* migration ops have a no-op inverse; pg_invertible.rs covers 3 rows; manifest rows unchanged.

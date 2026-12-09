@@ -2224,19 +2224,26 @@ fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, vali
     Op::new(this.0, target, this.1, Some(inverse))
 }
 
+/// Rails runs `validate_*` as-is while a migration reverts (it is not a recorded command),
+/// then the add it follows is undone: so a validate inverts to nothing.
+fn validating(op: Op) -> Op {
+    let inverse = Some((op.recorded.clone(), Vec::new()));
+    Op { inverse, ..op }
+}
+
 fn validate_fk_op(def: ForeignKeyDef) -> Op {
     let spec = ForeignKeySpec::of(&def);
     let target = format!("{}.{}", def.table, def.name);
-    Op::new(
+    validating(Op::new(
         RecordedOp::ValidateForeignKey(spec),
         target,
         vec![DdlOp::ValidateForeignKey(def)],
         None,
-    )
+    ))
 }
 
 fn validate_constraint_op(table: &str, name: &str) -> Op {
-    Op::new(
+    validating(Op::new(
         RecordedOp::ValidateConstraint {
             table: table.to_owned(),
             name: name.to_owned(),
@@ -2247,13 +2254,13 @@ fn validate_constraint_op(table: &str, name: &str) -> Op {
             name: name.to_owned(),
         }],
         None,
-    )
+    ))
 }
 
 fn validate_check_op(table: &str, name: &str) -> Op {
     let name = check_name(table, name);
     let target = format!("{table}.{name}");
-    Op::new(
+    validating(Op::new(
         RecordedOp::ValidateCheck {
             table: table.to_owned(),
             name: name.clone(),
@@ -2264,7 +2271,7 @@ fn validate_check_op(table: &str, name: &str) -> Op {
             name,
         }],
         None,
-    )
+    ))
 }
 
 fn rename_column_op(table: &str, from: &str, to: &str) -> Op {
