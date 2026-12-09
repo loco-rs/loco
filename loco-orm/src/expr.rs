@@ -297,6 +297,7 @@ pub enum Arith {
     Sub,
     Mul,
     Div,
+    Mod,
 }
 
 impl Cmp {
@@ -319,6 +320,7 @@ impl Arith {
             Self::Sub => BinOp::Sub,
             Self::Mul => BinOp::Mul,
             Self::Div => BinOp::Div,
+            Self::Mod => BinOp::Mod,
         }
     }
 }
@@ -1953,6 +1955,21 @@ where
     ))
 }
 
+/// `COALESCE(expr, fallback)` over a column of a left-joined table (D942): never NULL, and read as
+/// the column's own type, not `Option` of it. `coalesce` keeps the left-joined scope, so a
+/// projection still wraps its result in `Option`; this one does not:
+/// `select((Variant::sku, coalesce_joined(Stock::available, 0)))` is `(String, i64)`.
+pub fn coalesce_joined<X, V>(expr: X, fallback: V) -> Expr<Agg<X::Scope>, X::Type, NotNull>
+where
+    X: IntoExpr,
+    V: Value<X, X::Type>,
+{
+    Expr::from_node(Node::Func(
+        Func::Coalesce,
+        vec![expr.into_node(), Node::Bind(fallback.into_bind())],
+    ))
+}
+
 /// The larger of an expression and a value, row by row (`GREATEST(x, v)`; SQLite's scalar
 /// `MAX(x, v)`). Both must be non-NULL: the databases disagree on what a NULL does here.
 pub fn greatest<X, V>(expr: X, other: V) -> Expr<X::Scope, X::Type, NotNull>
@@ -2044,6 +2061,12 @@ pub fn days_between<A: IntoExpr, B: IntoExpr>(
         Func::DaysBetween,
         vec![later.into_node(), earlier.into_node()],
     ))
+}
+
+/// The calendar date of a timestamp or date expression: `date(x)` on SQLite, `CAST(x AS DATE)`
+/// on PostgreSQL. Group by it for per-day buckets. NULL for a NULL argument.
+pub fn date<X: IntoExpr>(expr: X) -> Expr<X::Scope, crate::types::Date, X::Null> {
+    Expr::from_node(Node::Func(Func::Date, vec![expr.into_node()]))
 }
 
 /// `ABS(expr)`: Arel's `NamedFunction.new("abs", [column])`. The type and nullability are the
@@ -2399,6 +2422,7 @@ expr_arithmetic! {
     Sub, sub, Sub;
     Mul, mul, Mul;
     Div, div, Div;
+    Rem, rem, Mod;
 }
 
 /// A `GROUP BY` element that groups by several dimensions at once (PostgreSQL's
@@ -2445,6 +2469,7 @@ impl<T: RowCompare> Dimension for Together<T> {
 }
 
 /// A tuple of [`Dimension`]s.
+#[doc(hidden)]
 pub trait Dimensions {
     /// The tables the dimensions read.
     type Scope;

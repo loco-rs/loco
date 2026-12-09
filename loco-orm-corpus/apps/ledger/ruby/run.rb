@@ -2,6 +2,11 @@
 # {"step","value"} line per step. Loco's migrations own the schema: this file only declares models.
 require "active_record"
 require "json"
+require "bigdecimal"
+require "active_support/testing/time_helpers"
+include ActiveSupport::Testing::TimeHelpers
+
+NOW = Time.utc(2026, 3, 1, 12, 0, 0)
 
 path, *wanted = ARGV
 ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path)
@@ -10,6 +15,56 @@ ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
 class Book < ActiveRecord::Base; end
 class Account < ActiveRecord::Base
   self.locking_column = nil
+end
+class Period < ActiveRecord::Base; end
+class Journal < ActiveRecord::Base; end
+class Entry < ActiveRecord::Base; end
+class Hold < ActiveRecord::Base; end
+class Currency < ActiveRecord::Base
+  self.primary_key = :code
+end
+class BalanceSnapshot < ActiveRecord::Base
+  self.primary_key = %i[account_id as_of]
+end
+class ExchangeRate < ActiveRecord::Base
+  self.primary_key = %i[base quote as_of]
+end
+
+# Exact decimal string at `scale`, half away from zero (CONVENTIONS section 2).
+def dec(x, scale)
+  r = x.to_d.round(scale, :half_up)
+  r = BigDecimal("0") if r.zero?
+  int, frac = r.to_s("F").split(".")
+  scale.zero? ? int : "#{int}.#{(frac || '').ljust(scale, '0')}"
+end
+
+def ts(t)
+  t&.utc&.strftime("%Y-%m-%dT%H:%M:%S.%6NZ")
+end
+
+def display(kind, v)
+  %w[asset expense].include?(kind) ? v : -v
+end
+
+def book_id(slug)
+  Book.find_by!(slug: slug).id
+end
+
+def accounts(book)
+  Account.where(book_id: book).index_by(&:id)
+end
+
+# Posted entries of `book` with journal date in [from, to], in total order (date, journal, line).
+def lines(book, from = nil, to = nil)
+  accts = accounts(book)
+  js = Journal.where(book_id: book, status: "posted")
+  js = js.where("effective_date >= ?", from) if from
+  js = js.where("effective_date <= ?", to) if to
+  dates = js.pluck(:id, :effective_date).to_h
+  Entry.where(journal_id: dates.keys).map do |e|
+    { id: e.id, journal_id: e.journal_id, line_no: e.line_no, date: dates[e.journal_id],
+      amount: e.amount, currency: e.currency, account: accts[e.account_id] }
+  end.sort_by { |l| [l[:date], l[:journal_id], l[:line_no]] }
 end
 
 STEPS = {}
@@ -29,7 +84,357 @@ STEPS["G01"] = lambda do
   out
 end
 
+STEPS["G02"] = lambda do
+  ls = lines(book_id("acme-us"), nil, "2026-02-28")
+  accts = Hash.new { |h, k| h[k] = [0.to_d, 0.to_d] }
+  totals = Hash.new { |h, k| h[k] = [0.to_d, 0.to_d] }
+  ls.each do |l|
+    dr, cr = l[:amount].positive? ? [l[:amount], 0.to_d] : [0.to_d, -l[:amount]]
+    a = accts[[l[:account].code, l[:currency]]]
+    a[0] += dr; a[1] += cr
+    t = totals[l[:currency]]
+    t[0] += dr; t[1] += cr
+  end
+  { accounts: accts.sort.map { |(code, cur), (d, c)| { code: code, currency: cur, debits: dec(d, 4), credits: dec(c, 4), net: dec(d - c, 4) } },
+    totals: totals.sort.map { |cur, (d, c)| { currency: cur, debits: dec(d, 4), credits: dec(c, 4) } } }
+end
+
+STEPS["G03"] = lambda do
+  ls = lines(book_id("acme-us"), nil, "2026-02-28").select { |l| l[:account].code == "1000" }
+  feb = Date.new(2026, 2, 1)
+  opening = ls.select { |l| l[:date] < feb }.sum(0.to_d) { |l| l[:amount] }
+  running = opening
+  rows = ls.select { |l| l[:date] >= feb }.map do |l|
+    running += l[:amount]
+    { effective_date: l[:date].to_s, journal_id: l[:journal_id], line_no: l[:line_no], amount: dec(l[:amount], 4), running: dec(running, 4) }
+  end
+  { opening: dec(opening, 4), lines: rows, closing: dec(running, 4) }
+end
+
+STEPS["G04"] = lambda do
+  by = %w[asset equity liability].to_h { |k| [k, 0.to_d] }
+  lines(book_id("acme-us"), nil, "2025-12-31").each do |l|
+    k = l[:account].kind
+    by[k] += display(k, l[:amount]) if by.key?(k)
+  end
+  by.map { |k, t| { kind: k, total: dec(t, 4) } }
+end
+
+STEPS["G05"] = lambda do
+  by = {}
+  lines(book_id("acme-us"), "2025-01-01", "2025-12-31").each do |l|
+    k = l[:account].kind
+    next unless %w[revenue expense].include?(k)
+    e = (by[l[:account].code] ||= [k, 0.to_d])
+    e[1] += display(k, l[:amount])
+  end
+  net = by.values.sum(0.to_d) { |k, v| k == "revenue" ? v : -v }
+  { lines: by.sort.map { |c, (k, v)| { code: c, kind: k, amount: dec(v, 4) } }, net_income: dec(net, 4) }
+end
+
+STEPS["G06"] = lambda do
+  book = book_id("acme-us")
+  j = Journal.find_by!(book_id: book, external_ref: "anchor-j-fx")
+  accts = accounts(book)
+  { external_ref: j.external_ref, effective_date: j.effective_date.to_s, status: j.status, posted_at: ts(j.posted_at),
+    entries: Entry.where(journal_id: j.id).order(:line_no).map { |e| { line_no: e.line_no, code: accts[e.account_id].code, currency: e.currency, amount: dec(e.amount, 4) } } }
+end
+
+STEPS["G07"] = lambda do
+  sums = Hash.new { |h, k| h[k] = 0.to_d }
+  Entry.all.each { |e| sums[[e.journal_id, e.currency]] += e.amount }
+  sums.reject { |_, v| v.zero? }.keys.map(&:first).uniq.sort
+end
+
+def active_holds(account_id)
+  Hold.where(account_id: account_id, status: "active").to_a
+end
+
+STEPS["G08"] = lambda do
+  accts = accounts(book_id("acme-us")).values
+  %w[W-ALICE W-BOB].map do |code|
+    a = accts.find { |x| x.code == code }
+    disp = display(a.kind, a.balance)
+    holds = active_holds(a.id).sum(0.to_d, &:amount)
+    { code: code, display: dec(disp, 4), holds: dec(holds, 4), available: dec(disp - holds, 4) }
+  end
+end
+
+STEPS["G09"] = lambda do
+  book = book_id("acme-us")
+  asof = Date.new(2026, 2, 28)
+  ls = lines(book, nil, "2026-02-28")
+  accounts(book).values.select { |a| !a.is_header && a.currency != "USD" }.sort_by(&:code).map do |a|
+    bal = ls.select { |l| l[:account].id == a.id }.sum(0.to_d) { |l| l[:amount] }
+    disp = display(a.kind, bal)
+    r = ExchangeRate.where(base: a.currency, quote: "USD").where("as_of <= ?", asof).order(as_of: :desc).first
+    { code: a.code, currency: a.currency, display: dec(disp, 4), rate: dec(r.rate, 8), rate_as_of: r.as_of.to_s, usd: dec(disp * r.rate, 2) }
+  end
+end
+
+STEPS["G10"] = lambda do
+  by = Hash.new { |h, k| h[k] = 0.to_d }
+  lines(book_id("acme-us"), "2025-01-01", "2025-12-31").each { |l| by[l[:journal_id]] += l[:amount] if l[:amount].positive? }
+  by.sort_by { |id, t| [-t, id] }.first(10).map { |id, t| { id: id, total_debit: dec(t, 4) } }
+end
+
+STEPS["G11"] = lambda do
+  Period.where(book_id: book_id("acme-us")).where("starts_on >= ? AND starts_on <= ?", "2026-01-01", "2026-12-31").order(:starts_on)
+        .map { |p| { starts_on: p.starts_on.to_s, ends_on: p.ends_on.to_s, status: p.status } }
+end
+
+STEPS["G12"] = lambda do
+  m = (1..12).to_h { |i| [format("2025-%02d", i), [[], 0.to_d]] }
+  lines(book_id("acme-us"), "2025-01-01", "2025-12-31").each do |l|
+    e = m[l[:date].strftime("%Y-%m")]
+    e[0] << l[:journal_id]
+    e[1] += l[:amount] if l[:amount].positive?
+  end
+  m.sort.map { |k, (j, d)| { month: k, journals: j.uniq.size, debits: dec(d, 4) } }
+end
+
+STEPS["G13"] = lambda do
+  book = book_id("acme-us")
+  accts = accounts(book)
+  ls = lines(book)
+  BalanceSnapshot.all.to_a.select { |s| accts[s.account_id] }.sort_by { |s| [accts[s.account_id].code, s.as_of] }.filter_map do |s|
+    live = ls.select { |l| l[:account].id == s.account_id && l[:date] <= s.as_of }.sum(0.to_d) { |l| l[:amount] }
+    { code: accts[s.account_id].code, as_of: s.as_of.to_s } if live != s.balance
+  end
+end
+
+STEPS["G14"] = lambda do
+  ls = lines(book_id("acme-us")).select { |l| l[:account].code == "W-ALICE" }.sort_by { |l| [l[:date], l[:id]] }.reverse
+  p2 = ls.drop(50).first(50)
+  keyset = p2.empty? ? [] : ls.select { |l| ([l[:date], l[:id]] <=> [p2.last[:date], p2.last[:id]]) < 0 }.first(50)
+  offset = ls.drop(100).first(50)
+  { rows: keyset.map { |l| { id: l[:id], effective_date: l[:date].to_s, amount: dec(l[:amount], 4) } },
+    equal: keyset.map { |l| l[:id] } == offset.map { |l| l[:id] } }
+end
+
+STEPS["G15"] = lambda do
+  a = accounts(book_id("acme-us")).values.find { |x| x.code == "W-ALICE" }
+  active_holds(a.id).sort_by { |h| [h.expires_at, h.reference] }
+                    .map { |h| { reference: h.reference, amount: dec(h.amount, 4), expires_at: ts(h.expires_at) } }
+end
+
+class ValidationError < StandardError; end
+
+# Posting rule (SPEC section 6), the caller's transaction. legs = [[code, BigDecimal]].
+# Returns [journal_id, created].
+def post(book, ext_ref, date, desc, legs, reverses: nil)
+  if ext_ref && (j = Journal.find_by(book_id: book, external_ref: ext_ref))
+    return [j.id, false]
+  end
+  accts = accounts(book).values.index_by(&:code)
+  acc = legs.map { |code, _| accts.fetch(code) }.uniq
+  per = Hash.new(BigDecimal("0"))
+  legs.each { |code, amt| per[accts[code].currency] += amt }
+  raise ValidationError, "unbalanced" if per.values.any? { |v| !v.zero? }
+  period = Period.where(book_id: book).where("starts_on <= ? AND ends_on >= ?", date, date).first
+  raise ValidationError, "period_closed" if period.nil? || period.status == "closed"
+  acc.each do |a|
+    raise ValidationError, "account_closed" if a.closed_at
+    raise ValidationError, "header_account" if a.is_header
+  end
+  legs.each do |code, amt|
+    minor = Currency.find_by(code: accts[code].currency)&.minor_units || 2
+    frac = (amt.to_s("F").split(".")[1] || "").sub(/0+\z/, "").length
+    raise ValidationError, "precision" if frac > minor
+  end
+  delta = Hash.new(BigDecimal("0"))
+  count = Hash.new(0)
+  legs.each { |code, amt| delta[accts[code].id] += amt; count[accts[code].id] += 1 }
+  acc.sort_by(&:id).each do |a|
+    next if a.allow_negative && a.overdraft_group.nil?
+    new_display = display(a.kind, a.balance + delta[a.id])
+    if !a.allow_negative && new_display - active_holds(a.id).sum(&:amount) < 0
+      raise ValidationError, "insufficient_funds"
+    end
+    if a.overdraft_group
+      total = Account.where(book_id: book, overdraft_group: a.overdraft_group)
+                     .sum { |m| display(m.kind, m.balance + delta[m.id]) }
+      raise ValidationError, "insufficient_funds" if total < 0
+    end
+  end
+  j = Journal.create!(book_id: book, period_id: period.id, external_ref: ext_ref, description: desc,
+                      effective_date: date, status: "posted", posted_at: NOW, reverses_id: reverses)
+  legs.each_with_index do |(code, amt), i|
+    Entry.create!(journal_id: j.id, line_no: i + 1, account_id: accts[code].id, amount: amt,
+                  currency: accts[code].currency)
+  end
+  acc.each do |a|
+    a.update!(balance: a.balance + delta[a.id], entries_count: a.entries_count + count[a.id])
+  end
+  [j.id, true]
+end
+
+def post_tx(book, ext_ref, date, legs)
+  ActiveRecord::Base.transaction { post(book, ext_ref, date, "step", legs) }
+rescue ValidationError => e
+  { error: "validation:#{e.message}" }
+rescue ActiveRecord::RecordNotUnique
+  { error: "unique_violation" }
+end
+
+def balances(book, codes, counts)
+  by = accounts(book).values.index_by(&:code)
+  codes.map do |c|
+    h = { code: c, balance: dec(by[c].balance, 4) }
+    h[:entries_count] = by[c].entries_count if counts
+    h
+  end
+end
+
+def d(s) = BigDecimal(s)
+
+STEPS["G16"] = lambda do
+  book = book_id("acme-us")
+  r = post_tx(book, "step-g16", "2026-03-01", [["1000", d("125.5000")], ["4000", d("-125.5000")]])
+  return r if r.is_a?(Hash)
+  j = Journal.find(r[0])
+  { status: j.status, posted_at: ts(j.posted_at), balances: balances(book, %w[1000 4000], true) }
+end
+
+STEPS["G17"] = lambda do
+  post_tx(book_id("acme-us"), "step-g17", "2026-03-01", [["1000", d("100.00")], ["4000", d("-99.99")]]).then { |r| r.is_a?(Hash) ? r : "posted" }
+end
+
+STEPS["G18"] = lambda do
+  post_tx(book_id("acme-us"), "step-g18", "2025-12-15", [["1000", d("10.00")], ["4000", d("-10.00")]]).then { |r| r.is_a?(Hash) ? r : "posted" }
+end
+
+STEPS["G19"] = lambda do
+  r = post_tx(book_id("acme-us"), "anchor-j-1", "2026-03-01", [["1000", d("7.00")], ["4000", d("-7.00")]])
+  r.is_a?(Hash) ? r : { created: r[1], journal_id: r[0] }
+end
+
+STEPS["G20"] = lambda do
+  book = book_id("acme-us")
+  r = post_tx(book, "step-g20", "2026-03-01",
+              [["1200", d("50.0000")], ["2901", d("-50.0000")], ["2900", d("54.1200")], ["1000", d("-54.1200")]])
+  return r if r.is_a?(Hash)
+  { entries: Entry.where(journal_id: r[0]).count, balances: balances(book, %w[1000 1200 2900 2901], false) }
+end
+
+STEPS["G21"] = lambda do
+  book = book_id("acme-jp")
+  a = post_tx(book, nil, "2026-03-01", [["1000", d("1500")], ["4000", d("-1500")]])
+  return a if a.is_a?(Hash)
+  bal = balances(book, %w[1000], false)
+  b = post_tx(book, nil, "2026-03-01", [["1000", d("10.5")], ["4000", d("-10.5")]])
+  { a: { balance_1000: bal[0][:balance] }, b: b.is_a?(Hash) ? b : "posted" }
+end
+
+STEPS["G22"] = lambda do
+  book = book_id("acme-us")
+  total = d("100.00")
+  codes = %w[5100 5101 5102]
+  share = (total / 3).round(2, :down)
+  rest = total - share * 3
+  amounts = codes.map { rest > 0 ? (rest -= d("0.01"); share + d("0.01")) : share }
+  r = post_tx(book, "step-g22", "2026-03-01", [["1000", -total]] + codes.zip(amounts))
+  return r if r.is_a?(Hash)
+  { allocations: codes.zip(amounts).map { |c, a| { code: c, amount: dec(a, 2) } }, credit_1000: dec(total, 2) }
+end
+
+def reverse(book, reference)
+  accts = accounts(book)
+  orig = Journal.find_by!(book_id: book, external_ref: reference)
+  legs = Entry.where(journal_id: orig.id).order(:line_no).map { |e| [accts[e.account_id].code, -e.amount] }
+  ActiveRecord::Base.transaction do
+    [post(book, "rev:#{reference}", "2026-03-01", "reversal", legs, reverses: orig.id)[0], nil]
+  end
+rescue ValidationError => e
+  { error: "validation:#{e.message}" }
+rescue ActiveRecord::RecordNotUnique
+  { error: "unique_violation" }
+end
+
+STEPS["G23"] = lambda do
+  book = book_id("acme-us")
+  r = reverse(book, "anchor-j-2")
+  return r if r.is_a?(Hash)
+  accts = accounts(book)
+  { reverses_ref: "anchor-j-2",
+    entries: Entry.where(journal_id: r[0]).order(:line_no).map { |e| { line_no: e.line_no, code: accts[e.account_id].code, amount: dec(e.amount, 4) } },
+    balances: balances(book, %w[1000 5000], false) }
+end
+
+STEPS["G24"] = lambda do
+  r = reverse(book_id("acme-us"), "anchor-j-3")
+  r.is_a?(Hash) ? r : "reversed"
+end
+
+def close_period(book, starts)
+  ActiveRecord::Base.transaction do
+    period = Period.find_by!(book_id: book, starts_on: starts)
+    if Journal.where(period_id: period.id, status: "pending").exists?
+      raise ValidationError, "pending_journals"
+    end
+    accts = accounts(book)
+    ls = lines(book, nil, period.ends_on).reject { |l| l[:account].is_header }
+    ls.group_by { |l| l[:account].id }.each do |aid, es|
+      BalanceSnapshot.create!(account_id: aid, as_of: period.ends_on, balance: es.sum(0.to_d) { |l| l[:amount] },
+                              entries_count: es.size)
+    end
+    period.update!(status: "closed", closed_at: NOW)
+    ls.map { |l| l[:account].id }.uniq.size
+  end
+rescue ValidationError => e
+  { error: "validation:#{e.message}" }
+end
+
+STEPS["G25"] = lambda do
+  book = book_id("acme-us")
+  jan = close_period(book, "2026-01-01")
+  jan = { snapshots: jan, status: "closed" } unless jan.is_a?(Hash)
+  feb = close_period(book, "2026-02-01")
+  { jan: jan, feb: feb.is_a?(Hash) ? feb : "closed" }
+end
+
+def place_hold(book, code, reference, amount)
+  ActiveRecord::Base.transaction do
+    a = Account.where(book_id: book, code: code).lock.first
+    avail = display(a.kind, a.balance) - active_holds(a.id).sum(0.to_d, &:amount)
+    raise ValidationError, "insufficient_funds" if avail < amount
+    Hold.create!(reference: reference, account_id: a.id, amount: amount, status: "active",
+                 expires_at: NOW + 7 * 86_400)
+    { status: "active", available_after: dec(avail - amount, 4) }
+  end
+rescue ValidationError => e
+  { error: "validation:#{e.message}" }
+end
+
+STEPS["G26"] = -> { place_hold(book_id("acme-us"), "W-BOB", "step-g26", d("50.0000")) }
+STEPS["G27"] = -> { place_hold(book_id("acme-us"), "W-ALICE", "step-g27", d("800.0000")) }
+
+STEPS["G28"] = lambda do
+  book = book_id("acme-us")
+  begin
+    ActiveRecord::Base.transaction do
+      hold = Hold.find_by!(reference: "H-1")
+      jid, = post(book, "capture:H-1", "2026-03-01", "capture", [["W-ALICE", d("200.0000")], ["4100", d("-200.0000")]])
+      hold.update!(status: "captured", journal_id: jid)
+    end
+  rescue ValidationError => e
+    return { error: "validation:#{e.message}" }
+  end
+  a = accounts(book).values.find { |x| x.code == "W-ALICE" }
+  disp = display(a.kind, a.balance)
+  { hold_status: Hold.find_by!(reference: "H-1").status, display: dec(disp, 4),
+    available: dec(disp - active_holds(a.id).sum(0.to_d, &:amount), 4) }
+end
+
+STEPS["G29"] = lambda do
+  due = Hold.where(status: "active").where("expires_at <= ?", NOW)
+  refs = due.pluck(:reference).sort
+  n = due.update_all(status: "expired")
+  { expired: n, references: refs }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
+  travel_to(NOW)
   puts JSON.generate({ step: id, value: f.call })
 end

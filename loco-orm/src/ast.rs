@@ -20,6 +20,8 @@ pub enum BinOp {
     Sub,
     Mul,
     Div,
+    /// `%`, the remainder.
+    Mod,
     /// Text concatenation, `||`.
     Concat,
     BitAnd,
@@ -58,6 +60,8 @@ pub enum Func {
     Trim,
     Length,
     Abs,
+    /// The calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL.
+    Date,
     RowNumber,
     Rank,
     DenseRank,

@@ -44,7 +44,19 @@ DB_REPORTED = {
 # D72: a migration names tables and columns that have no model (yet, or any more), so
 # the schema DSL and the drift report take and carry names as strings. Exempt from
 # `str-name` by path prefix; nothing outside `loco_orm::migrate` is covered.
-STR_NAME_OK_PREFIXES = ("loco_orm::migrate::",)
+STR_NAME_OK_PREFIXES = ("loco_orm::migrate::", "loco_orm::raw::")
+# D588 (KPI 6, D848): more output-only names, matched by (type, field) wherever the type
+# sits in the path (struct field or enum-variant field). Each carries a name the database
+# or a rule table reports back; none is a way to address a column.
+OUTPUT_FIELDS = {
+    ("Error", "association"), ("Error", "relation"), ("Error", "table"),
+    ("ErrorKind", "relation"), ("AssociationUse", "association"),
+    ("UseContext", "association"), ("KeyLookup", "columns"), ("RuleInfo", "column"),
+}
+# D588: inputs exempt from `str-name`. nested_attribute_name takes an i18n message key.
+STR_NAME_OK_FNS = ("Messages::nested_attribute_name",)
+# D588: Deref impls that do no query (transparent access to an already-loaded record).
+DEREF_OK = {"MorphLoaded"}
 # Public items the guide does not need to teach (D69.12). Keep this short: an entry is
 # either std-shaped plumbing every Rust reader knows or a name reachable only from an
 # error value.
@@ -152,6 +164,13 @@ class Scan:
     def check_name_pos(self, where, name, rendered):
         if where in DB_REPORTED or where.startswith(STR_NAME_OK_PREFIXES):
             return
+        if where.endswith(STR_NAME_OK_FNS):
+            return
+        if "." in where:
+            field = where.rsplit(".", 1)[1]
+            segs = set(re.split(r"::|\.", where))
+            if any(ty in segs and field == f for ty, f in OUTPUT_FIELDS):
+                return
         if NAME_POS.match(name or "") and STR_TY.search(rendered):
             self.flag("str-name", where, f"{name}: {rendered}")
 
@@ -244,7 +263,8 @@ class Scan:
             c = self.crate_of(tr)
             if c in BANNED:
                 found.add(f"leak:{c}::{tname}")
-            if tname in ("Deref", "DerefMut") and self.rel_re.search(owner_name):
+            if (tname in ("Deref", "DerefMut") and self.rel_re.search(owner_name)
+                    and owner_name.rsplit("::", 1)[-1] not in DEREF_OK):
                 self.flag("deref", owner, f"impl {tname} for {owner_name}")
             self.check_types(f"impl {tname} for {owner}", raw, found)
             self.api.append(f"impl {tname} for {owner}")

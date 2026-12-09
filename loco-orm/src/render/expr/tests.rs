@@ -814,6 +814,42 @@ fn insert_expression_lists_are_pinned() {
     assert!(out.ends_with(r#"RETURNING UPPER("books"."name")"#), "{out}");
 }
 
+#[test]
+fn date_function_is_pinned_per_dialect() {
+    // D941: the calendar date of a timestamp.
+    let at = Node::Column {
+        table: "issues",
+        column: "closed_at",
+    };
+    let filter = Node::Func(Func::Date, vec![at]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, filter.clone()).as_deref(),
+        Some(r#"date("issues"."closed_at")"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, filter).as_deref(),
+        Some(r#"CAST("issues"."closed_at" AS DATE)"#)
+    );
+}
+
+#[test]
+fn cast_to_decimal_is_pinned_per_dialect() {
+    // D943: a typed cast to Decimal; SQLite has no exact decimal, so it is REAL there.
+    let cents = Node::Column {
+        table: "products",
+        column: "cents",
+    };
+    let filter = Node::Cast(Box::new(cents), crate::types::LogicalType::Decimal);
+    assert_eq!(
+        where_of(Dialect::Sqlite, filter.clone()).as_deref(),
+        Some(r#"CAST("products"."cents" AS REAL)"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, filter).as_deref(),
+        Some(r#"CAST("products"."cents" AS NUMERIC)"#)
+    );
+}
+
 fn plain_select(rng: &mut Rng, columns: usize) -> crate::ast::SelectAst {
     let mut select = crate::ast::SelectAst::new(
         rng.pick(&TABLES),
@@ -890,6 +926,13 @@ fn insert_subqueries_render() {
         let public = crate::render::insert(&ast, dialect).expect("render::insert");
         assert_eq!(format!("{ours:?}"), format!("{public:?}"), "{dialect:?}");
     }
+}
+
+#[test]
+fn modulo_is_an_arithmetic_operator() {
+    assert_eq!(Op::Mod.text(), "%");
+    assert!(Op::Mod.arithmetic());
+    assert!(matches!(bin_op(BinOp::Mod), Op::Mod));
 }
 
 #[test]

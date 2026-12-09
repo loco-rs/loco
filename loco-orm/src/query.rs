@@ -319,6 +319,7 @@ impl<S, L> EagerArg<S, L, ()> for () {
 }
 
 /// What [`Query::optimizer_hints`] and [`Query::annotate`] take: one string, or `()` (an empty list) that adds none.
+#[doc(hidden)]
 pub trait Hints {
     #[doc(hidden)]
     fn apply(self, ast: &mut SelectAst);
@@ -343,6 +344,7 @@ impl Hints for () {
 }
 
 /// What [`Query::references`] takes: a relation, or `()` (an empty list).
+#[doc(hidden)]
 pub trait References {}
 
 impl References for () {}
@@ -417,6 +419,7 @@ impl<M: Model, L> PreloadArg<M, L, ()> for () {
 
 /// What [`Query::unscope`] takes: a [`Clause`], or a column (its conditions go), or a
 /// tuple of those.
+#[doc(hidden)]
 pub trait Unscope {
     #[doc(hidden)]
     fn apply(self, ast: &mut SelectAst);
@@ -3003,11 +3006,7 @@ impl<M: Writable, S> Query<M, S, ()> {
         N: PartialRow<M>,
     {
         let mut given = new.__partial();
-        for (column, bind) in self.scope_for_create().values {
-            if !given.iter().any(|(name, _)| *name == column) {
-                given.push((column, bind));
-            }
-        }
+        crate::write::apply_scope::<M>(&mut given, &self.scope_for_create().values);
         // A subtype writes its own discriminator unless the row or the query set one (D126).
         crate::write::sti_default::<M>(&mut given);
         crate::write::insert_given::<M, E>(given, db).await
@@ -3023,11 +3022,7 @@ impl<M: Writable, S> Query<M, S, ()> {
         rows.into_iter()
             .map(|new| {
                 let mut given = new.__partial();
-                for (column, bind) in &scope {
-                    if !given.iter().any(|(name, _)| name == column) {
-                        given.push((column, bind.clone()));
-                    }
-                }
+                crate::write::apply_scope::<M>(&mut given, &scope);
                 crate::write::Built::new(given)
             })
             .collect()

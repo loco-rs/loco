@@ -288,6 +288,29 @@ impl Callbacks for TopicOnActionAndCondition {
     }
 }
 
+/// The lock version a new `LockedCar` starts at.
+#[must_use]
+pub fn locked_car_lock_version() -> i32 {
+    0
+}
+
+/// `Car` with the optimistic lock and the timestamps managed (D741).
+///
+/// Rails' `Car` locks on `lock_version`; the skeleton leaves it a plain column. Only the columns
+/// the dup ports read are declared.
+#[model(table = "cars")]
+pub struct LockedCar {
+    pub id: Id<LockedCar>,
+    pub name: Option<String>,
+    #[lock_version]
+    #[column(default, initial = locked_car_lock_version)]
+    pub lock_version: i32,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+
 /// `PersonWithCallbacks` (`transaction_callbacks_test.rb:569`): `people` with the lock.
 #[model(table = "people", callbacks)]
 pub struct PersonWithCallbacks {
@@ -1268,3 +1291,22 @@ pub struct HumanInterest {
     pub human_id: Option<i32>,
 }
 crate::ser_model!(HumanInterest);
+
+/// Whether `DupTopic`'s `after_initialize` has run (`Topic.after_initialize_called`).
+pub static DUP_TOPIC_INITIALIZED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// `Topic` with an `after_initialize` that sets a flag (`dup_test.rb` `test_dup_after_initialize_callbacks`, D743).
+#[model(table = "topics", callbacks)]
+pub struct DupTopic {
+    pub id: Id<DupTopic>,
+    pub title: Option<String>,
+}
+
+impl Callbacks for DupTopic {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_initialize(|_| {
+            DUP_TOPIC_INITIALIZED.store(true, std::sync::atomic::Ordering::SeqCst)
+        });
+    }
+}

@@ -64,6 +64,11 @@ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
     dml::insert(ast, dialect)
 }
 
+/// Render an `INSERT` the caller no longer needs: row values move into the statement.
+pub(crate) fn insert_owned(ast: InsertAst, dialect: Dialect) -> Result<Statement> {
+    dml::insert_owned(ast, dialect)
+}
+
 /// Render an `UPDATE`.
 pub fn update(ast: &UpdateAst, dialect: Dialect) -> Result<Statement> {
     dml::update(ast, dialect)
