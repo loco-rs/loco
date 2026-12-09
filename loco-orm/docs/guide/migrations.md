@@ -498,7 +498,7 @@ assert_eq!(
 
 `Migrations::recorded(version, direction)` gives the same list for one migration.
 `RecordedOp::verb()` is the operation's name (`rename_table`), and an operation with no
-inverse is `RecordedOp::Irreversible(op)` (`is_irreversible()`), so a revert of
+inverse is `RecordedOp::Irreversible(op)` (`is_irreversible()`; it is only ever true in the `Down` direction, where an operation is turned into its inverse: `recorded(version, Direction::Up)` lists the operations as written, so none is irreversible there), so a revert of
 `t.remove("name")` shows which column it could not put back. The arguments are plain
 data: a `CreateTable` carries a `TableSpec` (its `ColumnSpec`s, with a `ColumnType`
 each, `IndexSpec`s, `ForeignKeySpec`s and `CheckSpec`s; `column(name)` finds one), and

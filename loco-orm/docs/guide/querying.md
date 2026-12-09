@@ -527,6 +527,22 @@ serde.
 
 Aggregates need `use loco_orm::sql::*;` (not in the prelude).
 
+`order_by` and `limit` work on a grouped query, before or after `select`:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+# async fn run(db: &Db) -> Result<()> {
+let busiest: Vec<(OrderStatus, i64)> = Order::query()
+    .group_by(Order::status)
+    .order_by(count().desc())
+    .limit(5)
+    .select((Order::status, count()))
+    .all(db).await?;
+# let _ = busiest;
+# Ok(()) }
+```
+
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::sql::*;
@@ -1048,7 +1064,8 @@ the create shape (`Tag::new().name("rust")`) in a variable instead.
 
 Two verbs, named for what comes back: `raw::query` returns rows, `raw::execute`
 returns the number of rows affected. Both bind parameters and end in a terminal
-that takes the executor, like every other call.
+that takes the executor, like every other call. `bind` takes any column type and also a
+`&str` (bound as text).
 
 ```rust
 # use loco_orm::{prelude::*, raw, guide::bookstore::*};

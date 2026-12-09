@@ -1466,11 +1466,13 @@ and the counter calls do not (they have no row values to check).
 `Event::new()…skip_validation().create(db)`.
 
 *Checking validity.* `new.validate()` is `valid?` for every rule that needs no query and
-answers `Result<(), ValidationErrors>`; `new.validate_with(db).await` also runs `unique`.
-A failed write is `Error::Validation(errors)`.
+answers `Result<(), ValidationErrors>`; `new.validate_with(db).await` also runs `unique` and answers
+`loco_orm::Result<()>`: the failure is `Error::Validation(errors)` (it can also be a database error), so
+match `Err(Error::Validation(errors))` to reach the `ValidationErrors`. A failed write is the same
+`Error::Validation(errors)`.
 
 *Inspecting errors.* The errors are values: `errors.on(Event::title)` the messages of one
-column, `errors.kinds_on(Event::title)` the typed kinds (`ErrorKind::TooShort { count: 3 }`),
+column (a list: `is_empty()`, `len()`, `first()`, `contains("..")`, `to_vec()`, and it iterates as `&str`), `errors.kinds_on(Event::title)` the typed kinds (`ErrorKind::TooShort { count: 3 }`),
 `errors.full_messages()` the sentences (`"Title is too short (minimum is 3 characters)"`),
 `errors.iter()` every `(column, message)`, `errors.is_empty()`.
 

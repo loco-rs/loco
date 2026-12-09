@@ -272,6 +272,25 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     fn from_bind(bind: &Bind) -> Option<Self>;
 }
 
+/// A value `raw::query(..).bind(..)` accepts: any [`SqlType`], and `&str` as text.
+pub trait IntoBind {
+    /// The bind for this value.
+    #[doc(hidden)]
+    fn into_bind(self) -> Bind;
+}
+
+impl<T: SqlType> IntoBind for T {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
+impl IntoBind for &str {
+    fn into_bind(self) -> Bind {
+        Bind::Text(self.to_owned())
+    }
+}
+
 macro_rules! simple_sql_type {
     ($t:ty, $logical:ident, $variant:ident, $getter:ident) => {
         impl SqlType for $t {
