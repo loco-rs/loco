@@ -6,6 +6,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 |---|---|---|
 | D3201 | XM | adapter truncate / truncate_tables / reset_pk_sequence / disable_referential_integrity rows ported against traces (5 rows) | decisions/D3201.md |
 | D3202 | XM | inherited_test filter_attributes rows ported (2 rows); gaps_be stubs removed | decisions/D3202.md |
+| D1951 | coord | StandardError maps to Error::Database or Error::NotFound; every unit may record the Rails files in its own scope (extends D1948) | decisions/D1951.md |
 | D1950 | coord | set XC's 23 sqlite3_adapter_test.rb ports to port (sqlite); id_value becomes generic for the 24th | decisions/D1950.md |
 | D1949 | coord | map Rails encryption errors (Decryption, Encryption, EncryptedContentIntegrity, Configuration) in mappings.toml for XB's encryption ports | decisions/D1949.md |
 | D2701 | XH | corpus app `jsonx2` (queue 158): `as_json` keys in `only` / column / `include` order as Rails; 7 steps, 0 diffs SQLite and PG (X01 registered: struct order is a Loco model's column order) | decisions/D2701.md |

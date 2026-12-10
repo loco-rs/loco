@@ -241,7 +241,11 @@ fn exceptions() -> &'static HashMap<String, Vec<String>> {
                     // A value may name alternatives, `"Error::Database | Error::NotFound"`: a catch-all
                     // Rails class (`StandardError`) is any of them (D2008).
                     .filter_map(|(k, v)| {
-                        let labels: Vec<String> = v.as_str()?.split('|').map(|alt| variant_label(alt.trim())).collect();
+                        let labels: Vec<String> = v
+                            .as_str()?
+                            .split('|')
+                            .map(|alt| variant_label(alt.trim()))
+                            .collect();
                         Some((k.clone(), labels))
                     })
                     .collect()
