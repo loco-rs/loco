@@ -160,6 +160,51 @@ async fn guide_alias_attribute(db: &Db) -> Result<()> {
     Ok(())
 }
 
+#[model(table = "xj_locked", timestamps)]
+pub struct Locked {
+    pub id: Id<Locked>,
+    pub n: i32,
+    #[lock_version]
+    pub v: i32,
+}
+
+/// Rails' `StaleObjectError#attempted_action`: `update`, `destroy` or `touch`.
+async fn guide_stale_action(db: &Db) -> Result<()> {
+    let one = Locked::new().n(1).create(db).await?;
+    let two = Locked::find(one.id, db).await?;
+    one.change().n(2).update(db).await?;
+    let Err(Error::Stale { action, model, .. }) = two.change().n(3).update(db).await else { panic!("update") };
+    assert_eq!((action, model), ("update", "Locked"));
+    let Err(Error::Stale { action, .. }) = two.touch(db).await else { panic!("touch") };
+    assert_eq!(action, "touch");
+    let Err(Error::Stale { action, .. }) = two.delete(db).await else { panic!("destroy") };
+    assert_eq!(action, "destroy");
+    Ok(())
+}
+
+/// PostgreSQL: `advisory_lock` tries, `advisory_lock_wait` blocks until the other session lets go.
+async fn guide_advisory_wait(db: &Db) -> Result<()> {
+    let a = db.acquire().await?;
+    let b = db.acquire().await?;
+    assert!(a.advisory_lock(7_007).await?);
+    assert!(!b.advisory_lock(7_007).await?);
+    let order = std::sync::Mutex::new(Vec::new());
+    tokio::join!(
+        async {
+            b.advisory_lock_wait(7_007).await.unwrap();
+            order.lock().unwrap().push("b");
+        },
+        async {
+            tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+            order.lock().unwrap().push("a");
+            a.release_advisory_lock(7_007).await.unwrap();
+        }
+    );
+    assert_eq!(order.into_inner().unwrap(), ["a", "b"]);
+    assert!(b.release_advisory_lock(7_007).await?);
+    Ok(())
+}
+
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
@@ -174,7 +219,12 @@ async fn sqlite() -> Result<()> {
     guide_morph_optional(&db).await?;
     raw::execute("CREATE TABLE xj_pages (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0)").run(&db).await?;
     guide_apply_to_nil(&db).await?;
-    guide_alias_attribute(&db).await
+    guide_alias_attribute(&db).await?;
+    raw::execute("CREATE TABLE xj_locked (id INTEGER PRIMARY KEY AUTOINCREMENT, n INTEGER NOT NULL, v INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run(&db).await?;
+    guide_stale_action(&db).await?;
+    let conn = db.acquire().await?;
+    assert!(matches!(conn.advisory_lock_wait(1).await, Err(Error::Unsupported { .. })));
+    Ok(())
 }
 
 #[tokio::test]
@@ -199,7 +249,11 @@ async fn postgres() -> Result<()> {
     raw::execute("DROP TABLE IF EXISTS xj_pages").run(&db).await?;
     raw::execute("CREATE TABLE xj_pages (id bigserial PRIMARY KEY, title text NOT NULL, hits integer NOT NULL DEFAULT 0)").run(&db).await?;
     guide_alias_attribute(&db).await?;
-    for statement in ["DROP TABLE xj_pages", "DROP TABLE xj_profiles", "DROP TABLE xj_stickers", "DROP TABLE xj_issues_labels", "DROP TABLE xj_issues", "DROP TABLE xj_labels"] {
+    raw::execute("DROP TABLE IF EXISTS xj_locked").run(&db).await?;
+    raw::execute("CREATE TABLE xj_locked (id bigserial PRIMARY KEY, n integer NOT NULL, v integer NOT NULL DEFAULT 0, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL)").run(&db).await?;
+    guide_stale_action(&db).await?;
+    guide_advisory_wait(&db).await?;
+    for statement in ["DROP TABLE xj_locked", "DROP TABLE xj_pages", "DROP TABLE xj_profiles", "DROP TABLE xj_stickers", "DROP TABLE xj_issues_labels", "DROP TABLE xj_issues", "DROP TABLE xj_labels"] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

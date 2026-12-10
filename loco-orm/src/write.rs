@@ -114,10 +114,11 @@ fn lock_expected<M: Model>(column: &'static str, held: Bind, expect: Option<i64>
 }
 
 /// `Error::Stale` for a record whose locked write matched no row.
-fn stale<M: Keyed>(record: &M) -> Error {
+fn stale<M: Keyed>(record: &M, action: &'static str) -> Error {
     Error::Stale {
         model: M::NAME,
         key: format!("{:?}", record.key()),
+        action,
     }
 }
 
@@ -2520,7 +2521,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 .iter()
                 .any(|c| c.name == lock && c.logical == LogicalType::BigInt)
         {
-            return Err(stale(&record));
+            return Err(stale(&record, "update"));
         }
         if M::NORMALIZES {
             for (name, node) in &mut sets {
@@ -2598,7 +2599,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             .labelled(M::NAME, crate::ast::StatementKind::Update);
         let rows = db.__fetch(statement).await?;
         let stored = match rows.first() {
-            None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
+            None if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
             _ => decode_returned::<M>(&rows)?,
         };
         if M::TOUCHES && !no_touch {
@@ -3093,7 +3094,7 @@ async fn delete_body<M: Keyed, E: Executor>(
         let mut ast = SelectAst::new(M::TABLE, Vec::new());
         ast.and_filter(record_filter(record));
         if !crate::query::exists_rows::<E>(ast, false, db).await? {
-            return Err(stale(record));
+            return Err(stale(record, "destroy"));
         }
     }
     if M::DEPENDENTS {
@@ -3131,7 +3132,7 @@ async fn delete_body<M: Keyed, E: Executor>(
     };
     let statement = statement.labelled(M::NAME, crate::ast::StatementKind::Destroy);
     match db.__execute(statement).await? {
-        0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
+        0 if M::LOCK_VERSION.is_some() => Err(stale(record, "destroy")),
         0 => Err(Error::not_found(M::NAME)),
         _ => {
             // A force delete of a row already marked: its counters moved down at the soft delete.
@@ -3296,7 +3297,7 @@ where
         .__fetch(crate::render::update(&ast, db.dialect())?)
         .await?;
     let stored = match rows.first() {
-        None if M::LOCK_VERSION.is_some() => return Err(stale(record)),
+        None if M::LOCK_VERSION.is_some() => return Err(stale(record, "touch")),
         _ => decode_returned::<M>(&rows)?,
     };
     if M::TOUCHES {

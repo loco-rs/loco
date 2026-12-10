@@ -639,8 +639,8 @@ pub enum Error {
     },
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
-    /// Optimistic lock failure.
-    Stale { model: &'static str, key: String },
+    /// Optimistic lock failure. `action` is Rails' `attempted_action`: `update`, `destroy` or `touch`.
+    Stale { model: &'static str, key: String, action: &'static str },
     /// A `before_*` hook stopped the write (Rails `throw :abort`: `save` answers false,
     /// `save!` raises `RecordNotSaved`). No statement was sent.
     Aborted { model: &'static str, operation: Op },
@@ -976,7 +976,7 @@ impl fmt::Display for Error {
                 }
             }
             Self::MultipleRows { model } => write!(f, "{model}: more than one row matched"),
-            Self::Stale { model, key } => write!(f, "{model} {key}: stale record"),
+            Self::Stale { model, key, action } => write!(f, "{model} {key}: attempted to {action} a stale object"),
             Self::Aborted { model, operation } => {
                 write!(f, "{model}: a before hook stopped the {operation:?}")
             }

@@ -730,6 +730,11 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 # Ok(()) }
 ```
 
+`Error::Stale { model, key, action }` carries what Rails' `StaleObjectError` does: the model, the key, and
+`attempted_action` (`"update"`, `"destroy"` or `"touch"`). `touch`, a changeset `update`, `delete`,
+`Model::counters(..).add(..)` and `update_all` with a setter move `lock_version` (`update_all` with
+`.keep_version()`, Rails' string form, and an `update_columns`-style write do not).
+
 ### 12.2 Pessimistic locking
 
 ```rust
@@ -10940,10 +10945,13 @@ Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
 // the lexemes come back sorted, as the server stores them. SQLite: `Unsupported`.
 ```
 
-`raw::try_advisory_lock(&conn, key)` takes a session-level advisory lock without waiting and returns
-whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
-when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
-one session, and are `Unsupported` on SQLite.
+`conn.advisory_lock(key)` takes a session-level advisory lock without waiting and returns
+whether this connection now holds it (Rails `get_advisory_lock`, `pg_try_advisory_lock`); `conn.advisory_lock_wait(key)`
+waits while another session holds it (`pg_advisory_lock`; wrap it in `tokio::time::timeout` to bound the wait);
+`conn.release_advisory_lock(key)` releases it and returns `false` when it was not held. All take a pinned
+`Connection` (`db.acquire().await?`), because the lock belongs to one session, and are `Unsupported` on SQLite.
+(`raw::try_advisory_lock` and `raw::advisory_unlock` do not exist; the typed expressions are `pg::try_advisory_lock`
+and `pg::advisory_unlock`.) Corpus app `concurrency` (D1900).
 Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)` (another unit's API; D1153 only adds their test).
 
 ## 400. Typed full-text search (PY, D679)
