@@ -72,6 +72,8 @@ fn normalized(message: &str) -> String {
 /// Q01 a pool of three: before use, with three leases, after they are returned.
 async fn q01(_: &Db) -> Value {
     let db = pool(3, 1000).await;
+    // `Db::connect_with` opens one connection to check the URL (Rails connects lazily); close it.
+    db.flush_idle(0).await;
     let initial = stat(&db);
     let a = db.acquire().await.unwrap();
     let b = db.acquire().await.unwrap();

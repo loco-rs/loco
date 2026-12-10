@@ -502,6 +502,7 @@ impl Pool {
                 while let Some(conn) = $pool.try_acquire() {
                     held.push(conn);
                 }
+                let before = $pool.size() as usize;
                 let mut closed = 0;
                 for (n, conn) in held.iter_mut().enumerate() {
                     if n >= keep {
@@ -510,6 +511,13 @@ impl Pool {
                     }
                 }
                 drop(held);
+                // Rails `disconnect!` is done when it returns: the pool counts them closed
+                // only once the sockets are (sqlx closes in the background), so wait for it.
+                let goal = before.saturating_sub(closed);
+                let started = Instant::now();
+                while ($pool.size() as usize) > goal && started.elapsed() < Duration::from_secs(5) {
+                    tokio::time::sleep(Duration::from_millis(2)).await;
+                }
                 closed
             }};
         }
