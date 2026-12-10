@@ -124,7 +124,7 @@ impl Callbacks for Note {
             })
             .around_create(|_| {
                 let started = Instant::now();
-                Ok(Box::new(move |note| { audit_took(note.id, started); Ok(()) }))
+                Ok(Box::new(move |note| { if let Some(note) = note { audit_took(note.id, started); } Ok(()) }))
             })
             .after_commit_on(&[Op::Create], |note, _| publish(note.id));
     }
@@ -861,10 +861,18 @@ does not halt: nothing is written, the after halves and `after_save` / `after_de
 runs the after halves only and ends as a halt (`Aborted`).
 
 ```rust
-chain.around_save_or_skip(|d| {
-    let finish: Finish<Note> = Box::new(|_row| Ok(()));
-    Ok(if d.get(Note::title).unwrap_or_default() == "skip" { Yield::Skip(finish) } else { Yield::Run(finish) })
-});
+# use loco_orm::{prelude::*, Callbacks, Chain, Finish, Yield};
+# fn main() {}
+# #[model(table = "skip_notes", callbacks)]
+# pub struct Note { pub id: Id<Note>, pub title: Option<String> }
+impl Callbacks for Note {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.around_save_or_skip(|d| {
+            let finish: Finish<Note> = Box::new(|_row| Ok(()));
+            Ok(if d.get(Note::title).unwrap_or_default() == "skip" { Yield::Skip(finish) } else { Yield::Run(finish) })
+        });
+    }
+}
 ```
 
 `belongs_to .. touch` is Rails' `after_create` / `after_update` / `after_destroy` / `after_touch` callback, declared before the
