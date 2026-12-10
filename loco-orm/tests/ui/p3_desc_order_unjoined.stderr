@@ -1,4 +1,4 @@
-error[E0277]: the trait bound `Sort<User, (std::string::String, NotNull)>: loco_orm::expr::IntoOrder<Post, _>` is not satisfied
+error[E0277]: `Sort<User, (std::string::String, NotNull)>` cannot order a `Post` query
  --> tests/ui/p3_desc_order_unjoined.rs:5:36
   |
 5 |     let _ = Post::query().order_by(User::name.desc());
@@ -6,6 +6,8 @@ error[E0277]: the trait bound `Sort<User, (std::string::String, NotNull)>: loco_
   |                           |
   |                           required by a bound introduced by this call
   |
+  = note: `order_by` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those
+  = note: guide: querying §4 (ordering)
 help: the trait `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>` is implemented for `Sort<T, K>`
  --> src/expr.rs
   |

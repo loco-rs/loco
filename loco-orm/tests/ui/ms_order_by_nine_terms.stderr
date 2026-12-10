@@ -1,4 +1,4 @@
-error[E0277]: the trait bound `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>): loco_orm::expr::IntoOrder<Thing, loco_orm::expr::ByExpr<_>>` is not satisfied
+error[E0277]: `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>)` cannot order a `Thing` query
   --> tests/ui/ms_order_by_nine_terms.rs:12:37
    |
 12 |       let _ = Thing::query().order_by((
@@ -14,6 +14,8 @@ error[E0277]: the trait bound `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sor
    | |_____^ unsatisfied trait bound
    |
    = help: the trait `Column` is not implemented for `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>)`
+   = note: `order_by` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those
+   = note: guide: querying §4 (ordering)
 help: the following other types implement trait `Column`
   --> tests/ui/ms_order_by_nine_terms.rs:3:1
    |
