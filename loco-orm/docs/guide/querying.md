@@ -8535,10 +8535,28 @@ let drift = StockLevel::filter(StockLevel::on_hand.ne(ledger)).all(db).await?;
 - **Decimal against `f64`.** `gt`, `ge`, `lt`, `le`, `eq` and `ne` between a decimal and a `f64` expression or column,
   either way round, and an integer against a decimal (`qty.gt(price)`).
 
-What still takes a `cast`: arithmetic between two different integer widths (`i32 * i64`) stays typed as the left side,
-because nothing asked for a wider result, and a decimal or `f64` *value* (`price.gt(2.5_f64)`) is still a type error:
-a literal has no column to widen toward. Integer literals keep inferring as before (`qty * 2`, `qty.eq(5)`).
+What still took a `cast` here (two integer widths in arithmetic, a decimal or `f64` literal) is guide §413.
 A `String` against a number does not compile.
 
 `tests/d1157_numeric_pairs.rs` runs all of it on SQLite and PostgreSQL and pins the SQL; the `inventory` corpus app's
 ledger step is now cast-free.
+
+## 413. Mixed integer widths in arithmetic, decimal and `f64` literals (HP, D1158)
+
+```rust,ignore
+// Item.where("qty + big > 10")                  i32 column plus i64 column
+let wide = Item::filter((Item::qty + Item::big).gt(10_i64)).all(db).await?;
+// Item.where("price > 5.0")                     decimal column against a f64 literal
+let priced = Item::filter(Item::price.gt(5.0_f64)).all(db).await?;
+// Item.where("ratio < 5.00")                    f64 column against a decimal literal
+let low = Item::filter(Item::ratio.lt(Decimal::new(500, 2))).all(db).await?;
+```
+
+- **Two integer widths in arithmetic** (`+ - * / %`, either order) give the wider one: `i16` with `i32` is an `i32`, and
+  anything with an `i64` is an `i64`. `sum(big * qty)` is therefore an `i64` sum. Integer *literals* still take their
+  column's own type, so `qty * 2` infers as before.
+- **A decimal or `f64` value** compares with a column of the other numeric type: `price.gt(5.0_f64)`,
+  `ratio.ge(Decimal::new(700, 2))`, and likewise `eq`, `ne`, `lt`, `le`. A decimal value also meets an integer column.
+  The SQL is the bare operator with one bound parameter, no `CAST`.
+
+`tests/d1158_mixed_widths.rs` runs it on SQLite and PostgreSQL and pins the SQL.
