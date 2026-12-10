@@ -1003,6 +1003,8 @@ pub enum Error {
     /// A string attribute name no column, alias or attribute of the model answers to (Rails
     /// `ActiveModel::UnknownAttributeError`: "unknown attribute 'x' for Book.").
     UnknownAttribute { model: &'static str, name: String },
+    /// Multiparameter attributes that could not be assigned (Rails `ActiveRecord::MultiparameterAssignmentErrors`).
+    MultiparameterAssignment(crate::multiparameter::Errors),
     /// Nested attributes named an id the owner does not have (Rails `RecordNotFound`:
     /// "Couldn't find Ship with ID=1 for Pirate with ID=2").
     NestedNotFound {
@@ -1216,6 +1218,7 @@ impl Error {
             Self::TooManyRecords { .. } => "too_many_records",
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
             Self::UnknownAttribute { .. } => "unknown_attribute",
+            Self::MultiparameterAssignment(_) => "multiparameter_assignment",
             Self::InvalidSignature(_) => "invalid_signature",
             Self::NestedNotFound { .. } => "not_found",
             Self::DeleteRestricted { .. } => "delete_restricted",
@@ -1381,6 +1384,7 @@ impl fmt::Display for Error {
             Self::UnknownPrimaryKey { model, table } => {
                 write!(f, "Unknown primary key for table {table} in model {model}.")
             }
+            Self::MultiparameterAssignment(errors) => write!(f, "{errors}"),
             Self::UnknownAttribute { model, name } => {
                 write!(f, "unknown attribute '{name}' for {model}.")
             }

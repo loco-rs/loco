@@ -64,6 +64,7 @@ pub mod query;
 pub mod query_assertions;
 pub mod query_logs;
 pub mod rails_time;
+pub mod multiparameter;
 pub mod raw;
 pub mod statement_cache;
 pub mod structure;
