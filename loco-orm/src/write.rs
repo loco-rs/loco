@@ -2796,7 +2796,11 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 continue;
             }
             if let Some(at) = M::COLUMNS.iter().position(|c| c.name == *name) {
-                changes.push(dirty::AttributeChange::new(name, was.clone(), after.get(at).cloned()));
+                changes.push(dirty::AttributeChange::new(
+                    name,
+                    was.clone(),
+                    after.get(at).cloned(),
+                ));
             }
         }
         Ok((stored, changes))
