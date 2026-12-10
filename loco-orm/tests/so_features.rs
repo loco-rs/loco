@@ -1354,16 +1354,18 @@ async fn read_paths(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// Each phase is boxed: their debug-build futures are large, and awaiting them
+/// inline in one frame overflows the 2 MiB test-thread stack.
 async fn every_check(db: &Db, ddl: &[&str], clock: &Moving) -> Result<()> {
-    let world = seed(db, ddl, clock).await?;
-    snapshots(db, &world).await?;
-    behaviour(db, &world, clock).await?;
-    composition(db).await?;
-    guide_soft_delete(db, &world).await?;
-    relations(db, clock).await?;
-    hooks_and_counters(db, clock).await?;
-    cascades(db, clock).await?;
-    read_paths(db).await
+    let world = Box::pin(seed(db, ddl, clock)).await?;
+    Box::pin(snapshots(db, &world)).await?;
+    Box::pin(behaviour(db, &world, clock)).await?;
+    Box::pin(composition(db)).await?;
+    Box::pin(guide_soft_delete(db, &world)).await?;
+    Box::pin(relations(db, clock)).await?;
+    Box::pin(hooks_and_counters(db, clock)).await?;
+    Box::pin(cascades(db, clock)).await?;
+    Box::pin(read_paths(db)).await
 }
 
 #[tokio::test]
