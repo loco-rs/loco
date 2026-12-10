@@ -4,7 +4,7 @@ error[E0277]: column `topic::id` is `Id<Topic>`; it cannot be compared with `Top
 21 |     Topic::filter(Topic::id.eq(topic)).exists(db).await
    |                             ^^ expected `Id<Topic>` or an expression of that type
    |
-help: the trait `topic::__id_operand<(Topic, _)>` is not implemented for `Topic`
+help: the trait `topic::__id_ordered<_, _>` is not implemented for `Topic`
   --> tests/ui/relation_finder__test_exists_passing_active_record_object_is_not_permitted.rs:15:1
    |
 15 | pub struct Topic {

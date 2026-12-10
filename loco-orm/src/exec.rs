@@ -139,6 +139,23 @@ fn jittered(age: Duration, fraction: f64) -> Duration {
     age.mul_f64(1.0 - fraction * unit)
 }
 
+static STRICT_STRINGS_BY_DEFAULT: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// The process-wide default for [`ConnectOptions::strict_strings`] (Rails
+/// `SQLite3Adapter.strict_strings_by_default = true`). It applies to every connection opened
+/// afterwards whose options do not set `strict_strings` themselves, so `strict_strings(false)`
+/// still opts one out. Off by default.
+pub fn set_strict_strings_by_default(on: bool) {
+    STRICT_STRINGS_BY_DEFAULT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The current process-wide `strict_strings` default.
+#[must_use]
+pub fn strict_strings_by_default() -> bool {
+    STRICT_STRINGS_BY_DEFAULT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// How to open a database.
 #[derive(Clone)]
 pub struct ConnectOptions {
@@ -159,7 +176,7 @@ pub struct ConnectOptions {
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
     session_variables: Vec<(String, String)>,
-    strict_strings: bool,
+    strict_strings: Option<bool>,
     read_only: bool,
     shared_cache: bool,
     statement_cache_capacity: usize,
@@ -195,7 +212,7 @@ impl ConnectOptions {
             synchronous: None,
             pragmas: Vec::new(),
             session_variables: Vec::new(),
-            strict_strings: false,
+            strict_strings: None,
             read_only: false,
             shared_cache: false,
             statement_cache_capacity: 100,
@@ -429,14 +446,15 @@ impl ConnectOptions {
         self
     }
 
-    /// SQLite strict strings (Rails `strict: true`, D668): a double-quoted token that names no
+    /// SQLite strict strings (Rails `strict: true`, D668; an explicit value, either way, wins over
+    /// [`set_strict_strings_by_default`]): a double-quoted token that names no
     /// column is an error (`no such column`) instead of a string literal, for DML and DDL, on
     /// every connection of the pool. Off by default, as in SQLite and Rails. A no-op on
     /// PostgreSQL, which never reads a double-quoted token as a string. Set through
     /// `sqlite3_db_config` in the `loco-orm-sqlite-ffi` crate.
     #[must_use]
     pub const fn strict_strings(mut self, on: bool) -> Self {
-        self.strict_strings = on;
+        self.strict_strings = Some(on);
         self
     }
 
@@ -1380,7 +1398,9 @@ impl Db {
             synchronous: options.synchronous,
             pragmas: options.pragmas,
             session_variables: options.session_variables,
-            strict_strings: options.strict_strings,
+            strict_strings: options
+                .strict_strings
+                .unwrap_or_else(strict_strings_by_default),
             read_only: options.read_only,
             shared_cache: options.shared_cache,
             statement_cache_capacity: options.statement_cache_capacity,
@@ -1478,6 +1498,17 @@ impl Db {
     #[must_use]
     pub fn shared_cache(&self) -> bool {
         self.inner.shared_cache
+    }
+
+    /// Set what happens to server warnings (`RAISE WARNING`) raised while a statement runs,
+    /// and return the previous policy. Pass a [`WarningAction`](crate::driver::warnings::WarningAction)
+    /// or a [`WarningPolicy`](crate::driver::warnings::WarningPolicy) with allowlists. The default is
+    /// `Ignore`, which captures nothing. SQLite has no server warnings, so this is a no-op there.
+    pub fn warnings(
+        &self,
+        policy: impl Into<crate::driver::warnings::WarningPolicy>,
+    ) -> crate::driver::warnings::WarningPolicy {
+        self.inner.pool.set_warnings(policy.into())
     }
 
     /// The dialect.

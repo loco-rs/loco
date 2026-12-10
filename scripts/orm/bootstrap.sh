@@ -27,6 +27,19 @@ fi
 # libpq for the Ruby pg gem (oracle recording on Postgres)
 [ -f /usr/include/postgresql/libpq-fe.h ] || { apt-get update -q >/dev/null 2>&1; apt-get install -y -q libpq-dev >/dev/null 2>&1; }
 gem list pg | grep -q '^pg ' || gem install pg --no-document >/dev/null 2>&1
+# P2 (process review): what a container restart drops and units kept re-installing by hand.
+# ActiveRecord side of the corpus apps / kpi12_apps (research/orm-eval/activerecord/Gemfile).
+gem list -i activerecord -v 8.1.4.1 >/dev/null 2>&1 || gem install activerecord -v 8.1.4.1 --no-document >/dev/null 2>&1
+gem list -i sqlite3 >/dev/null 2>&1 || gem install sqlite3 --no-document >/dev/null 2>&1
+# corpus_diff.py --pg needs psycopg (D646).
+python3 -c 'import psycopg' 2>/dev/null || pip install -q --break-system-packages "psycopg[binary]" >/dev/null 2>&1 \
+  || pip install -q "psycopg[binary]" >/dev/null 2>&1
+# Report, so a missing piece is visible at start instead of as "ar: None" an hour into a verify.
+for chk in "pg_isready -q -d postgres://orm:orm@localhost/orm_test" \
+           "ruby -e 'require \"active_record\"; require \"pg\"; require \"sqlite3\"'" \
+           "python3 -c 'import psycopg'"; do
+  sh -c "$chk" >/dev/null 2>&1 && echo "bootstrap ok:   $chk" || echo "bootstrap FAIL: $chk"
+done
 bash "$L/scripts/orm/disk.sh"
 
 # Rails oracle source (D113): manifest.py and guide_cov.py read $ORM_EXT/rails-8.1.4.1

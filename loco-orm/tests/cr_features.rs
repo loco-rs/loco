@@ -526,7 +526,8 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    guide_composite_relations(&db, &SQLITE_DDL, Dialect::Sqlite).await
+    // Boxed: the unoptimized future is too big for a test thread's stack (D1831).
+    Box::pin(guide_composite_relations(&db, &SQLITE_DDL, Dialect::Sqlite)).await
 }
 
 #[tokio::test]
@@ -536,7 +537,12 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    guide_composite_relations(&db, &POSTGRES_DDL, Dialect::Postgres).await?;
+    Box::pin(guide_composite_relations(
+        &db,
+        &POSTGRES_DDL,
+        Dialect::Postgres,
+    ))
+    .await?;
     for table in [
         "cr_gen",
         "cr_nitems",

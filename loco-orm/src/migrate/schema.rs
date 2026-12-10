@@ -234,8 +234,6 @@ pub struct ColumnBuilder {
     pub(crate) def: ColumnDef,
     index: bool,
     typed: bool,
-    /// `if_not_exists`: skip the add when the column is already there (`change_table`).
-    skip_if_present: bool,
     errors: Vec<String>,
 }
 
@@ -360,16 +358,12 @@ column_types! {
     macaddr => ColType::Pg(PgKind::MacAddr);
 }
 
-/// The largest `limit` a `binary` column accepts (1 GB - 1 byte, as in Rails).
-const BINARY_MAX_LIMIT: u32 = 1_073_741_823;
-
 impl ColumnBuilder {
     fn new(name: &str, ty: ColType) -> Self {
         Self {
             def: ColumnDef::new(name, ty),
             index: false,
             typed: true,
-            skip_if_present: false,
             errors: Vec::new(),
         }
     }
@@ -378,13 +372,6 @@ impl ColumnBuilder {
         let mut column = Self::new(name, ColType::Text);
         column.typed = false;
         column
-    }
-
-    /// `if_not_exists: true` on a `change_table` column: does nothing when the column is
-    /// already there (PostgreSQL `ADD COLUMN IF NOT EXISTS`), and so does its inverse then.
-    pub const fn if_not_exists(&mut self) -> &mut Self {
-        self.skip_if_present = true;
-        self
     }
 
     fn set_type(&mut self, ty: ColType) -> &mut Self {
@@ -459,17 +446,12 @@ impl ColumnBuilder {
     }
 
     /// The length of a `string` or `char` column. A `binary` column takes a limit but has
-    /// none (`bytea` is limitless): the limit is accepted up to 1 GB - 1 byte, and a larger one
-    /// is refused as Rails does.
+    /// none (`bytea` is limitless). PostgreSQL refuses one past 1 GB - 1 byte when the table is
+    /// rendered, as Rails' adapter does; SQLite ignores it (D1831).
     pub fn limit(&mut self, length: u32) -> &mut Self {
         match self.def.ty {
             ColType::String(_) => self.def.ty = ColType::String(Some(length)),
             ColType::Char(_) => self.def.ty = ColType::Char(length),
-            ColType::Binary if length > BINARY_MAX_LIMIT => self.errors.push(format!(
-                "column {}: no binary type has byte size {length}; the limit on binary is at \
-                 most 1GB - 1 byte",
-                self.def.name
-            )),
             ColType::Text | ColType::Binary => self.def.limit = Some(length),
             _ => self.errors.push(format!(
                 "column {}: limit() applies to string, char, text and binary columns",
@@ -1605,10 +1587,8 @@ impl TableBuilder {
                 TableItem::Remove(name, _) => {
                     set.remove(name);
                 }
-                TableItem::Rename(from, to) => {
-                    if set.remove(from) {
-                        set.insert(to.clone());
-                    }
+                TableItem::Rename(from, to) if set.remove(from) => {
+                    set.insert(to.clone());
                 }
                 _ => {}
             }
@@ -1624,7 +1604,14 @@ impl TableBuilder {
             |t| {
                 let columns = probe.columns(t)?;
                 let indexes = probe.indexes(t)?;
-                Some(super::probe::TableState { columns, indexes })
+                let foreign_keys = probe.foreign_keys(t)?;
+                let checks = probe.checks(t)?;
+                Some(super::probe::TableState {
+                    columns,
+                    indexes,
+                    foreign_keys,
+                    checks,
+                })
             },
             &self.prior,
         )
@@ -1654,6 +1641,90 @@ impl TableBuilder {
             }
         }
         list.contains(&wanted)
+    }
+
+    /// `change_table` only: Rails `t.foreign_key_exists?(to_table)`; see
+    /// [`TableBuilder::column_exists`]. Foreign keys added or removed above this call count.
+    #[must_use]
+    pub fn foreign_key_exists(&self, to_table: &str) -> bool {
+        self.foreign_keys_now()
+            .iter()
+            .any(|k| self.is_table(&k.to_table, to_table))
+    }
+
+    /// `change_table` only: Rails `t.foreign_key_exists?(column: ..)`, a key on exactly
+    /// this one column.
+    #[must_use]
+    pub fn foreign_key_exists_on(&self, column: &str) -> bool {
+        self.foreign_keys_now()
+            .iter()
+            .any(|k| k.columns.len() == 1 && k.columns[0] == column)
+    }
+
+    /// `change_table` only: Rails `t.check_constraint_exists?(name: ..)`; `name` is the
+    /// one given to `t.check(..)` (the table's `ck_<table>_` prefix is added here).
+    #[must_use]
+    pub fn check_constraint_exists(&self, name: &str) -> bool {
+        let wanted = check_name(&self.name, name);
+        let mut list = self.base().map(|b| b.checks).unwrap_or_default();
+        for item in &self.items {
+            match item {
+                TableItem::Check(n, _) | TableItem::CheckNotValid(n, _) => {
+                    list.push(check_name(&self.name, n));
+                }
+                TableItem::RemoveCheck(n, _) => {
+                    let gone = check_name(&self.name, n);
+                    list.retain(|c| *c != gone);
+                }
+                _ => {}
+            }
+        }
+        list.contains(&wanted)
+    }
+
+    fn is_table(&self, stored: &str, asked: &str) -> bool {
+        stored == asked || *stored == self.probe.real(asked)
+    }
+
+    fn foreign_keys_now(&self) -> Vec<super::probe::FkState> {
+        let mut list = self.base().map(|b| b.foreign_keys).unwrap_or_default();
+        let mut errors = Vec::new();
+        for item in &self.items {
+            match item {
+                TableItem::ForeignKey(i) => {
+                    let d = self.foreign_keys[*i].finish(&mut errors);
+                    list.push(super::probe::FkState {
+                        name: (!d.name.is_empty()).then_some(d.name),
+                        to_table: d.ref_table,
+                        columns: d.columns,
+                    });
+                }
+                TableItem::Reference(i) => {
+                    let (_, _, fk) = self.references[*i].finish(&mut errors);
+                    list.extend(fk.map(|d| super::probe::FkState {
+                        name: (!d.name.is_empty()).then_some(d.name),
+                        to_table: d.ref_table,
+                        columns: d.columns,
+                    }));
+                }
+                TableItem::RemoveForeignKey(i) => {
+                    let d = self.foreign_keys[*i].finish(&mut errors);
+                    if let Some(at) = list.iter().position(|k| {
+                        (!d.name.is_empty() && k.name.as_deref() == Some(d.name.as_str()))
+                            || (self.is_table(&k.to_table, &d.ref_table)
+                                && (d.columns.is_empty() || k.columns == d.columns))
+                    }) {
+                        list.remove(at);
+                    }
+                }
+                TableItem::RemoveReference(i) => {
+                    let gone = &self.references[*i].column.def.name;
+                    list.retain(|k| !k.columns.contains(gone));
+                }
+                _ => {}
+            }
+        }
+        list
     }
 
     /// `create_table(.., temporary: true)`: `CREATE TEMPORARY TABLE`. Temporary wins over
@@ -2270,9 +2341,8 @@ impl TableBuilder {
                     exclusion_op(&self.exclusions[*i], *add, *by_name)
                 }
                 TableItem::Column(i) => {
-                    let skip = self.columns[*i].skip_if_present;
                     let (column, index) = self.columns[*i].finish(table, errors);
-                    add_column_op(table, column, index, skip)
+                    add_column_op(table, column, index, false)
                 }
                 TableItem::Reference(i) => {
                     let reference = &self.references[*i];
@@ -3209,7 +3279,14 @@ impl Schema {
             |t| {
                 let columns = probe.columns(t)?;
                 let indexes = probe.indexes(t)?;
-                Some(super::probe::TableState { columns, indexes })
+                let foreign_keys = probe.foreign_keys(t)?;
+                let checks = probe.checks(t)?;
+                Some(super::probe::TableState {
+                    columns,
+                    indexes,
+                    foreign_keys,
+                    checks,
+                })
             },
             &ops,
         )

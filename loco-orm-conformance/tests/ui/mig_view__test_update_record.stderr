@@ -16,10 +16,6 @@ error[E0599]: the method `change` exists for struct `Query<PrintedBook>`, but it
            `PrintedBook: Writable`
            `Query<PrintedBook>: Keyed`
            which is required by `Query<PrintedBook>: Record`
-           `&Query<PrintedBook>: Keyed`
-           which is required by `&Query<PrintedBook>: Record`
-           `&mut Query<PrintedBook>: Keyed`
-           which is required by `&mut Query<PrintedBook>: Record`
 note: the trait `Writable` must be implemented
   --> $WORKSPACE/loco-orm/src/model.rs
    |

@@ -3,6 +3,7 @@
 //! Extensions are database-wide, so the tests run one at a time.
 
 // Tests fail by panicking.
+#![allow(non_snake_case)]
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 #[path = "w4_support/common.rs"]
@@ -33,7 +34,8 @@ async fn enabled(db: &Db, name: &str) -> bool {
 }
 
 #[tokio::test]
-async fn test_enable_extension_migration_ignores_prefix_and_suffix() {
+async fn adapters__postgresql__extension_migration__test_enable_extension_migration_ignores_prefix_and_suffix(
+) {
     let _g = LOCK.lock().await;
     let Some(db) = common::pg("cm_ext_enable").await else {
         return;
@@ -48,7 +50,7 @@ async fn test_enable_extension_migration_ignores_prefix_and_suffix() {
 }
 
 #[tokio::test]
-async fn test_enable_extension_migration_with_schema() {
+async fn adapters__postgresql__extension_migration__test_enable_extension_migration_with_schema() {
     let _g = LOCK.lock().await;
     let Some(db) = common::pg("cm_ext_enable_schema").await else {
         return;
@@ -68,7 +70,8 @@ async fn test_enable_extension_migration_with_schema() {
 }
 
 #[tokio::test]
-async fn test_disable_extension_migration_ignores_prefix_and_suffix() {
+async fn adapters__postgresql__extension_migration__test_disable_extension_migration_ignores_prefix_and_suffix(
+) {
     let _g = LOCK.lock().await;
     let Some(db) = common::pg("cm_ext_disable").await else {
         return;
@@ -82,7 +85,8 @@ async fn test_disable_extension_migration_ignores_prefix_and_suffix() {
 }
 
 #[tokio::test]
-async fn test_disable_extension_raises_when_dependent_objects_exist() {
+async fn adapters__postgresql__extension_migration__test_disable_extension_raises_when_dependent_objects_exist(
+) {
     let _g = LOCK.lock().await;
     let Some(db) = common::pg("cm_ext_dependent").await else {
         return;
@@ -103,7 +107,8 @@ async fn test_disable_extension_raises_when_dependent_objects_exist() {
 }
 
 #[tokio::test]
-async fn test_disable_extension_drops_extension_when_cascading() {
+async fn adapters__postgresql__extension_migration__test_disable_extension_drops_extension_when_cascading(
+) {
     let _g = LOCK.lock().await;
     let Some(db) = common::pg("cm_ext_cascade").await else {
         return;
@@ -121,7 +126,7 @@ async fn test_disable_extension_drops_extension_when_cascading() {
 }
 
 #[tokio::test]
-async fn test_extensions_omits_current_schema_name() {
+async fn adapters__postgresql__postgresql_adapter__test_extensions_omits_current_schema_name() {
     let _g = LOCK.lock().await;
     let Some(db) = common::pg("cm_ext_omits").await else {
         return;
@@ -137,7 +142,8 @@ async fn test_extensions_omits_current_schema_name() {
 }
 
 #[tokio::test]
-async fn test_extensions_includes_non_current_schema_name() {
+async fn adapters__postgresql__postgresql_adapter__test_extensions_includes_non_current_schema_name(
+) {
     let _g = LOCK.lock().await;
     let Some(db) = common::pg("cm_ext_includes").await else {
         return;
@@ -150,7 +156,7 @@ async fn test_extensions_includes_non_current_schema_name() {
 }
 
 #[tokio::test]
-async fn test_disable_extension_with_schema() {
+async fn adapters__postgresql__postgresql_adapter__test_disable_extension_with_schema() {
     let _g = LOCK.lock().await;
     let Some(db) = common::pg("cm_ext_dis_schema").await else {
         return;
@@ -167,7 +173,7 @@ async fn test_disable_extension_with_schema() {
 }
 
 #[tokio::test]
-async fn test_disable_extension_without_schema() {
+async fn adapters__postgresql__postgresql_adapter__test_disable_extension_without_schema() {
     let _g = LOCK.lock().await;
     let Some(db) = common::pg("cm_ext_dis_plain").await else {
         return;

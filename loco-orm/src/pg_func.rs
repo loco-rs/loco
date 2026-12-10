@@ -525,10 +525,12 @@ impl<X: IntoExpr> VertexOps for X where X::Type: VertexShape {}
 #[allow(clippy::wrong_self_convention)]
 pub trait PathOps: IntoExpr<Type = Path> {
     /// Whether the path is closed.
+    #[allow(clippy::wrong_self_convention)]
     fn is_closed(self) -> Cond<Self::Scope> {
         Cond::from_node(Node::Func(Func::Pg("isclosed"), vec![self.into_node()]))
     }
     /// Whether the path is open.
+    #[allow(clippy::wrong_self_convention)]
     fn is_open(self) -> Cond<Self::Scope> {
         Cond::from_node(Node::Func(Func::Pg("isopen"), vec![self.into_node()]))
     }
@@ -651,6 +653,7 @@ impl<X: IntoExpr<Type = Xml>> XmlOps for X {}
 #[allow(clippy::wrong_self_convention)]
 pub trait XmlText: IntoExpr<Type = String> {
     /// Whether the text parses as an XML document or fragment.
+    #[allow(clippy::wrong_self_convention)]
     fn is_well_formed_xml(self) -> Cond<Self::Scope> {
         Cond::from_node(Node::Func(
             Func::Pg("xml_is_well_formed"),
