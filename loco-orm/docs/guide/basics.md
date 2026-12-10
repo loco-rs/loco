@@ -408,6 +408,30 @@ let book = book.change().views(Book::views + 1).update(db).await?;
 # Ok(()) }
 ```
 
+`update_all` also sets `updated_at` (and moves a `#[lock_version]`) on every row it
+writes. **This differs from Rails**: `Relation#update_all` is a bare `UPDATE` that never
+touches `updated_at`, and loco-orm keeps the stamp because a changeset is one write
+path whether it hits one row or many. The default is unchanged; to get Rails'
+behaviour ask for it with `.no_touch()` (and `.keep_version()` for the lock column):
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+// Book.where("views < 10").update_all("views = views + 1"): updated_at stays as it was.
+let n: u64 = Book::filter(Book::views.lt(10))
+    .change()
+    .views(Book::views + 1)
+    .no_touch()
+    .update_all(db)
+    .await?;
+# let _ = n;
+# Ok(()) }
+```
+
+The same `.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Both are
+checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (the default moves the stamp,
+`.no_touch()` leaves it).
+
 `change()` takes the record by value, and `update` returns the new one. Read any field of
 the old record you still need (a `created_at` to compare against, say) before calling it, or
 `clone()` the record first.
@@ -519,7 +543,9 @@ string form (`update_all("hits = hits + 1")`) does (see `tests/cm_update_all_exp
 The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
 counts as 0 and the first update leaves 1 (see `tests/w2c_locking.rs`):
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
 #[model(table = "w2c_gadgets")]
 pub struct Gadget {
     pub id: Id<Gadget>,
@@ -586,7 +612,8 @@ Book::upsert(new_book())
 Book::upsert(new_book()).on_conflict(Book::isbn).ignore().run(db).await?;
 
 // Many rows on the pool (a list that needs several statements opens its own
-// transaction); equal isbns collapse into the last row.
+// transaction); equal isbns collapse into the last row, which takes the
+// position of its last occurrence (insert order, and new ids, follow it).
 Book::upsert_many([new_book(), new_book()])
     .on_conflict(Book::isbn)
     .update(Book::title)
@@ -619,6 +646,10 @@ let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_
 `delete` consumes the value: a deleted `Book` cannot be used afterwards. Rails has
 `destroy` (callbacks) and `delete` (none); Loco has `delete` on a record (hooks run)
 and `delete_all` on a query (one statement, no hooks).
+
+`update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().x(..).update_all(db)`.
+A foreign key column is an `Id<Target>`, so `Copy::book_id.eq(..)` takes an `Id<Book>` (`Id::new(7)`),
+not an `i64`; to match by key across tables use `.join(Copy::book)`.
 
 `update_all` and `delete_all` on a query with no filter are refused with
 `Error::UnfilteredWrite`; say that every row is meant with `.all_rows()`:
@@ -1301,7 +1332,9 @@ to the primary.
 A `Json<T>` field is a JSON document with a Rust type: `jsonb` on PostgreSQL, text on
 SQLite. `T` is anything `serde` can read and write, so the document is checked on
 the way in and on the way out, never handed to you as an untyped map (use
-`Json<serde_json::Value>` when you want one).
+`Json<serde_json::Value>` when you want one). An object's keys keep the order you wrote
+them in (a Ruby Hash does too), so a `Value` read back from SQLite text prints as it went in;
+Postgres `jsonb` keeps no key order of its own, here as in Rails.
 
 ```rust
 # fn main() {}

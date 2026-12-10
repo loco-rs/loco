@@ -5,7 +5,7 @@ error[E0277]: `morph_to(.., primary_key = rank)`: column `rank` is `i64`, but a 
    |                                      ^^^^ `rank` is not a `String` column
    |
    = help: the trait `<EssayWriterNested<N0> as loco_orm::load::Load<Essay>>::load::{closure#0}::{closure#0}::__TextColumn` is not implemented for `i64`
-help: the trait `<EssayWriterNested<N0> as loco_orm::load::Load<Essay>>::load::{closure#0}::{closure#0}::__TextColumn` is implemented for `String`
+help: the trait `<EssayWriterNested<N0> as loco_orm::load::Load<Essay>>::load::{closure#0}::{closure#0}::__TextColumn` is implemented for `std::string::String`
   --> tests/ui/pl_morph_primary_key_not_text.rs:10:1
    |
 10 | #[model(table = "pk_essays")]
@@ -19,7 +19,7 @@ error[E0277]: `morph_to(.., primary_key = rank)`: column `rank` is `i64`, but a 
    |                                      ^^^^ `rank` is not a `String` column
    |
    = help: the trait `<essay::writer as loco_orm::load::Load<Essay>>::load::{closure#0}::{closure#0}::__TextColumn` is not implemented for `i64`
-help: the trait `<essay::writer as loco_orm::load::Load<Essay>>::load::{closure#0}::{closure#0}::__TextColumn` is implemented for `String`
+help: the trait `<essay::writer as loco_orm::load::Load<Essay>>::load::{closure#0}::{closure#0}::__TextColumn` is implemented for `std::string::String`
   --> tests/ui/pl_morph_primary_key_not_text.rs:10:1
    |
 10 | #[model(table = "pk_essays")]

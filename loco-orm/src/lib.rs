@@ -32,6 +32,7 @@ pub mod crypto;
 pub mod database_url;
 pub mod encryption;
 pub mod encryption_case;
+pub mod encryption_context;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -40,9 +41,11 @@ pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
 pub mod integrity;
+pub mod key_provider;
 pub mod load;
 pub mod migrate;
 pub mod model;
+pub mod msgpack;
 pub mod password;
 mod pg_func;
 mod pg_value;
@@ -94,7 +97,10 @@ pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
-pub use encryption::{Encrypted, EncryptionConfig, EncryptionError, Encryptor, Previous, Scheme};
+pub use encryption::{
+    Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
+    Previous, Scheme,
+};
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::{
@@ -137,6 +143,7 @@ pub use query::{
     OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped,
     Select, TableAlias, Unscope,
 };
+pub use query::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term as KeysetTerm};
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
 pub use types::{
@@ -167,16 +174,16 @@ pub mod prelude {
     pub use crate::load::Nested;
     pub use crate::load::Preloader;
     pub use crate::model::{Callbacks, Draft, Op};
-    pub use crate::query::{OrNew, Page, Query, Writes};
+    pub use crate::query::{Keyset, KeysetPage, OrNew, Page, Query, Writes};
+    pub use crate::raw;
     pub use crate::serialized::{AsText, Serialized, SerializedBlob};
     pub use crate::types::{
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
+    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum};
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
-    pub use crate::raw;
-    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum};
     pub use crate::{alias, db_enum, model, sti_enum};
 
     // Method carriers, imported unnamed.
@@ -205,7 +212,7 @@ pub mod prelude {
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
-    pub use crate::ast::{DatePart, TruncUnit};
+    pub use crate::ast::{DatePart, RoundMode, TruncUnit};
     pub use crate::expr::{
         abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast,
         coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of,

@@ -219,3 +219,155 @@ async fn nil_empty_and_default_values_postgres() {
     nil_empty_default(&db).await;
     raw::execute("DROP TABLE api_book").run(&db).await.unwrap();
 }
+
+// ---- `test_track_previous_changes_properly_for_encrypted_attributes` ---------------------------
+
+#[model(table = "api_titled")]
+pub struct Titled {
+    pub id: Id<Titled>,
+    pub name: Option<Encrypted<Rand>>,
+    pub format: Option<String>,
+}
+
+async fn previous_changes(db: &Db) {
+    let book = Titled::new()
+        .name(Some(Encrypted::new("Dune")))
+        .create(db)
+        .await
+        .unwrap();
+    // A write to another column leaves the encrypted one unchanged.
+    let other = book
+        .clone()
+        .change()
+        .format(Some("pb".to_owned()))
+        .update_saved(db)
+        .await
+        .unwrap();
+    assert!(!other.saved_change_to_attribute(Titled::name));
+    // Writing the same plaintext again is no change, although a fresh seal differs (random IV).
+    let same = other
+        .into_record()
+        .change()
+        .name(Some(Encrypted::new("Dune")))
+        .update_saved(db)
+        .await
+        .unwrap();
+    assert!(!same.has_saved_changes());
+    let changing = same
+        .into_record()
+        .change()
+        .name(Some(Encrypted::new("Dune")));
+    assert!(!changing.is_changed());
+    // A different plaintext is, with the plaintext on both sides.
+    let renamed = changing
+        .name(Some(Encrypted::new("A new title!")))
+        .update_saved(db)
+        .await
+        .unwrap();
+    assert!(renamed.saved_change_to_attribute(Titled::name));
+    let (was, now) = renamed.saved_change_to(Titled::name).unwrap();
+    assert_eq!(was.unwrap().0, "Dune");
+    assert_eq!(now.unwrap().0, "A new title!");
+}
+
+#[tokio::test]
+async fn previous_changes_of_encrypted_attributes() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    raw::execute("CREATE TABLE api_titled (id INTEGER PRIMARY KEY, name TEXT, format TEXT)")
+        .run(&db)
+        .await
+        .unwrap();
+    previous_changes(&db).await;
+}
+
+#[tokio::test]
+async fn previous_changes_of_encrypted_attributes_postgres() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
+        return;
+    };
+    let db = Db::connect(&url).await.unwrap();
+    raw::execute("DROP TABLE IF EXISTS api_titled")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute("CREATE TABLE api_titled (id BIGSERIAL PRIMARY KEY, name TEXT, format TEXT)")
+        .run(&db)
+        .await
+        .unwrap();
+    previous_changes(&db).await;
+    raw::execute("DROP TABLE api_titled")
+        .run(&db)
+        .await
+        .unwrap();
+}
+
+// ---- app-side default (`test_support_encrypted_attributes_defined_on_columns_with_default_values`)
+
+fn untitled() -> Encrypted<Det> {
+    Encrypted::new("<untitled>")
+}
+
+#[model(table = "api_defaulted")]
+pub struct Defaulted {
+    pub id: Id<Defaulted>,
+    #[column(generate = untitled)]
+    pub name: Option<Encrypted<Det>>,
+}
+
+#[model(table = "api_defaulted")]
+pub struct RawDefaulted {
+    pub id: Id<RawDefaulted>,
+    pub name: Option<String>,
+}
+
+async fn app_side_default(db: &Db) {
+    // `EncryptedBook.create!` stores the default encrypted, not as plain text.
+    let book = Defaulted::new().create(db).await.unwrap();
+    assert_eq!(book.name.as_ref().unwrap().0, "<untitled>");
+    let stored = RawDefaulted::find(Id::new(*book.id.get()), db)
+        .await
+        .unwrap()
+        .name
+        .unwrap();
+    assert!(Encrypted::<Det>::is_encrypted(&stored));
+    // A value given wins over the default.
+    let given = Defaulted::new()
+        .name(Some(Encrypted::new("Dune")))
+        .create(db)
+        .await
+        .unwrap();
+    assert_eq!(given.name.unwrap().0, "Dune");
+}
+
+#[tokio::test]
+async fn encrypted_default_is_stored_encrypted() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    raw::execute("CREATE TABLE api_defaulted (id INTEGER PRIMARY KEY, name TEXT)")
+        .run(&db)
+        .await
+        .unwrap();
+    app_side_default(&db).await;
+}
+
+#[tokio::test]
+async fn encrypted_default_is_stored_encrypted_postgres() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
+        return;
+    };
+    let db = Db::connect(&url).await.unwrap();
+    raw::execute("DROP TABLE IF EXISTS api_defaulted")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute("CREATE TABLE api_defaulted (id BIGSERIAL PRIMARY KEY, name TEXT)")
+        .run(&db)
+        .await
+        .unwrap();
+    app_side_default(&db).await;
+    raw::execute("DROP TABLE api_defaulted")
+        .run(&db)
+        .await
+        .unwrap();
+}
