@@ -276,6 +276,18 @@ where
     fn contained_by<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
         op(self, "<@", other)
     }
+    /// `self <@ shape`: this point lies in a `box`, circle or polygon (the mirror of
+    /// [`contains_point`](Self::contains_point)); a point column searched by viewport.
+    fn lies_in<G, V>(self, shape: V) -> Cond<V::Out>
+    where
+        G: Geometric,
+        V: Operand<Expr<Self::Scope, G, Self::Null>, G>,
+    {
+        Cond::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("<@"), shape.operand_node().0),
+        )
+    }
     /// `self && other`: the two shapes overlap.
     fn overlaps<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
         op(self, "&&", other)

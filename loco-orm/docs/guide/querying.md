@@ -8020,3 +8020,26 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
+
+## 320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D941-D943)
+
+The `listings` corpus app (`loco-orm-corpus/apps/listings`) is the worked example. A booking window is a
+`PgRange<Timestamp>` (`tstzrange`); the "no two bookings of a listing overlap" rule is an exclusion constraint,
+added after the table with `s.add_exclusion_constraint("availabilities", "listing_id WITH =, period WITH &&").using("gist")`
+(needs `s.enable_extension("btree_gist")`; `create_table` has no `exclusion_constraint`). A clash is
+`Error::ExclusionViolation` (label `exclusion_violation`); a range that only touches the next one is accepted.
+
+```rust,ignore
+Availability::filter(Availability::period.overlaps(PgRange::from(from..to)))   // &&
+Availability::filter(Availability::period.contains_value(at))                  // @>  a point in time
+Availability::filter(Availability::period.adjacent_to(PgRange::from(a..b)))    // -|-
+```
+
+Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(Box2D { upper_right, lower_left })`
+(`point <@ box`, new in D941), a `box` column with `area.contains_point(p)` and `area.overlaps(b)`, and nearest-first is
+`order_by(loc.distance(Point::new(x, y)))` (`<->`). Prices are plain `i64` cents; price drops are
+`lag(price_cents).over(Window::new().partition_by(listing_id).order_by(changed_at))`.
+
+A saved search is a `Json<serde_json::Value>` column (jsonb on PostgreSQL). `criteria.text_at(&["city"])` and
+`number_at(&["max_price"])` work on both dialects; `criteria.contains(Json(doc))` (`@>`) is PostgreSQL only and
+`Error::Unsupported` on SQLite. The range, exclusion and geometry steps are PostgreSQL only: SQLite has no such types.
