@@ -352,8 +352,10 @@ impl Key {
     }
 }
 
-/// The digest of the derivation (`config.hash_digest_class`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The digest of the derivation (`config.hash_digest_class`). In a configuration it is spelled
+/// `sha1`, `sha256` or `sha512`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Digest {
     /// SHA-1 (Rails' `hash_digest_class` default, `encryption/config.rb:58`).
     Sha1,
@@ -619,9 +621,13 @@ pub trait ContentCodec {
     fn decrypt_message(&self, message: &Message, keys: &[Key]) -> Res<Vec<u8>>;
     /// Whether `text` is an encrypted message.
     fn is_message(&self, text: &str) -> bool;
+    /// The compressor in use (Rails `encryptor.compressor`), as its type (D2129).
+    fn compressor_id(&self) -> std::any::TypeId;
+    /// Whether payloads over the threshold are compressed (Rails `encryptor.compress?`).
+    fn compress(&self) -> bool;
 }
 
-impl<C: Compressor> ContentCodec for ContentEncryptor<C> {
+impl<C: Compressor + 'static> ContentCodec for ContentEncryptor<C> {
     fn encrypt_message(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<Message> {
         ContentEncryptor::encrypt_message(self, clear, key, deterministic)
     }
@@ -630,6 +636,12 @@ impl<C: Compressor> ContentCodec for ContentEncryptor<C> {
     }
     fn is_message(&self, text: &str) -> bool {
         TextEncryptor::is_encrypted(self, text)
+    }
+    fn compressor_id(&self) -> std::any::TypeId {
+        std::any::TypeId::of::<C>()
+    }
+    fn compress(&self) -> bool {
+        self.compress
     }
 }
 

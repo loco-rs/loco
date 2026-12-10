@@ -697,6 +697,33 @@ impl Fixtures {
         self
     }
 
+    /// [`encrypted`](Self::encrypted) for a `json` column: the YAML mapping is encrypted as a JSON
+    /// document and stored as the column's JSON value (`EncryptedDocument`, D2131).
+    #[must_use]
+    pub fn encrypted_document<S: crate::encryption::Scheme>(
+        mut self,
+        _column: impl crate::model::Column,
+    ) -> Self {
+        fn column_of<C: crate::model::Column>(_: &C) -> (&'static str, &'static str) {
+            (<C::Model as Model>::TABLE, C::NAME)
+        }
+        let (table, column) = column_of(&_column);
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == table)
+            .unwrap_or_else(|| {
+                panic!("fixtures: `encrypted_document({table}.{column})` before its table")
+            });
+        set.encrypted.push((column, |text| {
+            let doc = serde_json::from_str::<serde_json::Value>(text)
+                .unwrap_or_else(|_| serde_json::Value::String(text.to_owned()));
+            crate::encryption::EncryptedDocument::<serde_json::Value, S>::new(doc).to_bind()
+        }));
+        self
+    }
+
     /// Make the key named like the `belongs_to` `relation` a label reference: `author: david`
     /// writes `author_id` as [`identify`]`("david")`. The relation's source model must already
     /// be a table of the set.

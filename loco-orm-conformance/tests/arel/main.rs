@@ -68,7 +68,7 @@ mod arel__nodes__descending {}
 /// `arel/nodes/distinct_test.rb`: 2 manifest rows, 0 `port`.
 mod arel__nodes__distinct {}
 /// `arel/nodes/equality_test.rb`: 5 manifest rows, 0 `port`.
-mod arel__nodes__equality {}
+mod arel__nodes__equality;
 /// `arel/nodes/extract_test.rb`: 5 manifest rows, 2 `port`.
 mod arel__nodes__extract;
 /// `arel/nodes/false_test.rb`: 2 manifest rows, 0 `port`.
@@ -80,7 +80,7 @@ mod arel__nodes__fragments {}
 /// `arel/nodes/grouping_test.rb`: 3 manifest rows, 0 `port`.
 mod arel__nodes__grouping {}
 /// `arel/nodes/homogeneous_in_test.rb`: 2 manifest rows, 0 `port`.
-mod arel__nodes__homogeneous_in {}
+mod arel__nodes__homogeneous_in;
 /// `arel/nodes/infix_operation_test.rb`: 5 manifest rows, 0 `port`.
 mod arel__nodes__infix_operation {}
 /// `arel/nodes/insert_statement_test.rb`: 3 manifest rows, 0 `port`.
