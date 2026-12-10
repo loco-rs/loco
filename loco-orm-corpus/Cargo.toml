@@ -90,3 +90,7 @@ path = "apps/clinic/src/main.rs"
 [[bin]]
 name = "payroll"
 path = "apps/payroll/src/main.rs"
+
+[[bin]]
+name = "lms"
+path = "apps/lms/src/main.rs"
