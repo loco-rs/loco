@@ -3526,6 +3526,7 @@ impl Schema {
         let comment = t.comment.clone().map(|text| DdlOp::SetTableComment {
             table: name.to_owned(),
             comment: Some(text),
+            alter: false,
         });
         self.push(Op::new(
             RecordedOp::CreateTable(TableSpec {
@@ -3946,6 +3947,7 @@ impl Schema {
             vec![DdlOp::SetTableComment {
                 table: table.to_owned(),
                 comment: comment.map(str::to_owned),
+                alter: true,
             }]
         };
         let recorded = |from: Option<&str>, to: Option<&str>| RecordedOp::ChangeTableComment {

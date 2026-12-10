@@ -654,6 +654,10 @@ name = "autosavex"
 path = "apps/autosavex/src/main.rs"
 
 [[bin]]
+name = "migrationsx2"
+path = "apps/migrationsx2/src/main.rs"
+
+[[bin]]
 name = "bulkops"
 path = "apps/bulkops/src/main.rs"
 

@@ -1174,3 +1174,11 @@ names its columns with Rails' `singularize` (`people` is `person_id`).
 `references` types; the key type is not inferred from the target). `change_column` changes the type and, like Rails'
 PostgreSQL adapter, leaves nullability and the default alone unless the builder says them: `null()`, `not_null()`, `default(..)`.
 On SQLite Rails rebuilds the column from the given options only (a bare call drops NOT NULL and the default); Loco follows Rails there too.
+
+## 551. Booleans in DDL, and comments on SQLite (XC, D2206)
+
+A boolean default in a migration (`default(true)`, `change_default`, and the value `change_null(..).backfill(..)` writes) is
+`DEFAULT TRUE` / `DEFAULT FALSE` on SQLite, as Rails writes it; a query's bound boolean is still `1` / `0`. SQLite has no
+comments: a `create_table` comment, a column `comment(..)` and an index `comment(..)` are ignored there, while
+`change_column_comment` and `change_table_comment` raise (Rails: "SQLite3Adapter does not support changing column comments"). On
+PostgreSQL all of them are `COMMENT ON`.
