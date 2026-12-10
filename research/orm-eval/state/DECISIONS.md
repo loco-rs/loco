@@ -2340,3 +2340,5 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D1166 | HP | pg-network: 9 manifest rows ported (hp_pg_network.rs, 9 pass); no feature gap; traceless, status unchanged | decisions/D1166.md |
 | D1167 | HP | pg-bit-string: 6 manifest rows ported (hp_pg_bit_string.rs, 6 pass); no feature gap; traceless, status unchanged | decisions/D1167.md |
 | D1168 | HP | pg-citext: 6 manifest rows ported (hp_pg_citext.rs, 6 pass); no feature gap; traceless, status unchanged | decisions/D1168.md |
+| D1169 | HP | pg uuid_test: 17 oracle-trace rows ported (hp_pg_uuid.rs, 17 pass); no feature gap; traceless, status unchanged | decisions/D1169.md |
+| D1170 | HP | pg bytea_test: 10 oracle-trace rows ported (hp_pg_bytea.rs, 10 pass); binary column accepts limit (<=1GB-1) as Rails; traceless, status unchanged | decisions/D1170.md |
