@@ -202,3 +202,7 @@ path = "apps/asyncq/src/main.rs"
 [[bin]]
 name = "ordering"
 path = "apps/ordering/src/main.rs"
+
+[[bin]]
+name = "predicates"
+path = "apps/predicates/src/main.rs"
