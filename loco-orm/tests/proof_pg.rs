@@ -83,6 +83,9 @@ fn first_diagnostic(stderr: &str) -> (String, usize) {
         Some((level, rest)) if level.starts_with("error") => rest.to_string(),
         _ => head.to_string(),
     };
+    // D1364: rustc prints a type by its full path when the name is ambiguous in scope
+    // (`std::string::String`) and by its short name otherwise; SPEC §15 uses the short form.
+    let message = message.replace("std::string::String", "String");
     let mut count = 1;
     for line in lines {
         if line.starts_with("error") {
