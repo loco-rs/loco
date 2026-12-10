@@ -155,3 +155,88 @@ async fn adapters__postgresql__array__test_change_column_default_with_array() {
     .unwrap_or_else(|e| panic!("change_column_default: {e}"));
     check("L140", &array_default(&column(&m, "tags").await));
 }
+
+/// `setup`'s `create_table "pg_arrays"` as `array_test.rb` writes it: a `tags` string array
+/// with `limit: 255` and an `ratings` integer array.
+async fn with_rails_table() -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("pg_arrays", |t| {
+            t.id();
+            t.array("tags", |e| {
+                e.string().limit(255);
+            })
+            .null();
+            t.array("ratings", |e| {
+                e.integer();
+            })
+            .null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
+    m
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_column() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_rails_table().await;
+    let tags = column(&m, "tags").await;
+    check("L40", &Sym::new(rails_type(tags.ty)));
+    check("L41", &tags.sql_type);
+    check("L42", &tags.array);
+    // `assert_not_predicate @type, :binary?`: a string array is not a binary type.
+    check("L43", &(tags.ty != loco_orm::reflect::DbColumnType::Blob));
+    let ratings = column(&m, "ratings").await;
+    check("L46", &Sym::new(rails_type(ratings.ty)));
+    check("L47", &ratings.array);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_default() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = with_rails_table().await;
+    m.apply(|s| {
+        s.add_column("pg_arrays", "score", |c| {
+            c.array(|e| {
+                e.integer();
+            })
+            .null()
+            .default(DefaultValue::sql("'{4,4,2}'"));
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    let c = column(&m, "score").await;
+    let ints = array_default(&c).map(|v| v.iter().map(|s| s.parse::<i64>().unwrap()).collect::<Vec<_>>());
+    check("L87", &ints);
+    // `PgArray.new.score`: the model starts from the column default.
+    check("L88", &ints);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_default_strings() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = with_rails_table().await;
+    m.apply(|s| {
+        s.add_column("pg_arrays", "names", |c| {
+            c.array(|e| {
+                e.string();
+            })
+            .null()
+            .default(DefaultValue::sql("'{foo,bar}'"));
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    let c = column(&m, "names").await;
+    check("L97", &array_default(&c));
+    check("L98", &array_default(&c));
+}
