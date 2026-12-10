@@ -5,12 +5,11 @@ use std::pin::Pin;
 
 use loco_orm::encryption_context::{protecting_encrypted_data, without_encryption};
 use loco_orm::prelude::*;
-use loco_orm::sql::*;
 use loco_orm::Encrypted;
 use serde_json::{json, Value};
 
 use crate::schema::{
-    Bio, Email, EmailFolded, Nick, Note, OldNote, OldPerson, OldSsn, Person, Ssn, Stored,
+    Bio, Email, Nick, OldNote, OldPerson, OldSsn, Person, Ssn, Stored,
 };
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
