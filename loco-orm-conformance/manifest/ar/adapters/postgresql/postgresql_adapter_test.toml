@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_exec_insert_with_returning_disabled"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_with_returning_disabled_and_no_sequence_name_given"
@@ -146,7 +146,7 @@ area = "adapters"
 ruby = "test_exec_insert_with_returning_disabled_and_no_sequence_name_given"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_default_values_with_returning_disabled_and_no_sequence_name_given"
@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_exec_insert_default_values_with_returning_disabled_and_no_sequence_name_given"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_insert_default_values_quoted_schema_with_returning_disabled_and_no_sequence_name_given"
@@ -164,7 +164,7 @@ area = "adapters"
 ruby = "test_exec_insert_default_values_quoted_schema_with_returning_disabled_and_no_sequence_name_given"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_serial_sequence"
@@ -263,7 +263,7 @@ area = "adapters"
 ruby = "test_exec_no_binds"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_with_binds"
@@ -272,7 +272,7 @@ area = "adapters"
 ruby = "test_exec_with_binds"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_exec_typecasts_bind_vals"
@@ -281,7 +281,7 @@ area = "adapters"
 ruby = "test_exec_typecasts_bind_vals"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_partial_index"
