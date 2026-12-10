@@ -1038,8 +1038,7 @@ select as one value, `(SELECT …)`: an expression of the selected type, always
 nullable (no row is NULL), with scope `()`, so it is an operand, a projection entry or
 a `set` value in any query: `Item::filter(Item::price.gt(mug_price.scalar()))`. It
 takes a select of exactly one expression (anything else has no `scalar`), and it
-reads nothing from the enclosing query: the correlated form stays planned (deferred:
-scalar-subquery). More than one row is the database's error on PostgreSQL; SQLite
+reads nothing from the enclosing query: the correlated form is `correlate::<Outer>()` (querying guide §3). More than one row is the database's error on PostgreSQL; SQLite
 takes the first. The free function `select(exprs)` (D79) is a statement with no
 `FROM`: its expressions have scope `()`, so they are values, `exists(..)` conditions
 and scalar subqueries, never a table's columns: `select(exists(q)).one(db)` is
@@ -3132,7 +3131,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `joins`, `left_outer_joins` / `join`, `leftJoin` | `.join(rel)`, `.left_join(rel)`, `.join_on`, `.left_join_on` | shipped |  |
 | `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | shipped | always separate statements |
 | `eager_load(:rel)` (one JOINed statement) | `.eager_load(rel)` | shipped (D174) | `LEFT JOIN` the target, read it from the same rows; a parent the join repeats is one record; a `limit`/`offset` over a `has_many` windows the parents in a `GROUP BY` key subquery (order on a parent column only) |
-| `ActiveRecord::Associations::Preloader` / `load` | `Post::preload(rows, rel, &db)`, `rel.load_for(&rows, &db)` | shipped |  |
+| `ActiveRecord::Associations::Preloader` / `load` | `Post::query().with(rel).preload(rows, &db)` | shipped | `load_for` answering a map is not built |
 | — / `withCount`, `loadCount` | `.with_count(rel)`, `rel.count_for(..)` | planned (deferred: with-count) |  |
 | `none` | `Post::none()` | shipped |  |
 | `readonly` | `.readonly()` | shipped (D219) | rows come back as `Readonly<M>`: `attribute(col)`, `Serialize`, `into_writable()`; no `change`, `delete`, `touch` or association writer, so a write does not compile (Rails raises `ReadOnlyRecord`). `.writable()` is `readonly(false)`; `readonly_value()` is `None` until asked. A `readonly` in a relation scope is a gap (`readonly-association`) |
@@ -3146,7 +3145,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `in_batches` on a loaded relation | `loaded_batches(rows, of, start, finish, order)` | shipped | slices a `Vec` in memory, no statement (D130) |
 | — / `cursor` | `.stream(&db)` | planned (deferred: batches-stream) |  |
 | `page`/`per` (kaminari) / `paginate` | `.paginate(page, per, &db)` | shipped | `Page { page_size, total_items, .. }`; a page size of 0 is clamped (D159) |
-| `cursorPaginate` | `.keyset(&ks)` | planned (deferred: keyset-pagination) |  |
+| `cursorPaginate` | `.keyset(&ks)` | shipped | `Query::keyset(&ks)` (query/keyset.rs) |  |
 | `relation.scoping { .. }`, `Model.unscoped { .. }`, `current_scope` | `q.scoping()` -> `Scoped`: `.all()`, `.unscoped()`, `.scoping(inner)` | shipped | a value you hold, no ambient scope; `unscoped()` also drops the default scope (D131) |
 | `ActiveSupport::Notifications` `transaction.active_record` / `start_transaction.active_record` | `db.on_transaction(\|e\| ..)` -> `TransactionEvent::{Started, Finished}` | shipped | typed id, kind and outcome (commit, rollback, restart, incomplete); tracked only if a hook exists at `BEGIN` (D131) |
 | `has_many .., deprecated: true`, `ActiveRecord.deprecated_associations_options` | `#[has_many(.., deprecated)]`, `db.on_deprecated_association(\|use, msg\| ..)`, `db.set_deprecated_associations(..)` | shipped | warn (log), raise `Error::DeprecatedAssociation`, or notify; per `Db` (D131) |
