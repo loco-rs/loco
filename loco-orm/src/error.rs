@@ -269,9 +269,27 @@ pub struct ValidationErrors {
     /// `generate_message` always passes `value:`, so `%{value}` fills in a message whatever the kind),
     /// by index. `values` is the subset Rails prints in `errors.details`.
     attempts: Vec<(usize, serde_json::Value)>,
+    /// Entries a `strict` rule filed, by index: Rails raises `StrictValidationFailed` on the first.
+    strict: Option<Box<Vec<usize>>>,
 }
 
 impl ValidationErrors {
+    /// Mark every entry added since the set held `from` entries as the failure of a `strict` rule.
+    #[doc(hidden)]
+    pub fn mark_strict(&mut self, from: usize) {
+        self.strict
+            .get_or_insert_with(Box::default)
+            .extend(from..self.errors.len());
+    }
+
+    /// The full message of the first failure a `strict` rule filed: what Rails raises as
+    /// `ActiveModel::StrictValidationFailed`. A write that meets one answers [`Error::StrictValidation`].
+    #[must_use]
+    pub fn strict_failure(&self) -> Option<String> {
+        let at = *self.strict.as_deref()?.iter().min()?;
+        self.full_messages().into_iter().nth(at)
+    }
+
     /// Give the entry just added the value that was refused (Rails `errors.add(.., value: v)`;
     /// `errors.details` shows it).
     pub fn with_last_value(&mut self, value: serde_json::Value) {
@@ -881,6 +899,14 @@ pub enum Error {
     NotDestroyed { model: &'static str, key: String },
     /// Validation failed before any statement was sent.
     Validation(ValidationErrors),
+    /// A rule declared `strict` failed (Rails `ActiveModel::StrictValidationFailed`): the first such failure, as its full
+    /// message. Labelled `strict_validation`.
+    StrictValidation {
+        /// `Name can't be blank`.
+        message: String,
+        /// Every failure, the strict one marked ([`ValidationErrors::strict_failure`]).
+        errors: Box<ValidationErrors>,
+    },
     /// A stored value could not be decoded into the declared Rust type.
     Decode {
         model: &'static str,
@@ -1102,6 +1128,7 @@ impl Error {
     pub const fn validation(&self) -> Option<&ValidationErrors> {
         match self {
             Self::Validation(errors) => Some(errors),
+            Self::StrictValidation { errors, .. } => Some(errors),
             _ => None,
         }
     }
@@ -1156,6 +1183,7 @@ impl Error {
             Self::ReplaceNotSaved { .. } => "aborted",
             Self::NotDestroyed { .. } => "aborted",
             Self::Validation(_) => "validation",
+            Self::StrictValidation { .. } => "strict_validation",
             Self::Decode { .. } => "decode",
             Self::UniqueViolation(_) => "unique_violation",
             Self::ForeignKeyViolation(_) => "foreign_key_violation",
@@ -1261,7 +1289,8 @@ impl fmt::Display for Error {
                 }
             }
             Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
-            Self::Stale { model, key, action } => write!(f, "{model} {key}: attempted to {action} a stale object"),
+            // Rails: `Attempted to #{attempted_action} a stale object: #{record.class.name}.`
+            Self::Stale { model, action, .. } => write!(f, "Attempted to {action} a stale object: {model}."),
             // Rails' `RecordNotSaved`; a halted destroy has no key here (`RecordNotDestroyed` names it).
             Self::Aborted {
                 operation: Op::Create | Op::Update,
@@ -1276,6 +1305,7 @@ impl fmt::Display for Error {
             ),
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
             Self::Validation(errors) => write!(f, "Validation failed: {}", errors.full_messages().join(", ")),
+            Self::StrictValidation { message, .. } => f.write_str(message),
             Self::Decode {
                 model,
                 column,

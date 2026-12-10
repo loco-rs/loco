@@ -33,7 +33,7 @@ pub async fn migrate(db: &Db) {
 #[model]
 pub struct Item {
     pub id: Id<Item>,
-    pub qty: Option<i32>,
+    pub qty: Option<i64>,
     pub ratio: Option<f64>,
     pub flag: Option<bool>,
     pub born: Option<Date>,

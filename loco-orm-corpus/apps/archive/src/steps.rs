@@ -386,7 +386,7 @@ async fn a15(db: &Db) -> Value {
     json!({
         "no_author": titles(Document::filter(Document::author.missing()).order_by(Document::id), db).await,
         "with_author": titles(Document::filter(Document::author.exists()).order_by(Document::id), db).await,
-        "reviewed": titles(Document::filter(Document::reviews.exists()).order_by(Document::title), db).await,
+        "reviewed": titles(Document::filter(Document::reviews.exists()).distinct().order_by(Document::title), db).await,
         "unreviewed": titles(Document::filter(Document::reviews.missing()).order_by(Document::id), db).await,
         "no_docs": Collection::filter(Collection::documents.missing()).select(Collection::name).all(db).await.unwrap(),
     })

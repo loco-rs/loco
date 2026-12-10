@@ -317,6 +317,11 @@ pub struct Key {
 }
 
 impl Key {
+    /// [`Key::derive_from`] with the configured digest (Rails `Key.derive_from` goes through
+    /// `ActiveRecord::Encryption.key_generator`, which uses `config.hash_digest_class`, D2119).
+    pub fn derive_from_with(password: &str, salt: &str, digest: Digest) -> Self {
+        Self::new(KeyGenerator::new(salt, digest).derive_key_from(password, Cipher::KEY_LEN))
+    }
     /// A key with no tags.
     pub fn new(secret: Vec<u8>) -> Self {
         Self {

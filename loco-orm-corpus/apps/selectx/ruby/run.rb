@@ -69,6 +69,44 @@ STEPS["SX06"] = lambda do
   }
 end
 
+STEPS["SX07"] = lambda do
+  row = Book.order(:id).select(:title, :price).first
+  title_only = Book.order(:id).select(:title).first
+  missing = begin
+    row.pages
+    nil
+  rescue ActiveModel::MissingAttributeError => e
+    e.message
+  end
+  price_missing = begin
+    title_only.price
+    nil
+  rescue ActiveModel::MissingAttributeError => e
+    e.message
+  end
+  {
+    names: row.attributes.keys, has_pages: row.has_attribute?(:pages), has_price: row.has_attribute?(:price),
+    title: row.title, missing: missing ? { Err: missing } : { Ok: nil }, read_missing: row.read_attribute(:pages),
+    id_is_nil: title_only.id.nil?, title_only_names: title_only.attributes.keys,
+    price_missing: price_missing ? { Err: price_missing } : { Ok: nil }
+  }
+end
+
+STEPS["SX08"] = lambda do
+  {
+    ids: Book.order(:id).select(:title).reselect(:id).map(&:id),
+    pairs: Book.order(:id).select(:title).reselect(:id, :title).map { |b| [b.id, b.title] }
+  }
+end
+
+STEPS["SX09"] = lambda do
+  { rows: begin
+    { Ok: Book.distinct.order(:price).select(:label).to_a.size }
+  rescue ActiveRecord::StatementInvalid
+    { Err: "error" }
+  end }
+end
+
 STEPS.sort_by { |id, _| id }.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
 
