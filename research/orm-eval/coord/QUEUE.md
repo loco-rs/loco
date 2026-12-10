@@ -96,7 +96,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 84. [CLAIMED XB 16:12, D1916] Corpus app "dupclone": dup (new record, no id, timestamps cleared), clone (same id, shared attributes), becomes/becomes! between STI classes, dup with dirty state, initialize_dup hooks, saving a dup.
 85. [CLAIMED XC 16:13, D1917] Corpus app "callbackhalt": throw(:abort) in before_* callbacks (save/create/update/destroy return false, save! raises RecordNotSaved with Rails message), halting order, after_* not run, prepend: true ordering, callbacks on update_column/update_columns (skipped), around callbacks.
 86. [CLAIMED XH 16:15, D1918] Corpus app "uniqueness": validates uniqueness with scope, case_sensitive false, conditions, on: create/update, allow_nil, uniqueness vs DB unique index race (RecordNotUnique message), errors.details shape.
-87. Corpus app "pagination": limit/offset edge cases (offset without limit per adapter, limit 0, negative), keyset pagination via where(id > x).order(:id), in_batches with of/start/finish/order: :desc, each_slice over find_each, count on a limited relation (subquery).
+87. [CLAIMED XB 16:22, D1921] Corpus app "pagination": limit/offset edge cases (offset without limit per adapter, limit 0, negative), keyset pagination via where(id > x).order(:id), in_batches with of/start/finish/order: :desc, each_slice over find_each, count on a limited relation (subquery).
 88. Corpus app "groupcalc": group by multiple columns, having with aggregates, count(:distinct), sum on joins (duplicated rows), group + order by aggregate, calculations on associations (has_many through), pluck with group.
 
 ## Coordinator-only (not for units)
