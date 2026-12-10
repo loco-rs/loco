@@ -228,17 +228,17 @@ fn with_digits(base: &str, digits: Option<u32>) -> String {
 pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
     // Rails raises `ArgumentError` for a precision no timestamp type has (D266).
-    if let Precision::Digits(n @ 7..) = precision {
-        if matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime) {
-            return Err(Error::Configuration(format!(
-                "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
-                match (ty, pg) {
-                    (ColType::Time, _) => "time",
-                    (_, true) => "timestamp",
-                    (_, false) => "datetime",
-                }
-            )));
-        }
+    if let Precision::Digits(n @ 7..) = precision
+        && matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime)
+    {
+        return Err(Error::Configuration(format!(
+            "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
+            match (ty, pg) {
+                (ColType::Time, _) => "time",
+                (_, true) => "timestamp",
+                (_, false) => "datetime",
+            }
+        )));
     }
     let digits = |default: Option<u32>| match precision {
         Precision::Default => default,

@@ -52,7 +52,7 @@ use crate::write::{Changes, ManyRows, PartialRow};
 pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
     M::COLUMNS
         .iter()
-        .map(|c| Node::column(M::TABLE, c.name))
+        .map(|c| crate::pg_func::read_node(Node::column(M::TABLE, c.name), c.logical))
         .collect()
 }
 
@@ -2534,7 +2534,10 @@ where
         >;
 
     fn nodes(self, out: &mut Vec<Node>) {
-        out.push(self.into_node());
+        out.push(crate::pg_func::read_node(
+            self.into_node(),
+            <X::Type as SqlType>::LOGICAL,
+        ));
     }
 
     fn decode(row: &Row, index: &mut usize) -> Result<Self::Output> {

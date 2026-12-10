@@ -124,6 +124,10 @@ name = "payroll"
 path = "apps/payroll/src/main.rs"
 
 [[bin]]
+name = "newsroom"
+path = "apps/newsroom/src/main.rs"
+
+[[bin]]
 name = "auditlog"
 path = "apps/auditlog/src/main.rs"
 

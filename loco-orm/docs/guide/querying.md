@@ -8596,3 +8596,123 @@ the old owner to the new, and `delete` subtracts one.
 pub struct CcLine { /* id, shop_id, order_id, .. */ }
 ```
 
+
+## 321. Full-text extras: tsquery columns and operators (CO, D1603)
+
+The typed full-text API (`to_tsvector`, the `*_tsquery` builders, `@@`, `ts_rank`, `setweight`) is
+PY's, in §400. This section adds what it lacks: a `tsquery` column (`t.tsquery`) that reads back
+in the server's text form (binary decode), `TsQueryOps` (`and` as `&&`, `or` as `||`, `negate` as
+`!!`, `contains` as `@>`) and `TsvectorMore` (`strip`, `lexeme_count`). PostgreSQL only; SQLite
+returns `Unsupported`.
+
+```rust,ignore
+Article::query().filter(Article::doc.matches(Article::saved.and(to_tsquery("english", "cat"))));
+```
+
+## 322. Network addresses: `inet`, `cidr`, `macaddr` (CO, D1604)
+
+`Inet`, `Cidr` and `MacAddr` read, write and migrate as typed values (`t.inet`, `t.cidr`,
+`t.macaddr`). The predicates and functions are PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Host::query().filter(Host::ip.within(cidr("10.0.0.0/8")));        // <<=  (a cidr works on an inet column)
+Host::query().filter(Host::net.strictly_within(cidr("10.0.0.0/8"))); // <<
+Host::query().filter(Host::ip.family().eq(6i32));
+Host::query().select((Host::ip.network(), Host::ip.broadcast(), Host::ip.set_masklen(24i32)));
+Host::query().filter(Host::ip.plus(1i64).eq(next));               // address arithmetic
+Host::query().filter(Host::mac.trunc().eq(vendor_prefix));        // macaddr
+```
+
+Integer arguments are typed, so write `1i64` and `24i32`.
+
+## 323. Interval arithmetic (CO, D1605)
+
+`PgInterval` keeps months, days and microseconds apart (§ earlier). Arithmetic and functions are
+PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Span::query().select((Span::len.plus(PgInterval::days(2)), Span::len.times(2.0f64)));
+Span::query().filter(Span::len.justify().gt(PgInterval::days(30)));
+Span::query().select((Span::len.epoch_seconds(),));          // f64
+Span::query().select((Span::at.shifted_by(PgInterval::months(1)),)); // timestamptz + interval
+```
+
+## 324. Money arithmetic (CO, D1607)
+
+`Money` columns get `MoneyOps` (PostgreSQL only; SQLite returns `Unsupported`). Comparison,
+ordering and `SUM` work as for any column.
+
+```rust,ignore
+Price::query().select((Price::cost.plus(Money::from("1.00")), Price::cost.times(1.5f64)));
+Price::query().select((Price::cost.ratio(Money::from("2.50")),));   // money / money -> f64
+Price::query().select((Price::cost.cash_words(),));                 // "Two dollars and ..."
+```
+
+## 325. Bit-string operators (CO, D1608)
+
+`BitString` columns (`bit(n)`, `bit varying(n)`) get `BitOps` (PostgreSQL only; SQLite returns
+`Unsupported`). `bit_and`, `bit_or` and `bit_xor` need operands of equal length, as PostgreSQL does.
+
+```rust,ignore
+Flag::query().filter(Flag::mask.bit_and(BitString::parse("0011").unwrap()).ne(zero));
+Flag::query().filter(Flag::mask.get_bit(2i32).eq(1i32));
+Flag::query().select((Flag::mask.shift_left(1i32), Flag::mask.bit_count(), Flag::mask.bit_length()));
+```
+
+## 326. Geometry functions and relations (CO, D1609)
+
+Shapes beyond `point`/`box` (`lseg`, `path`, `polygon`, `circle`, `line`) keep their typed values
+and DDL; the functions exist only on the shapes PostgreSQL defines them for, so `radius()` on a
+`polygon` does not compile. PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Shape::query().select((Shape::disc.area(), Shape::disc.center(), Shape::seg.shape_length()));
+Shape::query().filter(Shape::trail.is_open()).filter(Shape::seg.intersects(other_seg));
+Shape::query().filter(Shape::axis.parallel(Line { a: 1.0, b: 0.0, c: 0.0 }));
+```
+
+## 327. xml queries (CO, D1610)
+
+`Xml` columns get XPath predicates and extraction (PostgreSQL only; SQLite returns `Unsupported`).
+`xml[]` now reads and writes as `Vec<Xml>`.
+
+```rust,ignore
+Doc::query().filter(Doc::body.xpath_exists("/a/b"));
+Doc::query().select((Doc::body.xpath("/a/b"),));        // Vec<Xml>, one per node
+Doc::query().filter(Doc::raw.is_well_formed_xml());     // on a text column
+```
+
+## 328. Multiranges (CO, D1612)
+
+`PgMultirange<T>` models `int4multirange`, `int8multirange`, `nummultirange`, `datemultirange`,
+`tsmultirange` and `tstzmultirange` columns (migration DSL `t.int4multirange("hours")` and so on).
+The server normalises on write: members are sorted, overlapping and adjacent ones merge, empty ones
+drop. sqlx cannot describe a multirange type, so loco-orm binds one as text under a cast and reads
+one as an array of ranges; this is invisible in the typed API, but a hand-written `raw::query` that
+selects a bare multirange column still fails, so use the typed form. PostgreSQL only; SQLite returns
+`Unsupported`.
+
+```rust,ignore
+let hours: PgMultirange<i32> = [1..3, 2..5, 10..12].into_iter().collect();   // reads back 1..5, 10..12
+Shift::new().name("a").hours(hours).create(&db).await?;
+Shift::query().filter(Shift::hours.contains_value(11));
+Shift::query().filter(Shift::hours.overlaps(other)).filter(Shift::hours.is_empty().not());
+Shift::query().select((Shift::hours.union(a), Shift::hours.intersection(b), Shift::hours.range_count()));
+```
+
+## 329. Range arrays and range value fidelity (CO, D1613)
+
+`Vec<PgRange<T>>` is a column type (`int4range[]` through `tstzrange[]`; migrations create the element
+range type, the array type is declared in SQL or the dump). Equality, create and read work as for any
+array; the bind is cast to the right array type. Discrete ranges (`int4range`, `int8range`,
+`daterange`) read back normalised to `[lower, upper)`, so `(1,5]` reads as `[2,6)`. Timestamp bounds
+keep microseconds, and a `tstzrange` bound is an instant, so an offset given at write time does not
+change what reads back. `PgRange<T>` holds finite bounds; for `infinity`/`-infinity` bounds use
+`PgRange<Infinitable<T>>` (`Date`, `NaiveDateTime`, `Timestamp`), which round-trips them (D1614). Reading
+an infinite bound into a finite `PgRange<T>` is a decode error, never a wrong value.
+
+```rust,ignore
+Span::new().tzs(vec![PgRange::from(a..b), PgRange::from(c..d)]).create(&db).await?;
+Span::query().filter(Span::r4.in_list([PgRange::from(2..6), PgRange::from(5..)]));
+Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
+```

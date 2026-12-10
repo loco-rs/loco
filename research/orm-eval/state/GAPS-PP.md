@@ -841,3 +841,12 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | order-by-aggregate | EA | OPEN (D696): a grouped query cannot be ordered by an aggregate (`count_of(..).desc()`); apps sort the grouped rows in Rust; would be `deferred(order-by-aggregate)` | D696 |
 | pg-range | EA | PARTIAL (D709): 30 rows ported; 31 remain: custom range types `floatrange`/`stringrange` (9 rows, feature gap), tz-aware range attributes (9) and `type_cast_for_schema` (8) and Ruby string coercion (4 + quoting_test) awaiting a coordinator ruling | D709 |
 | cte-marker | EA | CLOSED (D710): `#[cte]` built (`X::from`, `X::recursive`); a shape `#[model]` still works | D710 |
+
+## D1611 (CO): multirange deferred (sqlx 0.9.1 cannot resolve multirange types)
+`int4multirange`/`int8multirange`/`nummultirange`/`datemultirange`/`tsmultirange`/`tstzmultirange` are not typed. `sqlx-postgres` 0.9.1 `connection/resolve.rs` maps `pg_type.typtype` through `TypType` (`b`,`c`,`d`,`e`,`p`,`r`) and rejects `m`, so any prepared statement whose parameter or result column is a multirange fails at describe time with `error occurred while decoding column "typtype": unknown type code 109`. Neither a typed bind nor a typed select can work until sqlx adds multirange (or loco-orm text-casts every multirange parameter and result column, which needs a render-level read cast that does not exist). Range types (`int4range` etc.) are unaffected. The manifest row stays deferred (D960).
+
+- D1612 (CO): the D1611 multirange gap is resolved in `loco-orm/src/render/` (text bind plus range-array read); no sqlx change needed. Raw `raw::query` selecting a bare multirange column still fails in sqlx, by design: use the typed API.
+
+- D1613 (CO): a range with an `infinity` timestamp or date bound (`'[-infinity,infinity]'::tsrange`) reads back as a typed decode error, not a value: `PgRange<T>` holds chrono values, which cannot be infinite. Single infinite instants work through `Infinitable<T>` columns; infinite range bounds are not modelled.
+
+- D1614 (CO): the D1613 infinite-range-bound gap is closed: use `PgRange<Infinitable<T>>`; a finite `PgRange<T>` still errors on an infinite bound.

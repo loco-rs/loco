@@ -295,6 +295,18 @@ column_types! {
     tsrange => ColType::Pg(PgKind::TsRange);
     /// PostgreSQL `tstzrange`.
     tstzrange => ColType::Pg(PgKind::TstzRange);
+    /// PostgreSQL `int4multirange` (`PgMultirange<i32>`).
+    int4multirange => ColType::Pg(PgKind::Int4Multirange);
+    /// PostgreSQL `int8multirange`.
+    int8multirange => ColType::Pg(PgKind::Int8Multirange);
+    /// PostgreSQL `nummultirange`.
+    nummultirange => ColType::Pg(PgKind::NumMultirange);
+    /// PostgreSQL `datemultirange`.
+    datemultirange => ColType::Pg(PgKind::DateMultirange);
+    /// PostgreSQL `tsmultirange`.
+    tsmultirange => ColType::Pg(PgKind::TsMultirange);
+    /// PostgreSQL `tstzmultirange`.
+    tstzmultirange => ColType::Pg(PgKind::TstzMultirange);
     /// PostgreSQL `hstore` (needs the extension).
     hstore => ColType::Pg(PgKind::Hstore);
     /// PostgreSQL `hstore[]` (`HstoreArray`).
@@ -303,6 +315,8 @@ column_types! {
     citext => ColType::Pg(PgKind::Citext);
     /// PostgreSQL `tsvector`, a full-text search document.
     tsvector => ColType::Pg(PgKind::Tsvector);
+    /// PostgreSQL `tsquery`, a full-text search query.
+    tsquery => ColType::Pg(PgKind::Tsquery);
     /// PostgreSQL `bit` with no length (one bit).
     bit_unsized => ColType::Bits { varying: false, length: None };
     /// PostgreSQL `bit varying` with no length limit.
