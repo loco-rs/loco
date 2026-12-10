@@ -2092,9 +2092,16 @@ pub trait RangeSubtype: Clone + Send + Sync + 'static {
     /// # Errors
     /// A decode error when the bytes are not a value of the subtype.
     fn read_bound(bytes: &[u8], index: usize) -> Result<Self>;
+    /// A bound from its text (range `FromStr`); `None` when the text is not a value.
+    fn parse_text(_text: &str) -> Option<Self> {
+        None
+    }
 }
 
 impl RangeSubtype for f64 {
+    fn parse_text(text: &str) -> Option<Self> {
+        text.parse().ok()
+    }
     fn bound_text(&self) -> String {
         self.to_string()
     }
@@ -2104,6 +2111,9 @@ impl RangeSubtype for f64 {
 }
 
 impl RangeSubtype for String {
+    fn parse_text(text: &str) -> Option<Self> {
+        Some(text.to_owned())
+    }
     fn bound_text(&self) -> String {
         self.clone()
     }
@@ -2161,6 +2171,9 @@ impl<R: CustomRangeType> RangeBound for CustomRange<R> {
     }
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         R::Subtype::read_bound(bytes, index).map(Self)
+    }
+    fn parse_bound(text: &str) -> Option<Self> {
+        R::Subtype::parse_text(text).map(Self)
     }
 }
 
