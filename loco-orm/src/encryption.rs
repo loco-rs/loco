@@ -223,6 +223,7 @@ impl Encryptor {
         self.decrypt_scheme(stored, deterministic, own, None)
     }
 
+    #[doc(hidden)]
     /// [`decrypt_via`](Self::decrypt_via) with the attribute's own `support_unencrypted_data`
     /// (`Some(b)` overrides the configured value for this attribute).
     pub fn decrypt_scheme(
