@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/integrity.rs b/loco-orm/src/integrity.rs
+index 7f7225716..50a285461 100644
+--- a/loco-orm/src/integrity.rs
++++ b/loco-orm/src/integrity.rs
+@@ -66,7 +66,7 @@ where
+             raw::execute("PRAGMA foreign_keys = ON").run(db).await?;
+         }
+     }
+-    if !switched {
++    if switched {
+         if let Err(e) = &outcome {
+             if matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_))) {
+                 tracing::warn!(

@@ -1,19 +1,19 @@
-error[E0277]: column `post::title` is `String` and NOT NULL; it cannot take `Option<_>`
+error[E0277]: column `post::title` is `std::string::String` and NOT NULL; it cannot take `Option<_>`
  --> tests/ui/p6_create_none.rs:5:31
   |
 5 |     let _ = Post::new().title(None);
-  |                         ----- ^^^^ expected a `String` value
+  |                         ----- ^^^^ expected a `std::string::String` value
   |                         |
   |                         required by a bound introduced by this call
   |
-  = help: the trait `loco_orm::expr::Value<post::title, String>` is not implemented for `Option<_>`
+  = help: the trait `loco_orm::expr::Value<post::title, std::string::String>` is not implemented for `Option<_>`
   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
-            `&String` implements `loco_orm::expr::Value<X, String>`
-            `&[&str]` implements `loco_orm::expr::Value<X, Vec<String>>`
+            `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
             `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
             `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
-            `&str` implements `loco_orm::expr::Value<X, String>`
+            `&std::string::String` implements `loco_orm::expr::Value<X, std::string::String>`
+            `&str` implements `loco_orm::expr::Value<X, std::string::String>`
             `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
             `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
           and $N others

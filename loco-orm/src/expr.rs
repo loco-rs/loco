@@ -654,6 +654,11 @@ impl<S, K> Clone for Sort<S, K> {
 
 /// Something accepted by `order_by`: an expression (ascending), a [`Sort`], or a
 /// tuple of those.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot order a `{S}` query",
+    note = "`order_by` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those",
+    note = "guide: querying §4 (ordering)"
+)]
 #[doc(hidden)]
 pub trait IntoOrder<S, I> {
     #[doc(hidden)]
@@ -2596,6 +2601,26 @@ pub trait RowCompare: Sized {
                 negated: false,
             }),
         }
+    }
+
+    /// `(a, b) > (1, 2)`: the row-value comparison keyset pagination is built on (D1155).
+    fn gt(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Gt, Self::values_node(values)))
+    }
+
+    /// `(a, b) >= (1, 2)` (D1155).
+    fn ge(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Ge, Self::values_node(values)))
+    }
+
+    /// `(a, b) < (1, 2)` (D1155).
+    fn lt(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Lt, Self::values_node(values)))
+    }
+
+    /// `(a, b) <= (1, 2)` (D1155).
+    fn le(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Le, Self::values_node(values)))
     }
 
     /// `(a, b) NOT IN ((1, 2), ..)`. An empty list matches every row. One tuple is

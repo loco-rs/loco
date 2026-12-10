@@ -125,6 +125,12 @@ async fn finish(db: &Db) -> Result<()> {
     raw::execute("DROP TABLE IF EXISTS d1030_things")
         .run(db)
         .await?;
+    // The shared database ends up as found: the schema-dump tests expect no extensions.
+    for ext in ["hstore", "citext"] {
+        raw::execute(&format!("DROP EXTENSION IF EXISTS {ext}"))
+            .run(db)
+            .await?;
+    }
     Ok(())
 }
 

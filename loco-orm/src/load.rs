@@ -1056,9 +1056,12 @@ pub(crate) fn push_forward_joins<R: Relation>(
     // The source table cannot be aliased (typed columns name it), nor can an eager load's.
     // A nested `eager_load` names its alias the way Rails' `alias_tracker` does
     // (`author_addresses_authors`, EP D248), the caller passes it in `target_alias`.
+    // A plain `join` back to the query's own table (`Post.joins(comments: :post)`) is aliased too
+    // (`posts_comments`): its columns are the root's, which is how Rails reads the name, and
+    // `join_alias` is the typed way to filter on the aliased read.
     if target_taken
         && (alias_target || target_alias.is_some())
-        && names.last().is_some_and(|last| *last != ast.table)
+        && (alias_target || names.last().is_some_and(|last| *last != ast.table))
     {
         if let Some(at) = names.len().checked_sub(1) {
             names[at] = target_alias.unwrap_or_else(|| fresh_alias(hops[at].to_table, &used));
