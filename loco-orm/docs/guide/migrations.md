@@ -915,6 +915,9 @@ for one like `now()`), a `DbForeignKey` (a composite key has several `columns`; 
 what it does when the referenced row changes), a `DbCheck`, a `DbUnique`, a `DbExclusion` and a
 `DbVirtualTable` (`CREATE VIRTUAL TABLE name USING module(values)`).
 
+On PostgreSQL `DbColumn::serial` is Rails' `serial?`: the default draws from `<table>_<column>_seq` (names
+cut to 63 bytes as Rails does). A column drawing from any other sequence is `identity` but not `serial`.
+
 ### Dumping and database tasks
 
 `SchemaDump` is a database's schema, read back and ready to render; `SchemaFile` says where a

@@ -257,7 +257,7 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     drop(tx);
     let bad = |yaml: &str| Fixtures::new().table::<Author>(yaml).unwrap();
     for (yaml, needle) in [
-        ("x:\n  nope: 1", "`nope` is not a column"),
+        ("x:\n  nope: 1", "has no columns named \"nope\""),
         ("x:\n  name: n\n  active: maybe\n  score: 1\n", "active"),
         ("x:\n  name: <%= 1 %>\n  active: true\n  score: 1\n", "ERB"),
         ("x:\n  name: ~\n  active: true\n  score: 1\n", "NOT NULL"),
