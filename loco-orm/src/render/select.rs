@@ -100,8 +100,12 @@ pub(crate) fn select_into<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) 
 
 /// A select; with `cleared` its own set operations are ignored (the first arm of a compound).
 pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
-    if let Some((model, association)) = ast.strict_violation {
-        return Err(Error::StrictLoading { model, association });
+    if let Some((model, association, target)) = ast.strict_violation {
+        return Err(Error::StrictLoading {
+            model,
+            association,
+            target,
+        });
     }
     if let Some(message) = &ast.invalid {
         return Err(Error::Configuration(message.clone()));
@@ -114,6 +118,9 @@ pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, 
                 dialect: D::DIALECT,
             }),
         };
+    }
+    if let Some(model) = ast.irreversible {
+        return Err(Error::IrreversibleOrder { model });
     }
     if let Some(feature) = ast.pending {
         return Err(Error::Unsupported {

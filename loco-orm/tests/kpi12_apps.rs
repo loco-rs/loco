@@ -12,13 +12,20 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
-fn diff(app: &str, pg: Option<&str>) {
+fn build(app: &str) {
+    // Builds share one target directory: one cargo build at a time.
+    let _one = BUILD
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let built = Command::new("cargo")
         .args(["build", "-q", "-p", "loco-orm-corpus", "--bin", app])
         .current_dir(root())
         .status()
         .unwrap();
     assert!(built.success(), "{app}: build failed");
+}
+
+fn diff(app: &str, pg: Option<&str>) {
     let mut cmd = Command::new("python3");
     cmd.arg("loco-orm-corpus/scripts/corpus_diff.py").arg(app);
     if let Some(url) = pg {
@@ -33,13 +40,47 @@ fn diff(app: &str, pg: Option<&str>) {
     );
 }
 
-/// The apps share one build directory and one PostgreSQL server: one at a time.
-static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// The apps share one build directory: builds run one at a time (`BUILD`). The diffs themselves are
+/// independent (corpus_diff.py uses a temp workdir and pid-named PostgreSQL databases per run), so up
+/// to `KPI12_APPS_JOBS` (default 2) run at once. This test was 1277 s serial in verify 123, the
+/// longest process of V3. `KPI12_APPS_JOBS=1` restores the serial order.
+static BUILD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static RUNNING: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
+static FREED: std::sync::Condvar = std::sync::Condvar::new();
+
+struct Slot;
+impl Slot {
+    fn take() -> Self {
+        let jobs = std::env::var("KPI12_APPS_JOBS")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .filter(|n| *n > 0)
+            .unwrap_or(2);
+        let mut n = RUNNING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        while *n >= jobs {
+            n = FREED
+                .wait(n)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+        *n += 1;
+        Self
+    }
+}
+impl Drop for Slot {
+    fn drop(&mut self) {
+        let mut n = RUNNING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *n -= 1;
+        FREED.notify_one();
+    }
+}
 
 fn app(name: &str, pg: bool) {
-    let _one = ONE_AT_A_TIME
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    build(name);
+    let _slot = Slot::take();
     diff(name, None);
     if pg && let Ok(url) = std::env::var("ORM_PG_URL") {
         diff(name, Some(&url));

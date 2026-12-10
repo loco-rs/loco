@@ -2,7 +2,7 @@
 //! `LockWaitTimeout` and `QueryCanceled`, plain and inside a nested savepoint
 //! (`adapters/postgresql/transaction_test.rb`, `transaction_nested_test.rb`).
 //! PostgreSQL runs when `ORM_PG_URL` is set; SQLite has no row locks, so its test checks the
-//! one class it shares (a busy database is `LockTimeout`) and that the others are not raised.
+//! one class it shares (a busy database is `StatementTimeout`, as in Rails) and that the others are not raised.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use std::sync::Arc;
@@ -390,7 +390,7 @@ async fn postgres() {
 async fn sqlite() {
     // SQLite has no row locks, no serializable conflicts and no deadlocks between statements.
     // What it shares is the busy database: a second writer that cannot get the lock in time
-    // is `LockTimeout`.
+    // is `StatementTimeout`, as Rails maps `SQLite3::BusyException` (D1838).
     let dir = std::env::temp_dir().join(format!("dec_{}.db", std::process::id()));
     let url = format!("sqlite://{}?mode=rwc", dir.display());
     let db = Db::connect_with(loco_orm::ConnectOptions::new(&url).max_connections(2))
@@ -400,8 +400,6 @@ async fn sqlite() {
         .run(&db)
         .await
         .unwrap();
-    let err = Error::LockTimeout;
-    assert!(err.is_retryable());
     let held = Arc::new(Barrier::new(2));
     let done = Arc::new(Barrier::new(2));
     let (h1, h2, dbh) = (held.clone(), done.clone(), db.clone());
@@ -428,7 +426,8 @@ async fn sqlite() {
     // The writer either waited its turn (the busy timeout is long) or was refused as a lock
     // timeout; it is never any other class.
     if let Err(e) = out {
-        assert!(matches!(e, Error::LockTimeout), "{e:?}");
+        assert!(matches!(e, Error::StatementTimeout { .. }), "{e:?}");
+        assert!(!e.is_retryable());
     }
     let _ = std::fs::remove_file(dir);
 }

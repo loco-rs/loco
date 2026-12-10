@@ -323,22 +323,34 @@ Rails' `update_counters`, `increment_counter` and `decrement_counter` are one bu
 `Model::counters(keys).add(column, by)` (negative takes away) ends in `.update(db)`, and
 `.reset(relation)` is `reset_counters`.
 
-```rust,no_run
-# fn main() {}
+```rust
 # use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
 # #[model]
 # #[has_many(replies: Reply, counter_cache = replies_count)]
 # pub struct Topic { pub id: Id<Topic>, #[column(default)] pub replies_count: i32 }
 # #[model]
 # #[belongs_to(topic: Topic, counter_cache = replies_count)]
-# pub struct Reply { pub id: Id<Reply>, pub topic_id: Id<Topic> }
+# pub struct Reply { pub id: Id<Reply>, pub topic_id: Option<Id<Topic>> }
 # #[model]
 # #[has_and_belongs_to_many(projects: Project, join_table = "dev_projects")]
 # pub struct Dev { pub id: Id<Dev>, pub name: String }
 # #[model]
 # #[has_and_belongs_to_many(devs: Dev, join_table = "dev_projects")]
 # pub struct Project { pub id: Id<Project>, pub name: String }
-# async fn demo(db: &Db, topic: Topic, dev: Dev, a: Project, b: Project, replies: Vec<Reply>) -> Result<()> {
+# #[tokio::main]
+# async fn main() -> Result<()> {
+# let db = &memory_db().await;
+# create_table::<Topic>(db).await?;
+# create_table::<Reply>(db).await?;
+# create_table::<Dev>(db).await?;
+# create_table::<Project>(db).await?;
+# loco_orm::raw::execute("CREATE TABLE dev_projects (dev_id INTEGER NOT NULL, project_id INTEGER NOT NULL)").run(db).await?;
+# let topic = Topic::new().create(db).await?;
+# let dev = Dev::new().name("d").create(db).await?;
+# let a = Project::new().name("a").create(db).await?;
+# let b = Project::new().name("b").create(db).await?;
+# let replies = vec![Reply::new().topic_id(topic.id).create(db).await?];
 // `Topic.increment_counter` / `decrement_counter` / `update_counters`:
 Topic::counters([topic.id]).add(Topic::replies_count, 2).update(db).await?;
 Topic::counters([topic.id]).add(Topic::replies_count, -1).update(db).await?;
@@ -353,7 +365,7 @@ let unlinked: u64 = projects.delete_all_of(&[a, b], db).await?;
 // A has_many collection: take some children out, or make it exactly these.
 let owned = topic.assoc(Topic::replies);
 let removed: u64 = owned.delete_many(&replies, db).await?;
-let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new()], db).await?;
+let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new().topic_id(topic.id)], db).await?;
 # let _ = (unlinked, removed, now); Ok(()) }
 ```
 
@@ -942,9 +954,9 @@ assert!(!books[0].is_strict_loading());
 # Ok(()) }
 ```
 
-Declared on the model, every row it loads is strict, and a relation can opt in on its own
-(Rails `has_many :books, strict_loading: true`). These two only declare, so they compile and are
-not run here:
+Declared on the model, every row it loads is strict; declared on one relation (Rails `has_many :books,
+strict_loading: true`), the lazy read of that relation is refused and the rows a preload reads are not marked
+(querying.md §353). These two only declare, so they compile and are not run here:
 
 ```rust,no_run
 # use loco_orm::prelude::*;

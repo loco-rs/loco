@@ -611,11 +611,11 @@ async fn e_sqlite_busy() {
 
             let timed = |what: &str, out: Result<()>, t: Instant| {
                 let err = out.unwrap_err();
+                // SQLite BUSY is a `StatementTimeout`, as Rails maps it (D1838).
                 assert!(
-                    matches!(err, Error::LockTimeout),
+                    matches!(err, Error::StatementTimeout { .. }),
                     "{mode:?} {what}: {err:?}"
                 );
-                assert!(err.is_retryable());
                 assert!(
                     t.elapsed() >= ms(150),
                     "{what} gave up at {:?}",
@@ -730,8 +730,7 @@ async fn e_sqlite_busy_snapshot() {
             })
             .await;
         let err = out.unwrap_err();
-        assert!(matches!(err, Error::LockTimeout), "{err:?}");
-        assert!(err.is_retryable());
+        assert!(matches!(err, Error::StatementTimeout { .. }), "{err:?}");
         assert!(
             t.elapsed() < Duration::from_millis(1500),
             "a snapshot conflict waited for the busy timeout: {:?}",
@@ -1305,7 +1304,8 @@ async fn e_race_fk() {
                 };
                 let (a, b) = (add.await.unwrap(), remove.await.unwrap());
                 for err in [&a, &b].into_iter().filter_map(|r| r.as_ref().err()) {
-                    let sqlite_snapshot = d == "sqlite" && matches!(err, Error::LockTimeout);
+                    let sqlite_snapshot = d == "sqlite"
+                        && matches!(err, Error::LockTimeout | Error::StatementTimeout { .. });
                     assert!(
                         matches!(err, Error::ForeignKeyViolation(_)) || sqlite_snapshot,
                         "{d} round {round}: {err:?}"
@@ -1699,7 +1699,7 @@ async fn e_read_only_write() {
         let row = item!(db, "ro", 0);
         let denied = |what: &str, out: Result<()>| {
             let err = out.unwrap_err();
-            assert!(matches!(err, Error::ReadOnly), "{d} {what}: {err:?}");
+            assert!(matches!(err, Error::ReadOnly { .. }), "{d} {what}: {err:?}");
             assert!(!err.is_retryable(), "{what}");
         };
         // The read-only session proper.

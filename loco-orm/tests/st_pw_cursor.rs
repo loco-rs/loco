@@ -43,7 +43,7 @@ async fn cursor_statements_pass_the_guard() {
             let w = raw::execute("INSERT INTO st_pw_cursor(name) VALUES ('d')")
                 .run(&g)
                 .await;
-            assert!(matches!(w, Err(Error::ReadOnly)), "{w:?}");
+            assert!(matches!(w, Err(Error::ReadOnly { .. })), "{w:?}");
             Ok(())
         })
         .await;

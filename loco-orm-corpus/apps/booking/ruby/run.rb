@@ -875,7 +875,7 @@ STEPS["B43"] = lambda do
       rescue StandardError => e
         raise unless busy?(e)
 
-        { error: "lock_timeout" }
+        { error: DIALECT == :sqlite ? "statement_timeout" : "lock_timeout" }
       ensure
         DIALECT == :sqlite ? conn.execute("PRAGMA busy_timeout = 5000") : conn.execute("SET lock_timeout = 0")
         done.wait

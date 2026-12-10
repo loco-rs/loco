@@ -41,10 +41,10 @@ async fn run(db: &Db, ddl: &[&str], reads: &[&str]) {
         "TRUNCATE bk_pw_items",
     ] {
         let out = raw::execute(sql).run(&guard).await;
-        assert!(matches!(out, Err(Error::ReadOnly)), "{sql}: {out:?}");
+        assert!(matches!(out, Err(Error::ReadOnly { .. })), "{sql}: {out:?}");
     }
     assert_eq!(
-        Error::ReadOnly.to_string(),
+        Error::read_only("").to_string(),
         "connection is read-only",
         "typed error text"
     );
@@ -64,7 +64,7 @@ async fn run(db: &Db, ddl: &[&str], reads: &[&str]) {
             Item::new().name("a").create(&g).await.map(|_| ())
         })
         .await;
-    assert!(matches!(out, Err(Error::ReadOnly)), "{out:?}");
+    assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
     assert_eq!(Item::query().count(db).await.unwrap(), 0);
 
     // The same connection writes again once the guard is out of the picture.

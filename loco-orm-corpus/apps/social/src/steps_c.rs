@@ -38,7 +38,7 @@ async fn pool(size: u32) -> Db {
 fn retryable(label: &str) -> bool {
     matches!(
         label,
-        "deadlock" | "serialization_failure" | "lock_timeout" | "busy"
+        "deadlock" | "serialization_failure" | "lock_timeout" | "statement_timeout" | "busy"
     )
 }
 
