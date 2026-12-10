@@ -424,8 +424,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const DEPENDENTS: bool = false;
 
     /// Run the `dependent` options of the relations, before the record's own `DELETE`.
+    /// `force` is false for a soft delete: a `has_and_belongs_to_many` join row stays.
     #[doc(hidden)]
-    fn __dependents<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+    fn __dependents<E: Executor>(
+        &self,
+        _db: &E,
+        _force: bool,
+    ) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }
     }
 

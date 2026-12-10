@@ -931,7 +931,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order = [..]`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
                 ));
             }
         }
@@ -4658,7 +4658,7 @@ impl<'a> Generator<'a> {
                     let (module, name) = (&self.module, &relation.name);
                     return Some(quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
-                        #p::run_dependent_habtm::<#module::#name, E>(self, db).await?;
+                        #p::run_dependent_habtm::<#module::#name, E>(self, db, __force).await?;
                     });
                 }
                 let how = relation.dependent.as_ref()?;
@@ -4803,6 +4803,7 @@ impl<'a> Generator<'a> {
                 fn __dependents<E: #p::Executor>(
                     &self,
                     db: &E,
+                    __force: bool,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     async move {
                         #(#dependents)*

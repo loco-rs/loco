@@ -166,3 +166,7 @@ path = "apps/vault/src/main.rs"
 [[bin]]
 name = "fleet"
 path = "apps/fleet/src/main.rs"
+
+[[bin]]
+name = "trial_xj"
+path = "apps/trial_xj/src/main.rs"

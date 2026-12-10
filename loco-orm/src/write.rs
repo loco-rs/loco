@@ -1505,13 +1505,18 @@ where
     }
 }
 
-/// A deleted record takes its `has_and_belongs_to_many` join rows with it.
+/// A deleted record takes its `has_and_belongs_to_many` join rows with it. A soft delete is
+/// an `UPDATE` (Rails would not touch the join table either), so the rows stay and `restore`
+/// gives the record its associations back; `force_delete` takes them.
 #[doc(hidden)]
-pub async fn run_dependent_habtm<R, E>(source: &R::Source, db: &E) -> Result<()>
+pub async fn run_dependent_habtm<R, E>(source: &R::Source, db: &E, force: bool) -> Result<()>
 where
     R: crate::load::Habtm,
     E: Executor,
 {
+    if !force && <R::Source as Model>::SOFT_DELETE.is_some() {
+        return Ok(());
+    }
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
@@ -3094,7 +3099,7 @@ async fn delete_body<M: Keyed, E: Executor>(
     if M::DEPENDENTS {
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
-        Box::pin(record.__dependents(db)).await?;
+        Box::pin(record.__dependents(db, force)).await?;
     }
     let statement = match soft {
         // A soft delete is one lock-checked `UPDATE`: the marker and `updated_at` take the

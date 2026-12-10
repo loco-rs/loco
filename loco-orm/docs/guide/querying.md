@@ -5529,6 +5529,12 @@ children with them for real (marked ones included), so a foreign key never point
 parent. `restore` does not restore the children: they were soft-deleted by their own marker, and
 restoring them is a decision for the caller.
 
+**Two things a soft delete does not do.** A `has_and_belongs_to_many` join row stays (a soft delete is
+an `UPDATE`, as it would be in Rails, so `restore` hands the record its labels back; `force_delete` removes
+them), and the bulk `Query::delete_all` is one `UPDATE` that moves no `counter_cache`, as Rails'
+`delete_all` does not: after it, `Project::counters([id]).reset(Project::issues).update(db)` recounts, or
+delete the rows one by one when the counter must follow (`record.delete(db)` moves it).
+
 **Unique keys that ignore deleted rows** are partial indexes (§10.3), which the migration DSL
 builds with `where_`: a deleted post's title can be used again, a live one's cannot.
 
@@ -14350,3 +14356,67 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 `opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
+
+## 517. Building a small tracker: the pieces a Rails developer reaches for first (XJ, D1842)
+
+A bug tracker (projects, issues, comments, labels, assignees) written from this guide alone is
+`loco-orm-corpus/apps/trial_xj`, mirrored line by line in ActiveRecord. This page is the shortlist of
+what that app needed, in the order a Rails developer asks for it.
+
+| Rails | Loco | Where |
+|---|---|---|
+| `belongs_to :project, counter_cache: true` | `#[belongs_to(project: Project, counter_cache = issues_count)]` on the child, bare `#[has_many(issues: Issue, counter_cache)]` on the parent | basics §2.2 |
+| `enum :state, {..}` | `#[db_enum(text)]` (stored as `snake_case`: `InProgress` is `"in_progress"`), a `CHECK` from `t.enum_text(..)` | basics §2.2, §17 of this chapter |
+| `belongs_to :assignee, optional: true` | `#[belongs_to(assignee: User, optional)]`, key `Option<Id<User>>`; `assignee_id(None)` unassigns | associations §2.1 |
+| `has_and_belongs_to_many :labels` | `#[has_and_belongs_to_many(labels: Label, join_table = "issues_labels")]` on both sides, `t.create_join_table` in the migration | associations §2.6 |
+| `default_scope { where(deleted_at: nil) }` | `#[soft_delete] deleted_at: Option<Timestamp>`; `with_deleted()`, `only_deleted()`, `restore` | §115 |
+| `where("lower(title) like ?", ..)` | `Issue::title.ilike("%login%")`, `lower(col).contains(..)` | §3.1 |
+| `.page(2).per(20)` (kaminari) | `.order_by(..).paginate(2, 20, db)`: a `Page` with `items`, `page`, `total_pages`, `total_items` | basics §17 |
+| `update_all("n = n + 1")` | `.change().n(Issue::n + 1).no_touch().update_all(db)`; the default also stamps `updated_at` | basics §5.3 |
+| `Project.reset_counters(id, :issues)` | `Project::counters([id]).reset(Project::issues).update(db)` | associations §2.7 |
+| `rename_column`, `change_column` | `s.rename_column(..)`, `s.change_table(.., \|t\| t.change(..).from(..))`, `t.change_default(col, from, to)` | migrations §3.7 |
+
+State transitions are plain methods on the model (fat model, thin controller). The table of allowed moves
+is a `match`; an illegal move is a `ValidationErrors` with a base error, so callers handle it exactly
+like a failed `create`. A helper that writes one model takes `&impl Writes<Model>` and runs on the pool
+or in a transaction alike; `db.now()` is the clock `created_at` uses.
+
+```rust,no_run
+# fn main() {}
+use loco_orm::prelude::*;
+use loco_orm::error::ValidationErrors;
+
+#[db_enum(text)]
+pub enum Stage { Open, InProgress, Closed }
+
+#[model(table = "t517_tickets")]
+pub struct Ticket {
+    pub id: Id<Ticket>,
+    pub stage: Stage,
+    pub closed_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+impl Ticket {
+    /// open -> in_progress -> closed, and closed -> open; `closed_at` follows the stage.
+    pub async fn advance(&self, to: Stage, db: &impl Writes<Ticket>) -> Result<Ticket> {
+        let allowed = matches!(
+            (self.stage, to),
+            (Stage::Open, Stage::InProgress) | (Stage::InProgress, Stage::Closed) | (Stage::Closed, Stage::Open)
+        );
+        if !allowed {
+            let mut errors = ValidationErrors::new();
+            errors.add_base("ticket", "cannot change stage like that");
+            return Err(Error::Validation(errors));
+        }
+        let closed_at = (to == Stage::Closed).then(|| db.now());
+        self.change().stage(to).closed_at(closed_at).update(db).await
+    }
+}
+```
+
+Things that cost the trial time, now in the text above or fixed: a field called `key` collides with a
+model verb (`#[column(name = "key")]` on a field named otherwise); a soft `delete` keeps habtm join rows so
+`restore` returns the labels; a bulk soft `delete_all` moves no counter cache (§115); `#[model(..)]`
+errors now list `timestamps`, `record_timestamps`, `validate` and `implicit_order`.

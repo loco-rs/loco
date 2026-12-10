@@ -294,7 +294,7 @@ impl Change for Migration {
 }
 ```
 
-The workaround has one advantage worth knowing: when the join table later needs a
+A `through` join model has one advantage worth knowing: when the join table later needs a
 column (a position, a timestamp, who added it), nothing has to be migrated.
 
 ### 2.7 What `record.assoc(Rel)` answers
