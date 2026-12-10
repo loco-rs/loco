@@ -13,15 +13,20 @@ fn plain_key() -> Vec<u8> {
 }
 
 #[tokio::test]
-async fn encryption__cipher__test_encrypts_returns_a_encrypted_test_that_can_be_decrypted_with_the_same_key() {
+async fn encryption__cipher__test_encrypts_returns_a_encrypted_test_that_can_be_decrypted_with_the_same_key(
+) {
     let _cx = Cx::new(&[]).await;
     let key = plain_key();
     let encrypted = Cipher::encrypt(b"clean text", &key, false).unwrap();
-    check("L13", &string(Cipher::decrypt(&encrypted, &[&key]).unwrap()));
+    check(
+        "L13",
+        &string(Cipher::decrypt(&encrypted, &[&key]).unwrap()),
+    );
 }
 
 #[tokio::test]
-async fn encryption__cipher__test_by_default_encrypts_uses_random_initialization_vectors_for_each_encryption_operation() {
+async fn encryption__cipher__test_by_default_encrypts_uses_random_initialization_vectors_for_each_encryption_operation(
+) {
     let _cx = Cx::new(&[]).await;
     let key = plain_key();
     let a = Cipher::encrypt(b"clean text", &key, false).unwrap();
@@ -39,9 +44,14 @@ async fn encryption__cipher__test_deterministic_encryption_with_deterministic_pa
 }
 
 #[tokio::test]
-async fn encryption__cipher__test_raises_an_argumenterror_when_provided_a_key_with_the_wrong_length() {
+async fn encryption__cipher__test_raises_an_argumenterror_when_provided_a_key_with_the_wrong_length(
+) {
     let _cx = Cx::new(&[]).await;
-    raises("L25", "ArgumentError", Cipher::encrypt(b"clean text", b"invalid key", false));
+    raises(
+        "L25",
+        "ArgumentError",
+        Cipher::encrypt(b"clean text", b"invalid key", false),
+    );
 }
 
 #[tokio::test]
@@ -51,7 +61,8 @@ async fn encryption__cipher__test_iv_length_returns_the_iv_length_of_the_cipher(
 }
 
 #[tokio::test]
-async fn encryption__cipher__test_generates_different_ciphertexts_on_different_invocations_with_the_same_key_not_deterministic() {
+async fn encryption__cipher__test_generates_different_ciphertexts_on_different_invocations_with_the_same_key_not_deterministic(
+) {
     let _cx = Cx::new(&[]).await;
     let key = plain_key();
     let a = Cipher::encrypt(b"clean text", &key, false).unwrap();
@@ -66,13 +77,23 @@ async fn encryption__cipher__test_decrypt_can_work_with_multiple_keys() {
     let encrypted = Cipher::encrypt(b"clean text", &key, false).unwrap();
     let wrong: &[u8] = b"some wrong key";
     let other: &[u8] = b"some other wrong key";
-    check("L42", &string(Cipher::decrypt(&encrypted, &[wrong, &key]).unwrap()));
-    check("L43", &string(Cipher::decrypt(&encrypted, &[wrong, &key, other]).unwrap()));
-    check("L44", &string(Cipher::decrypt(&encrypted, &[&key, wrong, other]).unwrap()));
+    check(
+        "L42",
+        &string(Cipher::decrypt(&encrypted, &[wrong, &key]).unwrap()),
+    );
+    check(
+        "L43",
+        &string(Cipher::decrypt(&encrypted, &[wrong, &key, other]).unwrap()),
+    );
+    check(
+        "L44",
+        &string(Cipher::decrypt(&encrypted, &[&key, wrong, other]).unwrap()),
+    );
 }
 
 #[tokio::test]
-async fn encryption__cipher__test_decrypt_will_raise_an_activerecord_encryption_errors_decryption_error_when_none_of_the_keys_works() {
+async fn encryption__cipher__test_decrypt_will_raise_an_activerecord_encryption_errors_decryption_error_when_none_of_the_keys_works(
+) {
     let _cx = Cx::new(&[]).await;
     let key = plain_key();
     let encrypted = Cipher::encrypt(b"clean text", &key, false).unwrap();
@@ -87,15 +108,27 @@ async fn encryption__cipher__test_keep_encoding_from_the_source_string() {
     let latin1: Vec<u8> = b"some string \xe9\xfc".to_vec();
     let key = plain_key();
     let encrypted = Cipher::encrypt(&latin1, &key, false).unwrap();
-    check_held("L58", &["assert_equal"], Cipher::decrypt(&encrypted, &[&key]).unwrap() == latin1);
+    check_held(
+        "L58",
+        &["assert_equal"],
+        Cipher::decrypt(&encrypted, &[&key]).unwrap() == latin1,
+    );
 }
 
 #[tokio::test]
 async fn encryption__cipher__test_can_encode_unicode_strings_with_emojis() {
     let _cx = Cx::new(&[]).await;
     let key = plain_key();
-    let encrypted = Cipher::encrypt("Getting around with the \u{26a1}\u{fe0f}Go Menu".as_bytes(), &key, false).unwrap();
-    check("L63", &string(Cipher::decrypt(&encrypted, &[&key]).unwrap()));
+    let encrypted = Cipher::encrypt(
+        "Getting around with the \u{26a1}\u{fe0f}Go Menu".as_bytes(),
+        &key,
+        false,
+    )
+    .unwrap();
+    check(
+        "L63",
+        &string(Cipher::decrypt(&encrypted, &[&key]).unwrap()),
+    );
 }
 
 fn enc() -> ContentEncryptor<Zlib> {
@@ -124,14 +157,24 @@ async fn encryption__encryptor__test_encrypt_and_decrypt_a_string() {
 #[tokio::test]
 async fn encryption__encryptor__test_decrypt_an_invalid_string_will_raise_a_decryption_error() {
     let _cx = Cx::new(&[]).await;
-    raises("L22", DECRYPTION, TextEncryptor::decrypt(&enc(), "some test that does not make sense", &[key("a")]));
+    raises(
+        "L22",
+        DECRYPTION,
+        TextEncryptor::decrypt(&enc(), "some test that does not make sense", &[key("a")]),
+    );
 }
 
 #[tokio::test]
-async fn encryption__encryptor__test_decrypt_an_encrypted_text_with_an_invalid_key_will_raise_a_decryption_error() {
+async fn encryption__encryptor__test_decrypt_an_encrypted_text_with_an_invalid_key_will_raise_a_decryption_error(
+) {
     let _cx = Cx::new(&[]).await;
-    let encrypted = TextEncryptor::encrypt(&enc(), b"Some text to encrypt", &key("a"), false).unwrap();
-    raises("L28", DECRYPTION, TextEncryptor::decrypt(&enc(), &encrypted, &[key("some invalid key")]));
+    let encrypted =
+        TextEncryptor::encrypt(&enc(), b"Some text to encrypt", &key("a"), false).unwrap();
+    raises(
+        "L28",
+        DECRYPTION,
+        TextEncryptor::decrypt(&enc(), &encrypted, &[key("some invalid key")]),
+    );
 }
 
 #[tokio::test]
@@ -156,12 +199,16 @@ async fn encryption__encryptor__test_content_is_not_compressed_when_disabled() {
 }
 
 #[tokio::test]
-async fn encryption__encryptor__test_store_custom_metadata_with_the_encrypted_data_accessible_by_the_key_provider() {
+async fn encryption__encryptor__test_store_custom_metadata_with_the_encrypted_data_accessible_by_the_key_provider(
+) {
     let _cx = Cx::new(&[]).await;
     let mut k = key("This is my secret 256 bits key!!");
     k.public_tags.add("key", "my tag").unwrap();
     let encrypted = TextEncryptor::encrypt(&enc(), b"some text", &k, false).unwrap();
-    check("L74", &string(TextEncryptor::decrypt(&enc(), &encrypted, &[k]).unwrap()));
+    check(
+        "L74",
+        &string(TextEncryptor::decrypt(&enc(), &encrypted, &[k]).unwrap()),
+    );
 }
 
 #[tokio::test]
@@ -181,19 +228,31 @@ async fn encryption__encryptor__test_decrypt_respects_encoding_even_when_compres
     text.extend(b"!\xe9");
     let k = key("a");
     let encrypted = TextEncryptor::encrypt(&enc(), &text, &k, false).unwrap();
-    check_held("L88", &["assert_equal"], TextEncryptor::decrypt(&enc(), &encrypted, &[k]).unwrap() == text);
+    check_held(
+        "L88",
+        &["assert_equal"],
+        TextEncryptor::decrypt(&enc(), &encrypted, &[k]).unwrap() == text,
+    );
 }
 
 #[tokio::test]
 async fn encryption__null_encryptor__test_encrypt_returns_the_passed_data() {
     let _cx = Cx::new(&[]).await;
-    check("L11", &NullEncryptor.encrypt(b"Some data", &key("a"), false).unwrap());
+    check(
+        "L11",
+        &NullEncryptor
+            .encrypt(b"Some data", &key("a"), false)
+            .unwrap(),
+    );
 }
 
 #[tokio::test]
 async fn encryption__null_encryptor__test_decrypt_returns_the_passed_data() {
     let _cx = Cx::new(&[]).await;
-    check("L15", &string(NullEncryptor.decrypt("Some data", &[]).unwrap()));
+    check(
+        "L15",
+        &string(NullEncryptor.decrypt("Some data", &[]).unwrap()),
+    );
 }
 
 #[tokio::test]
@@ -216,17 +275,27 @@ async fn encryption__encrypting_only_encryptor__test_encrypt_encrypts_the_passed
     let k = key("a");
     let encrypted = e.encrypt(b"Some data", &k, false).unwrap();
     check_held("L17", &["refute_equal"], encrypted != "Some data");
-    check("L18", &string(TextEncryptor::decrypt(&enc(), &encrypted, &[k]).unwrap()));
+    check(
+        "L18",
+        &string(TextEncryptor::decrypt(&enc(), &encrypted, &[k]).unwrap()),
+    );
 }
 
 #[tokio::test]
 async fn encryption__read_only_null_encryptor__test_decrypt_returns_the_encrypted_message() {
     let _cx = Cx::new(&[]).await;
-    check("L11", &string(ReadOnlyNull.decrypt("some text", &[]).unwrap()));
+    check(
+        "L11",
+        &string(ReadOnlyNull.decrypt("some text", &[]).unwrap()),
+    );
 }
 
 #[tokio::test]
 async fn encryption__read_only_null_encryptor__test_encrypt_raises_an_encryption() {
     let _cx = Cx::new(&[]).await;
-    raises("L15", ENCRYPTION, ReadOnlyNull.encrypt(b"x", &key("a"), false));
+    raises(
+        "L15",
+        ENCRYPTION,
+        ReadOnlyNull.encrypt(b"x", &key("a"), false),
+    );
 }

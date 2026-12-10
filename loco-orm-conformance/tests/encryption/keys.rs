@@ -17,21 +17,30 @@ async fn encryption__key__test_a_key_can_store_a_secret_and_public_tags() {
 }
 
 #[tokio::test]
-async fn encryption__key__test_derive_from_instantiates_a_key_with_its_secret_derived_from_the_passed_password() {
+async fn encryption__key__test_derive_from_instantiates_a_key_with_its_secret_derived_from_the_passed_password(
+) {
     let _cx = Cx::new(&[]).await;
-    check("L15", &Key::derive_from_with("some password", SALT, Digest::Sha1).secret);
+    check(
+        "L15",
+        &Key::derive_from_with("some password", SALT, Digest::Sha1).secret,
+    );
 }
 
 #[tokio::test]
-async fn encryption__key_generator__test_generate_random_key_generates_random_keys_with_the_cipher_key_length_by_default() {
+async fn encryption__key_generator__test_generate_random_key_generates_random_keys_with_the_cipher_key_length_by_default(
+) {
     let _cx = Cx::new(&[]).await;
-    let (a, b) = (KeyGenerator::random_key(Cipher::KEY_LEN), KeyGenerator::random_key(Cipher::KEY_LEN));
+    let (a, b) = (
+        KeyGenerator::random_key(Cipher::KEY_LEN),
+        KeyGenerator::random_key(Cipher::KEY_LEN),
+    );
     check_random_differs("L11", &hex(&a), &hex(&b));
     check("L12", &(a.len() as i64));
 }
 
 #[tokio::test]
-async fn encryption__key_generator__test_generate_random_key_generates_random_keys_with_a_custom_length() {
+async fn encryption__key_generator__test_generate_random_key_generates_random_keys_with_a_custom_length(
+) {
     let _cx = Cx::new(&[]).await;
     let (a, b) = (KeyGenerator::random_key(10), KeyGenerator::random_key(10));
     check_random_differs("L16", &hex(&a), &hex(&b));
@@ -39,17 +48,25 @@ async fn encryption__key_generator__test_generate_random_key_generates_random_ke
 }
 
 #[tokio::test]
-async fn encryption__key_generator__test_generate_random_hex_key_generates_random_hexadecimal_keys_with_the_cipher_key_length_by_default() {
+async fn encryption__key_generator__test_generate_random_hex_key_generates_random_hexadecimal_keys_with_the_cipher_key_length_by_default(
+) {
     let _cx = Cx::new(&[]).await;
-    let (a, b) = (KeyGenerator::random_hex_key(Cipher::KEY_LEN), KeyGenerator::random_hex_key(Cipher::KEY_LEN));
+    let (a, b) = (
+        KeyGenerator::random_hex_key(Cipher::KEY_LEN),
+        KeyGenerator::random_hex_key(Cipher::KEY_LEN),
+    );
     check_random_differs("L21", &a, &b);
     check("L22", &((a.len() / 2) as i64));
 }
 
 #[tokio::test]
-async fn encryption__key_generator__test_generate_random_hex_key_generates_random_hexadecimal_keys_with_a_custom_length() {
+async fn encryption__key_generator__test_generate_random_hex_key_generates_random_hexadecimal_keys_with_a_custom_length(
+) {
     let _cx = Cx::new(&[]).await;
-    let (a, b) = (KeyGenerator::random_hex_key(10), KeyGenerator::random_hex_key(10));
+    let (a, b) = (
+        KeyGenerator::random_hex_key(10),
+        KeyGenerator::random_hex_key(10),
+    );
     check_random_differs("L26", &a, &b);
     check("L27", &((a.len() / 2) as i64));
 }
@@ -65,12 +82,19 @@ async fn encryption__key_generator__test_derive_keys_using_the_configured_digest
 }
 
 #[tokio::test]
-async fn encryption__key_generator__test_derive_key_derives_a_key_with_from_the_provided_password_with_the_cipher_key_length_by_default() {
+async fn encryption__key_generator__test_derive_key_derives_a_key_with_from_the_provided_password_with_the_cipher_key_length_by_default(
+) {
     let _cx = Cx::new(&[]).await;
     let g = generator();
     check("L36", &g.derive_key_from("some password", Cipher::KEY_LEN));
-    check("L37", &g.derive_key_from("some other password", Cipher::KEY_LEN));
-    check("L38", &(g.derive_key_from("some password", Cipher::KEY_LEN).len() as i64));
+    check(
+        "L37",
+        &g.derive_key_from("some other password", Cipher::KEY_LEN),
+    );
+    check(
+        "L38",
+        &(g.derive_key_from("some password", Cipher::KEY_LEN).len() as i64),
+    );
 }
 
 #[tokio::test]
@@ -79,7 +103,10 @@ async fn encryption__key_generator__test_derive_key_derives_a_key_with_a_custom_
     let g = generator();
     check("L42", &g.derive_key_from("some password", 12));
     check("L43", &g.derive_key_from("some other password", 12));
-    check("L44", &(g.derive_key_from("some password", 12).len() as i64));
+    check(
+        "L44",
+        &(g.derive_key_from("some password", 12).len() as i64),
+    );
 }
 
 #[tokio::test]
@@ -127,13 +154,19 @@ async fn encryption__properties__test_behaves_like_a_hash() {
 async fn encryption__properties__test_defines_custom_accessors_for_some_default_properties() {
     let _cx = Cx::new(&[]).await;
     let mut p = Properties::new();
-    p.add(AUTH_TAG, Header::Bytes(b"some auth tag".to_vec())).unwrap();
-    check("L22", &p.auth_tag().map(|b| String::from_utf8_lossy(b).into_owned()));
+    p.add(AUTH_TAG, Header::Bytes(b"some auth tag".to_vec()))
+        .unwrap();
+    check(
+        "L22",
+        &p.auth_tag()
+            .map(|b| String::from_utf8_lossy(b).into_owned()),
+    );
     check("L23", &text(p.get("at")));
 }
 
 #[tokio::test]
-async fn encryption__properties__test_raises_encryptedcontentintegrity_when_trying_to_override_properties() {
+async fn encryption__properties__test_raises_encryptedcontentintegrity_when_trying_to_override_properties(
+) {
     let _cx = Cx::new(&[]).await;
     let mut p = Properties::new();
     p.add("key_1", "value 1").unwrap();

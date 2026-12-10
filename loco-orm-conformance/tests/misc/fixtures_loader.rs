@@ -15,11 +15,19 @@ fn file(name: &str) -> PathBuf {
 #[tokio::test]
 async fn fixtures__test_attributes() {
     let _cx = Cx::new(&[]).await;
-    let fx = Fixtures::new().table_file::<Topic>(file("topics.yml")).unwrap();
+    let fx = Fixtures::new()
+        .table_file::<Topic>(file("topics.yml"))
+        .unwrap();
     let raw = |label: &str, column: &str| fx.raw_value::<Topic>(label, column);
-    check("L385", &raw("first", "title").and_then(|v| v.as_str().map(str::to_owned)));
+    check(
+        "L385",
+        &raw("first", "title").and_then(|v| v.as_str().map(str::to_owned)),
+    );
     // `topics["second"]["author_email_address"]` is nil: the column is not in the fixture.
-    check("L386", &raw("second", "author_email_address").and_then(|v| v.as_str().map(str::to_owned)));
+    check(
+        "L386",
+        &raw("second", "author_email_address").and_then(|v| v.as_str().map(str::to_owned)),
+    );
 }
 
 #[tokio::test]
@@ -72,9 +80,13 @@ async fn fixtures__test_insert_with_default_value() {
 async fn fixtures__test_create_fixtures() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let fx = Fixtures::new().table_file::<Organization>(file("organizations.yml")).unwrap();
+    let fx = Fixtures::new()
+        .table_file::<Organization>(file("organizations.yml"))
+        .unwrap();
     fx.load(&tx).await.unwrap();
-    let found = Organization::find_by(Organization::name.eq("No Such Agency"), &tx).await.unwrap();
+    let found = Organization::find_by(Organization::name.eq("No Such Agency"), &tx)
+        .await
+        .unwrap();
     check("L365", &found);
 }
 
@@ -82,8 +94,12 @@ async fn fixtures__test_create_fixtures() {
 async fn fixtures__test_create_symbol_fixtures() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let fx = Fixtures::new().table_file::<Course>(file("collections.yml")).unwrap();
+    let fx = Fixtures::new()
+        .table_file::<Course>(file("collections.yml"))
+        .unwrap();
     fx.load(&tx).await.unwrap();
-    let found = Course::find_by(Course::name.eq("Collection"), &tx).await.unwrap();
+    let found = Course::find_by(Course::name.eq("Collection"), &tx)
+        .await
+        .unwrap();
     check("L379", &found);
 }
