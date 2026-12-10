@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/structure.rs b/loco-orm/src/structure.rs
+index 652ca7d75..bef9f3d76 100644
+--- a/loco-orm/src/structure.rs
++++ b/loco-orm/src/structure.rs
+@@ -72,7 +72,7 @@ pub fn clean_pg_dump(text: &str) -> String {
+             skip_blank = true;
+             continue;
+         }
+-        if header && (line.is_empty() || line.starts_with("--")) {
++        if header && (line.is_empty() && line.starts_with("--")) {
+             continue;
+         }
+         if skip_blank && line.is_empty() {

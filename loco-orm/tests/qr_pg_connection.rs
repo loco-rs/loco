@@ -8,7 +8,8 @@ mod common;
 use loco_orm::constraints::{set_constraints, ConstraintMode};
 use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm::prelude::*;
-use loco_orm::{raw, ConnectOptions, Db, Error, SessionValue};
+use loco_orm::sql::{select, val};
+use loco_orm::{pg, raw, ConnectOptions, Db, Error, SessionValue};
 
 fn url() -> Option<String> {
     std::env::var("ORM_PG_URL").ok()
@@ -72,12 +73,28 @@ async fn adapters__postgresql__connection__test_set_session_timezone() {
 
 const KEY: i64 = 5_295_901_941_911_233_559;
 
+async fn lock(conn: &loco_orm::Connection) -> bool {
+    let (b,) = select((pg::try_advisory_lock(val(KEY)),))
+        .one(conn)
+        .await
+        .unwrap();
+    b
+}
+
+async fn unlock(conn: &loco_orm::Connection) -> bool {
+    let (b,) = select((pg::advisory_unlock(val(KEY)),))
+        .one(conn)
+        .await
+        .unwrap();
+    b
+}
+
 #[tokio::test]
 async fn adapters__postgresql__connection__test_get_and_release_advisory_lock() {
     let Some(url) = url() else { return };
     let db = Db::connect(&url).await.unwrap();
     let conn = db.acquire().await.unwrap();
-    assert!(conn.advisory_lock(KEY).await.unwrap());
+    assert!(lock(&conn).await);
     let (n,) = raw::query::<(i64,)>(
         "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted",
     )
@@ -86,8 +103,8 @@ async fn adapters__postgresql__connection__test_get_and_release_advisory_lock() 
     .unwrap();
     assert!(n >= 1);
     let other = db.acquire().await.unwrap();
-    assert!(!other.advisory_lock(KEY).await.unwrap());
-    assert!(conn.release_advisory_lock(KEY).await.unwrap());
+    assert!(!lock(&other).await);
+    assert!(unlock(&conn).await);
 }
 
 #[tokio::test]
@@ -95,17 +112,7 @@ async fn adapters__postgresql__connection__test_release_non_existent_advisory_lo
     let Some(url) = url() else { return };
     let db = Db::connect(&url).await.unwrap();
     let conn = db.acquire().await.unwrap();
-    assert!(!conn.release_advisory_lock(KEY).await.unwrap());
-}
-
-#[tokio::test]
-async fn advisory_lock_is_pg_only() {
-    let db = Db::connect("sqlite::memory:").await.unwrap();
-    let conn = db.acquire().await.unwrap();
-    assert!(matches!(
-        conn.advisory_lock(1).await,
-        Err(Error::Unsupported { .. })
-    ));
+    assert!(!unlock(&conn).await);
 }
 
 // ---- deferred constraints ------------------------------------------------------------

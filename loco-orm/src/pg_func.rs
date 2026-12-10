@@ -36,7 +36,7 @@ column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
     [] Vec<Point>; [] Vec<Line>; [] Vec<LSeg>; [] Vec<Box2D>; [] Vec<Path>; [] Vec<Polygon>;
     [] Vec<Circle>; [] Vec<PgInterval>; [] Vec<Inet>; [] Vec<Cidr>; [] Vec<MacAddr>;
-    [] Money; [] Oid; [] PgInterval; [] IntervalText; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree; [] HstoreArray; [] IntervalArray; [] Citext; [] Tsvector;
+    [] Money; [] Oid; [] PgInterval; [] IntervalText; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree; [] HstoreArray; [] IntervalArray; [] Citext; [] Tsvector; [] TsQuery;
     [] BitString; [] Xml;
     [T: RangeBound] PgRange<T>;
     [C: CompositeType] Composite<C>;
@@ -276,6 +276,18 @@ where
     fn contained_by<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
         op(self, "<@", other)
     }
+    /// `self <@ shape`: this point lies in a `box`, circle or polygon (the mirror of
+    /// [`contains_point`](Self::contains_point)); a point column searched by viewport.
+    fn lies_in<G, V>(self, shape: V) -> Cond<V::Out>
+    where
+        G: Geometric,
+        V: Operand<Expr<Self::Scope, G, Self::Null>, G>,
+    {
+        Cond::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("<@"), shape.operand_node().0),
+        )
+    }
     /// `self && other`: the two shapes overlap.
     fn overlaps<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
         op(self, "&&", other)
@@ -333,3 +345,226 @@ where
     }
 }
 impl<X: IntoExpr> LtreeOps for X where X::Type: LtreeType {}
+
+// ---- Full-text search (D679) ----
+// to_tsvector, the *_tsquery builders, `@@`, ts_rank/ts_rank_cd, setweight, ts_headline.
+// Rendered in `render/`; `Unsupported` on SQLite.
+
+mod fulltext {
+    #![allow(clippy::wildcard_imports)]
+    use crate::ast::{BinOp, Func, Node};
+    use crate::expr::{cast, Cond, Expr, IntoExpr};
+    use crate::pg_value::{TsQuery, Tsvector};
+    use crate::types::{Bind, NotNull};
+
+    fn config_node(config: &str) -> Node {
+        Node::Bind(Bind::Text(config.to_string()))
+    }
+
+    /// `to_tsvector(config, doc)`: the document as a `tsvector` under a text search configuration
+    /// (`"english"`, `"simple"`, ..).
+    pub fn to_tsvector<X>(config: &str, doc: X) -> Expr<X::Scope, Tsvector, X::Null>
+    where
+        X: IntoExpr<Type = String>,
+    {
+        Expr::from_node(Node::Func(
+            Func::TsConfig("to_tsvector"),
+            vec![config_node(config), doc.into_node()],
+        ))
+    }
+
+    fn query(func: &'static str, config: &str, text: &str) -> Expr<(), TsQuery, NotNull> {
+        Expr::from_node(Node::Func(
+            Func::TsConfig(func),
+            vec![
+                config_node(config),
+                Node::Bind(Bind::Text(text.to_string())),
+            ],
+        ))
+    }
+
+    /// `to_tsquery(config, text)`: `text` is tsquery syntax (`rust & (db | database)`).
+    #[must_use]
+    pub fn to_tsquery(config: &str, text: &str) -> Expr<(), TsQuery, NotNull> {
+        query("to_tsquery", config, text)
+    }
+
+    /// `plainto_tsquery(config, text)`: every word of `text`, ANDed; no operators.
+    #[must_use]
+    pub fn plainto_tsquery(config: &str, text: &str) -> Expr<(), TsQuery, NotNull> {
+        query("plainto_tsquery", config, text)
+    }
+
+    /// `phraseto_tsquery(config, text)`: the words of `text` as one phrase (`<->`).
+    #[must_use]
+    pub fn phraseto_tsquery(config: &str, text: &str) -> Expr<(), TsQuery, NotNull> {
+        query("phraseto_tsquery", config, text)
+    }
+
+    /// `websearch_to_tsquery(config, text)`: search-box syntax: words ANDed, `"a phrase"`,
+    /// `or`, and `-excluded`.
+    #[must_use]
+    pub fn websearch_to_tsquery(config: &str, text: &str) -> Expr<(), TsQuery, NotNull> {
+        query("websearch_to_tsquery", config, text)
+    }
+
+    /// `ts_headline(config, doc, query, options)`: the document with the matches marked. `options`
+    /// is PostgreSQL's option string (`"StartSel=<b>, StopSel=</b>"`), `""` for the defaults.
+    pub fn ts_headline<X, Q>(
+        config: &str,
+        doc: X,
+        query: Q,
+        options: &str,
+    ) -> Expr<(X::Scope, Q::Scope), String, X::Null>
+    where
+        X: IntoExpr<Type = String>,
+        Q: IntoExpr<Type = TsQuery>,
+    {
+        Expr::from_node(Node::Func(
+            Func::TsConfig("ts_headline"),
+            vec![
+                config_node(config),
+                doc.into_node(),
+                query.into_node(),
+                Node::Bind(Bind::Text(options.to_string())),
+            ],
+        ))
+    }
+
+    /// A lexeme weight for [`TsvectorOps::set_weight`].
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Weight {
+        /// The heaviest.
+        A,
+        /// `B`.
+        B,
+        /// `C`.
+        C,
+        /// The lightest, and the default of an unweighted vector.
+        D,
+    }
+
+    impl Weight {
+        const fn letter(self) -> char {
+            match self {
+                Self::A => 'A',
+                Self::B => 'B',
+                Self::C => 'C',
+                Self::D => 'D',
+            }
+        }
+    }
+
+    /// Operators and functions of a `tsvector` expression. PostgreSQL only.
+    pub trait TsvectorOps: IntoExpr<Type = Tsvector> {
+        /// `self @@ query`: the document matches the query.
+        fn matches<Q: IntoExpr<Type = TsQuery>>(self, query: Q) -> Cond<(Self::Scope, Q::Scope)> {
+            Cond::from_node(self.into_node().binary(BinOp::Pg("@@"), query.into_node()))
+        }
+        /// `ts_rank(self, query)` as a double: how well the document matches, by term frequency.
+        fn rank<Q: IntoExpr<Type = TsQuery>>(
+            self,
+            query: Q,
+        ) -> Expr<(Self::Scope, Q::Scope), f64, Self::Null> {
+            rank_expr("ts_rank", self.into_node(), query.into_node())
+        }
+        /// `ts_rank_cd(self, query)` as a double: the cover-density rank, which also weighs how
+        /// close the matched terms are.
+        fn rank_cd<Q: IntoExpr<Type = TsQuery>>(
+            self,
+            query: Q,
+        ) -> Expr<(Self::Scope, Q::Scope), f64, Self::Null> {
+            rank_expr("ts_rank_cd", self.into_node(), query.into_node())
+        }
+        /// `setweight(self, 'A')`: every lexeme labelled with the weight.
+        fn set_weight(self, weight: Weight) -> Expr<Self::Scope, Tsvector, Self::Null> {
+            Expr::from_node(Node::Func(
+                Func::TsSetWeight(weight.letter()),
+                vec![self.into_node()],
+            ))
+        }
+        /// `self || other`: the two vectors joined (positions of `other` shift past `self`).
+        fn concat_vector<V: IntoExpr<Type = Tsvector>>(
+            self,
+            other: V,
+        ) -> Expr<(Self::Scope, V::Scope), Tsvector, Self::Null> {
+            Expr::from_node(self.into_node().binary(BinOp::Pg("||"), other.into_node()))
+        }
+    }
+
+    impl<X: IntoExpr<Type = Tsvector>> TsvectorOps for X {}
+
+    fn rank_expr<S, N: crate::types::Nullability>(
+        name: &'static str,
+        vector: Node,
+        query: Node,
+    ) -> Expr<S, f64, N> {
+        cast::<f64, _>(Expr::<S, f64, N>::from_node(Node::Func(
+            Func::Pg(name),
+            vec![vector, query],
+        )))
+    }
+}
+pub use fulltext::*;
+
+/// `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting;
+/// the value is `false` when another session holds it (D1064). The pinned-`Connection`
+/// helpers over raw SQL are D1153 (`raw::try_advisory_lock`); this is the typed expression form. Run it with
+/// [`select`](crate::query::select) on one connection: the lock belongs to that
+/// session. PostgreSQL only.
+pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
+    key: X,
+) -> Expr<X::Scope, bool, crate::types::NotNull> {
+    Expr::from_node(Node::Func(
+        Func::Pg("pg_try_advisory_lock"),
+        vec![key.into_node()],
+    ))
+}
+
+/// `pg_advisory_unlock(key)`: release a session-level advisory lock taken on this session;
+/// `false` when the session did not hold it (D1064). PostgreSQL only.
+pub fn advisory_unlock<X: IntoExpr<Type = i64>>(
+    key: X,
+) -> Expr<X::Scope, bool, crate::types::NotNull> {
+    Expr::from_node(Node::Func(
+        Func::Pg("pg_advisory_unlock"),
+        vec![key.into_node()],
+    ))
+}
+
+impl crate::exec::Connection {
+    /// Try to take the session-level advisory lock `key` without waiting; `false` when another
+    /// session holds it (Rails `get_advisory_lock`). PostgreSQL only: `Error::Unsupported`
+    /// elsewhere. The lock belongs to this connection: [`Self::release_advisory_lock`] or closing
+    /// it frees it. Runs [`try_advisory_lock`] through `select`.
+    pub async fn advisory_lock(&self, key: i64) -> crate::error::Result<bool> {
+        self.advisory_call(false, key).await
+    }
+
+    /// Release a session-level advisory lock taken on this connection; `false` when this
+    /// connection did not hold it (Rails `release_advisory_lock`). PostgreSQL only.
+    pub async fn release_advisory_lock(&self, key: i64) -> crate::error::Result<bool> {
+        self.advisory_call(true, key).await
+    }
+
+    async fn advisory_call(&self, unlock: bool, key: i64) -> crate::error::Result<bool> {
+        use crate::exec::Executor;
+        use crate::expr::val;
+        if self.dialect() != crate::error::Dialect::Postgres {
+            return Err(crate::error::Error::Unsupported {
+                feature: "advisory_lock",
+                dialect: self.dialect(),
+            });
+        }
+        let (held,) = if unlock {
+            crate::query::select((advisory_unlock(val(key)),))
+                .one(self)
+                .await?
+        } else {
+            crate::query::select((try_advisory_lock(val(key)),))
+                .one(self)
+                .await?
+        };
+        Ok(held)
+    }
+}

@@ -53,7 +53,10 @@ use crate::error::{Error, Result};
 use crate::exec::{Dialect, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
-use crate::types::{Bind, DbIntEnum, Element, Id, LogicalType, Timestamp};
+use crate::types::{Bind, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
+
+/// Encrypts one fixture value into the bind the column stores.
+type EncryptFn = fn(&str) -> Bind;
 
 /// Rails' `ActiveRecord::FixtureSet::MAX_ID`.
 const MAX_ID: u32 = (1 << 30) - 1;
@@ -166,6 +169,8 @@ struct TableSet {
     morphs: Vec<(&'static str, &'static str, &'static str)>,
     /// Integer enum names: `(column, [(name, stored)])`.
     enums: Vec<(&'static str, Vec<(&'static str, i32)>)>,
+    /// `encrypted::<S>(table, column)`: the column's value is encrypted before it is written.
+    encrypted: Vec<(&'static str, EncryptFn)>,
     rows: Vec<Row>,
 }
 
@@ -286,6 +291,7 @@ impl Fixtures {
             habtm: Vec::new(),
             morphs: Vec::new(),
             enums: Vec::new(),
+            encrypted: Vec::new(),
             rows,
         });
         Ok(self)
@@ -332,6 +338,28 @@ impl Fixtures {
             column,
             names.iter().map(|(n, v)| (*n, v.as_int())).collect(),
         ));
+        self
+    }
+
+    /// Encrypt `table.column` on load, as Rails does for an attribute declared `encrypts`: the
+    /// YAML holds the plaintext (a scalar, or a mapping/list for a JSON value, written as JSON)
+    /// and the row gets what `Encrypted<S>` would store, so the model reads the plaintext back
+    /// and a deterministic `S` answers equality filters.
+    #[must_use]
+    pub fn encrypted<S: crate::encryption::Scheme>(
+        mut self,
+        table: &'static str,
+        column: &'static str,
+    ) -> Self {
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == table)
+            .unwrap_or_else(|| panic!("fixtures: `encrypted({table}.{column})` before its table"));
+        set.encrypted.push((column, |text| {
+            crate::encryption::Encrypted::<S>::new(text).to_bind()
+        }));
         self
     }
 
@@ -1106,8 +1134,22 @@ impl TableSet {
                     value = Yaml::Number(i64::from(stored.1).into());
                 }
             }
-            let bind =
-                bind_of(column, &value).map_err(|e| at(format!("`{}`: {e}", column.name)))?;
+            let bind = if let Some((_, encrypt)) =
+                self.encrypted.iter().find(|(c, _)| *c == column.name)
+            {
+                match &value {
+                    Yaml::Null => Bind::Null(LogicalType::Text),
+                    Yaml::Mapping(_) | Yaml::Sequence(_) => encrypt(
+                        &serde_json::to_string(&value)
+                            .map_err(|e| at(format!("`{}`: {e}", column.name)))?,
+                    ),
+                    other => encrypt(&scalar_text(other).ok_or_else(|| {
+                        at(format!("`{}`: expected a value to encrypt", column.name))
+                    })?),
+                }
+            } else {
+                bind_of(column, &value).map_err(|e| at(format!("`{}`: {e}", column.name)))?
+            };
             given.insert(column.name, bind);
         }
         let pk_width = self.columns.iter().filter(|c| c.primary_key).count();
