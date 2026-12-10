@@ -21,9 +21,17 @@ async fn transient_rules_run_on_a_changeset() {
         .run(&db)
         .await
         .unwrap();
-    let pet = TvPet::new().name("a").nickname("n").create(&db).await.unwrap();
+    let pet = TvPet::new()
+        .name("a")
+        .nickname("n")
+        .create(&db)
+        .await
+        .unwrap();
     let errors = pet.clone().change().nickname("").validate().unwrap_err();
-    assert_eq!(errors.full_messages(), ["Nickname is too short (minimum is 1 character)"]);
+    assert_eq!(
+        errors.full_messages(),
+        ["Nickname is too short (minimum is 1 character)"]
+    );
     assert!(pet.clone().change().nickname("Fancy").validate().is_ok());
     assert!(pet.change().name("").validate().is_err());
 }

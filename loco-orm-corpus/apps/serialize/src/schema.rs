@@ -114,6 +114,6 @@ pub struct Raw {
     pub notes: Option<String>,
     pub csv: Option<String>,
     pub settings: Option<String>,
-    pub options: Option<String>,
+    pub options: Option<Json<serde_json::Value>>,
     pub meta: Option<String>,
 }

@@ -195,11 +195,9 @@ STEPS["H10"] = lambda do
   tods = %w[00:00:00.000000 23:59:59.999999 12:30:45.000000]
   ids = locals.map { |l| Moment.create!(tag: "local", local: l).id }
   ids += days.map { |d| Moment.create!(tag: "day", on_date: d).id }
-  # AR writes a time to SQLite as "2000-01-01 hh:mm:ss"; Loco stores the bare time. Insert the bare
-  # text on both sides so the table dump compares values, not that serialisation.
-  ids += tods.map do |t|
-    Moment.connection.select_value(Moment.sanitize_sql(["INSERT INTO moments (tag, tod) VALUES ('tod', ?) RETURNING id", t]))
-  end
+  # A typed write on both sides: AR writes a time to SQLite as "2000-01-01 hh:mm:ss.ffffff", and Loco now does too
+  # (xf_time_column), so the table dump compares the same text.
+  ids += tods.map { |t| Moment.create!(tag: "tod", tod: t).id }
   base = Moment.where(id: ids)
   { local: base.where(tag: "local").order(:id).map { |m| m.local.strftime("%Y-%m-%d %H:%M:%S.%6N") },
     days: base.where(tag: "day").order(:on_date).map { |m| m.on_date.to_s },

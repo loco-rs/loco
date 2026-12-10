@@ -195,21 +195,23 @@ impl Op {
     }
 }
 
-fn join_names(columns: &[String]) -> String {
-    columns.join("_")
-}
-
 /// Rails' index name: `index_<table>_on_<a>_and_<b>` (`catalog::index_name`).
 pub(super) fn default_index_name(table: &str, def: &IndexDef) -> String {
     index_name(table, &def.columns, def.expression.as_deref())
 }
 
-fn check_name(table: &str, name: &str) -> String {
-    short_name(&format!("ck_{table}_{name}"))
+/// A named check keeps the name it is given (Rails `add_check_constraint ..., name: "age_nonneg"`).
+fn check_name(_table: &str, name: &str) -> String {
+    short_name(name)
 }
 
+/// Rails' foreign key name: `fk_rails_` and the first ten hex digits of the SHA-256 of `"<table>_<column>_fk"`
+/// (`abstract/schema_statements.rb` `foreign_key_name`); the columns of a composite key are joined with `_`.
 pub(super) fn fk_name(table: &str, columns: &[String]) -> String {
-    short_name(&format!("fk_{table}_{}", join_names(columns)))
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("{table}_{}_fk", columns.join("_")).as_bytes());
+    let hex: String = digest.iter().take(5).map(|b| format!("{b:02x}")).collect();
+    format!("fk_rails_{hex}")
 }
 
 /// Rails' `singularize` of a table name, for `create_join_table` column names (`people` is `person`): the

@@ -216,3 +216,16 @@ Covers the writing database against its lagging replica, a write in the reading 
 up to the SQL), `prevent_writes` / `while_preventing_writes`, reading then writing, prevention switched off inside prevention,
 shards with their replicas, the role and prevention each block sees (`reading` implies preventing writes on both sides), and the
 replica catching up.
+
+## Rerun on the merged tip (base af2be74af + XF), SQLite and PG
+
+All 33 of my apps rerun: 31 clean. Harness fixes after base changes (not library bugs):
+- `update_all` no longer stamps `updated_at` (D1835): saas (5 sites) and social (2) pass `.updated_at(now())` where the Ruby twin
+  writes it explicitly.
+- `insert_all` refuses rows with different keys (Rails' ArgumentError): stockroom and telemetry give every row the same keys.
+- SQLite `like` is the database's own (D1908): rentals sets `PRAGMA case_sensitive_like = ON` on its SQLite connections, as the
+  Ruby twin does around its `like` steps.
+- `time` columns: Loco now writes SQLite `time` as Rails does (`2000-01-01 hh:mm:ss`), so shapes' Ruby twin inserts typed values.
+Open: nullrel NR03 / NR06 (statement text; ruling asked) and shapes, table `nums` row 14 on SQLite only: Rails rounds a decimal
+assignment to the column scale (0.0000005 to 0.000001) and Loco stores 5e-07 (the model field declares no `decimal(18, 6)`; SPEC
+rounds half-even when it does). Step output H07 matches; only the stored value differs.

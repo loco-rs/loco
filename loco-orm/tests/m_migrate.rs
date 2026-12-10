@@ -168,7 +168,7 @@ fn every_inverse_carries_arguments() {
     );
     assert!(matches!(&ops[3], RecordedOp::DropEnum { values, .. } if values == &["a", "b"]));
     assert!(
-        matches!(&ops[4], RecordedOp::RemoveCheck { name, sql, .. } if name == "ck_t_pos" && sql == "n > 0")
+        matches!(&ops[4], RecordedOp::RemoveCheck { name, sql, .. } if name == "pos" && sql == "n > 0")
     );
     assert_eq!(
         ops[5],

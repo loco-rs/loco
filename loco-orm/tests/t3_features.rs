@@ -141,8 +141,8 @@ fn widen_reads_a_subtype_query_as_its_base() {
                 .select(Beast::id)
                 .to_sql(d)
         },
-        r#"SELECT "t3_beasts"."id" FROM "t3_beasts" WHERE "t3_beasts"."id" = ? OR "t3_beasts"."kind" = ?"#,
-        r#"SELECT "t3_beasts"."id" FROM "t3_beasts" WHERE "t3_beasts"."id" = $1 OR "t3_beasts"."kind" = $2"#,
+        r#"SELECT "t3_beasts"."id" FROM "t3_beasts" WHERE ("t3_beasts"."id" = ? OR "t3_beasts"."kind" = ?)"#,
+        r#"SELECT "t3_beasts"."id" FROM "t3_beasts" WHERE ("t3_beasts"."id" = $1 OR "t3_beasts"."kind" = $2)"#,
     );
 }
 
