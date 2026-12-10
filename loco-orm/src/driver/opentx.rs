@@ -92,10 +92,14 @@ macro_rules! open_tx {
                             let kept = {
                                 let run = sqlx::raw_sql("ROLLBACK").execute(&mut *conn);
                                 match &deadline {
-                                    Some((limit, _)) => tokio::time::timeout(*limit, run)
-                                        .await
-                                        .map_or(false, |r| matches!(r, Ok(_) | Err(sqlx::Error::Database(_)))),
-                                    None => matches!(run.await, Ok(_) | Err(sqlx::Error::Database(_))),
+                                    Some((limit, _)) => {
+                                        tokio::time::timeout(*limit, run).await.map_or(false, |r| {
+                                            matches!(r, Ok(_) | Err(sqlx::Error::Database(_)))
+                                        })
+                                    }
+                                    None => {
+                                        matches!(run.await, Ok(_) | Err(sqlx::Error::Database(_)))
+                                    }
                                 }
                             };
                             if !kept {
