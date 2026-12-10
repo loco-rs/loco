@@ -9876,3 +9876,11 @@ depth (statements are 1 + relations x depths, not one per node), soft-deleted ro
 paging, joins and unique indexes, a 119-column model, schema drift under `check_schema`, and DDL on
 populated tables. The SQLite migrator refuses to rebuild a table that a raw `execute()` changed
 (`Error::Unsupported`), so order raw triggers after column rebuilds.
+
+### 339.5 Fixes from the size cells (CM, D1711, D1712)
+
+`Model::find_many` with a composite key sends the list in chunks of `30000 / key width`, so a list past
+the driver's variable limit no longer fails (`Query::filter_keys` is one statement in your query, so a
+list past the limit there is still the driver's error: use `find_many`). `check_schema` on SQLite no
+longer reports `NullabilityMismatch` for a single-column `INTEGER PRIMARY KEY [AUTOINCREMENT]`, which is
+the rowid alias and never holds NULL even when the DDL leaves out `NOT NULL`.

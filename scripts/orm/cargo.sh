@@ -12,6 +12,13 @@ root=$(git rev-parse --show-toplevel 2>/dev/null || echo "$L")
 export CARGO_INCREMENTAL=0 RUST_BACKTRACE=0 CARGO_TARGET_DIR="$T"
 if [ -f "$L/target" ]; then echo "cargo.sh: target is PARKED (no-build stretch). Run scripts/orm/park.sh unpark first." >&2; exit 3; fi
 mkdir -p "$L/target" "$T"
+# D1812: the session disk allowance fills with stale test binaries and stalls every
+# build. Below 20 GB free, drop test executables older than 2 h and incremental dirs.
+free_kb=$(df -Pk "$T" | awk 'NR==2{print $4}')
+if [ "${free_kb:-0}" -lt 20971520 ]; then
+  find "$T"/debug/deps -maxdepth 1 -type f -perm -u+x ! -name '*.so' ! -name '*.d' -mmin +120 -delete 2>/dev/null || true
+  rm -rf "$T"/debug/incremental 2>/dev/null || true
+fi
 # ORM_CARGO_NOLOCK=1 (verify.sh, D155) skips the lock for runs whose build is already done.
 [ "${ORM_CARGO_NOLOCK:-0}" = 1 ] && exec cargo +1.98 "$@"
 exec flock "$L/target/.orm.lock" cargo +1.98 "$@"
