@@ -24,6 +24,12 @@ end
 class Tag < ActiveRecord::Base
   self.strict_loading_by_default = true
 end
+class Mentor < ActiveRecord::Base
+  self.table_name = "authors"
+  has_many :books, foreign_key: :author_id
+  self.strict_loading_by_default = true
+  self.strict_loading_mode = :n_plus_one_only
+end
 
 def message
   yield
@@ -84,18 +90,25 @@ STEPS["N05"] = lambda do
     books: authors.first.books.map(&:title).sort, lazy_reviews: outcome { authors.first.books.first.reviews.to_a } }
 end
 
-# N06 strict_loading!(false) and the class-level mode.
+# N06 strict_loading!(false) on a record, strict_loading(false) on a relation, and the class-level mode.
 STEPS["N06"] = lambda do
   tag = Tag.first
+  tag_before = tag.strict_loading?
   tag.strict_loading!(false)
   book = Book.strict_loading.first
+  book_before = book.strict_loading?
   book.strict_loading!(false)
   rel = Book.strict_loading(false).first
-  { tag_off: na("strictness is a type here: a plain record of a strict-by-default model has no off switch"),
-    book_off: na("a strict record is a different type from a plain one; a plain read is the model's own `find`"),
-    relation_off: na("`strict_loading(false)` is the relation without `.strict_loading()`"),
+  both = Book.strict_loading.strict_loading(false).first
+  mentor = Mentor.find(1)
+  books = mentor.books.to_a
+  { tag_off: [tag_before, tag.strict_loading?],
+    book_off: [book_before, book.strict_loading?, outcome { book.author }],
+    relation_off: [rel.strict_loading?, outcome { rel.author }],
+    marked_then_off: [both.strict_loading?, outcome { both.reviews.to_a }],
     rails_claims: [tag.strict_loading?, book.strict_loading?, rel.strict_loading?] == [false, false, false],
-    mode_class: na("`self.strict_loading_mode = :n_plus_one_only` on a model has no counterpart: the mode is `record.strict_loading_n_plus_one()`") }
+    mode_class: { strict: mentor.strict_loading?, books: books.size, rows_strict: books.map(&:strict_loading?),
+                  nested: outcome { books.first.reviews.to_a } } }
 end
 
 travel_to(NOW) do

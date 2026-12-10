@@ -1797,3 +1797,7 @@ An integer enum's key is the snake_case variant name, as before. Rails' generate
 `blue_tag`) are not generated: the typed form is `Post::level.eq(Level::High)` and an assignment `.level(Level::High)` (`spec:type-guaranteed:no-generated-enum-methods`).
 `loco-orm/tests/xi_enum_label.rs` runs this on SQLite and Postgres; the corpus app `enumprefix` (16 steps) diffs prefixes, suffixes, shared labels, the array form,
 `default:`, `validate:` and `scopes: false` against ActiveRecord.
+
+## 558. A store that clears to NULL: `AsText<Serialized<T>>` (XB, D2113)
+
+Rails' `store :settings, coder: JSON` dumps an empty store as NULL. A typed store is `Option<AsText<Serialized<Settings>>>` (a text column) or `Option<Json<Options>>` (a json column, `store_accessor`): `Serialized<T>` writes `T::default()` as NULL and reads NULL as `T::default()`. A key is `Key::text_serialized(Account::settings, |s| s.color.clone())` (text) or `Key::new(Account::options, |o| ..)` (json), and its dirty forms (`will_save_change_to_key`, `attribute_change_key`, `saved_key_change`, ..) are `color_changed?`, `color_change`, `saved_change_to_color`. `Key::text_json` is the key of an `AsText<Json<T>>` column, which keeps `{}`. A store with arbitrary keys is `AsText<Serialized<Map>>`. `loco-orm-corpus/apps/storex` matches ActiveRecord on SQLite and PostgreSQL.

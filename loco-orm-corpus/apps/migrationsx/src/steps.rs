@@ -117,11 +117,11 @@ fn check_clauses(sql: &str) -> Vec<String> {
     out
 }
 
-/// M01 `change_column :people, :name, :string, limit: 80`.
+/// M01 `change_column :people, :name, :string, limit: 80, null: false`.
 async fn m01(db: &Db) -> Value {
     apply(db, |s| {
         s.change_column("people", "name", |c| {
-            c.string().limit(80);
+            c.string().limit(80).not_null();
         });
     })
     .await;

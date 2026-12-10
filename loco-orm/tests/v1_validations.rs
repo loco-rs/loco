@@ -101,10 +101,12 @@ async fn guide_unique_and_contexts(db: &Db) -> Result<()> {
     // A second row with the same email is `taken`, and nothing is inserted.
     let dup = user!("ann@example.com").create(db).await.unwrap_err();
     assert_eq!(kinds(&dup, User::email), vec![ErrorKind::Taken]);
-    // Updating the record itself does not count its own row.
+    // Updating the record itself does not count its own row. (`on = update` presence runs on every update of a
+    // persisted record, as Rails' `on: :update` does, so the note is given.)
     ann.clone()
         .change()
         .email("ann@example.com")
+        .note("n")
         .update(db)
         .await?;
     // `on = create` runs only on an insert; `on = update` only on an update.

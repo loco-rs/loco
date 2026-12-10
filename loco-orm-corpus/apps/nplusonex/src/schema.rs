@@ -62,3 +62,16 @@ pub struct Tag {
     pub id: Id<Tag>,
     pub label: String,
 }
+
+/// `self.strict_loading_by_default = true; self.strict_loading_mode = :n_plus_one_only`, over the
+/// `authors` table (D2114).
+#[model(
+    table = "authors",
+    strict_loading_by_default,
+    strict_loading_mode = "n_plus_one_only"
+)]
+#[has_many(books: Book, foreign_key = author_id)]
+pub struct Mentor {
+    pub id: Id<Mentor>,
+    pub name: String,
+}

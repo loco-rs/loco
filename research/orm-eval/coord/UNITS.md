@@ -149,3 +149,11 @@ The SPEC §12 table may have gaps in its numbering; rows are numbered by block, 
 ## Review before verify (from 2026-12-08 13:50)
 
 Units push and send "REVIEW <sha>". The coordinator runs a Sonnet review and replies ACCEPT or FIX. The unit applies the FIX list, then runs its ONE full verify and sends "GREEN <sha>" with KPI lines. An ACCEPT plus GREEN goes into the next base verify. Checklist: kit/presubmit.md.
+
+## Added 10 December 2026 19:40 (D1945)
+| Unit | Session | Work | Branch |
+|---|---|---|---|
+| XK | session_01GMTETi2CPriYwq5h5RS5zk | records Rails traces (the only recorder) | claude/orm-unit-xk |
+| XL | session_01GMTETiyyjZFKe2t7PsNaMd | fixes the verify 127 association/persistence/querying failures | claude/orm-unit-xl |
+| XM | session_01GMTEThkRsboNoDm6XZom4f | builds encryption | claude/orm-unit-xm |
+| XN | session_01GMTETicgpSrY2wkMzxDKGh | builds fixtures and pool config | claude/orm-unit-xn |

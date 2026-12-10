@@ -163,7 +163,7 @@ pub use types::{
     CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid, Value,
 };
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
-pub use write::callbacks::{Chain, Pending, Point, SavedChanges};
+pub use write::callbacks::{Chain, Finish, Pending, Point, SavedChanges, Yield};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Attached, Collection, CounterCache, Counters, Dependent, Destroy, Graph, InnerError,
@@ -272,11 +272,11 @@ pub mod __private {
         uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName, Counted, CountedAs,
         Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
         InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet,
-        LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphProbe, MorphProbeSub,
-        MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One, OptionalOne,
-        PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn, Relation,
-        RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There, ThroughScope,
-        Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
+        LoadedRow, LooseMark, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphProbe,
+        MorphProbeSub, MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One,
+        OptionalOne, PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn,
+        Relation, RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There,
+        ThroughScope, Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
