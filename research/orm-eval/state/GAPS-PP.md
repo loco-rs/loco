@@ -775,3 +775,6 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | unsaved-owner | SA | CLOSED (D950): `Graph::includes` built; the other ten behaviours already had typed spellings (`has_many`, `attached`, `detach`, `related`); statuses stay deferred(unsaved-owner) per D960 | D950 |
 | generated-columns | SA | CLOSED (D951): virtual and stored generated columns in the migration DSL, reflected, dumped, read-only on write; manifest statuses stay deferred(generated-columns) per D960 | D951 |
 | db-error-classes | SA | CLOSED (D952): classes already typed; tests drive every scenario incl. savepoints; manifest statuses stay deferred(db-error-classes) per D960 | D952 |
+
+## D935 (CO): rr_features stack overflow
+`rr_features::sqlite_then_postgres` overflowed a test thread's stack in a debug build. Cause: `guide_record_page` was one ~300-line async fn, so its future held every awaited sub-future inline. Fixed in the test by splitting it into four boxed steps (no `RUST_MIN_STACK`, no big-stack thread). No loco-orm src change. `au_features`, `r2_recorder` and `kpi15_proxy` already pass on the ec8a09fa9 base. `x1_features` postgres compares a whole-database dump, so it fails when other tests leave tables in the shared test DB (not a src bug).
