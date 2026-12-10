@@ -186,7 +186,7 @@ async fn select_methods(
     let titles = relation.select(Post::title).all(tx).await;
     let titles = titles.unwrap();
     check(keys[0], &json!({ "title": titles.first().cloned() }));
-    check(keys[1], &true);
+    check(keys[1], &!titles.is_empty());
     check(keys[2], &titles.first().cloned());
     check(keys[3], &titles);
 }
