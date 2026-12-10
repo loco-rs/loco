@@ -2,10 +2,7 @@
 
 Classes: BUILT+TESTED, PARTIAL, UNBUILT. Counted by each row's own `status = "deferred(<bucket>)"`.
 Evidence is read-only (grep/read of tests, decisions, manifest); no builds. Status in the manifest is untouched.
-Buckets that D1416 audited with a first, unreliable pass and that are NOT confirmed by a written file:
-pg-hstore (5 rows, dynamic-Ruby analogues: cast on write, yaml round trip, serialized attributes, clone, to_unsafe_h;
-core hstore is built in `ea_pg_hstore.rs`/`d969_hstore.rs`, the 5 rows are PARTIAL pending an n/a proposal),
-pg-schema-qualified (22 rows, 3 PARTIAL per the first pass), other pg-*, change-table and generated-columns (claimed built, unverified).
+Pg-*, change-table and generated-columns come from audit D (redone, written file).
 
 ## Per-bucket counts
 - encryption: 203 rows, 203 built+tested, 0 partial, 0 unbuilt
@@ -28,6 +25,33 @@ pg-schema-qualified (22 rows, 3 PARTIAL per the first pass), other pg-*, change-
 - disable-referential-integrity: 5 rows, 5 built+tested, 0 partial, 0 unbuilt
 - prepared-statements-config: 1 rows, 1 built+tested, 0 partial, 0 unbuilt
 - filter-attributes-inherit: 2 rows, 2 built+tested, 0 partial, 0 unbuilt
+
+- pg-schema-qualified: 22 rows, 20 built+tested, 1 partial, 1 unbuilt
+- pg-infinity: 14 rows, 10 built+tested, 4 partial, 0 unbuilt
+- pg-schema-ddl: 11 rows, 8 built+tested, 3 partial, 0 unbuilt
+- pg-money: 11 rows, 11 built+tested, 0 partial, 0 unbuilt
+- pg-network: 10 rows, 8 built+tested, 2 partial, 0 unbuilt
+- pg-foreign-table: 10 rows, 10 built+tested, 0 partial, 0 unbuilt
+- pg-extensions: 9 rows, 9 built+tested, 0 partial, 0 unbuilt
+- pg-serial: 6 rows, 4 built+tested, 2 partial, 0 unbuilt
+- pg-interval: 6 rows, 6 built+tested, 0 partial, 0 unbuilt
+- pg-enum-ddl: 6 rows, 6 built+tested, 0 partial, 0 unbuilt
+- pg-citext: 6 rows, 5 built+tested, 1 partial, 0 unbuilt
+- pg-bit-string: 6 rows, 5 built+tested, 0 partial, 1 unbuilt
+- pg-session-variables: 5 rows, 5 built+tested, 0 partial, 0 unbuilt
+- pg-hstore: 5 rows, 0 built+tested, 0 partial, 5 unbuilt
+- pg-deferred-constraints: 5 rows, 5 built+tested, 0 partial, 0 unbuilt
+- pg-composite: 4 rows, 4 built+tested, 0 partial, 0 unbuilt
+- pg-ltree: 3 rows, 2 built+tested, 1 partial, 0 unbuilt
+- pg-tsvector: 2 rows, 1 built+tested, 1 partial, 0 unbuilt
+- pg-sequence-ops: 2 rows, 2 built+tested, 0 partial, 0 unbuilt
+- pg-oid: 2 rows, 2 built+tested, 0 partial, 0 unbuilt
+- pg-domain: 2 rows, 2 built+tested, 0 partial, 0 unbuilt
+- pg-constraint-ddl: 2 rows, 2 built+tested, 0 partial, 0 unbuilt
+- pg-geometric: 1 rows, 1 built+tested, 0 partial, 0 unbuilt
+- pg-expression-index: 1 rows, 1 built+tested, 0 partial, 0 unbuilt
+- change-table: 18 rows, 18 built+tested, 0 partial, 0 unbuilt
+- generated-columns: 17 rows, 17 built+tested, 0 partial, 0 unbuilt
 
 ## PARTIAL / UNBUILT rows
 - pg-range | adapters__postgresql__range__test_data_type_of_range_types | PARTIAL | no per-row test that column kind/type of each range column is reported (D1613 test only checks DDL and round-trip)
@@ -78,7 +102,32 @@ pg-schema-qualified (22 rows, 3 PARTIAL per the first pass), other pg-*, change-
 - truncate | adapter__test_truncate_tables | PARTIAL | no truncate_tables(a, b, c) API; only truncate_all of every table
 - truncate | adapter__test_reset_table_with_non_integer_pk | PARTIAL | reset_pk_sequence exists and is tested on PG (pg_sequences, ah_pg_two_row) but no test with a text/non-integer pk table
 
+- pg-schema-qualified | adapters__postgresql__schema__test_prepared_statements_with_multiple_schemas | PARTIAL | no test with same-named table in two schemas
+- pg-schema-qualified | adapters__postgresql__schema__test_raise_wrapped_exception_on_bad_prepare | UNBUILT | no test
+- pg-infinity | adapters__postgresql__infinity__test_type_casting_string_on_a_float_column | PARTIAL | no string "Infinity" cast test on float
+- pg-infinity | adapters__postgresql__infinity__test_update_all_with_infinity_on_a_float_column | PARTIAL | update_all infinity tested only on date column, not float
+- pg-infinity | adapters__postgresql__infinity__test_update_all_with_infinity_on_a_datetime_column | PARTIAL | update_all infinity tested only on date column, not datetime
+- pg-infinity | adapters__postgresql__infinity__test_where_clause_with_infinite_range_on_a_datetime_column | PARTIAL | only gt/eq on datetime, no between infinite range
+- pg-schema-ddl | adapters__postgresql__schema__test_drop_schema_with_nonexisting_schema | PARTIAL | plain drop error on missing schema not tested
+- pg-schema-ddl | adapters__postgresql__schema__test_rename_schema_with_existing_target_name | PARTIAL | rename error case not tested
+- pg-schema-ddl | adapters__postgresql__schema__test_rename_schema_with_nonexisting_schema | PARTIAL | rename error case not tested
+- pg-network | adapters__postgresql__cidr__test_casting_does_nothing_with_non_ipaddr_objects | PARTIAL | typed-impossible or dirty semantics; no decision recorded, no test
+- pg-network | adapters__postgresql__cidr__test_changed_with_nil_values | PARTIAL | dirty semantics with nil; no decision recorded, no test
+- pg-serial | adapters__postgresql__serial__test_serial_columns | PARTIAL | collided-sequence-name and long-table-name cases not exercised; column type == integer not asserted
+- pg-serial | adapters__postgresql__serial__test_serial_columns_2 | PARTIAL | same as above
+- pg-citext | adapters__postgresql__citext__test_change_table_supports_json | PARTIAL | no citext + json change_table test
+- pg-bit-string | adapters__postgresql__quoting__test_quote_bit_string | UNBUILT | no B'..' literal quoting test (values travel as binds)
+- pg-hstore | adapters__postgresql__hstore__test_cast_value_on_write | UNBUILT | Rails string-cast mechanics; D706 left deferred, no test
+- pg-hstore | adapters__postgresql__hstore__test_yaml_round_trip_with_store_accessors | UNBUILT | Rails YAML/store_accessor mechanics; no test
+- pg-hstore | adapters__postgresql__hstore__test_hstore_with_serialized_attributes | UNBUILT | Rails serialize mechanics; no test
+- pg-hstore | adapters__postgresql__hstore__test_clone_hstore_with_serialized_attributes | UNBUILT | Rails serialize mechanics; no test
+- pg-hstore | adapters__postgresql__hstore__test_supports_to_unsafe_h_values | UNBUILT | Rails to_unsafe_h mechanics; no test
+- pg-ltree | adapters__postgresql__ltree__test_column | PARTIAL | no reflected ltree type assertion
+- pg-tsvector | adapters__postgresql__full_text__test_tsvector_column | PARTIAL | no reflected PgKind/sql_type assertion
+
 ## Ownership
 EA owns pg-range (12 PARTIAL), RF owns encryption (203/203 built, manifest status stale), CW owns fixtures.
 ST builds the UNBUILT oracle-trace rows next: columns_for_distinct (D1417, built), then pg/array NULL elements and
 multi-dimensional arrays.
+
+Note: pg-hstore 5 rows are UNBUILT (dynamic-Ruby analogues; typed Hstore core is built in ea_pg_hstore.rs); pg-bit-string 1 UNBUILT.
