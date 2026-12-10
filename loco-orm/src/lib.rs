@@ -99,7 +99,7 @@ pub mod upsert;
 pub mod validate;
 /// Server warnings (`Db::warnings`).
 pub mod warnings {
-    pub use crate::driver::warnings::{WarningAction, WarningPolicy};
+    pub use crate::driver::warnings::{forget_unknown_oids, WarningAction, WarningPolicy};
     pub use crate::error::Warning;
 }
 pub mod write;
