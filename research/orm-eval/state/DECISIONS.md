@@ -2069,3 +2069,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1041 | BE | layers.py: `locale` rank 6 + `task_local!` allowed in `locale` (own commit 6c73703ac, split out of D1039) | decisions/D1041.md |
 | D1042 | BE | KPI 17 round 2 museum corpus app: polymorphic as:, STI by discriminator, enums, lock_version, scopes with args, batches, touch, dependent chains; 10 steps 0 diffs SQLite+PG | decisions/D1042.md |
 | D1043 | BE | museum moved to real STI (sti(..), #[sti_enum], becomes/becomes_as); STI was already implemented, guide associations §5 rewritten; 0 diffs SQLite+PG | decisions/D1043.md |
+| D1044 | BE | deferred(sti) flip ruling: no manifest row has an sti status (all are historical `was:` tags on port rows); nothing to flip | decisions/D1044.md |
