@@ -789,7 +789,13 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
 /// that already carries its schema (`test_schema.things_Index`, as Rails accepts) is quoted
 /// part by part instead (D1830).
 fn index_ref(table: &str, name: &str) -> String {
-    if let Some((schema, bare)) = name.split_once('.') {
+    // Rails' PostgreSQL `remove_index`: a `schema.` prefix on the name counts only when it is the
+    // table's schema (or the table has none); a generated name such as
+    // `index_m2_schema.values_on_value` keeps its dot and takes the table's schema.
+    let table_schema = table.split_once('.').map(|(schema, _)| schema);
+    if let Some((schema, bare)) = name.split_once('.')
+        && table_schema.is_none_or(|t| t == schema)
+    {
         return format!("{}.{}", quote(schema), quote(bare));
     }
     match table.split_once('.') {

@@ -230,18 +230,21 @@ pub struct Copied {
 /// `Error::Warning` once the rows are all delivered; with `Ignore` the stream is unchanged.
 #[tokio::test]
 async fn stream_path() {
+    // Its own function: `clearing_and_errors` runs in parallel and drops `bpw_warn()` (D1831).
     let Some(db) = connect().await else { return };
     raw::execute(
-        "create or replace function bpw_warn() returns bigint language plpgsql as \
+        "create or replace function bpw_warn_stream() returns bigint language plpgsql as \
          $$ begin raise warning 'PostgreSQL SQL warning'; return 1; end $$",
     )
     .run(&db)
     .await
     .unwrap();
-    raw::execute("create or replace view bpw_view as select bpw_warn() as id, 'x'::text as name")
-        .run(&db)
-        .await
-        .unwrap();
+    raw::execute(
+        "create or replace view bpw_view as select bpw_warn_stream() as id, 'x'::text as name",
+    )
+    .run(&db)
+    .await
+    .unwrap();
     db.warnings(WarningAction::Ignore);
     let mut rows = Viewed::filter(Viewed::name.eq("x"))
         .stream(&db)
@@ -260,7 +263,7 @@ async fn stream_path() {
     assert!(matches!(err, loco_orm::Error::Warning(_)), "{err:?}");
     db.warnings(WarningAction::Ignore);
     raw::execute("drop view bpw_view").run(&db).await.unwrap();
-    raw::execute("drop function bpw_warn()")
+    raw::execute("drop function bpw_warn_stream()")
         .run(&db)
         .await
         .unwrap();
