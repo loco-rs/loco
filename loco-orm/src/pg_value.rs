@@ -58,6 +58,8 @@ pub enum PgKind {
     Xml,
     /// A user-defined composite type, by name (`CREATE TYPE name AS (..)`).
     Composite(&'static str),
+    /// The multirange type of a user-defined range type, by name (`CustomRangeType::MULTI_NAME`).
+    CustomMultirange(&'static str),
     Date,
     Timestamp,
     Timestamptz,
@@ -108,7 +110,7 @@ impl PgKind {
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
             Self::Xml => "xml",
-            Self::Composite(name) => name,
+            Self::Composite(name) | Self::CustomMultirange(name) => name,
             Self::Date => "date",
             Self::Timestamp => "timestamp",
             Self::Timestamptz => "timestamptz",
@@ -172,6 +174,7 @@ impl PgKind {
             Self::Interval | Self::IntervalArray => "interval columns",
             Self::Xml => "xml columns",
             Self::Composite(_) => "composite columns",
+            Self::CustomMultirange(_) => "multirange columns",
             Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
             Self::Date | Self::Timestamp | Self::Timestamptz => "infinite dates",
             Self::Array(inner) => inner.feature(),
@@ -2080,7 +2083,7 @@ where
 
 impl<R: CustomRangeType> RangeBound for CustomRange<R> {
     const RANGE: PgKind = PgKind::Composite(R::NAME);
-    const MULTI: PgKind = PgKind::Composite(R::MULTI_NAME);
+    const MULTI: PgKind = PgKind::CustomMultirange(R::MULTI_NAME);
     fn text(&self) -> String {
         self.0.bound_text()
     }
@@ -2332,6 +2335,7 @@ impl PgKind {
                 | Self::DateMultirange
                 | Self::TsMultirange
                 | Self::TstzMultirange
+                | Self::CustomMultirange(_)
         )
     }
 }

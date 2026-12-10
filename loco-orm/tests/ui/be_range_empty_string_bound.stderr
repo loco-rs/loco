@@ -1,0 +1,35 @@
+error[E0277]: the trait bound `loco_orm::pg::PgRange<std::string::String>: loco_orm::expr::Assign<row::tz_range, loco_orm::expr::Plain>` is not satisfied
+  --> tests/ui/be_range_empty_string_bound.rs:13:33
+   |
+13 |     let _ = Row::new().tz_range(PgRange::from(String::new()..String::from("z")));
+   |                        -------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |                        |
+   |                        required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::expr::Value<row::tz_range, loco_orm::pg::PgRange<chrono::datetime::DateTime<chrono::offset::utc::Utc>>>` is not implemented for `loco_orm::pg::PgRange<std::string::String>`
+help: the trait `loco_orm::expr::Value<X, loco_orm::pg::PgRange<T>>` is implemented for `loco_orm::pg::PgRange<T>`
+  --> src/pg_func.rs
+   |
+   | /         impl<X, $($g)*> crate::expr::Value<X, Self> for $t
+   | |         where
+   | |             Self: SqlType,
+   | |__________________________^
+...
+   | / column_values! {
+   | |     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
+   | |     [] Vec<Point>; [] Vec<Line>; [] Vec<LSeg>; [] Vec<Box2D>; [] Vec<Path>; [] Vec<Polygon>;
+   | |     [] Vec<Circle>; [] Vec<PgInterval>; [] Vec<Inet>; [] Vec<Cidr>; [] Vec<MacAddr>;
+...  |
+   | |     [T] Infinitable<T>;
+   | | }
+   | |_- in this macro invocation
+   = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `loco_orm::expr::Assign<row::tz_range, loco_orm::expr::Plain>`
+note: required by a bound in `NewRow::<State>::tz_range`
+  --> tests/ui/be_range_empty_string_bound.rs:6:1
+   |
+ 6 | #[model(table = "ranges")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewRow::<State>::tz_range`
+...
+ 9 |     pub tz_range: Option<PgRange<Timestamp>>,
+   |         -------- required by a bound in this associated function
+   = note: this error originates in the macro `column_values` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
