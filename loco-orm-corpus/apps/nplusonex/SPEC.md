@@ -9,8 +9,8 @@ Same tables as `nplusone` (authors, books, reviews, tags; `Tag` is `strict_loadi
 | N03 | every finder of a strict relation marks its rows: first, last, find, find_by, where, limit, merge, a mark before and after a `where` |
 | N04 | a strict-by-default model: every row, however read |
 | N05 | a strict record reads what was preloaded; the children are strict only when marked |
-| N06 | `strict_loading!(false)` and the class-level mode (n_a, below) |
+| N06 | `strict_loading!(false)` on a record, `strict_loading(false)` on a relation, the class-level `n_plus_one_only` mode (D2114) |
 
-Unrepresentable (`{"n_a": ..}`, Rails checking its claim first): `strict_loading!(false)` on a record and `strict_loading(false)` on a relation (strictness is a type: a plain read is the model's own finder; a by-default model has no off switch, a possible later item), a new record's mark, and `self.strict_loading_mode = :n_plus_one_only` on a model (the mode is `record.strict_loading_n_plus_one()`).
+Unrepresentable (`{"n_a": ..}`, Rails checking its claim first): a new record's mark (N04). The off switch and the class-level mode are built (D2114, `Mentor` over `authors`).
 Built (N02, Rails wins): `reload` of a strict loaded record answered a plain record; it now answers a strict one with nothing preloaded (`#loaded<(StrictMark, ())>::reload`, macro).
 Result: 6 steps, 0 differences on SQLite and PostgreSQL; `nplusone` still 8/8 on both.
