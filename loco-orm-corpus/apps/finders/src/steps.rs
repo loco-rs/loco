@@ -47,7 +47,9 @@ fn id_of(b: Book) -> i64 {
 }
 
 async fn many(db: &Db, wanted: &[i64]) -> Result<Vec<i64>> {
-    Book::find_many(wanted.iter().map(|i| Id::<Book>::new(*i)), db).await.map(|r| ids(&r))
+    Book::find_many(wanted.iter().map(|i| Id::<Book>::new(*i)), db)
+        .await
+        .map(|r| ids(&r))
 }
 
 /// F01 `find` with an array of ids: the order asked for, duplicates once, the message of a missing one.
@@ -91,7 +93,12 @@ async fn f03(db: &Db) -> Value {
 
 /// F04 `sole` and `find_sole_by`.
 async fn f04(db: &Db) -> Value {
-    let sole = |title: &'static str| async move { Book::filter(Book::title.eq(title)).sole(db).await.map(id_of) };
+    let sole = |title: &'static str| async move {
+        Book::filter(Book::title.eq(title))
+            .sole(db)
+            .await
+            .map(id_of)
+    };
     json!({
         "sole": out(sole("charlie").await),
         "none": out(sole("none").await),

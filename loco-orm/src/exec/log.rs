@@ -3,8 +3,8 @@
 
 use super::instrument::StatementEvent;
 use crate::ast::StatementKind;
-use crate::types::Value;
 use crate::error::Dialect;
+use crate::types::Value;
 
 /// The tracing target of the SQL log; enable it with `loco_orm::sql=debug`.
 pub const LOG_TARGET: &str = "loco_orm::sql";
@@ -251,7 +251,9 @@ fn array_text(text: &str) -> Option<String> {
         .map(|item| {
             let plain = !item.is_empty()
                 && !item.eq_ignore_ascii_case("null")
-                && !item.contains(|c: char| c.is_whitespace() || matches!(c, ',' | '{' | '}' | '"' | '\\'));
+                && !item.contains(|c: char| {
+                    c.is_whitespace() || matches!(c, ',' | '{' | '}' | '"' | '\\')
+                });
             if plain {
                 item.clone()
             } else {
@@ -293,7 +295,9 @@ impl StatementEvent<'_> {
                 Value::F32(n) => serde_json::json!(n),
                 Value::F64(n) => serde_json::json!(n),
                 Value::Text(t) => serde_json::json!(t),
-                Value::Bytes(b) => serde_json::json!(b.iter().map(|x| format!("{x:02x}")).collect::<String>()),
+                Value::Bytes(b) => {
+                    serde_json::json!(b.iter().map(|x| format!("{x:02x}")).collect::<String>())
+                }
                 Value::Date(d) => serde_json::json!(d.to_string()),
                 Value::Timestamp(t) => serde_json::json!(rails_time(&t.naive_utc())),
                 Value::NaiveDateTime(t) => serde_json::json!(rails_time(t)),

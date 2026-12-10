@@ -31,7 +31,12 @@ static HOOK: Once = Once::new();
 fn watch(db: &Db) {
     HOOK.call_once(|| {
         db.on_statement(|event| {
-            if event.sql().trim_start().to_ascii_uppercase().starts_with("SELECT") {
+            if event
+                .sql()
+                .trim_start()
+                .to_ascii_uppercase()
+                .starts_with("SELECT")
+            {
                 SELECTS.fetch_add(1, Ordering::SeqCst);
             }
         });
@@ -132,7 +137,12 @@ async fn p05(db: &Db) -> Value {
         Comment::query().count(db).await.unwrap(),
         Badge::query().count(db).await.unwrap(),
     );
-    Article::find(1, db).await.unwrap().delete(db).await.unwrap();
+    Article::find(1, db)
+        .await
+        .unwrap()
+        .delete(db)
+        .await
+        .unwrap();
     let after = (
         Comment::query().count(db).await.unwrap(),
         Badge::query().count(db).await.unwrap(),
@@ -158,9 +168,21 @@ async fn p07(db: &Db) -> Value {
     let entries = Entry::query().order_by(Entry::id).all(db).await.unwrap();
     let rows: Vec<Value> = entries
         .iter()
-        .map(|e| json!([i64::from(*e.id.get()), e.entryable_name().name(), e.is_message(), e.is_notice()]))
+        .map(|e| {
+            json!([
+                i64::from(*e.id.get()),
+                e.entryable_name().name(),
+                e.is_message(),
+                e.is_notice()
+            ])
+        })
         .collect();
-    let messages = Entry::messages().order_by(Entry::id).select(Entry::id).all(db).await.unwrap();
+    let messages = Entry::messages()
+        .order_by(Entry::id)
+        .select(Entry::id)
+        .all(db)
+        .await
+        .unwrap();
     json!({"rows": rows,
            "messages": messages.into_iter().map(|i: Id<Entry>| i64::from(*i.get())).collect::<Vec<_>>(),
            "types": Entry::entryable_types().iter().map(|t| t.name()).collect::<Vec<_>>()})

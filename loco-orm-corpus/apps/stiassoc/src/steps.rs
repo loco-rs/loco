@@ -48,9 +48,24 @@ async fn toy_rows(db: &Db) -> Value {
 
 async fn s01(db: &Db) -> Value {
     let k = Keeper::find(Id::new(1), db).await.unwrap();
-    let animals = k.related(Keeper::animals).order_by(Animal::id).all(db).await.unwrap();
-    let dogs = k.related(Keeper::dogs).order_by(Dog::id).all(db).await.unwrap();
-    let cats = k.related(Keeper::cats).order_by(Cat::id).all(db).await.unwrap();
+    let animals = k
+        .related(Keeper::animals)
+        .order_by(Animal::id)
+        .all(db)
+        .await
+        .unwrap();
+    let dogs = k
+        .related(Keeper::dogs)
+        .order_by(Dog::id)
+        .all(db)
+        .await
+        .unwrap();
+    let cats = k
+        .related(Keeper::cats)
+        .order_by(Cat::id)
+        .all(db)
+        .await
+        .unwrap();
     json!({
         "animals": animals.iter().map(|a| a.id.into_inner()).collect::<Vec<_>>(),
         "dogs": dogs.iter().map(|a| a.id.into_inner()).collect::<Vec<_>>(),
@@ -108,8 +123,14 @@ async fn s04(db: &Db) -> Value {
     let k1 = Keeper::find(Id::new(1), db).await.unwrap();
     let k2 = Keeper::find(Id::new(2), db).await.unwrap();
     let k3 = Keeper::find(Id::new(3), db).await.unwrap();
-    let ids = |rows: Vec<crate::schema::Bone>| rows.iter().map(|b| b.id.into_inner()).collect::<Vec<_>>();
-    let loaded = Keeper::query().with(Keeper::bones).order_by(Keeper::id).all(db).await.unwrap();
+    let ids =
+        |rows: Vec<crate::schema::Bone>| rows.iter().map(|b| b.id.into_inner()).collect::<Vec<_>>();
+    let loaded = Keeper::query()
+        .with(Keeper::bones)
+        .order_by(Keeper::id)
+        .all(db)
+        .await
+        .unwrap();
     json!({
         "k1": ids(k1.related_through(Keeper::bones).order_by(crate::schema::Bone::id).all(db).await.unwrap()),
         "k2": ids(k2.related_through(Keeper::bones).order_by(crate::schema::Bone::id).all(db).await.unwrap()),
@@ -121,9 +142,18 @@ async fn s04(db: &Db) -> Value {
 /// S05 writes through the associations: the discriminator and the key are set by the association.
 async fn s05(db: &Db) -> Value {
     let k3 = Keeper::find(Id::new(3), db).await.unwrap();
-    k3.assoc(Keeper::dogs).create(Dog::new().name("new dog"), db).await.unwrap();
-    k3.assoc(Keeper::cats).create(Cat::new().name("new cat"), db).await.unwrap();
-    k3.assoc(Keeper::animals).create(Animal::new().name("new base"), db).await.unwrap();
+    k3.assoc(Keeper::dogs)
+        .create(Dog::new().name("new dog"), db)
+        .await
+        .unwrap();
+    k3.assoc(Keeper::cats)
+        .create(Cat::new().name("new cat"), db)
+        .await
+        .unwrap();
+    k3.assoc(Keeper::animals)
+        .create(Animal::new().name("new base"), db)
+        .await
+        .unwrap();
     json!({
         "rows": animal_rows(db).await,
         "dogs": k3.related(Keeper::dogs).count(db).await.unwrap(),
@@ -136,7 +166,11 @@ async fn s05(db: &Db) -> Value {
 async fn s06(db: &Db) -> Value {
     let with_dogs = Keeper::query().join(Keeper::dogs).count(db).await.unwrap();
     let with_cats = Keeper::query().join(Keeper::cats).count(db).await.unwrap();
-    let with_animals = Keeper::query().join(Keeper::animals).count(db).await.unwrap();
+    let with_animals = Keeper::query()
+        .join(Keeper::animals)
+        .count(db)
+        .await
+        .unwrap();
     let dogs = Dog::query().count(db).await.unwrap();
     let cats = Cat::query().count(db).await.unwrap();
     let all = Animal::query().count(db).await.unwrap();
@@ -146,11 +180,18 @@ async fn s06(db: &Db) -> Value {
 
 /// S07 the polymorphic owner preloaded as its subclass, and a subclass reading the base's toys.
 async fn s07(db: &Db) -> Value {
-    let toys = Toy::query().with(Toy::owner).order_by(Toy::id).all(db).await.unwrap();
+    let toys = Toy::query()
+        .with(Toy::owner)
+        .order_by(Toy::id)
+        .all(db)
+        .await
+        .unwrap();
     let owners: Vec<Value> = toys
         .iter()
         .map(|t| match t.owner() {
-            crate::schema::OwnerRecord::Animal(a) => json!([t.id.into_inner(), a.id.into_inner(), kind_of(a)]),
+            crate::schema::OwnerRecord::Animal(a) => {
+                json!([t.id.into_inner(), a.id.into_inner(), kind_of(a)])
+            }
         })
         .collect();
     let rex = Dog::find(Id::new(1), db).await.unwrap();

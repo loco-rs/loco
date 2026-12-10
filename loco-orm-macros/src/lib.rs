@@ -6628,7 +6628,9 @@ impl<'a> Generator<'a> {
                             // An STI subtype reads the reference by the base class name, as Rails'
                             // `polymorphic_name` does (`Dog.toys` asks `owner_type = 'Animal'`).
                             let hop = match self.sti_within.first() {
-                                Some(base) => quote!(#p::morph_hop_base::<#model, #base, _>(<#target>::#field)),
+                                Some(base) => {
+                                    quote!(#p::morph_hop_base::<#model, #base, _>(<#target>::#field))
+                                }
                                 None => quote!(#p::morph_hop::<#model, _>(<#target>::#field)),
                             };
                             quote! {

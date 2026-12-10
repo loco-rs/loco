@@ -654,7 +654,10 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
 /// neither the column nor a scope column is not checked (unless the value is `NULL`), and
 /// the record is left out.
 #[doc(hidden)]
-pub fn unique_value<M: Model>(draft: &Draft<'_, M>, column: &'static str) -> Option<serde_json::Value> {
+pub fn unique_value<M: Model>(
+    draft: &Draft<'_, M>,
+    column: &'static str,
+) -> Option<serde_json::Value> {
     Some(match draft.__effective(column)? {
         Bind::Text(t) => serde_json::Value::String(t),
         Bind::I16(n) => n.into(),

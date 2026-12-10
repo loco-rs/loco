@@ -61,7 +61,11 @@ pub async fn prepare(path: &str) {
             db.close().await;
         }
         admin.close().await;
-        for (shard, schema) in [(ShardKey::DEFAULT, None), (TWO, Some("two")), (THREE, Some("three"))] {
+        for (shard, schema) in [
+            (ShardKey::DEFAULT, None),
+            (TWO, Some("two")),
+            (THREE, Some("three")),
+        ] {
             let url = url_of(schema);
             let db = Db::connect_with(ConnectOptions::new(url.clone()).replica_url(url))
                 .await
@@ -211,9 +215,16 @@ async fn h09() -> Value {
 /// H10 per-shard totals.
 async fn h10() -> Value {
     let mut out = serde_json::Map::new();
-    for (label, shard) in [("default", ShardKey::DEFAULT), ("two", TWO), ("three", THREE)] {
+    for (label, shard) in [
+        ("default", ShardKey::DEFAULT),
+        ("two", TWO),
+        ("three", THREE),
+    ] {
         let r = reg().route(APP, &Scope::new().shard(shard)).expect("route");
-        out.insert(label.to_owned(), json!(Item::query().count(&r).await.unwrap()));
+        out.insert(
+            label.to_owned(),
+            json!(Item::query().count(&r).await.unwrap()),
+        );
     }
     Value::Object(out)
 }

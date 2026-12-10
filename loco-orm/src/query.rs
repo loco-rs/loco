@@ -715,11 +715,17 @@ impl<M: Model, S, L> Query<M, S, L> {
         let statement = crate::render::select(&ast, db.dialect()).ok()?;
         let sql = statement.sql.as_str();
         let rest = &sql[sql.find(" WHERE ")? + 1..];
-        let end = [" GROUP BY ", " HAVING ", " ORDER BY ", " LIMIT ", " OFFSET "]
-            .iter()
-            .filter_map(|k| rest.find(k))
-            .min()
-            .unwrap_or(rest.len());
+        let end = [
+            " GROUP BY ",
+            " HAVING ",
+            " ORDER BY ",
+            " LIMIT ",
+            " OFFSET ",
+        ]
+        .iter()
+        .filter_map(|k| rest.find(k))
+        .min()
+        .unwrap_or(rest.len());
         Some(format!("[{}]", &rest[..end]))
     }
 
@@ -2509,7 +2515,9 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let conditions = self.conditions_text(db);
-        self.first(db).await?.ok_or_else(|| Error::not_found_where(M::NAME, conditions))
+        self.first(db)
+            .await?
+            .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
     }
 
     /// The last row by key order, or `Error::NotFound` (Rails `last!`).
@@ -2518,7 +2526,9 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let conditions = self.conditions_text(db);
-        self.last(db).await?.ok_or_else(|| Error::not_found_where(M::NAME, conditions))
+        self.last(db)
+            .await?
+            .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
     }
 
     /// Any one row, or `Error::NotFound` (Rails `take!`, `find_by!` with a `filter`).
@@ -2527,7 +2537,9 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let conditions = self.conditions_text(db);
-        self.take(db).await?.ok_or_else(|| Error::not_found_where(M::NAME, conditions))
+        self.take(db)
+            .await?
+            .ok_or_else(|| Error::not_found_where(M::NAME, conditions))
     }
 
     /// The matching row with this key, or `Error::NotFound`.

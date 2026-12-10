@@ -39,9 +39,8 @@ pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
-    CachedColumn,
-    DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
-    TransactionEvent, TransactionKind, TransactionOutcome,
+    CachedColumn, DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation,
+    StatementEvent, TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
 pub use routing::{Base, On, Registry, Routed, Scope, ShardKey};
@@ -2009,7 +2008,10 @@ impl Db {
     /// # Errors
     /// A read of the table list or of a table's columns failed.
     pub async fn add_all_to_schema_cache(&self) -> Result<()> {
-        for table in crate::migrate::reflect::Reflect::schema(self).tables().await? {
+        for table in crate::migrate::reflect::Reflect::schema(self)
+            .tables()
+            .await?
+        {
             self.columns_hash(&table).await?;
         }
         Ok(())
@@ -2020,7 +2022,12 @@ impl Db {
     /// # Errors
     /// The read of the table's columns failed.
     pub async fn column_names(&self, table: &str) -> Result<Vec<String>> {
-        Ok(self.columns_hash(table).await?.iter().map(|c| c.name.clone()).collect())
+        Ok(self
+            .columns_hash(table)
+            .await?
+            .iter()
+            .map(|c| c.name.clone())
+            .collect())
     }
 
     /// Rails `Model.reset_column_information`: forget what the pool read of `table`, so the next
@@ -2995,7 +3002,9 @@ impl TxCore {
         // made straight on a `joinable(false)` transaction is wrapped in such a savepoint by
         // `save`, so its callbacks run as the write ends (D1838).
         if !self.joinable && lock(&self.blocks).stack.is_empty() {
-            let result = deferred.before_committing().and_then(|()| deferred.committed());
+            let result = deferred
+                .before_committing()
+                .and_then(|()| deferred.committed());
             if let Err(e) = result {
                 lock(&self.callback_error).get_or_insert(e);
             }
@@ -3014,7 +3023,9 @@ impl TxCore {
             queue.split_off(at)
         };
         for mut deferred in taken {
-            let result = deferred.before_committing().and_then(|()| deferred.committed());
+            let result = deferred
+                .before_committing()
+                .and_then(|()| deferred.committed());
             if let Err(e) = result {
                 lock(&self.callback_error).get_or_insert(e);
             }

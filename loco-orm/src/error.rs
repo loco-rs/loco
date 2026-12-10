@@ -276,10 +276,13 @@ impl ValidationErrors {
     pub fn details_valued(
         &self,
     ) -> impl Iterator<Item = (&str, &ErrorKind, &str, Option<&serde_json::Value>)> {
-        self.errors.iter().enumerate().map(|(i, (name, kind, message))| {
-            let value = self.values.iter().find(|(at, _)| *at == i).map(|(_, v)| v);
-            (name.as_str(), kind, message.as_str(), value)
-        })
+        self.errors
+            .iter()
+            .enumerate()
+            .map(|(i, (name, kind, message))| {
+                let value = self.values.iter().find(|(at, _)| *at == i).map(|(_, v)| v);
+                (name.as_str(), kind, message.as_str(), value)
+            })
     }
 
     /// An empty set.
@@ -963,7 +966,9 @@ impl Error {
     /// A write refused on a read-only connection; `sql` is the statement that was not sent.
     #[must_use]
     pub fn read_only(sql: &str) -> Self {
-        Self::ReadOnly { sql: sql.to_string() }
+        Self::ReadOnly {
+            sql: sql.to_string(),
+        }
     }
 
     /// The SQL of the statement a database error came from (Rails `StatementInvalid#sql`).

@@ -43,7 +43,10 @@ fn watch(db: &Db) {
                     SELECT_EXECUTED.fetch_add(1, Ordering::SeqCst);
                 }
                 SELECT_SQL.lock().unwrap().push(event.sql().to_owned());
-            } else if sql.starts_with("INSERT") || sql.starts_with("UPDATE") || sql.starts_with("DELETE") {
+            } else if sql.starts_with("INSERT")
+                || sql.starts_with("UPDATE")
+                || sql.starts_with("DELETE")
+            {
                 WRITES.fetch_add(1, Ordering::SeqCst);
             }
         });
@@ -84,7 +87,12 @@ async fn q02(db: &Db) -> Value {
     db.cached(async |c| {
         Item::query().count(c).await.unwrap();
         Item::query().count(c).await.unwrap();
-        Item::filter(Item::code.eq("c")).change().qty(9).update_all(c).await.unwrap();
+        Item::filter(Item::code.eq("c"))
+            .change()
+            .qty(9)
+            .update_all(c)
+            .await
+            .unwrap();
         Item::query().count(c).await.unwrap();
         Item::query().count(c).await.unwrap();
     })
@@ -114,13 +122,23 @@ async fn q04(db: &Db) -> Value {
     watch(db);
     db.clear_schema_cache();
     reset();
-    Item::upsert(Item::new().code("q4a").qty(4)).on_conflict(Item::code).update_all_columns().run(db).await.unwrap();
+    Item::upsert(Item::new().code("q4a").qty(4))
+        .on_conflict(Item::code)
+        .update_all_columns()
+        .run(db)
+        .await
+        .unwrap();
     let cold = ALL_STATEMENTS.load(Ordering::SeqCst);
     let dump = db.dump_schema_cache();
     db.clear_schema_cache();
     db.load_schema_cache(&dump).unwrap();
     reset();
-    Item::upsert(Item::new().code("q4b").qty(4)).on_conflict(Item::code).update_all_columns().run(db).await.unwrap();
+    Item::upsert(Item::new().code("q4b").qty(4))
+        .on_conflict(Item::code)
+        .update_all_columns()
+        .run(db)
+        .await
+        .unwrap();
     let loaded = ALL_STATEMENTS.load(Ordering::SeqCst);
     json!({"loaded_fewer": loaded < cold})
 }
@@ -130,7 +148,11 @@ async fn q05(db: &Db) -> Value {
     watch(db);
     reset();
     Item::query().first(db).await.unwrap();
-    let selected = SELECT_SQL.lock().unwrap().iter().any(|s| s.contains("secret"));
+    let selected = SELECT_SQL
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|s| s.contains("secret"));
     let columns: Vec<&str> = Item::COLUMNS.iter().map(|c| c.name).collect();
     json!({"columns": columns, "secret_selected": selected})
 }
@@ -146,7 +168,12 @@ async fn q06(db: &Db) -> Value {
 
 /// Q07 readonly relation rows read fine.
 async fn q07(db: &Db) -> Value {
-    let rows = Item::query().order_by(Item::code).readonly().all(db).await.unwrap();
+    let rows = Item::query()
+        .order_by(Item::code)
+        .readonly()
+        .all(db)
+        .await
+        .unwrap();
     json!({"count": rows.len(), "readonly": true,
            "codes": rows.iter().map(|r| r.attribute(Item::code)).collect::<Vec<_>>()})
 }

@@ -23,10 +23,13 @@ impl Change for CreatePosts {
 }
 
 pub async fn migrate(db: &Db) {
-    Migrator::new(db, Migrations::new().add(20260301000001, "create_posts", CreatePosts))
-        .up()
-        .await
-        .expect("migrate");
+    Migrator::new(
+        db,
+        Migrations::new().add(20260301000001, "create_posts", CreatePosts),
+    )
+    .up()
+    .await
+    .expect("migrate");
 }
 
 /// Callback order, recorded as the callbacks run (the Ruby twin appends to a global array).

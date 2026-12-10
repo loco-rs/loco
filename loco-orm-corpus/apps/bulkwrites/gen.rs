@@ -27,19 +27,36 @@ const ORDERS: &[(i64, i64, i32, &str)] = &[
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, name, kind, balance) in ACCOUNTS {
         sqlx::query("INSERT INTO accounts (id, name, kind, balance, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
             .bind(id).bind(name).bind(kind).bind(balance).bind(OLD).bind(OLD).execute(&mut *tx).await?;
     }
     for (id, account, total, status) in ORDERS {
-        sqlx::query("INSERT INTO orders (id, account_id, total, status, updated_at) VALUES (?, ?, ?, ?, ?)")
-            .bind(id).bind(account).bind(total).bind(status).bind(OLD).execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO orders (id, account_id, total, status, updated_at) VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(account)
+        .bind(total)
+        .bind(status)
+        .bind(OLD)
+        .execute(&mut *tx)
+        .await?;
     }
     for id in 1..=3i64 {
-        sqlx::query("INSERT INTO topics (id, replies_count, views, updated_at) VALUES (?, ?, ?, ?)")
-            .bind(id).bind(id * 2).bind(id * 10).bind(OLD).execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO topics (id, replies_count, views, updated_at) VALUES (?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(id * 2)
+        .bind(id * 10)
+        .bind(OLD)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(())

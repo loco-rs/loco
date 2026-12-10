@@ -41,7 +41,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     .await;
     match mixed {
         Err(Error::Configuration(message)) => {
-            assert_eq!(message, "All objects being inserted must have the same keys");
+            assert_eq!(
+                message,
+                "All objects being inserted must have the same keys"
+            );
         }
         other => panic!("expected the same-keys refusal, got {other:?}"),
     }
@@ -49,24 +52,27 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     // Rows that name the same columns insert; an omitted column is the database DEFAULT for
     // every row, `None` is NULL.
     db.transaction(async |tx| {
-        let rows = Defaulted::insert_many([
-            Defaulted::new().code("a"),
-            Defaulted::new().code("b"),
-        ])
-        .returning(tx)
-        .await?;
+        let rows = Defaulted::insert_many([Defaulted::new().code("a"), Defaulted::new().code("b")])
+            .returning(tx)
+            .await?;
         let seen: Vec<_> = rows
             .iter()
             .map(|r| (r.code.as_str(), r.note.as_deref(), r.tier))
             .collect();
-        assert_eq!(seen, [("a", Some("dflt"), Some(7)), ("b", Some("dflt"), Some(7))]);
+        assert_eq!(
+            seen,
+            [("a", Some("dflt"), Some(7)), ("b", Some("dflt"), Some(7))]
+        );
         let rows = Defaulted::insert_many([
             Defaulted::new().code("c").note(None::<String>),
             Defaulted::new().code("d").note("set"),
         ])
         .returning(tx)
         .await?;
-        let seen: Vec<_> = rows.iter().map(|r| (r.code.as_str(), r.note.as_deref())).collect();
+        let seen: Vec<_> = rows
+            .iter()
+            .map(|r| (r.code.as_str(), r.note.as_deref()))
+            .collect();
         assert_eq!(seen, [("c", None), ("d", Some("set"))]);
         Ok(())
     })

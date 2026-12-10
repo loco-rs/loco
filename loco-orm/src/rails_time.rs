@@ -121,7 +121,9 @@ impl Zone {
             chrono::LocalResult::Ambiguous(first, _) => first.with_timezone(&Utc),
             chrono::LocalResult::None => {
                 // In the gap: read the wall time with the offset in force before it.
-                let before = self.0.offset_from_utc_datetime(&(wall - chrono::Duration::hours(24)));
+                let before = self
+                    .0
+                    .offset_from_utc_datetime(&(wall - chrono::Duration::hours(24)));
                 let offset = chrono::Offset::fix(&before);
                 let t = wall - chrono::Duration::seconds(i64::from(offset.local_minus_utc()));
                 t.and_utc()
@@ -153,7 +155,9 @@ impl Zone {
                 return Ok(self.at(wall));
             }
         }
-        Err(ZoneError(format!("invalid time {text:?} for Time.zone.parse")))
+        Err(ZoneError(format!(
+            "invalid time {text:?} for Time.zone.parse"
+        )))
     }
 
     /// A stored instant as the zone shows it (`TimeWithZone`): same instant, this zone's offset.

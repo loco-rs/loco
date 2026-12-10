@@ -88,7 +88,9 @@ fn row(code: &str) -> Row {
 /// Rows that name the same keys (Rails `insert_all`, D1838), so a run only splits at the bind
 /// limit: 20 000 rows are two statements on PostgreSQL and four on SQLite.
 fn three_chunks() -> Vec<Row> {
-    (0..20_000).map(|i| row(&format!("c{i}")).note("n")).collect()
+    (0..20_000)
+        .map(|i| row(&format!("c{i}")).note("n"))
+        .collect()
 }
 
 /// One chunk is one statement and no `BEGIN`; three chunks are `BEGIN … COMMIT`; a failing
@@ -129,9 +131,13 @@ async fn insert_many_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
 
     // The third chunk breaks the unique index on `code`: the first two are rolled back.
     let before = Part::query().count(db).await?;
-    let failed = Part::insert_many([row("x1").note("n"), row("x2").note("n"), row("one").note("n")])
-        .run(db)
-        .await;
+    let failed = Part::insert_many([
+        row("x1").note("n"),
+        row("x2").note("n"),
+        row("one").note("n"),
+    ])
+    .run(db)
+    .await;
     assert!(failed.is_err());
     assert_eq!(Part::query().count(db).await?, before);
     assert!(!Part::filter(Part::code.eq("x1")).exists(db).await?);
@@ -269,7 +275,11 @@ async fn cached_pool_runs_bulk_writes(db: &Db) -> Result<()> {
     db.cached(async |cached| -> Result<()> {
         let before = Part::query().count(cached).await?;
         assert_eq!(Part::query().count(cached).await?, before); // answered from the cache
-        let rows = [row("ca").note("n"), row("cb").note("n"), row("cc").note("n")];
+        let rows = [
+            row("ca").note("n"),
+            row("cb").note("n"),
+            row("cc").note("n"),
+        ];
         Part::insert_many(rows).run(cached).await?;
         assert_eq!(Part::query().count(cached).await?, before + 3);
         Ok(())
@@ -292,11 +302,14 @@ async fn upsert_runs_on_the_pool(db: &Db, log: &Log) -> Result<()> {
     let seen = take(log);
     assert_eq!((writes(&seen), controls(&seen).len()), (1, 0), "{seen:?}");
 
-    let rows = Part::upsert_many([Part::new().code("u1").hits(5).note("n"), row("u3").note("n")])
-        .on_conflict(Part::code)
-        .update_all_columns()
-        .returning(db)
-        .await?;
+    let rows = Part::upsert_many([
+        Part::new().code("u1").hits(5).note("n"),
+        row("u3").note("n"),
+    ])
+    .on_conflict(Part::code)
+    .update_all_columns()
+    .returning(db)
+    .await?;
     assert_eq!(rows.len(), 2);
     let seen = take(log);
     // Rows of one shape are one statement (D1838); the chunked run is `chunks_at_the_bind_limit`.

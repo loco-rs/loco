@@ -52,9 +52,15 @@ impl Callbacks for Note {
                 log(format!("save {}", n.title));
                 Ok(())
             })
-            .after_commit_on(&[Op::Create], |n, _| log(format!("commit create {}", n.title)))
-            .after_commit_on(&[Op::Update], |n, _| log(format!("commit update {}", n.title)))
-            .after_commit_on(&[Op::Delete], |n, _| log(format!("commit destroy {}", n.title)))
+            .after_commit_on(&[Op::Create], |n, _| {
+                log(format!("commit create {}", n.title))
+            })
+            .after_commit_on(&[Op::Update], |n, _| {
+                log(format!("commit update {}", n.title))
+            })
+            .after_commit_on(&[Op::Delete], |n, _| {
+                log(format!("commit destroy {}", n.title))
+            })
             .try_after_commit(|n, _| {
                 if n.title == "boom" {
                     log("raise boom".into());

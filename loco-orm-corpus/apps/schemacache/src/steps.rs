@@ -120,7 +120,12 @@ async fn k07(db: &Db) -> Value {
     let log = Arc::new(Mutex::new(Vec::<String>::new()));
     let sink = Arc::clone(&log);
     db.on_statement(move |event| {
-        if event.sql().trim_start().to_ascii_uppercase().starts_with("INSERT") {
+        if event
+            .sql()
+            .trim_start()
+            .to_ascii_uppercase()
+            .starts_with("INSERT")
+        {
             sink.lock().unwrap().push(event.sql().to_owned());
         }
     });
@@ -131,11 +136,13 @@ async fn k07(db: &Db) -> Value {
         .and_then(|(_, rest)| rest.split_once(')'))
         .map(|(cols, _)| cols.replace('"', ""))
         .unwrap_or_default();
-    let stored: (Option<String>,) =
-        raw::query(&format!("SELECT secret FROM legacies WHERE id = {}", made.id.get()))
-        .one(db)
-        .await
-        .unwrap();
+    let stored: (Option<String>,) = raw::query(&format!(
+        "SELECT secret FROM legacies WHERE id = {}",
+        made.id.get()
+    ))
+    .one(db)
+    .await
+    .unwrap();
     json!({"names": names, "ignored": Legacy::IGNORED_COLUMN_NAMES, "sql": sql,
            "insert_columns": columns, "secret_after_create": stored.0})
 }

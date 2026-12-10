@@ -313,16 +313,31 @@ impl Hooks {
     /// unique indexes and column defaults per table).
     pub fn dump_schema_cache(&self) -> String {
         let indexes: std::collections::BTreeMap<String, Vec<Vec<String>>> = {
-            let map = self.index_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            map.iter().map(|(t, v)| (t.clone(), v.as_ref().clone())).collect()
+            let map = self
+                .index_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            map.iter()
+                .map(|(t, v)| (t.clone(), v.as_ref().clone()))
+                .collect()
         };
         let defaults: std::collections::BTreeMap<String, Vec<(String, String)>> = {
-            let map = self.default_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            map.iter().map(|(t, v)| (t.clone(), v.as_ref().clone())).collect()
+            let map = self
+                .default_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            map.iter()
+                .map(|(t, v)| (t.clone(), v.as_ref().clone()))
+                .collect()
         };
         let columns: std::collections::BTreeMap<String, Vec<CachedColumn>> = {
-            let map = self.column_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            map.iter().map(|(t, v)| (t.clone(), v.as_ref().clone())).collect()
+            let map = self
+                .column_cache
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            map.iter()
+                .map(|(t, v)| (t.clone(), v.as_ref().clone()))
+                .collect()
         };
         let targets: std::collections::BTreeSet<String> = self
             .verified_targets

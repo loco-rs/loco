@@ -54,5 +54,9 @@ async fn a_subtype_reads_its_toys_by_the_base_class_name() {
         .into_iter()
         .map(|t| t.name)
         .collect();
-    assert_eq!(names, ["ball"], "owner_type 'Dog' is not the STI base's name");
+    assert_eq!(
+        names,
+        ["ball"],
+        "owner_type 'Dog' is not the STI base's name"
+    );
 }

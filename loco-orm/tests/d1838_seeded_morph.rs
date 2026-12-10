@@ -42,7 +42,12 @@ async fn owner_is_set_without_a_statement() {
     }
     let post = Post::new().title("P").create(&db).await.unwrap();
     for body in ["a", "b"] {
-        Note::new().subject(post.id).body(body).create(&db).await.unwrap();
+        Note::new()
+            .subject(post.id)
+            .body(body)
+            .create(&db)
+            .await
+            .unwrap();
     }
     let seen = Arc::new(AtomicU64::new(0));
     let counter = Arc::clone(&seen);
@@ -56,7 +61,11 @@ async fn owner_is_set_without_a_statement() {
         .all(&db)
         .await
         .unwrap();
-    assert_eq!(seen.load(Ordering::SeqCst), 1, "one statement, no owner reads");
+    assert_eq!(
+        seen.load(Ordering::SeqCst),
+        1,
+        "one statement, no owner reads"
+    );
     assert_eq!(notes.len(), 2);
     for note in &notes {
         match note.subject() {

@@ -20,9 +20,23 @@ async fn taken_carries_the_refused_value() {
         .run(&db)
         .await
         .unwrap();
-    User::new().email("a@x.io").handle("a").org(1).create(&db).await.unwrap();
-    let err = User::new().email("a@x.io").handle("a").org(1).create(&db).await.unwrap_err();
-    let Error::Validation(errors) = err else { panic!("expected a validation error") };
+    User::new()
+        .email("a@x.io")
+        .handle("a")
+        .org(1)
+        .create(&db)
+        .await
+        .unwrap();
+    let err = User::new()
+        .email("a@x.io")
+        .handle("a")
+        .org(1)
+        .create(&db)
+        .await
+        .unwrap_err();
+    let Error::Validation(errors) = err else {
+        panic!("expected a validation error")
+    };
     let details: Vec<_> = errors
         .details_valued()
         .map(|(name, kind, _, value)| (name.to_string(), kind.code(), value.cloned()))

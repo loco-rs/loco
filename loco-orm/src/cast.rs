@@ -209,7 +209,11 @@ pub fn decimal(text: &str) -> Option<Decimal> {
         return None;
     }
     let f = ruby_to_decimal_text(text);
-    Some(f.parse::<Decimal>().or_else(|_| Decimal::from_scientific(&f)).unwrap_or(Decimal::ZERO))
+    Some(
+        f.parse::<Decimal>()
+            .or_else(|_| Decimal::from_scientific(&f))
+            .unwrap_or(Decimal::ZERO),
+    )
 }
 
 fn ruby_to_decimal_text(text: &str) -> String {
@@ -268,7 +272,10 @@ pub fn boolean(text: &str) -> Option<bool> {
     if text.is_empty() {
         return None;
     }
-    Some(!matches!(text, "0" | "f" | "F" | "false" | "FALSE" | "off" | "OFF"))
+    Some(!matches!(
+        text,
+        "0" | "f" | "F" | "false" | "FALSE" | "off" | "OFF"
+    ))
 }
 
 fn ymd(year: i32, mon: u32, day: u32) -> Option<NaiveDate> {
@@ -299,7 +306,16 @@ pub fn date(text: &str) -> Option<NaiveDate> {
             return ymd(d.year(), d.month(), d.day());
         }
     }
-    for format in ["%Y/%m/%d", "%Y.%m.%d", "%d %b %Y", "%b %d %Y", "%b %d, %Y", "%B %d %Y", "%B %d, %Y", "%d %B %Y"] {
+    for format in [
+        "%Y/%m/%d",
+        "%Y.%m.%d",
+        "%d %b %Y",
+        "%b %d %Y",
+        "%b %d, %Y",
+        "%B %d %Y",
+        "%B %d, %Y",
+        "%d %B %Y",
+    ] {
         if let Ok(d) = NaiveDate::parse_from_str(t, format) {
             return ymd(d.year(), d.month(), d.day());
         }
@@ -309,7 +325,15 @@ pub fn date(text: &str) -> Option<NaiveDate> {
 
 /// `Time.utc(y, m, d, h, mi, s, usec)`: Ruby accepts a day up to 31 whatever the month (Feb 30 is
 /// Mar 1 or 2), an hour 24 only at `24:00:00`, a second 60.
-fn ruby_time_utc(y: i32, mon: u32, day: u32, h: u32, mi: u32, s: u32, micro: u32) -> Option<DateTime<Utc>> {
+fn ruby_time_utc(
+    y: i32,
+    mon: u32,
+    day: u32,
+    h: u32,
+    mi: u32,
+    s: u32,
+    micro: u32,
+) -> Option<DateTime<Utc>> {
     if !(1..=12).contains(&mon) || !(1..=31).contains(&day) || h > 24 || mi > 59 || s > 60 {
         return None;
     }
@@ -320,7 +344,8 @@ fn ruby_time_utc(y: i32, mon: u32, day: u32, h: u32, mi: u32, s: u32, micro: u32
     let date = first.checked_add_days(chrono::Days::new(u64::from(day - 1)))?;
     let base = date.and_hms_micro_opt(0, 0, 0, 0)?;
     let secs = i64::from(h) * 3600 + i64::from(mi) * 60 + i64::from(s);
-    let naive = base + chrono::Duration::seconds(secs) + chrono::Duration::microseconds(i64::from(micro));
+    let naive =
+        base + chrono::Duration::seconds(secs) + chrono::Duration::microseconds(i64::from(micro));
     Some(Utc.from_utc_datetime(&naive))
 }
 
@@ -347,7 +372,9 @@ pub fn datetime(text: &str) -> Option<DateTime<Utc>> {
         let t: Vec<&str> = whole.split(':').collect();
         let frac_ok = frac.is_empty() || frac.bytes().all(|b| b.is_ascii_digit());
         if t.len() == 3 && t.iter().all(|x| all_digits(x, 2)) && frac_ok {
-            let micro: u32 = format!("{:0<6}", &frac[..frac.len().min(6)]).parse().unwrap_or(0);
+            let micro: u32 = format!("{:0<6}", &frac[..frac.len().min(6)])
+                .parse()
+                .unwrap_or(0);
             let mut out = ruby_time_utc(
                 p[0].parse().ok()?,
                 p[1].parse().ok()?,
@@ -360,11 +387,17 @@ pub fn datetime(text: &str) -> Option<DateTime<Utc>> {
             if !zone.is_empty() && zone != "Z" {
                 let sign = if zone.starts_with('-') { -1 } else { 1 };
                 let digits: String = zone[1..].chars().filter(char::is_ascii_digit).collect();
-                if (digits.len() != 2 && digits.len() != 4) || zone[1..].chars().any(|c| !c.is_ascii_digit() && c != ':') {
+                if (digits.len() != 2 && digits.len() != 4)
+                    || zone[1..].chars().any(|c| !c.is_ascii_digit() && c != ':')
+                {
                     return None;
                 }
                 let hh: i64 = digits[..2].parse().ok()?;
-                let mm: i64 = if digits.len() == 4 { digits[2..].parse().ok()? } else { 0 };
+                let mm: i64 = if digits.len() == 4 {
+                    digits[2..].parse().ok()?
+                } else {
+                    0
+                };
                 out -= chrono::Duration::minutes(sign * (hh * 60 + mm));
             }
             return Some(out);

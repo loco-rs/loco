@@ -1050,13 +1050,18 @@ pub struct Json<T>(pub T);
 /// A `Json<T>` serializes as the document itself, so a model that derives `serde::Serialize`
 /// embeds a JSON column's value (Rails `as_json` of a json attribute), not a wrapper.
 impl<T: serde::Serialize> serde::Serialize for Json<T> {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
         self.0.serialize(serializer)
     }
 }
 
 impl<'de, T: serde::Deserialize<'de>> serde::Deserialize<'de> for Json<T> {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
         T::deserialize(deserializer).map(Json)
     }
 }

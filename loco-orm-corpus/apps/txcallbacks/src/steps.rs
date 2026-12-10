@@ -24,7 +24,14 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 async fn titles(db: &Db) -> Vec<String> {
-    Note::query().order_by(Note::id).all(db).await.unwrap().into_iter().map(|n| n.title).collect()
+    Note::query()
+        .order_by(Note::id)
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|n| n.title)
+        .collect()
 }
 
 async fn make(db: &impl Transact, title: &str) -> Note {
@@ -104,7 +111,12 @@ async fn t05(db: &Db) -> Value {
     let created_then_updated = take_log();
     let existing = Note::find(Id::new(1), db).await.unwrap();
     db.transaction(async |tx| {
-        let n = existing.change().title("seed one b").update(tx).await.unwrap();
+        let n = existing
+            .change()
+            .title("seed one b")
+            .update(tx)
+            .await
+            .unwrap();
         n.change().title("seed one c").update(tx).await.unwrap();
         Ok::<_, Error>(())
     })

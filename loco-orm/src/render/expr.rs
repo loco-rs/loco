@@ -1552,11 +1552,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
 pub(crate) mod tests;
 
 /// Rails `sanitize_sql_array`: the fragment's text with each bind written in place, unparenthesised.
-pub(crate) fn sanitize_fragment(
-    text: &str,
-    binds: &[Bind],
-    dialect: Dialect,
-) -> Result<String> {
+pub(crate) fn sanitize_fragment(text: &str, binds: &[Bind], dialect: Dialect) -> Result<String> {
     fn go<D: SqlDialect>(text: &str, binds: &[Bind]) -> Result<String> {
         let mut out = super::sql::Inline::<D>::sanitizing();
         fragment(text, binds, &mut out)?;
