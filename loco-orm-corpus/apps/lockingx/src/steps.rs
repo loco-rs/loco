@@ -18,6 +18,9 @@ pub const ALL: &[(&str, Step)] = &[
     ("L03", |db| Box::pin(l03(db))),
     ("L04", |db| Box::pin(l04(db))),
     ("L05", |db| Box::pin(l05(db))),
+    ("L06", |db| Box::pin(l06(db))),
+    ("L07", |db| Box::pin(l07(db))),
+    ("L08", |db| Box::pin(l08(db))),
 ];
 
 fn iid(n: i64) -> Id<Item> {
@@ -143,4 +146,53 @@ async fn l05(db: &Db) -> Value {
     json!({"rev": after.rev, "update": stale.err().map(|e| e.label().to_owned()),
            "delete": del.err().map(|e| e.label().to_owned()),
            "stored": {"balance": stored.balance, "rev": stored.rev}})
+}
+
+/// L06 the stale-object message text, for an update and a delete.
+async fn l06(db: &Db) -> Value {
+    let a = Item::new().name("f").create(db).await.unwrap();
+    let b = a.clone();
+    a.clone().change().balance(1).update(db).await.unwrap();
+    let update = b.clone().change().balance(2).update(db).await;
+    let delete = b.delete(db).await;
+    json!({"update": update.err().map(|e| e.to_string()), "delete": delete.err().map(|e| e.to_string())})
+}
+
+/// L07 `update_columns` and `update_all` against the locking column: no bump, a stale copy still writes.
+async fn l07(db: &Db) -> Value {
+    let a = Item::new().name("g").create(db).await.unwrap();
+    let id = a.id;
+    let cols = a.clone().change().balance(5).update_columns(db).await.unwrap();
+    let after_cols = Item::find(id, db).await.unwrap();
+    // The copy `a` still holds rev 0: `update_columns` did not bump, so the optimistic write is fresh.
+    let fresh = a.clone().change().balance(6).update(db).await.unwrap();
+    let after_update = Item::find(id, db).await.unwrap();
+    let all = Item::filter(Item::id.eq(id)).change().balance(7).update_all(db).await.unwrap();
+    let after_all = Item::find(id, db).await.unwrap();
+    // `a` is now stale (rev 0 against 1).
+    let stale = a.change().balance(8).update(db).await;
+    json!({
+        "cols": [cols.balance, cols.rev, after_cols.rev],
+        "update": [fresh.rev, after_update.rev],
+        "all": [all, after_all.balance, after_all.rev],
+        "stale": stale.err().map(|e| e.label().to_owned()),
+    })
+}
+
+/// L08 locking across `reload`: a reload refreshes the version, the stale copy stays stale.
+async fn l08(db: &Db) -> Value {
+    let a = Item::new().name("h").create(db).await.unwrap();
+    let id = a.id;
+    let other = Item::find(id, db).await.unwrap();
+    other.change().balance(11).update(db).await.unwrap();
+    let stale = a.clone().change().balance(12).update(db).await.err().map(|e| e.label().to_owned());
+    let fresh = a.reload(db).await.unwrap();
+    let now = fresh.clone().change().balance(13).update(db).await.unwrap();
+    let again = fresh.clone().change().balance(14).update(db).await.err().map(|e| e.label().to_owned());
+    let stored = Item::find(id, db).await.unwrap();
+    json!({"stale": stale, "reloaded": [fresh_rev(&now), now.balance], "again": again, "stored": [stored.balance, stored.rev]})
+}
+
+fn fresh_rev(item: &Item) -> i32 {
+    item.rev
 }
