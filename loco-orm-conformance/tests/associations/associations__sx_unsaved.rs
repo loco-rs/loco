@@ -48,13 +48,22 @@ async fn associations__has_many_associations__test_custom_primary_key_on_new_rec
     let (size, sql) = capture(subs.clone().count(&tx)).await;
     check("L68", &sql.statements.len());
     check("L68/0:assert_equal", &size.unwrap());
+    // Neither read has an `ORDER BY` in Rails, so the rows are ordered by key here: SQLite's
+    // row order is not part of what is compared (`reverse_unordered_selects` flips it).
     let rows = Subscription::query()
         .filter(Subscription::subscriber_id.eq("webster132"))
+        .order_by(Subscription::id)
         .all(&tx)
         .await;
     // Both reads return the same two rows; each is checked against the recorded relation.
     check("L72#0", &relation("Subscription", &rows));
-    check("L72#0", &relation("Subscription", &subs.all(&tx).await));
+    check(
+        "L72#0",
+        &relation(
+            "Subscription",
+            &subs.order_by(Subscription::id).all(&tx).await,
+        ),
+    );
 }
 
 /// `Author.new(name: "David").essays` over `primary_key: :name`.
