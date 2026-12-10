@@ -185,6 +185,18 @@ STEPS["I17"] = lambda do
   { kind: clip.kind, size: again.size, name: again.name }
 end
 
+STEPS["I18"] = lambda do
+  doc = Document.find(7)
+  Note.create!(subject: doc, body: "on readme")
+  doc.destroy!
+  notes = Note.includes(:subject).order(:id).to_a
+  # Rails has no strict mode: the default preload already answers nil
+  { strict: "not_found", loaded: notes.map { |n|
+    s = n.subject
+    s.nil? ? nil : (s.is_a?(Article) ? ["Article", s.id] : ["Asset", s.id])
+  } }
+end
+
 travel_to(NOW) do
   (wanted.empty? ? STEPS.keys : wanted).each do |id|
     puts({ step: id, value: STEPS.fetch(id).call }.to_json)

@@ -30,6 +30,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("I15", |db| Box::pin(i15(db))),
     ("I16", |db| Box::pin(i16(db))),
     ("I17", |db| Box::pin(i17(db))),
+    ("I18", |db| Box::pin(i18(db))),
 ];
 
 fn label(e: &Error) -> String {
@@ -255,4 +256,18 @@ async fn i17(db: &Db) -> Value {
     let c = clip.change().size(1).update(db).await.unwrap();
     let again = Asset::find(Id::new(*c.id.get()), db).await.unwrap();
     json!({"kind": c.kind.as_db(), "size": again.size, "name": again.name})
+}
+
+/// I18 a polymorphic reference whose target row is gone: `optional()` loads it as nil (Rails' default).
+async fn i18(db: &Db) -> Value {
+    let doc = Document::find(Id::new(7), db).await.unwrap();
+    Note::new().subject(Id::<Asset>::new(*doc.id.get())).body("on readme").create(db).await.unwrap();
+    doc.delete(db).await.unwrap();
+    let strict = Note::query().with(Note::subject).all(db).await.map(|_| ()).map_err(|e| label(&e));
+    let notes = Note::query().with(Note::subject.optional()).order_by(Note::id).all(db).await.unwrap();
+    json!({"strict": strict.err(), "loaded": notes.iter().map(|n| match n.subject() {
+        Some(NoteSubjectRecord::Asset(a)) => json!(["Asset", a.id.get()]),
+        Some(NoteSubjectRecord::Article(a)) => json!(["Article", a.id.get()]),
+        None => json!(null),
+    }).collect::<Vec<_>>()})
 }

@@ -2707,6 +2707,8 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 # Ok(()) }
 ```
 
+As in Rails, `becomes` and a plain `becomes!`-shaped read do not write the type column: the sibling a `becomes_as` answers has the new kind in memory only, and `.change()..update(db)` on it saves the other columns. Save the new kind with the changeset of `becomes_as_changes::<Cat>()` (Rails `becomes!` followed by `save`).
+
 `rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
 `kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
 `(Dog, Cat)` (Rails `cat.kind_change`).

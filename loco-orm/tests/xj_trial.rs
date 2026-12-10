@@ -86,13 +86,44 @@ async fn guide_soft_delete_keeps_join_rows(db: &Db) -> Result<()> {
     Ok(())
 }
 
+#[model(table = "xj_stickers")]
+pub struct Sticker {
+    pub id: Id<Sticker>,
+    #[morph_to(Issue, Label)]
+    pub subject: StickerSubject,
+}
+
+/// A polymorphic target that is gone: strict preload is `NotFound`, `.optional()` answers nil
+/// (Rails' default `preload(:subject)`), and the other rows still load.
+async fn guide_morph_optional(db: &Db) -> Result<()> {
+    let bug = Label::new().name("keep").create(db).await?;
+    let gone = Issue::new().title("gone").create(db).await?;
+    Sticker::new().subject(bug.id).create(db).await?;
+    Sticker::new().subject(gone.id).create(db).await?;
+    gone.force_delete(db).await?;
+    let strict = Sticker::query().with(Sticker::subject).all(db).await;
+    assert!(matches!(strict, Err(Error::NotFound { .. })));
+    let rows = Sticker::query()
+        .with(Sticker::subject.optional())
+        .order_by(Sticker::id)
+        .all(db)
+        .await?;
+    assert!(rows[0].subject().is_some());
+    assert!(rows[1].subject().is_none());
+    Ok(())
+}
+
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
         raw::execute(statement).run(&db).await?;
     }
-    guide_soft_delete_keeps_join_rows(&db).await
+    raw::execute("CREATE TABLE xj_stickers (id INTEGER PRIMARY KEY AUTOINCREMENT, subject_type TEXT NOT NULL, subject_id INTEGER NOT NULL)")
+        .run(&db)
+        .await?;
+    guide_soft_delete_keeps_join_rows(&db).await?;
+    guide_morph_optional(&db).await
 }
 
 #[tokio::test]
@@ -105,8 +136,13 @@ async fn postgres() -> Result<()> {
     for statement in POSTGRES_DDL {
         raw::execute(statement).run(&db).await?;
     }
+    raw::execute("DROP TABLE IF EXISTS xj_stickers").run(&db).await?;
+    raw::execute("CREATE TABLE xj_stickers (id bigserial PRIMARY KEY, subject_type text NOT NULL, subject_id bigint NOT NULL)")
+        .run(&db)
+        .await?;
     guide_soft_delete_keeps_join_rows(&db).await?;
-    for statement in ["DROP TABLE xj_issues_labels", "DROP TABLE xj_issues", "DROP TABLE xj_labels"] {
+    guide_morph_optional(&db).await?;
+    for statement in ["DROP TABLE xj_stickers", "DROP TABLE xj_issues_labels", "DROP TABLE xj_issues", "DROP TABLE xj_labels"] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

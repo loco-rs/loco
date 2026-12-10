@@ -407,6 +407,8 @@ The attribute goes on the reference field of the model that holds it, and names 
 `#[morph_to(Author, Book)] pub imageable: Imageable`. The type column and the id column are generated
 from it; `Imageable` is the generated enum.
 
+A polymorphic target whose row is gone is `Error::NotFound` for the whole `with(Picture::imageable)` (loco-orm is strict where Rails answers `nil`); `.with(Picture::imageable.optional())` is Rails' behaviour and the accessor then answers an `Option`.
+
 A picture belongs to an author **or** a book. The reference is one field whose type
 is an enum generated from the list of targets:
 
