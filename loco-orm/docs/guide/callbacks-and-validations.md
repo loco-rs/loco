@@ -506,8 +506,8 @@ it to a context.
 # Ok(()) }
 ```
 
-`record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset checks only
-the columns it sets). `errors.associated(Owner::items, results)` files one `is invalid` under the
+`record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset does too since
+D1850: Rails validates the whole record on every save). `errors.associated(Owner::items, results)` files one `is invalid` under the
 relation when any of the associated records' own `validate()` / `valid()` failed (Rails
 `validates_associated`); `associated_with(.., "message")` is `message:`. A `Uuid` key the application
 generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.
@@ -748,3 +748,35 @@ arounds that began run innermost first (D1848, D1917).
 `numericality(in_range = 1..=5)` is Rails' `in: 1..5`: one error `in` ("must be in 1..5"); `in` is a keyword, so the option is
 `in_range`, and only an inclusive range is offered. `#[validate(presence, when = f)]` / `unless = f` is `if:` / `unless:`:
 `f: fn(&Draft<Self>) -> bool` gates every rule of the field (`if` is a keyword too).
+
+## 542. Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)
+
+**Saved changes.** `after_create_changes`, `after_update_changes` and `after_save_changes` take a second argument, the
+`SavedChanges` of the write (Rails `saved_change_to_<attr>?`, `saved_change_to_<attr>`, `attribute_before_last_save`,
+`saved_changes.keys`): `saved.changed(Widget::qty)`, `saved.change(Widget::qty)` (`Some((before, after))`),
+`saved.before(Widget::qty)`, `saved.columns()`, `saved.any()`, `saved.created()`. A create compares every column with nil, an
+update the stored row with the row after the write. They run at the place they were registered among `after_save`.
+Inside `before_*` a callback reads the value a write leaves with `Draft::current(col)` (the set value, else the stored one);
+`Draft::get` answers only what the write sets.
+
+```rust,ignore
+chain.after_save_changes(|row, saved| {
+    if let Some((was, now)) = saved.change(Widget::qty) { audit(row.id, was, now); }
+    Ok(())
+});
+```
+
+**Named, inherited and skipped callbacks.** `chain.name(Point::BeforeSave, "audit")` names the callback registered last at that
+point (Rails `before_save :audit`). A single-table-inheritance subtype takes its base's callbacks with `chain.inherit::<Base>()`,
+called first in its `callbacks`: they run in the base's order on the subtype's row read as the base's (`becomes`), then the
+subtype's own. `chain.skip_callback(Point::BeforeSave, "audit")` switches one inherited callback off, as Rails'
+`skip_callback :save, :before, :audit`; skipping what was not inherited panics when the chain is built. A subtype that does not
+call `inherit` has only its own callbacks (Rails inherits implicitly; here it is one explicit line). Callbacks that build children
+and `after_build` are not inherited.
+
+**Destroy order.** `dependent: :destroy` children go before the owner's own `before_destroy` callbacks, as in Rails when the
+association is declared first; a callback that halts takes them back. `chain.destroy_hooks_before_dependents()` puts the hooks
+first (Rails `before_destroy ..., prepend: true`).
+
+`loco-orm/tests/xi_callback_inherit.rs` and `xi_callback_order.rs` run this page on SQLite and Postgres; the corpus app
+`callbackscope` (21 steps) diffs it against ActiveRecord.

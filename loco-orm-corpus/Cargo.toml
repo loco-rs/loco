@@ -516,3 +516,23 @@ path = "apps/multidb/src/main.rs"
 [[bin]]
 name = "arrayjson"
 path = "apps/arrayjson/src/main.rs"
+
+[[bin]]
+name = "dbdefaults"
+path = "apps/dbdefaults/src/main.rs"
+
+[[bin]]
+name = "delegatedtype"
+path = "apps/delegatedtype/src/main.rs"
+
+[[bin]]
+name = "enumx2"
+path = "apps/enumx2/src/main.rs"
+
+[[bin]]
+name = "i18nerr"
+path = "apps/i18nerr/src/main.rs"
+
+[[bin]]
+name = "stinames"
+path = "apps/stinames/src/main.rs"

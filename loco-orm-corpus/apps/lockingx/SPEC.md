@@ -1,4 +1,4 @@
-# lockingx (D1937)
+# lockingx (D2600)
 
 Row-lock clauses and nesting beyond `locks` (D1846): `lock("FOR UPDATE SKIP LOCKED")`, `NOWAIT`, `FOR NO KEY UPDATE`,
 `FOR KEY SHARE` text per adapter; SKIP LOCKED and NOWAIT between two connections (PostgreSQL; SQLite has no row

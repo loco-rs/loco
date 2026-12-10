@@ -1630,6 +1630,9 @@ struct MorphInfo {
     /// `touch`: the target row's `updated_at` moves when this record is written (Rails
     /// `belongs_to :x, polymorphic: true, touch: true`).
     touch: bool,
+    /// `dependent = delete`: the target row is deleted, callbacks and dependents with it, after this record
+    /// (Rails `belongs_to :x, polymorphic: true, dependent: :destroy`, `delegated_type .., dependent: :destroy`).
+    dependent: bool,
     /// `touch = col`: the target column that moves with `updated_at` (Rails
     /// `belongs_to :x, polymorphic: true, touch: :wheels_owned_at`, D235).
     touch_columns: Vec<Ident>,
@@ -1814,6 +1817,9 @@ struct FieldInfo {
     /// Marked `#[key]` (not only named `id`).
     key_attr: bool,
     has_default: bool,
+    /// `#[column(default_function)]`: the database fills the column with a function or a sequence
+    /// (a nil assigned to it is no change and is left out of the `INSERT`).
+    default_function: bool,
     managed: bool,
     /// The managed timestamp this field is, when it is one.
     stamp: Option<Stamp>,
@@ -2508,6 +2514,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut foreign_key = None;
     let mut id_columns: Vec<String> = Vec::new();
     let mut required = None;
+    let mut dependent = false;
     let mut id_text = false;
     for meta in metas {
         let (path, stored) = match &meta {
@@ -2574,6 +2581,19 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
                     .unwrap_or_else(|| Ident::new("touch", pair.path.span()));
                 touch = true;
                 touch_columns.push(option_ident(&key, pair.value.clone())?);
+                continue;
+            }
+            // `dependent = delete`: the target is destroyed with this record.
+            Meta::NameValue(pair) if pair.path.is_ident("dependent") => {
+                match &pair.value {
+                    Expr::Path(value) if value.path.is_ident("delete") => dependent = true,
+                    other => {
+                        return Err(Error::new(
+                            other.span(),
+                            "a `#[morph_to]` `dependent` is `delete` (through the target's own delete)",
+                        ));
+                    }
+                }
                 continue;
             }
             // `foreign_type = imageable_class`, `foreign_key = imageable_identifier`: the two
@@ -2717,6 +2737,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         record_enum,
         targets,
         touch,
+        dependent,
         touch_columns,
         no_from,
         scope,
@@ -2746,6 +2767,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut column = name.clone();
     let mut key_attr = false;
     let mut has_default = false;
+    let mut default_function = false;
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
     let mut normalize_nil = false;
@@ -2777,6 +2799,10 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     .unwrap_or_default();
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
+                    ("default_function", Meta::Path(_)) => {
+                        has_default = true;
+                        default_function = true;
+                    }
                     ("readonly", Meta::Path(_)) => readonly = true,
                     ("generated", Meta::Path(_)) => gen_col = true,
                     ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
@@ -3154,6 +3180,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         key: key_attr || name == "id",
         key_attr,
         has_default: has_default || lock_version || gen_col,
+        default_function,
         managed,
         stamp,
         lock_version,
@@ -4915,6 +4942,26 @@ impl<'a> Generator<'a> {
                     #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
                 })
             })
+            .chain(self.fields.iter().filter_map(|field| {
+                // `#[morph_to(.., dependent = delete)]`: delete the target row of whichever class the key names.
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                if !morph.dependent {
+                    return None;
+                }
+                let (ident, key_enum) = (&field.ident, &morph.key_enum);
+                let arms = morph.targets.iter().map(|t| {
+                    let (v, ty) = (&t.variant, &t.ty);
+                    quote! { #key_enum::#v(__id) => #p::delete_target::<#ty, E>(::core::clone::Clone::clone(__id), db).await? }
+                });
+                let body = if field.nullable {
+                    quote! { if let ::core::option::Option::Some(__key) = &self.#ident { match __key { #(#arms,)* } } }
+                } else {
+                    quote! { match &self.#ident { #(#arms,)* } }
+                };
+                Some(body)
+            }))
             .collect::<Vec<_>>();
         let depends_after = (!dependents_after.is_empty()).then(|| {
             quote! {
@@ -9422,7 +9469,19 @@ impl<'a> Generator<'a> {
                 }
             })
         });
-        let generated: Vec<Tokens> = generated.chain(tokens).collect();
+        // Rails' partial inserts: a `#[column(default_function)]` column holds nil until it is given a
+        // value, so assigning nil is no change and the column is left out of the `INSERT` (the
+        // database's function or sequence fills it, `RETURNING` reads it back).
+        let nil_left_out = self.fields.iter().filter_map(|f| {
+            if !(f.default_function && f.nullable && matches!(f.kind, FieldKind::Plain)) {
+                return None;
+            }
+            let column = &f.column;
+            Some(quote! {
+                values.retain(|(__n, __b)| !(*__n == #column && ::core::matches!(__b, #p::Bind::Null(_))));
+            })
+        });
+        let generated: Vec<Tokens> = generated.chain(tokens).chain(nil_left_out).collect();
         let normalizes = self.fields.iter().any(|f| f.normalize.is_some());
         let normalized_values =
             normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });
