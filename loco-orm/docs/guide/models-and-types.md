@@ -1433,6 +1433,12 @@ let body = Serializable::new(&author)
 # Ok(()) }
 ```
 
+The keys come out as Rails lists them: in the order `only` names them, else in the model's column order, then each
+included relation in the order `include` names it. A Loco model's column order is its struct's field order (Rails reads
+the table), so declare the fields in the table's order, as `generate model` does. `Spec::method` names a computed key
+for an included level; `root("name")` wraps the outer object only, and an included relation never gets a root.
+`loco-orm-corpus/apps/jsonx2` runs these options against ActiveRecord (D2701).
+
 `only` beats `except`; an STI subtype's inheritance column is left out unless you ask for it; an included
 relation is filtered by its own `Spec`, never the parent's. `.root("author")` wraps the object under a key and
 `to_json_list(&authors, &spec, root)` renders a list. Key order is serde's. A relation that is nil has no key (an empty
