@@ -14160,4 +14160,22 @@ protecting_encrypted_data_sync(|| {
     assert_eq!(encryption_context::current().current_mode(), Mode::Protected);
     assert!(ensure_writable().is_err());
 });
+## 370. Typed `CREATE DATABASE` options (AG, D1368)
+
+`Db::create_database(url, options)` takes the raw clause. `Db::create_database_with(url, &CreateDatabase)` takes
+Rails' `create_database(name, options)` keys as a builder: `owner`, `template`, `encoding` (default `utf8`),
+`locale_provider(LocaleProvider::{Libc, Icu, Builtin})`, `locale`, `collation` (`LC_COLLATE`), `ctype`
+(`LC_CTYPE`), `tablespace` and `connection_limit`. It answers `true` when it created the database and `false`
+when it was there. `CreateDatabase::sql(name)` shows the statement. SQLite ignores the options. An ICU `LOCALE`
+needs PostgreSQL 17; on 16 use `locale_provider(Libc)`.
+
+```rust
+use loco_orm::{CreateDatabase, LocaleProvider};
+
+let opts = CreateDatabase::new().template("template0").collation("C").ctype("C");
+assert_eq!(
+    opts.sql("app"),
+    r#"CREATE DATABASE "app" TEMPLATE = "template0" ENCODING = 'utf8' LC_COLLATE = 'C' LC_CTYPE = 'C'"#
+);
+let _ = LocaleProvider::Icu;
 ```

@@ -7,14 +7,13 @@ error[E0277]: column `post::votes` is `i32`; it cannot be compared with `Expr<()
   |                                               required by a bound introduced by this call
   |
   = help: the trait `loco_orm::expr::Operand<post::votes, i32>` is not implemented for `Expr<(), f64, Nullable>`
-help: the trait `loco_orm::expr::Operand<X, T>` is conditionally implemented for `Expr<S, U, N>`
+help: the trait `loco_orm::expr::Operand<X, T>` is implemented for `Expr<S, U, N>`
  --> src/expr.rs
   |
   | / impl<X, S, U, T, N> Operand<X, T> for Expr<S, U, N>
   | | where
   | |     T: SqlType,
   | |     U: PromoteTo<T>,
-  | |        ------------ unsatisfied requirement introduced here: `f64: loco_orm::expr::PromoteTo<i32>`
   | |     N: Nullability,
   | |     X: IntoExpr<Type = T>,
   | |__________________________^

@@ -522,3 +522,129 @@ pub enum DdlOp {
         copy: Vec<String>,
     },
 }
+
+// Typed `CREATE DATABASE` options (D1368): Rails' `create_database(name, options)` keys
+// as a builder instead of a raw option string.
+
+/// The `LOCALE_PROVIDER` of a new PostgreSQL database.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LocaleProvider {
+    /// `libc`.
+    Libc,
+    /// `icu`.
+    Icu,
+    /// `builtin` (PostgreSQL 17).
+    Builtin,
+}
+
+impl LocaleProvider {
+    pub(crate) const fn sql(self) -> &'static str {
+        match self {
+            Self::Libc => "libc",
+            Self::Icu => "icu",
+            Self::Builtin => "builtin",
+        }
+    }
+}
+
+/// Options for [`Db::create_database_with`](crate::Db::create_database_with). SQLite has
+/// nothing to configure and ignores them. The default encoding is `utf8`, as in Rails.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CreateDatabase {
+    pub(crate) owner: Option<String>,
+    pub(crate) template: Option<String>,
+    pub(crate) encoding: String,
+    pub(crate) locale_provider: Option<LocaleProvider>,
+    pub(crate) locale: Option<String>,
+    pub(crate) collation: Option<String>,
+    pub(crate) ctype: Option<String>,
+    pub(crate) tablespace: Option<String>,
+    pub(crate) connection_limit: Option<i32>,
+}
+
+impl Default for CreateDatabase {
+    fn default() -> Self {
+        Self {
+            owner: None,
+            template: None,
+            encoding: "utf8".to_owned(),
+            locale_provider: None,
+            locale: None,
+            collation: None,
+            ctype: None,
+            tablespace: None,
+            connection_limit: None,
+        }
+    }
+}
+
+impl CreateDatabase {
+    /// The defaults: `ENCODING = 'utf8'` and nothing else.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// `OWNER = "role"`.
+    #[must_use]
+    pub fn owner(mut self, role: impl Into<String>) -> Self {
+        self.owner = Some(role.into());
+        self
+    }
+
+    /// `TEMPLATE = "name"`.
+    #[must_use]
+    pub fn template(mut self, name: impl Into<String>) -> Self {
+        self.template = Some(name.into());
+        self
+    }
+
+    /// `ENCODING = '..'`.
+    #[must_use]
+    pub fn encoding(mut self, encoding: impl Into<String>) -> Self {
+        self.encoding = encoding.into();
+        self
+    }
+
+    /// `LOCALE_PROVIDER = '..'`.
+    #[must_use]
+    pub const fn locale_provider(mut self, provider: LocaleProvider) -> Self {
+        self.locale_provider = Some(provider);
+        self
+    }
+
+    /// `LOCALE = '..'`.
+    #[must_use]
+    pub fn locale(mut self, locale: impl Into<String>) -> Self {
+        self.locale = Some(locale.into());
+        self
+    }
+
+    /// `LC_COLLATE = '..'`.
+    #[must_use]
+    pub fn collation(mut self, collation: impl Into<String>) -> Self {
+        self.collation = Some(collation.into());
+        self
+    }
+
+    /// `LC_CTYPE = '..'`.
+    #[must_use]
+    pub fn ctype(mut self, ctype: impl Into<String>) -> Self {
+        self.ctype = Some(ctype.into());
+        self
+    }
+
+    /// `TABLESPACE = "name"`.
+    #[must_use]
+    pub fn tablespace(mut self, name: impl Into<String>) -> Self {
+        self.tablespace = Some(name.into());
+        self
+    }
+
+    /// `CONNECTION LIMIT = n`.
+    #[must_use]
+    pub const fn connection_limit(mut self, limit: i32) -> Self {
+        self.connection_limit = Some(limit);
+        self
+    }
+}
