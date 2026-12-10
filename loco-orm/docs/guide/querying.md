@@ -8561,6 +8561,15 @@ off, a plain stored value is refused; on, it is read as is and encrypted on the 
 Inside a `preventing_writes()` guard, Rails lets a nested `while_preventing_writes(false)` write again.
 Here the guard hands back the executor it wraps:
 
+```rust,ignore
+let guard = db.preventing_writes();
+Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
+Note::new().body("b").create(guard.allowing_writes()).await?; // lands
+```
+
+`allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
+everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (SQLite, Postgres).
+
 ## 232. Ordering groups, and the model-level shortcuts
 
 A grouped query orders its groups by a grouped column or by an aggregate, with the same
@@ -8757,22 +8766,6 @@ one Loco defect (this one), one Ruby-side artifact (ActiveRecord `upsert_all` st
 unless it is set explicitly), no spec ambiguity. Friction, not bugs: a foreign-key column is a plain `i64` while a
 primary key is `Id<Model>`, so `in_query`/`not_in_query` and joins compare against `Model::id.raw()`; and
 `Model::find(key, db)` answers `NotFound` as an error, so use `Model::filter(..).first(db)` when absence is expected.
-
-## 300. Relation-chain differential generator (ST, D1402)
-
-`loco-orm/tests/qgen_kpi14b.rs` extends the KPI 14 random-query rounds to relations. A parent
-table and a child table (with a nullable column) are seeded; each random tree is a kid predicate
-(comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
-Rust oracle for:
-
-```rust
-let guard = db.preventing_writes();
-Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
-Note::new().body("b").create(guard.allowing_writes()).await?; // lands
-```
-
-`allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
-everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (SQLite, Postgres).
 
 ## 481. Pool preconnect and max_age jitter (SR, D1651)
 
@@ -9333,28 +9326,6 @@ Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)`
 `set_schema_search_path(&[..])`. `SchemaReader::schema_names()` lists schemas,
 `pk_and_sequence_for(table)` returns a `PkSequence` (the key column and its sequence), and
 `set_pk_sequence(table, value)` sets that sequence so the next key is `value + 1`.
-
-## 410. Row-value ordering, the keyset predicate (HP, D1155)
-
-```rust,ignore
-// Book.where("(created_at, id) > (?, ?)", cursor_at, cursor_id).order(:created_at, :id).limit(25)
-let page = Book::filter((Book::created_at, Book::id).gt((cursor_at, cursor_id)))
-    .order_by(Book::created_at)
-    .order_by(Book::id)
-    .limit(25)
-    .all(db)
-    .await?;
-```
-
-A tuple of 2-4 columns or expressions compares as a row value. Beside `in_list` and `not_in_list` it has
-`gt`, `ge`, `lt` and `le`, each taking one tuple of values typed like the columns (a `Timestamp` and an
-`Id<Book>` here, so a cursor of the wrong type does not compile). The comparison is lexicographic, as SQL
-defines it: `(day, seq) > (1, 2)` is true for `(2, 1)`, which a column-by-column `AND` would miss. It renders
-`(a, b) > (?, ?)` on SQLite (3.15 and later) and `(a, b) > ($1, $2)` on PostgreSQL. Order by the same columns,
-in the same direction, so the pages do not overlap; an index over them is what makes any page cheap. A NULL in
-either side makes the comparison NULL, so the rows it reaches are left out, as with any SQL comparison.
-`tests/d1155_row_compare.rs` runs it on both backends and pins the SQL. The `Keyset` cursor type of the note in
-§4 is still planned; this predicate is the part of it that needs the database.
 
 ## 411. Numeric promotion: decimal × integer, and integers of different widths (HP, D1156)
 
