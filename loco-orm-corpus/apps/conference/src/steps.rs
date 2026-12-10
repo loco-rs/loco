@@ -439,6 +439,7 @@ async fn c07(db: &Db) -> Value {
             .unwrap(),
     );
     let some_talks = Speaker::filter(Speaker::talks.exists())
+        .distinct()
         .count(db)
         .await
         .unwrap();

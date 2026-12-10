@@ -78,6 +78,38 @@ name = "billing"
 path = "apps/billing/src/main.rs"
 
 [[bin]]
+name = "franchise"
+path = "apps/franchise/src/main.rs"
+
+[[bin]]
+name = "catalog"
+path = "apps/catalog/src/main.rs"
+
+[[bin]]
+name = "workflow"
+path = "apps/workflow/src/main.rs"
+
+[[bin]]
+name = "migrations"
+path = "apps/migrations/src/main.rs"
+
+[[bin]]
+name = "whereassoc"
+path = "apps/whereassoc/src/main.rs"
+
+[[bin]]
+name = "findcreate"
+path = "apps/findcreate/src/main.rs"
+
+[[bin]]
+name = "attrassign"
+path = "apps/attrassign/src/main.rs"
+
+[[bin]]
+name = "throughx"
+path = "apps/throughx/src/main.rs"
+
+[[bin]]
 name = "readonlyx"
 path = "apps/readonlyx/src/main.rs"
 
@@ -88,6 +120,18 @@ path = "apps/cachekeyx/src/main.rs"
 [[bin]]
 name = "aggregatesx"
 path = "apps/aggregatesx/src/main.rs"
+
+[[bin]]
+name = "selectx"
+path = "apps/selectx/src/main.rs"
+
+[[bin]]
+name = "wherex"
+path = "apps/wherex/src/main.rs"
+
+[[bin]]
+name = "ordersx"
+path = "apps/ordersx/src/main.rs"
 
 [dependencies]
 sha2 = "0.10"
@@ -564,3 +608,35 @@ path = "apps/scopingx/src/main.rs"
 [[bin]]
 name = "securepass2"
 path = "apps/securepass2/src/main.rs"
+
+[[bin]]
+name = "autosavex"
+path = "apps/autosavex/src/main.rs"
+
+[[bin]]
+name = "bulkops"
+path = "apps/bulkops/src/main.rs"
+
+[[bin]]
+name = "callbacks"
+path = "apps/callbacks/src/main.rs"
+
+[[bin]]
+name = "counters"
+path = "apps/counters/src/main.rs"
+
+[[bin]]
+name = "marketplace"
+path = "apps/marketplace/src/main.rs"
+
+[[bin]]
+name = "nested"
+path = "apps/nested/src/main.rs"
+
+[[bin]]
+name = "replicas"
+path = "apps/replicas/src/main.rs"
+
+[[bin]]
+name = "i18nerr2"
+path = "apps/i18nerr2/src/main.rs"

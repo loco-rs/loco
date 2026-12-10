@@ -872,7 +872,18 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         C: IntoCond<S, I>,
     {
-        self.ast.and_filter(condition.into_cond_node());
+        let (node, lifts) = condition.into_cond_parts();
+        for lift in lifts {
+            // Rails `where.associated` / `where.missing`: join the association, test the joined table (D1891).
+            let alias = (lift.push)(&mut self.ast, lift.missing);
+            let column = Node::column(alias, lift.column);
+            self.ast.and_filter(if lift.missing {
+                Node::IsNull(Box::new(column))
+            } else {
+                Node::IsNotNull(Box::new(column))
+            });
+        }
+        self.ast.and_filter(node);
         self
     }
 
@@ -3319,7 +3330,17 @@ impl<S, T> Select<S, T> {
     where
         C: IntoCond<S, I>,
     {
-        self.ast.and_filter(condition.into_cond_node());
+        let (node, lifts) = condition.into_cond_parts();
+        for lift in lifts {
+            let alias = (lift.push)(&mut self.ast, lift.missing);
+            let column = Node::column(alias, lift.column);
+            self.ast.and_filter(if lift.missing {
+                Node::IsNull(Box::new(column))
+            } else {
+                Node::IsNotNull(Box::new(column))
+            });
+        }
+        self.ast.and_filter(node);
         self
     }
 
@@ -3403,6 +3424,13 @@ impl<S, T> Select<S, T> {
     pub async fn many<E: Executor>(mut self, db: &E) -> Result<bool> {
         self.ast.cap(2);
         Ok(count_rows::<E>(self.ast, db).await? > 1)
+    }
+
+    /// Whether this select returns exactly one row (Rails `select(..).one?`): counts at most
+    /// two.
+    pub async fn exactly_one<E: Executor>(mut self, db: &E) -> Result<bool> {
+        self.ast.cap(2);
+        Ok(count_rows::<E>(self.ast, db).await? == 1)
     }
 
     /// Whether this select returns a row (Rails `select(..).group(..).exists?`): the
@@ -3838,7 +3866,10 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// [`Query::find_or_create_by`] is not. The insert runs in a savepoint when the
     /// executor is a transaction, so the failed insert leaves it usable. The read back is
     /// `rewhere(condition)` and `take` (no implicit order); it takes no row lock, where Rails'
-    /// `take!` locks the row inside a transaction. A missing row is `Error::NotFound`.
+    /// `take!` locks the row inside a transaction. A missing row is `Error::NotFound`. A failed
+    /// validation (a `unique` rule included) is the insert's own error and is returned as it
+    /// is: Rails' `create` hands back the invalid record without raising, so no row is read
+    /// back (D1893).
     pub async fn create_or_find_by<E, N, C, I>(
         self,
         condition: C,
@@ -3886,7 +3917,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         };
         match outcome {
             Ok(made) => Ok((made, true)),
-            Err(error) if error.is_unique_violation() || taken(&error) => {
+            Err(error) if error.is_unique_violation() => {
                 // `take!`: no implicit order, and no row lock is taken (Rails locks the row when
                 // a transaction is open).
                 match reread.take(db).await? {
@@ -3897,15 +3928,6 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
             Err(error) => Err(error),
         }
     }
-}
-
-/// Whether a validation error is a failed `unique` rule.
-fn taken(error: &Error) -> bool {
-    error.validation().is_some_and(|errors| {
-        errors
-            .details()
-            .any(|(_, kind, _)| *kind == crate::error::ErrorKind::Taken)
-    })
 }
 
 /// An executor that may run a write of `M`: the pool (which opens a transaction when

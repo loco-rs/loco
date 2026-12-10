@@ -1435,6 +1435,37 @@ pub fn trim_char(value: String) -> String {
     value.trim_end_matches(' ').to_owned()
 }
 
+/// A decimal read from a `#[column(decimal(P, S))]` column, cast as Rails' decimal type casts it (D1854, activemodel
+/// `type/decimal.rb` `cast_value` / `convert_float_to_big_decimal` / `apply_scale`): rounded to the scale `S`, then to `P`
+/// significant digits (`Float::DIG + 1`, 16, at most). SQLite keeps a decimal as a float or integer and holds more
+/// than the column declares; PostgreSQL's `numeric(P, S)` already does not, so the cast changes nothing there.
+#[doc(hidden)]
+#[must_use]
+pub fn cast_decimal<const P: u32, const S: u32>(value: Decimal) -> Decimal {
+    use rust_decimal::RoundingStrategy::MidpointAwayFromZero;
+    // BigDecimal rounds half up (away from zero), not to even.
+    let scaled = value.round_dp_with_strategy(S, MidpointAwayFromZero);
+    let digits = P.min(16);
+    if digits == 0 || scaled.is_zero() {
+        return scaled;
+    }
+    // Digits of the integer part, then what is left of `P` for the fraction.
+    let mut whole = scaled.trunc().abs();
+    let mut integer_digits = 0u32;
+    while !whole.is_zero() {
+        whole = (whole / Decimal::TEN).trunc();
+        integer_digits += 1;
+    }
+    if integer_digits >= digits {
+        let mut unit = Decimal::ONE;
+        for _ in 0..(integer_digits - digits) {
+            unit *= Decimal::TEN;
+        }
+        return (scaled / unit).round_dp_with_strategy(0, MidpointAwayFromZero) * unit;
+    }
+    scaled.round_dp_with_strategy(digits - integer_digits, MidpointAwayFromZero)
+}
+
 // ---- the attribute API: a typed cast between what is assigned, what the model holds and what the
 // column stores (D266, Rails `attribute :name, Type, default:`) ----
 

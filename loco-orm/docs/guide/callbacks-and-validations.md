@@ -784,3 +784,64 @@ first (Rails `before_destroy ..., prepend: true`).
 ## 544. Rollback callbacks run once per row (XB, D2105)
 
 A row written several times in a transaction (created, updated, destroyed) that rolls back gets its `after_rollback` callbacks once, with the action of its whole life in the transaction: created and updated is a create, created and destroyed is a destroy (Rails `unique_records`). Rows run in the order they were first written, for commit and rollback alike. `loco-orm-corpus/apps/txcallbacksx2` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 546. Callback order that follows declaration order (XE, D1836)
+
+In Rails `has_many :tasks, dependent: :destroy` and `accepts_nested_attributes_for :tasks` register callbacks
+(a `before_destroy` and an `after_create` / `after_update` autosave) at the line the association is declared, so a
+callback written above or below it runs before or after the nested saves and the cascade. A Loco chain says where with two
+markers; the default (no marker) puts the cascade before every `before_destroy` (D1925).
+
+```rust,ignore
+impl Callbacks for Project {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .autosave(Project::tasks)   // nested entries are saved here, before the callbacks below
+            .dependents()               // `dependent` cascades run here, before the before_destroy below
+            .after_create(|p| { /* sees the saved tasks */ Ok(()) })
+            .before_destroy(|p| { /* sees the tasks gone */ Ok(()) });
+    }
+}
+```
+
+A destroy queues its own `after_commit` / `after_rollback` before the ones of the records it destroys with it, as Rails does
+(the parent joins the transaction when its destroy starts), so `parent.commit` runs before `child.commit`.
+`tests/xe_callback_order.rs` runs it on SQLite and PostgreSQL; the corpus app `workflow` runs the same shapes against ActiveRecord.
+
+## 551. Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names (XI, D2800)
+
+The typed `Messages` catalog reads like Rails' I18n tree, one `Messages` per locale (`Locales` holds them and the fallback
+chain). Corpus app `i18nerr2` diffs 18 steps of it against ActiveRecord on `activerecord.errors.*`, `errors.*` and
+`activerecord.attributes` / `activerecord.models` keys.
+
+```rust,ignore
+let m = Messages::new()
+    .format("%{message} (%{attribute})")                           // errors.format
+    .model_format::<Post>("%{attribute}: %{message}")              // activerecord.errors.models.post.format
+    .attribute_format(Post::title, "!! %{message}")                // ...post.attributes.title.format
+    .customize_full_message()                                      // ActiveModel::Error.i18n_customize_full_message = true
+    .global_attribute_message(Post::title, &ErrorKind::Blank, "G") // errors.attributes.title.blank
+    .model_name_forms::<Post>("Article", "Articles")               // activerecord.models.post: {one:, other:}
+    .message(&ErrorKind::TooShort { count: 0 }, "%{attribute} of %{model} needs %{count}+ (got %{value})");
+let errors = m.translate::<Post>(&post.validate().unwrap_err());
+let lines = m.full_messages::<Post>(&errors);                      // errors.full_messages under the formats
+m.human_model_name_count::<Post>(2);                               // Post.model_name.human(count: 2)
+m.human_attribute::<Post>("author_name", Some("Fallback"));        // human_attribute_name("author_name", default: ..)
+```
+
+- **Order of scopes** (Rails' `generate_message` keys): for the model and then each model it inherits from (`inherits::<Child, Parent>()`,
+  `lookup_ancestors`) the attribute's entry, then the model's; then `activerecord.errors.messages` (`message`), then
+  `errors.attributes.<attr>` (`global_attribute_message`), then `errors.messages` (`default_message`), then the built-in text.
+- **`%{value}`** is the refused value as text (`""` for NULL). Every `#[validate]` rule records it; `translate_with_values` takes the
+  caller's. **`%{model}`** is `model_name.human` (the `one` form). A rule's own `message = ".."` is interpolated too.
+- **Formats.** `errors.format` always applies; the model and attribute formats only after `customize_full_message()`, as Rails
+  leaves `i18n_customize_full_message` off by default. `full_messages` of an error on `base` is the message alone.
+- `model_name.human(count:)` picks `one` for 1 and `other` otherwise; a plain `model_name` string serves every count.
+- `record_invalid("Not saved: %{errors}")` fills `%{errors}` with the full messages (`record_invalid_message_of::<M>` writes them under the
+  catalog's names and formats).
+- `#[validate(inclusion = ["draft", "live"])]` takes a list of string literals on a `String` column (Rails `in: %w[draft live]`).
+
+A typed-API difference, intentional: Rails finds `lookup_ancestors` from the class tree, here a single-table-inheritance subtype lists
+its base once in the catalog (`inherits`).
+
+`loco-orm/tests/xi_i18n_messages.rs` runs this page on SQLite and Postgres.

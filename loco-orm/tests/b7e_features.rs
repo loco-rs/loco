@@ -368,18 +368,25 @@ async fn create_or_find_by_under_unique_violation(db: &Db) -> Result<()> {
         .create_or_find_by(Tag::name.eq("y"), Tag::new().qty(1).name("y"), db)
         .await?;
     assert!(created);
-    // The row exists: the insert fails on the unique rule, the row is read back, and an
-    // enclosing transaction is still usable (the insert ran in a savepoint).
+    // The row exists and the model validates `unique`: Rails' `create` returns the invalid record
+    // without raising, so `create_or_find_by` reads nothing back (D1893); here that is the
+    // validation error, and an enclosing transaction is still usable.
     db.transaction(async |tx| {
-        let (found, created) = Tag::query()
+        let refused = Tag::query()
             .create_or_find_by(Tag::name.eq("y"), Tag::new().qty(2).name("y"), tx)
-            .await?;
-        assert!(!created);
-        assert_eq!(found.id, made.id);
+            .await;
+        assert!(
+            refused
+                .as_ref()
+                .err()
+                .is_some_and(|e| e.validation().is_some()),
+            "{refused:?}"
+        );
         assert_eq!(Tag::query().count(tx).await?, 1);
         Ok::<_, loco_orm::Error>(())
     })
     .await?;
+    let _ = made;
     // An index-only unique column, inside a transaction: the refused insert must not abort
     // it (on PostgreSQL), so a later statement in the same transaction still runs.
     Slug::new().code("same").create(db).await?;
