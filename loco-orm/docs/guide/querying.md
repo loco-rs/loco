@@ -580,7 +580,7 @@ Rails returns a hash from `group(:status).count`; Loco returns the rows, and
 # async fn run(db: &Db) -> Result<()> {
 let big_spenders: Vec<(Id<Customer>, Option<Decimal>)> = Order::query()
     .group_by(Order::customer_id)
-    .having(sum(Order::total).gt(Decimal::new(200, 0)))
+    .having(sum(Order::total).gt(Decimal::new(200, 0)))   // `having` comes before `select`
     .select((Order::customer_id, sum(Order::total)))
     .all(db).await?;
 # let _ = big_spenders;
@@ -1065,7 +1065,8 @@ the create shape (`Tag::new().name("rust")`) in a variable instead.
 Two verbs, named for what comes back: `raw::query` returns rows, `raw::execute`
 returns the number of rows affected. Both bind parameters and end in a terminal
 that takes the executor, like every other call. `bind` takes any column type and also a
-`&str` (bound as text).
+`&str` (bound as text). `raw` comes with the prelude, so `raw::query(..)` needs no extra import (it is also
+reachable as `loco_orm::raw`).
 
 ```rust
 # use loco_orm::{prelude::*, raw, guide::bookstore::*};

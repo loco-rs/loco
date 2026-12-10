@@ -1507,7 +1507,8 @@ pub trait Record: Keyed {
         crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
     }
 
-    /// Start a changeset for this record.
+    /// Start a changeset for this record. Takes the record by value: `update` returns the
+    /// new one, so read any field you still need from the old record first (or `clone()` it).
     fn change(self) -> Self::Changes<OneRow>
     where
         Self: Writable,
@@ -1515,7 +1516,7 @@ pub trait Record: Keyed {
         Changes::for_record(self).into()
     }
 
-    /// Delete this row.
+    /// Delete this row. Takes the record by value: copy its `id` first if you still need it.
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,
