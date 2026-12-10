@@ -18,7 +18,9 @@ pub const ALL: &[(&str, Step)] = &[
 /// `t.string("s").limit(20).default("x")` -> (`string`, [`"s"`], [(`limit`, `20`), (`default`, `"x"`)]).
 fn call_chain(line: &str) -> Option<(String, Vec<String>, Vec<(String, String)>)> {
     let line = line.trim().trim_end_matches(';');
-    let rest = line.strip_prefix("t.").or_else(|| line.strip_prefix("s."))?;
+    let rest = line
+        .strip_prefix("t.")
+        .or_else(|| line.strip_prefix("s."))?;
     let mut calls: Vec<(String, String)> = Vec::new();
     let mut depth = 0i32;
     let mut in_str = false;
@@ -148,8 +150,20 @@ fn parse(text: &str) -> Map<String, Value> {
         let l = line.trim();
         if l.starts_with("s.create_table(") {
             finish(&mut tables, current.take());
-            let name = unq(l.trim_start_matches("s.create_table(").split(',').next().unwrap_or(""));
-            current = Some((name, Parsed { columns: vec![], indexes: vec![], checks: vec![], fks: vec![] }));
+            let name = unq(l
+                .trim_start_matches("s.create_table(")
+                .split(',')
+                .next()
+                .unwrap_or(""));
+            current = Some((
+                name,
+                Parsed {
+                    columns: vec![],
+                    indexes: vec![],
+                    checks: vec![],
+                    fks: vec![],
+                },
+            ));
             continue;
         }
         if l.starts_with("s.add_foreign_key(") {
@@ -161,19 +175,32 @@ fn parse(text: &str) -> Map<String, Value> {
                 fk.insert("to".into(), json!(unq(&args[2])));
                 for (n, a) in chain {
                     if n == "on_delete" {
-                        fk.insert("on_delete".into(), json!(a.trim_start_matches("OnDelete::").to_lowercase()));
+                        fk.insert(
+                            "on_delete".into(),
+                            json!(a.trim_start_matches("OnDelete::").to_lowercase()),
+                        );
                     }
                 }
                 finish_fk(&mut tables, fk);
             }
             continue;
         }
-        let Some((_, parsed)) = current.as_mut() else { continue };
-        let Some((method, args, chain)) = call_chain(l) else { continue };
+        let Some((_, parsed)) = current.as_mut() else {
+            continue;
+        };
+        let Some((method, args, chain)) = call_chain(l) else {
+            continue;
+        };
         match method.as_str() {
-            "id" => parsed.columns.push(json!({"name": "id", "type": "bigint", "pk": true})),
+            "id" => parsed
+                .columns
+                .push(json!({"name": "id", "type": "bigint", "pk": true})),
             "index" => {
-                let cols: Vec<String> = args[0].trim_matches(['[', ']']).split(',').map(unq).collect();
+                let cols: Vec<String> = args[0]
+                    .trim_matches(['[', ']'])
+                    .split(',')
+                    .map(unq)
+                    .collect();
                 let mut ix = Map::new();
                 ix.insert("columns".into(), json!(cols));
                 ix.insert("unique".into(), json!(false));
@@ -186,7 +213,10 @@ fn parse(text: &str) -> Map<String, Value> {
                             ix.insert("unique".into(), json!(true));
                         }
                         "where_" => {
-                            ix.insert("where".into(), json!(unq(&a).to_lowercase().replace(' ', "")));
+                            ix.insert(
+                                "where".into(),
+                                json!(unq(&a).to_lowercase().replace(' ', "")),
+                            );
                         }
                         _ => {}
                     }
@@ -194,7 +224,9 @@ fn parse(text: &str) -> Map<String, Value> {
                 parsed.indexes.push(Value::Object(ix));
             }
             "check" => {
-                parsed.checks.push(json!({"name": unq(&args[0]), "expr": unq(&args[1]).replace(' ', "")}));
+                parsed
+                    .checks
+                    .push(json!({"name": unq(&args[0]), "expr": unq(&args[1]).replace(' ', "")}));
             }
             m => {
                 let mut col = Map::new();
@@ -202,7 +234,10 @@ fn parse(text: &str) -> Map<String, Value> {
                 col.insert("type".into(), json!(norm_type(m)));
                 col.insert("null".into(), json!(false));
                 if m == "decimal" && args.len() == 3 {
-                    col.insert("precision".into(), json!(args[1].parse::<i64>().unwrap_or(0)));
+                    col.insert(
+                        "precision".into(),
+                        json!(args[1].parse::<i64>().unwrap_or(0)),
+                    );
                     col.insert("scale".into(), json!(args[2].parse::<i64>().unwrap_or(0)));
                 }
                 for (n, a) in chain {
@@ -237,11 +272,17 @@ fn parse(text: &str) -> Map<String, Value> {
 }
 
 fn finish_fk(tables: &mut Map<String, Value>, fk: Map<String, Value>) {
-    let table = fk.get("table").and_then(Value::as_str).unwrap_or("").to_owned();
+    let table = fk
+        .get("table")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
     if let Some(t) = tables.get_mut(&table).and_then(Value::as_object_mut) {
         let mut entry = fk.clone();
         entry.remove("table");
-        t.get_mut("fks").and_then(Value::as_array_mut).map(|a| a.push(Value::Object(entry)));
+        t.get_mut("fks")
+            .and_then(Value::as_array_mut)
+            .map(|a| a.push(Value::Object(entry)));
     }
 }
 
