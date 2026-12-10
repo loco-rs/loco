@@ -24,7 +24,7 @@ fn base(s: &mut Schema) {
     });
     s.create_table("posts", |t| {
         t.id();
-        t.references("author_id", "authors");
+        t.references("author_id", "authors").foreign_key(true);
         t.string("title");
         t.text("body").null();
         t.integer("votes").default(0);
@@ -65,7 +65,7 @@ macro_rules! inversion {
 inversion!(create_table, |s| {
     s.create_table("comments", |t| {
         t.id();
-        t.references("post_id", "posts")
+        t.references("post_id", "posts").foreign_key(true)
             .on_delete(OnDelete::Cascade);
         t.text("body");
         t.enum_text("state", ["draft", "live"]).default("draft");
@@ -200,7 +200,7 @@ inversion!(add_reference, |s| {
 });
 
 inversion!(remove_reference, |s| {
-    s.remove_reference("posts", "author_id", "authors");
+    s.remove_reference("posts", "author_id", "authors").foreign_key(true);
 });
 
 inversion!(add_check, |s| s.add_check(

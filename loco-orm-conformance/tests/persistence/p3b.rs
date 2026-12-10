@@ -207,6 +207,7 @@ async fn persistence__test_update_columns_touch_option_updates_timestamps() {
     let written = StampedTopic::filter(StampedTopic::id.eq(Id::new(topics::FIRST)))
         .change()
         .title("super_title")
+        .touch()
         .update_all(&tx)
         .await;
     written.unwrap();

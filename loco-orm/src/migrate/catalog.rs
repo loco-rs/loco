@@ -444,6 +444,7 @@ impl Catalog {
                                 .expression
                                 .as_deref()
                                 .is_some_and(|e| mentions(e, name))
+                            && !index.where_.as_deref().is_some_and(|w| mentions(w, name))
                     });
                 }
             }
@@ -1057,10 +1058,14 @@ impl Catalog {
         if let Some(table) = rebuild_table {
             let table = table.clone();
             let before = self.known(&table)?.def.clone();
+            let indexes_before = self.known(&table)?.indexes.clone();
             // A column the replayed schema does not know is still a rebuild, as in Rails
             // (sqlite3_adapter `remove_column` -> `alter_table`): the copy leaves it out
             // and nothing raises (migration_test L283, D1829 supersedes D2019 part 1).
             self.apply(op);
+            if let DdlOp::RemoveColumn { name, .. } = op {
+                self.keep_narrowed_indexes(&table, name, indexes_before);
+            }
             return self.rebuild(&table, &before);
         }
         if let DdlOp::AddEnumValue { name, .. } = op {
@@ -1160,6 +1165,31 @@ impl Catalog {
                 dialect: Dialect::Sqlite,
                 statement: None,
             })),
+        }
+    }
+
+    /// SQLite `remove_column` rebuilds the table, and Rails' `copy_table_indexes`
+    /// (`sqlite3_adapter.rb:683-705`) keeps an index on the columns that are left, under its
+    /// old name, with its `unique`, `where` and order. Only an index left with no column goes
+    /// (`apply` drops every index that names the column, which is what PostgreSQL does).
+    fn keep_narrowed_indexes(&mut self, table: &str, removed: &str, before: Vec<IndexDef>) {
+        let Some(t) = self.table_mut(table) else {
+            return;
+        };
+        for mut index in before {
+            let reads_it = index.where_.as_deref().is_some_and(|w| mentions(w, removed));
+            if index.expression.is_some() || reads_it || !index.columns.iter().any(|c| c == removed) {
+                continue;
+            }
+            index.columns.retain(|c| c != removed);
+            if index.columns.is_empty() {
+                continue;
+            }
+            index.include.retain(|c| c != removed);
+            index.desc.retain(|c| c != removed);
+            index.opclass.retain(|(c, _)| c != removed);
+            index.lengths.retain(|(c, _)| c != removed);
+            t.indexes.push(index);
         }
     }
 

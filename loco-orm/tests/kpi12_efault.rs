@@ -550,14 +550,14 @@ async fn e_conn_blackhole() {
                 Phase::InTransaction,
                 Phase::AutocommitWrite,
             ],
-        ) || matches!(e, Error::PoolTimeout)
+        ) || matches!(e, Error::PoolTimeout { .. })
     };
 
     // Read on the live connection, then write, then transaction, all into the blackhole.
     r.proxy.mode(Mode::Blackhole);
     let e = timed("read", names(&r.through)).await.unwrap_err();
     assert!(
-        lost(&e, &[Phase::BeforeSend]) || matches!(e, Error::PoolTimeout),
+        lost(&e, &[Phase::BeforeSend]) || matches!(e, Error::PoolTimeout { .. }),
         "{e:?}"
     );
     let e = timed("write", Item::new().name("bh-w").create(&r.through))
@@ -676,7 +676,7 @@ async fn e_server_restart() {
                 Phase::InTransaction,
                 Phase::AutocommitWrite,
             ],
-        ) || matches!(e, Error::PoolTimeout)
+        ) || matches!(e, Error::PoolTimeout { .. })
     };
 
     // In flight: the backend ends under an open transaction.
@@ -758,28 +758,28 @@ async fn e_server_down() {
 
     let e = timed("read", names(&r.through)).await.unwrap_err();
     assert!(
-        matches!(e, Error::PoolTimeout) || lost(&e, &[Phase::BeforeSend]),
+        matches!(e, Error::PoolTimeout { .. }) || lost(&e, &[Phase::BeforeSend]),
         "read: {e:?}"
     );
     let e = timed("write", Item::new().name("dn-w").create(&r.through))
         .await
         .unwrap_err();
     assert!(
-        matches!(e, Error::PoolTimeout) || lost(&e, &[Phase::BeforeSend]),
+        matches!(e, Error::PoolTimeout { .. }) || lost(&e, &[Phase::BeforeSend]),
         "write: {e:?}"
     );
     let e = timed("tx", tx_pair(&r.through, "dn-a", "dn-b"))
         .await
         .unwrap_err();
     assert!(
-        matches!(e, Error::PoolTimeout) || lost(&e, &[Phase::BeforeSend]),
+        matches!(e, Error::PoolTimeout { .. }) || lost(&e, &[Phase::BeforeSend]),
         "tx: {e:?}"
     );
     let e = timed("bulk", bulk(&r.through, "dn-bulk", 20))
         .await
         .unwrap_err();
     assert!(
-        matches!(e, Error::PoolTimeout) || lost(&e, &[Phase::BeforeSend]),
+        matches!(e, Error::PoolTimeout { .. }) || lost(&e, &[Phase::BeforeSend]),
         "bulk: {e:?}"
     );
     assert!(

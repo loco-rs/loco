@@ -2029,6 +2029,8 @@ pub struct Changes<M, T> {
     skip_validation: bool,
     contexts: u64,
     no_touch: bool,
+    /// `update_columns(.., touch: true)`: an `update_all` that also stamps `updated_at`.
+    touch_rows: bool,
     /// The lock version this write expects the row to hold (`expect_lock_version`).
     expect_lock: Option<i64>,
     /// `keep_version`: a bulk write leaves the `#[lock_version]` column where it is.
@@ -2048,6 +2050,7 @@ impl<M: Clone, T> Clone for Changes<M, T> {
             skip_validation: self.skip_validation,
             contexts: self.contexts,
             no_touch: self.no_touch,
+            touch_rows: self.touch_rows,
             expect_lock: self.expect_lock,
             keep_lock: self.keep_lock,
             cascades: self.cascades.clone(),
@@ -2223,6 +2226,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             skip_validation: false,
             contexts: 0,
             no_touch: false,
+            touch_rows: false,
             expect_lock: None,
             keep_lock: false,
             cascades: Vec::new(),
@@ -2847,6 +2851,14 @@ impl<M: Writable> Changes<M, ManyRows> {
         self
     }
 
+    /// Also stamp every `#[timestamp(updated)]` column in this `update_all`: Rails
+    /// `update_columns(.., touch: true)`. `update_all` alone is a bare UPDATE.
+    #[must_use]
+    pub const fn touch(mut self) -> Self {
+        self.touch_rows = true;
+        self
+    }
+
     /// Kept for generated code: `update_all` always moves the `#[lock_version]` up by one,
     /// as Rails' does.
     #[doc(hidden)]
@@ -2863,6 +2875,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             skip_validation: false,
             contexts: 0,
             no_touch: false,
+            touch_rows: false,
             expect_lock: None,
             keep_lock: false,
             cascades: Vec::new(),
@@ -2871,8 +2884,10 @@ impl<M: Writable> Changes<M, ManyRows> {
         }
     }
 
-    /// One `UPDATE … WHERE`; returns the number of rows written. `updated_at` is set
-    /// too. With no setter called no statement is sent.
+    /// One `UPDATE … WHERE`; returns the number of rows written. Like Rails'
+    /// `Relation#update_all` it is a bare `UPDATE`: `updated_at` is not stamped (use
+    /// [`touch_all`](Self::touch_all), or set the column), and a `#[lock_version]` moves up
+    /// by one. With no setter called no statement is sent.
     pub async fn update_all<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,
@@ -2920,6 +2935,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             target,
             no_touch,
             keep_lock,
+            touch_rows,
             ..
         } = self;
         let Target::Query(query) = target else {
@@ -2969,7 +2985,8 @@ impl<M: Writable> Changes<M, ManyRows> {
                 sets.push((column, Node::Bind(stamp_bind::<M>(column, moment))));
             }
         }
-        if !no_touch && M::RECORD_TIMESTAMPS {
+        // Rails `update_all` is a bare UPDATE (relation.rb:602-642): only `touch_all` stamps.
+        if (touch_only || touch_rows) && !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((

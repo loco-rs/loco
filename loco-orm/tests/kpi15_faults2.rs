@@ -231,7 +231,7 @@ async fn pool_exhausted_while_a_savepoint_is_open_times_out_the_waiters_only() {
         .collect();
     for w in waiters {
         let err = w.await.unwrap().unwrap_err();
-        assert!(matches!(err, Error::PoolTimeout), "{err:?}");
+        assert!(matches!(err, Error::PoolTimeout { .. }), "{err:?}");
         assert!(err.is_retryable());
     }
     assert!(
@@ -301,7 +301,7 @@ async fn pool_reentry_inside_a_savepoint_is_a_typed_timeout_not_a_hang() {
     .unwrap();
     assert!(started.elapsed() < BOUND, "{:?}", started.elapsed());
     let err = caught.into_inner().expect("the re-entry succeeded");
-    assert!(matches!(err, Error::PoolTimeout), "{err:?}");
+    assert!(matches!(err, Error::PoolTimeout { .. }), "{err:?}");
     assert!(err.is_retryable());
     assert_eq!(ids(&watch, "kf2_reentry").await, vec![1, 3]);
     recovered(&db, &watch).await;

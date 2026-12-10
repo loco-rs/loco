@@ -19,7 +19,7 @@ fn base(s: &mut Schema) {
     s.create_table("posts", |t| {
         t.id();
         t.string("title").null();
-        t.references("user_id", "users");
+        t.references("user_id", "users").foreign_key(true);
         t.timestamps();
     });
 }
@@ -27,7 +27,7 @@ fn base(s: &mut Schema) {
 fn strip(s: &mut Schema) {
     s.change_table("posts", |t| {
         t.remove_timestamps();
-        t.remove_reference("user_id", "users");
+        t.remove_reference("user_id", "users").foreign_key(true);
     });
 }
 
@@ -83,23 +83,24 @@ fn strict(s: &mut Schema) {
     s.change_table("posts", |t| t.remove("nope"));
 }
 
+/// Rails' own answer to `if_exists` / `if_not_exists` in a `change_table` block: a
+/// conditional clause, `t.remove(..) if t.column_exists?(..)`.
 fn guarded(s: &mut Schema) {
     s.change_table("posts", |t| {
-        t.remove_if_exists("nope");
-        t.remove_if_exists("title");
-        // Rails rejects `if_not_exists:` inside `change_table` (ArgumentError, D1830); the
-        // conditional form is `t.column_exists?`.
+        if t.column_exists("nope") {
+            t.remove("nope");
+        }
+        if t.column_exists("title") {
+            t.remove("title");
+        }
         if !t.column_exists("slug") {
             t.string("slug").null();
-        }
-        if !t.column_exists("title2") {
-            t.string("title2").null();
         }
     });
 }
 
 #[tokio::test]
-async fn remove_if_exists_and_add_if_not_exists_in_a_change_table_block() {
+async fn conditional_clause_guards_a_change_table_block() {
     for db in dbs("ar_change_table_guard").await {
         let m = Migrator::new(&db, two(F(base), F(guarded)));
         m.up_to(1).await.unwrap();
@@ -108,7 +109,7 @@ async fn remove_if_exists_and_add_if_not_exists_in_a_change_table_block() {
         let cols = columns(&db).await;
         assert!(!cols.contains(&"title".to_owned()), "{cols:?}");
         assert!(cols.contains(&"slug".to_owned()), "{cols:?}");
-        // Without `if_exists`, removing a missing column fails (below).
+        // Without the conditional, removing a missing column fails (below).
     }
     for db in dbs("ar_change_table_strict").await {
         // SQLite rebuilds the table, which does not look at what it drops (Rails:
@@ -122,5 +123,110 @@ async fn remove_if_exists_and_add_if_not_exists_in_a_change_table_block() {
             .unwrap();
         let r = Migrator::new(&db, two(F(base), F(strict))).up().await;
         assert!(r.is_err(), "{:?} {:?}", db.dialect(), columns(&db).await);
+    }
+}
+
+fn index_if_not_exists(s: &mut Schema) {
+    s.change_table("posts", |t| {
+        t.index("title").if_not_exists();
+    });
+}
+
+fn remove_index_if_exists(s: &mut Schema) {
+    s.change_table("posts", |t| {
+        t.remove_index("title").if_exists();
+    });
+}
+
+fn foreign_key_if_not_exists(s: &mut Schema) {
+    s.change_table("posts", |t| {
+        t.foreign_key_to("users").if_not_exists();
+    });
+}
+
+fn reference_if_not_exists(s: &mut Schema) {
+    s.change_table("posts", |t| {
+        t.references("editor_id", "users").if_not_exists();
+    });
+}
+
+fn remove_reference_if_exists(s: &mut Schema) {
+    s.change_table("posts", |t| {
+        t.remove_reference("user_id", "users").if_exists();
+    });
+}
+
+/// Rails `Table#index`, `#references`, `#remove_references`, `#foreign_key`,
+/// `#remove_index` (schema_definitions.rb) call `raise_on_if_exist_options`: the
+/// options are an ArgumentError inside `change_table` ("Option if_not_exists will be
+/// ignored"), while `Schema::add_index(..).if_not_exists()` and friends keep them.
+#[tokio::test]
+async fn change_table_refuses_if_exists_options_like_rails() {
+    let cases: [(&str, fn(&mut Schema), &str); 5] = [
+        ("index", index_if_not_exists, "if_not_exists"),
+        ("remove_index", remove_index_if_exists, "if_exists"),
+        ("foreign_key", foreign_key_if_not_exists, "if_not_exists"),
+        ("references", reference_if_not_exists, "if_not_exists"),
+        ("remove_references", remove_reference_if_exists, "if_exists"),
+    ];
+    for (what, step, option) in cases {
+        for db in dbs("ar_change_table_refuse").await {
+            let err = Migrator::new(&db, two(F(base), F(step)))
+                .up()
+                .await
+                .expect_err(what)
+                .to_string();
+            assert!(
+                err.contains(&format!("Option {option} will be ignored")),
+                "{what} {:?}: {err}",
+                db.dialect()
+            );
+        }
+    }
+}
+
+fn three(s: &mut Schema) {
+    s.create_table("things", |t| {
+        t.id();
+        t.integer("a");
+        t.integer("b");
+    });
+    s.add_index("things", ["a", "b"]).unique();
+    s.add_index("things", ["b"]).name("ix_b_only");
+    s.add_index("things", ["a"]).name("ix_a_where_b").where_("b > 0");
+    s.add_index("things", "a").name("ix_expr_b").expression("(b + 1)");
+}
+
+fn drop_b(s: &mut Schema) {
+    s.remove_column("things", "b");
+}
+
+/// SQLite `remove_column` rebuilds the table; Rails' `copy_table_indexes`
+/// (sqlite3_adapter.rb:683-705) keeps an index on the columns that are left, under its
+/// old name and still unique, and drops one with none left. A partial or expression index
+/// that reads the dropped column cannot survive the rebuild and goes too (D1835).
+#[tokio::test]
+async fn sqlite_remove_column_narrows_indexes_like_rails() {
+    for db in dbs("ar_change_table_narrow").await {
+        let m = Migrator::new(&db, two(F(three), F(drop_b)));
+        m.up().await.unwrap();
+        let mut names: Vec<(String, bool)> = db
+            .schema()
+            .indexes("things")
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|i| (i.name, i.unique))
+            .collect();
+        names.sort();
+        if db.dialect() == Dialect::Sqlite {
+            assert_eq!(
+                names,
+                [("index_things_on_a_and_b".to_owned(), true)],
+                "{names:?}"
+            );
+        } else {
+            assert!(names.is_empty(), "{names:?}");
+        }
     }
 }
