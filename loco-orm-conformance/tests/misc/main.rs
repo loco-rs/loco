@@ -32,3 +32,4 @@ mod resolver;
 mod small;
 mod sqlite_config;
 mod sqlite_transaction;
+mod xo_foxy;
