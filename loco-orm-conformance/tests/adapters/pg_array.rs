@@ -129,9 +129,9 @@ async fn adapters__postgresql__array__test_type_cast_integers() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     // `PgArray.new(ratings: ["1", "2"])`: cast to `[1, 2]` before it is read.
-    let x = PgArray::new().ratings(Some(vec![1, 2]));
+    let x = PgArray::new().ratings(Some(vec![1, 2])).create(cx.db()).await.unwrap();
     check("L152", &x.ratings);
-    let x = x.create(cx.db()).await.unwrap().reload(cx.db()).await.unwrap();
+    let x = x.reload(cx.db()).await.unwrap();
     check("L157", &x.ratings);
 }
 
@@ -146,7 +146,7 @@ async fn adapters__postgresql__array__test_insert_fixture() {
         .run(cx.db())
         .await
         .unwrap();
-    let last = PgArray::query().order(PgArray::id.desc()).first(cx.db()).await.unwrap().unwrap();
+    let last = PgArray::query().last(cx.db()).await.unwrap().unwrap();
     check("L238", &last.tags);
 }
 
@@ -185,7 +185,7 @@ async fn adapters__postgresql__array__test_where_by_attribute_with_array() {
     setup(&cx).await;
     let tags = some(&["black", "blue"]);
     let record = PgArray::new().tags(tags.clone()).create(cx.db()).await.unwrap();
-    let found = PgArray::filter(PgArray::tags.eq(tags)).take(cx.db()).await.unwrap();
+    let found = PgArray::filter(PgArray::tags.eq(tags.clone().unwrap())).take(cx.db()).await.unwrap();
     check("L347", &found.map(|r| r.id == record.id));
 }
 
