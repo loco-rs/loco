@@ -1131,8 +1131,9 @@ pub fn interpolate(
     out
 }
 
-/// Internal non-cryptographic hashing (kept under `error`, the one module every layer may use).
 pub(crate) mod fx {
+    //! Internal non-cryptographic hashing (kept under `error`, the one module every layer may use).
+    //!
     //! A small non-cryptographic hasher (the Firefox/rustc "Fx" hash) for the crate's internal
     //! maps keyed by ids and small values: SipHash's flood resistance costs more than the
     //! lookup it protects when the keys are the caller's own row ids.

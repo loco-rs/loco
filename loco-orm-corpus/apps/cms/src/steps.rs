@@ -6,7 +6,6 @@ use std::pin::Pin;
 
 use chrono::TimeZone;
 use loco_orm::prelude::*;
-use loco_orm::raw::{execute, query, RawQuery};
 use loco_orm::Primary;
 use serde_json::{json, Value};
 use unicode_normalization::UnicodeNormalization;
@@ -103,21 +102,6 @@ fn text_digest(s: &str) -> Value {
 /// The `{"error": label}` of a failed call.
 fn err(e: &loco_orm::Error) -> Value {
     json!({"error": e.label()})
-}
-
-/// `LIKE` pattern text for user input: escape `\`, `%`, `_` (SPEC 2.11).
-fn like_escape(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace('%', "\\%")
-        .replace('_', "\\_")
-}
-
-fn in_list(n: usize) -> String {
-    vec!["?"; n].join(",")
-}
-
-fn parse_json(s: &str) -> Value {
-    serde_json::from_str(s).unwrap_or(Value::Null)
 }
 
 fn page_json(id: i64, path: &str, title: &str) -> Value {
@@ -652,7 +636,7 @@ fn eval(e: E) -> Value {
 
 /// Insert a page and its version 1 and point `current_version_id` at it (cms.21/22/23/40).
 async fn create_page(
-    tx: &(impl Executor + Primary),
+    tx: &impl Primary,
     site: i64,
     parent: Option<i64>,
     slug: &str,
@@ -814,10 +798,10 @@ async fn relocate(
     .await?;
     let (old_root, old_depth) = (tree[0].path.clone(), tree[0].depth);
     let parent = new_parent.map(Id::<Page>::new).or(page.parent_id);
-    if let Some(np) = new_parent {
-        if tree.iter().any(|t| *t.id.get() == np) {
-            return Err(E::App("conflict"));
-        }
+    if let Some(np) = new_parent
+        && tree.iter().any(|t| *t.id.get() == np)
+    {
+        return Err(E::App("conflict"));
     }
     let slug = nfc(new_slug.unwrap_or(&page.slug));
     let (new_root, new_depth) = match parent {
@@ -1172,7 +1156,7 @@ fn tag_slug(name: &str) -> String {
 }
 
 /// Attach tag `tag` to a taggable unless present (taggings_count + 1).
-async fn attach_tag(tx: &(impl Executor + Primary), tag: i64, ty: &str, id: i64) -> Result<(), E> {
+async fn attach_tag(tx: &impl Primary, tag: i64, ty: &str, id: i64) -> Result<(), E> {
     let have = Tagging::filter(
         Tagging::tag_id.eq(tag)
             & Tagging::taggable_type.eq(ty)
@@ -1350,7 +1334,7 @@ async fn s40(db: &Db) -> Value {
     r.unwrap_or_else(eval)
 }
 
-async fn sp_tag(e: &(impl Executor + Primary), k: i64) -> Result<(), E> {
+async fn sp_tag(e: &impl Primary, k: i64) -> Result<(), E> {
     let name = format!("sp-{k}");
     Tag::new()
         .site_id(1)

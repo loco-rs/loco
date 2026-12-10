@@ -3,7 +3,6 @@
 //! discount applications that point at a discount.
 #![allow(missing_docs)]
 
-use crate::ser::Ser;
 use loco_orm::prelude::*;
 
 /// `Discount`.

@@ -2,7 +2,6 @@
 
 use loco_orm_conformance::ar::assoc;
 use loco_orm_conformance::models::{Post, Topic};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :topics, ... :posts, :comments` (`relations_test.rb:36`).
@@ -107,7 +106,7 @@ async fn relations__test_preloading_with_associations_and_merges() {
         .create(&tx)
         .await
         .unwrap();
-    let reader = MpReader::new()
+    let _reader = MpReader::new()
         .post_id(i32::try_from(*post.id.get()).unwrap())
         .person_id(1)
         .create(&tx)

@@ -22,5 +22,5 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_compo
         .content("hello world")
         .create(&tx)
         .await;
-    check("L242", &second.map_or(false, |_| true));
+    check("L242", &second.is_ok_and(|_| true));
 }

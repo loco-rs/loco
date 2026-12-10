@@ -230,7 +230,7 @@ async fn availability(
             .unwrap();
     let ivs: Vec<(i64, i64)> = rows
         .iter()
-        .filter(|h| only.map_or(true, |c| h.closes_at == c))
+        .filter(|h| only.is_none_or(|c| h.closes_at == c))
         .map(|h| (t2(zone, date, h.opens_at), t2(zone, date, h.closes_at)))
         .collect();
     let open_min: i64 = ivs.iter().map(|(a, b)| (b - a) / 60).sum();
@@ -972,23 +972,12 @@ async fn ctx(db: &Db, res: &str, svc: &str) -> (Resource, Tz, Service) {
     (r, z, s)
 }
 
-async fn by_ext(db: &(impl Executor), ext: &str) -> Booking {
+async fn by_ext(db: &impl Executor, ext: &str) -> Booking {
     Booking::filter(Booking::external_calendar_id.eq(ext))
         .first(db)
         .await
         .unwrap()
         .unwrap()
-}
-
-async fn slot_instants(db: &Db, booking_id: i64) -> Vec<String> {
-    BookingSlot::filter(BookingSlot::booking_id.eq(booking_id))
-        .order_by(BookingSlot::slot_start)
-        .all(db)
-        .await
-        .unwrap()
-        .iter()
-        .map(|s| out_ts(s.slot_start))
-        .collect()
 }
 
 fn into_value(r: Result<Value, Fail>) -> Value {
@@ -1039,7 +1028,7 @@ async fn b21(db: &Db) -> Value {
     into_value(out)
 }
 
-async fn slot_instants_tx(db: &(impl Executor), booking_id: i64) -> Vec<String> {
+async fn slot_instants_tx(db: &impl Executor, booking_id: i64) -> Vec<String> {
     BookingSlot::filter(BookingSlot::booking_id.eq(booking_id))
         .order_by(BookingSlot::slot_start)
         .all(db)
@@ -1304,7 +1293,7 @@ async fn b33(db: &Db) -> Value {
     let id = *b.id.get();
     let mine = Booking::find(id, db).await.unwrap();
     // someone else wrote the row after `mine` was read
-    Booking::filter(Booking::id.eq(mine.id.clone()))
+    Booking::filter(Booking::id.eq(mine.id))
         .change()
         .status(mine.status.clone())
         .update_all(db)
@@ -1329,7 +1318,8 @@ async fn materialise(db: &Db, label: &str) -> (Vec<(NaiveDate, Booking)>, Vec<Na
         (r, tz(&l.time_zone))
     };
     let svc = Service::find(s.service_id, db).await.unwrap();
-    let out: Result<(Vec<(NaiveDate, Booking)>, Vec<NaiveDate>), Fail> = db
+    type Booked = (Vec<(NaiveDate, Booking)>, Vec<NaiveDate>);
+    let out: Result<Booked, Fail> = db
         .transaction(async |tx| {
             let mut booked = Vec::new();
             let mut skipped = Vec::new();
@@ -1519,10 +1509,8 @@ async fn racer(
     r: Resource,
     z: Tz,
     s: Service,
-    customer_id: i64,
-    date: NaiveDate,
-    time: NaiveTime,
-    ext: String,
+    (customer_id, ext): (i64, String),
+    (date, time): (NaiveDate, NaiveTime),
 ) -> String {
     gate.wait().await;
     let mut tries = 0;
@@ -1562,10 +1550,8 @@ async fn race(
             r.clone(),
             z,
             s.clone(),
-            *c.id.get(),
-            date,
-            time,
-            ext.to_string(),
+            (*c.id.get(), ext.to_string()),
+            (date, time),
         )));
     }
     let mut out = local
@@ -1648,10 +1634,8 @@ async fn b41(db: &Db) -> Value {
         r.clone(),
         z,
         long,
-        *ca.id.get(),
-        d(2026, 3, 12),
-        hm(13, 0),
-        "step-b41".into(),
+        (*ca.id.get(), "step-b41".into()),
+        (d(2026, 3, 12), hm(13, 0)),
     ));
     let b = local.spawn_local(racer(
         db.clone(),
@@ -1659,10 +1643,8 @@ async fn b41(db: &Db) -> Value {
         r.clone(),
         z,
         short,
-        *cb.id.get(),
-        d(2026, 3, 12),
-        hm(14, 0),
-        "step-b41".into(),
+        (*cb.id.get(), "step-b41".into()),
+        (d(2026, 3, 12), hm(14, 0)),
     ));
     let mut outcomes = local
         .run_until(async { vec![a.await.unwrap(), b.await.unwrap()] })

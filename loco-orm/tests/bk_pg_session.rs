@@ -32,8 +32,7 @@ async fn sqlite_rejects_both() {
             .session_variable("timezone", SessionValue::text("UTC")),
     )
     .await
-    .err()
-    .expect("unsupported");
+    .expect_err("unsupported");
     assert!(matches!(err, Error::Unsupported { .. }));
     let db = Db::connect("sqlite::memory:").await.unwrap();
     let err = set_constraints(&db, ConstraintMode::Deferred, &[])

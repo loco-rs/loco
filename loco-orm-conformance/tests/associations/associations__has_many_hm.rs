@@ -1481,7 +1481,7 @@ async fn associations__has_many_associations__test_ids_reader_on_preloaded_assoc
     let ids: Vec<Vec<i64>> = preloaded
         .books()
         .iter()
-        .map(|book| vec![i64::from(*book.author_id.get()), i64::from(book.id)])
+        .map(|book| vec![(*book.author_id.get()), i64::from(book.id)])
         .collect();
     check("L3268", &ids);
 }
@@ -1537,11 +1537,11 @@ async fn associations__has_many_associations__test_async_load_has_many() {
     let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
     let seen = std::sync::Arc::clone(&events);
     db.on_statement(move |event| {
-        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"")
+        if event.operation() == loco_orm::Operation::Select
+            && event.sql().contains("\"companies\"")
+            && let Ok(mut list) = seen.lock()
         {
-            if let Ok(mut list) = seen.lock() {
-                list.push(event.is_async());
-            }
+            list.push(event.is_async());
         }
     });
     // `firm.association(:clients).async_load_target`, then `wait_for_async_query`.
@@ -1551,7 +1551,7 @@ async fn associations__has_many_associations__test_async_load_has_many() {
         .load_async(db);
     loading.get().await.unwrap();
     // `assert_equal 3, firm.clients.size`, then `assert_no_queries { firm.clients[2] }`.
-    let (rows, sql) = capture(async { loading.get().await.map(Clone::clone) }).await;
+    let (rows, sql) = capture(async { loading.get().await.cloned() }).await;
     let rows = rows.unwrap();
     check("L3307", &rows.len());
     check("L3310", &sql.statements.len());

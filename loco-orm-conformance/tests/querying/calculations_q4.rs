@@ -79,7 +79,7 @@ mod contracts {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         company_with_contract(&tx, None).await;
-        let (plucked, sql) = capture(
+        let (plucked, _sql) = capture(
             Company::query()
                 .join(Company::contracts)
                 .select(Company::id)

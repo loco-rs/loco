@@ -746,19 +746,19 @@ async fn terminal<E: Primary>(db: &E, batch_id: Option<i64>, status: &str) {
         .update(db)
         .await
         .unwrap();
-    if pending == 0 {
-        if let Some(c) = class {
-            enqueue(
-                db,
-                "default",
-                &c,
-                json!({"batch_id": bid}),
-                now(),
-                "ready",
-                None,
-            )
-            .await;
-        }
+    if pending == 0
+        && let Some(c) = class
+    {
+        enqueue(
+            db,
+            "default",
+            &c,
+            json!({"batch_id": bid}),
+            now(),
+            "ready",
+            None,
+        )
+        .await;
     }
 }
 

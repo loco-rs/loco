@@ -91,8 +91,8 @@ where
     });
     body().await.unwrap();
     on.store(false, std::sync::atomic::Ordering::SeqCst);
-    let out = log.lock().unwrap().clone();
-    out
+
+    log.lock().unwrap().clone()
 }
 
 fn p(dialect: Dialect, n: usize) -> String {
@@ -149,7 +149,9 @@ async fn guide_through_counter_page(db: &Db, ddl: &[&str]) -> Result<()> {
         .create(Tag::new().name("b"), db)
         .await?;
     assert_eq!(Post::find(post.id, db).await?.tags_count, Some(2));
-    post.assoc(Post::tags).replace(&[a.clone()], db).await?;
+    post.assoc(Post::tags)
+        .replace(std::slice::from_ref(&a), db)
+        .await?;
     assert_eq!(Post::find(post.id, db).await?.tags_count, Some(1));
     post.assoc(Post::tags).replace(&[a, b], db).await?;
     assert_eq!(Post::find(post.id, db).await?.tags_count, Some(2));
