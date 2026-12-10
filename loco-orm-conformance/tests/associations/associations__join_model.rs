@@ -19,6 +19,7 @@
 use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::f1::{Edge, Vertex};
 use loco_orm_conformance::ar::assoc::j1::*;
+use loco_orm_conformance::ar::assoc::t4::Author as T4Author;
 use loco_orm_conformance::ar::cr::CrPost;
 use loco_orm_conformance::prelude::*;
 
@@ -763,6 +764,25 @@ async fn associations__join_model__test_has_many_through_with_custom_primary_key
         .unwrap();
     let authors = post.related(CrPost::author_using_custom_pk).all(&tx).await;
     check("L325", &relation("Author", &authors));
+}
+
+#[tokio::test]
+async fn associations__join_model__test_has_many_through_with_custom_primary_key_on_has_many_source(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = CrPost::query()
+        .filter(CrPost::title.eq("So I was thinking"))
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let authors = post
+        .related(CrPost::authors_using_custom_pk)
+        .order_by(T4Author::id)
+        .all(&tx)
+        .await;
+    check("L329", &relation("Author", &authors));
 }
 
 #[tokio::test]
