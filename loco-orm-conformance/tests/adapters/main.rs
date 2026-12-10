@@ -37,6 +37,7 @@ mod postgresql_invertible_migration;
 mod postgresql_money;
 mod postgresql_network;
 mod postgresql_postgresql_adapter;
+mod postgresql_range;
 mod postgresql_schema;
 mod postgresql_serial;
 mod postgresql_timestamp;
