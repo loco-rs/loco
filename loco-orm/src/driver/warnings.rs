@@ -85,7 +85,7 @@ impl WarningPolicy {
         for w in seen {
             // Notice-level output is informational: no action sees it.
             if w.level != "WARNING"
-                || self.ignore_codes.iter().any(|c| *c == w.sqlstate)
+                || self.ignore_codes.contains(&w.sqlstate)
                 || self
                     .ignore_messages
                     .iter()

@@ -121,14 +121,6 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
             }
         }
     }
-    if quoted {
-        // An unterminated quote is not a pre-quoted part: a stray `"` inside a name
-        // (`hel"lo.wol\d`) is an ordinary character, escaped when the name is quoted.
-        return match name.split_once('.') {
-            Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
-            None => (None, name.to_owned()),
-        };
-    }
     if parts.len() == 1 {
         return (None, parts.remove(0));
     }
@@ -795,15 +787,6 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
 /// An index name, in the schema of its table when the table is `schema.table`: an index
 /// lives next to its table, which a bare name does not find outside the search path.
 fn index_ref(table: &str, name: &str) -> String {
-    // A name that carries its own schema (`remove_index "things", name: "s.things_Index"`)
-    // wins; next to a qualified table it counts only when it names that table's schema, since
-    // a generated name embeds the dotted table (`index_s.t_on_c`).
-    if let (Some(schema), bare) = split_table_name(name) {
-        let table_schema = table.split_once('.').map(|(s, _)| s.trim_matches('"'));
-        if table_schema.is_none_or(|ts| ts == schema.trim_matches('"')) {
-            return format!("{}.{}", quote(&schema), quote(&bare));
-        }
-    }
     match table.split_once('.') {
         Some((schema, _)) => format!("{}.{}", quote(schema), quote(name)),
         None => quote(name),
@@ -1005,15 +988,14 @@ fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
     }
     out.push(format!(
             "DO $$ DECLARE r record; BEGIN \
-             FOR r IN SELECT s.relname AS seq, a.attname AS col, s.relnamespace::regnamespace::text AS ns \
-             FROM pg_depend d \
+             FOR r IN SELECT n.nspname AS sch, s.relname AS seq, a.attname AS col FROM pg_depend d \
              JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' \
              JOIN pg_namespace n ON n.oid = s.relnamespace \
              JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid \
              WHERE d.refobjid = to_regclass({to_q})::oid AND d.deptype IN ('a', 'i') \
              AND s.relname = {from_l} || '_' || a.attname || '_seq' \
              AND left({to_l} || '_' || a.attname || '_seq', 63) <> {to_l} LOOP \
-             EXECUTE format('ALTER SEQUENCE %s.%I RENAME TO %I', r.ns, r.seq, {to_l} || '_' || r.col || '_seq'); \
+             EXECUTE format('ALTER SEQUENCE %I.%I RENAME TO %I', r.sch, r.seq, {to_l} || '_' || r.col || '_seq'); \
              END LOOP; END $$",
             to_q = lit(&in_schema(to)),
             from_l = lit(from),

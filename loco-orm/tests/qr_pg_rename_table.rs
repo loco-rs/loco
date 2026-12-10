@@ -114,13 +114,8 @@ async fn adapters__postgresql__rename_table__renaming_a_table_with_uuid_primary_
     let Some(db) = common::pg("qr_rt_c").await else {
         return;
     };
-    // `uuid_generate_v4()` is the uuid-ossp extension (trusted since PostgreSQL 13).
-    // An install left in `public` is not on this test's search_path: start from none, so the
-    // extension is created in the test schema.
-    raw::execute("DROP EXTENSION IF EXISTS \"uuid-ossp\" CASCADE")
-        .run(&db)
-        .await
-        .unwrap();
+    // `uuid_generate_v4()` is the uuid-ossp extension (trusted since PostgreSQL 13); it is installed
+    // once for the database, in `public`, which the test schema's search_path does not see.
     raw::execute("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\"")
         .run(&db)
         .await

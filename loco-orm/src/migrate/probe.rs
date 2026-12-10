@@ -192,10 +192,10 @@ fn step_effect(
             }
         }
         D::RemoveIndex(i) if i.table == table => {
-            if let Some(s) = state {
-                if let Some(at) = s.indexes.iter().position(|c| *c == i.columns) {
-                    s.indexes.remove(at);
-                }
+            if let Some(s) = state
+                && let Some(at) = s.indexes.iter().position(|c| *c == i.columns)
+            {
+                s.indexes.remove(at);
             }
         }
         D::AddForeignKey(f) if f.table == table => {

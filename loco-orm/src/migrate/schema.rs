@@ -1605,10 +1605,8 @@ impl TableBuilder {
                 TableItem::Remove(name, _) => {
                     set.remove(name);
                 }
-                TableItem::Rename(from, to) => {
-                    if set.remove(from) {
-                        set.insert(to.clone());
-                    }
+                TableItem::Rename(from, to) if set.remove(from) => {
+                    set.insert(to.clone());
                 }
                 _ => {}
             }
