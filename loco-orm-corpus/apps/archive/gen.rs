@@ -33,19 +33,36 @@ const REVIEWS: &[(i64, i32, i32)] = &[
     (8, 2, 0),
 ];
 /// (document, name)
-const LABELS: &[(i64, &str)] = &[(1, "rare"), (1, "map"), (2, "map"), (4, "rare"), (7, "photo"), (9, "photo")];
+const LABELS: &[(i64, &str)] = &[
+    (1, "rare"),
+    (1, "map"),
+    (2, "map"),
+    (4, "rare"),
+    (7, "photo"),
+    (9, "photo"),
+];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (i, (n, t)) in COLLECTIONS.iter().enumerate() {
         sqlx::query("INSERT INTO collections (id, name, tier) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(n).bind(t).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(n)
+            .bind(t)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (n, a)) in AUTHORS.iter().enumerate() {
         sqlx::query("INSERT INTO authors (id, name, active) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(n).bind(a != &0).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(n)
+            .bind(a != &0)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (c, a, t, y, p)) in DOCUMENTS.iter().enumerate() {
         sqlx::query("INSERT INTO documents (id, collection_id, author_id, title, year, published) VALUES (?,?,?,?,?,?)")
@@ -53,11 +70,20 @@ pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error>
     }
     for (i, (d, s, f)) in REVIEWS.iter().enumerate() {
         sqlx::query("INSERT INTO reviews (id, document_id, score, flagged) VALUES (?,?,?,?)")
-            .bind(i as i64 + 1).bind(d).bind(s).bind(f != &0).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(d)
+            .bind(s)
+            .bind(f != &0)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (d, n)) in LABELS.iter().enumerate() {
         sqlx::query("INSERT INTO labels (id, document_id, name) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(d).bind(n).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(d)
+            .bind(n)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await
 }

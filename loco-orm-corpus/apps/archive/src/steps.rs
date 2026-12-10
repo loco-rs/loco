@@ -47,8 +47,19 @@ async fn titles(q: Query<Document>, db: &Db) -> Vec<String> {
 
 /// A01 includes without a condition on the association: a preload.
 async fn a01(db: &Db) -> Value {
-    let cs = Collection::query().order_by(Collection::id).with(Collection::documents).all(db).await.unwrap();
-    json!(cs.iter().map(|c| json!([c.name, sorted(c.documents().iter().map(|d| d.title.clone()).collect())])).collect::<Vec<_>>())
+    let cs = Collection::query()
+        .order_by(Collection::id)
+        .with(Collection::documents)
+        .all(db)
+        .await
+        .unwrap();
+    json!(cs
+        .iter()
+        .map(|c| json!([
+            c.name,
+            sorted(c.documents().iter().map(|d| d.title.clone()).collect())
+        ]))
+        .collect::<Vec<_>>())
 }
 
 /// A02 includes with a condition on the association's table: a join, and the collection holds only the matches.
@@ -60,7 +71,13 @@ async fn a02(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(cs.iter().map(|c| json!([c.name, sorted(c.documents().iter().map(|d| d.title.clone()).collect())])).collect::<Vec<_>>())
+    json!(cs
+        .iter()
+        .map(|c| json!([
+            c.name,
+            sorted(c.documents().iter().map(|d| d.title.clone()).collect())
+        ]))
+        .collect::<Vec<_>>())
 }
 
 /// A03 preload keeps whole collections; a condition on the parent only.
@@ -72,13 +89,28 @@ async fn a03(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(cs.iter().map(|c| json!([c.name, sorted(c.documents().iter().map(|d| d.title.clone()).collect())])).collect::<Vec<_>>())
+    json!(cs
+        .iter()
+        .map(|c| json!([
+            c.name,
+            sorted(c.documents().iter().map(|d| d.title.clone()).collect())
+        ]))
+        .collect::<Vec<_>>())
 }
 
 /// A04 eager_load with a condition on the child, an order and a limit: the limit cuts parents, not joined rows.
 async fn a04(db: &Db) -> Value {
-    let flagged = || Document::query().eager_load(Document::reviews).filter(Review::flagged.eq(true));
-    let page = flagged().order_by(Document::id).limit(2).all(db).await.unwrap();
+    let flagged = || {
+        Document::query()
+            .eager_load(Document::reviews)
+            .filter(Review::flagged.eq(true))
+    };
+    let page = flagged()
+        .order_by(Document::id)
+        .limit(2)
+        .all(db)
+        .await
+        .unwrap();
     json!({
         "page": page.iter().map(|d| {
             let mut scores: Vec<i32> = d.reviews().iter().map(|r| r.score).collect();
@@ -158,7 +190,12 @@ async fn a07(db: &Db) -> Value {
 /// A08 merge into an association relation, and the scoped association itself.
 async fn a08(db: &Db) -> Value {
     let c = Collection::find(1, db).await.unwrap();
-    let pre = Collection::query().order_by(Collection::id).with(Collection::published_documents).all(db).await.unwrap();
+    let pre = Collection::query()
+        .order_by(Collection::id)
+        .with(Collection::published_documents)
+        .all(db)
+        .await
+        .unwrap();
     json!({
         "merged": titles(c.related(Collection::documents).merge(Document::filter(Document::published.eq(true))).order_by(Document::id), db).await,
         "scoped": titles(c.related(Collection::published_documents), db).await,
@@ -169,7 +206,12 @@ async fn a08(db: &Db) -> Value {
 
 /// A09 includes and joins over a scoped association.
 async fn a09(db: &Db) -> Value {
-    let good = Document::query().order_by(Document::id).with(Document::good_reviews).all(db).await.unwrap();
+    let good = Document::query()
+        .order_by(Document::id)
+        .with(Document::good_reviews)
+        .all(db)
+        .await
+        .unwrap();
     json!({
         "good": good.iter().map(|d| json!([d.title, d.good_reviews().iter().map(|r| r.score).collect::<Vec<_>>()])).collect::<Vec<_>>(),
         "joined": Document::query().join(Document::good_reviews).distinct().order_by(Document::title).select(Document::title).all(db).await.unwrap(),
@@ -181,19 +223,36 @@ async fn a09(db: &Db) -> Value {
 async fn a10(db: &Db) -> Value {
     let cs = Collection::query()
         .order_by(Collection::id)
-        .with(Collection::documents.order_by(Document::id).with(Document::reviews).with(Document::author).with(Document::labels))
+        .with(
+            Collection::documents
+                .order_by(Document::id)
+                .with(Document::reviews)
+                .with(Document::author)
+                .with(Document::labels),
+        )
         .all(db)
         .await
         .unwrap();
-    json!(cs.iter().map(|c| json!([
-        c.name,
-        c.documents().iter().map(|d| json!([
-            d.title,
-            d.reviews().len(),
-            d.author().map(|a| a.name.clone()),
-            sorted(d.labels().iter().map(|l| l.name.clone()).collect::<Vec<String>>())
-        ])).collect::<Vec<_>>()
-    ])).collect::<Vec<_>>())
+    json!(cs
+        .iter()
+        .map(|c| json!([
+            c.name,
+            c.documents()
+                .iter()
+                .map(|d| json!([
+                    d.title,
+                    d.reviews().len(),
+                    d.author().map(|a| a.name.clone()),
+                    sorted(
+                        d.labels()
+                            .iter()
+                            .map(|l| l.name.clone())
+                            .collect::<Vec<String>>()
+                    )
+                ]))
+                .collect::<Vec<_>>()
+        ]))
+        .collect::<Vec<_>>())
 }
 
 fn refusal<T>(r: Result<T>) -> Value {
@@ -207,8 +266,19 @@ fn refusal<T>(r: Result<T>) -> Value {
 /// A11 strict_loading on a query: a lazy association read is refused, a preloaded one is not, and the mark
 /// reaches the preloaded rows.
 async fn a11(db: &Db) -> Value {
-    let docs = Document::query().strict_loading().order_by(Document::id).all(db).await.unwrap();
-    let loaded = Document::query().strict_loading().with(Document::reviews).order_by(Document::id).all(db).await.unwrap();
+    let docs = Document::query()
+        .strict_loading()
+        .order_by(Document::id)
+        .all(db)
+        .await
+        .unwrap();
+    let loaded = Document::query()
+        .strict_loading()
+        .with(Document::reviews)
+        .order_by(Document::id)
+        .all(db)
+        .await
+        .unwrap();
     let nested = Collection::query()
         .strict_loading()
         .with(Collection::documents)
@@ -216,7 +286,12 @@ async fn a11(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let plain = Document::query().order_by(Document::id).first(db).await.unwrap().unwrap();
+    let plain = Document::query()
+        .order_by(Document::id)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     json!({
         "marked": docs.iter().all(|d| d.is_strict_loading()),
         "lazy": refusal(docs[0].related(Document::reviews).all(db).await),
@@ -230,9 +305,25 @@ async fn a11(db: &Db) -> Value {
 
 /// A12 strict_loading on one record, and on one association (the option of the relation).
 async fn a12(db: &Db) -> Value {
-    let d = Document::query().order_by(Document::id).first(db).await.unwrap().unwrap().strict_loading();
-    let authors = Author::query().with(Author::documents).order_by(Author::id).all(db).await.unwrap();
-    let lazy = Author::find(1, db).await.unwrap().related(Author::documents).all(db).await;
+    let d = Document::query()
+        .order_by(Document::id)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .strict_loading();
+    let authors = Author::query()
+        .with(Author::documents)
+        .order_by(Author::id)
+        .all(db)
+        .await
+        .unwrap();
+    let lazy = Author::find(1, db)
+        .await
+        .unwrap()
+        .related(Author::documents)
+        .all(db)
+        .await;
     let mut child: Vec<i32> = authors[0].documents()[0]
         .related(Document::reviews)
         .select(Review::score)
@@ -258,7 +349,11 @@ async fn a13(db: &Db) -> Value {
         .with(Document::reviews)
         .with(Document::author)
         .find_each(2, db, async |d| {
-            out.lock().unwrap().push(json!([d.title, d.reviews().len(), d.author().map(|a| a.name.clone())]));
+            out.lock().unwrap().push(json!([
+                d.title,
+                d.reviews().len(),
+                d.author().map(|a| a.name.clone())
+            ]));
             Ok(())
         })
         .await
@@ -274,7 +369,10 @@ async fn a14(db: &Db) -> Value {
         .find_in_batches(3, db, async |batch| {
             out.lock().unwrap().push(json!(batch
                 .iter()
-                .map(|d| json!([d.title, sorted(d.labels().iter().map(|l: &Label| l.name.clone()).collect())]))
+                .map(|d| json!([
+                    d.title,
+                    sorted(d.labels().iter().map(|l: &Label| l.name.clone()).collect())
+                ]))
                 .collect::<Vec<_>>()));
             Ok(())
         })
@@ -308,7 +406,12 @@ async fn a16(db: &Db) -> Value {
 /// A17 a has_many through, read in every way.
 async fn a17(db: &Db) -> Value {
     let c = Collection::find(1, db).await.unwrap();
-    let pre = Collection::query().order_by(Collection::id).with(Collection::reviews).all(db).await.unwrap();
+    let pre = Collection::query()
+        .order_by(Collection::id)
+        .with(Collection::reviews)
+        .all(db)
+        .await
+        .unwrap();
     let left: Vec<(String, i64)> = Collection::query()
         .left_join(Collection::reviews)
         .group_by(Collection::name)

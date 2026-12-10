@@ -47,39 +47,77 @@ const HEIRS: &[(i64, &str)] = &[(2, "Dee"), (2, "Eve")];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (i, (n, s)) in ESTATES.iter().enumerate() {
         sqlx::query("INSERT INTO estates (id, name, status) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(n).bind(s).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(n)
+            .bind(s)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (e, l, a)) in PARCELS.iter().enumerate() {
         sqlx::query("INSERT INTO parcels (id, estate_id, label, acres) VALUES (?,?,?,?)")
-            .bind(i as i64 + 1).bind(e).bind(l).bind(a).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(e)
+            .bind(l)
+            .bind(a)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, n) in TENANTS.iter().enumerate() {
         sqlx::query("INSERT INTO tenants (id, name) VALUES (?,?)")
-            .bind(i as i64 + 1).bind(n).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(n)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (p, t, r, l)) in LEASES.iter().enumerate() {
-        sqlx::query("INSERT INTO leases (id, parcel_id, tenant_id, rent, locked) VALUES (?,?,?,?,?)")
-            .bind(i as i64 + 1).bind(p).bind(t).bind(r).bind(l != &0).execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO leases (id, parcel_id, tenant_id, rent, locked) VALUES (?,?,?,?,?)",
+        )
+        .bind(i as i64 + 1)
+        .bind(p)
+        .bind(t)
+        .bind(r)
+        .bind(l != &0)
+        .execute(&mut *tx)
+        .await?;
     }
     for (i, (e, t)) in DEEDS.iter().enumerate() {
         sqlx::query("INSERT INTO deeds (id, estate_id, title) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(e).bind(t).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(e)
+            .bind(t)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (e, b)) in NOTES.iter().enumerate() {
         sqlx::query("INSERT INTO notes (id, estate_id, body) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(e).bind(b).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(e)
+            .bind(b)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (e, a)) in LIENS.iter().enumerate() {
         sqlx::query("INSERT INTO liens (id, estate_id, amount) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(e).bind(a).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(e)
+            .bind(a)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (e, n)) in HEIRS.iter().enumerate() {
         sqlx::query("INSERT INTO heirs (id, estate_id, name) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(e).bind(n).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(e)
+            .bind(n)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await
 }

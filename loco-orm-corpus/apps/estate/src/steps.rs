@@ -59,7 +59,10 @@ fn outcome(r: Result<()>) -> Value {
 }
 
 fn messages(e: &Error) -> Vec<String> {
-    let mut m = e.validation().map(|v| v.full_messages()).unwrap_or_default();
+    let mut m = e
+        .validation()
+        .map(|v| v.full_messages())
+        .unwrap_or_default();
     m.sort();
     m
 }
@@ -76,7 +79,11 @@ async fn orphans(db: &Db) -> Vec<String> {
 /// E01 destroy a small estate: parcel, its lease, the deed (destroy), a note (nullify).
 async fn e01(db: &Db) -> Value {
     let r = outcome(Estate::find(4, db).await.unwrap().delete(db).await);
-    let note4 = Note::find(4, db).await.unwrap().estate_id.map(Id::into_inner);
+    let note4 = Note::find(4, db)
+        .await
+        .unwrap()
+        .estate_id
+        .map(Id::into_inner);
     json!({"result": r, "log": take_history(), "counts": counts(db).await, "note4": note4})
 }
 
@@ -111,7 +118,10 @@ async fn e04(db: &Db) -> Value {
 async fn e05(db: &Db) -> Value {
     let r = outcome(Lease::find(6, db).await.unwrap().delete(db).await);
     let log = take_history();
-    let removed = Lease::filter(Lease::id.eq(Id::<Lease>::new(6))).delete_all(db).await.unwrap();
+    let removed = Lease::filter(Lease::id.eq(Id::<Lease>::new(6)))
+        .delete_all(db)
+        .await
+        .unwrap();
     json!({
         "result": r,
         "log": log,
@@ -165,8 +175,20 @@ async fn e08(db: &Db) -> Value {
 /// E09 autosave saves the changes of a stored child; a relation without autosave leaves them.
 async fn e09(db: &Db) -> Value {
     let e = Estate::find(2, db).await.unwrap();
-    let p1 = e.related(Estate::parcels).order_by(Parcel::id).first(db).await.unwrap().unwrap();
-    let l = e.related(Estate::liens).order_by(Lien::id).first(db).await.unwrap().unwrap();
+    let p1 = e
+        .related(Estate::parcels)
+        .order_by(Parcel::id)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let l = e
+        .related(Estate::liens)
+        .order_by(Lien::id)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let saved = Graph::of(&e)
         .has_many(Estate::parcels, Graph::update(p1.change().acres(99)))
         .has_many(Estate::liens, Graph::update(l.change().amount(1)))
@@ -183,8 +205,18 @@ async fn e09(db: &Db) -> Value {
 /// E10 a child marked for destruction goes with the owner's save.
 async fn e10(db: &Db) -> Value {
     let e = Estate::find(2, db).await.unwrap();
-    let p1 = e.related(Estate::parcels).order_by(Parcel::id.desc()).first(db).await.unwrap().unwrap();
-    let saved = Graph::of(&e).has_many(Estate::parcels, Destroy(p1)).save(db).await.is_ok();
+    let p1 = e
+        .related(Estate::parcels)
+        .order_by(Parcel::id.desc())
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let saved = Graph::of(&e)
+        .has_many(Estate::parcels, Destroy(p1))
+        .save(db)
+        .await
+        .is_ok();
     json!({
         "saved": saved,
         "left": Parcel::filter(Parcel::estate_id.eq(Id::<Estate>::new(2))).order_by(Parcel::id).select(Parcel::label).all(db).await.unwrap(),
@@ -196,7 +228,10 @@ async fn e10(db: &Db) -> Value {
 async fn e11(db: &Db) -> Value {
     let e = Estate::find(2, db).await.unwrap();
     let before = Parcel::query().count(db).await.unwrap();
-    let r = Graph::of(&e).has_many(Estate::parcels, Parcel::new().label("").acres(0)).save(db).await;
+    let r = Graph::of(&e)
+        .has_many(Estate::parcels, Parcel::new().label("").acres(0))
+        .save(db)
+        .await;
     json!({
         "saved": r.is_ok(),
         "messages": r.as_ref().err().map(messages).unwrap_or_default(),
@@ -223,7 +258,11 @@ async fn e13(db: &Db) -> Value {
         .belongs_to(Parcel::estate, Estate::new().name("Zeta").status("idle"))
         .save(db)
         .await;
-    let p = Parcel::filter(Parcel::label.eq("Z1")).first(db).await.unwrap().unwrap();
+    let p = Parcel::filter(Parcel::label.eq("Z1"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     json!({"saved": r.is_ok(), "estate": p.related(Parcel::estate).first(db).await.unwrap().unwrap().name})
 }
 
@@ -245,7 +284,10 @@ async fn e14(db: &Db) -> Value {
 /// E15 replacing a has_one destroys the old one first (dependent destroy, callbacks run).
 async fn e15(db: &Db) -> Value {
     let e = Estate::find(2, db).await.unwrap();
-    e.assoc(Estate::deed).set_new(Deed::new().title("Second deed"), db).await.unwrap();
+    e.assoc(Estate::deed)
+        .set_new(Deed::new().title("Second deed"), db)
+        .await
+        .unwrap();
     json!({
         "log": take_history(),
         "deeds": Deed::filter(Deed::estate_id.eq(Id::<Estate>::new(2))).select(Deed::title).all(db).await.unwrap(),
@@ -268,17 +310,33 @@ async fn e16(db: &Db) -> Value {
 async fn e17(db: &Db) -> Value {
     let e = Estate::find(2, db).await.unwrap();
     for a in [7, 8] {
-        Lien::new().estate_id(e.id).amount(a).create(db).await.unwrap();
+        Lien::new()
+            .estate_id(e.id)
+            .amount(a)
+            .create(db)
+            .await
+            .unwrap();
     }
     let destroyed = e.assoc(Estate::liens).destroy_all(db).await.unwrap().len();
     let norm = |v: Vec<String>| -> Vec<String> {
         v.into_iter()
-            .map(|s| format!("lien:N{}", s.trim_start_matches("lien:").trim_start_matches(|c: char| c.is_ascii_digit())))
+            .map(|s| {
+                format!(
+                    "lien:N{}",
+                    s.trim_start_matches("lien:")
+                        .trim_start_matches(|c: char| c.is_ascii_digit())
+                )
+            })
             .collect()
     };
     let log = norm(take_history());
     for a in [9, 10] {
-        Lien::new().estate_id(e.id).amount(a).create(db).await.unwrap();
+        Lien::new()
+            .estate_id(e.id)
+            .amount(a)
+            .create(db)
+            .await
+            .unwrap();
     }
     let deleted = e.assoc(Estate::liens).clear(db).await.unwrap();
     json!({

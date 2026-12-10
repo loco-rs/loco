@@ -51,7 +51,9 @@ pub struct Badge {
 impl Callbacks for Badge {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_destroy_by(|row, by| {
-            LOG.lock().unwrap().push(format!("badge:{}:{by}", row.title));
+            LOG.lock()
+                .unwrap()
+                .push(format!("badge:{}:{by}", row.title));
             Ok(())
         });
     }
@@ -84,9 +86,15 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // The owner's own destroy is.
     make(&["f", "g"]).await?;
-    owner.assoc(Owner::badge).create(Badge::new().title("tin"), db).await?;
+    owner
+        .assoc(Owner::badge)
+        .create(Badge::new().title("tin"), db)
+        .await?;
     // A has_one replacement is by association too.
-    owner.assoc(Owner::badge).set_new(Badge::new().title("tungsten"), db).await?;
+    owner
+        .assoc(Owner::badge)
+        .set_new(Badge::new().title("tungsten"), db)
+        .await?;
     assert_eq!(take(), ["badge:tin:true"]);
     owner.delete(db).await?;
     assert_eq!(take(), ["kid:f:true", "kid:g:true", "badge:tungsten:true"]);
@@ -123,7 +131,9 @@ async fn both_dialects() -> Result<()> {
     )
     .await?;
     for table in ["xi_dba_badges", "xi_dba_kids", "xi_dba_owners"] {
-        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }

@@ -36,16 +36,30 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let owner = Owner::new().name("Nova").create(db).await?;
-    let tin = owner.assoc(Owner::badge).create(Badge::new().title("Tin"), db).await?;
-    tin.assoc(Badge::crest).create(Crest::new().motto("Dust"), db).await?;
+    let tin = owner
+        .assoc(Owner::badge)
+        .create(Badge::new().title("Tin"), db)
+        .await?;
+    tin.assoc(Badge::crest)
+        .create(Crest::new().motto("Dust"), db)
+        .await?;
 
     // Save first: the unique index on owner_id refuses the second badge, and nothing changes.
-    let refused = owner.assoc(Owner::badge).create(Badge::new().title("Lead"), db).await;
-    assert!(matches!(refused, Err(Error::UniqueViolation(_))), "{refused:?}");
+    let refused = owner
+        .assoc(Owner::badge)
+        .create(Badge::new().title("Lead"), db)
+        .await;
+    assert!(
+        matches!(refused, Err(Error::UniqueViolation(_))),
+        "{refused:?}"
+    );
     assert_eq!(Badge::query().count(db).await?, 1);
 
     // Remove first: the old badge and (dependent) its crest go, the new one takes the key.
-    let tungsten = owner.assoc(Owner::badge).set_new(Badge::new().title("Tungsten"), db).await?;
+    let tungsten = owner
+        .assoc(Owner::badge)
+        .set_new(Badge::new().title("Tungsten"), db)
+        .await?;
     assert_eq!(tungsten.owner_id, owner.id);
     assert_eq!(Badge::query().count(db).await?, 1);
     assert_eq!(Crest::query().count(db).await?, 0);
@@ -55,19 +69,28 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // With no current target it is a plain insert.
     let other = Owner::new().name("Orla").create(db).await?;
-    let first = other.assoc(Owner::badge).set_new(Badge::new().title("Iron"), db).await?;
+    let first = other
+        .assoc(Owner::badge)
+        .set_new(Badge::new().title("Iron"), db)
+        .await?;
     assert_eq!(first.title, "Iron");
     assert_eq!(Badge::query().count(db).await?, 2);
 
     // A rolled-back transaction takes the swap back.
     let r: Result<()> = db
         .transaction(async |tx| {
-            owner.assoc(Owner::badge).set_new(Badge::new().title("Gold"), tx).await?;
+            owner
+                .assoc(Owner::badge)
+                .set_new(Badge::new().title("Gold"), tx)
+                .await?;
             Err(Error::aborted::<Owner>(Op::Update))
         })
         .await;
     assert!(r.is_err());
-    assert_eq!(owner.related(Owner::badge).first(db).await?.unwrap().title, "Tungsten");
+    assert_eq!(
+        owner.related(Owner::badge).first(db).await?.unwrap().title,
+        "Tungsten"
+    );
     Ok(())
 }
 
@@ -107,7 +130,9 @@ async fn postgres() -> Result<()> {
     )
     .await?;
     for table in ["xi_crests", "xi_badges", "xi_owners"] {
-        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }

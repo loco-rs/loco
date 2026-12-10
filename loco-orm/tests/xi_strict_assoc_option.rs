@@ -35,14 +35,27 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         raw::execute(statement).run(db).await?;
     }
     let ann = Author::new().name("Ann").create(db).await?;
-    Book::new().author_id(ann.id).title("One").create(db).await?;
+    Book::new()
+        .author_id(ann.id)
+        .title("One")
+        .create(db)
+        .await?;
     Note::new().author_id(ann.id).create(db).await?;
 
     let plain = Author::find(ann.id, db).await?;
     assert!(!plain.is_strict_loading());
     // The lazy read of the declared association is refused on a record that is not strict.
     let refused = plain.related(Author::books).all(db).await;
-    assert!(matches!(refused, Err(Error::StrictLoading { model: "Author", association: "books" })), "{refused:?}");
+    assert!(
+        matches!(
+            refused,
+            Err(Error::StrictLoading {
+                model: "Author",
+                association: "books"
+            })
+        ),
+        "{refused:?}"
+    );
     assert!(matches!(
         plain.related_unscoped(Author::books).count(db).await,
         Err(Error::StrictLoading { .. })
@@ -51,11 +64,22 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(plain.related(Author::notes).count(db).await?, 1);
 
     // A preload reads it, and the rows are not marked: they read their own associations.
-    let authors = Author::query().with(Author::books).with(Author::notes).all(db).await?;
+    let authors = Author::query()
+        .with(Author::books)
+        .with(Author::notes)
+        .all(db)
+        .await?;
     assert_eq!(authors[0].books().len(), 1);
     assert!(!authors[0].books()[0].is_strict_loading());
     assert!(!authors[0].is_strict_loading());
-    assert_eq!(authors[0].books()[0].related(Book::author).one(db).await?.name, "Ann");
+    assert_eq!(
+        authors[0].books()[0]
+            .related(Book::author)
+            .one(db)
+            .await?
+            .name,
+        "Ann"
+    );
     Ok(())
 }
 
@@ -93,7 +117,9 @@ async fn postgres() -> Result<()> {
     )
     .await?;
     for table in ["xi_sa_notes", "xi_sa_books", "xi_sa_authors"] {
-        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }

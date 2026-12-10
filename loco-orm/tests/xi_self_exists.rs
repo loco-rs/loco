@@ -20,7 +20,11 @@ pub struct Person {
 }
 
 async fn names(q: Query<Person>, db: &Db) -> Vec<String> {
-    q.order_by(Person::id).select(Person::name).all(db).await.unwrap()
+    q.order_by(Person::id)
+        .select(Person::name)
+        .all(db)
+        .await
+        .unwrap()
 }
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -31,34 +35,72 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let sink = seen.clone();
     db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
     let ann = Person::new().name("Ann").level(3).create(db).await?;
-    let bob = Person::new().name("Bob").level(2).boss_id(ann.id).create(db).await?;
-    Person::new().name("Cy").level(1).boss_id(bob.id).create(db).await?;
-    Person::new().name("Di").level(1).boss_id(ann.id).create(db).await?;
+    let bob = Person::new()
+        .name("Bob")
+        .level(2)
+        .boss_id(ann.id)
+        .create(db)
+        .await?;
+    Person::new()
+        .name("Cy")
+        .level(1)
+        .boss_id(bob.id)
+        .create(db)
+        .await?;
+    Person::new()
+        .name("Di")
+        .level(1)
+        .boss_id(ann.id)
+        .create(db)
+        .await?;
     Person::new().name("Ed").level(1).create(db).await?;
 
     // Rails `Person.where.associated(:reports)`.
-    assert_eq!(names(Person::filter(Person::reports.exists()), db).await, ["Ann", "Bob"]);
+    assert_eq!(
+        names(Person::filter(Person::reports.exists()), db).await,
+        ["Ann", "Bob"]
+    );
     // Rails `Person.where.missing(:reports)`.
-    assert_eq!(names(Person::filter(Person::reports.missing()), db).await, ["Cy", "Di", "Ed"]);
+    assert_eq!(
+        names(Person::filter(Person::reports.missing()), db).await,
+        ["Cy", "Di", "Ed"]
+    );
     // A condition on the target: bosses of a level-1 report.
     assert_eq!(
         names(Person::filter(Person::reports.any(Person::level.eq(1))), db).await,
         ["Ann", "Bob"]
     );
     assert_eq!(
-        names(Person::filter(Person::reports.any(Person::name.eq("Cy"))), db).await,
+        names(
+            Person::filter(Person::reports.any(Person::name.eq("Cy"))),
+            db
+        )
+        .await,
         ["Bob"]
     );
     // The upward side: people whose boss row exists.
-    assert_eq!(names(Person::filter(Person::boss.exists()), db).await, ["Bob", "Cy", "Di"]);
-    assert_eq!(names(Person::filter(Person::boss.missing()), db).await, ["Ann", "Ed"]);
+    assert_eq!(
+        names(Person::filter(Person::boss.exists()), db).await,
+        ["Bob", "Cy", "Di"]
+    );
+    assert_eq!(
+        names(Person::filter(Person::boss.missing()), db).await,
+        ["Ann", "Ed"]
+    );
     // Combined with a filter on the outer row, which must stay the outer row.
     assert_eq!(
-        names(Person::filter(Person::reports.exists()).filter(Person::level.eq(3)), db).await,
+        names(
+            Person::filter(Person::reports.exists()).filter(Person::level.eq(3)),
+            db
+        )
+        .await,
         ["Ann"]
     );
     let sql = seen.lock().unwrap().join("\n");
-    assert!(sql.contains("xi_people_1"), "the target is read under an alias: {sql}");
+    assert!(
+        sql.contains("xi_people_1"),
+        "the target is read under an alias: {sql}"
+    );
     Ok(())
 }
 

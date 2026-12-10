@@ -64,17 +64,30 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let n = Doc::query()
         .with(Doc::reviews)
         .find_each(2, db, async |doc| {
-            seen.lock().unwrap().push((doc.title.clone(), doc.reviews().len()));
+            seen.lock()
+                .unwrap()
+                .push((doc.title.clone(), doc.reviews().len()));
             Ok(())
         })
         .await?;
     assert_eq!(n, 5);
     assert_eq!(
         seen.into_inner().unwrap(),
-        [("a".to_owned(), 2), ("b".to_owned(), 0), ("c".to_owned(), 1), ("d".to_owned(), 3), ("e".to_owned(), 1)]
+        [
+            ("a".to_owned(), 2),
+            ("b".to_owned(), 0),
+            ("c".to_owned(), 1),
+            ("d".to_owned(), 3),
+            ("e".to_owned(), 1)
+        ]
     );
     // Three batches of at most two rows, one review read each: no read per row.
-    let reads = statements.lock().unwrap().iter().filter(|s| s.contains("xi_fe_reviews")).count();
+    let reads = statements
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|s| s.contains("xi_fe_reviews"))
+        .count();
     assert_eq!(reads, 3, "{:?}", statements.lock().unwrap());
 
     // find_in_batches with a condition and two loads.
@@ -86,7 +99,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
             batches.lock().unwrap().push(
                 batch
                     .iter()
-                    .map(|d| (d.title.clone(), d.reviews().iter().map(|r| r.score).sum::<i32>(), d.owner().map(|o| o.name.clone())))
+                    .map(|d| {
+                        (
+                            d.title.clone(),
+                            d.reviews().iter().map(|r| r.score).sum::<i32>(),
+                            d.owner().map(|o| o.name.clone()),
+                        )
+                    })
                     .collect::<Vec<_>>(),
             );
             Ok(())
@@ -95,7 +114,10 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         batches.into_inner().unwrap(),
         [
-            vec![("a".to_owned(), 3, Some("Ann".to_owned())), ("c".to_owned(), 3, None)],
+            vec![
+                ("a".to_owned(), 3, Some("Ann".to_owned())),
+                ("c".to_owned(), 3, None)
+            ],
             vec![("d".to_owned(), 15, Some("Ann".to_owned()))],
         ]
     );
@@ -105,13 +127,22 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     Doc::query()
         .eager_load(Doc::reviews)
         .find_each(2, db, async |doc| {
-            eager.lock().unwrap().push((doc.title.clone(), doc.reviews().len()));
+            eager
+                .lock()
+                .unwrap()
+                .push((doc.title.clone(), doc.reviews().len()));
             Ok(())
         })
         .await?;
     assert_eq!(
         eager.into_inner().unwrap(),
-        [("a".to_owned(), 2), ("b".to_owned(), 0), ("c".to_owned(), 1), ("d".to_owned(), 3), ("e".to_owned(), 1)]
+        [
+            ("a".to_owned(), 2),
+            ("b".to_owned(), 0),
+            ("c".to_owned(), 1),
+            ("d".to_owned(), 3),
+            ("e".to_owned(), 1)
+        ]
     );
 
     // Nothing loaded: the plain model.
@@ -160,7 +191,9 @@ async fn postgres() -> Result<()> {
     )
     .await?;
     for table in ["xi_fe_reviews", "xi_fe_docs", "xi_fe_owners"] {
-        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }

@@ -3,7 +3,11 @@
 
 use sqlx::{Connection, SqliteConnection};
 
-const GUILDS: &[(&str, i32)] = &[("Ironclad", 1990), ("Moonweavers", 2005), ("Emptyhall", 2020)];
+const GUILDS: &[(&str, i32)] = &[
+    ("Ironclad", 1990),
+    ("Moonweavers", 2005),
+    ("Emptyhall", 2020),
+];
 /// (guild, mentor, name, rank)
 const MEMBERS: &[(i64, Option<i64>, &str, i32)] = &[
     (1, None, "Aldric", 5),
@@ -74,39 +78,77 @@ const CRESTS: &[(i64, &str)] = &[(1, "Forge and Flame"), (3, "Moonrise")];
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (i, (n, f)) in GUILDS.iter().enumerate() {
         sqlx::query("INSERT INTO guilds (id, name, founded) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(n).bind(f).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(n)
+            .bind(f)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (g, m, n, r)) in MEMBERS.iter().enumerate() {
         sqlx::query("INSERT INTO members (id, guild_id, mentor_id, name, rank) VALUES (?,?,?,?,?)")
-            .bind(i as i64 + 1).bind(g).bind(m).bind(n).bind(r).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(g)
+            .bind(m)
+            .bind(n)
+            .bind(r)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (n, t)) in SKILLS.iter().enumerate() {
         sqlx::query("INSERT INTO skills (id, name, tier) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(n).bind(t).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(n)
+            .bind(t)
+            .execute(&mut *tx)
+            .await?;
     }
     for (m, s) in MEMBER_SKILLS {
         sqlx::query("INSERT INTO members_skills (member_id, skill_id) VALUES (?,?)")
-            .bind(m).bind(s).execute(&mut *tx).await?;
+            .bind(m)
+            .bind(s)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (g, t, r, s)) in QUESTS.iter().enumerate() {
         sqlx::query("INSERT INTO quests (id, guild_id, title, reward, status) VALUES (?,?,?,?,?)")
-            .bind(i as i64 + 1).bind(g).bind(t).bind(r).bind(s).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(g)
+            .bind(t)
+            .bind(r)
+            .bind(s)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (m, q, h)) in ASSIGNMENTS.iter().enumerate() {
         sqlx::query("INSERT INTO assignments (id, member_id, quest_id, hours) VALUES (?,?,?,?)")
-            .bind(i as i64 + 1).bind(m).bind(q).bind(h).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(m)
+            .bind(q)
+            .bind(h)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (m, t)) in BADGES.iter().enumerate() {
         sqlx::query("INSERT INTO badges (id, member_id, title) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(m).bind(t).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(m)
+            .bind(t)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (b, m)) in CRESTS.iter().enumerate() {
         sqlx::query("INSERT INTO crests (id, badge_id, motto) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(b).bind(m).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(b)
+            .bind(m)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await
 }
