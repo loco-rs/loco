@@ -215,7 +215,7 @@ fn join_derived_joins_a_select_under_the_shape_models_name() {
         &inner_sqlite,
     );
     let left = format!(
-        r#"SELECT "ms_posts"."title" FROM "ms_posts" LEFT JOIN {inner} ON "ms_tally"."post" = "ms_posts"."id" ORDER BY "ms_posts"."id" ASC"#
+        r#"SELECT "ms_posts"."title" FROM "ms_posts" LEFT OUTER JOIN {inner} ON "ms_tally"."post" = "ms_posts"."id" ORDER BY "ms_posts"."id" ASC"#
     );
     snap(
         "left_join_derived",

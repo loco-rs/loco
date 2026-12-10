@@ -103,7 +103,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.rescope()
     }
 
-    /// `LEFT JOIN <table> AS <alias> ON <condition>`: as `join_as`, and the
+    /// `LEFT OUTER JOIN <table> AS <alias> ON <condition>`: as `join_as`, and the
     /// alias's columns are nullable in a projection.
     pub fn left_join_as<A, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<Opt<A>>, L>
     where
@@ -125,7 +125,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.rescope()
     }
 
-    /// `RIGHT JOIN <table> AS <alias> ON <condition>`: the aliased table keeps its unmatched
+    /// `RIGHT OUTER JOIN <table> AS <alias> ON <condition>`: the aliased table keeps its unmatched
     /// rows (D601). The tables already in scope become the optional side, so project only the
     /// alias's columns, or read the earlier tables' columns as nullable.
     pub fn right_join_as<A, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<A>, L>
@@ -148,7 +148,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.rescope()
     }
 
-    /// `FULL JOIN <table> AS <alias> ON <condition>`: as `join_as`, and the unmatched rows of both
+    /// `FULL OUTER JOIN <table> AS <alias> ON <condition>`: as `join_as`, and the unmatched rows of both
     /// sides are kept, so the alias's columns are nullable in a projection.
     pub fn full_join_as<A, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<Opt<A>>, L>
     where
@@ -217,7 +217,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// `eager_load` of a relation whose target is a table the query already reads (a
     /// self-join, D214): the target is joined under the alias `A` and its rows are read from
     /// it. `Comment::query().eager_load_as::<ChildrenComments, _, _>(Comment::children)` is
-    /// `.. LEFT JOIN "comments" AS "children_comments" ON ..`; filter and order the joined rows
+    /// `.. LEFT OUTER JOIN "comments" AS "children_comments" ON ..`; filter and order the joined rows
     /// with `ChildrenComments::col(Comment::label)`. The relation must be a single link.
     pub fn eager_load_as<A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<A>>, Eager<R, L>>
     where

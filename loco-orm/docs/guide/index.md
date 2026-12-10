@@ -373,5 +373,6 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 533 | [Callback order, `prepend`, and halting (XC, D1917)](callbacks-and-validations.md#533-callback-order-prepend-and-halting-xc-d1917) | callbacks-and-validations |
 | 534 | [`store` over a text column and a NULL `serialize` (XC, D1924)](models-and-types.md#534-store-over-a-text-column-and-a-null-serialize-xc-d1924) | models-and-types |
 | 535 | [Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)](callbacks-and-validations.md#535-numericality-order-in_range-and-when-unless-on-a-field-xc-d2200) | callbacks-and-validations |
-| 536 | [Constraint names are Rails' (XC, D1934)](migrations.md#536-constraint-names-are-rails-xc-d1934) | migrations |
-| 537 | [`references` types and `change_column` nullability (XC, D2201, D2202)](migrations.md#537-references-types-and-change_column-nullability-xc-d2201-d2202) | migrations |
+| 536 | [`default_timezone`: local wall time (XF, D2500)](connections-and-schema.md#536-default_timezone-local-wall-time-xf-d2500) | connections-and-schema |
+| 537 | [Constraint names are Rails' (XC, D1934)](migrations.md#537-constraint-names-are-rails-xc-d1934) | migrations |
+| 538 | [`references` types and `change_column` nullability (XC, D2201, D2202)](migrations.md#538-references-types-and-change_column-nullability-xc-d2201-d2202) | migrations |
