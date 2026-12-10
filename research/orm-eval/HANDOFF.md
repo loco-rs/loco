@@ -111,7 +111,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | QR | 67998f905 | adds tools/shard.sh |
 | CO | bc861ba5f | |
 | MG | latest | |
-| CW | latest | |
+| CW | 8e367b74d | D1508-D1509 partials/native-enum race fixes (merge before BE 125ff4aca; contains 53a74a63d) |
 | CM | f5001847a | |
 | IN | 920988866 | |
 | EA | 9a432594c | encryption bucket mapped: 196 have tests by name, 15 inexpressible; running enc_* suites |
@@ -153,6 +153,9 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 - About 8G free. 4 cores. target/ is about 46G.
 - On 04:18 I pruned superseded dep artifacts older than 3 h whose crate has a newer hash.
 - Avoid worktree builds: each worktree gets its own target dir.
+
+### Open ruling: kpi15_faults2::cancelled_insert_many_is_all_or_nothing flake (CW D1509)
+Ruled: wait for the dropped run's COMMIT to settle before the test's TRUNCATE (poll the row count until two reads match, capped at 5 s), outside the BOUND*6 timed region. Do not loosen the bound. CW owns it.
 
 ## State at handoff
 - **Verify 33 green.** KPI1 SQLite 146/158, PG 153/162. KPI2 SQLite 787/2306 (34.1%), PG 804/2342 (34.3%). KPI3 4.2%. KPI4 0/1356. KPI5 137/137. Ratchet ok.
