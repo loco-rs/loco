@@ -13,6 +13,8 @@ mod copy;
 mod opentx;
 #[cfg(feature = "postgres")]
 mod postgres;
+#[allow(dead_code)]
+mod slots;
 #[cfg(feature = "sqlite")]
 mod sqlite;
 pub(crate) mod warnings;

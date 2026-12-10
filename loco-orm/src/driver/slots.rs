@@ -1,0 +1,873 @@
+//! Rails-shaped connection slots (D2312): the bookkeeping of `ActiveRecord::ConnectionAdapters::ConnectionPool`
+//! in front of a driver connection.
+//!
+//! A pool holds *slots*, Rails' adapter objects: a slot exists before it is connected (a lazy connect),
+//! remembers when it connected (`connected_since`), when it last talked to the server (`last_activity`),
+//! when it was last returned (`idle_since`), whether a background `preconnect` may connect it
+//! (`allow_preconnect`) and a jitter of its own (`pool_jitter`). A checkout takes the most recently
+//! returned slot (LIFO, `test_checkout_order_is_lifo`); callers waiting for a slot are served in the
+//! order they came (`test_checkout_fairness`); a pool may be unlimited (`nil` / `-1`) or hold none (`0`).
+//! `flush`, `retire_old_connections`, `keep_alive`, `preconnect`, `prepopulate`, `recycle` and `stat`
+//! are the methods of the same names in `abstract/connection_pool.rb`.
+//!
+//! The pool is generic over the connection `C` so its rules are tested without a database.
+
+use std::collections::VecDeque;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use tokio::sync::oneshot;
+
+use crate::error::{Error, Result};
+
+/// A boxed future.
+pub(crate) type Fut<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// What the pool needs from a connection.
+pub(crate) trait SlotConn: Send + 'static {
+    /// Whether the connection still answers (Rails `active?`).
+    fn ping(&mut self) -> Fut<'_, bool>;
+    /// Close it (Rails `disconnect!`).
+    fn close(self) -> Fut<'static, ()>;
+}
+
+/// How a slot opens its connection.
+pub(crate) type Connector<C> = Arc<dyn Fn() -> Fut<'static, Result<C>> + Send + Sync>;
+
+/// The clock the pool reads, in seconds from an arbitrary start (Rails' `CLOCK_MONOTONIC`).
+pub(crate) type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
+
+/// A clock on the process's monotonic time.
+pub(crate) fn monotonic() -> Clock {
+    let start = Instant::now();
+    Arc::new(move || start.elapsed().as_secs_f64())
+}
+
+/// The pool's settings; read on every operation, so they may change while it runs.
+#[derive(Clone, Debug)]
+pub(crate) struct Settings {
+    /// Most slots; `None` is unlimited. `Some(0)` holds none.
+    pub max: Option<usize>,
+    /// Slots `prepopulate` keeps, and `flush` does not go below.
+    pub min: usize,
+    pub checkout_timeout: Duration,
+    /// `flush` closes slots idle at least this long; `None` disables.
+    pub idle_timeout: Option<Duration>,
+    /// `retire_old_connections` closes a slot connected this long; `None` is forever.
+    pub max_age: Option<Duration>,
+    /// `keep_alive` pings a slot silent this long; `None` disables.
+    pub keepalive: Option<Duration>,
+    /// Each slot draws its own `rand * max_jitter` (clamped to 0..=1) and counts a duration as
+    /// `duration * (1 - jitter)`.
+    pub max_jitter: f64,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            max: Some(5),
+            min: 0,
+            checkout_timeout: Duration::from_secs(5),
+            idle_timeout: Some(Duration::from_secs(300)),
+            max_age: None,
+            keepalive: Some(Duration::from_secs(600)),
+            max_jitter: 0.2,
+        }
+    }
+}
+
+/// Rails' `pool.stat`.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Stat {
+    /// The pool's size; `None` is unlimited.
+    pub size: Option<usize>,
+    pub connections: usize,
+    pub busy: usize,
+    pub dead: usize,
+    pub idle: usize,
+    pub waiting: usize,
+    pub checkout_timeout: Duration,
+}
+
+/// What the pool knows of one slot.
+#[derive(Clone, Debug)]
+pub(crate) struct SlotInfo {
+    pub id: u64,
+    pub in_use: bool,
+    pub connected: bool,
+    /// Seconds since it connected; `-inf` age is `f64::INFINITY` after a forced retirement.
+    pub connection_age: Option<f64>,
+    pub seconds_since_last_activity: Option<f64>,
+    pub seconds_idle: f64,
+    pub allow_preconnect: bool,
+    pub verified: bool,
+    pub pool_jitter: f64,
+}
+
+struct Meta {
+    id: u64,
+    in_use: bool,
+    /// The owner of a lease that its task abandoned without returning it (Rails: a dead thread).
+    abandoned: bool,
+    connected_since: Option<f64>,
+    last_activity: Option<f64>,
+    idle_since: f64,
+    allow_preconnect: bool,
+    verified: bool,
+    jitter: f64,
+    /// Held while the slot is idle and connected.
+    raw: Option<Box<dyn std::any::Any + Send>>,
+}
+
+/// What a waiter is given.
+enum Grant<C> {
+    /// A returned slot, connected or not.
+    Slot(u64, Option<C>),
+    /// A new slot, already counted: connect it.
+    Room(u64),
+}
+
+struct State<C> {
+    metas: Vec<Meta>,
+    /// Idle slot ids, the most recently returned last.
+    available: Vec<u64>,
+    waiters: VecDeque<(u64, oneshot::Sender<Grant<C>>)>,
+    /// Slots taken out for maintenance: they count as in use.
+    maintaining: usize,
+    next_waiter: u64,
+    activated: bool,
+}
+
+struct Inner<C: SlotConn> {
+    state: Mutex<State<C>>,
+    settings: Mutex<Settings>,
+    connect: Connector<C>,
+    clock: Clock,
+    closed: AtomicBool,
+    next_id: AtomicU64,
+    rng: AtomicU64,
+}
+
+/// The pool.
+pub(crate) struct SlotPool<C: SlotConn> {
+    inner: Arc<Inner<C>>,
+}
+
+impl<C: SlotConn> Clone for SlotPool<C> {
+    fn clone(&self) -> Self {
+        Self {
+            inner: Arc::clone(&self.inner),
+        }
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl<C: SlotConn> Inner<C> {
+    fn now(&self) -> f64 {
+        (self.clock)()
+    }
+
+    fn settings(&self) -> Settings {
+        lock(&self.settings).clone()
+    }
+
+    /// A number in `0.0..1.0`: splitmix64 over a counter, seeded from the clock once.
+    fn random(&self) -> f64 {
+        let mut x = self
+            .rng
+            .fetch_add(0x9E37_79B9_7F4A_7C15, Ordering::Relaxed)
+            .wrapping_add(0x9E37_79B9_7F4A_7C15);
+        x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        x ^= x >> 31;
+        (x >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    fn new_meta(&self, max_jitter: f64) -> Meta {
+        Meta {
+            id: self.next_id.fetch_add(1, Ordering::Relaxed),
+            in_use: true,
+            abandoned: false,
+            connected_since: None,
+            last_activity: None,
+            idle_since: self.now(),
+            allow_preconnect: false,
+            verified: false,
+            jitter: self.random() * max_jitter.clamp(0.0, 1.0),
+            raw: None,
+        }
+    }
+
+    fn info(&self, m: &Meta) -> SlotInfo {
+        let now = self.now();
+        let connected = m.connected_since.is_some();
+        SlotInfo {
+            id: m.id,
+            in_use: m.in_use,
+            connected,
+            connection_age: m.connected_since.map(|t| now - t),
+            seconds_since_last_activity: m.last_activity.filter(|_| connected).map(|t| now - t),
+            seconds_idle: if m.in_use { 0.0 } else { now - m.idle_since },
+            allow_preconnect: m.allow_preconnect,
+            verified: m.verified,
+            pool_jitter: m.jitter,
+        }
+    }
+}
+
+impl<C: SlotConn> SlotPool<C> {
+    pub(crate) fn new(settings: Settings, connect: Connector<C>, clock: Clock) -> Self {
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0x5DEE_CE66, |d| d.as_nanos() as u64);
+        Self {
+            inner: Arc::new(Inner {
+                state: Mutex::new(State {
+                    metas: Vec::new(),
+                    available: Vec::new(),
+                    waiters: VecDeque::new(),
+                    maintaining: 0,
+                    next_waiter: 0,
+                    activated: false,
+                }),
+                settings: Mutex::new(settings),
+                connect,
+                clock,
+                closed: AtomicBool::new(false),
+                next_id: AtomicU64::new(1),
+                rng: AtomicU64::new(seed),
+            }),
+        }
+    }
+
+    pub(crate) fn settings(&self) -> Settings {
+        self.inner.settings()
+    }
+
+    /// Change the settings (tests, `ConnectOptions` applied later).
+    pub(crate) fn configure(&self, change: impl FnOnce(&mut Settings)) {
+        change(&mut lock(&self.inner.settings));
+    }
+
+    pub(crate) fn now(&self) -> f64 {
+        self.inner.now()
+    }
+
+    pub(crate) fn is_closed(&self) -> bool {
+        self.inner.closed.load(Ordering::Acquire)
+    }
+
+    /// Rails `pool.activate`: the pool is wanted, so `prepopulate` may keep its minimum.
+    pub(crate) fn activate(&self) {
+        lock(&self.inner.state).activated = true;
+    }
+
+    pub(crate) fn activated(&self) -> bool {
+        lock(&self.inner.state).activated
+    }
+
+    /// Every slot, leased or not (Rails `pool.connections`).
+    pub(crate) fn slots(&self) -> Vec<SlotInfo> {
+        let state = lock(&self.inner.state);
+        state.metas.iter().map(|m| self.inner.info(m)).collect()
+    }
+
+    /// Rails `pool.stat`.
+    pub(crate) fn stat(&self) -> Stat {
+        let settings = self.inner.settings();
+        let state = lock(&self.inner.state);
+        let busy = state
+            .metas
+            .iter()
+            .filter(|m| m.in_use && !m.abandoned)
+            .count();
+        Stat {
+            size: settings.max,
+            connections: state.metas.len(),
+            busy,
+            dead: state
+                .metas
+                .iter()
+                .filter(|m| m.in_use && m.abandoned)
+                .count(),
+            idle: state.metas.iter().filter(|m| !m.in_use).count(),
+            waiting: state.waiters.len(),
+            checkout_timeout: settings.checkout_timeout,
+        }
+    }
+
+    /// Slots open: connected ones, leased or idle.
+    pub(crate) fn connected_count(&self) -> usize {
+        let state = lock(&self.inner.state);
+        state
+            .metas
+            .iter()
+            .filter(|m| m.connected_since.is_some())
+            .count()
+    }
+
+    /// Set what a test needs to age a slot (Rails `idle_since` is writable through `instance_variable_set`).
+    pub(crate) fn set_idle_since(&self, id: u64, at: f64) {
+        if let Some(m) = lock(&self.inner.state)
+            .metas
+            .iter_mut()
+            .find(|m| m.id == id)
+        {
+            m.idle_since = at;
+        }
+    }
+
+    /// Rails `pool.checkout`.
+    pub(crate) async fn checkout(&self) -> Result<Lease<C>> {
+        let timeout = self.inner.settings().checkout_timeout;
+        self.checkout_within(timeout).await
+    }
+
+    pub(crate) async fn checkout_within(&self, timeout: Duration) -> Result<Lease<C>> {
+        let started = Instant::now();
+        let grant = self.acquire(timeout, started).await?;
+        match grant {
+            Grant::Slot(id, raw) => self.verify(id, raw).await,
+            Grant::Room(id) => self.verify(id, None).await,
+        }
+    }
+
+    fn timeout_error(timeout: Duration, started: Instant) -> Error {
+        Error::PoolTimeout {
+            timeout,
+            waited: started.elapsed(),
+        }
+    }
+
+    /// Take an idle slot, make room for a new one, or queue.
+    async fn acquire(&self, timeout: Duration, started: Instant) -> Result<Grant<C>> {
+        let (waiter, rx) = {
+            let settings = self.inner.settings();
+            let mut state = lock(&self.inner.state);
+            if self.is_closed() {
+                return Err(Error::Configuration(
+                    "the connection pool is closed".to_owned(),
+                ));
+            }
+            state.activated = true;
+            if let Some(id) = state.available.pop() {
+                let raw = Self::take_raw(&mut state, id);
+                return Ok(Grant::Slot(id, raw));
+            }
+            let size = state.metas.len() + state.maintaining;
+            if settings.max.is_none_or(|max| size < max) {
+                let meta = self.inner.new_meta(settings.max_jitter);
+                let id = meta.id;
+                state.metas.push(meta);
+                return Ok(Grant::Room(id));
+            }
+            let (tx, rx) = oneshot::channel();
+            let waiter = state.next_waiter;
+            state.next_waiter += 1;
+            state.waiters.push_back((waiter, tx));
+            (waiter, rx)
+        };
+        match tokio::time::timeout(timeout, rx).await {
+            Ok(Ok(grant)) => Ok(grant),
+            Ok(Err(_)) => Err(Error::Configuration(
+                "the connection pool was closed while waiting".to_owned(),
+            )),
+            Err(_) => {
+                lock(&self.inner.state)
+                    .waiters
+                    .retain(|(id, _)| *id != waiter);
+                Err(Self::timeout_error(timeout, started))
+            }
+        }
+    }
+
+    fn take_raw(state: &mut State<C>, id: u64) -> Option<C> {
+        let m = state.metas.iter_mut().find(|m| m.id == id)?;
+        m.in_use = true;
+        m.raw
+            .take()
+            .and_then(|b| b.downcast::<C>().ok())
+            .map(|b| *b)
+    }
+
+    /// Rails `checkout_and_verify`: a connected slot is pinged when it was idle a while, an
+    /// unconnected one connects.
+    async fn verify(&self, id: u64, raw: Option<C>) -> Result<Lease<C>> {
+        let mut raw = raw;
+        let idle_for = lock(&self.inner.state)
+            .metas
+            .iter()
+            .find(|m| m.id == id)
+            .map_or(0.0, |m| self.inner.now() - m.idle_since);
+        if let Some(conn) = raw.as_mut() {
+            if idle_for >= super::VERIFY_AFTER_IDLE.as_secs_f64() && !conn.ping().await {
+                if let Some(dead) = raw.take() {
+                    dead.close().await;
+                }
+            }
+        }
+        if raw.is_none() {
+            match (self.inner.connect)().await {
+                Ok(conn) => {
+                    raw = Some(conn);
+                    let now = self.inner.now();
+                    if let Some(m) = lock(&self.inner.state)
+                        .metas
+                        .iter_mut()
+                        .find(|m| m.id == id)
+                    {
+                        m.connected_since = Some(now);
+                        m.allow_preconnect = true;
+                    }
+                }
+                Err(e) => {
+                    self.remove(id);
+                    return Err(e);
+                }
+            }
+        }
+        let now = self.inner.now();
+        if let Some(m) = lock(&self.inner.state)
+            .metas
+            .iter_mut()
+            .find(|m| m.id == id)
+        {
+            m.last_activity = Some(now);
+            m.verified = true;
+        }
+        Ok(Lease {
+            pool: self.clone(),
+            id,
+            conn: raw,
+            discard: false,
+        })
+    }
+
+    /// Rails `pool.remove`: forget a slot, and give a waiter room for a new one.
+    pub(crate) fn remove(&self, id: u64) {
+        let mut state = lock(&self.inner.state);
+        state.metas.retain(|m| m.id != id);
+        state.available.retain(|a| *a != id);
+        self.make_room(&mut state);
+    }
+
+    /// A slot left the pool; the first waiter may make one.
+    fn make_room(&self, state: &mut State<C>) {
+        let settings = self.inner.settings();
+        while let Some((_, tx)) = state.waiters.pop_front() {
+            let size = state.metas.len() + state.maintaining;
+            if !settings.max.is_none_or(|max| size < max) {
+                state.waiters.push_front((u64::MAX, tx));
+                break;
+            }
+            let meta = self.inner.new_meta(settings.max_jitter);
+            let id = meta.id;
+            state.metas.push(meta);
+            if tx.send(Grant::Room(id)).is_ok() {
+                break;
+            }
+            state.metas.pop();
+        }
+    }
+
+    /// Return a slot (Rails `checkin`): to the first waiter, else to the idle stack.
+    fn checkin(&self, id: u64, conn: Option<C>) {
+        let mut state = lock(&self.inner.state);
+        let now = self.inner.now();
+        let Some(pos) = state.metas.iter().position(|m| m.id == id) else {
+            // Removed while it was leased: nothing keeps it.
+            if let Some(conn) = conn {
+                tokio::spawn(async move { conn.close().await });
+            }
+            return;
+        };
+        state.metas[pos].idle_since = now;
+        let mut conn = conn;
+        // A waiter takes the slot as it is.
+        while let Some((_, tx)) = state.waiters.pop_front() {
+            match tx.send(Grant::Slot(id, conn.take())) {
+                Ok(()) => return,
+                Err(Grant::Slot(_, back)) => conn = back,
+                Err(Grant::Room(_)) => {}
+            }
+        }
+        state.metas[pos].in_use = false;
+        state.metas[pos].raw = conn.map(|c| Box::new(c) as Box<dyn std::any::Any + Send>);
+        state.available.push(id);
+    }
+
+    /// Close idle slots idle at least `minimum_idle` (Rails `flush`), keeping `min` slots unless
+    /// `minimum_idle` is zero or less. Returns how many closed.
+    pub(crate) async fn flush(&self, minimum_idle: Option<f64>) -> usize {
+        let Some(minimum_idle) = minimum_idle else {
+            return 0;
+        };
+        let min = self.inner.settings().min;
+        let removed: Vec<Option<C>> = {
+            let mut state = lock(&self.inner.state);
+            if self.is_closed() {
+                return 0;
+            }
+            let now = self.inner.now();
+            let mut idle: Vec<(u64, f64)> = state
+                .metas
+                .iter()
+                .filter(|m| !m.in_use && now - m.idle_since >= minimum_idle)
+                .map(|m| (m.id, now - m.idle_since))
+                .collect();
+            idle.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let total = state.metas.len();
+            let retain = if minimum_idle > 0.0 {
+                (min as i64) - (total as i64 - idle.len() as i64)
+            } else {
+                0
+            };
+            for _ in 0..retain.max(0) {
+                idle.pop();
+            }
+            let mut out = Vec::new();
+            for (id, _) in idle {
+                state.available.retain(|a| *a != id);
+                if let Some(pos) = state.metas.iter().position(|m| m.id == id) {
+                    let m = state.metas.remove(pos);
+                    out.push(m.raw.and_then(|b| b.downcast::<C>().ok()).map(|b| *b));
+                }
+            }
+            self.make_room(&mut state);
+            out
+        };
+        let closed = removed.len();
+        for conn in removed.into_iter().flatten() {
+            conn.close().await;
+        }
+        closed
+    }
+
+    /// Rails `flush!`: close every idle slot, and stop keeping the minimum until reactivated.
+    pub(crate) async fn flush_all(&self) -> usize {
+        self.reap();
+        let closed = self.flush(Some(-1.0)).await;
+        lock(&self.inner.state).activated = false;
+        closed
+    }
+
+    /// Rails `reap`: a lease its owner abandoned is returned or removed.
+    pub(crate) fn reap(&self) {
+        let mut state = lock(&self.inner.state);
+        let stale: Vec<u64> = state
+            .metas
+            .iter()
+            .filter(|m| m.in_use && m.abandoned)
+            .map(|m| m.id)
+            .collect();
+        for id in stale {
+            state.metas.retain(|m| m.id != id);
+        }
+        self.make_room(&mut state);
+    }
+
+    /// Rails `prepopulate`: open slots until the pool has `min`, each allowed to preconnect.
+    pub(crate) async fn prepopulate(&self) -> Result<usize> {
+        let min = self.inner.settings().min;
+        if self.is_closed() || !self.activated() {
+            return Ok(0);
+        }
+        let mut made = 0;
+        loop {
+            let id = {
+                let mut state = lock(&self.inner.state);
+                let settings = self.inner.settings();
+                let size = state.metas.len() + state.maintaining;
+                if state.metas.len() >= min || !settings.max.is_none_or(|max| size < max) {
+                    break;
+                }
+                let mut meta = self.inner.new_meta(settings.max_jitter);
+                meta.allow_preconnect = true;
+                let id = meta.id;
+                meta.in_use = false;
+                state.metas.push(meta);
+                state.available.push(id);
+                id
+            };
+            let _ = id;
+            made += 1;
+        }
+        Ok(made)
+    }
+
+    /// Slots matching `select` are taken out one at a time, given to `work`, and returned
+    /// (Rails `sequential_maintenance`). `work` returns whether to keep the connection.
+    async fn maintain<S, W>(&self, select: S, work: W) -> usize
+    where
+        S: Fn(&SlotInfo) -> bool,
+        W: for<'a> Fn(&'a mut Option<C>) -> Fut<'a, ()>,
+    {
+        let mut done = Vec::new();
+        loop {
+            let (id, mut conn) = {
+                let mut state = lock(&self.inner.state);
+                if self.is_closed() {
+                    break;
+                }
+                let pick = state.available.iter().rev().copied().find(|id| {
+                    !done.contains(id)
+                        && state
+                            .metas
+                            .iter()
+                            .find(|m| m.id == *id)
+                            .is_some_and(|m| select(&self.inner.info(m)))
+                });
+                let Some(id) = pick else {
+                    break;
+                };
+                state.available.retain(|a| *a != id);
+                state.maintaining += 1;
+                let conn = Self::take_raw(&mut state, id);
+                (id, conn)
+            };
+            work(&mut conn).await;
+            done.push(id);
+            let mut state = lock(&self.inner.state);
+            state.maintaining -= 1;
+            if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
+                match conn {
+                    Some(c) => {
+                        m.raw = Some(Box::new(c));
+                    }
+                    None => {
+                        m.connected_since = None;
+                        m.last_activity = None;
+                        m.verified = false;
+                    }
+                }
+                m.in_use = false;
+            }
+            state.available.push(id);
+        }
+        done.len()
+    }
+
+    /// Rails `retire_old_connections`: disconnect slots connected longer than `max_age`
+    /// (jittered per slot). The slots stay in the pool, unconnected.
+    pub(crate) async fn retire_old_connections(&self, max_age: Option<Duration>) -> usize {
+        let max_age = max_age.map_or(f64::INFINITY, |d| d.as_secs_f64());
+        self.maintain(
+            move |s| {
+                s.connection_age
+                    .is_some_and(|age| age >= max_age * (1.0 - s.pool_jitter))
+            },
+            |conn| {
+                Box::pin(async move {
+                    if let Some(c) = conn.take() {
+                        c.close().await;
+                    }
+                })
+            },
+        )
+        .await
+    }
+
+    /// Rails `preconnect`: connect the slots that may preconnect and are not connected or verified.
+    pub(crate) async fn preconnect(&self) -> usize {
+        let connect = Arc::clone(&self.inner.connect);
+        let now = self.inner.now();
+        let n = self
+            .maintain(
+                |s| (!s.connected || !s.verified) && s.allow_preconnect,
+                move |conn| {
+                    let connect = Arc::clone(&connect);
+                    Box::pin(async move {
+                        if conn.is_none() {
+                            if let Ok(c) = connect().await {
+                                *conn = Some(c);
+                            }
+                        }
+                    })
+                },
+            )
+            .await;
+        // A slot that connected here has the times of a connect.
+        let mut state = lock(&self.inner.state);
+        for m in &mut state.metas {
+            if m.raw.is_some() && m.connected_since.is_none() {
+                m.connected_since = Some(now);
+                m.last_activity = Some(now);
+                m.verified = true;
+            }
+        }
+        n
+    }
+
+    /// Rails `keep_alive`: ping slots silent longer than `threshold` (jittered per slot) and
+    /// disconnect the ones that fail.
+    pub(crate) async fn keep_alive(&self, threshold: Option<Duration>) -> usize {
+        let Some(threshold) = threshold.map(|d| d.as_secs_f64()) else {
+            return 0;
+        };
+        let now = self.inner.now();
+        let n = self
+            .maintain(
+                move |s| {
+                    s.seconds_since_last_activity.unwrap_or(0.0) > threshold * (1.0 - s.pool_jitter)
+                },
+                |conn| {
+                    Box::pin(async move {
+                        let alive = match conn.as_mut() {
+                            Some(c) => c.ping().await,
+                            None => return,
+                        };
+                        if !alive {
+                            if let Some(c) = conn.take() {
+                                c.close().await;
+                            }
+                        }
+                    })
+                },
+            )
+            .await;
+        let mut state = lock(&self.inner.state);
+        for m in &mut state.metas {
+            if m.raw.is_some() && m.last_activity.is_some_and(|t| now - t >= 0.0) && !m.in_use {
+                // pinged slots count as active now
+                m.last_activity = Some(now);
+            }
+        }
+        n
+    }
+
+    /// Rails `recycle!`: every slot counts as having reached `max_age`, then old slots retire.
+    pub(crate) async fn recycle(&self) -> usize {
+        {
+            let mut state = lock(&self.inner.state);
+            if self.is_closed() {
+                return 0;
+            }
+            for m in &mut state.metas {
+                if m.connected_since.is_some() {
+                    m.connected_since = Some(f64::NEG_INFINITY);
+                }
+            }
+        }
+        let max_age = self.inner.settings().max_age;
+        self.retire_old_connections(max_age).await
+    }
+
+    /// Rails `disconnect!` of the idle slots, then the pool refuses new checkouts.
+    pub(crate) async fn close(&self) {
+        self.inner.closed.store(true, Ordering::Release);
+        let removed: Vec<Option<C>> = {
+            let mut state = lock(&self.inner.state);
+            state.available.clear();
+            state.waiters.clear();
+            let mut out = Vec::new();
+            let metas = std::mem::take(&mut state.metas);
+            for m in metas {
+                if !m.in_use {
+                    out.push(m.raw.and_then(|b| b.downcast::<C>().ok()).map(|b| *b));
+                } else {
+                    state.metas.push(m);
+                }
+            }
+            out
+        };
+        for conn in removed.into_iter().flatten() {
+            conn.close().await;
+        }
+    }
+}
+
+/// A checked-out slot (Rails: a leased adapter). Returned to the pool when dropped.
+pub(crate) struct Lease<C: SlotConn> {
+    pool: SlotPool<C>,
+    id: u64,
+    conn: Option<C>,
+    discard: bool,
+}
+
+impl<C: SlotConn> Lease<C> {
+    pub(crate) const fn id(&self) -> u64 {
+        self.id
+    }
+
+    pub(crate) fn pool(&self) -> &SlotPool<C> {
+        &self.pool
+    }
+
+    /// Give the slot up instead of returning it: a connection that is known dead.
+    pub(crate) fn discard(&mut self) {
+        self.discard = true;
+    }
+
+    /// Mark the slot's last server contact now (Rails sets `@last_activity` on every statement).
+    pub(crate) fn touched(&self) {
+        let now = self.pool.inner.now();
+        if let Some(m) = lock(&self.pool.inner.state)
+            .metas
+            .iter_mut()
+            .find(|m| m.id == self.id)
+        {
+            m.last_activity = Some(now);
+        }
+    }
+
+    /// The task that leased it is gone without returning it: `stat` counts the slot as dead
+    /// until `reap`.
+    pub(crate) fn abandon(mut self) {
+        if let Some(m) = lock(&self.pool.inner.state)
+            .metas
+            .iter_mut()
+            .find(|m| m.id == self.id)
+        {
+            m.abandoned = true;
+        }
+        if let Some(conn) = self.conn.take() {
+            // The raw connection is parked on the slot until the reaper returns it.
+            if let Some(m) = lock(&self.pool.inner.state)
+                .metas
+                .iter_mut()
+                .find(|m| m.id == self.id)
+            {
+                m.raw = Some(Box::new(conn));
+            }
+        }
+        std::mem::forget(self);
+    }
+}
+
+impl<C: SlotConn> std::ops::Deref for Lease<C> {
+    type Target = C;
+    fn deref(&self) -> &C {
+        self.conn.as_ref().expect("a leased slot is connected")
+    }
+}
+
+impl<C: SlotConn> std::ops::DerefMut for Lease<C> {
+    fn deref_mut(&mut self) -> &mut C {
+        self.conn.as_mut().expect("a leased slot is connected")
+    }
+}
+
+impl<C: SlotConn> Drop for Lease<C> {
+    fn drop(&mut self) {
+        let conn = self.conn.take();
+        if self.discard {
+            self.pool.remove(self.id);
+            if let Some(conn) = conn {
+                if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                    handle.spawn(async move { conn.close().await });
+                }
+            }
+        } else {
+            self.pool.checkin(self.id, conn);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
