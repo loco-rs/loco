@@ -8033,7 +8033,7 @@ typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSO
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
 
-## 320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D1452-D1454)
+## 320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D1600-D1602)
 
 The `listings` corpus app (`loco-orm-corpus/apps/listings`) is the worked example. A booking window is a
 `PgRange<Timestamp>` (`tstzrange`); the "no two bookings of a listing overlap" rule is an exclusion constraint,
@@ -8048,7 +8048,7 @@ Availability::filter(Availability::period.adjacent_to(PgRange::from(a..b)))    /
 ```
 
 Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(Box2D { upper_right, lower_left })`
-(`point <@ box`, new in D1452), a `box` column with `area.contains_point(p)` and `area.overlaps(b)`, and nearest-first is
+(`point <@ box`, new in D1600), a `box` column with `area.contains_point(p)` and `area.overlaps(b)`, and nearest-first is
 `order_by(loc.distance(Point::new(x, y)))` (`<->`). Prices are plain `i64` cents; price drops are
 `lag(price_cents).over(Window::new().partition_by(listing_id).order_by(changed_at))`.
 

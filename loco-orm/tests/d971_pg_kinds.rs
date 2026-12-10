@@ -259,7 +259,7 @@ async fn reflection_reports_each_type_and_array() -> Result<()> {
     Ok(())
 }
 
-/// D1452: a point column is searched by a viewport box with `lies_in` (`point <@ box`).
+/// D1600: a point column is searched by a viewport box with `lies_in` (`point <@ box`).
 #[tokio::test]
 async fn point_lies_in_box() -> Result<()> {
     let Some((db, _g)) = db().await else {

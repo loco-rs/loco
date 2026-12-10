@@ -2035,9 +2035,9 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D973 | RF | encryption row tests: message, properties, serializer, support_unencrypted_data | decisions/D973.md |
 | D693 | EA | schema_search_path (ConnectOptions + Schema::set_schema_search_path) and qualified column keys (typed, already worked); schema_test rows stay deferred for want of a PG trace | decisions/D693.md |
 | D940 | CO | social corpus PG-adopt: base run.rb kept (D929), busy_handler guarded on PG, SCHED_IDS entry for social step 32 (likes/notifications ids are scheduler-chosen); 44 steps 0 diffs on SQLite and PG | - |
-| D1452 | CO | built the missing typed `lies_in` (point <@ box/circle/polygon) on GeometricOps, test point_lies_in_box in d971_pg_kinds.rs on PG; the rest of KPI16 listings (ranges, &&, exclusion, point/box, jsonb) was already typed | - |
-| D1453 | CO | listings corpus app (R01-R14, guide §320): PG-only tables come from a second migration run only on PG; PG-only steps print n_a on SQLite, jsonb @> prints unsupported there; the exclusion violation is reported as the app label `conflict` (CONVENTIONS has no exclusion label); the constraint is added with add_exclusion_constraint after create_table | - |
-| D1454 | CO | listings: 14 steps, 0 differences on SQLite and on PG; invariants listings.inv01-inv03 (inv03 PG only) | - |
+| D1600 | CO | built the missing typed `lies_in` (point <@ box/circle/polygon) on GeometricOps, test point_lies_in_box in d971_pg_kinds.rs on PG; the rest of KPI16 listings (ranges, &&, exclusion, point/box, jsonb) was already typed | - |
+| D1601 | CO | listings corpus app (R01-R14, guide §320): PG-only tables come from a second migration run only on PG; PG-only steps print n_a on SQLite, jsonb @> prints unsupported there; the exclusion violation is reported as the app label `conflict` (CONVENTIONS has no exclusion label); the constraint is added with add_exclusion_constraint after create_table | - |
+| D1602 | CO | listings: 14 steps, 0 differences on SQLite and on PG; invariants listings.inv01-inv03 (inv03 PG only) | - |
 | D1300 | AR | Key providers (static, derived, deterministic, envelope; SHA-256 key ids; per-attribute `Scheme::key_provider`) | decisions/D1300.md |
 | D1301 | AR | Encryption contexts: task-local `EncryptionContext`, `without_encryption`, `protecting_encrypted_data` | decisions/D1301.md |
 | D1302 | AR | MessagePack serializer + `EncryptedBinary<S>` binary columns | decisions/D1302.md |
