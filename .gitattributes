@@ -5,7 +5,3 @@ research/orm-eval/state/GAPS-PP.md merge=union
 research/orm-eval/state/DECISIONS.md merge=union
 research/orm-eval/coord/COORD-LOG.md merge=union
 loco-orm/SPEC.md merge=union
-# Process review: every corpus unit appends a [[bin]] block here (9 of 10 wave-3 units; 13 pairwise
-# conflicts in the train forecast). Blocks are append-only, so union is safe; cargo rejects a
-# duplicated bin name, so a bad union fails V1 loudly instead of silently.
-loco-orm-corpus/Cargo.toml merge=union
