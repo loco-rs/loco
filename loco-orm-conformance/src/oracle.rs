@@ -1709,10 +1709,13 @@ pub fn check_equals_recorded_expected(key: &str, actual: &str) {
 pub fn check_equals_recorded_expected_masked(key: &str, actual: &str, volatile: &[&str]) {
     let mask = |text: &str| {
         volatile.iter().fold(text.to_owned(), |t, name| {
-            regex::Regex::new(&format!(r#"{}: "[^"]*""#, regex::escape(name)))
-                .map_or(t.clone(), |re| {
-                    re.replace_all(&t, format!("{name}: \"~\"").as_str()).into_owned()
-                })
+            regex::Regex::new(&format!(r#"{}: "[^"]*""#, regex::escape(name))).map_or(
+                t.clone(),
+                |re| {
+                    re.replace_all(&t, format!("{name}: \"~\"").as_str())
+                        .into_owned()
+                },
+            )
         })
     };
     let mut guard = lock(&STATE);
