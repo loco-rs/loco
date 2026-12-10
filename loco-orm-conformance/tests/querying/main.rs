@@ -13,6 +13,7 @@
     clippy::type_complexity
 )]
 
+mod finder_zone;
 mod hb;
 mod rr;
 mod s2_gaps;
