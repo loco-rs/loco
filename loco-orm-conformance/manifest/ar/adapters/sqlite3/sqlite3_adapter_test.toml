@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_database_should_get_created_when_missing_parent_directories_for_database_path"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_database_exists_returns_false_when_the_database_does_not_exist"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_database_exists_returns_false_when_the_database_does_not_exist"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_database_exists_returns_true_when_database_exists"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_database_exists_returns_true_when_database_exists"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_connect_with_url"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_connect_with_url"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_connect_memory_with_url"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_connect_memory_with_url"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_database_exists_returns_true_for_an_in_memory_db"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_database_exists_returns_true_for_an_in_memory_db"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_column_types"
@@ -123,7 +123,7 @@ area = "adapters"
 ruby = "test_nil_timeout"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_connect"
@@ -132,7 +132,7 @@ area = "adapters"
 ruby = "test_connect"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_encoding"
@@ -141,7 +141,7 @@ area = "adapters"
 ruby = "test_encoding"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_default_pragmas"
@@ -150,7 +150,7 @@ area = "adapters"
 ruby = "test_default_pragmas"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_foreign_keys_pragma"
@@ -159,7 +159,7 @@ area = "adapters"
 ruby = "test_overriding_default_foreign_keys_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_journal_mode_pragma"
@@ -168,7 +168,7 @@ area = "adapters"
 ruby = "test_overriding_default_journal_mode_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_synchronous_pragma"
@@ -177,7 +177,7 @@ area = "adapters"
 ruby = "test_overriding_default_synchronous_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_journal_size_limit_pragma"
@@ -186,7 +186,7 @@ area = "adapters"
 ruby = "test_overriding_default_journal_size_limit_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_mmap_size_pragma"
@@ -195,7 +195,7 @@ area = "adapters"
 ruby = "test_overriding_default_mmap_size_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_overriding_default_cache_size_pragma"
@@ -204,7 +204,7 @@ area = "adapters"
 ruby = "test_overriding_default_cache_size_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_setting_new_pragma"
@@ -213,7 +213,7 @@ area = "adapters"
 ruby = "test_setting_new_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_setting_invalid_pragma"
@@ -222,7 +222,7 @@ area = "adapters"
 ruby = "test_setting_invalid_pragma"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_no_binds"
@@ -267,7 +267,7 @@ area = "adapters"
 ruby = "test_type_cast_should_not_mutate_encoding"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_execute"
@@ -672,7 +672,7 @@ area = "adapters"
 ruby = "test_db_is_not_readonly_when_readonly_option_is_false"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_db_is_not_readonly_when_readonly_option_is_unspecified"
@@ -681,7 +681,7 @@ area = "adapters"
 ruby = "test_db_is_not_readonly_when_readonly_option_is_unspecified"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_db_is_readonly_when_readonly_option_is_true"
@@ -690,7 +690,7 @@ area = "adapters"
 ruby = "test_db_is_readonly_when_readonly_option_is_true"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_writes_are_not_permitted_to_readonly_databases"
@@ -699,7 +699,7 @@ area = "adapters"
 ruby = "test_writes_are_not_permitted_to_readonly_databases"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_strict_strings_by_default"
@@ -708,7 +708,7 @@ area = "adapters"
 ruby = "test_strict_strings_by_default"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_strict_strings_by_default_and_true_in_database_yml"
@@ -717,7 +717,7 @@ area = "adapters"
 ruby = "test_strict_strings_by_default_and_true_in_database_yml"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_strict_strings_by_default_and_false_in_database_yml"
@@ -726,7 +726,7 @@ area = "adapters"
 ruby = "test_strict_strings_by_default_and_false_in_database_yml"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(sqlite-config)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_rowid_column"
