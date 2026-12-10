@@ -263,6 +263,8 @@ path = "apps/schemacache/src/main.rs"
 [[bin]]
 name = "assocext"
 path = "apps/assocext/src/main.rs"
+
+[[bin]]
 name = "enumsx"
 path = "apps/enumsx/src/main.rs"
 
