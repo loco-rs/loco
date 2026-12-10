@@ -126,7 +126,12 @@ async fn reset_and_set_pk_sequence() {
         126
     );
 
-    assert!(db.schema().pk_and_sequence_for("nope_table").await.unwrap().is_none());
+    assert!(db
+        .schema()
+        .pk_and_sequence_for("nope_table")
+        .await
+        .unwrap()
+        .is_none());
 }
 
 // invertible_migration_test.rb:117/128 — add a NOT VALID check / foreign key, validate it, and

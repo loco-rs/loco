@@ -31,8 +31,8 @@ pub mod constraints;
 pub mod crypto;
 pub mod database_url;
 pub mod encryption;
-pub mod encryption_context;
 pub mod encryption_case;
+pub mod encryption_context;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -211,12 +211,12 @@ pub mod prelude {
 pub mod sql {
     pub use crate::ast::{DatePart, TruncUnit};
     pub use crate::expr::{
-        abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast, coalesce,
-        coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of, cube, date,
-        date_trunc, days_between, dense_rank, extract, greatest, grouping_sets, joined, json_text,
-        lag, lead, least, length, lower, ltrim, max, min, null, rank, rollup, round, row_number,
-        rtrim, seconds_between, sum, sum_distinct, together, trim, upper, val, Bound, Frame,
-        GroupingElement, Window,
+        abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast,
+        coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of,
+        cube, date, date_trunc, days_between, dense_rank, extract, greatest, grouping_sets, joined,
+        json_text, lag, lead, least, length, lower, ltrim, max, min, null, rank, rollup, round,
+        row_number, rtrim, seconds_between, sum, sum_distinct, together, trim, upper, val, Bound,
+        Frame, GroupingElement, Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;

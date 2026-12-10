@@ -2388,8 +2388,6 @@ async fn associations__has_many_associations__test_association_with_rewhere_does
     check("L2738", &ids);
 }
 
-}
-
 /// `firm.accounts.open` / `.available`: a class method named like a private Kernel method is
 /// still the association scope (`open` = `where firm_name = '37signals'`; `available` = `open`).
 #[tokio::test]

@@ -32,7 +32,10 @@ async fn sqlite() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     let schema = db.schema();
     assert!(schema.foreign_tables().await.unwrap().is_empty());
-    assert!(!schema.foreign_table_exists("foreign_professors").await.unwrap());
+    assert!(!schema
+        .foreign_table_exists("foreign_professors")
+        .await
+        .unwrap());
 }
 
 #[tokio::test]
@@ -54,14 +57,22 @@ async fn postgres() {
         .unwrap()
         .0;
     let socket = socket.split(',').next().unwrap().trim().to_owned();
-    let port = raw::query::<(String,)>("SHOW port").one(&db).await.unwrap().0;
+    let port = raw::query::<(String,)>("SHOW port")
+        .one(&db)
+        .await
+        .unwrap()
+        .0;
     for sql in [
         "DROP SERVER IF EXISTS foreign_server CASCADE",
         "DROP TABLE IF EXISTS professors",
     ] {
         exec(&db, sql).await;
     }
-    exec(&db, "CREATE TABLE professors (id serial PRIMARY KEY, name varchar NOT NULL)").await;
+    exec(
+        &db,
+        "CREATE TABLE professors (id serial PRIMARY KEY, name varchar NOT NULL)",
+    )
+    .await;
     exec(&db, "INSERT INTO professors (name) VALUES ('Nicola')").await;
     exec(&db, "CREATE EXTENSION IF NOT EXISTS postgres_fdw").await;
     exec(
@@ -71,7 +82,11 @@ async fn postgres() {
         ),
     )
     .await;
-    exec(&db, "CREATE USER MAPPING FOR CURRENT_USER SERVER foreign_server").await;
+    exec(
+        &db,
+        "CREATE USER MAPPING FOR CURRENT_USER SERVER foreign_server",
+    )
+    .await;
     exec(
         &db,
         "CREATE FOREIGN TABLE foreign_professors (id int, name character varying NOT NULL) \
@@ -83,18 +98,34 @@ async fn postgres() {
     // test_table_exists: a foreign table is not a table.
     assert!(!schema.table_exists("foreign_professors").await.unwrap());
     // test_foreign_tables_are_valid_data_sources
-    assert!(schema.data_source_exists("foreign_professors").await.unwrap());
+    assert!(schema
+        .data_source_exists("foreign_professors")
+        .await
+        .unwrap());
     assert!(schema
         .data_sources()
         .await
         .unwrap()
         .contains(&"foreign_professors".to_owned()));
     // test_foreign_tables / test_foreign_table_exists
-    assert_eq!(schema.foreign_tables().await.unwrap(), ["foreign_professors"]);
-    assert!(schema.foreign_table_exists("foreign_professors").await.unwrap());
-    assert!(!schema.foreign_table_exists("nonexistingtable").await.unwrap());
+    assert_eq!(
+        schema.foreign_tables().await.unwrap(),
+        ["foreign_professors"]
+    );
+    assert!(schema
+        .foreign_table_exists("foreign_professors")
+        .await
+        .unwrap());
+    assert!(!schema
+        .foreign_table_exists("nonexistingtable")
+        .await
+        .unwrap());
     assert!(!schema.foreign_table_exists("'").await.unwrap());
-    assert!(!schema.tables().await.unwrap().contains(&"foreign_professors".to_owned()));
+    assert!(!schema
+        .tables()
+        .await
+        .unwrap()
+        .contains(&"foreign_professors".to_owned()));
 
     // test_attribute_names / test_does_not_have_a_primary_key
     assert_eq!(ForeignProfessor::ATTRIBUTES, ["id", "name"]);
@@ -122,7 +153,13 @@ async fn postgres() {
     assert_eq!(last.name, "Leonardo");
 
     // test_update_record
-    let updated = nicola.clone().change().name("Albert").update(&db).await.unwrap();
+    let updated = nicola
+        .clone()
+        .change()
+        .name("Albert")
+        .update(&db)
+        .await
+        .unwrap();
     assert_eq!(updated.name, "Albert");
     assert_eq!(updated.reload(&db).await.unwrap().name, "Albert");
 

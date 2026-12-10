@@ -48,7 +48,10 @@ impl Change for CreateClinic {
             t.timestamp("created_at");
             t.foreign_key("provider_id", "providers", "id");
             t.foreign_key("patient_id", "patients", "id");
-            t.check("chk_appt_status", "status IN ('booked','completed','cancelled','no_show')");
+            t.check(
+                "chk_appt_status",
+                "status IN ('booked','completed','cancelled','no_show')",
+            );
             t.check("chk_appt_span", "ends_at > starts_at");
             t.index(&["provider_id", "starts_at"][..])
                 .unique()

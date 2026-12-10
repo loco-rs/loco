@@ -21,24 +21,46 @@ fn d(y: i32, m: u32, day: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(y, m, day).unwrap()
 }
 
-const SPECIALTY: &[&str] = &["general", "cardiology", "dermatology", "pediatrics", "general"];
-const REASONS: &[&str] = &["checkup", "follow-up", "vaccination", "referral", "bloodwork"];
+const SPECIALTY: &[&str] = &[
+    "general",
+    "cardiology",
+    "dermatology",
+    "pediatrics",
+    "general",
+];
+const REASONS: &[&str] = &[
+    "checkup",
+    "follow-up",
+    "vaccination",
+    "referral",
+    "bloodwork",
+];
 
 pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     let mut r = Rng(seed.wrapping_mul(7919) + 29);
     let s = scale.max(1) as i64;
 
     for id in 1..=5i64 {
         sqlx::query("INSERT INTO providers (id, name, specialty, active) VALUES (?,?,?,?)")
-            .bind(id).bind(format!("Dr. Provider {id}")).bind(SPECIALTY[(id - 1) as usize]).bind(id != 5)
-            .execute(&mut *tx).await?;
+            .bind(id)
+            .bind(format!("Dr. Provider {id}"))
+            .bind(SPECIALTY[(id - 1) as usize])
+            .bind(id != 5)
+            .execute(&mut *tx)
+            .await?;
     }
     let n_pat = 30 * s;
     for id in 1..=n_pat {
-        let email = if id % 5 == 0 { None } else { Some(format!("patient{id}@example.org")) };
+        let email = if id % 5 == 0 {
+            None
+        } else {
+            Some(format!("patient{id}@example.org"))
+        };
         let born = d(1950, 1, 1) + Duration::days(id * 613 % 20000);
         sqlx::query("INSERT INTO patients (id, mrn, name, email, born_on, created_at, updated_at) VALUES (?,?,?,?,?,?,?)")
             .bind(id).bind(format!("M{id:04}")).bind(format!("Patient {id}")).bind(email)
@@ -85,15 +107,32 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
                     if r.next(2) == 0 {
                         aid += 1;
                         let start = format!("{} {:02}:{:02}:00.000000", day, m / 60, m % 60);
-                        let end = format!("{} {:02}:{:02}:00.000000", day, (m + 30) / 60, (m + 30) % 60);
+                        let end = format!(
+                            "{} {:02}:{:02}:00.000000",
+                            day,
+                            (m + 30) / 60,
+                            (m + 30) % 60
+                        );
                         let past = day < d(2026, 3, 1);
                         let roll = r.next(10);
                         let status = if past {
-                            match roll { 0 => "cancelled", 1 => "no_show", 2 => "booked", _ => "completed" }
-                        } else if roll < 2 { "cancelled" } else { "booked" };
+                            match roll {
+                                0 => "cancelled",
+                                1 => "no_show",
+                                2 => "booked",
+                                _ => "completed",
+                            }
+                        } else if roll < 2 {
+                            "cancelled"
+                        } else {
+                            "booked"
+                        };
                         let patient = (r.next(n_pat as u64) as i64) + 1;
                         let (cat, cr) = if status == "cancelled" {
-                            (Some(format!("{} 08:00:00.000000", day - Duration::days(2))), Some("patient request"))
+                            (
+                                Some(format!("{} 08:00:00.000000", day - Duration::days(2))),
+                                Some("patient request"),
+                            )
                         } else {
                             (None, None)
                         };

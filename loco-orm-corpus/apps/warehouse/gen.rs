@@ -70,15 +70,25 @@ pub async fn seed_with(
     shapes: &[String],
 ) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     let now = db_ts(NOW);
     let scale = i64::from(scale.max(1));
     let on = |s: &str| shapes.iter().any(|x| x == s);
 
     for (id, code, name) in WAREHOUSES {
-        sqlx::query("INSERT INTO warehouses (id, code, name, created_at, updated_at) VALUES (?,?,?,?,?)")
-            .bind(id).bind(code).bind(name).bind(&now).bind(&now).execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO warehouses (id, code, name, created_at, updated_at) VALUES (?,?,?,?,?)",
+        )
+        .bind(id)
+        .bind(code)
+        .bind(name)
+        .bind(&now)
+        .bind(&now)
+        .execute(&mut *tx)
+        .await?;
     }
     // an empty warehouse: no levels, no moves (deletable)
     sqlx::query("INSERT INTO warehouses (id, code, name, created_at, updated_at) VALUES (4,'NORTH','North (closed)',?,?)")
@@ -103,13 +113,20 @@ pub async fn seed_with(
     }
     for (p, comp, q) in BOM {
         sqlx::query("INSERT INTO bom_lines (parent_id, component_id, qty_per) VALUES (?,?,?)")
-            .bind(p).bind(comp).bind(q).execute(&mut *tx).await?;
+            .bind(p)
+            .bind(comp)
+            .bind(q)
+            .execute(&mut *tx)
+            .await?;
     }
     // generated chains of ten items: g0 -> g1 -> ... -> g9, two of each below
     for k in 0..10 * scale {
         if k % 10 != 9 {
             sqlx::query("INSERT INTO bom_lines (parent_id, component_id, qty_per) VALUES (?,?,2)")
-                .bind(100 + k).bind(101 + k).execute(&mut *tx).await?;
+                .bind(100 + k)
+                .bind(101 + k)
+                .execute(&mut *tx)
+                .await?;
         }
     }
 
