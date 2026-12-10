@@ -1875,6 +1875,8 @@ pub trait RangeBound: Clone + Send + Sync + 'static {
     fn text(&self) -> String;
     /// A bound from its binary form.
     fn read(bytes: &[u8], index: usize) -> Result<Self>;
+    /// A bound from its text form (D712), as [`PgRange`]'s `FromStr` reads it.
+    fn parse_bound(text: &str) -> Option<Self>;
 }
 
 fn fixed<const N: usize>(bytes: &[u8], index: usize, what: &str) -> Result<[u8; N]> {
@@ -1890,6 +1892,9 @@ impl RangeBound for i32 {
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         Ok(Self::from_be_bytes(fixed(bytes, index, "int4range")?))
     }
+    fn parse_bound(text: &str) -> Option<Self> {
+        text.parse().ok()
+    }
 }
 impl RangeBound for i64 {
     const RANGE: PgKind = PgKind::Int8Range;
@@ -1899,6 +1904,9 @@ impl RangeBound for i64 {
     }
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         Ok(Self::from_be_bytes(fixed(bytes, index, "int8range")?))
+    }
+    fn parse_bound(text: &str) -> Option<Self> {
+        text.parse().ok()
     }
 }
 impl RangeBound for Date {
@@ -1911,6 +1919,9 @@ impl RangeBound for Date {
         pg_date(i32::from_be_bytes(fixed(bytes, index, "daterange")?))
             .ok_or_else(|| bad(index, "daterange"))
     }
+    fn parse_bound(text: &str) -> Option<Self> {
+        Date::parse_from_str(text, "%Y-%m-%d").ok()
+    }
 }
 impl RangeBound for NaiveDateTime {
     const RANGE: PgKind = PgKind::TsRange;
@@ -1922,6 +1933,9 @@ impl RangeBound for NaiveDateTime {
         pg_naive(i64::from_be_bytes(fixed(bytes, index, "tsrange")?))
             .ok_or_else(|| bad(index, "tsrange"))
     }
+    fn parse_bound(text: &str) -> Option<Self> {
+        parse_naive(text)
+    }
 }
 impl RangeBound for Timestamp {
     const RANGE: PgKind = PgKind::TstzRange;
@@ -1932,6 +1946,24 @@ impl RangeBound for Timestamp {
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         pg_tz(i64::from_be_bytes(fixed(bytes, index, "tstzrange")?))
             .ok_or_else(|| bad(index, "tstzrange"))
+    }
+    fn parse_bound(text: &str) -> Option<Self> {
+        parse_tz(text).map(|t| t.with_timezone(&chrono::Utc))
+    }
+}
+/// A `tstzrange` over offset-carrying instants (D712). PostgreSQL stores the instant, not the
+/// offset: it writes as UTC and reads back at offset zero, equal to the value written.
+impl RangeBound for chrono::DateTime<chrono::FixedOffset> {
+    const RANGE: PgKind = PgKind::TstzRange;
+    const MULTI: PgKind = PgKind::TstzMultirange;
+    fn text(&self) -> String {
+        tz_text(&self.with_timezone(&chrono::Utc))
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        <Timestamp as RangeBound>::read(bytes, index).map(|t| t.fixed_offset())
+    }
+    fn parse_bound(text: &str) -> Option<Self> {
+        parse_tz(text)
     }
 }
 /// A range whose bounds may be `infinity` or `-infinity`: `PgRange<Infinitable<Timestamp>>` is a
@@ -1947,6 +1979,13 @@ macro_rules! infinitable_bound {
                     Infinitable::NegInfinity => "-infinity".to_owned(),
                     Infinitable::Infinity => "infinity".to_owned(),
                     Infinitable::Finite(x) => $text(x),
+                }
+            }
+            fn parse_bound(text: &str) -> Option<Self> {
+                match text.to_ascii_lowercase().as_str() {
+                    "-infinity" => Some(Infinitable::NegInfinity),
+                    "infinity" | "+infinity" => Some(Infinitable::Infinity),
+                    _ => <$t as RangeBound>::parse_bound(text).map(Infinitable::Finite),
                 }
             }
             fn read(bytes: &[u8], index: usize) -> Result<Self> {
@@ -2008,6 +2047,9 @@ impl RangeBound for Decimal {
     }
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         numeric(bytes, index)
+    }
+    fn parse_bound(text: &str) -> Option<Self> {
+        text.parse().ok()
     }
 }
 
@@ -2093,6 +2135,157 @@ fn range_text<T: RangeBound>(range: &PgRange<T>) -> String {
         ')'
     });
     out
+}
+
+fn parse_naive(text: &str) -> Option<NaiveDateTime> {
+    [
+        "%Y-%m-%d %H:%M:%S%.f",
+        "%Y-%m-%dT%H:%M:%S%.f",
+        "%Y-%m-%d %H:%M",
+    ]
+    .iter()
+    .find_map(|f| NaiveDateTime::parse_from_str(text, f).ok())
+}
+
+/// An instant with an offset (`2010-01-01 14:30:00+05`); no offset means UTC.
+fn parse_tz(text: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+    [
+        "%Y-%m-%d %H:%M:%S%.f%#z",
+        "%Y-%m-%dT%H:%M:%S%.f%#z",
+        "%Y-%m-%d %H:%M%#z",
+    ]
+    .iter()
+    .find_map(|f| chrono::DateTime::parse_from_str(text, f).ok())
+    .or_else(|| parse_naive(text).map(|n| n.and_utc().fixed_offset()))
+}
+
+/// The two bounds of range text as written (`1,10`, `"a,b",c`): `None` for an omitted bound.
+/// A bound may be double-quoted (`""` is a quote), and `\` escapes the next character.
+fn split_bounds(body: &str) -> Option<(Option<String>, Option<String>)> {
+    let mut parts: Vec<Option<String>> = Vec::new();
+    let (mut cur, mut quoted, mut open) = (String::new(), false, false);
+    let mut chars = body.chars().peekable();
+    let mut finish = |cur: &mut String, quoted: &mut bool| {
+        let text = if *quoted {
+            cur.clone()
+        } else {
+            cur.trim().to_owned()
+        };
+        parts.push((*quoted || !text.is_empty()).then_some(text));
+        cur.clear();
+        *quoted = false;
+    };
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => cur.push(chars.next()?),
+            '"' if open && chars.peek() == Some(&'"') => {
+                cur.push('"');
+                chars.next();
+            }
+            '"' => {
+                open = !open;
+                quoted = true;
+            }
+            ',' if !open => finish(&mut cur, &mut quoted),
+            c => cur.push(c),
+        }
+    }
+    if open {
+        return None;
+    }
+    finish(&mut cur, &mut quoted);
+    let upper = parts.pop()?;
+    let lower = parts.pop()?;
+    parts.is_empty().then_some((lower, upper))
+}
+
+impl<T: RangeBound> std::str::FromStr for PgRange<T> {
+    type Err = ParseError;
+
+    /// Reads PostgreSQL range text: `[1,10)`, `(,5]`, `empty`; an empty string is the empty range
+    /// (Rails `""` casts to no range). Quoted bounds follow PostgreSQL (`["a,b","c")`).
+    ///
+    /// # Errors
+    /// The text is not a range of `T`, or its lower bound is excluded (Rails refuses `(1, 10]`
+    /// for the same reason: a range starts at a value it contains).
+    fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
+        let text = s.trim();
+        if text.is_empty() || text.eq_ignore_ascii_case("empty") {
+            return Ok(Self::Empty);
+        }
+        let bad = || refused("range", s);
+        let (open, rest) = text.split_at_checked(1).ok_or_else(bad)?;
+        let tail = rest.chars().last().map_or(0, char::len_utf8);
+        let (body, close) = rest.split_at(rest.len() - tail);
+        if !matches!(open, "[" | "(") || !matches!(close, "]" | ")") {
+            return Err(bad());
+        }
+        let (lower, upper) = split_bounds(body).ok_or_else(bad)?;
+        let bound =
+            |v: Option<String>, closed: bool| -> std::result::Result<Bound<T>, ParseError> {
+                match v {
+                    None => Ok(Bound::Unbounded),
+                    Some(v) => {
+                        let v = T::parse_bound(&v).ok_or_else(bad)?;
+                        Ok(if closed {
+                            Bound::Included(v)
+                        } else {
+                            Bound::Excluded(v)
+                        })
+                    }
+                }
+            };
+        if open == "(" && lower.is_some() {
+            return Err(refused("range with an excluded lower bound", s));
+        }
+        Ok(Self::Bounded {
+            lower: bound(lower, true)?,
+            upper: bound(upper, close == "]")?,
+        })
+    }
+}
+
+impl<T: RangeBound> TryFrom<&str> for PgRange<T> {
+    type Error = ParseError;
+    fn try_from(s: &str) -> std::result::Result<Self, ParseError> {
+        s.parse()
+    }
+}
+
+/// PostgreSQL's own text for the range: `[1,10)`, `empty`; a bound is quoted only when it has to be.
+impl<T: RangeBound> fmt::Display for PgRange<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self::Bounded { lower, upper } = self else {
+            return f.write_str("empty");
+        };
+        let bound = |v: &T| {
+            let text = v.text();
+            if !text.is_empty() && !text.contains(|c: char| " ,()[]\"\\".contains(c)) {
+                text
+            } else {
+                let mut q = String::new();
+                quoted(&mut q, &text);
+                q
+            }
+        };
+        f.write_str(if matches!(lower, Bound::Included(_)) {
+            "["
+        } else {
+            "("
+        })?;
+        if let Bound::Included(v) | Bound::Excluded(v) = lower {
+            f.write_str(&bound(v))?;
+        }
+        f.write_str(",")?;
+        if let Bound::Included(v) | Bound::Excluded(v) = upper {
+            f.write_str(&bound(v))?;
+        }
+        f.write_str(if matches!(upper, Bound::Included(_)) {
+            "]"
+        } else {
+            ")"
+        })
+    }
 }
 
 impl<T: RangeBound> PgElem for PgRange<T> {

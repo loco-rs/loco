@@ -2162,3 +2162,6 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 
 ## D1614 (CO): infinite range bounds
 `RangeBound` is implemented for `Infinitable<Date>`, `Infinitable<NaiveDateTime>` and `Infinitable<Timestamp>`, so `PgRange<Infinitable<T>>` is a `daterange`/`tsrange`/`tstzrange` column whose bounds may be `-infinity`/`infinity` (binary decode of the `i32`/`i64` sentinels, text encode `infinity`). Combined with `PgRange::{Empty, Bounded{Bound::Included|Excluded|Unbounded}}` this is the typed representation of every PG range shape; round-trips on PG (tests/d1613_range_rows.rs), and a finite `PgRange<T>` still refuses an infinite bound with a decode error. Closes the D1613 gap in GAPS-PP.md.
+| D712 | EA | tz-aware tsrange/tstzrange: `PgRange<DateTime<FixedOffset>>`, 9 rows ported | decisions/D712.md |
+| D713 | EA | `FromStr`/`TryFrom<&str>`/`Display` for `PgRange` with PG quoting and typed parse errors, 10 rows ported | decisions/D713.md |
+| D714 | EA | range defaults round-trip through schema dump, 7 rows ported; numrange infinity deferred | decisions/D714.md |

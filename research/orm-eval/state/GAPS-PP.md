@@ -850,3 +850,4 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 - D1613 (CO): a range with an `infinity` timestamp or date bound (`'[-infinity,infinity]'::tsrange`) reads back as a typed decode error, not a value: `PgRange<T>` holds chrono values, which cannot be infinite. Single infinite instants work through `Infinitable<T>` columns; infinite range bounds are not modelled.
 
 - D1614 (CO): the D1613 infinite-range-bound gap is closed: use `PgRange<Infinitable<T>>`; a finite `PgRange<T>` still errors on an infinite bound.
+| pg-numrange-infinity | EA | deferred (D714): no `Infinitable<Decimal>` bound, so a numrange with an infinite bound has no typed form (1 row, `type_cast_for_schema_with_infinity`) | D714 |
