@@ -1423,7 +1423,7 @@ enum TableItem {
     RenameIndex(String, String),
     Change(usize),
     Null(usize),
-    Default(String, DefaultValue, DefaultValue),
+    Default(String, Option<DefaultValue>, DefaultValue),
 }
 
 /// What `datetime` means on PostgreSQL (Rails `PostgreSQLAdapter.datetime_type`).
@@ -1948,8 +1948,18 @@ impl TableBuilder {
         from: impl Into<DefaultValue>,
         to: impl Into<DefaultValue>,
     ) {
+        self.items.push(TableItem::Default(
+            name.to_owned(),
+            Some(from.into()),
+            to.into(),
+        ));
+    }
+
+    /// `change_table` only: set a column's default without the old one, as
+    /// `Schema::change_default_to`; irreversible.
+    pub fn change_default_to(&mut self, name: &str, to: impl Into<DefaultValue>) {
         self.items
-            .push(TableItem::Default(name.to_owned(), from.into(), to.into()));
+            .push(TableItem::Default(name.to_owned(), None, to.into()));
     }
 
     fn definition(&self, errors: &mut Vec<String>) -> (TableDef, Vec<IndexDef>) {
@@ -2119,7 +2129,9 @@ impl TableBuilder {
                 TableItem::RenameIndex(from, to) => rename_index_op(table, from, to),
                 TableItem::Change(i) => self.changes[*i].op(errors),
                 TableItem::Null(i) => self.nulls[*i].op(),
-                TableItem::Default(name, from, to) => change_default_op(table, name, from, to),
+                TableItem::Default(name, from, to) => {
+                    change_default_op(table, name, from.as_ref(), to)
+                }
             };
             ops.push(op);
         }
@@ -2744,13 +2756,18 @@ fn rename_enum_value_op(name: &str, from: &str, to: &str) -> Op {
     )
 }
 
-fn change_default_op(table: &str, name: &str, from: &DefaultValue, to: &DefaultValue) -> Op {
-    let change = |from: &DefaultValue, to: &DefaultValue| {
+fn change_default_op(
+    table: &str,
+    name: &str,
+    from: Option<&DefaultValue>,
+    to: &DefaultValue,
+) -> Op {
+    let change = |from: Option<&DefaultValue>, to: &DefaultValue| {
         (
             RecordedOp::ChangeDefault {
                 table: table.to_owned(),
                 column: name.to_owned(),
-                from: from.clone(),
+                from: from.cloned(),
                 to: to.clone(),
             },
             vec![DdlOp::ChangeDefault {
@@ -2765,7 +2782,7 @@ fn change_default_op(table: &str, name: &str, from: &DefaultValue, to: &DefaultV
         recorded,
         format!("{table}.{name}"),
         steps,
-        Some(change(to, from)),
+        from.map(|from| change(Some(to), from)),
     )
 }
 
@@ -3360,7 +3377,20 @@ impl Schema {
         from: impl Into<DefaultValue>,
         to: impl Into<DefaultValue>,
     ) {
-        self.push(change_default_op(table, name, &from.into(), &to.into()));
+        self.push(change_default_op(
+            table,
+            name,
+            Some(&from.into()),
+            &to.into(),
+        ));
+    }
+
+    /// Set a column's default without saying what it was (Rails'
+    /// `change_column_default(table, column, value)`): irreversible, so reverting it
+    /// fails with `Error::Irreversible`. Give the old default to
+    /// [`change_default`](Self::change_default) to be able to revert.
+    pub fn change_default_to(&mut self, table: &str, name: &str, to: impl Into<DefaultValue>) {
+        self.push(change_default_op(table, name, None, &to.into()));
     }
 
     /// An index on `columns`; inverse `remove_index`.

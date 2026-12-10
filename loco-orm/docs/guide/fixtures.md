@@ -65,6 +65,28 @@ written `label (Type)`: `commentable: welcome (Post)` writes `commentable_id` as
 `identify("welcome")` and `commentable_type` as `Post`, the text as written. A value
 without the parenthesised type is an error.
 
+```rust,no_run
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::fixtures::Fixtures;
+# #[model] pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model] pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model]
+# pub struct Comment {
+#     pub id: Id<Comment>,
+#     pub body: String,
+#     #[morph_to(Post, Author)]
+#     pub commentable: Commentable,
+# }
+# fn fixtures() -> Result<Fixtures> {
+Fixtures::new()
+    .table::<Post>("welcome:\n  title: Hello\n")?
+    .table::<Author>("david:\n  name: David\n")?
+    .table::<Comment>("first:\n  body: Nice\n  commentable: welcome (Post)\nsecond:\n  body: Hi\n  commentable: david (Author)\n")
+    .map(|f| f.refer_morph("commentable", Comment::commentable))
+# }
+```
+
 Integer enums: `enum_names(Ticket::status, &[("draft", Status::Draft), ("live",
 Status::Live)])` lets a row say `status: live`; an unknown name lists the valid ones. A
 string enum needs nothing, since its stored text is the YAML value.

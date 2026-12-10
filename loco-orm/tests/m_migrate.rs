@@ -175,7 +175,7 @@ fn every_inverse_carries_arguments() {
         RecordedOp::ChangeDefault {
             table: "t".to_owned(),
             column: "n".to_owned(),
-            from: 4.into(),
+            from: Some(4.into()),
             to: 3.into(),
         }
     );
@@ -262,7 +262,7 @@ fn change_table_records_change_ops() {
         RecordedOp::ChangeDefault {
             table: "delete_me".to_owned(),
             column: "bar".to_owned(),
-            from: DefaultValue::none(),
+            from: Some(DefaultValue::none()),
             to: "x".into(),
         }
     );

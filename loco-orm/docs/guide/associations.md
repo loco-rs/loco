@@ -357,6 +357,23 @@ let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new()], db).await?;
 # let _ = (unlinked, removed, now); Ok(()) }
 ```
 
+`set_counted` is `set` for an owner whose has-one target keeps a counter on it: it also answers the
+owner as it is held afterwards, with the in-memory counter moved by the one the new link adds.
+
+```rust,no_run
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model]
+# #[has_one(badge: Badge)]
+# pub struct Member { pub id: Id<Member>, #[column(default)] pub badges_count: i32 }
+# #[model]
+# #[belongs_to(member: Member, counter_cache = badges_count)]
+# pub struct Badge { pub id: Id<Badge>, pub member_id: Id<Member> }
+# async fn demo(db: &Db, member: Member, badge: Badge) -> Result<()> {
+let (stored, member): (Badge, Member) = member.assoc(Member::badge).set_counted(&badge, db).await?;
+# let _ = (stored, member); Ok(()) }
+```
+
 A child that fails validation is reported to its owner as a `NestedError`
 (`ActiveRecord::Associations::NestedError`): `base()` is the owner and `inner_error()` is the
 child's own failure as an `InnerError` (`attribute`, `kind`, `message`).
@@ -679,10 +696,34 @@ query to a query, `#[has_many(books: Book, scope = |q| q.order_by(Book::title))]
 ### 7.5 Bi-directional relations
 
 Rails needs `inverse_of` so that `author.books.first.author` is the same object as
-`author`, and so that reading it sends no query. Loco has neither a shared in-memory
-parent nor a lazy read, so there is no `inverse_of` option (D95): the attribute is a
-compile error that says so. `.with(Author::books.with(Book::author))` loads the
-authors again in one statement and returns equal values.
+`author`, and so that reading it sends no query. `inverse_of = other` is built (D110): name the
+relation of the target that points back, on both sides, and a row loaded through a relation
+carries the row it was loaded through in the other side's slot. Reading it sends no statement.
+The compiler checks that `other` goes from the target back to the source. A relation without
+the option has no inverse (`has_inverse(Post::plain)` is false).
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::{has_inverse, inverse_of};
+# #[model]
+# #[has_many(comments: Comment, inverse_of = post)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model]
+# #[belongs_to(post: Post, inverse_of = comments)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# async fn demo(db: &Db) -> Result<()> {
+let posts = Post::query().with(Post::comments).all(db).await?;
+for post in &posts {
+    for comment in post.comments() {
+        // The parent comes from memory: no `Comment::post` query.
+        assert_eq!(comment.post().title, post.title);
+    }
+}
+assert!(has_inverse(Post::comments));
+assert!(inverse_of(Post::comments).is_some()); // the reflection of `Comment::post`
+# Ok(()) }
+```
 
 ### 7.4 Records that are not stored yet
 
@@ -752,6 +793,35 @@ association, `with(Book::reviews.strict_loading())`, and as a declaration:
 `#[has_many(books: Book, strict_loading)]` or `#[model(strict_loading_by_default)]`; see
 querying.md §353. The `n_plus_one_only` mode and
 propagation into nested includes are querying.md §358. Not built: a
+The association callbacks are plain functions. A hook has the type `CollectionHook<Source, Target>`
+(`loco_orm::load::CollectionHook`), `fn(Owner<'_, Source>, Member<'_, Target>) -> Result<()>`;
+one that returns `Err` aborts the write and the transaction around it:
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::{Member, Owner};
+fn veto_spam(_: Owner<'_, Post>, member: Member<'_, Comment>) -> Result<()> {
+    match member {
+        Member::New(values) if values.get(Comment::body) == Some("spam".to_owned()) => {
+            Err(Error::aborted::<Post>(Op::Create))
+        }
+        _ => Ok(()),
+    }
+}
+# #[model]
+# #[has_many(comments: Comment, before_add = veto_spam)]
+# pub struct Post { pub id: Id<Post> }
+# #[model]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+```
+
+`has_and_belongs_to_many` relations (the `loco_orm::load::Habtm` marker) take the same callbacks and
+are the only relations `Graph::habtm` accepts.
+
+Not built: `strict_loading` (needs a design ruling: a row marked strict that refuses an
+explicit `related(..)` query; the loaded type of §8.3 already makes the caller load) and a
 `has_many` `extend` option (an extension is a trait implemented for the writer proxy,
 querying.md §118, so there is no option).
 

@@ -387,7 +387,13 @@ impl Rec {
                 vec![
                     self.n(table),
                     self.n(column),
-                    json!({ ":from": default_value(from), ":to": default_value(to) }),
+                    match from {
+                        // Rails' `change_column_default(t, c, to)` form: no `from:` hash.
+                        None => default_value(to),
+                        Some(from) => {
+                            json!({ ":from": default_value(from), ":to": default_value(to) })
+                        }
+                    },
                 ],
             ),
             RecordedOp::AddIndex(spec) | RecordedOp::RemoveIndex(spec) => {

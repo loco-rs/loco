@@ -410,10 +410,11 @@ pub enum RecordedOp {
         null: bool,
         backfill: Option<Value>,
     },
+    /// `from` is the previous default, when given (`change_default_to` does not).
     ChangeDefault {
         table: String,
         column: String,
-        from: DefaultValue,
+        from: Option<DefaultValue>,
         to: DefaultValue,
     },
     AddIndex(IndexSpec),

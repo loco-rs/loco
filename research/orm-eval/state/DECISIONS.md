@@ -2230,6 +2230,9 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1812 | coord | cargo.sh prunes stale test executables (>2h) and incremental dirs when <20 GB free; disk-full stalled verify 116 and two units | decisions/D1812.md |
 | D1813 | coord | 12 typed-unrepresentable rows n/a(R17): invalid-UTF-8 SQL (2 prevent-writes), int/float/bool/decimal/rational bound to a string column (10 PG/sqlite bind_parameter); typed form is the trybuild refusal (cw_pg_partials, D1505) | decisions/D1813.md |
 | D1423 | coord | verify V4 runs loco-orm PG test binaries in parallel, one database each via pg_isolate.sh (serial 435 s vs parallel-3 140 s); only with FILTER=0, ORM_VERIFY_PG_UNIT_JOBS>1 and pg_isolate.sh present | decisions/D1423.md |
+| D1814 | coord | verify V4 Postgres conformance runs each test binary of loco-orm-conformance and -core through pg_isolate.sh under xargs -P 4, longest first (135 s vs 176 s for the 3-part shared-DB split); only with FILTER=0, JOBS_MAX>1, ORM_VERIFY_PG_CONF_JOBS>1 and pg_isolate.sh present | decisions/D1814.md |
+| D1815 | coord | 12 typed-unrepresentable rows n/a(R17): encryption 11 (non-string/custom-class inputs, closed Header enum, MessagePack on text, string attribute names, Marshal, cast type, declaration listener) + PG set_constraints invalid value (typed ConstraintMode enum); 8 sibling rows already n/a | decisions/D1815.md |
+| D1816 | coord | verify V4 Postgres conformance shards the long binaries through QR's tools/shard.sh (ORM_VERIFY_PG_SHARDS default associations:3 querying:2 migrations:2), each shard its own pg_isolate database, jsonl and `Running <bin> (shard K/N)` chunk, queued first; dormant while shard.sh is absent | decisions/D1816.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.
@@ -2269,6 +2272,9 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D1122 | SX | guide: 4 ignored blocks outside querying.md now compile (no_run); 2 pseudo-code blocks keep ignore with a reason | decisions/D1122.md |
 | D1123 | SX | encryption.md joins the guide doctests: 5 blocks, 4 run, 1 no_run | decisions/D1123.md |
 | D1124 | SX | guide: runnable examples for prose-only APIs (associations, fixtures, basics, migrations); TextEncryptor import | decisions/D1124.md |
+| D1125 | SX | guide: inverse_of / data-step notes un-staled, long-tail and api_scan examples; strict_loading and DynColumn wait on merge | decisions/D1125.md |
+| D1126 | SX | change_default_to (one-value, irreversible change_column_default) built; long-tail migration/basics examples | decisions/D1126.md |
+| D1127 | SX | sx_unsaved custom-PK test ordered by key (rev order dependence); conformance mig_rec follows ChangeDefault.from Option | decisions/D1127.md |
 
 ## D753 (MG) soft delete already built; guide made it findable, gotchas compiled
 git grep over origin/claude/orm-unit-* and HEAD: `#[soft_delete]`, default exclusion, `with_deleted`/`only_deleted`, `restore`, `force_delete` exist (D215, tests/so_features.rs). t10 failed on a timestamp-precision assert, not a missing feature; the guide misled by calling it "planned" in basics §2 and associations. Fixed those, and added basics §460 with 6 compiled examples (Option finders, NotFound struct variant, kinds_on iterator, by-value delete/change, db_enum derives, group_by/having/select order). Nothing rebuilt.
