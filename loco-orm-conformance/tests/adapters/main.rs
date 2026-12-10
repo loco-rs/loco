@@ -61,3 +61,4 @@ mod xm_pg_prepared;
 mod xm_pg_support;
 mod xm_pg_types;
 mod adapter_explain;
+mod pg_connection_logs;
