@@ -180,6 +180,10 @@ name = "largedata"
 path = "apps/largedata/src/main.rs"
 
 [[bin]]
+name = "bulkwrites"
+path = "apps/bulkwrites/src/main.rs"
+
+[[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
