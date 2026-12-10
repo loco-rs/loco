@@ -1,0 +1,993 @@
+{
+  "file": "test/cases/adapters/postgresql/network_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/network_test.rb::PostgresqlNetworkTest#test_cidr_change_prefix",
+      "class": "PostgresqlNetworkTest",
+      "name": "test_cidr_change_prefix",
+      "line": 97,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_network_addresses\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_network_addresses\" (\"id\" bigserial primary key, \"inet_address\" inet DEFAULT '192.168.1.1', \"cidr_address\" cidr DEFAULT '192.168.1.0/24', \"mac_address\" macaddr DEFAULT 'ff:ff:ff:ff:ff:ff')",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_network_addresses\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlNetworkTest::PostgresqlNetworkAddress Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/network_test.rb::PostgresqlNetworkTest#test_cidr_column",
+      "class": "PostgresqlNetworkTest",
+      "name": "test_cidr_column",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "cidr"
+          },
+          "value": {
+            "__sym": "cidr"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_network_addresses\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_network_addresses\" (\"id\" bigserial primary key, \"inet_address\" inet DEFAULT '192.168.1.1', \"cidr_address\" cidr DEFAULT '192.168.1.0/24', \"mac_address\" macaddr DEFAULT 'ff:ff:ff:ff:ff:ff')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "cidr",
+          "value": "cidr",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/network_test.rb::PostgresqlNetworkTest#test_inet_column",
+      "class": "PostgresqlNetworkTest",
+      "name": "test_inet_column",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "inet"
+          },
+          "value": {
+            "__sym": "inet"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_network_addresses\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_network_addresses\" (\"id\" bigserial primary key, \"inet_address\" inet DEFAULT '192.168.1.1', \"cidr_address\" cidr DEFAULT '192.168.1.0/24', \"mac_address\" macaddr DEFAULT 'ff:ff:ff:ff:ff:ff')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "inet",
+          "value": "inet",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/postgresql/network_test.rb::PostgresqlNetworkTest#test_invalid_network_address",
+      "class": "PostgresqlNetworkTest",
+      "name": "test_invalid_network_address",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_network_addresses\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_network_addresses\" (\"id\" bigserial primary key, \"inet_address\" inet DEFAULT '192.168.1.1', \"cidr_address\" cidr DEFAULT '192.168.1.0/24', \"mac_address\" macaddr DEFAULT 'ff:ff:ff:ff:ff:ff')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "invalid addr",
+          "value": "invalid addr",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "invalid addr",
+          "value": "invalid addr",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_network_addresses\" (\"inet_address\", \"cidr_address\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "PostgresqlNetworkTest::PostgresqlNetworkAddress Create",
+              "binds": [
+                null,
+                null
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"postgresql_network_addresses\".* FROM \"postgresql_network_addresses\" WHERE \"postgresql_network_addresses\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlNetworkTest::PostgresqlNetworkAddress Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/network_test.rb::PostgresqlNetworkTest#test_mac_address_change_case_does_not_mark_dirty",
+      "class": "PostgresqlNetworkTest",
+      "name": "test_mac_address_change_case_does_not_mark_dirty",
+      "line": 109,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_network_addresses\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_network_addresses\" (\"id\" bigserial primary key, \"inet_address\" inet DEFAULT '192.168.1.1', \"cidr_address\" cidr DEFAULT '192.168.1.0/24', \"mac_address\" macaddr DEFAULT 'ff:ff:ff:ff:ff:ff')",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_network_addresses\" (\"mac_address\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlNetworkTest::PostgresqlNetworkAddress Create",
+              "binds": [
+                "Ab:Cd:Ef:01:02:03"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/network_test.rb::PostgresqlNetworkTest#test_macaddr_column",
+      "class": "PostgresqlNetworkTest",
+      "name": "test_macaddr_column",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "macaddr"
+          },
+          "value": {
+            "__sym": "macaddr"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_network_addresses\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_network_addresses\" (\"id\" bigserial primary key, \"inet_address\" inet DEFAULT '192.168.1.1', \"cidr_address\" cidr DEFAULT '192.168.1.0/24', \"mac_address\" macaddr DEFAULT 'ff:ff:ff:ff:ff:ff')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "macaddr",
+          "value": "macaddr",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/network_test.rb::PostgresqlNetworkTest#test_network_types",
+      "class": "PostgresqlNetworkTest",
+      "name": "test_network_types",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__ipaddr": "192.168.0.0"
+          },
+          "value": {
+            "__ipaddr": "192.168.0.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_network_addresses\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_network_addresses\" (\"id\" bigserial primary key, \"inet_address\" inet DEFAULT '192.168.1.1', \"cidr_address\" cidr DEFAULT '192.168.1.0/24', \"mac_address\" macaddr DEFAULT 'ff:ff:ff:ff:ff:ff')",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_network_addresses\" (\"inet_address\", \"cidr_address\", \"mac_address\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "PostgresqlNetworkTest::PostgresqlNetworkAddress Create",
+              "binds": [
+                "172.16.1.254/32",
+                "192.168.0.0/24",
+                "01:23:45:67:89:0a"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_network_addresses\".* FROM \"postgresql_network_addresses\" ORDER BY \"postgresql_network_addresses\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlNetworkTest::PostgresqlNetworkAddress Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__ipaddr": "172.16.1.254"
+          },
+          "value": {
+            "__ipaddr": "172.16.1.254"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "01:23:45:67:89:0a",
+          "value": "01:23:45:67:89:0a",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "PostgresqlNetworkTest::PostgresqlNetworkAddress",
+            "attributes": {
+              "id": 1,
+              "inet_address": {
+                "__ipaddr": "10.0.0.0"
+              },
+              "cidr_address": {
+                "__ipaddr": "10.1.2.3"
+              },
+              "mac_address": "bc:de:f0:12:34:56"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_network_addresses\" SET \"inet_address\" = $1, \"cidr_address\" = $2, \"mac_address\" = $3 WHERE \"postgresql_network_addresses\".\"id\" = $4",
+              "name": "PostgresqlNetworkTest::PostgresqlNetworkAddress Update",
+              "binds": [
+                "10.0.0.0/8",
+                "10.1.2.3/32",
+                "bc:de:f0:12:34:56",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_network_addresses\".* FROM \"postgresql_network_addresses\" WHERE \"postgresql_network_addresses\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlNetworkTest::PostgresqlNetworkAddress Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__ipaddr": "10.1.2.3"
+          },
+          "value": {
+            "__ipaddr": "10.1.2.3"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__ipaddr": "10.0.0.0"
+          },
+          "value": {
+            "__ipaddr": "10.0.0.0"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bc:de:f0:12:34:56",
+          "value": "bc:de:f0:12:34:56",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/adapters/postgresql/network_test.rb::PostgresqlNetworkTest#test_schema_dump_with_shorthand",
+      "class": "PostgresqlNetworkTest",
+      "name": "test_schema_dump_with_shorthand",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.inet\\s+\"inet_address\",\\s+default: \"192\\.168\\.1\\.1\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_network_addresses\", force: :cascade do |t|\n    t.inet \"inet_address\", default: \"192.168.1.1\"\n    t.cidr \"cidr_address\", default: \"192.168.1.0/24\"\n    t.macaddr \"mac_address\", default: \"ff:ff:ff:ff:ff:ff\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1014
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_network_addresses\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_network_addresses\" (\"id\" bigserial primary key, \"inet_address\" inet DEFAULT '192.168.1.1', \"cidr_address\" cidr DEFAULT '192.168.1.0/24', \"mac_address\" macaddr DEFAULT 'ff:ff:ff:ff:ff:ff')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.cidr\\s+\"cidr_address\",\\s+default: \"192\\.168\\.1\\.0/24\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_network_addresses\", force: :cascade do |t|\n    t.inet \"inet_address\", default: \"192.168.1.1\"\n    t.cidr \"cidr_address\", default: \"192.168.1.0/24\"\n    t.macaddr \"mac_address\", default: \"ff:ff:ff:ff:ff:ff\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1064
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.macaddr\\s+\"mac_address\",\\s+default: \"ff:ff:ff:ff:ff:ff\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_network_addresses\", force: :cascade do |t|\n    t.inet \"inet_address\", default: \"192.168.1.1\"\n    t.cidr \"cidr_address\", default: \"192.168.1.0/24\"\n    t.macaddr \"mac_address\", default: \"ff:ff:ff:ff:ff:ff\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1117
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 23
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}
