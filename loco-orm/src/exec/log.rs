@@ -8,6 +8,29 @@ use crate::types::Value;
 /// The tracing target of the SQL log; enable it with `loco_orm::sql=debug`.
 pub const LOG_TARGET: &str = "loco_orm::sql";
 
+/// What a filtered value shows as (Rails `[FILTERED]`).
+pub const MASK: &str = "[FILTERED]";
+
+type BindMask = std::sync::Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
+static BIND_MASK: std::sync::RwLock<Option<BindMask>> = std::sync::RwLock::new(None);
+
+/// Install (or clear) the predicate saying which bind names the log hides: `filter` sets it
+/// from the process-wide default filters (D1010), so the log needs no upward import.
+pub(crate) fn set_bind_mask(mask: Option<BindMask>) {
+    *BIND_MASK
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = mask;
+}
+
+fn masks_bind(name: &str) -> bool {
+    BIND_MASK
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_ref()
+        .is_some_and(|m| m(name))
+}
+
 #[derive(Debug, PartialEq)]
 enum Tok {
     Ident(String),
@@ -183,11 +206,8 @@ impl StatementEvent<'_> {
                     .flatten()
                     .map_or_else(|| "nil".to_string(), |n| format!("{n:?}"));
                 let shown = match names.get(i).and_then(Option::as_deref) {
-                    Some(column)
-                        if !matches!(value, Value::Null)
-                            && crate::filter::default_masks_bind(column) =>
-                    {
-                        format!("{:?}", crate::filter::MASK)
+                    Some(column) if !matches!(value, Value::Null) && masks_bind(column) => {
+                        format!("{:?}", MASK)
                     }
                     _ => show(value),
                 };

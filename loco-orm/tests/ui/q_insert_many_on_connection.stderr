@@ -11,6 +11,7 @@ error[E0277]: `Connection` cannot run this write
   = help: the following other types implement trait `loco_orm::InTransaction`:
             Cached<'_, E>
             NoTouch<'_, E>
+            PreventWrites<'_, E>
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>
             loco_orm::Transaction<'_>
@@ -34,6 +35,7 @@ error[E0277]: `Connection` is not a transaction; this operation sends several st
   = help: the following other types implement trait `loco_orm::InTransaction`:
             Cached<'_, E>
             NoTouch<'_, E>
+            PreventWrites<'_, E>
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>
             loco_orm::Transaction<'_>
@@ -57,6 +59,7 @@ error[E0277]: `Connection` is not a transaction; this operation sends several st
   = help: the following other types implement trait `loco_orm::InTransaction`:
             Cached<'_, E>
             NoTouch<'_, E>
+            PreventWrites<'_, E>
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>
             loco_orm::Transaction<'_>

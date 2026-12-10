@@ -6,13 +6,13 @@ warning: unused imports: `QueryContext`, `QueryLogs`, `TagName`, and `Tag`
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-error[E0277]: column `item::id` is `Id<Item>`; it cannot be compared with `Param<String>`
+error[E0277]: column `item::id` is `Id<Item>`; it cannot be compared with `loco_orm::statement_cache::Param<String>`
   --> tests/ui/ql_param_compared_with_other_column.rs:14:77
    |
 14 |     StatementCache::<Item, (String,)>::new(|(owner,)| Item::filter(Item::id.eq(owner)));
    |                                                                             ^^ expected `Id<Item>` or an expression of that type
    |
-   = help: the trait `__id_operand<(Item, _)>` is not implemented for `Param<String>`
+   = help: the trait `__id_operand<(Item, _)>` is not implemented for `loco_orm::statement_cache::Param<String>`
 note: required by a bound in `item::id::eq`
   --> tests/ui/ql_param_compared_with_other_column.rs:7:1
    |
