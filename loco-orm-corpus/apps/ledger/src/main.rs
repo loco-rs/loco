@@ -6,6 +6,7 @@ mod r#gen;
 mod posting;
 mod schema;
 mod steps;
+mod steps_c;
 
 #[tokio::main]
 async fn main() {
@@ -44,9 +45,17 @@ async fn main() {
             let db = loco_orm::prelude::Db::connect_with(opts)
                 .await
                 .expect("connect");
+            let _ = steps_c::URL.set(url.clone());
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
+                    println!("{}", serde_json::json!({"step": id, "value": f(&db).await}));
+                }
+            }
+            for (id, f, pg_only) in steps_c::ALL {
+                if steps_c::applicable(*pg_only)
+                    && (wanted.is_empty() || wanted.iter().any(|w| w == id))
+                {
                     println!("{}", serde_json::json!({"step": id, "value": f(&db).await}));
                 }
             }

@@ -97,7 +97,10 @@ pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
-pub use encryption::{Encrypted, EncryptionConfig, EncryptionError, Encryptor, Previous, Scheme};
+pub use encryption::{
+    Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
+    Previous, Scheme,
+};
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::{
@@ -171,10 +174,12 @@ pub mod prelude {
     pub use crate::load::Preloader;
     pub use crate::model::{Callbacks, Draft, Op};
     pub use crate::query::{Keyset, KeysetPage, OrNew, Page, Query, Writes};
+    pub use crate::raw;
     pub use crate::serialized::{AsText, Serialized, SerializedBlob};
     pub use crate::types::{
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
+    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum};
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
@@ -206,7 +211,7 @@ pub mod prelude {
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
-    pub use crate::ast::{DatePart, TruncUnit};
+    pub use crate::ast::{DatePart, RoundMode, TruncUnit};
     pub use crate::expr::{
         abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast,
         coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of,

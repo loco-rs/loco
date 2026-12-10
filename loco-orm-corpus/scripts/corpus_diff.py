@@ -50,12 +50,29 @@ def norm(v):
 
 # D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
-SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
+# social 32: 32 threads each insert a like (and its notification); which user gets which id is the
+# scheduler's choice, the set of rows is not.
+SCHED_IDS = {("cms", "cms.37"): ["taggings"], ("social", "32"): ["likes", "notifications"],
+             # PG: two concurrent backfills split the visits between them; ids follow the split.
+             ("analytics", "A39"): ["goal_conversions"]}
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
 RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
-                                              "messages": ["seq"], "reactions": ["user_id"]})}
+                                              "messages": ["seq"], "reactions": ["user_id"]}),
+        # D672: commerce.21/.23 race guest checkouts for the last unit / one single-use code; which racer's
+        # order lands on the winning row (email, idempotency_key) is scheduling, the set of orders is not.
+        "commerce": ({"21", "23"}, {"orders": ["id", "email", "idempotency_key"]}),
+        # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.
+        # D1353: G46 (pool exhaustion) interleaves its 4 winning transfers the same way.
+        "ledger": ({"G37", "G38", "G39", "G40", "G41", "G46"},
+                   {"journals": ["id"], "entries": ["id", "journal_id", "account_id"], "holds": ["id", "reference"],
+                    # G38: which joint wallet wins the write skew is scheduling dependent.
+                    "accounts": ["balance", "entries_count", "lock_version"]}),
+        # D977: auction R01/R02 race 16 bidders; which bids land (and so counters, lock_version,
+        # the winning bid) depends on scheduling. Step output is outcome-independent; tables are masked.
+        "auction": ({"R01", "R02"}, {"auctions": ["bids_count", "lock_version", "current_price_cents", "high_bidder_id"],
+                                     "bids": ["!auction_id=10,12", "id", "bidder_id", "amount_cents"], "users": ["bids_count"]})}
 
 
 def dump(path, unordered=(), mask=None):
@@ -72,6 +89,15 @@ def dump(path, unordered=(), mask=None):
 # issue number, so the title/number pairing is scheduling dependent; the numbers are not.
 SCHEDULE_DEPENDENT = re.compile(r"Concurrent \d+")
 
+def _masked(rows, cols, spec):
+    # "!col=1,2" drops the rows whose col is in {1,2} (rows only a race creates); other entries are masked columns.
+    for m in [m for m in spec if m.startswith("!")]:
+        col, vals = m[1:].split("=")
+        i, drop = cols.index(col), {int(v) for v in vals.split(",")}
+        rows = [r for r in rows if r[i] not in drop]
+    return rows, [cols.index(m) for m in spec if not m.startswith("!")]
+
+
 def _dump(path, unordered=(), mask=None):
     mask = mask or {}
     c = sqlite3.connect(path)
@@ -81,7 +107,7 @@ def _dump(path, unordered=(), mask=None):
         pk = [r[1] for r in sorted(c.execute(f'pragma table_info("{t}")'), key=lambda r: r[5]) if r[5]] or cols[:1]
         rows = c.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
         if t in mask:
-            idx = [cols.index(m) for m in mask[t]]
+            rows, idx = _masked(rows, cols, mask[t])
             rows = sorted((tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows), key=repr)
         elif t in unordered:
             rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
@@ -170,7 +196,7 @@ def pg_dump(url, unordered=(), mask=None):
             pk = [r[0] for r in pg.execute("select a.attname from pg_index i join pg_attribute a on a.attrelid=i.indrelid and a.attnum = any(i.indkey) where i.indrelid=%s::regclass and i.indisprimary", (f'"{t}"',))] or cols[:1]
             rows = pg.execute(f'select * from "{t}" order by ' + ",".join(f'"{k}"' for k in pk)).fetchall()
             if t in mask:
-                idx = [cols.index(m) for m in mask[t]]
+                rows, idx = _masked(rows, cols, mask[t])
                 rows = sorted((tuple(None if i in idx else v for i, v in enumerate(r)) for r in rows), key=repr)
             elif t in unordered:
                 rows = sorted((tuple(x for x, n in zip(r, cols) if n not in pk) for r in rows), key=repr)
@@ -230,6 +256,13 @@ def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
     sys.exit(1 if bad else 0)
 
 
+# D976: CONVENTIONS section 1 says every step starts from the seeded snapshot. jobs J37-J44 create or
+# consume rows (queue "drain", the anchor:claimed-* executions) that earlier steps also touch, so a
+# one-process full run breaks them on both sides alike. A full jobs run therefore does J01-J36 together
+# and each later step alone, on its own clone.
+ISOLATE = {"jobs": [f"J{n:02d}" for n in range(37, 45)]}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("app")
@@ -239,6 +272,21 @@ def main():
     ap.add_argument("--unordered", default="", help="comma list of tables compared without their surrogate pk (concurrent steps)")
     a = ap.parse_args()
     steps = [s for s in a.steps.split(",") if s]
+    if a.app in ISOLATE and not steps:
+        base_wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")
+        rest = [f"J{n:02d}" for n in range(1, 37)]
+        total = bad = 0
+        for i, grp in enumerate([rest] + [[x] for x in ISOLATE[a.app]]):
+            cmd = [sys.executable, os.path.abspath(__file__), a.app, "--steps", ",".join(grp), "--workdir", os.path.join(base_wd, f"g{i}")] + (["--pg", a.pg] if a.pg else [])
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            sys.stdout.write(r.stdout)
+            m = re.search(r"^\w+: (\d+) steps, (\d+) differences", r.stdout, re.M)
+            total += int(m.group(1)) if m else 0
+            bad += int(m.group(2)) if m else 1
+            if not m:
+                sys.stderr.write(r.stderr[-2000:])
+        print(f"{a.app}: {total} steps, {bad} differences")
+        return 1 if bad else 0
     wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")
     base = os.path.join(wd, "snapshot.db")
     app_dir = os.path.join(ROOT, "loco-orm-corpus", "apps", a.app)
