@@ -2166,3 +2166,4 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D712 | EA | tz-aware tsrange/tstzrange: `PgRange<DateTime<FixedOffset>>`, 9 rows ported | decisions/D712.md |
 | D713 | EA | `FromStr`/`TryFrom<&str>`/`Display` for `PgRange` with PG quoting and typed parse errors, 10 rows ported | decisions/D713.md |
 | D714 | EA | range defaults round-trip through schema dump, 7 rows ported; numrange infinity deferred | decisions/D714.md |
+| D715 | EA | `Infinitable<Decimal>` numrange infinity built; D712-D714 row flips reverted to deferred (no oracle trace for range_test) | decisions/D715.md |

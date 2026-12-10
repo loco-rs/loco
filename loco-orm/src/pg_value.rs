@@ -2053,6 +2053,34 @@ impl RangeBound for Decimal {
     }
 }
 
+/// `PgRange<Infinitable<Decimal>>` is a `numrange` whose bounds may be `-infinity`/`infinity`
+/// (PostgreSQL 14+ `numeric` infinities; D715). A NaN bound is still a decode error.
+impl RangeBound for Infinitable<Decimal> {
+    const RANGE: PgKind = PgKind::NumRange;
+    const MULTI: PgKind = PgKind::NumMultirange;
+    fn text(&self) -> String {
+        match self {
+            Infinitable::NegInfinity => "-infinity".to_owned(),
+            Infinitable::Infinity => "infinity".to_owned(),
+            Infinitable::Finite(x) => x.to_string(),
+        }
+    }
+    fn parse_bound(text: &str) -> Option<Self> {
+        match text.to_ascii_lowercase().as_str() {
+            "-infinity" => Some(Infinitable::NegInfinity),
+            "infinity" | "+infinity" => Some(Infinitable::Infinity),
+            _ => <Decimal as RangeBound>::parse_bound(text).map(Infinitable::Finite),
+        }
+    }
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        match bytes.get(4..6).map(|b| u16::from_be_bytes([b[0], b[1]])) {
+            Some(0xD000) => Ok(Infinitable::Infinity),
+            Some(0xF000) => Ok(Infinitable::NegInfinity),
+            _ => numeric(bytes, index).map(Infinitable::Finite),
+        }
+    }
+}
+
 /// A binary `numeric` as a [`Decimal`].
 fn numeric(bytes: &[u8], index: usize) -> Result<Decimal> {
     let mut c = Cur::new(bytes, index, "numrange");

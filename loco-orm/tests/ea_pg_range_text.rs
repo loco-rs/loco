@@ -530,3 +530,62 @@ async fn type_cast_for_schema_defaults_round_trip_through_dump() {
 
 #[allow(dead_code)]
 fn unused(_: Bound<i32>, _: Decimal) {}
+
+// ----- numrange infinity (D715) ----------------------------------------------------------------
+
+#[model(table = "ea_range_numinf")]
+pub struct NumInf {
+    pub id: Id<NumInf>,
+    pub r: Option<PgRange<Infinitable<Decimal>>>,
+}
+
+#[tokio::test]
+async fn numrange_infinite_bounds_round_trip() {
+    let Some((db, _g)) = setup().await else {
+        return;
+    };
+    for sql in [
+        "DROP TABLE IF EXISTS ea_range_numinf",
+        "CREATE TABLE ea_range_numinf (id bigserial PRIMARY KEY, r numrange DEFAULT '[-infinity,infinity]')",
+    ] {
+        raw::execute(sql).run(&db).await.unwrap();
+    }
+    let one = Infinitable::Finite(Decimal::new(15, 1));
+    let cases = [
+        PgRange::new(Included(Infinitable::NegInfinity), Excluded(one)),
+        PgRange::new(Included(one), Excluded(Infinitable::Infinity)),
+        PgRange::new(
+            Included(Infinitable::NegInfinity),
+            Excluded(Infinitable::Infinity),
+        ),
+        PgRange::new(Unbounded, Excluded(one)),
+    ];
+    for want in cases {
+        let row = NumInf::new().r(want.clone()).create(&db).await.unwrap();
+        assert_eq!(
+            NumInf::find(row.id, &db).await.unwrap().r,
+            Some(want.clone())
+        );
+        assert_eq!(
+            want.to_string().parse::<PgRange<Infinitable<Decimal>>>(),
+            Ok(want)
+        );
+    }
+    // The column default reads back as the typed range.
+    raw::execute("INSERT INTO ea_range_numinf DEFAULT VALUES")
+        .run(&db)
+        .await
+        .unwrap();
+    let rows = NumInf::all(&db).await.unwrap();
+    assert_eq!(
+        rows.last().unwrap().r,
+        Some(PgRange::new(
+            Included(Infinitable::NegInfinity),
+            Included(Infinitable::Infinity)
+        ))
+    );
+    raw::execute("DROP TABLE ea_range_numinf")
+        .run(&db)
+        .await
+        .unwrap();
+}
