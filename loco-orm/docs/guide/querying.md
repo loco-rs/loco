@@ -9068,3 +9068,65 @@ let text = with_locale("es", async { locales.translate::<Page>(&errors) }).await
 
 `be_locale` (`tests/be_locale.rs`) runs it against validation errors that come from a real `create` on
 SQLite and PostgreSQL.
+## 300. Relation-chain differential generator (ST, D1402)
+
+`loco-orm/tests/qgen_kpi14b.rs` extends the KPI 14 random-query rounds to relations. A parent
+table and a child table (with a nullable column) are seeded; each random tree is a kid predicate
+(comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
+Rust oracle for:
+
+```rust
+Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
+exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
+Parent::kids.any(cond)
+Kid::query().distinct().select(Kid::a)         // distinct + count / count_distinct
+Kid::query().filter(cond).select(Kid::b).all(db) // pluck; .first(db) is pick
+Parent::query().with(Parent::kids.order_by(Kid::id)) // preload; .eager_load(Parent::kids)
+```
+
+`NOT IN` over a set holding NULL yields no rows, and `count_distinct` skips NULL; both are
+checked. Each tree's digest is compared between SQLite and PostgreSQL (`ORM_PG_URL`).
+Run: `QGEN_SEED=<n> QGEN_TREES=1500 cargo test -p loco-orm --test qgen_kpi14b -- --test-threads=1`.
+
+## 301. Bulk-write differential generator (ST, D1403)
+
+`tests/qgen_kpi14c.rs` applies random bulk writes to two identical databases, SQLite and
+PostgreSQL (`ORM_PG_URL`), and compares the returned count and a digest of the whole table after
+every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `SET`),
+`delete_all` (predicate, `IN` subquery, joined), `insert_many` (plain and `on_conflict_ignore`),
+`upsert_many` (`update_all_columns`, `update(col)`, `set(col, expr / excluded)`, `.filter(..)`,
+`ignore()`), `counters(..).add`, `touch_all` and `in_batches(n).update_all`.
+
+```rust,ignore
+Item::filter(cond).change().hits(Item::hits + 2).update_all(db).await?;
+Item::query().join(Item::owner).filter(Owner::a.lt(3))
+    .change().hits(joined::<Item, _>(Owner::a)).update_all(db).await?;
+Item::upsert_many(rows).on_conflict(Item::code)
+    .set(Item::hits, Item::hits + excluded(Item::hits)).run(db).await?;
+```
+
+Surrogate ids are left out of the digest (a Postgres sequence skips on `DO NOTHING`, SQLite's
+does not); rows are keyed by the unique `code`. `.target_where(..)` needs a partial unique index
+and raises `Configuration` otherwise, which both dialects do alike.
+Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test qgen_kpi14c -- --test-threads=1`.
+
+## 302. Schema-migration differential generator (ST, D1404)
+
+`tests/qgen_kpi14d.rs` generates random migration sequences and applies each step to SQLite and
+PostgreSQL (`ORM_PG_URL`) with rows seeded in between (inserts that violate FK / CHECK /
+NOT NULL must fail on both). Steps: create / drop / rename table; add / remove / rename column;
+`change_column` int -> string with a default; `change_null`; `change_default`; add / remove index
+(unique, partial); add / remove foreign key (`on_delete`); add / remove check. After every step
+the reflected schema (tables, columns, indexes, FKs, checks; the primary key's integer width is
+normalised, SQLite's rowid alias vs PostgreSQL `bigint`) must be equal across dialects, the data
+must equal a model kept by the test, then `down(1)` must give back the previous schema and data
+(minus what the step destroyed) and `up()` the new ones again.
+
+```rust,ignore
+Migrations::new().add(7, "s7", Step::AddCheck(table, "gk3", "c1", "c1 >= 0"))
+// down(1) -> schema and rows as before; up() -> as after
+```
+
+Rollback of `remove_column` on a NOT NULL column without a default cannot restore rows (Rails fails
+the same way), so the generator only removes such a column from an empty table.
+Run: `QGEN_SEED=<n> QGEN_STEPS=1500 cargo test -p loco-orm --test qgen_kpi14d -- --test-threads=1`.

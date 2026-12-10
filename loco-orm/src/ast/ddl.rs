@@ -372,6 +372,13 @@ pub enum DdlOp {
         from: String,
         to: IndexDef,
     },
+    /// `Catalog::resolve`, never recorded: a derived check or foreign key name follows a
+    /// renamed table or column. PostgreSQL `RENAME CONSTRAINT`; SQLite rebuilds instead.
+    RenameConstraint {
+        table: String,
+        from: String,
+        to: String,
+    },
     /// `rename_index(table, from, to)` as recorded; `Catalog::resolve` turns it into
     /// [`DdlOp::RenameIndex`] with the index definition the table has (D239).
     RenameIndexTo {

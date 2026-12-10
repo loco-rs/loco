@@ -163,6 +163,11 @@ impl TableNames {
                 table: t(table),
                 check,
             },
+            DdlOp::RenameConstraint { table, from, to } => DdlOp::RenameConstraint {
+                table: t(table),
+                from,
+                to,
+            },
             DdlOp::RenameIndexTo { table, from, to } => DdlOp::RenameIndexTo {
                 table: t(table),
                 from,
