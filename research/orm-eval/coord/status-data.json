@@ -1,6 +1,6 @@
 {
  "verify": 116,
- "asof": "2026-12-10 04:36 UTC · pixel map from v116 (SQLite) · verify v117 running now (base b158 + coordinator, Postgres conformance in parallel isolated DBs, 176→135 s) · batch b158 (14 units) in final checks, b159 (16 unit tips) queued · deferred buckets being audited: features exist, only Rails oracle traces missing",
+ "asof": "2026-12-10 04:55 UTC · pixel map: SQLite from v116, Postgres from v104 (v116 ran SQLite only) · verify v117 stopped at handoff, no verify running · batch b158 (guide fixes) waiting on doctests, b159 (16 unit tips) merging at SR",
  "hist": [
   [
    16,
@@ -427,17 +427,17 @@
   [
    "SR",
    "merge agent",
-   "b158 final checks (guide fences); b159 merge of 16 tips"
+   "b158 guide fixes committed (52da671a6), doctests pending; b159 merging, one conflict resolved (AG SqlType dup kept D780/D781)"
   ],
   [
    "AR",
    "migrations",
-   "change_table live probes + per-op effects (D2011–13); structure-dump, database-tasks, database-url audited and gaps built; adapter aliases next"
+   "adapter aliases (D2016), change_table audit (D2017), generated/collation audit (D2018) GREEN d8e9c5064; remove_reference switch after b159"
   ],
   [
    "EA",
    "deferred buckets",
-   "retry deadline built; pool-config, prevent-writes, sqlite-config audited; encryption (192 rows) next"
+   "retry deadline built; all 14 encryption suites pass; idle, waiting for next coordinator"
   ],
   [
    "BE",
@@ -452,7 +452,7 @@
   [
    "HP",
    "SQLite adapter",
-   "24 sqlite3_adapter rows ported; live-reflected SQLite rebuild next"
+   "live-reflected SQLite rebuild built (D1178, 526fecaf3)"
   ],
   [
    "SX",
@@ -467,7 +467,7 @@
   [
    "ST",
    "mutation testing",
-   "render/ddl+sql: 201 missed → 2 equivalent; select/expr next"
+   "render/ddl+sql done (D1426); select/expr mutation pass running (253 mutants, 0 missed so far)"
   ],
   [
    "RF",
@@ -482,7 +482,7 @@
   [
    "IN",
    "PG types",
-   "small PG buckets (infinity, foreign-table, network, money, interval…)"
+   "infinity, money, network, serial, index opclass built (D789-D792, 945b39f4b); rational bind, advisory locks next"
   ],
   [
    "AH",
@@ -538,7 +538,7 @@
   ],
   [
    "2 ActiveRecord",
-   "sqlite 5512/5515 oracle-checked tests pass (v116); postgres 4988/5162 (v104), new Postgres run in v117",
+   "sqlite 5512/5515 oracle-checked tests pass (v116); postgres 4988/5162 (v104, last Postgres run)",
    "not met"
   ],
   [
@@ -553,8 +553,8 @@
   ],
   [
    "5 Rejected at compile time",
-   "324 rows proven by compile-fail tests",
-   "met"
+   "v116: 325/339 probes rejected with the expected error; 14 still fail to compile but their error text changed (stderr snapshots need refreshing); 33 newer compile-fail rows not yet run (324 rows in total)",
+   "not met"
   ],
   [
    "6 No Ruby idioms",
@@ -567,101 +567,5 @@
    "not met"
   ]
  ],
- "work": [
-  {
-   "unit": "AR",
-   "now": [
-    "deferred:grouping-sets"
-   ],
-   "next": [
-    "deferred:bitwise-ops"
-   ]
-  },
-  {
-   "unit": "SR",
-   "now": [
-    "deferred:full-join"
-   ],
-   "next": []
-  },
-  {
-   "unit": "SX",
-   "now": [
-    "deferred:named-window"
-   ],
-   "next": []
-  },
-  {
-   "unit": "CW",
-   "now": [
-    "deferred:date-extract",
-    "deferred:lateral"
-   ],
-   "next": []
-  },
-  {
-   "unit": "CB",
-   "now": [
-    "deferred:regexp-match"
-   ],
-   "next": [
-    "deferred:cache-key",
-    "deferred:partial-select"
-   ]
-  },
-  {
-   "unit": "PY",
-   "now": [
-    "slug:custom-attribute-type"
-   ],
-   "next": []
-  },
-  {
-   "unit": "EA",
-   "now": [
-    "slug:eager-load-self-join"
-   ],
-   "next": []
-  },
-  {
-   "unit": "AG",
-   "now": [
-    "slug:merge-through-scope"
-   ],
-   "next": [
-    "slug:merge-through-proc-scope"
-   ]
-  },
-  {
-   "unit": "AH",
-   "now": [
-    "slug:association-scope"
-   ],
-   "next": []
-  },
-  {
-   "unit": "QR",
-   "now": [
-    "slug:preload-grouped-statements",
-    "slug:instrumentation"
-   ],
-   "next": []
-  },
-  {
-   "unit": "IN",
-   "now": [
-    "slug:association-target-memory"
-   ],
-   "next": []
-  },
-  {
-   "unit": "BE",
-   "now": [
-    "slug:nested-error-objects"
-   ],
-   "next": [
-    "deferred:inverse-of"
-   ]
-  }
- ]
+ "work": []
 }
