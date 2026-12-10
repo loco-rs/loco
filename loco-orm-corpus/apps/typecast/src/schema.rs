@@ -11,7 +11,7 @@ impl Change for CreateTypecast {
         s.create_table("items", |t| {
             t.id();
             t.integer("qty").null();
-            t.float("ratio").null();
+            t.double("ratio").null();
             t.boolean("flag").null();
             t.date("born").null();
             t.timestamp("at").null();
