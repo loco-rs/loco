@@ -8476,3 +8476,23 @@ use loco_orm::raw::quoting::{quote, quote_integer};
 assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
 assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
 ```
+
+## 340. Emptying tables: `truncate` and `truncate_tables` (BK, D1457)
+
+Rails' `connection.truncate(table)` and `truncate_tables(*names)` are `loco_orm::truncate`.
+The table comes from the model type, never a string:
+
+```rust
+use loco_orm::truncate::{truncate, truncate_tables};
+
+truncate::<Subscriber, _>(&db).await?;
+truncate_tables(&db, &[Subscriber::TABLE, Movie::TABLE]).await?; // one statement on PostgreSQL
+```
+
+PostgreSQL runs `TRUNCATE TABLE a, b`; the key sequences are left as they are, so rewind
+one with `db.schema().reset_pk_sequence("movies")` (PostgreSQL only; SQLite answers
+`Unsupported`, it has no sequences). SQLite has no `TRUNCATE`: each table gets a
+`DELETE FROM` and its `AUTOINCREMENT` counter is cleared, so the next key is 1 again.
+An empty list does nothing. `truncate_all` (§8 of the migrations guide) is the whole
+database. `disable_referential_integrity` is the block form for loading rows whose
+parents arrive later.

@@ -41,6 +41,7 @@ pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
 pub mod integrity;
+pub mod truncate;
 pub mod key_provider;
 pub mod load;
 pub mod migrate;
