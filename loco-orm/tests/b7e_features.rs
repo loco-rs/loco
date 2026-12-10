@@ -319,13 +319,18 @@ async fn guide_calculations(db: &Db) -> Result<()> {
     };
     assert_eq!(big().sum(Score::points, db).await?, Some(13));
     assert_eq!(big().maximum(Score::ratio, db).await?, Some(2.0));
-    // A limit or offset on the query does not change which rows are aggregated.
+    // Rails keeps the limit and offset on the one-row aggregate statement
+    // (`execute_simple_calculation`): an offset leaves no row, a limit of one keeps it.
     assert_eq!(
         Score::query()
             .limit(1)
             .offset(1)
             .sum(Score::points, db)
             .await?,
+        None
+    );
+    assert_eq!(
+        Score::query().limit(1).sum(Score::points, db).await?,
         Some(15)
     );
     Ok(())
