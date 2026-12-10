@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2308 | XD | corpus app `pluckx` (pluck/pick/ids: typecast, SQL fragments, join, distinct, association): 8 steps, 0 diffs SQLite and PG | decisions/D2308.md |
 | D2307 | XD | queue 140: cr_features postgres stack overflow fixed by boxing the graph save future (`write/graph.rs`), no RUST_MIN_STACK | decisions/D2307.md |
 | D2305 | XD | so_features stack overflow (queue 135): cascade delete boxes delete_in / the recursive child delete; connect-time PoolTimeout carries timeout and waited | decisions/D2305.md |
 | D2306 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2306.md |
@@ -2602,3 +2603,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2201 | XC | va_features::sqlite red: the test predates D1850 (an update validates the whole record); test and guide fixed | decisions/D2201.md |
 | D2202 | XC | corpus app `delegatedtype` (8 steps, 0 differences SQLite+PG): delegated_type predicates, scopes, ids, loads, second declaration, build, dependent; `morph_to(.., dependent = delete)` | decisions/D2202.md |
 | D2105 | XB | txcallbacksx2 corpus app (7 steps, 0 diffs): rollback callbacks run once per row in first-seen order | decisions/D2105.md |
+| D2106 | XB | scopingx corpus app (8 steps, 0 diffs): default scope all_queries, scoping, unscope in scopes; hidden-record writes are NotFound (Rust-forced), guide sentence corrected | decisions/D2106.md |

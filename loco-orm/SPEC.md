@@ -3675,3 +3675,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2103 (XB): `#[column(default_function)]` (a database function or sequence default): assigning nil on a create shape leaves the column out of the `INSERT`, so the default fills it, as Rails' partial inserts do; guide §531.
 - `#[morph_to(.., dependent = delete)]` (D2202, guide §539).
 - D2105 (XB): after-rollback callbacks run once per row per transaction (savepoint, error, rollback) with the row's whole-transaction action, in first-seen order, as Rails `unique_records`; guide §544.
+- D2106 (XB): the guide no longer says a record an `all_queries` scope hides is NotFound to write "as in Rails": Rails writes nothing and answers true; here the write returns the record, so it is NotFound.
