@@ -10,7 +10,6 @@ use loco_orm::raw;
 use loco_orm::types::Attr;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{Post, Topic};
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 

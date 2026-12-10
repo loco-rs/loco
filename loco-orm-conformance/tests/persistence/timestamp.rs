@@ -13,9 +13,7 @@ use loco_orm_conformance::ar::lt::{
     LtNoopDeveloper, LtOwner, LtPet, LtSaveMutating, LtTouchWheel, LtTouchWheelWheelable, LtToy,
     LtUpdateMutating,
 };
-use loco_orm_conformance::ar::MutatingDeveloper;
 use loco_orm_conformance::models::Car;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::oracle::{check_instant_set, check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
@@ -141,24 +139,6 @@ async fn timestamp__test_saving_a_unchanged_record_doesnt_update_its_timestamp()
         previously_updated_at,
         stamp(saved.legacy_updated_at),
     );
-}
-
-/// `timestamp_test` rows whose every assertion is a recorded clock reading, or a touch
-/// across a relation the oracle can only compare by instant (`GAPS-PP.md`).
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
-
-/// `klass.create!`, then `save!` with a callback that sets the name: the stored name.
-async fn mutated_name(tx: &Transaction<'_>) -> Result<Option<String>> {
-    let developer = MutatingDeveloper::new().create(tx).await?;
-    developer
-        .change()
-        .update(tx)
-        .await?
-        .reload(tx)
-        .await
-        .map(|d| d.name)
 }
 
 #[tokio::test]

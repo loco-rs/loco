@@ -61,7 +61,8 @@ const AUTHORSHIPS: &[(i64, i64, i32)] = &[
 ];
 
 // (id, card, name, email, joined_on, balance cents)
-const MEMBERS: &[(i64, &str, &str, Option<&str>, &str, i64)] = &[
+type MemberRow = (i64, &'static str, &'static str, Option<&'static str>, &'static str, i64);
+const MEMBERS: &[MemberRow] = &[
     (
         1,
         "C-001",

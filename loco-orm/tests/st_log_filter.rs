@@ -18,11 +18,10 @@ async fn bind_is_masked_only_while_the_filter_is_set() {
     let lines: Arc<Mutex<Vec<String>>> = Arc::default();
     let sink = Arc::clone(&lines);
     db.on_statement(move |e| {
-        if e.sql().contains("from users") {
-            if let Some(line) = e.log_line() {
+        if e.sql().contains("from users")
+            && let Some(line) = e.log_line() {
                 sink.lock().unwrap().push(line);
             }
-        }
     });
     let sql = "select id from users where \"auth_token\" = ?";
     {

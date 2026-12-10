@@ -9,20 +9,13 @@
 use loco_orm::Model;
 use loco_orm_conformance::ar::assoc::bm_b::{
     InModule, Mixin, ModAccount, ModClient, ModContact, ModDeveloper, ModFirm, ModProject,
-    RwDistinct, RwGroup, RwSelect, RwValues, ShopCollection, ShopProduct, ShopVariant,
-    UnstampedMixin,
+    RwDistinct, RwGroup, RwSelect, RwValues, ShopCollection, ShopProduct, UnstampedMixin,
 };
 use loco_orm_conformance::ar::assoc::sr;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{
-    check_instants, check_relation_sql, check_today, known_gap, Dialect as OracleDialect, Instants,
-};
+use loco_orm_conformance::oracle::{check_instants, check_relation_sql, check_today, Instants};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 // ---- quoting_test.rb ----------------------------------------------------------------------
 //
@@ -581,7 +574,7 @@ const MODULES_FIXTURES: &[&str] = &[
 ];
 
 /// `assert_kind_of MyApplication::Business::Firm, record`: the class the stored `type` names.
-fn business<T: loco_orm::Model>(stored: &str) -> InModule {
+fn business(stored: &str) -> InModule {
     InModule("MyApplication::Business", stored.to_owned())
 }
 
@@ -639,7 +632,7 @@ async fn modules__test_find_account_and_include_company() {
     let firm = account.firm();
     check(
         "L56",
-        &firm.map(|f| business::<ModFirm>(loco_orm::__private::DbEnum::as_db(&f.type_))),
+        &firm.map(|f| business(loco_orm::__private::DbEnum::as_db(&f.type_))),
     );
 }
 

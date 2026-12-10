@@ -12,13 +12,8 @@ use loco_orm_conformance::ar::js::RepliesTopics;
 use loco_orm_conformance::ar::vi::MercedesCar;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{CpkBook, Post, Topic};
-use loco_orm_conformance::oracle::{check_sql_head, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::check_sql_head;
 use loco_orm_conformance::prelude::*;
-
-/// A row loco-orm cannot express yet: the report records the gap on whichever dialect runs.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 const CPK_BOOKS: &[&str] = &["cpk_books", "cpk_reviews"];
 

@@ -429,7 +429,6 @@ async fn calculations__test_pluck_not_auto_table_name_prefix_if_column_joined() 
         .all(&tx)
         .await
         .unwrap();
-    let plucked = plucked;
     let parsed = |texts: Vec<Option<String>>| -> Vec<serde_json::Value> {
         texts
             .into_iter()
@@ -462,19 +461,6 @@ async fn company_with_five_contracts(tx: &Transaction<'_>, scope: Option<[i64; 2
             .unwrap();
     }
     company
-}
-
-/// `Company.all.map(&:id).sort`.
-async fn company_ids_sorted(tx: &Transaction<'_>) -> Vec<i64> {
-    let mut ids: Vec<i64> = Company::query()
-        .all(tx)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| c.id.into_inner())
-        .collect();
-    ids.sort_unstable();
-    ids
 }
 
 fn sorted(ids: Vec<Id<Company>>) -> Vec<i64> {

@@ -139,3 +139,15 @@ path = "apps/stockroom/src/main.rs"
 [[bin]]
 name = "medrecords"
 path = "apps/medrecords/src/main.rs"
+
+[[bin]]
+name = "recruiting"
+path = "apps/recruiting/src/main.rs"
+
+[[bin]]
+name = "museum"
+path = "apps/museum/src/main.rs"
+
+[[bin]]
+name = "conference"
+path = "apps/conference/src/main.rs"

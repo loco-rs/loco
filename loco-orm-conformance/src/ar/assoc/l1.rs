@@ -1,7 +1,6 @@
 //! Unit L1 (D130): models of the batches, async-load and strict-loading ports.
 #![allow(missing_docs)]
 
-use crate::ser::Ser;
 use loco_orm::prelude::*;
 
 /// `PostWithDefaultScope`: `default_scope { order(:title) }` (`post.rb:279`).

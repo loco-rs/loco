@@ -374,7 +374,7 @@ async fn commit_hook_negatives(db: &Db) -> Result<()> {
                 Ok(())
             })
             .await?;
-            Err(Error::aborted::<Probe>(Op::Create).into())
+            Err(Error::aborted::<Probe>(Op::Create))
         })
         .await;
     assert!(outer.is_err());

@@ -5110,10 +5110,13 @@ impl<'a> Generator<'a> {
         let (default_loads_ty, default_loads_val) = {
             let module = &self.module;
             let mut ty = quote!(());
-            let mut val = quote!(());
-            for name in self.default_load.iter().rev() {
+            // Empty list: an empty body already evaluates to `()`, and a literal
+            // `()` tail expression trips `clippy::unused_unit` in every model.
+            let mut val = quote!();
+            for (i, name) in self.default_load.iter().rev().enumerate() {
+                let rest = if i == 0 { quote!(()) } else { val };
                 ty = quote!((#p::Include<#module::#name, ()>, #ty));
-                val = quote!((#p::Include::<#module::#name, ()>::new(), #val));
+                val = quote!((#p::Include::<#module::#name, ()>::new(), #rest));
             }
             (ty, val)
         };
@@ -5206,14 +5209,14 @@ impl<'a> Generator<'a> {
             .collect::<Vec<_>>();
         let state = quote!((#(#state,)*));
         let remove = if self.has_key() {
-            quote!(#p::remove_keyed_rows::<Self, E>(rows, column, how, db))
+            quote!(#p::remove_keyed_rows::<Self, E>(rows, columns, how, db))
         } else {
-            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, column, how, db))
+            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db))
         };
         let retarget = if self.has_key() {
-            quote!(#p::retarget_keyed_row::<Self, E>(row, column, value, db))
+            quote!(#p::retarget_keyed_row::<Self, E>(row, sets, db))
         } else {
-            quote!(#p::retarget_unkeyed_row::<Self, E>(row, column, value, db))
+            quote!(#p::retarget_unkeyed_row::<Self, E>(row, sets, db))
         };
         let soft_impl = (self.fields.iter().any(|f| f.soft_delete) && self.has_key())
             .then(|| quote!(impl #p::SoftDelete for #model {}));
@@ -5226,7 +5229,7 @@ impl<'a> Generator<'a> {
                 impl #p::Joined for #model {
                     fn __remove<E: #p::Executor>(
                         rows: &[Self],
-                        column: &'static str,
+                        columns: &[&'static str],
                         how: ::core::option::Option<#p::Dependent>,
                         db: &E,
                     ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
@@ -5235,8 +5238,7 @@ impl<'a> Generator<'a> {
 
                     fn __retarget<E: #p::Executor>(
                         row: &Self,
-                        column: &'static str,
-                        value: #p::Bind,
+                        sets: ::std::vec::Vec<(&'static str, #p::Bind)>,
                         db: &E,
                     ) -> impl #p::Future<Output = #p::Result<Self>> + ::core::marker::Send {
                         #retarget
@@ -5304,6 +5306,7 @@ impl<'a> Generator<'a> {
                 type Changes<T> = #changes<T>;
                 type DefaultLoads = #default_loads_ty;
 
+                #[allow(clippy::unused_unit)]
                 fn __default_loads() -> Self::DefaultLoads {
                     #default_loads_val
                 }
@@ -9612,6 +9615,13 @@ impl<'a> Generator<'a> {
                     self.model
                 }
 
+                /// The record and what was loaded with it: one value per `with(..)`, nested as
+                /// `(first, (second, ()))` in the order loaded (a row, an `Option` or a `Vec`, as
+                /// the accessor returns it).
+                pub fn into_parts(self) -> (#model, <L as #p::LoadSet<#model>>::Values) {
+                    (self.model, self.values)
+                }
+
                 #(#accessors)*
             }
         }
@@ -9671,6 +9681,7 @@ impl<'a> Generator<'a> {
                     #(#record_variants,)*
                 }
 
+                #[allow(unused_imports, reason = "a re-export for the caller: a binary that never names the nested or loaded form leaves it unused")]
                 #vis use #module::{#nested_name, #loaded_name};
 
                 #(#conversions)*

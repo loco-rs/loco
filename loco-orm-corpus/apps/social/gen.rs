@@ -8,6 +8,8 @@ use std::collections::{HashMap, HashSet};
 use chrono::{Duration, NaiveDate, NaiveDateTime};
 use sqlx::{Connection, SqliteConnection};
 
+type UserRow = (i64, String, Option<String>, bool, bool, Option<NaiveDateTime>);
+
 pub fn ts(d: NaiveDateTime) -> String {
     d.format("%Y-%m-%d %H:%M:%S%.6f").to_string()
 }
@@ -91,14 +93,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
 
     // ---- users -------------------------------------------------------------------------
     let mut uname: HashMap<String, i64> = HashMap::new();
-    let mut users: Vec<(
-        i64,
-        String,
-        Option<String>,
-        bool,
-        bool,
-        Option<NaiveDateTime>,
-    )> = vec![
+    let mut users: Vec<UserRow> = vec![
         (1, "alice".into(), Some("Alice".into()), false, true, None),
         (
             2,
@@ -226,7 +221,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     ];
     let mut follows: Vec<(i64, i64, bool)> = anchor_follows.to_vec();
     let mut seen: HashSet<(i64, i64)> = follows.iter().map(|f| (f.0, f.1)).collect();
-    let mut push = |f: i64,
+    let push = |f: i64,
                     t: i64,
                     acc: bool,
                     follows: &mut Vec<(i64, i64, bool)>,
@@ -621,11 +616,10 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
                 post_tags.push((p.id, id));
             }
             for m in ments {
-                if let Some(&uid) = uname.get(&m) {
-                    if uid != p.author {
+                if let Some(&uid) = uname.get(&m)
+                    && uid != p.author {
                         mention_rows.push((p.id, uid, p.created));
                     }
-                }
             }
         }
     }
@@ -721,11 +715,10 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
                 notes.push((recipient, actor, kind, Some(p.id), p.created));
             }
         };
-        if let Some(r) = p.reply_to {
-            if let Some(&(a, _)) = post_info.get(&r) {
+        if let Some(r) = p.reply_to
+            && let Some(&(a, _)) = post_info.get(&r) {
                 push(a, "reply");
             }
-        }
         if let Some(r) = p.repost_of {
             push(post_info[&r].0, "repost");
         }

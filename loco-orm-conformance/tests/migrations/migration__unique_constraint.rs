@@ -7,7 +7,6 @@
 //! operations are `Error::Unsupported` there. The schema-scoped row is a gap
 //! (`reflect-schema-qualified`).
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 

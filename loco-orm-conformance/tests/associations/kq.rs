@@ -6,7 +6,7 @@
 //! row `blog_id IS NULL AND id = ?`. `Cpk::Order` is keyed `[:shop_id, :id]` and Rails creates it
 //! with a NULL `shop_id`: `KqOrder`'s first key component is `Option<i32>`.
 use loco_orm_conformance::ar::cr::{
-    CrBook, CrChapter, CrOrder, CrOrderAgreement, ShBlogPost, ShBlogPostTag, ShTag,
+    CrBook, CrChapter, CrOrder, CrOrderAgreement, ShBlogPost, ShBlogPostTag,
 };
 use loco_orm_conformance::ar::kq::{
     KqBlogPostWithRevision, KqBook, KqBookWithOrderAgreements, KqComment, KqNonCpkBook,
