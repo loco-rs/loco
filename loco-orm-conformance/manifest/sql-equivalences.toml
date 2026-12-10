@@ -2146,22 +2146,6 @@ rails = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . * FROM \"accou
 loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"accounts\" . \"firm_id\" , \"accounts\" . \"firm_name\" , \"accounts\" . \"credit_limit\" , \"accounts\" . \"status\" , \"accounts\" . \"updated_at\" FROM \"accounts\" INNER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" LIMIT ? OFFSET ? ) AS \"__counted\""
 
 [[equivalent]]
-test = "calculations__test_should_perform_joined_include_when_referencing_included_tables"
-key = "L652"
-dialect = "sqlite"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( DISTINCT \"accounts\" . \"id\" ) FROM \"accounts\" LEFT OUTER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" WHERE \"companies\" . \"name\" = ?"
-loco = "SELECT COUNT ( DISTINCT \"accounts\" . \"id\" ) FROM \"accounts\" LEFT JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" WHERE \"companies\" . \"name\" = ?"
-
-[[equivalent]]
-test = "calculations__test_should_perform_joined_include_when_referencing_included_tables"
-key = "L652"
-dialect = "postgres"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( DISTINCT \"accounts\" . \"id\" ) FROM \"accounts\" LEFT OUTER JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" WHERE \"companies\" . \"name\" = ?"
-loco = "SELECT COUNT ( DISTINCT \"accounts\" . \"id\" ) FROM \"accounts\" LEFT JOIN \"companies\" ON \"companies\" . \"id\" = \"accounts\" . \"firm_id\" WHERE \"companies\" . \"name\" = ?"
-
-[[equivalent]]
 test = "calculations__test_distinct_count_with_order_and_limit"
 key = "L409"
 dialect = "postgres"
@@ -2213,33 +2197,33 @@ loco = "SELECT COUNT ( * ) FROM ( SELECT DISTINCT \"accounts\" . \"id\" , \"acco
 test = "finder__test_exists_with_distinct_and_offset_and_joins"
 key = "L347"
 dialect = "sqlite"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = "SELECT DISTINCT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
-loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
 
 [[equivalent]]
 test = "finder__test_exists_with_distinct_and_offset_and_joins"
 key = "L347"
 dialect = "postgres"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = "SELECT DISTINCT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
-loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
 
 [[equivalent]]
 test = "finder__test_exists_with_distinct_and_offset_and_joins"
 key = "L348"
 dialect = "sqlite"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = "SELECT DISTINCT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
-loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
 
 [[equivalent]]
 test = "finder__test_exists_with_distinct_and_offset_and_joins"
 key = "L348"
 dialect = "postgres"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = "SELECT DISTINCT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
-loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
+loco = "SELECT DISTINCT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\" LIMIT ? OFFSET ?"
 
 [[equivalent]]
 test = "finder__test_find_on_association_proxy_conditions"
@@ -2753,17 +2737,17 @@ loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "pos
 test = "relation__where_chain__test_associated_with_add_left_outer_joins_before"
 key = "L112"
 dialect = "sqlite"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
 
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_add_left_joins_before"
 key = "L105"
 dialect = "sqlite"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
 
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_child_association"
@@ -2785,9 +2769,9 @@ loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "pos
 test = "relation__where_chain__test_missing_with_child_association"
 key = "L131"
 dialect = "sqlite"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
 
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_association"
@@ -2809,17 +2793,17 @@ loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" 
 test = "relation__where_chain__test_associated_with_add_left_joins_before"
 key = "L106"
 dialect = "sqlite"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
 
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_add_left_outer_joins_before"
 key = "L113"
 dialect = "sqlite"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
 
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_child_association"
@@ -2841,9 +2825,9 @@ loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "pos
 test = "relation__where_chain__test_missing_with_child_association"
 key = "L132"
 dialect = "sqlite"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
 
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_association"
@@ -2913,17 +2897,17 @@ loco = 'SELECT "posts" . "id" , "posts" . "author_id" , "posts" . "title" , "pos
 test = "relation__where_chain__test_associated_with_add_left_outer_joins_before"
 key = "L112"
 dialect = "postgres"
-reason = "star-vs-columns+outer-join-spelling+explicit-as"
+reason = "star-vs-columns+explicit-as"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
 
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_add_left_joins_before"
 key = "L105"
 dialect = "postgres"
-reason = "star-vs-columns+outer-join-spelling+explicit-as"
+reason = "star-vs-columns+explicit-as"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
 
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_add_joins_before"
@@ -2945,17 +2929,17 @@ loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" 
 test = "relation__where_chain__test_missing_with_child_association"
 key = "L131"
 dialect = "postgres"
-reason = "star-vs-columns+outer-join-spelling+explicit-as"
+reason = "star-vs-columns+explicit-as"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
 
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_add_left_outer_joins_before"
 key = "L113"
 dialect = "postgres"
-reason = "star-vs-columns+outer-join-spelling+explicit-as"
+reason = "star-vs-columns+explicit-as"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
 
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_add_joins_before"
@@ -2969,9 +2953,9 @@ loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" 
 test = "relation__where_chain__test_associated_with_add_left_joins_before"
 key = "L106"
 dialect = "postgres"
-reason = "star-vs-columns+outer-join-spelling+explicit-as"
+reason = "star-vs-columns+explicit-as"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NOT NULL'
 
 [[equivalent]]
 test = "relation__where_chain__test_associated_with_child_association"
@@ -2985,9 +2969,9 @@ loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" 
 test = "relation__where_chain__test_missing_with_child_association"
 key = "L132"
 dialect = "postgres"
-reason = "star-vs-columns+outer-join-spelling+explicit-as"
+reason = "star-vs-columns+explicit-as"
 rails = 'SELECT "comments" . * FROM "comments" LEFT OUTER JOIN "comments" "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
-loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
+loco = 'SELECT "comments" . "id" , "comments" . "post_id" , "comments" . "body" , "comments" . "type" , "comments" . "label" , "comments" . "tags_count" , "comments" . "children_count" , "comments" . "parent_id" , "comments" . "author_type" , "comments" . "author_id" , "comments" . "resource_id" , "comments" . "resource_type" , "comments" . "origin_id" , "comments" . "origin_type" , "comments" . "developer_id" , "comments" . "updated_at" , "comments" . "deleted_at" , "comments" . "comments" , "comments" . "company" FROM "comments" LEFT OUTER JOIN "comments" AS "children" ON "children" . "parent_id" = "comments" . "id" WHERE "children" . "id" IS NULL'
 
 [[equivalent]]
 test = "relation__merging__test_merge_collapses_wheres_from_the_lhs_only"
@@ -4276,70 +4260,6 @@ loco = 'SELECT "comments" . "id" FROM ( SELECT DISTINCT "comments" . "id" , "com
 # C3 (D183): `count` over an `eager_load` of a `has_many`.
 
 [[equivalent]]
-test = "calculations__test_count_with_eager_loading_and_custom_order"
-key = "L386#0"
-dialect = "sqlite"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-
-[[equivalent]]
-test = "calculations__test_count_with_eager_loading_and_custom_order"
-key = "L386#0"
-dialect = "postgres"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-
-[[equivalent]]
-test = "calculations__test_count_with_eager_loading_and_custom_select_and_order"
-key = "L392#0"
-dialect = "sqlite"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-
-[[equivalent]]
-test = "calculations__test_count_with_eager_loading_and_custom_select_and_order"
-key = "L392#0"
-dialect = "postgres"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-
-[[equivalent]]
-test = "calculations__test_count_with_eager_loading_and_custom_order_and_distinct"
-key = "L398#0"
-dialect = "sqlite"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-
-[[equivalent]]
-test = "calculations__test_count_with_eager_loading_and_custom_order_and_distinct"
-key = "L398#0"
-dialect = "postgres"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-
-[[equivalent]]
-test = "calculations__test_count_with_eager_loading_and_custom_order_and_distinct"
-key = "L399#0"
-dialect = "sqlite"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-
-[[equivalent]]
-test = "calculations__test_count_with_eager_loading_and_custom_order_and_distinct"
-key = "L399#0"
-dialect = "postgres"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT COUNT ( DISTINCT \"posts\" . \"id\" ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-
-[[equivalent]]
 test = "primary_keys__test_find_with_one_id_should_quote_pkey"
 key = "L190"
 dialect = "sqlite"
@@ -5247,33 +5167,25 @@ loco = "SELECT \"categories_posts\" . \"id\" , \"categories_posts\" . \"category
 test = "associations__left_outer_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"
 key = "L33"
 dialect = "sqlite"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = "SELECT \"people\" . * FROM \"people\" LEFT OUTER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" LEFT OUTER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\" LEFT OUTER JOIN \"people\" AS \"agents_people_3\" ON \"agents_people_3\" . \"primary_contact_id\" = \"agents_people_2\" . \"id\" LEFT OUTER JOIN \"people\" AS \"primary_contacts_people\" ON \"primary_contacts_people\" . \"id\" = \"agents_people_2\" . \"primary_contact_id\" LEFT OUTER JOIN \"people\" AS \"agents_people_4\" ON \"agents_people_4\" . \"primary_contact_id\" = \"primary_contacts_people\" . \"id\""
-loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" LEFT JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" LEFT JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\" LEFT JOIN \"people\" AS \"agents_people_3\" ON \"agents_people_3\" . \"primary_contact_id\" = \"agents_people_2\" . \"id\" LEFT JOIN \"people\" AS \"primary_contacts_people\" ON \"primary_contacts_people\" . \"id\" = \"agents_people_2\" . \"primary_contact_id\" LEFT JOIN \"people\" AS \"agents_people_4\" ON \"agents_people_4\" . \"primary_contact_id\" = \"primary_contacts_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" LEFT OUTER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" LEFT OUTER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\" LEFT OUTER JOIN \"people\" AS \"agents_people_3\" ON \"agents_people_3\" . \"primary_contact_id\" = \"agents_people_2\" . \"id\" LEFT OUTER JOIN \"people\" AS \"primary_contacts_people\" ON \"primary_contacts_people\" . \"id\" = \"agents_people_2\" . \"primary_contact_id\" LEFT OUTER JOIN \"people\" AS \"agents_people_4\" ON \"agents_people_4\" . \"primary_contact_id\" = \"primary_contacts_people\" . \"id\""
 
 [[equivalent]]
 test = "associations__left_outer_join_association__test_left_joins_aliases_left_outer_joins"
 key = "L52"
 dialect = "sqlite"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = "SELECT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
 
 [[equivalent]]
 test = "associations__left_outer_join_association__test_left_outer_joins_actually_does_a_left_outer_join"
 key = "L62"
 dialect = "sqlite"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = "SELECT \"authors\" . * FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
-loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" LEFT JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
-
-[[equivalent]]
-test = "associations__left_outer_join_association__test_left_outer_joins_count_is_same_as_size_of_loaded_results"
-key = "L44"
-dialect = "sqlite"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( * ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT COUNT ( * ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
 
 [[equivalent]]
 test = "associations__left_outer_join_association__test_left_outer_joins_is_deduped_when_same_association_is_joined"
@@ -5327,33 +5239,25 @@ loco = "SELECT \"categories_posts\" . \"id\" , \"categories_posts\" . \"category
 test = "associations__left_outer_join_association__test_construct_finder_sql_does_not_table_name_collide_on_duplicate_associations"
 key = "L33"
 dialect = "postgres"
-reason = "star-vs-columns+outer-join-spelling+explicit-as"
+reason = "star-vs-columns+explicit-as"
 rails = "SELECT \"people\" . * FROM \"people\" LEFT OUTER JOIN \"people\" \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" LEFT OUTER JOIN \"people\" \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\" LEFT OUTER JOIN \"people\" \"agents_people_3\" ON \"agents_people_3\" . \"primary_contact_id\" = \"agents_people_2\" . \"id\" LEFT OUTER JOIN \"people\" \"primary_contacts_people\" ON \"primary_contacts_people\" . \"id\" = \"agents_people_2\" . \"primary_contact_id\" LEFT OUTER JOIN \"people\" \"agents_people_4\" ON \"agents_people_4\" . \"primary_contact_id\" = \"primary_contacts_people\" . \"id\""
-loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" LEFT JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" LEFT JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\" LEFT JOIN \"people\" AS \"agents_people_3\" ON \"agents_people_3\" . \"primary_contact_id\" = \"agents_people_2\" . \"id\" LEFT JOIN \"people\" AS \"primary_contacts_people\" ON \"primary_contacts_people\" . \"id\" = \"agents_people_2\" . \"primary_contact_id\" LEFT JOIN \"people\" AS \"agents_people_4\" ON \"agents_people_4\" . \"primary_contact_id\" = \"primary_contacts_people\" . \"id\""
+loco = "SELECT \"people\" . \"id\" , \"people\" . \"first_name\" , \"people\" . \"primary_contact_id\" , \"people\" . \"gender\" , \"people\" . \"number1_fan_id\" , \"people\" . \"lock_version\" , \"people\" . \"comments\" , \"people\" . \"followers_count\" , \"people\" . \"friends_too_count\" , \"people\" . \"best_friend_id\" , \"people\" . \"best_friend_of_id\" , \"people\" . \"insures\" , \"people\" . \"born_at\" , \"people\" . \"cars_count\" , \"people\" . \"created_at\" , \"people\" . \"updated_at\" FROM \"people\" LEFT OUTER JOIN \"people\" AS \"agents_people\" ON \"agents_people\" . \"primary_contact_id\" = \"people\" . \"id\" LEFT OUTER JOIN \"people\" AS \"agents_people_2\" ON \"agents_people_2\" . \"primary_contact_id\" = \"agents_people\" . \"id\" LEFT OUTER JOIN \"people\" AS \"agents_people_3\" ON \"agents_people_3\" . \"primary_contact_id\" = \"agents_people_2\" . \"id\" LEFT OUTER JOIN \"people\" AS \"primary_contacts_people\" ON \"primary_contacts_people\" . \"id\" = \"agents_people_2\" . \"primary_contact_id\" LEFT OUTER JOIN \"people\" AS \"agents_people_4\" ON \"agents_people_4\" . \"primary_contact_id\" = \"primary_contacts_people\" . \"id\""
 
 [[equivalent]]
 test = "associations__left_outer_join_association__test_left_joins_aliases_left_outer_joins"
 key = "L52"
 dialect = "postgres"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = "SELECT \"posts\" . * FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT \"posts\" . \"id\" , \"posts\" . \"author_id\" , \"posts\" . \"title\" , \"posts\" . \"body\" , \"posts\" . \"type\" , \"posts\" . \"legacy_comments_count\" , \"posts\" . \"taggings_with_delete_all_count\" , \"posts\" . \"taggings_with_destroy_count\" , \"posts\" . \"tags_count\" , \"posts\" . \"indestructible_tags_count\" , \"posts\" . \"tags_with_destroy_count\" , \"posts\" . \"tags_with_nullify_count\" , \"posts\" . \"deleted_at\" FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
 
 [[equivalent]]
 test = "associations__left_outer_join_association__test_left_outer_joins_actually_does_a_left_outer_join"
 key = "L62"
 dialect = "postgres"
-reason = "star-vs-columns+outer-join-spelling"
+reason = "star-vs-columns"
 rails = "SELECT \"authors\" . * FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
-loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" LEFT JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
-
-[[equivalent]]
-test = "associations__left_outer_join_association__test_left_outer_joins_count_is_same_as_size_of_loaded_results"
-key = "L44"
-dialect = "postgres"
-reason = "outer-join-spelling"
-rails = "SELECT COUNT ( * ) FROM \"posts\" LEFT OUTER JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
-loco = "SELECT COUNT ( * ) FROM \"posts\" LEFT JOIN \"comments\" ON \"comments\" . \"post_id\" = \"posts\" . \"id\""
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" LEFT OUTER JOIN \"posts\" ON \"posts\" . \"author_id\" = \"authors\" . \"id\""
 
 [[equivalent]]
 test = "associations__left_outer_join_association__test_left_outer_joins_is_deduped_when_same_association_is_joined"

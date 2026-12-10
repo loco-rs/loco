@@ -112,6 +112,7 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id", "id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
+        "normalizes": ({"N09"}, {"users": ["tax_id"]}),  # D1118: HKDF vs PBKDF2, the raw ciphertext differs by design
         # D1904: defaults F01-F08 let the database fill a random token and the clock; those two columns differ by run.
         "defaults": ({f"F{n:02d}" for n in range(1, 9)}, {"items": ["token", "stamped_at"]}),
         # D1910: Rails writes a Date given to a datetime column as the bare date text; loco-orm writes midnight.
@@ -316,6 +317,7 @@ def _exp(app, key):
 # XG/D1838 (encrypt previous-key schemes, commerce decimal read): secrets and EN15 now agree.
 EXPECTED_DIFF.update({("commerce", "40"): "sqlite: D1838: Rails reads a SQLite decimal(12,2) REAL through BigDecimal(float, 12), 20000000000.00 for 19999999999.98; Loco returns the stored value (decimal precision on read)"})
 EXPECTED_DIFF.update({("migrationsx", s): "pg: D1861 (queue 49): t.timestamps is timestamptz here, Rails' datetime_type is timestamp without time zone" for s in ("M14", "M16")})
+EXPECTED_DIFF.update({("callbacksx3", s): "D2207: an around_* that does not yield ends the write as a halt in Loco (Aborted / NotDestroyed, no after_* callbacks); Rails runs the after_* callbacks (after_save, after_destroy) and returns success for around_create / around_update, the record unsaved" for s in ("X01", "X02", "X03", "X04", "X05")})
 
 # D1831: values in step OUTPUT that are derived from ids handed out after a racy step. commerce
 # 21-23 burn a scheduling-dependent number of order sequence values (D1360), so the order number

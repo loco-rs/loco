@@ -69,7 +69,12 @@ table compiled into the macro; when it guesses wrong, say so:
   migration. Without the flag, list both fields (a table whose migration has
   `t.timestamps()` and a struct with neither fails on a NULL timestamp).
 - **Counter caches.** `#[has_many(loans: Loan, counter_cache)]` adds `loans_count: i64`
-  (default 0) to the parent; `counter_cache = loans_total` names the column.
+  (default 0) to the parent; `counter_cache = loans_total` names the column. The child's side
+  must name it, the bare flag is only accepted on the `has_many`:
+  `#[belongs_to(book: Book, counter_cache = loans_count)]` (otherwise the macro stops with
+  "`counter_cache` takes a name"). The migration still adds the column
+  (`t.integer("loans_count").default(0)`); the bare flag adds the field to the struct, a named
+  `counter_cache = col` on the `has_many` expects you to list it (associations §2.7).
 - **Nullability.** `Option<T>` is a nullable column; anything else is `NOT NULL`.
 - **Timestamps.** Fields named `created_at` and `updated_at` of type `Timestamp` are
   set by the ORM on create and on update. A table that names them otherwise says so
@@ -77,7 +82,6 @@ table compiled into the macro; when it guesses wrong, say so:
 - **Optional conventions.** `<name>_type` + `<name>_id` behind a `#[morph_to]` field
   (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` a
   `deleted_at` marker (querying.md §115).
-  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (planned, deferred: soft-delete) a
   (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (querying §115) a
   `deleted_at` marker.
 - **`#[db_enum]` derives for you.** It already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`;
@@ -85,6 +89,9 @@ table compiled into the macro; when it guesses wrong, say so:
   `from_db`, `from_int` and `find_by` answer `Option` (not `Result`), so `?` needs
   `.ok_or(Error::not_found("Status"))?`. `Error::NotFound` is a struct variant: build it
   with `Error::not_found("Model")`, match it with `Error::NotFound { .. }`.
+  `#[db_enum(text)]` stores the `snake_case` variant name (`InProgress` is `"in_progress"`; the
+  `CHECK` list of the migration, `t.enum_text("state", ["open", "in_progress"])`, must spell it that
+  way); `#[stored("..")]` on a variant overrides it.
 - **Column types.** A field's type is one of the types that implement `SqlType`:
   `bool`, `i16`, `i32`, `i64`, `f32`, `f64`, `String`, `Vec<u8>`, `Decimal`, `Uuid`,
   `Timestamp`, `NaiveDateTime`, `Date`, `Time`, `Json<T>` (a `jsonb`/`TEXT` column
@@ -693,7 +700,7 @@ let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_
 # Ok(()) }
 ```
 
-`delete` consumes the value: a deleted `Book` cannot be used afterwards. Rails has
+`delete` takes `&self`, so the value is still there afterwards (and stale, as in Rails after `destroy`). Rails has
 `destroy` (callbacks) and `delete` (none); Loco has `delete` on a record (hooks run)
 and `delete_all` on a query (one statement, no hooks).
 
@@ -769,7 +776,7 @@ match result {
 # Ok(()) }
 ```
 
-`Error::Validation` carries a `ValidationErrors`, and it is keyed by the typed column
+`Error::Validation` carries a `ValidationErrors` (`loco_orm::error::ValidationErrors`; it is not in the prelude), and it is keyed by the typed column
 constant, never by a string: `errors.on(Review::rating)` yields the messages for one
 column, `errors.iter()` every `(name, message)` pair. Your own checks build one the
 same way: `errors.add(Review::rating, "must be 1 to 5")` for a column and
@@ -1857,9 +1864,10 @@ is one statement and runs none (§8.2).
   `after_commit_on(&[Op::Delete], ..)` are Rails' `after_create_commit`,
   `after_update_commit` and `after_destroy_commit`, and `after_commit_on(&[Op::Create, Op::Update], ..)`
   is `after_save_commit`.
-- *Ordering.* They run in reverse registration order, as Rails' default;
-  `chain.commit_in_definition_order()` turns that off
-  (`run_after_transaction_callbacks_in_order_defined`).
+- *Ordering.* They run in the order written (`run_after_transaction_callbacks_in_order_defined`, true in
+  a new Rails 8.1 app). `ConnectOptions::run_after_transaction_callbacks_in_order_defined(false)` /
+  `Db::set_run_after_transaction_callbacks_in_order_defined(false)` give ActiveRecord's own reverse order;
+  `chain.commit_in_definition_order()` / `chain.commit_in_reverse_order()` decide for one model.
 - *Per transaction.* `tx.after_commit(|| ..)` and `tx.after_rollback(|| ..)` queue a closure
   on one transaction; inside a savepoint they are dropped (or run as rollbacks) with it.
 - *`after_all_transactions_commit`.* `db.after_commit(|| ..)` runs the closure at

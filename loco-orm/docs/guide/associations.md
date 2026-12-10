@@ -294,7 +294,7 @@ impl Change for Migration {
 }
 ```
 
-The workaround has one advantage worth knowing: when the join table later needs a
+A `through` join model has one advantage worth knowing: when the join table later needs a
 column (a position, a timestamp, who added it), nothing has to be migrated.
 
 ### 2.7 What `record.assoc(Rel)` answers
@@ -419,6 +419,8 @@ The attribute goes on the reference field of the model that holds it, and names 
 `#[morph_to(Author, Book)] pub imageable: Imageable`. The type column and the id column are generated
 from it; `Imageable` is the generated enum.
 
+A polymorphic target whose row is gone is `Error::NotFound` for the whole `with(Picture::imageable)` (loco-orm is strict where Rails answers `nil`); `.with(Picture::imageable.optional())` is Rails' behaviour and the accessor then answers an `Option`.
+
 A picture belongs to an author **or** a book. The reference is one field whose type
 is an enum generated from the list of targets:
 
@@ -455,8 +457,8 @@ for picture in &loaded {
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, author: Author, book: Book) -> Result<()> {
 // From the owning side it is an ordinary has_many / has_one.
-let pictures: Vec<Picture> = book.related(Book::pictures).all(db).await?;
-let portrait_again: Option<Picture> = author.related(Author::picture).first(db).await?;
+let pictures = book.related(Book::pictures).all(db).await?;
+let portrait_again = author.related(Author::picture).first(db).await?;
 # let _ = (pictures, portrait_again);
 # Ok(()) }
 ```
@@ -726,7 +728,14 @@ Rails needs `inverse_of` so that `author.books.first.author` is the same object 
 relation of the target that points back, on both sides, and a row loaded through a relation
 carries the row it was loaded through in the other side's slot. Reading it sends no statement.
 The compiler checks that `other` goes from the target back to the source. A relation without
-the option has no inverse (`has_inverse(Post::plain)` is false).
+the option has no inverse (`has_inverse(Post::plain)` is false: Rails' `inverse_of: false`).
+Rails also finds an inverse for a plain `has_many`/`has_one` by itself, when the other model names the
+relation after this one and there is no scope or `foreign_key`; a macro cannot read the other model, so
+loco-orm asks for the declaration. With it, the inverse is filled however the rows are read: by a
+`with(..)` preload and by a lazy `author.related(Author::books)`, so `book.author()` sends nothing
+(a relation with a `scope` and no `inverse_of` has none, as in Rails). Only an inverse that reaches one
+row is filled. A polymorphic inverse (`as = subject`) is filled too: a note loaded through its author reads `note.subject()` from the author, with no statement.
+Corpus app `inverses` (D1913).
 
 ```rust
 # fn main() {}
@@ -843,9 +852,7 @@ fn veto_spam(_: Owner<'_, Post>, member: Member<'_, Comment>) -> Result<()> {
 `has_and_belongs_to_many` relations (the `loco_orm::load::Habtm` marker) take the same callbacks and
 are the only relations `Graph::habtm` accepts.
 
-Not built: `strict_loading` (needs a design ruling: a row marked strict that refuses an
-explicit `related(..)` query; the loaded type of §8.3 already makes the caller load) and a
-`has_many` `extend` option (an extension is a trait implemented for the writer proxy,
+Not built: a `has_many` `extend` option (an extension is a trait implemented for the writer proxy,
 querying.md §118, so there is no option).
 
 Every option is checked by the compiler: it expands to a reference to the named

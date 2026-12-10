@@ -1,0 +1,16 @@
+    Finished `test` profile [unoptimized] target(s) in 0.13s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm_macros-4149790c28d6a6ae)
+
+running 9 tests
+test inflector::tests::uncountables ... ok
+test inflector::tests::app_names ... ok
+test tests::db_enum_takes_a_crate_path ... ok
+test tests::hooks_keyword_names_callbacks ... ok
+test tests::migrations_takes_a_crate_path ... ok
+test tests::singular_follows_the_rails_inflector ... ok
+test inflector::tests::singular_to_plural ... ok
+test tests::crate_path_replaces_every_loco_orm ... ok
+test inflector::tests::irregularities ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+

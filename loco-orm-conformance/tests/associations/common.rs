@@ -17,3 +17,17 @@ pub fn relation<T: loco_orm_conformance::ser::Ser>(
     use loco_orm_conformance::ser::Ser;
     serde_json::json!({ "__relation": class, "records": rows.ser() })
 }
+
+/// A loaded row as its plain record (a relation read seeds the owner it came from).
+#[allow(dead_code)]
+pub fn model_of<R: loco_orm::__private::LoadedRow>(row: R) -> R::Model {
+    row.split().0
+}
+
+/// Loaded rows as plain records.
+#[allow(dead_code)]
+pub fn models_of<R: loco_orm::__private::LoadedRow>(
+    rows: impl IntoIterator<Item = R>,
+) -> Vec<R::Model> {
+    rows.into_iter().map(model_of).collect()
+}

@@ -364,13 +364,19 @@ async fn guide_constraints() {
 #[tokio::test]
 async fn guide_comments() {
     use loco_orm::reflect::Reflect;
-    // SQLite ignores comments: the statements are none.
-    let none = plan(
-        |s| s.change_table_comment("posts", None, Some("Posts")),
-        Dialect::Sqlite,
+    // SQLite has no comments: changing one raises, as Rails' NotImplementedError does (D2206).
+    let db = sqlite().await;
+    let err = Migrator::new(
+        &db,
+        Migrations::new().add(
+            1,
+            "m",
+            F(|s| s.change_table_comment("posts", None, Some("Posts"))),
+        ),
     )
-    .await;
-    assert!(none.is_empty(), "{none:?}");
+    .plan(Direction::Up, Dialect::Sqlite)
+    .unwrap_err();
+    assert!(err.to_string().contains("change_table_comment"), "{err}");
     let pg = plan(
         |s| {
             s.change_column_comment("posts", "title", Some("old"), None);

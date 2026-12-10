@@ -119,6 +119,8 @@ let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (be
 # Ok(()) }
 ```
 
+As in Rails, `becomes` and a plain `becomes!`-shaped read do not write the type column: the sibling a `becomes_as` answers has the new kind in memory only, and `.change()..update(db)` on it saves the other columns. Save the new kind with the changeset of `becomes_as_changes::<Cat>()` (Rails `becomes!` followed by `save`).
+
 `rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
 `kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
 `(Dog, Cat)` (Rails `cat.kind_change`).
@@ -186,7 +188,7 @@ pub struct Plain { /* .. */ }
 ```
 
 **`alias_attribute` is a second const.** A column is a typed const, so a second name for it is one
-more const of the same type; the SQL names the real column.
+more const of the same type; the SQL names the real column. `#[model(alias_attribute(heading = "title"))]` (§165) writes the const for you, and a setter of the same name on the create shape and the changeset; the example below is the hand-written form of the const alone.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1473,6 +1475,14 @@ assert!(!Company::has_attribute("nope"));
 # Ok(()) }
 ```
 
+An alias is the column under a second name: `Topic::heading` in a condition, `order_by`, `group_by`, `select`
+or a changeset's `will_save_change_to` / `attribute_was` / `attribute_change` is `Topic::title`, `.heading("x")` on
+`Topic::new()` and on `topic.change()` sets `title`, and an alias in a `Serializable` `only` names the column.
+A record is read through its field (`topic.title`): a method `heading()` would clash with the const, which is
+Rust-forced. Errors are keyed by the column the rule is on (`#[validate]` sits on the field), and
+`errors.on(Topic::heading)` reads the same list; Rails keys them by the name the rule was written with.
+Corpus app `aliases` (D1897); `tests/xj_trial.rs`.
+
 `Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
 subselect or a self-join can name its own table.
 
@@ -1784,3 +1794,28 @@ assert_eq!(pacific.local(stored).to_rfc3339(), "2016-07-01T10:15:00-07:00"); // 
 `parse` follows `Time.zone.parse`: a string with its own offset keeps it; a wall time that happens twice is the
 earlier one and one that never happens moves on by the gap. Names are IANA. Tested on SQLite and PostgreSQL (scalar and
 `timestamptz[]`) in `tests/d1838_time_zone.rs`.
+
+## 554. A text enum whose key is not its stored text: `#[label]` (XI, D2801)
+
+Rails' `enum :tag, { red: "r", blue: "b" }` keys a variant by one word and stores another. `#[stored("r")]` is the stored text; `#[label("red")]`
+is the key `EnumLabels` answers with (`label()`, `from_label`, `LABELS`, the mapping `Post.tags`). A variant without `#[label]` keeps the stored text as its key.
+
+```rust,ignore
+#[db_enum]
+pub enum Tag {
+    #[stored("r")] #[label("red")]  Red,
+    #[stored("b")] #[label("blue")] Blue,
+}
+Tag::from_label("red");   // Some(Tag::Red)
+Tag::Red.as_db();         // "r": what the column holds (`DbEnum`)
+Item::filter(Item::tag.eq(Tag::Red))   // WHERE tag = 'r'
+```
+
+An integer enum's key is the snake_case variant name, as before. Rails' generated names (`level_high?`, `Post.level_high`, `paid_tier`, `phase_late!`,
+`blue_tag`) are not generated: the typed form is `Post::level.eq(Level::High)` and an assignment `.level(Level::High)` (`spec:type-guaranteed:no-generated-enum-methods`).
+`loco-orm/tests/xi_enum_label.rs` runs this on SQLite and Postgres; the corpus app `enumprefix` (16 steps) diffs prefixes, suffixes, shared labels, the array form,
+`default:`, `validate:` and `scopes: false` against ActiveRecord.
+
+## 558. A store that clears to NULL: `AsText<Serialized<T>>` (XB, D2113)
+
+Rails' `store :settings, coder: JSON` dumps an empty store as NULL. A typed store is `Option<AsText<Serialized<Settings>>>` (a text column) or `Option<Json<Options>>` (a json column, `store_accessor`): `Serialized<T>` writes `T::default()` as NULL and reads NULL as `T::default()`. A key is `Key::text_serialized(Account::settings, |s| s.color.clone())` (text) or `Key::new(Account::options, |o| ..)` (json), and its dirty forms (`will_save_change_to_key`, `attribute_change_key`, `saved_key_change`, ..) are `color_changed?`, `color_change`, `saved_change_to_color`. `Key::text_json` is the key of an `AsText<Json<T>>` column, which keeps `{}`. A store with arbitrary keys is `AsText<Serialized<Map>>`. `loco-orm-corpus/apps/storex` matches ActiveRecord on SQLite and PostgreSQL.
