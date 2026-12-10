@@ -800,3 +800,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | associations | resolved by D705 (EA): `through-alias` for `related` with a scoped link (stale since D214) | `ea_through_alias` | — | §5.1 |
 | adapters | resolved by D706 (EA): `pg-hstore` (45 rows: 40 port via `ea_pg_hstore` and `Key::hstore`, 5 na(R04/R09/R11/R14)) | `ea_pg_hstore` | — | §422 |
 | adapters | correction to D706 (EA): the 5 hstore rows stay `deferred(pg-hstore)` until the coordinator rules on n/a (none marked na) | — | — | §422 |
+| adapters | resolved by D707 (EA): `pg-geometric` (28 of 29 rows ported via `ea_pg_geometric`; `test_hash_assignment` still deferred: Hash assignment to a point has no typed form) | `ea_pg_geometric` | — | §423 |

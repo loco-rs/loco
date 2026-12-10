@@ -8187,3 +8187,12 @@ change.attribute_change_key(LANGUAGE);           // Rails language_change
 
 `tests/ea_pg_hstore.rs` runs the 40 ported `hstore_test.rb` rows on PostgreSQL (and the SQLite refusal);
 no oracle trace is recorded for hstore, so they are native tests like `py_pg_xml` (D669).
+
+## 423. Geometric columns read as Rails reads them (EA, D707)
+
+`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon` and `Circle` parse every text form Rails accepts
+(`"(1, 2)"`, `"2.0, 3, 5.5, 7.0"`, `"<(5.3, 10.4), 2>"`, `"{2, 3, 5.5}"`) with `str::parse`, and
+`Point::from([x, y])` is the array form. A blank string is no value (`parse_blank_as_none`). PostgreSQL
+stores its own canonical text: a box is reordered to its upper-right corner first, a line given by two
+points becomes `{a,b,c}`. A column default is `.default_sql("'(12.2,13.3)'")` and the schema dump keeps
+the type and the default. `tests/ea_pg_geometric.rs` runs this on PostgreSQL.
