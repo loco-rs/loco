@@ -596,11 +596,14 @@ impl Catalog {
             DdlOp::CreateEnum { name, values } => {
                 self.enums.insert(name.clone(), values.clone());
             }
-            DdlOp::DropEnum { name } => {
+            DdlOp::DropEnum { name, .. } => {
                 self.enums.remove(name);
             }
             // Composite types are not tracked: no table rebuild depends on them.
-            DdlOp::CreateType { .. } | DdlOp::DropType { .. } => {}
+            DdlOp::CreateType { .. }
+            | DdlOp::DropType { .. }
+            | DdlOp::CreateDomain { .. }
+            | DdlOp::DropDomain { .. } => {}
             DdlOp::AddEnumValue { name, value } => {
                 if let Some(values) = self.enums.get_mut(name) {
                     values.push(value.clone());

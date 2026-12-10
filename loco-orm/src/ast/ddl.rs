@@ -412,6 +412,8 @@ pub enum DdlOp {
     },
     DropEnum {
         name: String,
+        /// `DROP TYPE IF EXISTS`.
+        if_exists: bool,
     },
     /// `CREATE TYPE .. AS (field type, ..)`, a composite type (PostgreSQL only).
     CreateType {
@@ -419,6 +421,14 @@ pub enum DdlOp {
         fields: Vec<(String, ColType)>,
     },
     DropType {
+        name: String,
+    },
+    /// `CREATE DOMAIN name AS base`, a constrained alias of a base type (PostgreSQL only).
+    CreateDomain {
+        name: String,
+        base: ColType,
+    },
+    DropDomain {
         name: String,
     },
     AddEnumValue {
@@ -434,15 +444,19 @@ pub enum DdlOp {
         name: String,
         cascade: bool,
     },
-    /// `CREATE SCHEMA` (PostgreSQL only).
+    /// `CREATE SCHEMA [IF NOT EXISTS]` (PostgreSQL only); `force` first drops it
+    /// (`DROP SCHEMA IF EXISTS .. CASCADE`). `force` and `if_not_exists` are exclusive.
     CreateSchema {
         name: String,
+        if_not_exists: bool,
+        force: bool,
     },
-    /// `DROP SCHEMA .. CASCADE` (PostgreSQL only).
+    /// `DROP SCHEMA [IF EXISTS] .. CASCADE` (PostgreSQL only).
     DropSchema {
         name: String,
+        if_exists: bool,
     },
-    /// `ALTER SCHEMA from RENAME TO to` (PostgreSQL only).
+    /// `ALTER SCHEMA .. RENAME TO ..` (PostgreSQL only).
     RenameSchema {
         from: String,
         to: String,

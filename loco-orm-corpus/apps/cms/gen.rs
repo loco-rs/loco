@@ -308,6 +308,45 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
 /// SPEC 5.3 shapes, applied to generated rows (id >= 1000) before the counters are recomputed.
 /// Unknown ids are ignored; S.tree.self_ref_50, S.blob.edge 1 MiB, S.rows.large_1e5,
 /// S.str.large_1mb and S.time.* are not applied here.
+async fn apply_shapes_big(s: &mut Seeder, shapes: &[String]) -> Result<(), sqlx::Error> {
+    let on = |id: &str| shapes.iter().any(|x| x == id);
+    if on("S.time.dst") || on("S.time.precision") {
+        // publish_at inside the Berlin autumn overlap and spring gap, with micro fractions
+        let at = [
+            "2024-10-27 00:30:00.000000",
+            "2024-10-27 01:00:00.000000",
+            "2024-10-27 01:30:00.000001",
+            "2025-03-30 00:59:59.999999",
+            "2025-03-30 01:00:00.000000",
+            "2025-03-30 01:30:00.000001",
+            "2025-06-15 12:00:00.000001",
+            "2038-01-19 03:14:07.123456",
+        ];
+        for (i, t) in at.iter().enumerate() {
+            q("UPDATE posts SET publish_at = ? WHERE id = ?")
+                .bind(*t)
+                .bind(1000 + i as i64)
+                .execute(&mut s.c)
+                .await?;
+        }
+    }
+    if on("S.str.large_1mb") || on("S.rows.large_1e5") {
+        // dedicated page 200 on site 1 so the base steps keep their view of the anchors
+        let p = pg(200, 1, None, "bulk-versions", "Bulk versions", "draft");
+        s.page(&p).await?;
+        if on("S.str.large_1mb") {
+            q("INSERT INTO page_versions (id, page_id, version_number, title, body, body_format, author_id, change_note, created_at) VALUES (4999999, 200, 1, 'large', replace(hex(zeroblob(524288)), '0', 'a'), 'markdown', NULL, NULL, '2025-01-01 00:00:00.000000')")
+                .execute(&mut s.c).await?;
+        }
+        if on("S.rows.large_1e5") {
+            q("WITH RECURSIVE c(i) AS (SELECT 2 UNION ALL SELECT i+1 FROM c WHERE i < 100001) INSERT INTO page_versions (id, page_id, version_number, title, body, body_format, author_id, change_note, created_at) SELECT 5000000 + i, 200, i, 'bulk', 'body ' || i, 'markdown', NULL, NULL, '2025-01-01 00:00:00.000000' FROM c")
+                .execute(&mut s.c).await?;
+        }
+    }
+    // S.tree.self_ref_50 is part of the base seed (pages 100..=149, depth 50).
+    Ok(())
+}
+
 async fn apply_shapes(s: &mut Seeder, shapes: &[String]) -> Result<(), sqlx::Error> {
     let on = |id: &str| shapes.iter().any(|x| x == id);
     let c = &mut s.c;
@@ -1503,6 +1542,7 @@ pub async fn seed_with(
         .await?;
     }
 
+    apply_shapes_big(&mut s, shapes).await?;
     apply_shapes(&mut s, shapes).await?;
 
     // --- counters (inv06, inv07) ----------------------------------------------------------------------------

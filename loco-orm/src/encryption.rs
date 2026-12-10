@@ -176,7 +176,8 @@ impl Encryptor {
         &self.content
     }
 
-    pub(crate) fn supports_unencrypted(&self) -> bool {
+    /// Whether plain text in the column is read as is (`support_unencrypted_data`).
+    pub fn supports_unencrypted(&self) -> bool {
         self.support_unencrypted
     }
 
@@ -232,10 +233,28 @@ impl Encryptor {
     }
 }
 
+/// A scheme the data may still be stored under (Rails `previous:`): tried when decrypting, and
+/// queried alongside the current one (`ExtendedDeterministicQueries`).
+#[derive(Clone, Copy)]
+pub struct Previous {
+    /// The key set of that scheme.
+    pub encryptor: fn() -> &'static Encryptor,
+    /// Whether it was deterministic.
+    pub deterministic: bool,
+    /// Whether it stored the lowercased value.
+    pub downcase: bool,
+}
+
 /// Which keys an attribute uses and whether it is queryable by equality.
 pub trait Scheme: Send + Sync + 'static {
     /// `encrypts :email, deterministic: true`.
     const DETERMINISTIC: bool = false;
+    /// `encrypts :email, downcase: true`: the value is lowercased before it is encrypted.
+    const DOWNCASE: bool = false;
+    /// `encrypts :email, previous: [..]`.
+    fn previous() -> &'static [Previous] {
+        &[]
+    }
     /// The key set, built once at boot from the app's config.
     fn encryptor() -> &'static Encryptor;
     /// This attribute's own key provider (`encrypts :x, key_provider: ..` or `key: ..`); it wins
@@ -243,9 +262,6 @@ pub trait Scheme: Send + Sync + 'static {
     fn key_provider() -> Option<&'static dyn KeyProvider> {
         None
     }
-    /// `encrypts :name, downcase: true`: the value is lowercased before it is encrypted, so a
-    /// deterministic column matches regardless of case.
-    const DOWNCASE: bool = false;
     /// `encrypts :name, support_unencrypted_data: true | false`: overrides the configured value
     /// for this attribute (`None` follows the configuration).
     const SUPPORT_UNENCRYPTED: Option<bool> = None;
@@ -253,18 +269,85 @@ pub trait Scheme: Send + Sync + 'static {
 
 /// A `text` column holding an encrypted string. The model field is `Option<Encrypted<S>>`; the
 /// plaintext is `.0`.
-pub struct Encrypted<S: Scheme>(pub String, PhantomData<S>);
+pub struct Encrypted<S: Scheme>(pub String, PhantomData<S>, Option<String>);
 
 impl<S: Scheme> Encrypted<S> {
     /// Wrap plaintext for a write or an equality filter.
     pub fn new(plaintext: impl Into<String>) -> Self {
-        Self(plaintext.into(), PhantomData)
+        Self(plaintext.into(), PhantomData, None)
+    }
+
+    /// The text stored for `plaintext` under the current scheme (Rails `ciphertext_for`).
+    pub fn ciphertext_for(plaintext: &str) -> Res<String> {
+        let clear = if S::DOWNCASE {
+            plaintext.to_lowercase()
+        } else {
+            plaintext.to_owned()
+        };
+        S::encryptor().encrypt_via(&clear, S::DETERMINISTIC, S::key_provider())
+    }
+
+    /// Whether `stored` is an encrypted message (Rails `encrypted_attribute?` on the raw value).
+    pub fn is_encrypted(stored: &str) -> bool {
+        S::encryptor().is_encrypted(stored)
+    }
+
+    /// The plaintext of `stored`: the current scheme first, then each previous one.
+    pub fn decrypt_text(stored: &str) -> Res<String> {
+        let current = S::encryptor().decrypt_scheme(
+            stored,
+            S::DETERMINISTIC,
+            S::key_provider(),
+            S::SUPPORT_UNENCRYPTED,
+        );
+        if current.is_ok() {
+            return current;
+        }
+        for prev in S::previous() {
+            if let Ok(clear) = (prev.encryptor)().decrypt(stored, prev.deterministic) {
+                return Ok(clear);
+            }
+        }
+        current
+    }
+
+    /// Every value `plaintext` may be stored as: under the current scheme and each previous
+    /// deterministic one, plus the plain text when unencrypted data is supported. Use with
+    /// `in_list` (Rails `ExtendedDeterministicQueries`).
+    pub fn candidates(plaintext: &str) -> Vec<Self> {
+        let mut out = Vec::new();
+        let mut push = |text: String| {
+            if !out.iter().any(|e: &Self| e.2.as_deref() == Some(&text)) {
+                let mut e = Self::new(plaintext);
+                e.2 = Some(text);
+                out.push(e);
+            }
+        };
+        if let Ok(t) = Self::ciphertext_for(plaintext) {
+            push(t);
+        }
+        for prev in S::previous().iter().filter(|p| p.deterministic) {
+            let clear = if prev.downcase {
+                plaintext.to_lowercase()
+            } else {
+                plaintext.to_owned()
+            };
+            if let Ok(t) = (prev.encryptor)().encrypt(&clear, true) {
+                push(t);
+            }
+        }
+        if S::encryptor().supports_unencrypted() {
+            push(plaintext.to_owned());
+        }
+        out
     }
 }
 
 impl<S: Scheme> Clone for Encrypted<S> {
     fn clone(&self) -> Self {
-        Self::new(self.0.clone())
+        let mut c = Self::new(self.0.clone());
+        c.2.clone_from(&self.2);
+        c
     }
 }
 
@@ -283,15 +366,16 @@ impl<S: Scheme> PartialEq for Encrypted<S> {
 
 impl<S: Scheme> SqlType for Encrypted<S> {
     const LOGICAL: LogicalType = LogicalType::Text;
+    const ENCRYPTION: Option<crate::types::EncryptedColumn> = Some(crate::types::EncryptedColumn {
+        deterministic: S::DETERMINISTIC,
+        downcase: S::DOWNCASE,
+        open: |stored| Encrypted::<S>::decrypt_text(stored).ok(),
+    });
     fn to_bind(&self) -> Bind {
-        let lowered;
-        let clear = if S::DOWNCASE {
-            lowered = self.0.to_lowercase();
-            lowered.as_str()
-        } else {
-            self.0.as_str()
-        };
-        match S::encryptor().encrypt_via(clear, S::DETERMINISTIC, S::key_provider()) {
+        if let Some(text) = &self.2 {
+            return Bind::Text(text.clone());
+        }
+        match Self::ciphertext_for(&self.0) {
             Ok(text) => Bind::Text(text),
             // Unreachable for a valid key (AES-GCM only refuses inputs over 2^36 bytes); a NULL
             // would silently lose the value, so an unencryptable one binds as an invalid message.
@@ -301,28 +385,14 @@ impl<S: Scheme> SqlType for Encrypted<S> {
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         match row.get_string(index)? {
             None => Ok(None),
-            Some(text) => S::encryptor()
-                .decrypt_scheme(
-                    &text,
-                    S::DETERMINISTIC,
-                    S::key_provider(),
-                    S::SUPPORT_UNENCRYPTED,
-                )
+            Some(text) => Self::decrypt_text(&text)
                 .map(|p| Some(Self::new(p)))
                 .map_err(|e| Error::decode(index, e.to_string())),
         }
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
-            Bind::Text(text) => S::encryptor()
-                .decrypt_scheme(
-                    text,
-                    S::DETERMINISTIC,
-                    S::key_provider(),
-                    S::SUPPORT_UNENCRYPTED,
-                )
-                .ok()
-                .map(Self::new),
+            Bind::Text(text) => Self::decrypt_text(text).ok().map(Self::new),
             _ => None,
         }
     }
@@ -346,3 +416,46 @@ impl<X, S: Scheme> Value<X, Self> for Encrypted<S> {
 }
 
 impl<X, T, S: Scheme> Present<X, T> for Encrypted<S> {}
+
+// ---- record-level API (Rails `encrypt` / `decrypt` / `ciphertext_for` on a record) --------------
+
+/// What a record does with its encrypted columns beyond reading and writing them.
+pub trait EncryptedRecord: crate::model::Keyed + crate::model::Writable {
+    /// The text stored for the current value of `attribute` (Rails `ciphertext_for`); `None` when
+    /// the column is not encrypted or holds NULL. A non-deterministic value seals afresh.
+    #[must_use]
+    fn ciphertext_for(&self, attribute: &str) -> Option<String> {
+        let column = Self::COLUMNS
+            .iter()
+            .find(|c| c.name == attribute && c.encryption.is_some())?;
+        match crate::model::bind_of(self, column.name)? {
+            Bind::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    /// Rewrite every encrypted column of this row as ciphertext, without callbacks or validation
+    /// (Rails `encrypt`: `update_columns`). Rows already encrypted are sealed again.
+    fn encrypt<E>(
+        &self,
+        db: &E,
+    ) -> impl std::future::Future<Output = crate::error::Result<Self>> + Send
+    where
+        E: crate::exec::Executor + crate::exec::Suits<Self::Write>,
+    {
+        async move { crate::write::rewrite_encrypted(self, false, db).await }
+    }
+
+    /// Rewrite every encrypted column of this row as plaintext (Rails `decrypt`).
+    fn decrypt<E>(
+        &self,
+        db: &E,
+    ) -> impl std::future::Future<Output = crate::error::Result<Self>> + Send
+    where
+        E: crate::exec::Executor + crate::exec::Suits<Self::Write>,
+    {
+        async move { crate::write::rewrite_encrypted(self, true, db).await }
+    }
+}
+
+impl<M: crate::model::Keyed + crate::model::Writable> EncryptedRecord for M {}
