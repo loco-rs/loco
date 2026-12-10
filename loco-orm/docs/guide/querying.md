@@ -8508,3 +8508,9 @@ takes `ignore_tables` (named or prefix), `schemas` (empty is all), `extra_flags`
 the other SSL variables); `StructureLoad` takes `extra_flags` and `env`. A failing `pg_dump` or `psql`
 reports `failed to dump the structure` / `failed to load the structure` with the tool's stderr, and paths
 with spaces work. Connection details travel in the URL, so no `PGHOST`/`PGUSER` variables are set.
+
+## 453. A JSON, CTE, window and bulk-write workout (SX, D1116)
+
+The `stockroom` corpus app (locations tree, items with an enum kind, a decimal price and JSON attributes, moves with a JSON meta) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `json_text`, `number_at`, `bool_at` for key reads; `Query::recursive_cte` with a depth column and `join_on` for the location tree; a grouped `Query::cte` joined back to its table; `sum`, `lag`, `row_number`, `ntile` and `first_value` over partitioned windows, with `Frame::rows` for the moving sum; `insert_many(..).returning(tx)` and `upsert_many(..).set(col, excluded(col))` with `.returning(db)`; a joined `update_all` copying a column and a joined `delete_all`; nested `tx.transaction` savepoints and `tx.set_rollback_only()`; `#[db_enum(text)]` columns in filters, `in_list`, `group_by` and `change()`; `cast::<Decimal, _>`, `avg_decimal` and `round_dp_with_strategy` for money.
+
+Return types to remember: `ntile` and `first_value` are `i32`, `sum` is `Option` (a CTE column that holds it is `Option<i64>`), `avg` is `f64` while `avg_decimal` is `Decimal`, and `Decimal * i32` needs the `cast::<Decimal, _>(qty)` first. Rails' `insert_all` stamps `created_at` with the database clock, so a test that fixes the time passes the stamps itself.
