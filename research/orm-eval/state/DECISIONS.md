@@ -2614,3 +2614,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2202 | XC | corpus app `delegatedtype` (8 steps, 0 differences SQLite+PG): delegated_type predicates, scopes, ids, loads, second declaration, build, dependent; `morph_to(.., dependent = delete)` | decisions/D2202.md |
 | D2105 | XB | txcallbacksx2 corpus app (7 steps, 0 diffs): rollback callbacks run once per row in first-seen order | decisions/D2105.md |
 | D2106 | XB | scopingx corpus app (8 steps, 0 diffs): default scope all_queries, scoping, unscope in scopes; hidden-record writes are NotFound (Rust-forced), guide sentence corrected | decisions/D2106.md |
+| D2903 | XJ | corpus app uuidx2: 9 steps; uuid keys under polymorphic, batches, implicit order; no diffs | decisions/D2903.md |
