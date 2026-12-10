@@ -269,9 +269,9 @@ def main_pg(a, app_dir, exe, steps, wd):
 EXPECTED_DIFF = {("querylogs", "QL16"): "sqlx sends its own COMMIT / ROLLBACK text, so the query-log comment cannot be added (UPSTREAM.md, known gap query-log-control-statements)",
                  ("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
-                 ("largedata", "D06"): "sqlite: D1908 (queue 79): Loco sets PRAGMA case_sensitive_like, Rails' LIKE is ASCII-case-insensitive on SQLite (D49 superseded)",
-                 ("largedata", "D08"): "sqlite: D1908 (queue 79): same, a hand-written LIKE string",
                  ("bulkwrites", "B08"): "D1911 (queue 80): update_all stamps updated_at here, Rails' bare UPDATE does not",
+                 ("pgtypes", "T10"): "D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
+                 ("pgtypes", "table:inet_masks"): "D1881: the table T10 writes",
                  ("bulkwrites", "table:topics"): "D1911 (queue 80): follows from B08"}
 PG_RUN = False
 
@@ -307,7 +307,6 @@ def _sub_steps(app, steps, outs):
     for rx, rep in subs:
         outs = {k: rx.sub(rep, v) if isinstance(v, str) else v for k, v in outs.items()}
     return outs
-
 
 def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
     bad = 0

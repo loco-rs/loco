@@ -6,7 +6,11 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut conn = SqliteConnection::connect(url).await?;
     let mut tx = conn.begin().await?;
     for (id, name) in [(1, "ann"), (2, "bob"), (3, "cy")] {
-        sqlx::query("INSERT INTO authors (id, name) VALUES (?,?)").bind(id).bind(name).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO authors (id, name) VALUES (?,?)")
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, author, title, status, position, price) in [
         (1, 1, "a", "draft", 3, 5),

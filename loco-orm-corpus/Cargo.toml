@@ -201,6 +201,26 @@ name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
 [[bin]]
+name = "readsx"
+path = "apps/readsx/src/main.rs"
+
+[[bin]]
+name = "groupcalc"
+path = "apps/groupcalc/src/main.rs"
+
+[[bin]]
+name = "pool"
+path = "apps/pool/src/main.rs"
+
+[[bin]]
+name = "pgtypes"
+path = "apps/pgtypes/src/main.rs"
+
+[[bin]]
+name = "uuid"
+path = "apps/uuid/src/main.rs"
+
+[[bin]]
 name = "vault"
 path = "apps/vault/src/main.rs"
 
@@ -413,6 +433,10 @@ name = "callbackscope"
 path = "apps/callbackscope/src/main.rs"
 
 [[bin]]
+name = "querymethods"
+path = "apps/querymethods/src/main.rs"
+
+[[bin]]
 name = "associationcache"
 path = "apps/associationcache/src/main.rs"
 
@@ -435,10 +459,6 @@ path = "apps/rawsql/src/main.rs"
 [[bin]]
 name = "attrapi2"
 path = "apps/attrapi2/src/main.rs"
-
-[[bin]]
-name = "querymethods"
-path = "apps/querymethods/src/main.rs"
 
 [[bin]]
 name = "lockingx"

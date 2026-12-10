@@ -371,7 +371,9 @@ let found = Book::filter(Book::isbn.like("978-1-%")).all(db).await?;
 The Rails guide tells the reader to call `sanitize_sql_like`; `starts_with`,
 `ends_with` and `contains` do it always.
 
-`like` and `not_like` are case-sensitive on both dialects. `ilike` and `not_ilike`
+`like` and `not_like` are the database's own `LIKE`, as in Rails: case-sensitive on
+PostgreSQL, ASCII case-insensitive on SQLite. (`contains`, `starts_with` and `ends_with`
+are case-sensitive on both.) `ilike` and `not_ilike`
 ignore case: `ILIKE` on PostgreSQL, `lower(x) LIKE lower(pattern)` on SQLite, which
 folds ASCII letters only (`É` and `é` stay different there). To match a wildcard
 character literally inside a pattern you write yourself, name an escape character
@@ -3535,7 +3537,7 @@ earlier one and one that never happens moves on by the gap. Names are IANA. Test
 
 `loco-orm-corpus/apps/schemacache` runs all of it against ActiveRecord on SQLite and Postgres (0 differences); `loco-orm/tests/d1906_columns_hash.rs` pins the API.
 
-
 ## 527. Association extensions through the proxy, `size` of any collection (XG, D1927)
 
 A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size(db)` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.
+

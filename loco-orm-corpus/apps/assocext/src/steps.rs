@@ -36,7 +36,12 @@ impl PostsExtension for HasManyOf<'_, author::posts> {
         self.query().filter(Post::status.eq(status))
     }
     async fn titles<E: Executor>(&self, db: &E) -> Vec<String> {
-        self.query().order_by(Post::id).select(Post::title).all(db).await.unwrap()
+        self.query()
+            .order_by(Post::id)
+            .select(Post::title)
+            .all(db)
+            .await
+            .unwrap()
     }
     fn owner_name(&self) -> String {
         self.owner().name.clone()
@@ -64,7 +69,11 @@ impl<L> Counted for Query<Post, Post, L> {
 }
 
 async fn titles(q: Query<Post>, db: &Db) -> Vec<String> {
-    q.order_by(Post::id).select(Post::title).all(db).await.unwrap()
+    q.order_by(Post::id)
+        .select(Post::title)
+        .all(db)
+        .await
+        .unwrap()
 }
 
 /// A01 extension methods per author.
@@ -120,7 +129,13 @@ async fn a04(db: &Db) -> Value {
     let ann = Author::find(1, db).await.unwrap();
     let cy = Author::find(3, db).await.unwrap();
     let published = ann.assoc(Author::published_posts);
-    let first = published.query().order_by(Post::id).first(db).await.unwrap().unwrap();
+    let first = published
+        .query()
+        .order_by(Post::id)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     json!({
         "count": ann.related(Author::published_posts).count(db).await.unwrap(),
         "size": published.size(db).await.unwrap(),

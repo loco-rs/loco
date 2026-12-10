@@ -1,5 +1,5 @@
-//! `change().<col>(expression).no_touch().update_all` (D941): Rails `update_all("n = n + 1")`
-//! next to `update_columns`, a bulk write from an expression that leaves `updated_at` alone.
+//! `change().<col>(expression).update_all` (D941, D1835): Rails `update_all("n = n + 1")`
+//! is a bare UPDATE (`relation.rb:602`): it leaves `updated_at` alone; `touch_all` stamps it.
 //! SQLite always; Postgres when `ORM_PG_URL` is set. `docs/guide/querying.md` §173.
 
 // Tests fail by panicking.
@@ -30,7 +30,6 @@ async fn guide_no_touch_expr(db: &Db) -> Result<()> {
     Visitor::filter(Visitor::id.eq(Id::new(1)))
         .change()
         .sign_in_count(Visitor::sign_in_count + 1)
-        .no_touch()
         .update_all(db)
         .await?;
     Ok(())
@@ -53,14 +52,21 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let quiet = Visitor::find(id, db).await?;
     assert_eq!(quiet.sign_in_count, 2);
     assert_eq!(quiet.updated_at, Some(old));
-    // Without `no_touch` the stamp moves.
+    // `update_all` never stamps, however often it runs.
     Visitor::filter(Visitor::id.eq(id))
         .change()
         .sign_in_count(Visitor::sign_in_count + 1)
         .update_all(db)
         .await?;
+    let still = Visitor::find(id, db).await?;
+    assert_eq!(still.sign_in_count, 3);
+    assert_eq!(still.updated_at, Some(old));
+    // `touch_all` is the explicit stamp.
+    Visitor::filter(Visitor::id.eq(id))
+        .change()
+        .touch_all(None, db)
+        .await?;
     let loud = Visitor::find(id, db).await?;
-    assert_eq!(loud.sign_in_count, 3);
     assert!(loud.updated_at > Some(old));
     Ok(())
 }

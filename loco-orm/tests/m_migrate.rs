@@ -321,7 +321,7 @@ fn base(s: &mut Schema) {
     });
     s.create_table("posts", |t| {
         t.id();
-        t.references("author_id", "authors");
+        t.references("author_id", "authors").foreign_key(true);
         t.string("title");
         t.text("body").null();
         t.integer("votes").default(0);
@@ -493,7 +493,8 @@ async fn references_without_foreign_key() {
 }
 
 #[tokio::test]
-async fn references_default_keeps_the_foreign_key() {
+async fn references_default_adds_no_foreign_key_and_true_adds_one() {
+    // Rails `t.references` defaults to `foreign_key: false` (schema_definitions.rb:207, D1835).
     for db in dbs("m_references_fk").await {
         let migrator = Migrator::new(
             &db,
@@ -504,11 +505,19 @@ async fn references_default_keeps_the_foreign_key() {
                         t.id();
                         t.references("post_id", "posts");
                     });
+                    s.create_table("notes", |t| {
+                        t.id();
+                        t.references("post_id", "posts").foreign_key(true);
+                    });
                 }),
             ),
         );
         migrator.up().await.unwrap();
-        let err = raw::execute("INSERT INTO comments (post_id) VALUES (999)")
+        raw::execute("INSERT INTO comments (post_id) VALUES (999)")
+            .run(&db)
+            .await
+            .unwrap();
+        let err = raw::execute("INSERT INTO notes (post_id) VALUES (999)")
             .run(&db)
             .await
             .unwrap_err();

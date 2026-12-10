@@ -33,17 +33,22 @@ impl Ext for HasManyOf<'_, author::posts> {
 #[tokio::test]
 async fn size_counts_and_the_proxy_knows_its_owner() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
-    raw::execute("CREATE TABLE d1927_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)")
-        .run(&db)
-        .await
-        .unwrap();
+    raw::execute(
+        "CREATE TABLE d1927_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    )
+    .run(&db)
+    .await
+    .unwrap();
     raw::execute("CREATE TABLE d1927_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER NOT NULL)")
         .run(&db)
         .await
         .unwrap();
     let ann = Author::new().name("ann").create(&db).await.unwrap();
     for _ in 0..3 {
-        ann.assoc(Author::posts).create(Post::new(), &db).await.unwrap();
+        ann.assoc(Author::posts)
+            .create(Post::new(), &db)
+            .await
+            .unwrap();
     }
     assert_eq!(ann.assoc(Author::posts).size(&db).await.unwrap(), 3);
     assert_eq!(ann.assoc(Author::posts).owner_name(), "ann");

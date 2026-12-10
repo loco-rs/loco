@@ -92,7 +92,11 @@ macro_rules! logged {
             fn callbacks(chain: &mut Chain<Self>) {
                 chain
                     .before_destroy_by(|row, by| {
-                        log(format!("before:{}:{}:{by}", stringify!($model), row.id.get()));
+                        log(format!(
+                            "before:{}:{}:{by}",
+                            stringify!($model),
+                            row.id.get()
+                        ));
                         Ok(())
                     })
                     .after_destroy(|row| {

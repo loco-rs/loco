@@ -94,11 +94,21 @@ async fn y02(db: &Db) -> Value {
 /// Y03 saved_changes after create, update and a forced write.
 async fn y03(db: &Db) -> Value {
     watch(db);
-    let created = Doc::new().title("new").body("x").qty(5).create(db).await.unwrap();
+    let created = Doc::new()
+        .title("new")
+        .body("x")
+        .qty(5)
+        .create(db)
+        .await
+        .unwrap();
     let (_, cols) = written();
     let on_create = {
         let mut m = serde_json::Map::new();
-        for (name, old, new) in [("title", Value::Null, json!("new")), ("body", Value::Null, json!("x")), ("qty", json!(0), json!(5))] {
+        for (name, old, new) in [
+            ("title", Value::Null, json!("new")),
+            ("body", Value::Null, json!("x")),
+            ("qty", json!(0), json!(5)),
+        ] {
             m.insert(name.to_owned(), json!([old, new]));
         }
         Value::Object(m)
@@ -109,7 +119,13 @@ async fn y03(db: &Db) -> Value {
         .iter()
         .map(|c| json!(c.column().name()))
         .collect();
-    let forced = (*updated).clone().change().will_change(Doc::body).update_saved(db).await.unwrap();
+    let forced = (*updated)
+        .clone()
+        .change()
+        .will_change(Doc::body)
+        .update_saved(db)
+        .await
+        .unwrap();
     let on_forced: Vec<Value> = forced
         .saved_changes()
         .iter()
@@ -122,7 +138,11 @@ async fn y03(db: &Db) -> Value {
 async fn y04(db: &Db) -> Value {
     let d = doc(db, 2).await;
     let c = d.change().title("x").will_change(Doc::qty);
-    let before = (names(&c.changed()), c.attribute(Doc::title), c.attribute(Doc::qty));
+    let before = (
+        names(&c.changed()),
+        c.attribute(Doc::title),
+        c.attribute(Doc::qty),
+    );
     let one = c.clone().restore(Doc::title);
     let mid = (names(&one.changed()), one.attribute(Doc::title));
     let all = c.restore_all();
@@ -135,7 +155,10 @@ async fn y05(db: &Db) -> Value {
     watch(db);
     let d = doc(db, 2).await;
     let saved = d.change().qty(9).update_saved(db).await.unwrap();
-    let after = (saved.saved_changes().len(), (*saved).clone().change().is_changed());
+    let after = (
+        saved.saved_changes().len(),
+        (*saved).clone().change().is_changed(),
+    );
     written();
     (*saved).clone().change().update(db).await.unwrap();
     let (writes, _) = written();
