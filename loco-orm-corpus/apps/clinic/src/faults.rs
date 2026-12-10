@@ -67,7 +67,11 @@ async fn healthy(db: &Db, before: i64) -> Value {
     json!({"invariants_broken": bad.len(), "appointments_unchanged": true})
 }
 
-async fn insert(tx: &loco_orm::exec::Transaction<'_>, patient: i64, hour: u32) -> Result<i64, loco_orm::Error> {
+async fn insert(
+    tx: &loco_orm::exec::Transaction<'_>,
+    patient: i64,
+    hour: u32,
+) -> Result<i64, loco_orm::Error> {
     let start: Timestamp = format!("2026-06-01T{hour:02}:00:00Z").parse().unwrap();
     let a = Appointment::new()
         .provider_id(1)
@@ -127,7 +131,11 @@ async fn f1(url: &str, db: &Db) -> Value {
     assert!(started.elapsed() < BOUND, "hung");
     let err = out.expect_err("a killed block must fail");
     let retryable = err.is_retryable();
-    let label = if db.dialect() == Dialect::Postgres { err.label() } else { "cancelled" };
+    let label = if db.dialect() == Dialect::Postgres {
+        err.label()
+    } else {
+        "cancelled"
+    };
     let mut value = healthy(db, before).await;
     // The block retried whole lands, and the invariants still hold with the new row.
     let id = db
@@ -179,17 +187,21 @@ async fn f2(db: &Db) -> Value {
             .await
             .expect("pragma");
     }
-    let id = insert(&tx, 9_999_999, 11).await.expect("insert is deferred");
+    let id = insert(&tx, 9_999_999, 11)
+        .await
+        .expect("insert is deferred");
     let inside = Appointment::filter(Appointment::id.eq(Id::new(id)))
         .count(&tx)
         .await
         .expect("count");
     let err = tx.commit().await.expect_err("commit must fail");
     if pg {
-        raw::execute("ALTER TABLE appointments ALTER CONSTRAINT fk_appointments_patient_id NOT DEFERRABLE")
-            .run(db)
-            .await
-            .expect("restore fk");
+        raw::execute(
+            "ALTER TABLE appointments ALTER CONSTRAINT fk_appointments_patient_id NOT DEFERRABLE",
+        )
+        .run(db)
+        .await
+        .expect("restore fk");
     }
     let mut value = healthy(db, before).await;
     value["visible_inside"] = json!(inside);
@@ -225,8 +237,10 @@ async fn f3(url: &str) -> Value {
         .map(|i| {
             let db = db.clone();
             tokio::spawn(async move {
-                db.transaction::<_, _, loco_orm::Error>(async |tx| insert(tx, patient, 12 + i).await)
-                    .await
+                db.transaction::<_, _, loco_orm::Error>(async |tx| {
+                    insert(tx, patient, 12 + i).await
+                })
+                .await
             })
         })
         .collect();
@@ -255,12 +269,17 @@ async fn f3(url: &str) -> Value {
 
 /// A schema-only database (PG tier) has no rows: give it one provider and one patient.
 async fn fixtures(db: &Db) {
-    let (n,): (i64,) = raw::query("SELECT COUNT(*) FROM providers").one(db).await.unwrap();
+    let (n,): (i64,) = raw::query("SELECT COUNT(*) FROM providers")
+        .one(db)
+        .await
+        .unwrap();
     if n == 0 {
-        raw::execute("INSERT INTO providers (id, name, specialty, active) VALUES (1, 'Fault P', 'gp', true)")
-            .run(db)
-            .await
-            .unwrap();
+        raw::execute(
+            "INSERT INTO providers (id, name, specialty, active) VALUES (1, 'Fault P', 'gp', true)",
+        )
+        .run(db)
+        .await
+        .unwrap();
         raw::execute("INSERT INTO patients (id, mrn, name, born_on, created_at, updated_at) VALUES (1, 'F-1', 'Fault Q', '1990-01-01', '2026-03-01 12:00:00', '2026-03-01 12:00:00')")
             .run(db)
             .await

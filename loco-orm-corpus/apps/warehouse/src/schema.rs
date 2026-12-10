@@ -39,7 +39,10 @@ impl Change for CreateWarehouse {
                 .on_delete(OnDelete::Cascade);
             t.foreign_key("item_id", "items", "id");
             t.check("chk_levels_on_hand", "on_hand >= 0");
-            t.check("chk_levels_reserved", "reserved >= 0 AND reserved <= on_hand");
+            t.check(
+                "chk_levels_reserved",
+                "reserved >= 0 AND reserved <= on_hand",
+            );
         });
         s.create_table("stock_moves", |t| {
             t.id();

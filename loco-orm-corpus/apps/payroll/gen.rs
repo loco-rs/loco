@@ -23,7 +23,12 @@ struct Ded {
 }
 
 /// Gross for the hours of one period (8h regular per day, the rest at 1.5), plus retro hours at the plain rate.
-fn pay(rate: Decimal, hours: &[Decimal], retro: Decimal, deds: &[Ded]) -> (Decimal, Decimal, Decimal) {
+fn pay(
+    rate: Decimal,
+    hours: &[Decimal],
+    retro: Decimal,
+    deds: &[Ded],
+) -> (Decimal, Decimal, Decimal) {
     let eight = Decimal::from(8);
     let (mut reg, mut ot) = (Decimal::ZERO, Decimal::ZERO);
     for h in hours {
@@ -33,14 +38,22 @@ fn pay(rate: Decimal, hours: &[Decimal], retro: Decimal, deds: &[Ded]) -> (Decim
     let gross = r2(reg * rate + ot * rate * Decimal::new(15, 1) + retro * rate);
     let ded: Decimal = deds
         .iter()
-        .map(|x| if x.flat { r2(x.amount) } else { r2(gross * x.amount / Decimal::from(100)) })
+        .map(|x| {
+            if x.flat {
+                r2(x.amount)
+            } else {
+                r2(gross * x.amount / Decimal::from(100))
+            }
+        })
         .sum();
     (gross, ded, gross - ded)
 }
 
 pub async fn seed(url: &str, _seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     let n = 12 * scale.max(1) as i64;
 
@@ -53,7 +66,11 @@ pub async fn seed(url: &str, _seed: u64, scale: u32) -> Result<(), sqlx::Error> 
         (6, "2026-02b", d(2026, 2, 16), d(2026, 3, 1), "open"),
     ];
     for (id, label, a, b, st) in periods {
-        let closed = if st == "closed" { Some(format!("{} 17:00:00.000000", b)) } else { None };
+        let closed = if st == "closed" {
+            Some(format!("{} 17:00:00.000000", b))
+        } else {
+            None
+        };
         sqlx::query("INSERT INTO pay_periods (id,label,starts_on,ends_on,status,closed_at) VALUES (?,?,?,?,?,?)")
             .bind(id).bind(label).bind(a.to_string()).bind(b.to_string()).bind(st).bind(closed)
             .execute(&mut *tx).await?;
@@ -63,7 +80,11 @@ pub async fn seed(url: &str, _seed: u64, scale: u32) -> Result<(), sqlx::Error> 
     for id in 1..=n {
         let rate = Decimal::new(1800 + (id * 377) % 3200, 2);
         rates.push(rate);
-        let mgr = if id == 1 { None } else { Some((id - 2) / 3 + 1) };
+        let mgr = if id == 1 {
+            None
+        } else {
+            Some((id - 2) / 3 + 1)
+        };
         sqlx::query("INSERT INTO employees (id,code,name,dept,manager_id,hourly_rate,active,hired_on) VALUES (?,?,?,?,?,?,?,?)")
             .bind(id).bind(format!("E{id:03}")).bind(format!("Employee {id}"))
             .bind(DEPTS[(id % 4) as usize]).bind(mgr).bind(rate.to_string())
@@ -74,21 +95,52 @@ pub async fn seed(url: &str, _seed: u64, scale: u32) -> Result<(), sqlx::Error> 
     let mut deds: Vec<Vec<(String, Ded)>> = vec![];
     let mut did = 0i64;
     for id in 1..=n {
-        let mut v = vec![("health".to_string(), Ded { flat: true, amount: Decimal::new(355000, 4) })];
+        let mut v = vec![(
+            "health".to_string(),
+            Ded {
+                flat: true,
+                amount: Decimal::new(355000, 4),
+            },
+        )];
         if id % 2 == 0 {
-            v.push(("pension".into(), Ded { flat: false, amount: Decimal::new(45000, 4) }));
+            v.push((
+                "pension".into(),
+                Ded {
+                    flat: false,
+                    amount: Decimal::new(45000, 4),
+                },
+            ));
         }
         if DEPTS[(id % 4) as usize] == "ops" {
-            v.push(("union".into(), Ded { flat: true, amount: Decimal::new(120000, 4) }));
+            v.push((
+                "union".into(),
+                Ded {
+                    flat: true,
+                    amount: Decimal::new(120000, 4),
+                },
+            ));
         }
         if id % 5 == 0 {
-            v.push(("garnish".into(), Ded { flat: false, amount: Decimal::new(72500, 4) }));
+            v.push((
+                "garnish".into(),
+                Ded {
+                    flat: false,
+                    amount: Decimal::new(72500, 4),
+                },
+            ));
         }
         for (code, x) in &v {
             did += 1;
-            sqlx::query("INSERT INTO deductions (id,employee_id,code,kind,amount) VALUES (?,?,?,?,?)")
-                .bind(did).bind(id).bind(code).bind(if x.flat { "flat" } else { "pct" }).bind(x.amount.to_string())
-                .execute(&mut *tx).await?;
+            sqlx::query(
+                "INSERT INTO deductions (id,employee_id,code,kind,amount) VALUES (?,?,?,?,?)",
+            )
+            .bind(did)
+            .bind(id)
+            .bind(code)
+            .bind(if x.flat { "flat" } else { "pct" })
+            .bind(x.amount.to_string())
+            .execute(&mut *tx)
+            .await?;
         }
         deds.push(v);
     }
@@ -134,7 +186,13 @@ pub async fn seed(url: &str, _seed: u64, scale: u32) -> Result<(), sqlx::Error> 
             if hs.is_empty() {
                 continue;
             }
-            let dd: Vec<Ded> = deds[(id - 1) as usize].iter().map(|(_, x)| Ded { flat: x.flat, amount: x.amount }).collect();
+            let dd: Vec<Ded> = deds[(id - 1) as usize]
+                .iter()
+                .map(|(_, x)| Ded {
+                    flat: x.flat,
+                    amount: x.amount,
+                })
+                .collect();
             let (g, de, net) = pay(rates[(id - 1) as usize], hs, Decimal::ZERO, &dd);
             sid += 1;
             sqlx::query("INSERT INTO payslips (id,employee_id,period_id,gross,deducted,net,created_at) VALUES (?,?,?,?,?,?,?)")
@@ -144,9 +202,13 @@ pub async fn seed(url: &str, _seed: u64, scale: u32) -> Result<(), sqlx::Error> 
     }
 
     // retro adjustments against the closed periods, applied in period 3
-    for (i, (emp, src, delta, note)) in [(2i64, 1i64, "3.50", "missed overtime"), (3, 2, "-1.25", "overpaid break"), (5, 1, "0.75", "late approval")]
-        .into_iter()
-        .enumerate()
+    for (i, (emp, src, delta, note)) in [
+        (2i64, 1i64, "3.50", "missed overtime"),
+        (3, 2, "-1.25", "overpaid break"),
+        (5, 1, "0.75", "late approval"),
+    ]
+    .into_iter()
+    .enumerate()
     {
         sqlx::query("INSERT INTO adjustments (id,employee_id,source_period_id,apply_period_id,hours_delta,note) VALUES (?,?,?,?,?,?)")
             .bind(i as i64 + 1).bind(emp).bind(src).bind(3i64).bind(delta).bind(note)

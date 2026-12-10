@@ -66,12 +66,13 @@ macro_rules! overlapping {
 async fn free_slots(db: &Db, provider: i64, day: &str) -> Vec<String> {
     let start = at(day, "00:00");
     let wd = start.weekday().num_days_from_sunday() as i16;
-    let templates: Vec<(i16, i16)> = Slot::filter(Slot::provider_id.eq(provider) & Slot::weekday.eq(wd))
-        .select((Slot::start_min, Slot::end_min))
-        .order_by(Slot::start_min)
-        .all(db)
-        .await
-        .unwrap();
+    let templates: Vec<(i16, i16)> =
+        Slot::filter(Slot::provider_id.eq(provider) & Slot::weekday.eq(wd))
+            .select((Slot::start_min, Slot::end_min))
+            .order_by(Slot::start_min)
+            .all(db)
+            .await
+            .unwrap();
     let taken: Vec<Timestamp> = Appointment::filter(
         Appointment::provider_id.eq(provider)
             & Appointment::status.ne("cancelled")
@@ -101,7 +102,10 @@ async fn book(db: &Db, provider: i64, mrn: &str, start: Timestamp, minutes: i64)
     let end = start + Duration::minutes(minutes);
     let r = db
         .transaction(async |tx| {
-            let Some(p) = Provider::filter(Provider::id.eq(Id::new(provider))).first(tx).await? else {
+            let Some(p) = Provider::filter(Provider::id.eq(Id::new(provider)))
+                .first(tx)
+                .await?
+            else {
                 return Ok::<_, loco_orm::Error>(Err("provider_missing"));
             };
             if !p.active {
@@ -124,7 +128,11 @@ async fn book(db: &Db, provider: i64, mrn: &str, start: Timestamp, minutes: i64)
             if inside == 0 {
                 return Ok(Err("outside_hours"));
             }
-            if overlapping!(provider, start, end, None::<i64>).count(tx).await? > 0 {
+            if overlapping!(provider, start, end, None::<i64>)
+                .count(tx)
+                .await?
+                > 0
+            {
                 return Ok(Err("conflict"));
             }
             let a = Appointment::new()
@@ -163,13 +171,21 @@ async fn c01(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|(t, m, s)| json!({"at": hhmm(*t), "mrn": m, "status": s})).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|(t, m, s)| json!({"at": hhmm(*t), "mrn": m, "status": s}))
+        .collect::<Vec<_>>())
 }
 
 /// C02 overlap counts for windows around the same day's bookings.
 async fn c02(db: &Db) -> Value {
     let mut out = vec![];
-    for (a, b) in [("09:15", "09:45"), ("12:00", "12:30"), ("08:00", "13:00"), ("09:30", "10:00")] {
+    for (a, b) in [
+        ("09:15", "09:45"),
+        ("12:00", "12:30"),
+        ("08:00", "13:00"),
+        ("09:30", "10:00"),
+    ] {
         let n = overlapping!(1_i64, at("2026-03-04", a), at("2026-03-04", b), None::<i64>)
             .count(db)
             .await
@@ -203,7 +219,10 @@ async fn c03(db: &Db) -> Value {
 async fn cancel(db: &Db, id: i64) -> Value {
     let r = db
         .transaction(async |tx| {
-            let Some(a) = Appointment::filter(Appointment::id.eq(Id::new(id))).first(tx).await? else {
+            let Some(a) = Appointment::filter(Appointment::id.eq(Id::new(id)))
+                .first(tx)
+                .await?
+            else {
                 return Ok::<_, loco_orm::Error>(Err("not_found"));
             };
             if a.status == "cancelled" {
@@ -228,7 +247,9 @@ async fn cancel(db: &Db, id: i64) -> Value {
 /// C04 cancel frees the slot: the partial unique index and the overlap rule both let it be booked again.
 async fn c04(db: &Db) -> Value {
     let a = Appointment::filter(
-        Appointment::provider_id.eq(1) & Appointment::status.eq("booked") & Appointment::starts_at.ge(now()),
+        Appointment::provider_id.eq(1)
+            & Appointment::status.eq("booked")
+            & Appointment::starts_at.ge(now()),
     )
     .order_by((Appointment::starts_at, Appointment::id))
     .first(db)
@@ -244,24 +265,26 @@ async fn c04(db: &Db) -> Value {
 
 /// C05 database rules as closed error labels.
 async fn c05(db: &Db) -> Value {
-    let live = Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.ge(now()))
-        .order_by(Appointment::id)
-        .first(db)
-        .await
-        .unwrap()
-        .unwrap();
-    let mk = |provider: i64, patient: i64, s: Timestamp, e: Timestamp, status: &str, cancelled: bool| {
-        Appointment::new()
-            .provider_id(provider)
-            .patient_id(patient)
-            .starts_at(s)
-            .ends_at(e)
-            .status(status.to_string())
-            .reason(None)
-            .cancelled_at(if cancelled { Some(now()) } else { None })
-            .cancel_reason(None)
-            .created_at(now())
-    };
+    let live =
+        Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.ge(now()))
+            .order_by(Appointment::id)
+            .first(db)
+            .await
+            .unwrap()
+            .unwrap();
+    let mk =
+        |provider: i64, patient: i64, s: Timestamp, e: Timestamp, status: &str, cancelled: bool| {
+            Appointment::new()
+                .provider_id(provider)
+                .patient_id(patient)
+                .starts_at(s)
+                .ends_at(e)
+                .status(status.to_string())
+                .reason(None)
+                .cancelled_at(if cancelled { Some(now()) } else { None })
+                .cancel_reason(None)
+                .created_at(now())
+        };
     let label = |r: Result<_, loco_orm::Error>| -> Value {
         match r {
             Ok(_) => json!("created"),
@@ -286,7 +309,10 @@ async fn c06(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|(s, n)| json!({"status": s, "n": n})).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|(s, n)| json!({"status": s, "n": n}))
+        .collect::<Vec<_>>())
 }
 
 /// C07 provider load: kept visits per provider, busiest first, at least ten.
@@ -303,13 +329,18 @@ async fn c07(db: &Db) -> Value {
         .unwrap();
     let mut rows = rows;
     rows.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-    json!(rows.iter().map(|(p, n)| json!({"provider": p, "visits": n})).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|(p, n)| json!({"provider": p, "visits": n}))
+        .collect::<Vec<_>>())
 }
 
 /// C08 patients with no appointment at all (NOT IN a subquery).
 async fn c08(db: &Db) -> Value {
     let rows: Vec<String> = Patient::filter(
-        Patient::id.raw().not_in_query(Appointment::query().select(Appointment::patient_id)),
+        Patient::id
+            .raw()
+            .not_in_query(Appointment::query().select(Appointment::patient_id)),
     )
     .select(Patient::mrn)
     .order_by(Patient::mrn)
@@ -321,24 +352,35 @@ async fn c08(db: &Db) -> Value {
 
 /// C09 sweep: past appointments still `booked` become `no_show` in one statement.
 async fn c09(db: &Db) -> Value {
-    let swept = Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.lt(now()))
-        .change()
-        .status("no_show".to_string())
-        .update_all(db)
-        .await
-        .unwrap();
-    let left = Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.lt(now()))
+    let swept =
+        Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.lt(now()))
+            .change()
+            .status("no_show".to_string())
+            .update_all(db)
+            .await
+            .unwrap();
+    let left =
+        Appointment::filter(Appointment::status.eq("booked") & Appointment::starts_at.lt(now()))
+            .count(db)
+            .await
+            .unwrap();
+    let no_show = Appointment::filter(Appointment::status.eq("no_show"))
         .count(db)
         .await
         .unwrap();
-    let no_show = Appointment::filter(Appointment::status.eq("no_show")).count(db).await.unwrap();
     json!({"swept": swept, "left": left, "no_show": no_show})
 }
 
 /// C10 free slots of three providers on a Wednesday and a Tuesday.
 async fn c10(db: &Db) -> Value {
     let mut out = vec![];
-    for (day, p) in [("2026-03-04", 1), ("2026-03-04", 2), ("2026-03-04", 5), ("2026-03-03", 2), ("2026-03-03", 1)] {
+    for (day, p) in [
+        ("2026-03-04", 1),
+        ("2026-03-04", 2),
+        ("2026-03-04", 5),
+        ("2026-03-03", 2),
+        ("2026-03-03", 1),
+    ] {
         out.push(json!({"day": day, "provider": p, "free": free_slots(db, p, day).await}));
     }
     json!(out)
@@ -354,7 +396,10 @@ async fn c11(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|(m, n)| json!({"month": m.unwrap_or(0), "n": n})).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|(m, n)| json!({"month": m.unwrap_or(0), "n": n}))
+        .collect::<Vec<_>>())
 }
 
 /// C12 upsert patients by record number; `updated_at` is set explicitly.
@@ -388,7 +433,9 @@ async fn c12(db: &Db) -> Value {
 /// C13 the next five live appointments of provider 1 with a running position.
 async fn c13(db: &Db) -> Value {
     let rows: Vec<(i64, Timestamp, i64)> = Appointment::filter(
-        Appointment::provider_id.eq(1) & Appointment::status.ne("cancelled") & Appointment::starts_at.ge(now()),
+        Appointment::provider_id.eq(1)
+            & Appointment::status.ne("cancelled")
+            & Appointment::starts_at.ge(now()),
     )
     .select((
         Appointment::id.raw(),
@@ -400,17 +447,27 @@ async fn c13(db: &Db) -> Value {
     .all(db)
     .await
     .unwrap();
-    json!(rows.iter().map(|(id, t, n)| json!({"id": id, "at": t.format("%Y-%m-%d %H:%M").to_string(), "pos": n})).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|(id, t, n)| json!({"id": id, "at": t.format("%Y-%m-%d %H:%M").to_string(), "pos": n}))
+        .collect::<Vec<_>>())
 }
 
 async fn reschedule(db: &Db, id: i64, start: Timestamp) -> Value {
     let r = db
         .transaction(async |tx| {
-            let Some(a) = Appointment::filter(Appointment::id.eq(Id::new(id))).first(tx).await? else {
+            let Some(a) = Appointment::filter(Appointment::id.eq(Id::new(id)))
+                .first(tx)
+                .await?
+            else {
                 return Ok::<_, loco_orm::Error>(Err("not_found"));
             };
             let end = start + (a.ends_at - a.starts_at);
-            if overlapping!(a.provider_id, start, end, Some(id)).count(tx).await? > 0 {
+            if overlapping!(a.provider_id, start, end, Some(id))
+                .count(tx)
+                .await?
+                > 0
+            {
                 return Ok(Err("conflict"));
             }
             a.change().starts_at(start).ends_at(end).update(tx).await?;
@@ -427,7 +484,9 @@ async fn reschedule(db: &Db, id: i64, start: Timestamp) -> Value {
 /// C14 rescheduling ignores the appointment itself but not its neighbours.
 async fn c14(db: &Db) -> Value {
     let mine = Appointment::filter(
-        Appointment::provider_id.eq(2) & Appointment::status.eq("booked") & Appointment::starts_at.ge(at("2026-03-02", "00:00")),
+        Appointment::provider_id.eq(2)
+            & Appointment::status.eq("booked")
+            & Appointment::starts_at.ge(at("2026-03-02", "00:00")),
     )
     .order_by((Appointment::starts_at, Appointment::id))
     .limit(2)
@@ -449,7 +508,13 @@ async fn c14(db: &Db) -> Value {
 /// C15 free slots per day for one week, two providers.
 async fn c15(db: &Db) -> Value {
     let mut out = vec![];
-    for day in ["2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06"] {
+    for day in [
+        "2026-03-02",
+        "2026-03-03",
+        "2026-03-04",
+        "2026-03-05",
+        "2026-03-06",
+    ] {
         let mut row = serde_json::Map::new();
         row.insert("day".into(), json!(day));
         for p in [2_i64, 4] {

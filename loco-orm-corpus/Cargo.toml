@@ -50,12 +50,12 @@ name = "inventory"
 path = "apps/inventory/src/main.rs"
 
 [[bin]]
-name = "library"
-path = "apps/library/src/main.rs"
-
-[[bin]]
 name = "telemetry"
 path = "apps/telemetry/src/main.rs"
+
+[[bin]]
+name = "library"
+path = "apps/library/src/main.rs"
 
 [[bin]]
 name = "ticketing"
@@ -100,6 +100,8 @@ name = "newsroom"
 path = "apps/newsroom/src/main.rs"
 
 [[bin]]
+
+[[bin]]
 name = "logistics"
 path = "apps/logistics/src/main.rs"
 
@@ -110,6 +112,8 @@ path = "apps/warehouse/src/main.rs"
 [[bin]]
 name = "school"
 path = "apps/school/src/main.rs"
+
+[[bin]]
 
 [[bin]]
 name = "clinic"

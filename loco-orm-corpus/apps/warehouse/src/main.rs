@@ -43,7 +43,9 @@ async fn main() {
                 .filter(|s| !s.is_empty())
                 .map(String::from)
                 .collect();
-            r#gen::seed_with(&url, 1, scale, &shapes).await.expect("seed");
+            r#gen::seed_with(&url, 1, scale, &shapes)
+                .await
+                .expect("seed");
         }
         "run" => {
             use loco_orm::{ConnectOptions, Db, FixedClock};

@@ -85,13 +85,14 @@ async fn reset_and_set_pk_sequence() {
     ] {
         raw::execute(sql).run(&db).await.unwrap();
     }
-    let (pk, seq) = db
+    let found = db
         .schema()
         .pk_and_sequence_for("unmatched")
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(pk, "id");
+    assert_eq!(found.column, "id");
+    let seq = found.qualified().replace('"', "");
     assert!(seq.ends_with("custom_seq"), "{seq}");
 
     raw::execute(&format!("SELECT setval('{seq}', 123)"))
@@ -102,12 +103,14 @@ async fn reset_and_set_pk_sequence() {
     db.schema().reset_pk_sequence("unmatched").await.unwrap();
     assert_eq!(scalar(&db, &format!("SELECT nextval('{seq}')")).await, 1);
 
-    let (_, serial) = db
+    let serial = db
         .schema()
         .pk_and_sequence_for("serials")
         .await
         .unwrap()
-        .unwrap();
+        .unwrap()
+        .qualified()
+        .replace('"', "");
     db.schema().set_pk_sequence("serials", 123).await.unwrap();
     assert_eq!(
         scalar(&db, &format!("SELECT nextval('{serial}')")).await,
@@ -123,7 +126,12 @@ async fn reset_and_set_pk_sequence() {
         126
     );
 
-    assert!(db.schema().pk_and_sequence_for("nope_table").await.is_err());
+    assert!(db
+        .schema()
+        .pk_and_sequence_for("nope_table")
+        .await
+        .unwrap()
+        .is_none());
 }
 
 // invertible_migration_test.rb:117/128 — add a NOT VALID check / foreign key, validate it, and
@@ -181,9 +189,6 @@ async fn add_and_validate_constraints_are_invertible() {
     let keys = db.schema().foreign_keys("bars").await.unwrap();
     assert!(keys.len() == 1 && keys[0].validated, "{keys:?}");
 
-    // Rails: validate_* has no inverse, so reverting it raises IrreversibleMigration.
-    assert!(matches!(
-        migrator.down(1).await,
-        Err(loco_orm::Error::Irreversible { version: 3, .. })
-    ));
+    // Rails runs validate_* as-is while reverting (D914): it inverts to nothing, so down succeeds.
+    migrator.down(1).await.unwrap();
 }
