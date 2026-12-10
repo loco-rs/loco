@@ -791,6 +791,12 @@ children with them for real (marked ones included), so a foreign key never point
 parent. `restore` does not restore the children: they were soft-deleted by their own marker, and
 restoring them is a decision for the caller.
 
+**Two things a soft delete does not do.** A `has_and_belongs_to_many` join row stays (a soft delete is
+an `UPDATE`, as it would be in Rails, so `restore` hands the record its labels back; `force_delete` removes
+them), and the bulk `Query::delete_all` is one `UPDATE` that moves no `counter_cache`, as Rails'
+`delete_all` does not: after it, `Project::counters([id]).reset(Project::issues).update(db)` recounts, or
+delete the rows one by one when the counter must follow (`record.delete(db)` moves it).
+
 **Unique keys that ignore deleted rows** are partial indexes (§10.3), which the migration DSL
 builds with `where_`: a deleted post's title can be used again, a live one's cannot.
 
@@ -871,6 +877,13 @@ Widget::new().name("fly HIGH").code("  ab1 ").create(db).await?;   // "Fly High"
 Widget::query().filter(Widget::code.eq(Widget::normalize_code(" ab1"))).one(db).await?;
 # Ok(()) }
 ```
+
+A normalizer of a nullable column returns an `Option` (`None` stores NULL). Rails' `apply_to_nil: true` is
+`#[column(normalize = f, apply_to_nil)]` on an `Option` column, with `f: fn(Option<T>) -> Option<T>`: an explicit
+`.nick(None::<String>)` or a changeset that clears the column goes through `f`; a column the create shape never
+sets stays NULL, and `Model::normalize_nick(None::<String>)` is `normalize_value_for(:nick, nil)`. `normalizes`
+over an `Option<Encrypted<S>>` column takes `fn(Encrypted<S>) -> Option<Encrypted<S>>` and runs before the value
+is sealed. `tests/xj_trial.rs`, corpus app `normalizes` (D1890).
 
 **`has_secure_token` is `#[column(secure_token)]`.** A `String` column gets a random base58 token on
 create unless the caller set one; `secure_token(length = 36)` sets the length (under 24 does not

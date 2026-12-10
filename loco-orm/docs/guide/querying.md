@@ -817,6 +817,11 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 # Ok(()) }
 ```
 
+`Error::Stale { model, key, action }` carries what Rails' `StaleObjectError` does: the model, the key, and
+`attempted_action` (`"update"`, `"destroy"` or `"touch"`). `touch`, a changeset `update`, `delete`,
+`Model::counters(..).add(..)` and `update_all` with a setter move `lock_version` (`update_all` with
+`.keep_version()`, Rails' string form, and an `update_columns`-style write do not).
+
 ### 12.2 Pessimistic locking
 
 ```rust

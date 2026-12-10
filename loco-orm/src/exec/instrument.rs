@@ -13,6 +13,7 @@ type Hook = Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync>;
 type TxHook = Arc<dyn Fn(&TransactionEvent) + Send + Sync>;
 type DepHook = Arc<dyn Fn(&AssociationUse, &str) + Send + Sync>;
 type InstHook = Arc<dyn Fn(&InstantiationEvent<'_>) + Send + Sync>;
+type StrictHook = Arc<dyn Fn(&StrictLoadingEvent<'_>) + Send + Sync>;
 
 /// What happens when a `deprecated` association is used (Rails
 /// `ActiveRecord.deprecated_associations_options[:mode]`).
@@ -80,6 +81,10 @@ pub struct Hooks {
     tx_list: RwLock<Vec<TxHook>>,
     dep_list: RwLock<Vec<DepHook>>,
     inst_list: RwLock<Vec<InstHook>>,
+    /// `ActiveRecord.action_on_strict_loading_violation = :log` (D1907): a lazy read on a strict row
+    /// runs and is reported to `strict_list` instead of failing.
+    strict_log: std::sync::atomic::AtomicBool,
+    strict_list: RwLock<Vec<StrictHook>>,
     dep_config: RwLock<DeprecatedAssociations>,
     /// `ActiveRecord.error_on_ignored_order`: a batch walk over an ordered query fails.
     error_on_ignored_order: std::sync::atomic::AtomicBool,
@@ -472,6 +477,34 @@ impl Hooks {
         }
     }
 
+    pub fn set_strict_log(&self, log: bool) {
+        self.strict_log
+            .store(log, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub fn strict_log(&self) -> bool {
+        self.strict_log.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn add_strict(&self, hook: StrictHook) {
+        match self.strict_list.write() {
+            Ok(mut list) => list.push(hook),
+            Err(poisoned) => poisoned.into_inner().push(hook),
+        }
+    }
+
+    /// Report a lazy read on a strict row that ran because the action is `:log`.
+    pub fn strict_violated(&self, owner: &'static str, association: &'static str) {
+        let event = StrictLoadingEvent { owner, association };
+        let list = match self.strict_list.read() {
+            Ok(list) => list.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        };
+        for hook in list {
+            hook(&event);
+        }
+    }
+
     pub fn add_instantiation(&self, hook: InstHook) {
         match self.inst_list.write() {
             Ok(mut list) => list.push(hook),
@@ -811,6 +844,28 @@ pub enum Operation {
     Transaction,
     /// Anything else: DDL, pragmas, `COPY`.
     Other,
+}
+
+/// A lazy association read on a strict-loading row that ran because the action is `Log`
+/// (Rails `strict_loading_violation.active_record`: `owner`, `reflection`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StrictLoadingEvent<'a> {
+    owner: &'a str,
+    association: &'a str,
+}
+
+impl StrictLoadingEvent<'_> {
+    /// The model whose row was strict (Rails `owner`).
+    #[must_use]
+    pub const fn owner(&self) -> &str {
+        self.owner
+    }
+
+    /// The association it read (Rails `reflection.name`).
+    #[must_use]
+    pub const fn association(&self) -> &str {
+        self.association
+    }
 }
 
 /// A result set turned into records (Rails `instantiation.active_record`, D235): the model

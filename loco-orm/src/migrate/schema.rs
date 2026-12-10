@@ -4421,6 +4421,29 @@ impl Schema {
         self.push(view_op(name, sql, false));
     }
 
+    /// `CREATE MATERIALIZED VIEW name AS sql` (PostgreSQL only: SQLite has none, so the operation
+    /// is left out there; write a plain `create_view` in an `s.on(Dialect::Sqlite, ..)` branch when
+    /// both databases need the name). Inverse `drop_materialized_view`. The view holds the rows of
+    /// the moment it was created; `Db::refresh_materialized_view::<Model>(..)` brings it up to date.
+    pub fn create_materialized_view(&mut self, name: &str, sql: &str) {
+        self.on(Dialect::Postgres, |s| {
+            s.execute_with_down(
+                &format!("CREATE MATERIALIZED VIEW \"{name}\" AS {sql}"),
+                &format!("DROP MATERIALIZED VIEW \"{name}\""),
+            );
+        });
+    }
+
+    /// Drop a materialized view (give its SQL); inverse `create_materialized_view`. PostgreSQL only.
+    pub fn drop_materialized_view(&mut self, name: &str, sql: &str) {
+        self.on(Dialect::Postgres, |s| {
+            s.execute_with_down(
+                &format!("DROP MATERIALIZED VIEW \"{name}\""),
+                &format!("CREATE MATERIALIZED VIEW \"{name}\" AS {sql}"),
+            );
+        });
+    }
+
     /// `SET search_path TO ..` (PostgreSQL) for the connection the migration runs on, the
     /// names quoted; the inverse is `SET search_path TO DEFAULT`. Rails'
     /// `schema_search_path=`. An empty list is ignored. The session keeps the new path, so
