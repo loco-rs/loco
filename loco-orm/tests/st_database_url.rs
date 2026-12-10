@@ -27,14 +27,11 @@ fn query_credentials_and_trailing_ampersand() {
     let u = parse("postgres:///?user=user&password=passwd&dbname=app");
     assert_eq!(u.host, None);
     assert_eq!(
-        (
-            u.user.as_deref(),
-            u.password.as_deref(),
-            u.database.as_deref()
-        ),
+        (u.user.as_deref(), u.password.as_deref(), u.database_name()),
         (Some("user"), Some("passwd"), Some("app"))
     );
-    assert!(u.params.is_empty());
+    assert_eq!(u.database, None);
+    assert_eq!(u.params.len(), 1);
     assert_eq!(parse("postgres://foo?encoding=utf8&").params.len(), 1);
 }
 

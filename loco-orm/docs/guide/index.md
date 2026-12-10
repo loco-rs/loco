@@ -403,6 +403,7 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 554 | [A text enum whose key is not its stored text: `#[label]` (XI, D2801)](models-and-types.md#554-a-text-enum-whose-key-is-not-its-stored-text-label-xi-d2801) | models-and-types |
 
 | 555 | [Promises chained with `then` (XB, D2110)](querying.md#555-promises-chained-with-then-xb-d2110) | querying |
+| 565 | [A partial unique index as the upsert target, and a given `created_at` (XA, D2005)](writes.md#565-a-partial-unique-index-as-the-upsert-target-and-a-given-created_at-xa-d2005) | writes |
 | 556 | [`reload` keeps strict loading (XB, D2111)](associations-loading.md#556-reload-keeps-strict-loading-xb-d2111) | associations-loading |
 | 557 | [`clear_changes()`: Rails' `clear_changes_information` (XI, D2802)](writes.md#557-clear_changes-rails-clear_changes_information-xi-d2802) | writes |
 | 558 | [A store that clears to NULL: `AsText<Serialized<T>>` (XB, D2113)](models-and-types.md#558-a-store-that-clears-to-null-astextserializedt-xb-d2113) | models-and-types |
@@ -412,5 +413,9 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 561 | [`stored_attributes` and reading a store by key (XB, D2115)](models-and-types.md#561-stored_attributes-and-reading-a-store-by-key-xb-d2115) | models-and-types |
 | 562 | [Nested transactions and failing callbacks (XB, D2116)](writes.md#562-nested-transactions-and-failing-callbacks-xb-d2116) | writes |
 | 563 | [Grouped `offset` and calculations over joins and eager loads (XB, D2117)](querying.md#563-grouped-offset-and-calculations-over-joins-and-eager-loads-xb-d2117) | querying |
-
 | 564 | [`DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names (XI, D2803)](models-and-types.md#564-decimalattr-booleanattr-dateattr-jsonattr-the-types-rails-names-xi-d2803) | models-and-types |
+| 566 | [A coded column writes NULL for its default (XB, D2118)](models-and-types.md#566-a-coded-column-writes-null-for-its-default-xb-d2118) | models-and-types |
+
+| 567 | [`counter_cache` with `touch` touches in the counter's `UPDATE` (XC, D2208)](associations-loading.md#567-countercache-with-touch-touches-in-the-counters-update-xc-d2208) | associations-loading |
+
+| 568 | [Decimals: projections take the column's scale, `numericality` takes a `Decimal` (XI, D2804)](models-and-types.md#568-decimals-projections-take-the-columns-scale-numericality-takes-a-decimal-xi-d2804) | models-and-types |
