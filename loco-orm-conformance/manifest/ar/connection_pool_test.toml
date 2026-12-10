@@ -281,7 +281,9 @@ area = "adapters"
 ruby = "test_keepalive_with_jitter"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "na(R17)"
+decision = "D1808"
+tags = ["d1808:was:deferred(pool-config)"]
 
 [[test]]
 id = "connection_pool__test_keepalive_notices_problems"
@@ -299,7 +301,9 @@ area = "adapters"
 ruby = "test_idle_through_keepalive"
 class = "ActiveRecord::ConnectionAdapters::ConnectionPoolTests"
 kind = "def"
-status = "deferred(pool-config)"
+status = "na(R17)"
+decision = "D1808"
+tags = ["d1808:was:deferred(pool-config)"]
 
 [[test]]
 id = "connection_pool__test_remove_connection"
