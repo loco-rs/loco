@@ -872,7 +872,7 @@ model's own, with the parent's `touch_later` sent at the commit. So the model's 
 first, then the parent's `after_touch` (and its parent's), and a parent the running delete is destroying (the `dependent` cascade
 that reached this child) is not touched at all.
 
-## 569. `allow_nil`, `allow_blank` and `strict` beside the rules of a field (XI, D2805)
+## 570. `allow_nil`, `allow_blank` and `strict` beside the rules of a field (XI, D2805)
 
 Rails' `validates :nick, length: { minimum: 3 }, allow_blank: true, strict: true` is `#[validate(length(min = 3), allow_blank, strict)]`:
 

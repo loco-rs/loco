@@ -1433,6 +1433,11 @@ where
             Ok(())
         }
         Dependent::DeleteAll | Dependent::Nullify => {
+            // A `has_one` loads its row and acts on it only when there is one (Rails `HasOneAssociation#delete`);
+            // a `has_many` sends its one statement whatever is there.
+            if R::KIND == "has_one" && !query.exists(db).await? {
+                return Ok(());
+            }
             let hops = R::hops();
             let [hop] = hops.as_slice() else {
                 return Err(Error::Unsupported {

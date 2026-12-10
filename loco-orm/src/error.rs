@@ -1287,7 +1287,8 @@ impl fmt::Display for Error {
                 }
             }
             Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
-            Self::Stale { model, key, action } => write!(f, "{model} {key}: attempted to {action} a stale object"),
+            // Rails: `Attempted to #{attempted_action} a stale object: #{record.class.name}.`
+            Self::Stale { model, action, .. } => write!(f, "Attempted to {action} a stale object: {model}."),
             // Rails' `RecordNotSaved`; a halted destroy has no key here (`RecordNotDestroyed` names it).
             Self::Aborted {
                 operation: Op::Create | Op::Update,

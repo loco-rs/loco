@@ -3,7 +3,7 @@
 //! string check.
 use loco_orm::fixtures::{composite_identify, identify, identify_uuid};
 use loco_orm::model::Keyed;
-use loco_orm_conformance::models::CpkOrder;
+use loco_orm_conformance::ar::cr::CrOrder as CpkOrder;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]

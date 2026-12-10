@@ -133,6 +133,14 @@ path = "apps/wherex/src/main.rs"
 name = "ordersx"
 path = "apps/ordersx/src/main.rs"
 
+[[bin]]
+name = "datetimex"
+path = "apps/datetimex/src/main.rs"
+
+[[bin]]
+name = "groupx"
+path = "apps/groupx/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
@@ -742,6 +750,22 @@ name = "eagerx"
 path = "apps/eagerx/src/main.rs"
 
 [[bin]]
+name = "pgfeaturesx"
+path = "apps/pgfeaturesx/src/main.rs"
+
+[[bin]]
+name = "joinsx2"
+path = "apps/joinsx2/src/main.rs"
+
+[[bin]]
+name = "polymorphicx3"
+path = "apps/polymorphicx3/src/main.rs"
+
+[[bin]]
+name = "callbacksorderx"
+path = "apps/callbacksorderx/src/main.rs"
+
+[[bin]]
 name = "transactionsx3"
 path = "apps/transactionsx3/src/main.rs"
 
@@ -758,6 +782,10 @@ name = "attrtypes2"
 path = "apps/attrtypes2/src/main.rs"
 
 [[bin]]
+name = "schemadumpx"
+path = "apps/schemadumpx/src/main.rs"
+
+[[bin]]
 name = "findersx2"
 path = "apps/findersx2/src/main.rs"
 
@@ -766,8 +794,13 @@ name = "nestedattrsx2"
 path = "apps/nestedattrsx2/src/main.rs"
 
 [[bin]]
+name = "dependentx2"
+path = "apps/dependentx2/src/main.rs"
+
+[[bin]]
 name = "decimalx"
 path = "apps/decimalx/src/main.rs"
+
 
 [[bin]]
 name = "validatesx3"

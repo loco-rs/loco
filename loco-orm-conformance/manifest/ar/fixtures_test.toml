@@ -274,7 +274,7 @@ area = "fixtures"
 ruby = "test_erb_in_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_empty_yaml_fixture"
@@ -283,7 +283,7 @@ area = "fixtures"
 ruby = "test_empty_yaml_fixture"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_empty_yaml_fixture_with_a_comment_in_it"
@@ -292,7 +292,7 @@ area = "fixtures"
 ruby = "test_empty_yaml_fixture_with_a_comment_in_it"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_nonexistent_fixture_file"
@@ -301,7 +301,7 @@ area = "fixtures"
 ruby = "test_nonexistent_fixture_file"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_dirty_dirty_yaml_file"
@@ -310,7 +310,7 @@ area = "fixtures"
 ruby = "test_dirty_dirty_yaml_file"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_yaml_file_with_one_invalid_fixture"
@@ -319,7 +319,7 @@ area = "fixtures"
 ruby = "test_yaml_file_with_one_invalid_fixture"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_yaml_file_with_invalid_column"
@@ -328,7 +328,7 @@ area = "fixtures"
 ruby = "test_yaml_file_with_invalid_column"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_yaml_file_with_symbol_columns"
@@ -337,7 +337,7 @@ area = "fixtures"
 ruby = "test_yaml_file_with_symbol_columns"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_omap_fixtures"
@@ -346,7 +346,7 @@ area = "fixtures"
 ruby = "test_omap_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_yml_file_in_subdirectory"
@@ -859,7 +859,7 @@ area = "fixtures"
 ruby = "test_identifies_strings"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_identifies_symbols"
@@ -868,7 +868,7 @@ area = "fixtures"
 ruby = "test_identifies_symbols"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_identifies_consistently"
@@ -877,7 +877,7 @@ area = "fixtures"
 ruby = "test_identifies_consistently"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_populates_timestamp_columns"
@@ -1354,7 +1354,7 @@ area = "fixtures"
 ruby = "test_composite_identify_resolves_to_same_values"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_composite_identify_returns_hash_with_key_names"
@@ -1363,7 +1363,7 @@ area = "fixtures"
 ruby = "test_composite_identify_returns_hash_with_key_names"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_composite_identify_uses_same_hashing_algorithm_as_identify_for_first_attribute"
@@ -1372,7 +1372,7 @@ area = "fixtures"
 ruby = "test_composite_identify_uses_same_hashing_algorithm_as_identify_for_first_attribute"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_composite_identify_hashes_one_label_to_same_values_irrespective_of_column_names"
@@ -1381,7 +1381,7 @@ area = "fixtures"
 ruby = "test_composite_identify_hashes_one_label_to_same_values_irrespective_of_column_names"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_composite_identify_hashes_to_same_values_based_on_position_in_key"
@@ -1390,4 +1390,4 @@ area = "fixtures"
 ruby = "test_composite_identify_hashes_to_same_values_based_on_position_in_key"
 class = "MultipleFixtureConnectionsTest::CompositePkFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"

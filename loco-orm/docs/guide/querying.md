@@ -3392,6 +3392,10 @@ columns_for_distinct("posts.id", &["posts.created_at desc nulls last"]);
 // "posts.created_at AS alias_0, posts.id"
 ```
 
+A plain `Query::distinct().order_by(..)` on a column that is not selected is sent as written, as in Rails: SQLite
+answers, PostgreSQL reports `ORDER BY expressions must appear in select list` (D2513). Only the limited-ids select of
+an eager load under a limit adds the `alias_N` columns.
+
 ## 438. `distinct_on` (D786)
 
 `Query::distinct_on(cols)` writes PostgreSQL `SELECT DISTINCT ON (cols)`: the first row of each group.
