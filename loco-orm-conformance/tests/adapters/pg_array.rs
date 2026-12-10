@@ -41,10 +41,18 @@ fn some(items: &[&str]) -> Option<Vec<Option<String>>> {
 async fn cycle_tags(key_a: &str, key_b: &str, array: Option<Vec<Option<String>>>) {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    let x = PgArray::new().tags(array.clone()).create(cx.db()).await.unwrap();
+    let x = PgArray::new()
+        .tags(array.clone())
+        .create(cx.db())
+        .await
+        .unwrap();
     let x = x.reload(cx.db()).await.unwrap();
     check(key_a, &x.tags);
-    let x = PgArray::new().tags(some(&[])).create(cx.db()).await.unwrap();
+    let x = PgArray::new()
+        .tags(some(&[]))
+        .create(cx.db())
+        .await
+        .unwrap();
     let x = x.change().tags(array).update(cx.db()).await.unwrap();
     let x = x.reload(cx.db()).await.unwrap();
     check(key_b, &x.tags);
@@ -62,11 +70,26 @@ macro_rules! cycle {
     };
 }
 
-cycle!(adapters__postgresql__array__test_with_empty_strings, some(&["1", "2", "", "4", "", "5"]));
-cycle!(adapters__postgresql__array__test_strings_with_quotes, some(&["this has", "some \"s that need to be escaped\""]));
-cycle!(adapters__postgresql__array__test_strings_with_commas, some(&["this,has", "many,values"]));
-cycle!(adapters__postgresql__array__test_strings_with_array_delimiters, some(&["{", "}"]));
-cycle!(adapters__postgresql__array__test_strings_with_null_strings, some(&["NULL", "NULL"]));
+cycle!(
+    adapters__postgresql__array__test_with_empty_strings,
+    some(&["1", "2", "", "4", "", "5"])
+);
+cycle!(
+    adapters__postgresql__array__test_strings_with_quotes,
+    some(&["this has", "some \"s that need to be escaped\""])
+);
+cycle!(
+    adapters__postgresql__array__test_strings_with_commas,
+    some(&["this,has", "many,values"])
+);
+cycle!(
+    adapters__postgresql__array__test_strings_with_array_delimiters,
+    some(&["{", "}"])
+);
+cycle!(
+    adapters__postgresql__array__test_strings_with_null_strings,
+    some(&["NULL", "NULL"])
+);
 cycle!(
     adapters__postgresql__array__test_contains_nils,
     Some(vec![Some("1".to_owned()), None, None])
@@ -79,7 +102,10 @@ async fn adapters__postgresql__array__test_select_with_strings() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    raw::execute("insert into pg_arrays (tags) VALUES ('{1,2,3}')").run(cx.db()).await.unwrap();
+    raw::execute("insert into pg_arrays (tags) VALUES ('{1,2,3}')")
+        .run(cx.db())
+        .await
+        .unwrap();
     let x = PgArray::first(cx.db()).await.unwrap().unwrap();
     check("L170", &x.tags);
 }
@@ -91,9 +117,17 @@ async fn adapters__postgresql__array__test_rewrite_with_strings() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    raw::execute("insert into pg_arrays (tags) VALUES ('{1,2,3}')").run(cx.db()).await.unwrap();
+    raw::execute("insert into pg_arrays (tags) VALUES ('{1,2,3}')")
+        .run(cx.db())
+        .await
+        .unwrap();
     let x = PgArray::first(cx.db()).await.unwrap().unwrap();
-    let x = x.change().tags(some(&["1", "2", "3", "4"])).update(cx.db()).await.unwrap();
+    let x = x
+        .change()
+        .tags(some(&["1", "2", "3", "4"]))
+        .update(cx.db())
+        .await
+        .unwrap();
     check("L178", &x.reload(cx.db()).await.unwrap().tags);
 }
 
@@ -104,7 +138,10 @@ async fn adapters__postgresql__array__test_select_with_integers() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    raw::execute("insert into pg_arrays (ratings) VALUES ('{1,2,3}')").run(cx.db()).await.unwrap();
+    raw::execute("insert into pg_arrays (ratings) VALUES ('{1,2,3}')")
+        .run(cx.db())
+        .await
+        .unwrap();
     let x = PgArray::first(cx.db()).await.unwrap().unwrap();
     check("L184", &x.ratings);
 }
@@ -116,10 +153,18 @@ async fn adapters__postgresql__array__test_rewrite_with_integers() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    raw::execute("insert into pg_arrays (ratings) VALUES ('{1,2,3}')").run(cx.db()).await.unwrap();
+    raw::execute("insert into pg_arrays (ratings) VALUES ('{1,2,3}')")
+        .run(cx.db())
+        .await
+        .unwrap();
     let x = PgArray::first(cx.db()).await.unwrap().unwrap();
     // `[2, "3", 4]`: the string is cast to an integer on assignment; typed here.
-    let x = x.change().ratings(Some(vec![2, 3, 4])).update(cx.db()).await.unwrap();
+    let x = x
+        .change()
+        .ratings(Some(vec![2, 3, 4]))
+        .update(cx.db())
+        .await
+        .unwrap();
     check("L192", &x.reload(cx.db()).await.unwrap().ratings);
 }
 
@@ -131,7 +176,11 @@ async fn adapters__postgresql__array__test_type_cast_integers() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     // `PgArray.new(ratings: ["1", "2"])`: cast to `[1, 2]` before it is read.
-    let x = PgArray::new().ratings(Some(vec![1, 2])).create(cx.db()).await.unwrap();
+    let x = PgArray::new()
+        .ratings(Some(vec![1, 2]))
+        .create(cx.db())
+        .await
+        .unwrap();
     check("L152", &x.ratings);
     let x = x.reload(cx.db()).await.unwrap();
     check("L157", &x.ratings);
@@ -171,7 +220,10 @@ async fn adapters__postgresql__array__test_string_quoting_rules_match_pg_behavio
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    let tags = some(&["", "one{", "two}", "three\"", "four\\", "five ", "six\t", "seven\n", "eight,", "nine", "ten\r", "NULL"]);
+    let tags = some(&[
+        "", "one{", "two}", "three\"", "four\\", "five ", "six\t", "seven\n", "eight,", "nine",
+        "ten\r", "NULL",
+    ]);
     let x = PgArray::new().tags(tags).create(cx.db()).await.unwrap();
     let x = x.reload(cx.db()).await.unwrap();
     // `assert_not_predicate x, :changed?`: the stored array is the one assigned.
@@ -186,8 +238,24 @@ async fn adapters__postgresql__array__test_precision_is_respected_on_timestamp_c
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let time = NaiveDateTime::from_timestamp_micros(1_700_000_000_000_123).unwrap();
-    let record = PgArray::new().timestamps(Some(vec![time])).create(cx.db()).await.unwrap();
-    check("L375", &record.timestamps.as_ref().map(|t| t[0].and_utc().timestamp_subsec_micros()));
+    let record = PgArray::new()
+        .timestamps(Some(vec![time]))
+        .create(cx.db())
+        .await
+        .unwrap();
+    check(
+        "L375",
+        &record
+            .timestamps
+            .as_ref()
+            .map(|t| t[0].and_utc().timestamp_subsec_micros()),
+    );
     let record = record.reload(cx.db()).await.unwrap();
-    check("L377", &record.timestamps.as_ref().map(|t| t[0].and_utc().timestamp_subsec_micros()));
+    check(
+        "L377",
+        &record
+            .timestamps
+            .as_ref()
+            .map(|t| t[0].and_utc().timestamp_subsec_micros()),
+    );
 }

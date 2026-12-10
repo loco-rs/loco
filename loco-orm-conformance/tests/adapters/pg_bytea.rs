@@ -16,10 +16,12 @@ pub struct ByteaDataType {
 }
 
 async fn setup(cx: &Cx) {
-    raw::execute("CREATE TABLE bytea_data_type (id bigserial PRIMARY KEY, payload bytea, serialized bytea)")
-        .run(cx.db())
-        .await
-        .unwrap();
+    raw::execute(
+        "CREATE TABLE bytea_data_type (id bigserial PRIMARY KEY, payload bytea, serialized bytea)",
+    )
+    .run(cx.db())
+    .await
+    .unwrap();
 }
 
 /// `column.type`: the Rails symbol of the type the database reports.
@@ -52,7 +54,8 @@ async fn adapters__postgresql__bytea__test_column() {
 }
 
 #[tokio::test]
-async fn adapters__postgresql__bytea__test_binary_columns_are_limitless_the_upper_limit_is_one_gb() {
+async fn adapters__postgresql__bytea__test_binary_columns_are_limitless_the_upper_limit_is_one_gb()
+{
     if rails_skipped() {
         return;
     }
@@ -119,7 +122,10 @@ async fn adapters__postgresql__bytea__test_write_value() {
         .await
         .unwrap();
     // `assert_not_predicate record, :new_record?`: the create returned a stored row.
-    check("L76", &ByteaDataType::find(record.id, cx.db()).await.is_ok());
+    check(
+        "L76",
+        &ByteaDataType::find(record.id, cx.db()).await.is_ok(),
+    );
     check("L77", &record.payload);
 }
 
@@ -130,16 +136,26 @@ async fn adapters__postgresql__bytea__test_write_binary() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    let data = std::fs::read(loco_orm_conformance::oracle::root().join("tests/assets/example.log")).unwrap();
+    let data = std::fs::read(loco_orm_conformance::oracle::root().join("tests/assets/example.log"))
+        .unwrap();
     check("L100", &(data.len() > 1));
     let record = ByteaDataType::new()
         .payload(Some(data))
         .create(cx.db())
         .await
         .unwrap();
-    check("L102", &ByteaDataType::find(record.id, cx.db()).await.is_ok());
+    check(
+        "L102",
+        &ByteaDataType::find(record.id, cx.db()).await.is_ok(),
+    );
     check("L103", &record.payload);
-    check("L104", &ByteaDataType::find(record.id, cx.db()).await.unwrap().payload);
+    check(
+        "L104",
+        &ByteaDataType::find(record.id, cx.db())
+            .await
+            .unwrap()
+            .payload,
+    );
 }
 
 #[tokio::test]
@@ -154,7 +170,16 @@ async fn adapters__postgresql__bytea__test_write_nil() {
         .create(cx.db())
         .await
         .unwrap();
-    check("L109", &ByteaDataType::find(record.id, cx.db()).await.is_ok());
+    check(
+        "L109",
+        &ByteaDataType::find(record.id, cx.db()).await.is_ok(),
+    );
     check("L110", &record.payload);
-    check("L111", &ByteaDataType::find(record.id, cx.db()).await.unwrap().payload);
+    check(
+        "L111",
+        &ByteaDataType::find(record.id, cx.db())
+            .await
+            .unwrap()
+            .payload,
+    );
 }
