@@ -474,7 +474,8 @@ impl<S: Scheme> Encrypted<S> {
             }
         }
         if Self::plain_supported() {
-            push(plaintext.to_owned());
+            // Rails' clean-text type downcases like the scheme does.
+            push(Self::lowered(plaintext));
         }
         out
     }

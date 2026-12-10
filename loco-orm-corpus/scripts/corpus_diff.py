@@ -63,7 +63,8 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 # D1118: Loco derives encryption keys with HKDF, Rails with PBKDF2, so the stored ssn ciphertext differs by
 # design (loco-orm/src/encryption.rs). Steps compare the decrypted values and the lookups; only the raw column is masked.
 MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
-RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
+RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
+        "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
         # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.

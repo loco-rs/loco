@@ -11326,3 +11326,29 @@ What this does not do, and why:
   statement, whose rows are not filtered the way `eager_load`'s are.
 
 `tests/ar_scope_join.rs` runs this page on SQLite and Postgres and checks the statements.
+
+## 432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard (IN, D778)
+
+`loco_orm::raw::quoting` is Rails' adapter `Quoting`: `quote(&Bind, dialect)` writes a value as a SQL literal
+(`'NaN'`, `'Infinity'` and `'-Infinity'` for non-finite floats; a bare decimal; a time of day pinned to
+`'2000-01-01 12:30:00.999999'`; a boolean as `1`/`0` on SQLite and `TRUE`/`FALSE` on PostgreSQL),
+`quote_string` doubles `'`, `quote_column_name` / `quote_table_name` quote identifiers, `quote_rational(3, 4)`
+is `3/4`, and `type_cast` hands SQLite a boolean as `1`/`0` and a decimal as its float.
+`quote_integer(n, dialect, raise_wider_than_64bit)` raises `ValueOutOfRange` for a PostgreSQL integer beyond
+64 bits unless the switch is false.
+
+```rust,ignore
+use loco_orm::raw::quoting::{quote, quote_integer};
+assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
+assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
+```
+
+## §313 Looking up legacy plaintext on a downcasing scheme
+
+`Encrypted::<S>::candidates(plain)` lists every stored form a lookup should match. On a `DOWNCASE` scheme the
+clean-text (not yet encrypted) candidate is downcased as well, exactly like Rails' clean-text "previous type":
+a legacy row stored as `dune` is found by `"DUNE"`, a legacy row stored as `Arrakis` is not.
+
+```rust,ignore
+let rows = Member::filter(Member::email.in_list(Encrypted::<EmailFolded>::candidates("DUNE"))).all(&db).await?;
+```

@@ -154,3 +154,7 @@ path = "apps/medrecords/src/main.rs"
 [[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
+
+[[bin]]
+name = "vault"
+path = "apps/vault/src/main.rs"

@@ -1440,3 +1440,16 @@ fn encryption__encryptable_record__test_can_dump_and_load_records_that_use_encry
     let broken = dump.replacen("\"name\":\"", "\"name\":\"x", 1);
     assert!(serde_json::from_str::<Dumped>(&broken).is_err());
 }
+
+#[test]
+fn encryption__encryptable_record__test_type_method_returns_cast_type() {
+    // Rails returns the underlying cast type (`:string`/`:text`), not the encryptor. The typed
+    // equivalent is the column's declared logical type; loco-orm has a single `Text`.
+    use loco_orm::types::LogicalType;
+    let name = Book::column_named("name").expect("name column");
+    let body = Post::column_named("body").expect("body column");
+    assert_eq!(name.info().logical, LogicalType::Text);
+    assert_eq!(body.info().logical, LogicalType::Text);
+    assert!(name.info().encryption.is_some());
+    assert!(body.info().encryption.is_some());
+}
