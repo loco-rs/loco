@@ -38,7 +38,9 @@ area = "adapters"
 ruby = "test_invalid_enum_update"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "compile-fail"
+decision = "D1818"
+tags = ["d1818:was:deferred(oracle-trace)", "ui:be_enum_invalid_value"]
 
 [[test]]
 id = "adapters__postgresql__enum__test_no_oid_warning"
