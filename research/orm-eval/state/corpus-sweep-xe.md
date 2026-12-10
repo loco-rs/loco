@@ -106,7 +106,7 @@ after a failed `unique` validation, where Rails returns the invalid record (`xe_
 ## attrassign (D1915)
 
 attrassign: 14 steps, 0 differences (SQLite and PostgreSQL). Fixed: MissingAttributeError message (Rails wording), the key as a nil attribute on a
-partial record, `Partial::read` / `Partial::present` (`xe_partial_attrs.rs`, guide §549). Stringly assignment forms recorded as not representable in D1915.
+partial record, `Partial::read` / `Partial::present` (`xe_partial_attrs.rs`, guide §548). Stringly assignment forms recorded as not representable in D1915.
 
 ## throughx (D1929)
 

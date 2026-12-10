@@ -600,3 +600,27 @@ path = "apps/securepass2/src/main.rs"
 [[bin]]
 name = "autosavex"
 path = "apps/autosavex/src/main.rs"
+
+[[bin]]
+name = "bulkops"
+path = "apps/bulkops/src/main.rs"
+
+[[bin]]
+name = "callbacks"
+path = "apps/callbacks/src/main.rs"
+
+[[bin]]
+name = "counters"
+path = "apps/counters/src/main.rs"
+
+[[bin]]
+name = "marketplace"
+path = "apps/marketplace/src/main.rs"
+
+[[bin]]
+name = "nested"
+path = "apps/nested/src/main.rs"
+
+[[bin]]
+name = "replicas"
+path = "apps/replicas/src/main.rs"

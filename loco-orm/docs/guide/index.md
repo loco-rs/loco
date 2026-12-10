@@ -390,8 +390,9 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 544 | [Rollback callbacks run once per row (XB, D2105)](callbacks-and-validations.md#544-rollback-callbacks-run-once-per-row-xb-d2105) | callbacks-and-validations |
 | 545 | [The password reset token (XB, D2107)](models-and-types.md#545-the-password-reset-token-xb-d2107) | models-and-types |
 
-| 546 | [Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)](associations-loading.md#546-polymorphic-hasmany-on-a-single-table-inheritance-subtype-xe-d1836) | associations-loading |
-| 547 | [Callback order that follows declaration order (XE, D1836)](callbacks-and-validations.md#547-callback-order-that-follows-declaration-order-xe-d1836) | callbacks-and-validations |
-| 548 | [`create_or_find_by` and a failed validation (XE, D1893)](writes.md#548-createorfindby-and-a-failed-validation-xe-d1893) | writes |
-| 549 | [Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)](querying.md#549-partial-records-the-key-read-present-and-rails-message-xe-d1915) | querying |
-| 550 | [`has_many :through` writes and `source_type` as Rails (XE, D1929)](associations-loading.md#550-hasmany-through-writes-and-sourcetype-as-rails-xe-d1929) | associations-loading |
+
+| 550 | [Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)](associations-loading.md#550-polymorphic-hasmany-on-a-single-table-inheritance-subtype-xe-d1836) | associations-loading |
+| 546 | [Callback order that follows declaration order (XE, D1836)](callbacks-and-validations.md#546-callback-order-that-follows-declaration-order-xe-d1836) | callbacks-and-validations |
+| 547 | [`create_or_find_by` and a failed validation (XE, D1893)](writes.md#547-createorfindby-and-a-failed-validation-xe-d1893) | writes |
+| 548 | [Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)](querying.md#548-partial-records-the-key-read-present-and-rails-message-xe-d1915) | querying |
+| 549 | [`has_many :through` writes and `source_type` as Rails (XE, D1929)](associations-loading.md#549-hasmany-through-writes-and-sourcetype-as-rails-xe-d1929) | associations-loading |
