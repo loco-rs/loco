@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2304 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2304.md |
 | D2303 | XD | w2a_persistence::locking red (queue 126): test premise stale after D1885 (unchanged updated_at stays out of the SET, as Rails); test moves the clock | decisions/D2303.md |
 | D2305 | XD | LEFT/RIGHT/FULL OUTER JOIN written as Rails (queue 71); snapshots re-blessed; explain normalisation dropped | decisions/D2305.md |
 | D2302 | XD | guide claims audit (queue 21): 11 comparing sentences checked against Rails; one stale (`take` exists), none contradict Rails | decisions/D2302.md |
