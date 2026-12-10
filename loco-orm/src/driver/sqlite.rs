@@ -30,6 +30,32 @@ pub(super) fn file_exists(url: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// Rails' `SQLite3::Pragmas` setters refuse a value they cannot read: `unrecognized
+/// journal_mode false`, `unrecognized synchronous false`, and a non-integer `mmap_size`,
+/// `journal_size_limit` or `cache_size`. SQLite itself would take a boolean word (`false` is `0`)
+/// or ignore the pragma, so the check is made here; other pragmas pass through.
+fn check_pragma_value(name: &str, value: &str) -> Result<()> {
+    let lower = value.to_ascii_lowercase();
+    let bad = match name.to_ascii_lowercase().as_str() {
+        "journal_mode" => (!matches!(
+            lower.as_str(),
+            "delete" | "truncate" | "persist" | "memory" | "wal" | "off"
+        ))
+        .then(|| format!("unrecognized journal_mode {value}")),
+        "synchronous" => (!matches!(
+            lower.as_str(),
+            "off" | "normal" | "full" | "extra" | "0" | "1" | "2" | "3"
+        ))
+        .then(|| format!("unrecognized synchronous {value}")),
+        "journal_size_limit" | "mmap_size" | "cache_size" => value
+            .parse::<i64>()
+            .is_err()
+            .then(|| format!("pragma {name} takes an integer, not `{value}`")),
+        _ => None,
+    };
+    bad.map_or(Ok(()), |message| Err(Error::Configuration(message)))
+}
+
 pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     let in_memory = is_in_memory(&config.url);
     let mut options = SqliteConnectOptions::from_str(&config.url)
@@ -85,6 +111,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
                 "invalid SQLite pragma `{name} = {value}`: use plain words"
             )));
         }
+        check_pragma_value(name, value)?;
         options = options.pragma(name.clone(), value.clone());
     }
     let strict = config.strict_strings;

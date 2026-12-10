@@ -3624,3 +3624,4 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - D1425 (ST): DECLARE, MOVE, FETCH and CLOSE are reads under `preventing_writes()`; an INSERT in the same guarded transaction is `Error::ReadOnly`.
 - RF D987: `Fixtures::encrypted::<S>(column)` and `join_table`/`join_table_in`/`join_source_ref`/`join_target_ref` take typed columns/relations (no raw table/column strings); guide §314.
 - D1426 (ST): `render/ddl.rs` and `render/sql.rs` are pinned by a lib-level golden DDL transcript (`render/testdata/st_ddl_golden.txt`) and sink/normalise unit tests, so `cargo mutants --lib` kills their branch mutants.
+- D1833 (XB): `Encrypted::from_utf8_lossy` (forced UTF-8 with replacement, Rails `encryptor.rb:179-180`); `ConnectOptions::pragma` refuses a `journal_mode`, `synchronous`, `journal_size_limit`, `mmap_size` or `cache_size` value Rails rejects (guide §515).

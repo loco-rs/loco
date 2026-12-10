@@ -14350,3 +14350,22 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 `opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
+
+## 515. Lossy plaintext, SQLite pragma values (XB, D1833)
+
+`Encrypted::<S>::from_utf8_lossy(bytes)` builds an encrypted value from bytes that may not be UTF-8:
+invalid sequences become `U+FFFD` before the value is encrypted, which is Rails'
+`forced_encoding_for_deterministic_encryption` (`"Hello \x93\xfa".b` reads back as `"Hello ��"`).
+Rust strings carry no encoding tag, so keeping or forcing a tag has no counterpart.
+
+```rust,ignore
+let book = Book::new()
+    .name(Some(Encrypted::<Det>::from_utf8_lossy(b"Hello \x93\xfa")))
+    .create(&db)
+    .await?;
+```
+
+`ConnectOptions::pragma` checks the values Rails' `SQLite3::Pragmas` setters refuse: `journal_mode` must be
+one of `delete`, `truncate`, `persist`, `memory`, `wal`, `off` (`unrecognized journal_mode false`),
+`synchronous` one of `off`, `normal`, `full`, `extra`, `0`..`3`, and `journal_size_limit`, `mmap_size`
+and `cache_size` an integer. Anything else is `Error::Configuration` when the pool opens.
