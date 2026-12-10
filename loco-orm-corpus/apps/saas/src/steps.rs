@@ -907,6 +907,7 @@ async fn s32(db: &Db) -> Value {
                     .assignee_id(None)
                     .updated_at(now())
                     .bump_lock_version()
+                    .updated_at(now())
                     .update_all(tx)
                     .await?;
             let unled = Project::filter(
@@ -1322,7 +1323,6 @@ async fn touch_sign_in(db: &Db) -> Result<(), E> {
         .change()
         .last_sign_in_at(Some(now()))
         .sign_in_count(User::sign_in_count + 1)
-        .no_touch()
         .update_all(db)
         .await?;
     Ok(())

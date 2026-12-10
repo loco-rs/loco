@@ -513,7 +513,7 @@ Classes:
 | saas.39 | `savepoint_partial_import` | A | `tx.savepoint` per row; `Error::NotNull` rows skipped |
 | saas.40 | `nested_savepoints` | A | nested `savepoint` |
 | saas.41 | `settings_json_merge` | A | typed `Json<Settings>` or `Json<Value>` edited in application; `change().settings(..).update` |
-| saas.42 | `touch_last_sign_in` | A | `update_all().set(last_sign_in_at, now).set(sign_in_count, sign_in_count + 1).no_touch()` |
+| saas.42 | `touch_last_sign_in` | A | `update_all().set(last_sign_in_at, now).set(sign_in_count, sign_in_count + 1)` (a bare UPDATE) |
 | saas.43 | `concurrent_sign_in_counter` | A | same, 32 tasks; SQL increment is atomic |
 | saas.44 | `estimate_rounding` | A | rounding in application (`Decimal`); third write is `Error::ValueOutOfRange` |
 | saas.45 | `purge_old_audit_batches` | A | loop: `.order_by(id).limit(1000).ids`, `filter(id.in_list(ids)).delete_all` |

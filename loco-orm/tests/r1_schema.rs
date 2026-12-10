@@ -257,7 +257,7 @@ async fn foreign_key_options_sql() {
     assert_eq!(
         plan(op, Dialect::Postgres).await,
         [
-            "ALTER TABLE \"posts\" ADD CONSTRAINT \"fk_posts_author_id\" FOREIGN KEY \
+            "ALTER TABLE \"posts\" ADD CONSTRAINT \"fk_rails_04d13ef8c7\" FOREIGN KEY \
           (\"author_id\") REFERENCES \"authors\" (\"id\") DEFERRABLE INITIALLY IMMEDIATE NOT VALID"
         ]
     );
@@ -265,7 +265,7 @@ async fn foreign_key_options_sql() {
     let sqlite = plan(op, Dialect::Sqlite).await;
     assert!(
         sqlite[0].ends_with(
-            "CONSTRAINT \"fk_posts_author_id\" FOREIGN KEY (\"author_id\") REFERENCES \
+            "CONSTRAINT \"fk_rails_04d13ef8c7\" FOREIGN KEY (\"author_id\") REFERENCES \
              \"authors\" (\"id\") DEFERRABLE INITIALLY IMMEDIATE )"
         ),
         "{sqlite:?}"
