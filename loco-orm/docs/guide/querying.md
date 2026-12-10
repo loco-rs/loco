@@ -9691,3 +9691,188 @@ use loco_orm::prelude::*;
 let wide = Shape::Dims.height().gt(10.0);
 let bits = Flags::Mask.set_bit(3, 1).concat_bits(Flags::Mask);
 ```
+
+## 333. Migrations and the runner across contexts (CM, D930)
+
+A `Migrations` set of reversible steps (create/drop table, add/rename/remove column, add/remove index and reference,
+enum create/drop, `execute_with_down`) runs the same way on SQLite and PG: `up`, `up_to`, `down`, `down_to`, `redo`
+and `reset` return the steps they applied, `status()` shows each step Pending or Applied, and `down_to(0)` leaves no
+table behind. `Migrations::check_reversible()` fails before anything runs when a step cannot invert; plain
+`remove_column`, `drop_table` and `execute` are irreversible, the `_with` forms are not. A failing step stops the run,
+leaves the version where it was and applies nothing of itself. A NOT NULL column without a default over rows, a
+unique index over duplicates and a drop of a referenced table all fail with a typed error and a schema unchanged.
+Two runners started together apply every step once between them; on PG a runner that cannot take the advisory lock
+within `lock_timeout` returns `Error::MigrationLocked`.
+
+## 334. Filters, ordering and paging across contexts (CM, D931)
+
+The comparison filters (`eq`, `ne`, `gt`, `ge`, `lt`, `le`, `between`), the set filters (`in_list`, `not_in_list`, with
+an empty list matching nothing and everything), `is_null` / `is_not_null`, the pattern filters (`like`, `not_like`,
+`ilike`, `starts_with`, `ends_with`, `contains`) and the boolean operators `&`, `|`, `!` return the same rows on a `Db`,
+a transaction, any savepoint depth, a one-connection pool, a current-thread runtime, a reader, in-memory and WAL SQLite
+and a non-default PG schema. A comparison never matches a NULL column, and `starts_with("%")` matches a literal percent
+sign, not a wildcard. Ordering by `asc()` / `desc()` with `nulls_first()` / `nulls_last()`, `reverse_order()`, `limit`,
+`offset`, `paginate(page, size, ex)` (a page past the end is empty and keeps the total) and `select(..).distinct()`
+agree on both dialects.
+
+## 335. Column types across contexts (CM, D932)
+
+A row of every scalar type (`i16`, `i32`, `i64`, `f32`, `f64`, `bool`, `String` in `varchar` and in `text`, `Vec<u8>`,
+`Date`, `Time`, `Timestamp`, `Decimal`, `Uuid`, `serde_json::Value`, a `#[db_enum]`, `Option<_>` of each, and the `Id<M>`
+key) is written and read back equal on a `Db`, a transaction, a savepoint and a one-connection pool, on SQLite and PG:
+integer extremes, a leap day, a time with microseconds, a timestamp with microseconds, a decimal with six places that
+never goes through a float, quotes, backslashes and non-ASCII text, bytes containing 0 and 255, nested JSON, and an
+absent optional. An equality filter on a uuid, decimal, timestamp, enum or date column finds the row. A `#[db_enum]`
+binds as text, so on PG the column is `text` with a `CHECK`; a native PG enum type is not bound by the model yet.
+
+## 336. Joins across contexts (CM, D1700)
+
+`join` and `left_join` along a declared `belongs_to` or `has_many`, and `join_alias` / `left_join_alias` for a self-join
+(a player and their coach), return the same rows on a `Db`, a transaction, a savepoint, a one-connection pool, a
+current-thread runtime, a reader and a non-default PG schema. An inner join drops a parent with no children, a left join
+keeps it with an absent (`Option`) right side, a filter on the joined table narrows the join, and an aliased left join
+keeps the root with no coach.
+
+## 337. Validations and write helpers across contexts (CM, D1701)
+
+`presence`, `length(min, max)`, `format`, `numericality`, `custom` and `unique` validations return the same typed
+`ErrorKind` (`Blank`, `TooShort`, `TooLong`, `Invalid`, `NotANumber`, `Custom`, `Taken`) on a `Db`, a transaction, a
+savepoint and a one-connection pool, on both dialects; a duplicate is refused by `create` and `validate_with` and only one
+row is stored. Timestamps set `created_at` and `updated_at` equal on create and move only `updated_at` on update, `touch`
+moves only `updated_at`, and `counters(..).add(col, n)` increments a NULL counter without moving `updated_at` unless
+`.touch()` is chained.
+
+## 338. CTEs, set operations, windows and bulk writes across contexts (CM, D1702)
+
+`cte` and `recursive_cte` (attached with `with_cte`), `union` and `union_all`, `rank()` / `sum()` with `.over(Window)`,
+`insert_many`, `upsert` and `upsert_many`, expression selects and orderings (`score + 1`, `upper`, `case()`),
+`Query::none()`, `in_order_of` and a `Keyset` walk in pages return the same rows on a `Db`, a transaction, a savepoint, a
+one-connection pool and a PG schema. The bulk writes may send several statements, so they take a transaction (a savepoint
+inside one). There is no typed `DISTINCT ON`; `page.distinct_on` stays uncovered.
+
+## 339. Soft delete and write hooks across contexts (CM, D1703)
+
+`delete` on a soft-delete model marks the row (`find` then returns `NotFound`), `with_deleted` counts marked rows again,
+`only_deleted` returns just them, `restore` clears the marker and `force_delete` removes a live or marked row, on a `Db`,
+a transaction, a savepoint, a one-connection pool and a PG schema. `before_write` sees Create and Update and aborts with
+`Error::aborted`, leaving no row and no `after_write`; `after_write` sees Create, Update and Delete (a restore reports as
+Update); `after_commit` runs once per row for its last state after the outermost commit and never after a rollback. A model
+with callbacks writes only inside a transaction.
+
+### 339.1 Relations, transactions, connections and raw filters across contexts (CM, D1704)
+
+Polymorphic `has_many`, `belongs_to` (`with(..)`, `is_a::<T>()`) and `has_one`, a self-referencing relation through an alias,
+`touch` of a parent on a child write (flushed at commit inside a transaction), `column_cmp`, correlated `exists`, `in_query`,
+tuple `in_list`, `raw::condition(..).bind(..)` and JSON `text_at` / `number_at` filters agree on both dialects. A failed
+block rolls back, a nested failed block undoes only itself, a named savepoint goes through `rollback_to` and `release`,
+`transaction_with(TxOptions::isolation(..))` applies on PG and is `Error::TransactionIsolation` on SQLite, a PG
+statement timeout is `Error::StatementTimeout`, `raw::execute` returns the affected count, a `Connection` from `acquire`
+returns to the pool, and `check_schema` reports `DriftKind::MissingTable` for a model without a table. A bulk
+`delete_all` needs `.all_rows()`, and an update to the value a record already holds sends nothing, so it touches nothing.
+
+
+### 339.2 Typed faults, lock errors and native enums across contexts (CM, D1705-D1708)
+
+The error a caller sees is a typed `Error` variant, never a message to match on. Measured on
+PostgreSQL and SQLite (tests `kpi12_elock`, `kpi12_efault`): a deadlock is `Deadlock`, a failed
+serialisable transaction `SerializationFailure` (both retryable), a lock wait over the limit
+`LockTimeout`, a statement over `statement_timeout` `StatementTimeout` (not retryable), an
+exhausted pool `PoolTimeout`, a closed pool `PoolClosed`, a write on a read-only session
+`ReadOnly`, and a cut connection `ConnectionLost { phase }` where `BeforeSend` and `InTransaction`
+are safe to retry and `AutocommitWrite` and `Commit` leave the outcome unknown. SQLite maps both
+`SQLITE_BUSY` and `SQLITE_BUSY_SNAPSHOT` to `LockTimeout`; only the first is helped by a longer
+`busy_timeout`. `#[db_enum(native = "type")]` and `Vec<T>` columns round-trip on PostgreSQL
+(`kpi12_types`), and `distinct_on` is `Unsupported` on SQLite (`kpi12_distinct`).
+
+## 434. Arrays with NULL elements (D780)
+
+`Vec<Option<T>>` is a PostgreSQL array whose elements may be NULL, for every array element type.
+It binds, reads back, renders as `{1,NULL,3}` and takes the same values as `Vec<T>`.
+
+```rust,ignore
+#[model(table = "holes")]
+pub struct Hole {
+    pub id: Id<Hole>,
+    pub ints: Vec<Option<i32>>,
+}
+Hole::new().ints(vec![Some(1), None, Some(3)]).create(&db).await?;
+```
+
+## 435. Two-dimensional arrays (D781)
+
+`Vec<Vec<T>>` is a PostgreSQL `integer[][]` (or `text[][]`, `boolean[][]`, ...) for the element types
+that PostgreSQL's binary format decodes directly: `i16`, `i32`, `i64`, `f64`, `bool`, `String`,
+`Uuid`. Rows must have equal length, as PostgreSQL requires; an empty vector is an empty array.
+NULL elements in a grid are not supported. SQLite answers `Error::Unsupported`.
+
+```rust,ignore
+#[model(table = "grids")]
+pub struct Grid {
+    pub id: Id<Grid>,
+    pub cells: Vec<Vec<i32>>,
+}
+Grid::new().cells(vec![vec![1, 2], vec![3, 4]]).create(&db).await?;
+```
+
+## 436. Native PostgreSQL enums (D782, D783)
+
+`#[db_enum(native = "mood")]` maps the enum onto a PostgreSQL `CREATE TYPE mood AS ENUM (...)`
+column. Writes cast to the type (`$1::mood`), so INSERT, UPDATE and `eq`/`in_list` filters work;
+reads decode the label. On SQLite the same model stores text. `Vec<Mood>` and `Vec<Option<Mood>>`
+are `mood[]` columns. Create the type in a migration: the ORM does not issue `CREATE TYPE`.
+
+```rust,ignore
+#[db_enum(native = "mood")]
+pub enum Mood { Happy, Sad }
+
+#[model(table = "people")]
+pub struct Person { pub id: Id<Person>, pub mood: Mood, pub past: Vec<Mood> }
+Person::filter(Person::mood.eq(Mood::Sad)).all(&db).await?;
+```
+
+## 437. `columns_for_distinct` (D785)
+
+PostgreSQL requires every `ORDER BY` expression of a `SELECT DISTINCT` to be in the select list.
+`raw::quoting::columns_for_distinct(columns, orders)` is Rails' helper for it: each order expression,
+stripped of `ASC`/`DESC` and `NULLS FIRST`/`NULLS LAST` and skipping blanks, becomes `expr AS alias_N`
+ahead of `columns`.
+
+```rust,ignore
+columns_for_distinct("posts.id", &["posts.created_at desc nulls last"]);
+// "posts.created_at AS alias_0, posts.id"
+```
+
+## 438. `distinct_on` (D786)
+
+`Query::distinct_on(cols)` writes PostgreSQL `SELECT DISTINCT ON (cols)`: the first row of each group.
+PostgreSQL requires the `ORDER BY` to start with those expressions, so when the ordering does not,
+they are prepended ascending (Rails' `columns_for_distinct` behaviour). SQLite answers
+`Error::Unsupported`.
+
+```rust,ignore
+// the highest-scoring post of each author
+Post::query().distinct_on(Post::author).order_by(Post::score.desc()).all(&db).await?;
+```
+
+### 339.3 Value shapes across dialects (CM, D1709)
+
+`kpi12_sval` runs 33 value-shape cells on SQLite and PostgreSQL: integer bounds and overflow, NaN and
+infinity, decimal precision, booleans, empty and padded strings, `LIKE` metacharacters, quoting, 1 MB
+strings, astral and bidi Unicode, blobs, JSON null versus SQL NULL, time precision, range and offsets,
+odd and reserved identifiers, NULL-heavy rows, `IN` with empty, single and NULL members, NULL ordering,
+tie-stable paging, duplicate values, arrays and database defaults. Known differences: PostgreSQL raises
+`ValueOutOfRange` on `i64` overflow in `update_all` and `sum`, SQLite clamps both; SQLite does not
+enforce `varchar(n)` (`#[validate(length(max = n))]` works on both); SQLite refuses NaN as a NOT NULL
+violation; a U+0000 character is rejected on PostgreSQL only; default NULL ordering differs, so use
+`nulls_first` / `nulls_last` to be portable.
+
+### 339.4 Sizes and structures across dialects (CM, D1710)
+
+`kpi12_sshape` runs 27 tests on SQLite and PostgreSQL: empty, single, 1e5 and 1e6 rows (streamed), bulk
+sizes and duplicates in a batch, `IN` lists past the bind limit (single keys chunk; composite keys do
+not yet), integer, string, uuid, composite and keyless tables, page boundaries, preload fan-out, an
+unknown polymorphic type, a 50-deep self-referencing tree (recursive CTE and preload agree), eager
+depth (statements are 1 + relations x depths, not one per node), soft-deleted rows under aggregates,
+paging, joins and unique indexes, a 119-column model, schema drift under `check_schema`, and DDL on
+populated tables. The SQLite migrator refuses to rebuild a table that a raw `execute()` changed
+(`Error::Unsupported`), so order raw triggers after column rebuilds.
