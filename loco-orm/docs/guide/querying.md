@@ -110,13 +110,21 @@ rows at a time (Rails' methods of the same names). Between batches the connectio
 so the block can write. They answer how many batches ran. `stream(db)` is the other tool — one statement, read row
 by row, for exports that must not hold rows in memory:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let book: Book = any();
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let mut rows = Book::query().order_by(Book::id).stream(db).await?;
 while let Some(book) = rows.next().await? {
     println!("{},{}", book.isbn, book.title);
 }
+# Ok(()) }
 # Ok(()) }
 ```
 
@@ -9874,11 +9882,18 @@ Test: `tests/sr_generated.rs` (`guide_collate`).
 A file database whose parent directories are missing is still opened: they are created first
 (`Error::Configuration` if that fails), as Rails does for `sqlite3_create_folder`.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
 let opts = ConnectOptions::new("sqlite://tmp/data/app.sqlite3");
 assert!(!opts.database_exists()?);          // true for sqlite::memory:, Unsupported on PostgreSQL
 let db = Db::connect_with(opts.shared_cache(true)).await?;
 assert!(db.shared_cache());
+# Ok(()) }
 ```
 
 Pragmas stay `.pragma("cache_size", "1000")`, `.journal_mode(..)`, `.synchronous(..)`; a file database starts
@@ -9891,9 +9906,16 @@ The SQL log line (`loco_orm::sql=debug`, `StatementEvent::log_line`) shows each 
 feeds, `[["id", 10]]`, or under `nil` when no column owns it, `[[nil, "abcd"]]`. A bind whose column the
 process-wide default filter hides is shown as `[FILTERED]`:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
 let _filters = loco_orm::filter::set_default([AttrFilter::name_contains("auth")]);
 // select id from users where "auth_token" = ?   [["auth_token", "[FILTERED]"]]
+# Ok(()) }
 ```
 
 Only name-based entries (`name_contains`, `name_where`) apply; a log bind knows its column, not its model.
@@ -9934,12 +9956,21 @@ let shops = Shop::query()
 
 ## 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let url: &str = any();
+# let tx: Db = any();
 let db = Db::connect_with(ConnectOptions::new(url).shared_cache(true).max_connections(2)).await?;
 db.transaction_with(TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx| {
     // sees rows another connection has written but not committed
     Ok(())
 }).await?;
+# Ok(()) }
 ```
 
 SQLite offers only this level, as Rails' `transaction_isolation_levels` does; it sets `PRAGMA read_uncommitted = 1`
@@ -9977,7 +10008,14 @@ Test: `tests/sr_generated.rs` (`guide_collate`).
 `ConnectOptions` carries the pool and driver settings. The defaults suit most apps; these
 are the ones worth knowing.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let mut s: loco_orm::migrate::Schema = any();
 let db = Db::connect_with(
     ConnectOptions::new("sqlite://db/app.sqlite3")
         .synchronous(Synchronous::Full)       // durability of every commit, not just the WAL's
@@ -9987,6 +10025,7 @@ let db = Db::connect_with(
 ).await?;
 // ... on shutdown:
 db.close().await;                             // waits for borrowed connections, then closes the pool
+# Ok(()) }
 ```
 
 - **`test_before_acquire` (default `false`).** sqlx pings a pooled connection before every
@@ -10634,11 +10673,19 @@ shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
 
 ## Truncate a timestamp (SA, D944)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let url: &str = any();
 let db = Db::connect_with(ConnectOptions::new(url)
     .keepalive_interval(Some(Duration::from_secs(20)))).await?;
 let queued = db.pool_status().waiting;
 db.flush_idle(1).await; // keep one
+# Ok(()) }
 ```
 
 ## Read a JSON key (SA, D945)
@@ -12111,13 +12158,21 @@ PostgreSQL array columns now accept `Vec<NaiveDateTime>` (`timestamp[]`), `Vec<T
 bind, read back, render as array literals and load from YAML fixtures. SQLite has no arrays and
 answers `Error::Unsupported`.
 
-```rust,ignore
-#[model(table = "prices")]
-pub struct Price {
-    pub id: Id<Price>,
-    pub at: Vec<NaiveDateTime>,
-    pub amounts: Vec<Decimal>,
-}
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "prices")]
+# pub struct Price {
+#     pub id: Id<Price>,
+#     pub at: Vec<NaiveDateTime>,
+#     pub amounts: Vec<Decimal>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+
+# Ok(()) }
 ```
 ## 231. Names added by other units, as the guide now states them (HP, D1154)
 
