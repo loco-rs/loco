@@ -56,6 +56,7 @@ pub async fn migrate(db: &Db) {
 pub struct Seller {
     pub id: Id<Seller>,
     pub name: String,
+    #[column(decimal(6, 4))]
     pub fee_rate: Decimal,
 }
 
@@ -66,8 +67,11 @@ pub struct Listing {
     pub id: Id<Listing>,
     pub seller_id: Id<Seller>,
     pub title: String,
+    #[column(decimal(12, 2))]
     pub price: Decimal,
+    #[column(decimal(8, 3))]
     pub weight: Decimal,
+    #[column(decimal(5, 4))]
     pub tax_rate: Decimal,
     pub stock: i32,
 }
@@ -78,8 +82,11 @@ pub struct Order {
     pub id: Id<Order>,
     pub listing_id: Id<Listing>,
     pub qty: i32,
+    #[column(decimal(12, 2))]
     pub unit_price: Decimal,
+    #[column(decimal(5, 4))]
     pub discount: Decimal,
+    #[column(decimal(14, 2))]
     pub total: Decimal,
     pub placed_on: Date,
 }
