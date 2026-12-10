@@ -493,6 +493,18 @@ pub enum RecordedOp {
         name: String,
         fields: Vec<(String, ColType)>,
     },
+    CreateRangeType {
+        name: String,
+        subtype: ColType,
+        subtype_diff: Option<String>,
+        collation: Option<String>,
+    },
+    DropRangeType {
+        name: String,
+        subtype: ColType,
+        subtype_diff: Option<String>,
+        collation: Option<String>,
+    },
     CreateDomain {
         name: String,
         base: ColType,
@@ -636,6 +648,8 @@ impl RecordedOp {
             Self::DropEnum { .. } => "drop_enum",
             Self::CreateType { .. } => "create_type",
             Self::DropType { .. } => "drop_type",
+            Self::CreateRangeType { .. } => "create_range_type",
+            Self::DropRangeType { .. } => "drop_range_type",
             Self::CreateDomain { .. } => "create_domain",
             Self::DropDomain { .. } => "drop_domain",
             Self::AddEnumValue { .. } => "add_enum_value",
