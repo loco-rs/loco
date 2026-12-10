@@ -54,8 +54,18 @@ pub struct LiveParrot {
     pub updated_at: Option<NaiveDateTime>,
     #[timestamp(updated)]
     pub updated_on: Option<NaiveDateTime>,
+    /// `attribute :cancel_save_from_callback` (`parrot.rb`): virtual, `nil` until assigned.
+    #[transient]
+    pub cancel_save_from_callback: Option<bool>,
 }
-crate::ser_model!(LiveParrot);
+
+impl Ser for LiveParrot {
+    fn ser(&self) -> Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["cancel_save_from_callback"] = json!(self.cancel_save_from_callback);
+        v
+    }
+}
 
 /// `Pirate`: `belongs_to :parrot`, `has_and_belongs_to_many :parrots`.
 #[model(table = "pirates")]
@@ -145,8 +155,18 @@ pub struct Developer {
     pub legacy_created_on: Option<NaiveDateTime>,
     #[timestamp(updated)]
     pub legacy_updated_on: Option<NaiveDateTime>,
+    /// `attribute :last_name` (`developer.rb:104`): virtual, `nil` until assigned.
+    #[transient]
+    pub last_name: Option<String>,
 }
-crate::ser_model!(Developer);
+
+impl Ser for Developer {
+    fn ser(&self) -> Value {
+        let mut v = crate::ser::record(self);
+        v["attributes"]["last_name"] = json!(self.last_name);
+        v
+    }
+}
 
 /// `Computer` (`computer.rb`): `belongs_to :developer, foreign_key: "developer"`, a relation
 /// named like its own column, so the column is read directly.
