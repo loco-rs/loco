@@ -1549,17 +1549,6 @@ where
     Ok(())
 }
 
-/// After a write's statement: the model's `after_write`, then what it wants done when the
-/// transaction ends. A model without hooks does nothing here.
-async fn settle<M: Model, E: Executor>(
-    record: &M,
-    op: Op,
-    db: &E,
-    pending: callbacks::Staged<M>,
-) -> Result<()> {
-    settle_with::<M, E, callbacks::NoKids>(record, op, db, pending, &mut callbacks::NoKids).await
-}
-
 /// The settling of a delete: the commit and rollback callbacks are queued here, unless `delete_body`
 /// queued them before the cascade, then only the `after_destroy` chain and the write hooks are left.
 async fn settle_deleted<M: Model, E: Executor>(

@@ -27,28 +27,25 @@ def canon(v):
 
 _CTX = {"app": None, "dialect": "sqlite"}
 
-# D1854 / D1861: differences from ActiveRecord that are decided and still open, each with its reason. The `migrations` app reads
-# every table's schema; these are removed from BOTH sides before comparing, and nothing else is. D1861 (coordinator) will end them.
-#   sqlite: a table's CREATE TABLE text is reduced to its CHECK constraints; the `loco_len_*` / `loco_range_*` ones Loco derives
-#           from sized and integer columns are dropped (the column list, indexes and foreign keys are compared as they are).
-#   postgres: Loco's `bigint` primary key is an identity, Rails' a `bigserial` (default `nextval(..)`); Loco's `timestamps` are
-#           `timestamptz`, Rails' `timestamp`.
+
+# D1854 (cosmetic, SQLite only): the `migrations` app reads every table's CREATE TABLE text. Loco writes `( "id" integer NOT NULL PRIMARY KEY
+# AUTOINCREMENT, .. NULL )`, Rails `("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, ..)`: the same table, spelled differently, and moving it
+# means re-blessing every SQLite DDL snapshot. The text is reduced to its CHECK constraints (the column list, indexes and foreign keys, which
+# carry the schema, are compared as they are). D1861 items 1-3 are done, so nothing else is removed from either side.
 _CHECK = re.compile(r"(?:constraint (\w+) )?check \(((?:[^()]|\([^()]*\))*)\)")
 
 
 def expected_diff(app, dialect, value):
-    if app != "migrations":
+    if app != "migrations" or dialect != "sqlite":
         return value
 
     def walk(v):
         if isinstance(v, dict):
             out = {}
             for k, x in v.items():
-                if k == "sql" and dialect == "sqlite" and isinstance(x, list):
+                if k == "sql" and isinstance(x, list):
                     checks = [f"{n or '~'}|{e}" for sql in x for n, e in _CHECK.findall(sql)]
-                    out["checks"] = sorted(c for c in checks if not c.startswith(("loco_len_", "loco_range_")))
-                elif k == "cols" and dialect == "postgres":
-                    out[k] = [c.replace("timestamp with time zone", "timestamp without time zone") for c in x]
+                    out["checks"] = sorted(checks)
                 else:
                     out[k] = walk(x)
             return out

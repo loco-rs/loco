@@ -19,7 +19,6 @@ use super::recorded::{
     UniqueSpec,
 };
 use crate::pg_value::PgKind;
-use crate::render::ddl::short_name;
 use crate::types::{Bind, SqlType};
 
 /// A column default: a value (`0`, `"draft"`, `true`, …), SQL (`DefaultValue::sql`), or
@@ -193,10 +192,6 @@ impl Op {
             .iter()
             .any(|s| matches!(s, DdlOp::AddIndex(i) | DdlOp::RemoveIndex(i) if i.concurrently))
     }
-}
-
-fn join_names(columns: &[String]) -> String {
-    columns.join("_")
 }
 
 /// Rails' index name: `index_<table>_on_<a>_and_<b>` (`catalog::index_name`).
@@ -1320,8 +1315,8 @@ pub struct TimestampsBuilder {
 impl TimestampsBuilder {
     pub(super) fn new() -> Self {
         Self {
-            created: ColumnBuilder::new("created_at", ColType::Timestamp),
-            updated: ColumnBuilder::new("updated_at", ColType::Timestamp),
+            created: ColumnBuilder::new("created_at", datetime_col()),
+            updated: ColumnBuilder::new("updated_at", datetime_col()),
         }
     }
 
@@ -1851,7 +1846,7 @@ impl TableBuilder {
 
     /// `deleted_at`, a nullable timestamp (§6.7).
     pub fn soft_delete(&mut self) -> &mut ColumnBuilder {
-        self.push_column("deleted_at", ColType::Timestamp).null()
+        self.push_column("deleted_at", datetime_col()).null()
     }
 
     /// `lock_version integer NOT NULL DEFAULT 0` (§6.4).

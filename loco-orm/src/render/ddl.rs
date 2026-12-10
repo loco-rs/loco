@@ -418,7 +418,7 @@ fn collation_sql(collation: &CollationDef, dialect: Dialect) -> Result<String> {
 
 /// The checks Loco derives from a column's type: enum membership on both dialects,
 /// and on SQLite the range and length checks of §9.6.
-fn derived_checks(table: &str, column: &ColumnDef, dialect: Dialect) -> Vec<String> {
+fn derived_checks(column: &ColumnDef, dialect: Dialect) -> Vec<String> {
     let name = quote(&column.name);
     let mut out = Vec::new();
     match &column.ty {
@@ -436,44 +436,11 @@ fn derived_checks(table: &str, column: &ColumnDef, dialect: Dialect) -> Vec<Stri
         }
         _ => {}
     }
-    if dialect == Dialect::Sqlite && !column.identity {
-        let range = match column.ty {
-            ColType::SmallInt => Some((i64::from(i16::MIN), i64::from(i16::MAX))),
-            ColType::Integer => Some((i64::from(i32::MIN), i64::from(i32::MAX))),
-            _ => None,
-        };
-        if let Some((low, high)) = range {
-            let constraint = short_name(&format!("loco_range_{table}_{}", column.name));
-            out.push(format!(
-                "CONSTRAINT {} CHECK ({name} BETWEEN {low} AND {high})",
-                quote(&constraint)
-            ));
-        } else if matches!(column.ty, ColType::BigInt) {
-            // SQLite turns an overflowing `big + 1` into a REAL and stores it in the column;
-            // PostgreSQL raises 22003. Only an integer (or NULL) may live in a bigint column.
-            let constraint = short_name(&format!("loco_range_{table}_{}", column.name));
-            out.push(format!(
-                "CONSTRAINT {} CHECK (typeof({name}) IN ('integer', 'null'))",
-                quote(&constraint)
-            ));
-        }
-        let limit = match column.ty {
-            ColType::String(Some(n)) | ColType::Char(n) => Some(n),
-            _ => None,
-        };
-        if let Some(n) = limit {
-            let constraint = short_name(&format!("loco_len_{table}_{}", column.name));
-            out.push(format!(
-                "CONSTRAINT {} CHECK (length({name}) <= {n})",
-                quote(&constraint)
-            ));
-        }
-    }
     out
 }
 
 /// Everything after the type: nullability, default, keys, collation, checks.
-fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<String> {
+fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     let mut parts: Vec<String> = Vec::new();
     if column.identity {
         if dialect == Dialect::Sqlite {
@@ -529,7 +496,7 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
     if let Some(check) = &column.check {
         parts.push(format!("CHECK ({check})"));
     }
-    parts.extend(derived_checks(table, column, dialect));
+    parts.extend(derived_checks(column, dialect));
     Ok(parts.join(" "))
 }
 
@@ -643,7 +610,7 @@ fn create_table(
             "{} {} {}",
             quote(&column.name),
             column_type_sql(column, dialect)?,
-            column_spec(&def.name, column, dialect)?
+            column_spec(column, dialect)?
         ));
     }
     if !def.primary_key.is_empty() {
@@ -1067,7 +1034,7 @@ fn add_column(
             if if_not_exists { "IF NOT EXISTS " } else { "" },
             quote(&column.name),
             column_type_sql(column, dialect)?,
-            column_spec(table, column, dialect)?
+            column_spec(column, dialect)?
         ),
     ))
 }

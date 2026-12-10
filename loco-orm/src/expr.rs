@@ -84,7 +84,8 @@ pub struct Cond<S> {
 /// An association condition Rails writes as a join (`joins(:a).where.not(a: { id: nil })`,
 /// `left_outer_joins(:a).where(a: { id: nil })`): the join, then the test on the joined table.
 #[derive(Clone)]
-pub(crate) struct Lift {
+#[doc(hidden)]
+pub struct Lift {
     /// Join the relation's chain (`INNER`, or `LEFT` when `true`); answers the target's name in the query.
     pub(crate) push: fn(&mut crate::ast::SelectAst, bool) -> &'static str,
     /// The target's column the join compares: `IS NULL` for `missing`, `IS NOT NULL` for `associated`.
@@ -94,7 +95,8 @@ pub(crate) struct Lift {
 
 /// The `AND`ed parts of a [`Cond`] a join replaces, and the rest.
 #[derive(Clone)]
-pub(crate) struct Lifted {
+#[doc(hidden)]
+pub struct Lifted {
     pub(crate) parts: Vec<Lift>,
     pub(crate) rest: Node,
 }

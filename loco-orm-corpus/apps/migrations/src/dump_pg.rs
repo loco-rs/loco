@@ -19,8 +19,8 @@ pub fn schema(s: &mut Schema) {
         t.time("alarm").precision(6).null();
         t.binary("avatar").null();
         t.json("prefs").null();
-        t.timestamp("created_at");
-        t.timestamp("updated_at");
+        t.datetime("created_at");
+        t.datetime("updated_at");
         t.string("handle").limit(60).null();
         t.integer("score").default(7);
         t.index(Vec::<&str>::new()).expression("lower(email::text)").name("idx_accounts_lower_email");
@@ -39,8 +39,8 @@ pub fn schema(s: &mut Schema) {
         t.string("author_type").null();
         t.big_integer("author_id").null();
         t.text("body").null();
-        t.timestamp("created_at");
-        t.timestamp("updated_at");
+        t.datetime("created_at");
+        t.datetime("updated_at");
         t.index(["author_type", "author_id"]).name("index_comments_on_author");
         t.index("post_id").name("index_comments_on_post_id");
     });
@@ -57,8 +57,8 @@ pub fn schema(s: &mut Schema) {
         t.string("headline");
         t.text("body");
         t.integer("views");
-        t.timestamp("created_at");
-        t.timestamp("updated_at");
+        t.datetime("created_at");
+        t.datetime("updated_at");
         t.index("account_id").name("index_posts_on_account_id");
         t.index(["account_id", "headline"]).name("index_posts_on_account_id_and_headline").unique();
         t.check("posts_views_nonneg", "views >= 0");

@@ -186,18 +186,20 @@ async fn tables_changed_by_execute_are_reflected_live() {
 }
 
 #[tokio::test]
-async fn range_and_length_checks_are_typed() {
+async fn sqlite_has_no_range_or_length_checks() {
+    // Rails' SQLite3 adapter emits no length or integer-range CHECK, and SQLite accepts the write (D1861): the
+    // column holds what it is given. PostgreSQL raises (`ValueTooLong` / `ValueOutOfRange`), see kpi12_sval.
     let db = seeded().await;
-    let err = raw::execute("INSERT INTO authors (name) VALUES ('abcdefghijk')")
+    let n = raw::execute("INSERT INTO authors (name) VALUES ('abcdefghijk')")
         .run(&db)
         .await
-        .unwrap_err();
-    assert!(matches!(err, Error::ValueTooLong { .. }), "{err:?}");
-    let err = raw::execute("UPDATE authors SET rank = 3000000000")
+        .unwrap();
+    assert_eq!(n, 1);
+    let n = raw::execute("UPDATE authors SET rank = 3000000000")
         .run(&db)
         .await
-        .unwrap_err();
-    assert!(matches!(err, Error::ValueOutOfRange { .. }), "{err:?}");
+        .unwrap();
+    assert!(n >= 1);
 }
 
 #[tokio::test]

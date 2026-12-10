@@ -188,8 +188,8 @@ async fn precision_and_timestamps_options_sql() {
         [
             "CREATE TABLE \"events\" ( \"id\" bigserial PRIMARY KEY, \"at\" timestamp(6) NOT NULL, \"plain\" timestamp NOT NULL, \
           \"seen\" timestamp(3) with time zone NULL, \"e\" numeric NOT NULL, \
-          \"created_at\" timestamp(0) with time zone NULL, \
-          \"updated_at\" timestamp(0) with time zone NULL )"
+          \"created_at\" timestamp(0) NULL, \
+          \"updated_at\" timestamp(0) NULL )"
         ]
     );
     for db in dbs("r1_precision").await {
