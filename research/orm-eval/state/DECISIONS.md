@@ -2602,3 +2602,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2201 | XC | va_features::sqlite red: the test predates D1850 (an update validates the whole record); test and guide fixed | decisions/D2201.md |
 | D2202 | XC | corpus app `delegatedtype` (8 steps, 0 differences SQLite+PG): delegated_type predicates, scopes, ids, loads, second declaration, build, dependent; `morph_to(.., dependent = delete)` | decisions/D2202.md |
 | D2800 | XI | i18nerr2 corpus app (18 steps, 0 diffs): message catalog formats (`errors.format`, model/attribute formats behind customize), `%{value}`/`%{model}`, `errors.attributes` scope, `lookup_ancestors` for messages, plural model names, `%{errors}` | decisions/D2800.md |
+| D2105 | XB | txcallbacksx2 corpus app (7 steps, 0 diffs): rollback callbacks run once per row in first-seen order | decisions/D2105.md |

@@ -166,7 +166,7 @@ The derived table name follows Rails' inflector: a word already ending in `s` is
 | `Attr<T: AttributeType>` (`IntegerAttr`, `FloatAttr`, `StringAttr<L>`, `DateTimeAttr<P, L, S>`) | Rails `attribute :x, :integer` over a column (D266): the field type does the user-input cast (`Attr::cast`) and carries the options Rails forwards to the type (`limit`, `precision`, `scale`) |
 | `#[column(char(8))]` | fixed-width `char(n)`; read policy §9.3 |
 | `#[column(max_len = 255)]` | declared `varchar` limit; checked before the statement is sent → `Error::ValueTooLong` |
-| `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; checked before send → `Error::ValueOutOfRange`; without it a `Decimal` field is an unbounded `numeric` column (`t.decimal_unbounded`, D262) |
+| `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; an assigned value is rounded to the scale, half away from zero, as Rails' decimal cast does (D2503, guide §543); the precision is the database's to enforce; without it a `Decimal` field is an unbounded `numeric` column (`t.decimal_unbounded`, D262) |
 | `#[key]` | this field is the primary key (when it is not called `id`) |
 | `#[key(auto)]` | database-generated key; implied for an integer `Id<Self>` named `id` |
 | `#[key(generate = Uuid::now_v7)]` | key produced by the application at `create` when not set |
@@ -3675,3 +3675,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2103 (XB): `#[column(default_function)]` (a database function or sequence default): assigning nil on a create shape leaves the column out of the `INSERT`, so the default fills it, as Rails' partial inserts do; guide §531.
 - `#[morph_to(.., dependent = delete)]` (D2202, guide §539).
 - Message catalogs (D2800, guide §543): `Messages::{format, model_format, attribute_format, customize_full_message, global_attribute_message, model_name_forms, human_model_name_count, human_attribute}`; `%{value}` and `%{model}` in every message, a rule's own `message` interpolated, `lookup_ancestors` for message scopes, `%{errors}` in `record_invalid`; `inclusion = ["a", "b"]` on a `String`.
+- D2105 (XB): after-rollback callbacks run once per row per transaction (savepoint, error, rollback) with the row's whole-transaction action, in first-seen order, as Rails `unique_records`; guide §544.

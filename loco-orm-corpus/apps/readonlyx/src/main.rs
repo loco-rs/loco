@@ -1,6 +1,6 @@
-//! Readonlyx, Loco side. `readonlyx setup <sqlite-path>` runs the migrations and gen.rs;
-//! `readonlyx schema <url>` migrates only (PG tier); `readonlyx run <sqlite-path|url> [steps..]`
-//! prints one `{"step","value"}` line per step.
+//! Readonlyx (readonlyx), Loco side (KPI 16 maturity workload). `readonlyx setup <sqlite-path>`
+//! runs the migrations and gen.rs; `readonlyx schema <pg-url>` migrations only (PG tier);
+//! `readonlyx run <path-or-pg-url> [R01 ..]` prints one `{"step","value"}` line per step.
 
 #[path = "../gen.rs"]
 mod r#gen;
@@ -12,7 +12,7 @@ async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (cmd, path) = (args.first().map(String::as_str), args.get(1));
     let (Some(cmd), Some(path)) = (cmd, path) else {
-        eprintln!("usage: readonlyx setup|schema|run <sqlite-path|url> [steps..]");
+        eprintln!("usage: readonlyx setup|schema|run <path> [steps..]");
         std::process::exit(2);
     };
     let url = if path.starts_with("postgres") {
@@ -35,17 +35,17 @@ async fn main() {
             r#gen::seed(&url).await.expect("seed");
         }
         "run" => {
+            let now = chrono::DateTime::from_timestamp(r#gen::NOW_SECS, 0).unwrap();
             let opts = loco_orm::ConnectOptions::new(url.clone())
-                .max_connections(8)
-                .clock(loco_orm::FixedClock(
-                    chrono::TimeZone::with_ymd_and_hms(&chrono::Utc, 2026, 12, 10, 12, 0, 0)
-                        .unwrap(),
-                ));
+                .max_connections(40)
+                .clock(loco_orm::FixedClock(now));
             let db = loco_orm::prelude::Db::connect_with(opts)
                 .await
                 .expect("connect");
-            steps::URL.set(url.clone()).ok();
-            steps::install(&db);
+            steps::PG.store(
+                path.starts_with("postgres"),
+                std::sync::atomic::Ordering::Relaxed,
+            );
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
