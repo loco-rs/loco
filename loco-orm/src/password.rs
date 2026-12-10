@@ -140,9 +140,10 @@ pub trait ResetsPassword: SecurePassword {
         Self::Model: crate::model::Keyed + crate::model::GeneratesTokens,
         <Self::Model as crate::model::Keyed>::Key: serde::Serialize + serde::de::DeserializeOwned,
     {
-        <Self::Model as crate::model::GeneratesTokens>::find_by_token_for_or_fail::<ResetToken<Self>, E>(
-            token, db,
-        )
+        <Self::Model as crate::model::GeneratesTokens>::find_by_token_for_or_fail::<
+            ResetToken<Self>,
+            E,
+        >(token, db)
     }
 }
 
@@ -157,7 +158,8 @@ where
     C::Model: crate::model::Keyed,
 {
     const NAME: &'static str = C::RESET_NAME;
-    const EXPIRES_IN: Option<std::time::Duration> = Some(std::time::Duration::from_secs(C::RESET_EXPIRES_IN));
+    const EXPIRES_IN: Option<std::time::Duration> =
+        Some(std::time::Duration::from_secs(C::RESET_EXPIRES_IN));
     type Data = Option<String>;
     fn data(record: &C::Model) -> Option<String> {
         // `password_salt.last(10)`: the salt is the first 29 characters of a bcrypt digest.

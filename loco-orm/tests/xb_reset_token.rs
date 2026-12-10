@@ -31,10 +31,22 @@ async fn reset_token_is_per_column_and_ends_with_the_password() {
         .run(&db)
         .await
         .unwrap();
-    assert_eq!(<member::password_digest as ResetsPassword>::RESET_NAME, "password_reset");
-    assert_eq!(<member::password_digest as ResetsPassword>::RESET_EXPIRES_IN, 900);
-    assert_eq!(<member::backup_digest as ResetsPassword>::RESET_NAME, "backup_reset");
-    assert_eq!(<member::backup_digest as ResetsPassword>::RESET_EXPIRES_IN, 60);
+    assert_eq!(
+        <member::password_digest as ResetsPassword>::RESET_NAME,
+        "password_reset"
+    );
+    assert_eq!(
+        <member::password_digest as ResetsPassword>::RESET_EXPIRES_IN,
+        900
+    );
+    assert_eq!(
+        <member::backup_digest as ResetsPassword>::RESET_NAME,
+        "backup_reset"
+    );
+    assert_eq!(
+        <member::backup_digest as ResetsPassword>::RESET_EXPIRES_IN,
+        60
+    );
     let m = Member::new()
         .email("a@x")
         .password_digest(Some(Member::password_digest.digest("one").unwrap()))
@@ -43,20 +55,34 @@ async fn reset_token_is_per_column_and_ends_with_the_password() {
         .unwrap();
     let token = Member::password_digest.reset_token(&m, &db).unwrap();
     assert_eq!(
-        Member::password_digest.find_by_reset_token(&token, &db).await.unwrap().map(|u| u.id),
+        Member::password_digest
+            .find_by_reset_token(&token, &db)
+            .await
+            .unwrap()
+            .map(|u| u.id),
         Some(m.id)
     );
-    assert!(Member::backup_digest.find_by_reset_token(&token, &db).await.unwrap().is_none());
+    assert!(Member::backup_digest
+        .find_by_reset_token(&token, &db)
+        .await
+        .unwrap()
+        .is_none());
     let m = m
         .change()
         .password_digest(Some(Member::password_digest.digest("one").unwrap()))
         .update(&db)
         .await
         .unwrap();
-    assert!(Member::password_digest.find_by_reset_token(&token, &db).await.unwrap().is_none());
-    let fresh = Member::password_digest.reset_token(&m, &db).unwrap();
-    assert!(Member::find_by_token_for::<ResetToken<member::password_digest>, _>(&fresh, &db)
+    assert!(Member::password_digest
+        .find_by_reset_token(&token, &db)
         .await
         .unwrap()
-        .is_some());
+        .is_none());
+    let fresh = Member::password_digest.reset_token(&m, &db).unwrap();
+    assert!(
+        Member::find_by_token_for::<ResetToken<member::password_digest>, _>(&fresh, &db)
+            .await
+            .unwrap()
+            .is_some()
+    );
 }

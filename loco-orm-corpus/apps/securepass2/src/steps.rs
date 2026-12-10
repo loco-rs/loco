@@ -35,7 +35,9 @@ async fn make(email: &str, db: &Db) -> User {
     User::new()
         .email(email)
         .password_digest(Some(User::password_digest.digest("abc123").unwrap()))
-        .recovery_password_digest(Some(User::recovery_password_digest.digest("recover").unwrap()))
+        .recovery_password_digest(Some(
+            User::recovery_password_digest.digest("recover").unwrap(),
+        ))
         .created_at(now())
         .updated_at(now())
         .create(db)
@@ -58,11 +60,19 @@ fn outcome<T>(r: loco_orm::Result<T>) -> Value {
 }
 
 async fn found(token: &str, db: &Db) -> Option<String> {
-    User::password_digest.find_by_reset_token(token, db).await.unwrap().map(|u| u.email)
+    User::password_digest
+        .find_by_reset_token(token, db)
+        .await
+        .unwrap()
+        .map(|u| u.email)
 }
 
 async fn found_recovery(token: &str, db: &Db) -> Option<String> {
-    User::recovery_password_digest.find_by_reset_token(token, db).await.unwrap().map(|u| u.email)
+    User::recovery_password_digest
+        .find_by_reset_token(token, db)
+        .await
+        .unwrap()
+        .map(|u| u.email)
 }
 
 /// P01 the default reset token: found, bad token, expiry at fifteen minutes.
@@ -87,7 +97,12 @@ async fn p02(db: &Db) -> Value {
     let u = u.change().email("p02-new@x").update(db).await.unwrap();
     let after_email = found(&token, db).await;
     let same_pw = User::password_digest.digest("abc123").unwrap();
-    let u = u.change().password_digest(Some(same_pw)).update(db).await.unwrap();
+    let u = u
+        .change()
+        .password_digest(Some(same_pw))
+        .update(db)
+        .await
+        .unwrap();
     let after_same_password = found(&token, db).await;
     let fresh = User::password_digest.reset_token(&u, db).unwrap();
     json!({"after_email": after_email, "after_same_password": after_same_password, "fresh": found(&fresh, db).await})
@@ -120,11 +135,22 @@ async fn p04(db: &Db) -> Value {
 async fn p05(db: &Db) -> Value {
     let u = make("p05@x", db).await;
     let token = User::password_digest.reset_token(&u, db).unwrap();
-    let bang = |t: String| async move { outcome(User::password_digest.find_by_reset_token_or_fail(&t, db).await) };
+    let bang = |t: String| async move {
+        outcome(
+            User::password_digest
+                .find_by_reset_token_or_fail(&t, db)
+                .await,
+        )
+    };
     let ok = bang(token.clone()).await;
     let bad = bang("nope".to_owned()).await;
     let expired = at(901, bang(token.clone())).await;
-    let u = u.change().password_digest(Some(User::password_digest.digest("other").unwrap())).update(db).await.unwrap();
+    let u = u
+        .change()
+        .password_digest(Some(User::password_digest.digest("other").unwrap()))
+        .update(db)
+        .await
+        .unwrap();
     let changed = bang(token.clone()).await;
     let fresh = User::password_digest.reset_token(&u, db).unwrap();
     u.delete(db).await.unwrap();

@@ -388,3 +388,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 542 | [Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)](callbacks-and-validations.md#542-saved-changes-inherited-and-skipped-callbacks-destroy-order-xi-d1925) | callbacks-and-validations |
 | 543 | [`decimal(p, s)` rounds on assignment (XF, D2503)](models-and-types.md#543-decimalp-s-rounds-on-assignment-xf-d2503) | models-and-types |
 | 544 | [Rollback callbacks run once per row (XB, D2105)](callbacks-and-validations.md#544-rollback-callbacks-run-once-per-row-xb-d2105) | callbacks-and-validations |
+| 545 | [The password reset token (XB, D2107)](models-and-types.md#545-the-password-reset-token-xb-d2107) | models-and-types |

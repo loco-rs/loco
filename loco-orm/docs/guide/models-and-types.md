@@ -1762,3 +1762,7 @@ pub struct Price {
 
 The precision (`p`) is not checked here: PostgreSQL refuses an overflowing `numeric(p, s)` itself (`value_out_of_range`) and
 SQLite, like Rails on SQLite, stores what it is given. `tests/xf_decimal_scale.rs` runs this on SQLite and PostgreSQL.
+
+## 545. The password reset token (XB, D2107)
+
+Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user, db)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token, db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.

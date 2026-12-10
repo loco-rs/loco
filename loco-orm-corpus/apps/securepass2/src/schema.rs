@@ -25,10 +25,13 @@ impl Change for CreateUsers {
 }
 
 pub async fn migrate(db: &Db) {
-    Migrator::new(db, Migrations::new().add(20260401000003, "create_securepass2", CreateUsers))
-        .up()
-        .await
-        .expect("migrate");
+    Migrator::new(
+        db,
+        Migrations::new().add(20260401000003, "create_securepass2", CreateUsers),
+    )
+    .up()
+    .await
+    .expect("migrate");
 }
 
 /// Seconds the clock is past the corpus instant (Rails `travel_to(NOW + n)`).
