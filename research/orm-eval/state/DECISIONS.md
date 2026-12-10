@@ -2219,6 +2219,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1809 | coord | 5 PG hstore rows (cast-on-write R17, YAML/serialize R09, to_unsafe_h R14) + 9 range time-zone-awareness rows R07 (EA D1851) | decisions/D1809.md |
 | D1810 | coord | PG range exclusive-begin ArgumentError row n/a(R17): PgRange takes Excluded on either bound, so the error cannot arise (EA D1952) | decisions/D1810.md |
 | D1811 | coord | 4 per-connection pool rows (allow_preconnect flag x3, per-connection jitter) n/a(R17): sqlx pool has no per-connection flags; one max_lifetime per pool (EA D1953) | decisions/D1811.md |
+| D1812 | coord | cargo.sh prunes stale test executables (>2h) and incremental dirs when <20 GB free; disk-full stalled verify 116 and two units | decisions/D1812.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.
@@ -2230,6 +2231,18 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D1044 | BE | deferred(sti) flip ruling: no manifest row has an sti status (all are historical `was:` tags on port rows); nothing to flip | decisions/D1044.md |
 | D1045 | BE | KPI 17 round 3 conference corpus app: nested has_many through, preload vs eager_load, merge, or/and/not, calculations over joins; 10 steps 0 diffs SQLite+PG; `missing` NOT EXISTS vs Rails left-join noted | decisions/D1045.md |
 | D1115 | SX | structure-dump audit: all 24 rows covered by ST structure.rs and its tests; no gap, no new API | decisions/D1115.md |
+| D1116 | SX | KPI17 stockroom corpus round: I01..I10 0 diffs on SQLite and PG, no loco-orm defect | decisions/D1116.md |
+| D1117 | SX | insert_many with mixed keys stays lenient: unset column is DEFAULT per row, test on SQLite and PG | decisions/D1117.md |
+| D1118 | SX | KPI17 medrecords app 0 diffs SQLite+PG; fixes: -sis plurals (diagnoses), after_validation runs on failed rules | decisions/D1118.md |
+| D1119 | SX | inflector is a faithful port of ActiveSupport pluralize/singularize with the ActiveSupport table test; supersedes ad-hoc -sis and courses fixes | decisions/D1119.md |
+| D1120 | SX | guide doctests: stray fences/spliced STI block/int-enum API fixed; only querying.md (PY) still fails | decisions/D1120.md |
+| D1121 | SX | guide §455 teaches 13 unguided public names; spliced RF stubs removed, 8 sketches ignored; guide doctests 218/0 | decisions/D1121.md |
+
+## D753 (MG) soft delete already built; guide made it findable, gotchas compiled
+git grep over origin/claude/orm-unit-* and HEAD: `#[soft_delete]`, default exclusion, `with_deleted`/`only_deleted`, `restore`, `force_delete` exist (D215, tests/so_features.rs). t10 failed on a timestamp-precision assert, not a missing feature; the guide misled by calling it "planned" in basics §2 and associations. Fixed those, and added basics §460 with 6 compiled examples (Option finders, NotFound struct variant, kinds_on iterator, by-value delete/change, db_enum derives, group_by/having/select order). Nothing rebuilt.
+| D926 | CM | KPI 12 aggregate battery (count_distinct/sum/avg/min/max/group_by/having) across pool, tx, savepoints, pool_size_1, current_thread on SQLite and PG; no src change | decisions/D926.md |
+| D927 | CM | Query::stream(db): typed row stream over a driver cursor (SQLite + PG), bounded read-ahead, drop cancels; stream.interleaved cursor battery | decisions/D927.md |
+| D928 | CM | KPI 12 lock cells (for_update/for_share/skip_locked/nowait/lock_version) across pool, tx, savepoints, pool_size_1, current_thread plus PG contention; stmt_timeout test made deterministic | decisions/D928.md |
 | D929 | CM | KPI 12 preload cells (nested/filtered/count with soft, null, zero-row inputs) across pool, tx, savepoints, pool_size_1, current_thread on SQLite and PG; no src change | decisions/D929.md |
 | D709 | EA | pg-range: 30 of 61 rows ported as native tests over `PgRange<T>` (values, create/update, escaped, unbounded, usec, where, update_all, column kinds); 31 stay `deferred(pg-range)` (custom range types, tz-aware attrs, type_cast_for_schema, Ruby string coercion) | decisions/D709.md |
 | D710 | EA | `#[cte]` marker: a struct is a keyless read-only common table with `X::from(select)` and `X::recursive(base, step)`; expands to `#[model(table, view)]`; tests on SQLite + Postgres | decisions/D710.md |
