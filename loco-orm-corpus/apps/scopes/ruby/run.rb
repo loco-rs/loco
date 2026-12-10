@@ -1,6 +1,7 @@
 # Scopes, ActiveRecord side (D1855). `ruby run.rb <db> [L01 ..]` prints one
 # {"step","value"} line per step. Loco's migrations own the schema: this file only declares models.
 require "active_record"
+require_relative "../../stats"
 require "json"
 require "time"
 require "bigdecimal"
@@ -160,5 +161,5 @@ end
 
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
-  puts JSON.generate({ step: id, value: f.call })
+  puts JSON.generate({ step: id, value: with_stats(id) { f.call } })
 end

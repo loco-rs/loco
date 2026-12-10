@@ -1,6 +1,7 @@
 # Ledger, ActiveRecord side (PLAN 5A.3). `ruby run.rb <sqlite-path> [G01 ..]` prints one
 # {"step","value"} line per step. Loco's migrations own the schema: this file only declares models.
 require "active_record"
+require_relative "../../stats"
 require "json"
 require "bigdecimal"
 require "active_support/testing/time_helpers"
@@ -1086,5 +1087,5 @@ STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
   next if !IS_PG && PG_ONLY.include?(id)
   travel_to(NOW)
-  puts JSON.generate({ step: id, value: f.call })
+  puts JSON.generate({ step: id, value: with_stats(id) { f.call } })
 end

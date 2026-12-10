@@ -2251,6 +2251,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1846 | XA | corpus app `locks`: 17 steps (with_lock, lock SQL, optimistic, savepoints, isolation, advisory), 0 diffs on SQLite and PG | decisions/D1846.md |
 | D1851 | XA | corpus app `attributes`: 18 steps; Loco fixes: dirty tracking normalizes, `Attr<T>` NOT NULL setters | decisions/D1851.md |
 | D1855 | XA | corpus app `scopes`: 18 steps (default scope, named scopes, merge, rewhere/reorder/reselect, none, extending), 0 diffs on SQLite and PG | decisions/D1855.md |
+| D1858 | XA | statement-count benchmark, Loco vs ActiveRecord on scopes, lms, ledger (stmt_bench.py); ledger N+1 in app code fixed, xa_stmt_count test | decisions/D1858.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |
