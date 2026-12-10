@@ -11,3 +11,4 @@
 )]
 
 mod sqlite3_quoting;
+mod postgresql_enum;
