@@ -50,7 +50,9 @@ area = "adapters"
 ruby = "test_type_cast_true"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3004"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_type_cast_false"
@@ -59,7 +61,9 @@ area = "adapters"
 ruby = "test_type_cast_false"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3004"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_type_cast_bigdecimal"
@@ -68,7 +72,9 @@ area = "adapters"
 ruby = "test_type_cast_bigdecimal"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3004"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_quoting_binary_strings"
@@ -77,7 +83,9 @@ area = "adapters"
 ruby = "test_quoting_binary_strings"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3004"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_quoted_time_returns_date_qualified_time"
@@ -86,7 +94,9 @@ area = "adapters"
 ruby = "test_quoted_time_returns_date_qualified_time"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3004"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_quoted_time_normalizes_date_qualified_time"
@@ -95,7 +105,9 @@ area = "adapters"
 ruby = "test_quoted_time_normalizes_date_qualified_time"
 class = "SQLite3QuotingTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3004"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__quoting__test_quoted_time_dst_utc"

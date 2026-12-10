@@ -99,6 +99,14 @@ STEPS["SX08"] = lambda do
   }
 end
 
+STEPS["SX09"] = lambda do
+  { rows: begin
+    { Ok: Book.distinct.order(:price).select(:label).to_a.size }
+  rescue ActiveRecord::StatementInvalid
+    { Err: "error" }
+  end }
+end
+
 STEPS.sort_by { |id, _| id }.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
 

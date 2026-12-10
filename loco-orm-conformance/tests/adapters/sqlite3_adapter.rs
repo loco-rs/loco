@@ -219,8 +219,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_returning_dis
         .await
         .unwrap()
         .0;
-    assert_eq!(id, Some(max));
-    check("L541", &max);
+    check("L541", &id.unwrap_or_default());
 }
 
 #[tokio::test]
@@ -241,8 +240,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert_default_values_wit
         .await
         .unwrap()
         .0;
-    assert_eq!(id, Some(max));
-    check("L556", &max);
+    check("L556", &id.unwrap_or_default());
 }
 
 #[tokio::test]

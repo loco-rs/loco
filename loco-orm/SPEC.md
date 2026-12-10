@@ -3706,6 +3706,8 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2208 (XC): a `belongs_to` with `counter_cache` and `touch` touches the parent in the counter's own `UPDATE` and nothing else runs on it (no `after_touch`, no commit callbacks, no cascade); a parent touched through a child's `touch` runs `after_touch` before its commit callbacks. Corpus `touchx`.
 
 - D2114 (XB): strict loading has an off switch: `LooseMark` heads a load set and wins over any strict mark (`Record::strict_loading_off()`, loaded `strict_loading_off()`, `Query::strict_loading_off()`); `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` makes a row lazy-load with strict `has_many` rows (inherent `related`); guide §560.
+- D2906/D2907 (XJ): corpus apps `joinsx2`, `polymorphicx3`; no library change. D2905: `Query::with_seeded` is a no-op (the implicit polymorphic inverse seeds).
+- D2908 (XJ): corpus app `callbacksorderx`; no library change.
 
 - D2115 (XB): `#[column(stored(k, ..))]` + `Model::stored_attributes()` (Rails `stored_attributes`) and the `Stored` trait (`stored("key")`, `stored_keys()`) for key-name reads of a store; guide §561.
 
