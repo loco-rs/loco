@@ -805,3 +805,4 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | pg-foreign-table | SA | CLOSED (D954): foreign_tables / foreign_table_exists reflection, data_source_exists includes them; manifest statuses stay deferred(pg-foreign-table) per D960 | D954 |
 | pg-enum-ddl | SA | CLOSED (D955): drop_enum_if_exists, schema-qualified table_exists, reversible enum steps tested; manifest statuses stay deferred(pg-enum-ddl) per D960 | D955 |
 | sqlite-extract | SA | CLOSED (D956): extract on SQLite via strftime/date; found by the library workload | D956 |
+| kpi12-ctx | CM | PARTIAL (D918): 14 of 22 contexts now execute the find/write battery; conc.*, tx.failed, cancel, stream.interleaved, stmt_cache.evict, tz.non_utc remain | D918 |
