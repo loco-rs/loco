@@ -17,5 +17,5 @@ afterwards.
 
 B01-B07 write with `.no_touch()`, the documented form of Rails' bare `UPDATE` (basics §5). B08 is the default:
 Loco's `update_all` also sets `updated_at` (and moves a lock column), Rails' does not (`relation.rb:602-642`). B08
-differs on SQLite and PostgreSQL, **pending the coordinator's ruling** (no EXPECTED_DIFF); the final `topics` table
+differs on SQLite and PostgreSQL, **pending queue 80** (ruling 16:08: `update_all` becomes a bare `UPDATE`, stamping opt-in `.touch()`, `.no_touch()` goes; no EXPECTED_DIFF); the final `topics` table
 diff follows from it.
