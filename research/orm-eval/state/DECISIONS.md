@@ -2287,6 +2287,7 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D1120 | SX | guide doctests: stray fences/spliced STI block/int-enum API fixed; only querying.md (PY) still fails | decisions/D1120.md |
 | D1121 | SX | guide §455 teaches 13 unguided public names; spliced RF stubs removed, 8 sketches ignored; guide doctests 218/0 | decisions/D1121.md |
 | D1122 | SX | guide: 4 ignored blocks outside querying.md now compile (no_run); 2 pseudo-code blocks keep ignore with a reason | decisions/D1122.md |
+| D1123 | SX | encryption.md joins the guide doctests: 5 blocks, 4 run, 1 no_run | decisions/D1123.md |
 
 ## D753 (MG) soft delete already built; guide made it findable, gotchas compiled
 git grep over origin/claude/orm-unit-* and HEAD: `#[soft_delete]`, default exclusion, `with_deleted`/`only_deleted`, `restore`, `force_delete` exist (D215, tests/so_features.rs). t10 failed on a timestamp-precision assert, not a missing feature; the guide misled by calling it "planned" in basics §2 and associations. Fixed those, and added basics §460 with 6 compiled examples (Option finders, NotFound struct variant, kinds_on iterator, by-value delete/change, db_enum derives, group_by/having/select order). Nothing rebuilt.
