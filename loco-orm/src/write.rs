@@ -2753,13 +2753,24 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             assoc::cascade_key::<M, E>(&record, &stored, hop, db).await?;
         }
         settle_with::<M, E, K>(&stored, Op::Update, db, pending, kids).await?;
-        let changes = dirty::diff::<M>(
+        let mut changes = dirty::diff::<M>(
             &record.__binds(),
             M::COLUMNS
                 .iter()
                 .map(|c| c.name)
                 .zip(stored.__binds().into_iter().map(Some)),
         );
+        // `attribute_will_change!`: the forced column is a saved change with the same value on both
+        // sides (Rails keeps `[v, v]` in `saved_changes`).
+        let after = stored.__binds();
+        for (name, was) in &forced {
+            if changes.iter().any(|c| c.column().name() == *name) {
+                continue;
+            }
+            if let Some(at) = M::COLUMNS.iter().position(|c| c.name == *name) {
+                changes.push(dirty::AttributeChange::new(name, was.clone(), after.get(at).cloned()));
+            }
+        }
         Ok((stored, changes))
     }
 }
