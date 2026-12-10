@@ -25,6 +25,8 @@ pub(super) struct Live {
     pub indexes: Vec<IndexDef>,
     /// Views that read the table, with their `SELECT`.
     pub views: Vec<(String, String)>,
+    /// `CREATE TRIGGER` statements on the table, as `sqlite_master` has them.
+    pub triggers: Vec<String>,
 }
 
 fn unsupported(feature: &'static str) -> Error {
@@ -105,10 +107,22 @@ pub(super) async fn read<E: Executor>(exec: &E, table: &str) -> Result<Option<Li
             views.push((name, select));
         }
     }
+    // SQLite drops a table's triggers with it: the rebuild replays them (the 12-step ALTER).
+    let triggers = exec
+        .__fetch(text_stmt(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?1 \
+             AND sql IS NOT NULL ORDER BY rowid",
+            vec![Bind::Text(table.to_owned())],
+        ))
+        .await?
+        .iter()
+        .filter_map(|r| r.get_string(0).transpose())
+        .collect::<Result<Vec<_>>>()?;
     Ok(Some(Live {
         def,
         indexes,
         views,
+        triggers,
     }))
 }
 

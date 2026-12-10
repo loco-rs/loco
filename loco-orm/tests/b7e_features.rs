@@ -5,6 +5,7 @@
 //! SQLite always and PostgreSQL when `ORM_PG_URL` is set. The guide examples are the
 //! `guide_*` functions (`docs/guide/querying.md` §pagination, §transactions, §calculations).
 
+#![recursion_limit = "256"]
 // Tests fail by panicking.
 #![allow(
     clippy::panic,
@@ -13,6 +14,7 @@
     clippy::too_many_lines,
     clippy::type_complexity
 )]
+#![recursion_limit = "512"]
 
 use std::sync::{Arc, Mutex};
 

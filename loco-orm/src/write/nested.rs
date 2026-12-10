@@ -683,7 +683,7 @@ where
             out.extend(
                 self.drafts
                     .iter()
-                    .map(|d| (R::NAME, R::SIZE_MIN, R::SIZE_MAX, !d.marked)),
+                    .map(|d| (R::NAME, R::SIZE_MIN, R::SIZE_MAX, !d.marked, R::PRESENCE)),
             );
         }
     }

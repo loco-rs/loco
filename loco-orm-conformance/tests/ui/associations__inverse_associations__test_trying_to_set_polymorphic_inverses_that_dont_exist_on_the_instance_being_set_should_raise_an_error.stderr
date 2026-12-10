@@ -10,6 +10,8 @@ note: expected this to be `Face`
  8 | #[has_many(interests: Interest, foreign_key = human_id)]
    |                       ^^^^^^^^
    = note: required for `loco_orm::load::InverseOf<human::interests>` to implement `loco_orm::load::Inverse<face::human>`
+   = note: 1 redundant requirement hidden
+   = note: required for `loco_orm::load::Declared<loco_orm::load::InverseOf<human::interests>>` to implement `loco_orm::load::Inverse<face::human>`
 note: required by a bound in `loco_orm::Relation::Inv`
   --> $WORKSPACE/loco-orm/src/load.rs
    |

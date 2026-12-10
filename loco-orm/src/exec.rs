@@ -139,6 +139,23 @@ fn jittered(age: Duration, fraction: f64) -> Duration {
     age.mul_f64(1.0 - fraction * unit)
 }
 
+static STRICT_STRINGS_BY_DEFAULT: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// The process-wide default for [`ConnectOptions::strict_strings`] (Rails
+/// `SQLite3Adapter.strict_strings_by_default = true`). It applies to every connection opened
+/// afterwards whose options do not set `strict_strings` themselves, so `strict_strings(false)`
+/// still opts one out. Off by default.
+pub fn set_strict_strings_by_default(on: bool) {
+    STRICT_STRINGS_BY_DEFAULT.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The current process-wide `strict_strings` default.
+#[must_use]
+pub fn strict_strings_by_default() -> bool {
+    STRICT_STRINGS_BY_DEFAULT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// How to open a database.
 #[derive(Clone)]
 pub struct ConnectOptions {
@@ -159,7 +176,7 @@ pub struct ConnectOptions {
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
     session_variables: Vec<(String, String)>,
-    strict_strings: bool,
+    strict_strings: Option<bool>,
     read_only: bool,
     shared_cache: bool,
     statement_cache_capacity: usize,
@@ -195,7 +212,7 @@ impl ConnectOptions {
             synchronous: None,
             pragmas: Vec::new(),
             session_variables: Vec::new(),
-            strict_strings: false,
+            strict_strings: None,
             read_only: false,
             shared_cache: false,
             statement_cache_capacity: 100,
@@ -429,14 +446,15 @@ impl ConnectOptions {
         self
     }
 
-    /// SQLite strict strings (Rails `strict: true`, D668): a double-quoted token that names no
+    /// SQLite strict strings (Rails `strict: true`, D668; an explicit value, either way, wins over
+    /// [`set_strict_strings_by_default`]): a double-quoted token that names no
     /// column is an error (`no such column`) instead of a string literal, for DML and DDL, on
     /// every connection of the pool. Off by default, as in SQLite and Rails. A no-op on
     /// PostgreSQL, which never reads a double-quoted token as a string. Set through
     /// `sqlite3_db_config` in the `loco-orm-sqlite-ffi` crate.
     #[must_use]
     pub const fn strict_strings(mut self, on: bool) -> Self {
-        self.strict_strings = on;
+        self.strict_strings = Some(on);
         self
     }
 
@@ -1051,6 +1069,30 @@ pub struct Db {
     /// The query-log context this handle carries (D230); transactions, connections and
     /// replicas taken from it keep it.
     query_context: Option<Arc<crate::query_logs::ContextSlot>>,
+    /// The `no_touching` / `suppress` guards this handle carries: a write that opens its own
+    /// transaction on the pool keeps them (Rails' `no_touching` is class state, so it holds
+    /// inside every transaction the save opens).
+    guards: Option<Arc<Guards>>,
+}
+
+/// The tables a guard covers.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct GuardSet {
+    tables: Vec<&'static str>,
+    all: bool,
+}
+
+impl GuardSet {
+    fn covers(&self, table: &str) -> bool {
+        self.all || self.tables.contains(&table)
+    }
+}
+
+/// What a [`Db`] handle carries of [`NoTouch`] and [`Suppressed`].
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Guards {
+    no_touch: GuardSet,
+    suppress: GuardSet,
 }
 
 /// One caller counted as waiting for a connection while it lives.
@@ -1380,7 +1422,9 @@ impl Db {
             synchronous: options.synchronous,
             pragmas: options.pragmas,
             session_variables: options.session_variables,
-            strict_strings: options.strict_strings,
+            strict_strings: options
+                .strict_strings
+                .unwrap_or_else(strict_strings_by_default),
             read_only: options.read_only,
             shared_cache: options.shared_cache,
             statement_cache_capacity: options.statement_cache_capacity,
@@ -1425,6 +1469,7 @@ impl Db {
         };
         let hooks = Arc::new(Hooks::default());
         hooks.set_prepared_capacity(options.statement_cache_capacity);
+        hooks.set_dialect(dialect);
         for hook in options.hooks {
             hooks.add(hook);
         }
@@ -1433,6 +1478,7 @@ impl Db {
         Ok(Self {
             default_isolation: options.default_isolation,
             query_context: None,
+            guards: None,
             inner: Arc::new(DbInner {
                 pool,
                 replica,
@@ -1478,6 +1524,17 @@ impl Db {
     #[must_use]
     pub fn shared_cache(&self) -> bool {
         self.inner.shared_cache
+    }
+
+    /// Set what happens to server warnings (`RAISE WARNING`) raised while a statement runs,
+    /// and return the previous policy. Pass a [`WarningAction`](crate::driver::warnings::WarningAction)
+    /// or a [`WarningPolicy`](crate::driver::warnings::WarningPolicy) with allowlists. The default is
+    /// `Ignore`, which captures nothing. SQLite has no server warnings, so this is a no-op there.
+    pub fn warnings(
+        &self,
+        policy: impl Into<crate::driver::warnings::WarningPolicy>,
+    ) -> crate::driver::warnings::WarningPolicy {
+        self.inner.pool.set_warnings(policy.into())
     }
 
     /// The dialect.
@@ -1672,6 +1729,7 @@ impl Db {
             inner: self.inner.clone(),
             default_isolation: Some(level),
             query_context: self.query_context.clone(),
+            guards: self.guards.clone(),
         })
     }
 
@@ -1699,6 +1757,26 @@ impl Db {
             inner: self.inner.clone(),
             default_isolation: self.default_isolation,
             query_context: Some(Arc::new(crate::query_logs::ContextSlot::new(context))),
+            guards: self.guards.clone(),
+        }
+    }
+
+    /// A handle to the same pool that also carries a `no_touching` (or `suppress`) guard over
+    /// `tables` (or all of them): the transactions it opens keep the guard.
+    pub(crate) fn guarded(&self, touch: bool, tables: &[&'static str], all: bool) -> Db {
+        let mut guards = self.guards.as_deref().cloned().unwrap_or_default();
+        let set = if touch {
+            &mut guards.no_touch
+        } else {
+            &mut guards.suppress
+        };
+        set.all |= all;
+        set.tables.extend(tables.iter().copied());
+        Db {
+            inner: self.inner.clone(),
+            default_isolation: self.default_isolation,
+            query_context: self.query_context.clone(),
+            guards: Some(Arc::new(guards)),
         }
     }
 
@@ -1954,6 +2032,16 @@ impl sealed::Sealed for Db {}
 impl Executor for Db {
     fn dialect(&self) -> Dialect {
         self.inner.dialect
+    }
+    fn __no_touch(&self, table: &str) -> bool {
+        self.guards
+            .as_ref()
+            .is_some_and(|g| g.no_touch.covers(table))
+    }
+    fn __suppressed(&self, table: &str) -> bool {
+        self.guards
+            .as_ref()
+            .is_some_and(|g| g.suppress.covers(table))
     }
     fn now(&self) -> Timestamp {
         truncate_micros(self.inner.clock.now())
@@ -3212,6 +3300,12 @@ pub enum TxRef<'a> {
 
 impl sealed::Sealed for Transaction<'_> {}
 impl Executor for Transaction<'_> {
+    fn __no_touch(&self, table: &str) -> bool {
+        self.core.pool.__no_touch(table)
+    }
+    fn __suppressed(&self, table: &str) -> bool {
+        self.core.pool.__suppressed(table)
+    }
     fn __tx_ref(&self) -> Option<TxRef<'_>> {
         Some(TxRef::Tx(self))
     }

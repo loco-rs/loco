@@ -1,0 +1,142 @@
+//! Adapter error translation and statement shapes (unit AG, D1373): Rails `adapter_test`
+//! `*_violations_are_translated_to_specific_exception`, `create_record_with_pk_as_zero`,
+//! `select_methods_passing_a_relation`, `database_related_exceptions_are_translated_to_statement_invalid`
+//! — through typed models. SQLite always runs; PostgreSQL runs when `ORM_PG_URL` is set.
+#![allow(clippy::unwrap_used, clippy::panic)]
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[model(table = "ag_ad_authors")]
+pub struct AdAuthor {
+    pub id: Id<AdAuthor>,
+    pub name: String,
+    pub rank: i32,
+}
+
+#[model(table = "ag_ad_books")]
+pub struct AdBook {
+    pub id: Id<AdBook>,
+    pub author_id: Id<AdAuthor>,
+    pub title: Option<String>,
+}
+
+async fn setup(db: &Db, pg: bool) {
+    let (pk, rank, name) = if pg {
+        ("bigserial PRIMARY KEY", "smallint", "varchar(10)")
+    } else {
+        ("integer PRIMARY KEY AUTOINCREMENT", "integer", "text")
+    };
+    for sql in [
+        "DROP TABLE IF EXISTS ag_ad_books".to_owned(),
+        "DROP TABLE IF EXISTS ag_ad_authors".to_owned(),
+        format!("CREATE TABLE ag_ad_authors (id {pk}, name {name} NOT NULL UNIQUE, rank {rank} NOT NULL DEFAULT 0)"),
+        format!("CREATE TABLE ag_ad_books (id {pk}, author_id bigint NOT NULL REFERENCES ag_ad_authors(id), title text NOT NULL)"),
+    ] {
+        raw::execute(&sql).run(db).await.unwrap();
+    }
+}
+
+async fn scenario(db: &Db, pg: bool) {
+    setup(db, pg).await;
+    let ann = AdAuthor::new()
+        .name("ann")
+        .rank(1)
+        .create(db)
+        .await
+        .unwrap();
+
+    // unique
+    let err = AdAuthor::new()
+        .name("ann")
+        .rank(2)
+        .skip_validation()
+        .create(db)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::UniqueViolation(_)), "{err:?}");
+
+    // not null (a nullable model field over a NOT NULL column)
+    let err = AdBook::new()
+        .author_id(ann.id)
+        .title(None)
+        .create(db)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::NotNullViolation(_)), "{err:?}");
+
+    // foreign key on insert, then on delete of the parent
+    let err = AdBook::new()
+        .author_id(Id::new(987_654))
+        .title(Some("x".to_owned()))
+        .create(db)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::ForeignKeyViolation(_)), "{err:?}");
+    let book = AdBook::new()
+        .author_id(ann.id)
+        .title(Some("t".to_owned()))
+        .create(db)
+        .await
+        .unwrap();
+    let err = ann.delete(db).await.unwrap_err();
+    assert!(matches!(err, Error::ForeignKeyViolation(_)), "{err:?}");
+
+    if pg {
+        let err = AdAuthor::new()
+            .name("abcdefghijk")
+            .rank(0)
+            .create(db)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, Error::ValueTooLong { .. }), "{err:?}");
+        let err = AdAuthor::new()
+            .name("big")
+            .rank(40_000)
+            .create(db)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, Error::ValueOutOfRange { .. }), "{err:?}");
+    }
+
+    // a relation passed where a value is expected: the subquery form
+    let by_relation = AdBook::query()
+        .filter(AdBook::author_id.in_query(AdAuthor::query().select(AdAuthor::id)))
+        .all(db)
+        .await
+        .unwrap();
+    assert_eq!(by_relation.len(), 1);
+    assert_eq!(by_relation[0].id, book.id);
+
+    // a bad statement is a database error, not a panic or a typed violation
+    let err = raw::execute("SELECT nope FROM nowhere")
+        .run(db)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::Database(_)), "{err:?}");
+
+    // a record created with a primary key of zero
+    let zero = AdAuthor::new()
+        .id(Id::new(0))
+        .name("zero")
+        .rank(0)
+        .create(db)
+        .await
+        .unwrap();
+    assert_eq!(AdAuthor::find(zero.id, db).await.unwrap().name, "zero");
+}
+
+#[tokio::test]
+async fn sqlite() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    scenario(&db, false).await;
+}
+
+#[tokio::test]
+async fn postgres() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return;
+    };
+    let db = Db::connect(&url).await.unwrap();
+    scenario(&db, true).await;
+}

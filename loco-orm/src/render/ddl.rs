@@ -20,9 +20,10 @@ use crate::types::Bind;
 
 const MAX_NAME: usize = 63;
 const SQLITE_TIMESTAMP: &str = "%Y-%m-%d %H:%M:%S%.6f";
-const SQLITE_TIME: &str = "%H:%M:%S%.6f";
+/// Rails' SQLite spelling of a `time` (ActiveModel::Type::Time serialises onto 2000-01-01).
+const SQLITE_TIME: &str = "2000-01-01 %H:%M:%S%.6f";
 
-const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
+pub(super) const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
 }
 
@@ -264,7 +265,8 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Timestamp(v) => text_literal(&v.format("%Y-%m-%d %H:%M:%S%.6f+00").to_string()),
         Bind::NaiveDateTime(v) => text_literal(&v.format(SQLITE_TIMESTAMP).to_string()),
         Bind::Date(v) => text_literal(&v.format("%Y-%m-%d").to_string()),
-        Bind::Time(v) => text_literal(&v.format(SQLITE_TIME).to_string()),
+        Bind::Time(v) if sqlite => text_literal(&v.format(SQLITE_TIME).to_string()),
+        Bind::Time(v) => text_literal(&v.format("%H:%M:%S%.6f").to_string()),
         Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
         Bind::Json(v) => text_literal(&v.to_string()),
         Bind::Enum(ty, label) if sqlite => {
@@ -805,8 +807,19 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
 }
 
 /// An index name, in the schema of its table when the table is `schema.table`: an index
-/// lives next to its table, which a bare name does not find outside the search path.
+/// lives next to its table, which a bare name does not find outside the search path. A name
+/// that already carries its schema (`test_schema.things_Index`, as Rails accepts) is quoted
+/// part by part instead (D1830).
 fn index_ref(table: &str, name: &str) -> String {
+    // Rails' PostgreSQL `remove_index`: a `schema.` prefix on the name counts only when it is the
+    // table's schema (or the table has none); a generated name such as
+    // `index_m2_schema.values_on_value` keeps its dot and takes the table's schema.
+    let table_schema = table.split_once('.').map(|(schema, _)| schema);
+    if let Some((schema, bare)) = name.split_once('.')
+        && table_schema.is_none_or(|t| t == schema)
+    {
+        return format!("{}.{}", quote(schema), quote(bare));
+    }
     match table.split_once('.') {
         Some((schema, _)) => format!("{}.{}", quote(schema), quote(name)),
         None => quote(name),

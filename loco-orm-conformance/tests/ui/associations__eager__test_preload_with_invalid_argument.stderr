@@ -4,21 +4,13 @@ error[E0277]: the trait bound `{integer}: Relation` is not satisfied
 12 |     Author::query().with(10).all(db).await
    |                     ^^^^ the trait `Relation` is not implemented for `{integer}`
    |
-help: the following other types implement trait `loco_orm::load::Preload<M>`
-  --> $WORKSPACE/loco-orm/src/load.rs
+help: the trait `loco_orm::query::PreloadArg<M, L, ()>` is implemented for `()`
+  --> $WORKSPACE/loco-orm/src/query.rs
    |
-   | / impl<R, N> Preload<R::Source> for Include<R, N>
-   | | where
-   | |     R: Relation,
-   | |     N: LoadSet<R::Target>,
-   | |__________________________^ `Include<R, N>` implements `loco_orm::load::Preload<<R as Relation>::Source>`
-...
-   | / impl<M, B, N> Preload<M> for MorphWith<B, N>
-   | | where
-   | |     M: Model,
-   | |     Self: Load<M>,
-   | |__________________^ `MorphWith<B, N>` implements `loco_orm::load::Preload<M>`
+   | impl<M: Model, L> PreloadArg<M, L, ()> for () {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: required for `{integer}` to implement `loco_orm::load::Preload<Author>`
+   = note: required for `{integer}` to implement `loco_orm::query::PreloadArg<Author, (), loco_orm::query::PreloadOne>`
 
 error[E0277]: the trait bound `{integer}: Relation` is not satisfied
   --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:12:5

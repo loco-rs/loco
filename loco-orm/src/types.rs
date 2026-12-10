@@ -305,6 +305,12 @@ pub struct EncryptedColumn {
     /// supported): what a uniqueness check compares against.
     #[doc(hidden)]
     pub stored_forms: fn(&str) -> Vec<String>,
+    /// The same forms one per key and not folded together: the current scheme, each previous one, then clear
+    /// text. Rails' uniqueness validator runs one query per entry and files one `taken` per query that
+    /// finds a row (`extended_deterministic_uniqueness_validator.rb`), so a previous key that serializes to
+    /// the current ciphertext reports the same row twice (D1863).
+    #[doc(hidden)]
+    pub unique_forms: fn(&str) -> Vec<String>,
 }
 
 impl PartialEq for EncryptedColumn {
