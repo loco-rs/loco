@@ -1923,6 +1923,25 @@ impl<R: Relation> Load<R::Source> for WithCount<R> {
     }
 }
 
+/// The mark `strict_loading` puts in a load list (Rails `strict_loading!`, D1326): it loads nothing,
+/// and a row whose set holds it refuses `related(..)` with [`Error::StrictLoading`].
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StrictMark;
+
+impl<M: Model> Load<M> for StrictMark {
+    type Value = ();
+    const STRICT: bool = true;
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let count = parents.len();
+        async move { Ok(vec![(); count]) }
+    }
+}
+
 /// What `R::Target` rows reached through `R` carry: their own loads `N`, and the row they
 /// came from when `R` declares an `inverse_of` that reaches one row.
 #[doc(hidden)]
@@ -2245,6 +2264,9 @@ where
 pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// What is attached to each row.
     type Value: Clone + Debug + Send + Sync + 'static;
+    /// Whether this load marks the rows strict (`strict_loading`, D1326): only [`StrictMark`].
+    #[doc(hidden)]
+    const STRICT: bool = false;
     /// Load the values for `parents`, one per parent and in the same order.
     #[doc(hidden)]
     fn load<E: Executor>(
@@ -2313,6 +2335,9 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     type Values: Clone + Debug + Send + Sync + 'static;
     /// What the query returns per row: `M` when nothing is loaded.
     type Output: Clone + Debug + Send + Sync + 'static;
+    /// Whether the set carries a [`StrictMark`]: the rows are strict-loading (D1326).
+    #[doc(hidden)]
+    const STRICT: bool;
     #[doc(hidden)]
     fn wrap(model: M, values: Self::Values) -> Self::Output;
     /// `wrap` undone: the record and what is loaded next to it.
@@ -2388,6 +2413,7 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
 impl<M: Model> LoadSet<M> for () {
     type Values = ();
     type Output = M;
+    const STRICT: bool = false;
     fn wrap(model: M, _values: ()) -> M {
         model
     }
@@ -2453,6 +2479,7 @@ where
 {
     type Values = (H::Value, T::Values);
     type Output = M::Loaded<(H, T)>;
+    const STRICT: bool = <H as Load<M>>::STRICT || <T as LoadSet<M>>::STRICT;
     fn wrap(model: M, values: Self::Values) -> Self::Output {
         M::__loaded::<(H, T)>(model, values)
     }
@@ -2909,6 +2936,25 @@ impl<R: Relation, N> Include<R, N> {
     pub const fn limit_per_parent(mut self, n: u64) -> Self {
         self.per_parent = Some(n);
         self
+    }
+
+    /// Mark the rows this include loads `strict_loading` (Rails `strict_loading!` on the
+    /// children, D1326): their own lazy `related(..)` reads fail.
+    pub fn strict_loading(self) -> Include<R, (StrictMark, N)> {
+        Include {
+            nested: (StrictMark, self.nested),
+            deleted: self.deleted,
+            filter: self.filter,
+            order: self.order,
+            joined: self.joined,
+            alias: self.alias,
+            auto_alias: self.auto_alias,
+            pool: self.pool,
+            middle: self.middle,
+            per_parent: self.per_parent,
+            hops: self.hops,
+            _relation: PhantomData,
+        }
     }
 
     /// Order the loaded rows of each parent.
@@ -4426,6 +4472,11 @@ pub trait RelationOps: Relation {
     /// in the include's `order_by`, in one statement.
     fn limit_per_parent(self, n: u64) -> Include<Self, ()> {
         Include::<Self, ()>::new().limit_per_parent(n)
+    }
+
+    /// Load the rows strict: their own lazy `related(..)` reads fail (D1326).
+    fn strict_loading(self) -> Include<Self, (StrictMark, ())> {
+        Include::<Self, ()>::new().strict_loading()
     }
 
     /// Order the loaded rows of each parent.

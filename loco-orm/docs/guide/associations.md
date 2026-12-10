@@ -686,11 +686,11 @@ Already covered by the type system, so there is no option: `class_name` (the typ
 written in the attribute), `optional` (`Option<Id<_>>`) and `polymorphic` (the
 `#[morph_to]` field).
 
-Not built: `strict_loading` (needs a design ruling: a row marked strict that refuses an
-explicit `related(..)` query; the loaded type of §8.3 already makes the caller load) and a
+`strict_loading` is built as a mark on the query or the row and as a call-site form on an
+association, `with(Book::reviews.strict_loading())`; see querying.md §353. There is no
+declaration-level option: the mark is chosen where the rows are loaded. Not built: a
 `has_many` `extend` option (an extension is a trait implemented for the writer proxy,
-querying.md §118, so there is no option). For the first, write the logic in the function that
-performs the write, inside one `db.transaction(..)`.
+querying.md §118, so there is no option).
 
 Every option is checked by the compiler: it expands to a reference to the named
 field or relation, so a typo is an "no associated item" error at the attribute.

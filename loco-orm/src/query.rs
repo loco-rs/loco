@@ -1210,6 +1210,29 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Mark the rows `strict_loading` (Rails `relation.strict_loading`, D1326): each row comes back
+    /// strict, and its `related(..)` / `related_unscoped(..)` / `related_through(..)` fail with
+    /// [`Error::StrictLoading`] while what the query preloaded with `with(..)` reads as usual.
+    /// A relation loaded by `with(Rel.strict_loading())` marks its rows in turn.
+    pub fn strict_loading(self) -> Query<M, S, (crate::load::StrictMark, L)> {
+        Query {
+            ast: self.ast,
+            loads: (crate::load::StrictMark, self.loads),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
+    /// The query refuses to run: a strict record read an association it did not preload.
+    pub(crate) fn strict_violation(
+        mut self,
+        model: &'static str,
+        association: &'static str,
+    ) -> Self {
+        self.ast.strict_violation = Some((model, association));
+        self
+    }
+
     /// Hand the rows the record they were read through, for the `inverse_of` that names it: the
     /// `human.interests.find(id)` of Rails, whose child answers `child.human` without a statement
     /// (`human.related(Human::interests).with_owner(Interest::human, &human)`, D1104). The relation

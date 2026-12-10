@@ -1264,8 +1264,8 @@ na = ""
 [[heading]]
 guide = "association_basics"
 path = "Association References > Options > `:strict_loading`"
-anchor = ""
-na = "R01"
+anchor = "querying.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
+na = ""
 
 [[heading]]
 guide = "association_basics"
@@ -1816,20 +1816,20 @@ na = ""
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `strict_loading`"
-anchor = ""
-na = "R01"
+anchor = "querying.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
+na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `strict_loading!`"
-anchor = ""
-na = "R01"
+anchor = "querying.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
+na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `strict_loading` option on an association"
-anchor = ""
-na = "R01"
+anchor = "querying.md#353-strictloading-rows-that-refuse-a-lazy-association-query-ar-d1326"
+na = ""
 
 [[heading]]
 guide = "active_record_querying"

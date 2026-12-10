@@ -6653,6 +6653,15 @@ impl<'a> Generator<'a> {
                     }
                 }
 
+                impl __ser_head for #p::StrictMark {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+
                 /// Every loaded thing of a load list, as fields.
                 #[doc(hidden)]
                 pub trait __ser_set: #p::LoadSet<#model> {
@@ -6716,10 +6725,7 @@ impl<'a> Generator<'a> {
         let label = format!("`{}` was not counted with `.with_count(..)`", name.unraw());
         let key = format!("{}_count", name.unraw());
         // A model with a column of that name already serializes it (a counter cache).
-        let taken = self
-            .fields
-            .iter()
-            .any(|f| f.ident.unraw().to_string() == key);
+        let taken = self.fields.iter().any(|f| f.ident.unraw() == key);
         let serialize = if taken {
             quote! {
                 fn __ser<S: #p::serde::ser::SerializeMap>(
@@ -9733,6 +9739,47 @@ impl<'a> Generator<'a> {
                 /// the accessor returns it).
                 pub fn into_parts(self) -> (#model, <L as #p::LoadSet<#model>>::Values) {
                     (self.model, self.values)
+                }
+
+                /// Whether the record is strict-loading (Rails `strict_loading?`, D1326): it
+                /// came from a query marked `strict_loading()` or was marked itself.
+                pub fn is_strict_loading(&self) -> bool {
+                    <L as #p::LoadSet<#model>>::STRICT
+                }
+
+                /// This record marked `strict_loading` (Rails `strict_loading!`, D1326).
+                #[must_use]
+                pub fn strict_loading(self) -> #loaded<(#p::StrictMark, L)> {
+                    #loaded { model: self.model, values: ((), self.values) }
+                }
+
+                /// A query over the rows a relation reaches from this record (`Record::related`);
+                /// a strict-loading record's query fails with `Error::StrictLoading` and sends
+                /// nothing.
+                pub fn related<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::Rows<R::Target>
+                where
+                    R: #p::Relation<Source = #model>,
+                {
+                    #p::related_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
+                }
+
+                /// [`Self::related`] without the target's default scope.
+                pub fn related_unscoped<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::Rows<R::Target>
+                where
+                    R: #p::Relation<Source = #model>,
+                {
+                    #p::related_unscoped_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
+                }
+
+                /// [`Self::related`] of a `through` relation.
+                pub fn related_through<R>(
+                    &self,
+                    relation: R,
+                ) -> #p::Query<R::Target, R::Scope, <R::Target as #p::Model>::DefaultLoads>
+                where
+                    R: #p::ThroughScope<Source = #model, Card = #p::Many>,
+                {
+                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
                 }
 
                 #(#accessors)*

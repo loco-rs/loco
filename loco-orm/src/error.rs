@@ -619,6 +619,14 @@ pub enum Error {
     },
     /// A deprecated association was used while the mode is `Raise` (SPEC §7.8).
     DeprecatedAssociation(AssociationUse),
+    /// A record marked `strict_loading` was asked to read an association it did not preload
+    /// (Rails `ActiveRecord::StrictLoadingViolationError`, D1326). No statement was sent.
+    StrictLoading {
+        /// The model of the strict record.
+        model: &'static str,
+        /// The association asked for.
+        association: &'static str,
+    },
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
     /// Optimistic lock failure.
@@ -883,6 +891,7 @@ impl Error {
             Self::MissingAttribute { .. } => "missing_attribute",
             Self::TransactionIsolation(_) => "transaction_isolation",
             Self::DeprecatedAssociation(_) => "deprecated_association",
+            Self::StrictLoading { .. } => "strict_loading",
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
             Self::PoolTimeout => "pool_timeout",
@@ -993,6 +1002,10 @@ impl fmt::Display for Error {
             }
             Self::TransactionIsolation(reason) => write!(f, "transaction isolation: {reason}"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),
+            Self::StrictLoading { model, association } => write!(
+                f,
+                "`{association}` called on {model} is marked for strict_loading: preload it with `with(..)`"
+            ),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
             Self::PoolTimeout => f.write_str("timed out waiting for a connection"),

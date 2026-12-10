@@ -948,11 +948,9 @@ let loaded = Book::query().with(Book::author).preload(books, db).await?;   // lo
 ```
 
 Implicit lazy loading is not provided, so the N+1 that `strict_loading` guards
-against cannot be written: a relation that was not named in `with` has no accessor.
-`strict_loading` itself — refusing an explicit `related(..)` query on rows marked
-strict — is not built: it needs a ruling on where the strict mark lives (row or query). Today's
-workaround: take the loaded type (below) in the function's signature, so the caller
-has to load.
+against cannot be written by accident. For code that still calls `related(..)` on a loaded
+row, the strict mark (§353) turns that call into an `Error::StrictLoading`. The loaded type
+(below) in a function's signature makes the caller load.
 
 The loaded row has a name, for function signatures: `book::With<(book::author,)>`
 is what `Book::query().with(Book::author)` yields, and
@@ -8236,3 +8234,42 @@ let books = Book::query()
 `Query::limit_per(partition, order, n)` (D1022) is the same window on a query of the child model itself.
 `tests/ar_limit_per_parent.rs` runs the behaviour and asserts the `ROW_NUMBER() OVER (PARTITION BY` statement on
 SQLite and Postgres.
+
+## 353. `strict_loading`: rows that refuse a lazy association query (AR, D1326)
+
+`Book::query().strict_loading()` marks every row of the query, `book.strict_loading()` marks
+one row (Rails `strict_loading!`), and `is_strict_loading()` reads the mark (Rails
+`strict_loading?`). On a strict row an explicit `related(..)`, `related_unscoped(..)` or
+`related_through(..)` returns `Error::StrictLoading` and sends no statement; an association
+preloaded with `with(..)` reads as usual.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+let books = Book::query().strict_loading().all(db).await?;
+let book = &books[0];
+assert!(book.is_strict_loading());
+match book.related(Book::author).one(db).await {
+    Err(Error::StrictLoading { .. }) => {}
+    _ => panic!("lazy access on a strict row must fail"),
+}
+# Ok(()) }
+```
+
+The mark on one row, and on one association only (Rails' `strict_loading` option on a
+preload): `with(Book::author.strict_loading())` marks the loaded authors, the books stay
+plain.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db, book: Book) -> Result<(), Error> {
+let book = book.strict_loading();
+assert!(book.is_strict_loading());
+let books = Book::query().with(Book::author.strict_loading()).all(db).await?;
+assert!(!books[0].is_strict_loading());
+# Ok(()) }
+```
+
+Not built: the `mode: :n_plus_one_only` form, a declaration-level `strict_loading` option on
+the association, and automatic propagation of the query mark into nested includes (mark a
+nested include with `Include::strict_loading()`).

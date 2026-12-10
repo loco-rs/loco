@@ -2557,6 +2557,7 @@ operation has a second error type; no method has a panicking twin (Rails `save` 
 | `NotNullViolation` | 23502 | 1299 | no |
 | `CheckViolation` | 23514 | 275 (not a Loco range/length check) | no |
 | `ExclusionViolation` | 23P01 | — | no |
+| `StrictLoading { model, association }` | — | — (raised client-side, label `strict_loading`, before any statement; D1326) | no |
 | `ValueOutOfRange` | 22003, 22008 | 275 on a `loco_range_*` constraint; client check | no |
 | `ValueTooLong` | 22001 | 275 on a `loco_len_*` constraint; client check | no |
 | `Deadlock` | 40P01 | — | yes |
@@ -3171,7 +3172,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `merge` of a query that may be absent | `q.merge_none(&other)` | shipped | the other query's conditions only (D118) |
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | shipped | returns a new value |
 | `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | shipped |  |
-| `annotate`, `optimizer_hints`, `strict_loading` | not provided | not provided — no lazy loading to be strict about: an association is read through the accessor of a record loaded with `with(..)`, which exists only for the relations asked for (D130) | |
+| `annotate`, `optimizer_hints` | not provided | not provided | |
+| `strict_loading`, `strict_loading!`, `strict_loading?` | `Query::strict_loading()`, `Record::strict_loading()`, `Record::is_strict_loading()`, `with(rel.strict_loading())`; lazy `related*` on a strict row returns `Error::StrictLoading { model, association }` with no statement sent (D1326) | shipped; the mark is a `StrictMark` in the load list | |
 
 ### 11.2 Writing
 
@@ -3238,7 +3240,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `inverse_of`, `class_name`, `foreign_key`, `primary_key` | `inverse_of = relation`, the type, `foreign_key`, `primary_key` | shipped | checked at compile time |
 | STI | `#[model(.., sti(column = kind, kinds = [..]))]`, `#[sti_enum]`, `becomes`, `becomes_as` | shipped | a closed `#[db_enum]` names the kinds; D131 |
 | `delegated_type :entryable, types: [..]` | `#[delegated_type(entryable(Message, Comment))]` over a `#[morph_to]` field (§5.5, D235) | shipped | the types are the morph field's closed enum; `entryable_class` is a typed `<Key>Class`, `messages` / `is_message` / `message_id` / `message(db)` are generated per type |
-| association extensions, `strict_loading`, `scope` lambdas on associations | `order_by =`; refinements at the call site (`rel.filter(..)`) | shipped |  |
+| association extensions, `scope` lambdas on associations | `order_by =`; refinements at the call site (`rel.filter(..)`) | shipped |  |
 
 ### 11.5 What else the types offer
 
