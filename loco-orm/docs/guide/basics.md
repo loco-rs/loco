@@ -1978,6 +1978,8 @@ chain already in hand, so it skips the stages up to it.
 Each block below is compiled by `cargo test --doc --features guide`. They are the details a
 first program most often trips on; each states what the compiler would otherwise say.
 
+**`Graph` and `NestedMany` are in the prelude.** Nested creation (`Graph::create(..)`, `.nested(Owner::children, NestedMany(..))`) needs no extra `use` beyond `loco_orm::prelude::*`; see querying (nested attributes) and associations for compiled examples.
+
 **Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_db` return an
 `Option` (no row is not an error); `find` returns `Err(Error::NotFound { .. })`.
 
