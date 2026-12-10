@@ -9,6 +9,7 @@ help: the trait `loco_orm::expr::Operand<client::firm_id, loco_orm::Id<Firm>>` i
    |
  8 | pub struct Firm {
    | ^^^^^^^^^^^^^^^
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
    = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
              `&[&str]` implements `loco_orm::expr::Operand<X, Vec<std::string::String>>`
              `&[T]` implements `loco_orm::expr::Operand<X, Vec<T>>`

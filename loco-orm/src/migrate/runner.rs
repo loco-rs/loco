@@ -1054,7 +1054,7 @@ impl<'a> Migrator<'a> {
             let steps = ops.iter().flat_map(|op| op.steps.iter());
             for table in catalog.unknown_rebuilds(steps) {
                 if let Some(live) = super::live::read(&s.conn, &table).await? {
-                    catalog.adopt(live.def, live.indexes, live.views);
+                    catalog.adopt(live.def, live.indexes, live.views, live.triggers);
                 }
             }
         }

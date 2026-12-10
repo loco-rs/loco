@@ -14,7 +14,7 @@
    COLOUR white ground, near-black ink, one green ramp for progress, grey for untriaged / n/a
    TYPE Space Grotesk 500/700 + Inter
    LAYOUT title and four figures on top, map full width, then trend + units side by side; phone stacks */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1110);--ink:light-dark(#0b0b10,#eef1ef);--mute:light-dark(#5d625f,#a3aaa6);--rule:light-dark(#e4e6e5,#262b29);--c-d:light-dark(#0b6338,#5fe0a0);--c-w:light-dark(#2a9a5f,#2f9a62);--c-x:light-dark(#f2b705,#e0a800);--c-t:light-dark(#9fd0b4,#2b5a42);--c-r:light-dark(#b9d2e6,#2c4556);--c-o:light-dark(#d9dedb,#2c3330);--c-u:light-dark(#e3e5e4,#2a2e2c);--c-n:light-dark(#b9bdbb,#4a504d);--panel:light-dark(#f4f6f5,#161a18)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1110);--ink:light-dark(#0b0b10,#eef1ef);--mute:light-dark(#5d625f,#a3aaa6);--rule:light-dark(#e4e6e5,#262b29);--c-d:light-dark(#0b6338,#5fe0a0);--c-w:light-dark(#2a9a5f,#2f9a62);--c-x:light-dark(#f2b705,#e0a800);--c-t:light-dark(#9fd0b4,#2b5a42);--c-r:light-dark(#b9d2e6,#2c4556);--c-o:light-dark(#d64545,#e06666);--c-s:light-dark(#d4cfe2,#3a3548);--c-u:light-dark(#e3e5e4,#2a2e2c);--c-n:light-dark(#b9bdbb,#4a504d);--panel:light-dark(#f4f6f5,#161a18)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -84,7 +84,7 @@ td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
 <div class="band"><div class="wrap">
   <h2>KPIs</h2>
   <div class="scroll"><table class="kpi"><tbody id="kpis"></tbody></table></div>
-  <p class="sub">One square is one Rails ActiveRecord test in scope (D253). Done: passes on every database it applies to, each database taken from the newest verify that ran it. Built, no Rails trace yet: the feature exists, but the row stays deferred until a Rails oracle trace is recorded (D960). Ported, not yet run: the test was added after the last verify of its database. Failing or not built: it ran and failed on a database it applies to. Source: <code>coord/kit/pixelmap.py</code>.</p>
+  <p class="sub">One square is one Rails ActiveRecord test in scope (D253). Done: passes on every database it applies to, each database taken from the newest verify that ran it. Deferred: 922 rows in 44 buckets (encryption 192, missing Rails trace 173, fixtures 94, pool config 51, …). Some features are built and only lack a Rails trace (D960; recording traces is parked until the owner allows it); others are not built yet. They stay deferred either way. Not yet run on every database: it passed where it ran, but a database has not run it since it was added (Postgres last ran in v104). Only skips: it ran, but every check was skipped (Rails skips it on that database, or the value is volatile), so it proves nothing yet. Failing: a run failed. Source: <code>coord/kit/pixelmap.py</code>.</p>
 </div></div>
 <div id="tip"></div>
 
@@ -97,29 +97,29 @@ const HIST=/*HIST*/[]/*HIST*/;
 const UNITS=/*UNITS*/[]/*UNITS*/;
 const KPIS=/*KPIS*/[]/*KPIS*/;
 
-const NAMES={d:"Done",w:"Being worked on",x:"Next up",t:"Built, no Rails trace yet",r:"Ported, not yet run",o:"Failing or not built",u:"Untriaged",n:"Not applicable"};
-const ORDER="dwxtrou";
+const NAMES={d:"Done",w:"Being worked on",x:"Next up",t:"Deferred",r:"Not yet run on every database",s:"Only skips (no check made)",o:"Failing",u:"Untriaged",n:"Not applicable"};
+const ORDER="dwxtrsou";
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>n.toLocaleString("en-US");
-const all={d:0,w:0,x:0,t:0,r:0,o:0,u:0,n:0};
+const all={d:0,w:0,x:0,t:0,r:0,s:0,o:0,u:0,n:0};
 for(const [,fs] of MAP) for(const [,c] of fs) for(let k=0;k<c.length;k+=2) all[c[k]]++;
 for(const [,n] of PM.na) all.n+=n;
-const total=Object.values(all).reduce((a,b)=>a+b,0);
+const total=Object.values(all).reduce((a,b)=>a+b,0)-all.n;
 const pct=n=>(100*n/total).toFixed(1)+"%";
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-document.getElementById("title").textContent=`${fmt(all.d)} of ${fmt(total)} Rails tests pass on every database`;
+document.getElementById("title").textContent=`${fmt(all.d)} of ${fmt(total)} in-scope Rails tests pass on every database`;
 document.getElementById("asof").textContent=`Verify ${VERIFY} · ${ASOF}`;
-const figs=[["lead",pct(all.d),"done"],["",fmt(all.t),"built, no Rails trace yet"],["",fmt(all.r),"ported, not yet run"],["",fmt(all.o+all.u),"failing or not built"]];
+const figs=[["lead",pct(all.d),"done"],["",fmt(all.t),"deferred"],["",fmt(all.r),"not yet run on every database"],["",fmt(all.s),"only skips"],["",fmt(all.o+all.u),"failing"],["",fmt(all.n),"not applicable (outside the total)"]];
 document.getElementById("figs").innerHTML=figs.map(f=>`<div class="fg ${f[0]}"><b>${f[1]}</b><span>${f[2]}</span></div>`).join("");
-document.getElementById("legend").innerHTML="dwxtroun".split("").filter(k=>all[k]).map(k=>`<span><i class="${k==="w"?"blink":""}" style="${k==="n"?"background:transparent;box-shadow:inset 0 0 0 1.5px var(--c-n)":"background:var(--c-"+k+")"}"></i>${NAMES[k]} <em>${fmt(all[k])}</em></span>`).join("");
+document.getElementById("legend").innerHTML="dwxtrsoun".split("").filter(k=>all[k]).map(k=>`<span><i class="${k==="w"?"blink":""}" style="${k==="n"?"background:transparent;box-shadow:inset 0 0 0 1.5px var(--c-n)":"background:var(--c-"+k+")"}"></i>${NAMES[k]} <em>${fmt(all[k])}</em></span>`).join("");
 
 const mapEl=document.getElementById("map");
 mapEl.innerHTML='<canvas role="img" aria-label="Every in-scope Rails test as one square, grouped by area"></canvas>';
 const cv=mapEl.firstChild,tip=document.getElementById("tip");
 const AREAS=MAP.map(([a,fs])=>{const cells=[];let d=0;for(const [f,c] of fs) for(let k=0;k<c.length;k+=2){const ch=c[k];cells.push([ch,f,c,c[k+1]]);if(ch==="d")d++;}return {name:a[0].toUpperCase()+a.slice(1),cells,label:`${fmt(d)} / ${fmt(cells.length)} done`};});
 {const cells=[];for(const [f,n] of PM.na) for(let k=0;k<n;k++) cells.push(["n",f,null,"-"]);AREAS.push({name:"Not applicable",cells,label:`${fmt(cells.length)}, all areas`});}
-function colors(){const o={},v={ink:"--ink",rule:"--rule",mute:"--mute",bg:"--bg"};for(const k of "dwxtroun")v[k]=`--c-${k}`;for(const [k,c] of Object.entries(v)){const p=document.createElement("i");p.style.color=`var(${c})`;mapEl.appendChild(p);o[k]=getComputedStyle(p).color;p.remove();}return o;}
+function colors(){const o={},v={ink:"--ink",rule:"--rule",mute:"--mute",bg:"--bg"};for(const k of "dwxtrsoun")v[k]=`--c-${k}`;for(const [k,c] of Object.entries(v)){const p=document.createElement("i");p.style.color=`var(${c})`;mapEl.appendChild(p);o[k]=getComputedStyle(p).color;p.remove();}return o;}
 let geo=null,col=null;
 function cell(x,ch,cx,cy,s,a){
   if(ch==="n"){x.strokeStyle=col.n;x.lineWidth=1.2;x.strokeRect(cx+.6,cy+.6,s-1.2,s-1.2);return;}
