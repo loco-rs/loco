@@ -122,14 +122,14 @@ loco = 'WITH "foo" AS NOT MATERIALIZED (SELECT "bar"."id", "bar"."score" FROM "b
 test = "arel__select_manager__test_join_takes_the_full_outer_join_class"
 key = "L572"
 dialect = "sqlite"
-reason = "empty-projection+outer-join-spelling"
+reason = "empty-projection"
 rails = 'SELECT FROM "users" FULL OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" FULL JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" FULL OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
 
 [[equivalent]]
 test = "arel__select_manager__test_join_takes_the_full_outer_join_class"
 key = "L572"
 dialect = "postgres"
-reason = "empty-projection+outer-join-spelling+explicit-as"
+reason = "empty-projection+explicit-as"
 rails = 'SELECT FROM "users" FULL OUTER JOIN "users" "users_2" ON "users"."id" = "users_2"."id"'
-loco = 'SELECT "users"."id" FROM "users" FULL JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'
+loco = 'SELECT "users"."id" FROM "users" FULL OUTER JOIN "users" AS "users_2" ON "users"."id" = "users_2"."id"'

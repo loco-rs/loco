@@ -86,11 +86,8 @@ STEPS["Z05"] = lambda do
   { before: before, left: names(Category.all), counts: counts }
 end
 
-# Rails spells the outer join `LEFT OUTER JOIN` and, on Postgres, a join alias without `AS`;
-# Loco renders `LEFT JOIN ... AS` (the same statement; renderer-wide text, reported in D1838).
-def norm(sql)
-  sql.sub("LEFT OUTER JOIN", "LEFT JOIN").gsub(/(JOIN "\w+") ("\w+" ON)/, '\1 AS \2')
-end
+# PostgreSQL: Rails writes a join alias without `AS`; Loco writes `AS` (the same statement; renderer-wide text).
+def norm(sql) = sql.gsub(/(JOIN "\w+") ("\w+" ON)/, '\1 AS \2')
 
 STEPS["Z06"] = lambda do
   {

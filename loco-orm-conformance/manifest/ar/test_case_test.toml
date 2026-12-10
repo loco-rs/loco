@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/test_case_test.rb"
 area = "fixtures"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "test_case__test_check_connection_leaks_does_not_report_connections_held_for_reaper_maintenance"

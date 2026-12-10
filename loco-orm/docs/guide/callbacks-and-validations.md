@@ -95,7 +95,7 @@ the five single-purpose functions, `Callbacks::callbacks` registers any number o
 point, in Rails' order: `before_validation`, the rules and `validate`, `after_validation`,
 `before_save`, `around_save`, `before_create` / `before_update`, the statement, the after
 halves, `after_create` / `after_update`, `after_save`, and once the transaction commits
-`after_commit` (last registered first; `commit_in_definition_order()` turns that off). A
+`after_commit` (in the order written, as a new Rails 8.1 app runs them; `ConnectOptions::run_after_transaction_callbacks_in_order_defined(false)` or a chain's `commit_in_reverse_order()` gives ActiveRecord's own reverse). A
 callback halts the write by returning `Err` (`Error::aborted::<Note>(Op::Create)` is Rails'
 `throw :abort`). An `around_*` callback is the `yield` split in two: it runs its before half and
 returns the closure that is the after half. `Graph::save` is atomic (a savepoint inside an open
@@ -807,3 +807,67 @@ impl Callbacks for Project {
 A destroy queues its own `after_commit` / `after_rollback` before the ones of the records it destroys with it, as Rails does
 (the parent joins the transaction when its destroy starts), so `parent.commit` runs before `child.commit`.
 `tests/xe_callback_order.rs` runs it on SQLite and PostgreSQL; the corpus app `workflow` runs the same shapes against ActiveRecord.
+
+## 551. Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names (XI, D2800)
+
+The typed `Messages` catalog reads like Rails' I18n tree, one `Messages` per locale (`Locales` holds them and the fallback
+chain). Corpus app `i18nerr2` diffs 18 steps of it against ActiveRecord on `activerecord.errors.*`, `errors.*` and
+`activerecord.attributes` / `activerecord.models` keys.
+
+```rust,ignore
+let m = Messages::new()
+    .format("%{message} (%{attribute})")                           // errors.format
+    .model_format::<Post>("%{attribute}: %{message}")              // activerecord.errors.models.post.format
+    .attribute_format(Post::title, "!! %{message}")                // ...post.attributes.title.format
+    .customize_full_message()                                      // ActiveModel::Error.i18n_customize_full_message = true
+    .global_attribute_message(Post::title, &ErrorKind::Blank, "G") // errors.attributes.title.blank
+    .model_name_forms::<Post>("Article", "Articles")               // activerecord.models.post: {one:, other:}
+    .message(&ErrorKind::TooShort { count: 0 }, "%{attribute} of %{model} needs %{count}+ (got %{value})");
+let errors = m.translate::<Post>(&post.validate().unwrap_err());
+let lines = m.full_messages::<Post>(&errors);                      // errors.full_messages under the formats
+m.human_model_name_count::<Post>(2);                               // Post.model_name.human(count: 2)
+m.human_attribute::<Post>("author_name", Some("Fallback"));        // human_attribute_name("author_name", default: ..)
+```
+
+- **Order of scopes** (Rails' `generate_message` keys): for the model and then each model it inherits from (`inherits::<Child, Parent>()`,
+  `lookup_ancestors`) the attribute's entry, then the model's; then `activerecord.errors.messages` (`message`), then
+  `errors.attributes.<attr>` (`global_attribute_message`), then `errors.messages` (`default_message`), then the built-in text.
+- **`%{value}`** is the refused value as text (`""` for NULL). Every `#[validate]` rule records it; `translate_with_values` takes the
+  caller's. **`%{model}`** is `model_name.human` (the `one` form). A rule's own `message = ".."` is interpolated too.
+- **Formats.** `errors.format` always applies; the model and attribute formats only after `customize_full_message()`, as Rails
+  leaves `i18n_customize_full_message` off by default. `full_messages` of an error on `base` is the message alone.
+- `model_name.human(count:)` picks `one` for 1 and `other` otherwise; a plain `model_name` string serves every count.
+- `record_invalid("Not saved: %{errors}")` fills `%{errors}` with the full messages (`record_invalid_message_of::<M>` writes them under the
+  catalog's names and formats).
+- `#[validate(inclusion = ["draft", "live"])]` takes a list of string literals on a `String` column (Rails `in: %w[draft live]`).
+
+A typed-API difference, intentional: Rails finds `lookup_ancestors` from the class tree, here a single-table-inheritance subtype lists
+its base once in the catalog (`inherits`).
+
+`loco-orm/tests/xi_i18n_messages.rs` runs this page on SQLite and Postgres.
+
+## 553. Commit callback order: `run_after_transaction_callbacks_in_order_defined` (XB, D2108)
+
+`after_commit` and `after_rollback` callbacks of one event run in the order they were written, as in a new Rails 8.1 app (`load_defaults 7.1` sets `run_after_transaction_callbacks_in_order_defined = true`); `after_commit_prepend` still puts one first. `ConnectOptions::new(url).run_after_transaction_callbacks_in_order_defined(false)` (or `db.set_run_after_transaction_callbacks_in_order_defined(false)`) gives ActiveRecord's own reverse order for every model of the pool; a chain's `commit_in_definition_order()` / `commit_in_reverse_order()` decides for one model and wins. `loco-orm-corpus/apps/txcallbacksx2` and `txcallbacks` match ActiveRecord with the setting true on both sides.
+
+## 559. An around callback that does not yield, and when a parent is touched (XC, D2207)
+
+`around_save`, `around_create`, `around_update` and `around_destroy` have `_or_skip` forms whose callback returns
+`Yield::Run(after)` (what `around_*` does) or `Yield::Skip(after)`: Rails' `blk.call unless x`. A skip leaves the callbacks
+after it and the statement out, still runs its own after half and the outer ones (with no row), and ends the write as a halt
+does not halt: nothing is written, the after halves and `after_save` / `after_destroy` still run on the stored row, an
+`around_save` makes the update `false` (`Aborted`) while an `around_update` leaves it a success, and a destroy is
+`NotDestroyed` with the row kept. A create has no record before its INSERT (the key is assigned by it), so a skipped create
+runs the after halves only and ends as a halt (`Aborted`).
+
+```rust
+chain.around_save_or_skip(|d| {
+    let finish: Finish<Note> = Box::new(|_row| Ok(()));
+    Ok(if d.get(Note::title).unwrap_or_default() == "skip" { Yield::Skip(finish) } else { Yield::Run(finish) })
+});
+```
+
+`belongs_to .. touch` is Rails' `after_create` / `after_update` / `after_destroy` / `after_touch` callback, declared before the
+model's own, with the parent's `touch_later` sent at the commit. So the model's own `after_*` and `after_touch` callbacks run
+first, then the parent's `after_touch` (and its parent's), and a parent the running delete is destroying (the `dependent` cascade
+that reached this child) is not touched at all.

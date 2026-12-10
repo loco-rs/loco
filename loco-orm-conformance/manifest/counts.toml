@@ -125,7 +125,7 @@ grep = 436
 report_alpha = 545
 
 [adapters]
-scope = "out"
+scope = "in"
 files = 139
 rows = 1780
 def = 1552
@@ -135,19 +135,8 @@ dynamic = 0
 grep = 1780
 report_alpha = 2099
 
-[encryption]
-scope = "out"
-files = 29
-rows = 219
-def = 0
-test = 219
-it = 0
-dynamic = 0
-grep = 219
-report_alpha = 221
-
 [fixtures]
-scope = "out"
+scope = "in"
 files = 5
 rows = 196
 def = 186
@@ -157,10 +146,21 @@ dynamic = 0
 grep = 196
 report_alpha = 201
 
+[encryption]
+scope = "in"
+files = 29
+rows = 219
+def = 0
+test = 219
+it = 0
+dynamic = 0
+grep = 219
+report_alpha = 221
+
 [TOTAL]
 files = 427
 rows = 10200
-rows_in_scope = 8005
-rows_in_scope_ar = 7296
+rows_in_scope = 10200
+rows_in_scope_ar = 9491
 grep = 9542
 report_alpha = 11422

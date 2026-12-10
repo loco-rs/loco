@@ -2,9 +2,10 @@
 //!
 //! A model that declares `#[model(callbacks)]` may also register a chain from
 //! [`Callbacks::callbacks`](crate::model::Callbacks::callbacks). Every point takes any number of
-//! callbacks; they run in the order they were registered, except `after_commit` /
-//! `after_rollback`, which run in reverse (Rails' default; [`Chain::commit_in_definition_order`]
-//! turns that off). A callback halts the write by returning `Err` (`Error::aborted` is
+//! callbacks; they run in the order they were registered, and so do `after_commit` /
+//! `after_rollback` (Rails 8.1's `run_after_transaction_callbacks_in_order_defined`, true in a new
+//! app: `ConnectOptions::run_after_transaction_callbacks_in_order_defined(false)` or
+//! [`Chain::commit_in_reverse_order`] restore ActiveRecord's own reverse order). A callback halts the write by returning `Err` (`Error::aborted` is
 //! Rails' `throw :abort`); no later callback runs and no statement is sent.
 //!
 //! The order of one save, as in Rails: `before_validation`, the rules and `validate`
@@ -151,16 +152,50 @@ pub type Check<M> = Box<dyn Fn(&Draft<'_, M>, &mut ValidationErrors) + Send + Sy
 /// The after half of an `around_*` callback.
 #[doc(hidden)]
 pub type Finish<M> = Box<dyn FnOnce(Option<&M>) -> Result<()> + Send>;
+
+/// Keep an around's after half where `keep` puts it; `true` when the callback did not yield.
+fn enter<M: Model>(began: Result<Yield<M>>, keep: impl FnOnce(Finish<M>)) -> Result<bool> {
+    match began? {
+        Yield::Run(finish) => {
+            keep(finish);
+            Ok(false)
+        }
+        Yield::Skip(finish) => {
+            keep(finish);
+            Ok(true)
+        }
+    }
+}
+
+/// How far a `Yield::Skip` reached: an `around_save` leaves out the whole write, an `around_create|update` only
+/// what is inside it (the `after_create|update` callbacks still run).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Skipped {
+    Save,
+    Write,
+}
+
+/// What an around callback's before half decides (`around_*_or_skip`): `Run` yields to the rest of the chain, and
+/// its after half runs when that is done; `Skip` does not yield, as Rails' `around_save { |_, blk| blk.call unless x }`
+/// does: the rest of the chain and the statement are left out and nothing is written, but it is not a halt: the after
+/// halves and the `after_*` callbacks still run on the stored row. A create has no record yet, so it runs the after
+/// halves (with `None`) and ends as a halt.
+pub enum Yield<M> {
+    /// Go on; the after half runs once the write is done.
+    Run(Finish<M>),
+    /// Do not yield; the after half still runs, with no row.
+    Skip(Finish<M>),
+}
 /// An `around_save` / `around_create` / `around_update` callback.
 #[doc(hidden)]
-pub type AroundWrite<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync>;
+pub type AroundWrite<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync>;
 /// A `before_destroy` callback.
 /// It also gets whether the row is destroyed by an owner's `dependent: :destroy` (D392).
 #[doc(hidden)]
 pub type Gate<M> = Box<dyn Fn(&M, bool) -> Result<()> + Send + Sync>;
 /// An `around_destroy` callback.
 #[doc(hidden)]
-pub type AroundDestroy<M> = Box<dyn Fn(&M) -> Result<Finish<M>> + Send + Sync>;
+pub type AroundDestroy<M> = Box<dyn Fn(&M) -> Result<Yield<M>> + Send + Sync>;
 /// An `after_commit` / `after_rollback` callback.
 #[doc(hidden)]
 pub type Settled<M> = Box<dyn Fn(&M, Op) -> Result<()> + Send + Sync>;
@@ -205,7 +240,7 @@ pub struct Chain<M: Model> {
     before_commit: Vec<(Vec<Op>, Settled<M>)>,
     after_commit: Vec<(Vec<Op>, Settled<M>)>,
     after_rollback: Vec<(Vec<Op>, Settled<M>)>,
-    commit_in_order: bool,
+    commit_in_order: Option<bool>,
     /// Names of callbacks (`Chain::name`): `(point, index in that point's list, name)`.
     names: Vec<(&'static str, usize, &'static str)>,
     /// Callbacks a subtype took from its base (`Chain::inherit`): `(point, name, switch)`;
@@ -280,7 +315,7 @@ impl<M: Model> Default for Chain<M> {
             before_commit: Vec::new(),
             after_commit: Vec::new(),
             after_rollback: Vec::new(),
-            commit_in_order: false,
+            commit_in_order: None,
             names: Vec::new(),
             inherited: Vec::new(),
             hooks_before_dependents: false,
@@ -702,7 +737,8 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.around_save.push(Box::new(callback));
+        self.around_save
+            .push(Box::new(move |draft| callback(draft).map(Yield::Run)));
         self.save_order
             .push(Step::Around(self.around_save.len() - 1));
         self
@@ -713,7 +749,8 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.around_create.push(Box::new(callback));
+        self.around_create
+            .push(Box::new(move |draft| callback(draft).map(Yield::Run)));
         self.create_order
             .push(Step::Around(self.around_create.len() - 1));
         self
@@ -724,7 +761,8 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.around_update.push(Box::new(callback));
+        self.around_update
+            .push(Box::new(move |draft| callback(draft).map(Yield::Run)));
         self.update_order
             .push(Step::Around(self.around_update.len() - 1));
         self
@@ -734,6 +772,52 @@ impl<M: Model> Chain<M> {
     pub fn around_destroy(
         &mut self,
         callback: impl Fn(&M) -> Result<Finish<M>> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.around_destroy
+            .push(Box::new(move |row| callback(row).map(Yield::Run)));
+        self.destroy_order
+            .push(Step::Around(self.around_destroy.len() - 1));
+        self
+    }
+
+    /// `around_save` that may not yield ([`Yield::Skip`]).
+    pub fn around_save_or_skip(
+        &mut self,
+        callback: impl Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.around_save.push(Box::new(callback));
+        self.save_order
+            .push(Step::Around(self.around_save.len() - 1));
+        self
+    }
+
+    /// `around_create` that may not yield ([`Yield::Skip`]).
+    pub fn around_create_or_skip(
+        &mut self,
+        callback: impl Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.around_create.push(Box::new(callback));
+        self.create_order
+            .push(Step::Around(self.around_create.len() - 1));
+        self
+    }
+
+    /// `around_update` that may not yield ([`Yield::Skip`]).
+    pub fn around_update_or_skip(
+        &mut self,
+        callback: impl Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.around_update.push(Box::new(callback));
+        self.update_order
+            .push(Step::Around(self.around_update.len() - 1));
+        self
+    }
+
+    /// `around_destroy` that may not yield ([`Yield::Skip`]): the row stays and the destroy is
+    /// `NotDestroyed`.
+    pub fn around_destroy_or_skip(
+        &mut self,
+        callback: impl Fn(&M) -> Result<Yield<M>> + Send + Sync + 'static,
     ) -> &mut Self {
         self.around_destroy.push(Box::new(callback));
         self.destroy_order
@@ -778,7 +862,8 @@ impl<M: Model> Chain<M> {
         self
     }
 
-    /// `after_commit`, for every write: the order is the reverse of the registration.
+    /// `after_commit`, for every write: in the order written (the pool's
+    /// `run_after_transaction_callbacks_in_order_defined`, default true).
     pub fn after_commit(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
         self.try_after_commit(move |row, op| {
             callback(row, op);
@@ -869,10 +954,17 @@ impl<M: Model> Chain<M> {
         self
     }
 
-    /// Rails' `run_after_transaction_callbacks_in_order_defined`: commit and rollback
-    /// callbacks run in the order they were registered instead of the reverse.
+    /// Commit and rollback callbacks of this model run in the order they were registered,
+    /// whatever the pool's `run_after_transaction_callbacks_in_order_defined` says.
     pub const fn commit_in_definition_order(&mut self) -> &mut Self {
-        self.commit_in_order = true;
+        self.commit_in_order = Some(true);
+        self
+    }
+
+    /// Commit and rollback callbacks of this model run in reverse of the order they were
+    /// registered (ActiveRecord's own default), whatever the pool's setting says.
+    pub const fn commit_in_reverse_order(&mut self) -> &mut Self {
+        self.commit_in_order = Some(false);
         self
     }
 }
@@ -890,15 +982,22 @@ pub(crate) struct Staged<M: Model> {
     built: Pending<M>,
     /// The stored row's values before an update (`None` for a create): what `SavedChanges` compares.
     before: Option<Vec<crate::types::Bind>>,
+    /// An around that did not yield: the rest of the chain and the statement were left out.
+    skipped: Option<Skipped>,
 }
 
 impl<M: Model> Staged<M> {
+    pub(crate) const fn skipped(&self) -> Option<Skipped> {
+        self.skipped
+    }
+
     pub(crate) const fn none() -> Self {
         Self {
             save: Vec::new(),
             write: Vec::new(),
             built: Pending { kids: Vec::new() },
             before: None,
+            skipped: None,
         }
     }
 }
@@ -1094,6 +1193,11 @@ impl<M: Model> Chain<M> {
         }
     }
 
+    /// The after halves of a skipped create (no record to hand them), innermost first.
+    pub(crate) fn unwind_skipped(&self, mut pending: Staged<M>) {
+        self.unwind(&mut pending);
+    }
+
     /// The after halves of the arounds that began, innermost first, called with no row.
     fn unwind(&self, pending: &mut Staged<M>) {
         for finish in std::mem::take(&mut pending.write)
@@ -1119,7 +1223,14 @@ impl<M: Model> Chain<M> {
             match *step {
                 Step::Before(i) => self.before_save[i](draft)?,
                 Step::Kids(i) => self.before_save_kids[i](draft, &mut pending.built)?,
-                Step::Around(i) => pending.save[i] = Some(self.around_save[i](draft)?),
+                Step::Around(i) => {
+                    if enter::<M>(self.around_save[i](draft), |finish| {
+                        pending.save[i] = Some(finish);
+                    })? {
+                        pending.skipped = Some(Skipped::Save);
+                        return Ok(());
+                    }
+                }
                 Step::After(_) | Step::Dependents => {}
             }
         }
@@ -1128,7 +1239,14 @@ impl<M: Model> Chain<M> {
                 match *step {
                     Step::Before(i) => self.before_create[i](draft)?,
                     Step::Kids(i) => self.before_create_kids[i](draft, &mut pending.built)?,
-                    Step::Around(i) => pending.write.push(Some(self.around_create[i](draft)?)),
+                    Step::Around(i) => {
+                        if enter::<M>(self.around_create[i](draft), |finish| {
+                            pending.write.push(Some(finish));
+                        })? {
+                            pending.skipped = Some(Skipped::Write);
+                            return Ok(());
+                        }
+                    }
                     Step::After(_) | Step::Dependents => {}
                 }
             }
@@ -1136,7 +1254,14 @@ impl<M: Model> Chain<M> {
             for step in &self.update_order {
                 match *step {
                     Step::Before(i) => self.before_update[i](draft)?,
-                    Step::Around(i) => pending.write.push(Some(self.around_update[i](draft)?)),
+                    Step::Around(i) => {
+                        if enter::<M>(self.around_update[i](draft), |finish| {
+                            pending.write.push(Some(finish));
+                        })? {
+                            pending.skipped = Some(Skipped::Write);
+                            return Ok(());
+                        }
+                    }
                     Step::Kids(_) | Step::After(_) | Step::Dependents => {}
                 }
             }
@@ -1160,6 +1285,7 @@ impl<M: Model> Chain<M> {
             write,
             mut built,
             before,
+            ..
         } = pending;
         let saved = SavedChanges::new(before.as_deref(), row.__binds());
         let fresh = op == Op::Create;
@@ -1185,6 +1311,46 @@ impl<M: Model> Chain<M> {
         // A relation without a marker: new children are saved after the row (Rails' default).
         built.save(None, row, fresh, db).await?;
         // The `around_save` after halves and the `after_save` callbacks, back to front of the save list.
+        let mut save = save;
+        for step in self.save_order.iter().rev() {
+            match *step {
+                Step::Around(i) => {
+                    if let Some(finish) = save.get_mut(i).and_then(Option::take) {
+                        finish(Some(row))?;
+                    }
+                }
+                Step::After(i) => self.after_save[i](row, &saved)?,
+                Step::Before(_) | Step::Kids(_) | Step::Dependents => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// The after half of a write an around did not yield to (`Yield::Skip`): Rails still runs the after halves, the
+    /// `after_create|update` callbacks (when only the inner write was left out) and `after_save`, on the record as it
+    /// is in memory. Nothing was written, so nothing changed, and the built children are not saved.
+    pub(crate) fn finish_skipped(&self, row: &M, op: Op, pending: Staged<M>) -> Result<()> {
+        let Staged {
+            save,
+            write,
+            before,
+            skipped,
+            ..
+        } = pending;
+        let saved = SavedChanges::new(before.as_deref(), row.__binds());
+        for finish in write.into_iter().rev().flatten() {
+            finish(Some(row))?;
+        }
+        if skipped == Some(Skipped::Write) {
+            let after = if op == Op::Create {
+                &self.after_create
+            } else {
+                &self.after_update
+            };
+            for callback in after {
+                callback(row, &saved)?;
+            }
+        }
         let mut save = save;
         for step in self.save_order.iter().rev() {
             match *step {
@@ -1272,14 +1438,22 @@ impl<M: Model> Chain<M> {
         for step in steps {
             let began = match *step {
                 Step::Before(i) => self.before_destroy[i](row, by_association),
-                Step::Around(i) => {
-                    self.around_destroy[i](row).map(|finish| pending.write[i] = Some(finish))
-                }
+                Step::Around(i) => enter::<M>(self.around_destroy[i](row), |finish| {
+                    pending.write[i] = Some(finish);
+                })
+                .map(|skipped| {
+                    if skipped {
+                        pending.skipped = Some(Skipped::Write);
+                    }
+                }),
                 Step::Kids(_) | Step::After(_) | Step::Dependents => Ok(()),
             };
             if let Err(error) = began {
                 self.unwind_destroy(pending);
                 return Err(error);
+            }
+            if pending.skipped.is_some() {
+                break;
             }
         }
         Ok(())
@@ -1313,13 +1487,13 @@ impl<M: Model> Chain<M> {
     }
 
     #[doc(hidden)]
-    pub fn __committed(&self, row: &M, op: Op) -> Result<()> {
-        self.settled(&self.after_commit, row, op)
+    pub fn __committed(&self, row: &M, op: Op, in_order: bool) -> Result<()> {
+        self.settled(&self.after_commit, row, op, in_order)
     }
 
     #[doc(hidden)]
-    pub fn __rolled_back(&self, row: &M, op: Op) -> Result<()> {
-        self.settled(&self.after_rollback, row, op)
+    pub fn __rolled_back(&self, row: &M, op: Op, in_order: bool) -> Result<()> {
+        self.settled(&self.after_rollback, row, op, in_order)
     }
 
     #[doc(hidden)]
@@ -1333,7 +1507,13 @@ impl<M: Model> Chain<M> {
     }
 
     /// Run the list in Rails' order. The first error stops the chain.
-    fn settled(&self, list: &[(Vec<Op>, Settled<M>)], row: &M, op: Op) -> Result<()> {
+    fn settled(
+        &self,
+        list: &[(Vec<Op>, Settled<M>)],
+        row: &M,
+        op: Op,
+        in_order: bool,
+    ) -> Result<()> {
         let run = |(on, callback): &(Vec<Op>, Settled<M>)| {
             if on.is_empty() || on.contains(&op) {
                 callback(row, op)
@@ -1341,7 +1521,7 @@ impl<M: Model> Chain<M> {
                 Ok(())
             }
         };
-        if self.commit_in_order {
+        if self.commit_in_order.unwrap_or(in_order) {
             list.iter().try_for_each(run)
         } else {
             list.iter().rev().try_for_each(run)

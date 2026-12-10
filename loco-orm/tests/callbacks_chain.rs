@@ -34,7 +34,9 @@ pub struct Note {
 
 impl Callbacks for Note {
     fn callbacks(chain: &mut Chain<Self>) {
+        // ActiveRecord's own order for commit callbacks, as this test was written (D2108).
         chain
+            .commit_in_reverse_order()
             .after_initialize(|row| {
                 log(if row.is_some() {
                     "after_initialize(found)"

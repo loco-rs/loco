@@ -1,12 +1,4 @@
 [[equivalent]]
-test = "relation__where_chain__test_missing_with_composite_primary_key"
-key = "L202"
-dialect = "sqlite"
-reason = "outer-join-spelling"
-rails = 'SELECT 1 AS "one" FROM "cpk_books" LEFT OUTER JOIN "cpk_authors" AS "author" ON "author" . "id" = "cpk_books" . "author_id" WHERE "author" . "id" IS NULL LIMIT ?'
-loco = 'SELECT 1 AS "one" FROM "cpk_books" LEFT JOIN "cpk_authors" AS "author" ON "author" . "id" = "cpk_books" . "author_id" WHERE "author" . "id" IS NULL LIMIT ?'
-
-[[equivalent]]
 test = "relation__where_chain__test_associated_with_composite_primary_key"
 key = "L121"
 dialect = "postgres"
@@ -18,9 +10,9 @@ loco = 'SELECT 1 AS "one" FROM "cpk_authors" INNER JOIN "cpk_books" AS "books" O
 test = "relation__where_chain__test_missing_with_composite_primary_key"
 key = "L202"
 dialect = "postgres"
-reason = "explicit-as+outer-join-spelling"
+reason = "explicit-as"
 rails = 'SELECT 1 AS "one" FROM "cpk_books" LEFT OUTER JOIN "cpk_authors" "author" ON "author" . "id" = "cpk_books" . "author_id" WHERE "author" . "id" IS NULL LIMIT ?'
-loco = 'SELECT 1 AS "one" FROM "cpk_books" LEFT JOIN "cpk_authors" AS "author" ON "author" . "id" = "cpk_books" . "author_id" WHERE "author" . "id" IS NULL LIMIT ?'
+loco = 'SELECT 1 AS "one" FROM "cpk_books" LEFT OUTER JOIN "cpk_authors" AS "author" ON "author" . "id" = "cpk_books" . "author_id" WHERE "author" . "id" IS NULL LIMIT ?'
 
 [[equivalent]]
 test = "relation__where__test_where_with_tuple_syntax_and_association_syntax_combined"

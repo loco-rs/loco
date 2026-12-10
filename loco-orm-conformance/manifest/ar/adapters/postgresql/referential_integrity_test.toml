@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/adapters/postgresql/referential_integrity_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "adapters__postgresql__referential_integrity__test_should_reraise_invalid_foreign_key_exception_and_show_warning"

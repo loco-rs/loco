@@ -1,4 +1,4 @@
-//! `strict_loading_n_plus_one` (Rails `strict_loading(mode: :n_plus_one_only)`) and the propagation of
+//! `record.strict_loading_n_plus_one()` (Rails `strict_loading!(mode: :n_plus_one_only)`, D1907) and the propagation of
 //! a query's strict mark into the includes it holds (D1343). SQLite always, Postgres when
 //! `ORM_PG_URL` is set. Guide `querying.md` §358.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
@@ -66,80 +66,31 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     Review::new().book_id(one.id).create(db).await?;
     let seen = capture(db);
 
-    // Several rows: each is strict, and a lazy read fails unsent.
-    let authors = Author::query()
-        .strict_loading_n_plus_one()
-        .order_by(Author::id)
-        .all(db)
-        .await?;
-    assert_eq!(authors.len(), 2);
-    assert!(authors.iter().all(|a| a.is_strict_loading()));
+    // Rails `author.strict_loading!(mode: :n_plus_one_only)`: the record may lazy-load anything ...
+    let author = Author::find(ann.id, db).await?.strict_loading_n_plus_one();
+    assert!(author.is_strict_loading());
     seen.lock().unwrap().clear();
-    let error = authors[0].related(Author::books).all(db).await.unwrap_err();
-    assert!(is_violation(&error, "Author", "books"), "{error:?}");
+    let books = author.related(Author::books).all(db).await?;
+    assert_eq!(books.len(), 2);
+    assert_eq!(seen.lock().unwrap().len(), 1);
+    // ... and the rows a lazily read has_many returns are strict: the N+1 one level down.
+    assert!(books.iter().all(|b| b.is_strict_loading()));
+    seen.lock().unwrap().clear();
+    let error = books[0].related(Book::reviews).all(db).await.unwrap_err();
+    assert!(is_violation(&error, "Book", "reviews"), "{error:?}");
     assert!(seen.lock().unwrap().is_empty());
+    // A belongs_to read is as ever (Rails marks only a has_many's rows).
+    let book = Book::find(one.id, db).await?.strict_loading_n_plus_one();
+    assert_eq!(book.related(Book::author).one(db).await?.name, "Ann");
+    assert_eq!(book.related(Book::reviews).all(db).await?.len(), 1);
 
-    // One row (`first`, `find`, or a filter that leaves one): not N+1, so a lazy read is allowed.
-    let first = Author::query()
-        .strict_loading_n_plus_one()
-        .order_by(Author::id)
-        .first(db)
-        .await?
-        .expect("ann");
-    assert!(!first.is_strict_loading());
-    assert_eq!(first.related(Author::books).all(db).await?.len(), 2);
-    let found = Author::query()
-        .strict_loading_n_plus_one()
-        .find(ann.id, db)
-        .await?;
-    assert!(!found.is_strict_loading());
-    let alone = Author::query()
-        .strict_loading_n_plus_one()
-        .filter(Author::name.eq("Bob"))
-        .all(db)
-        .await?;
-    assert_eq!(alone.len(), 1);
-    assert_eq!(alone[0].related(Author::books).all(db).await?.len(), 1);
-
-    // The always-strict form is unchanged: a single row still refuses.
+    // The always-strict form is unchanged: a lazy read fails.
     let strict = Author::query()
         .strict_loading()
         .filter(Author::name.eq("Bob"))
         .all(db)
         .await?;
     assert!(strict[0].is_strict_loading());
-
-    // A preload reads as usual beside the mark, and the mark does not serialize.
-    let authors = Author::query()
-        .with(Author::books)
-        .strict_loading_n_plus_one()
-        .order_by(Author::id)
-        .all(db)
-        .await?;
-    assert_eq!(authors[0].books().len(), 2);
-    assert!(authors[0].is_strict_loading());
-
-    // An include in the mode: its children are strict when they were read as several.
-    let authors = Author::query()
-        .with(Author::books.strict_loading_n_plus_one())
-        .order_by(Author::id)
-        .all(db)
-        .await?;
-    assert!(!authors[0].is_strict_loading());
-    let books = authors[0].books();
-    assert_eq!(books.len(), 2);
-    assert!(books.iter().all(|b| b.is_strict_loading()));
-    let error = books[0].related(Book::reviews).all(db).await.unwrap_err();
-    assert!(is_violation(&error, "Book", "reviews"), "{error:?}");
-    // Only Bob's one book: read alone, so lazy reads are allowed.
-    let bob_only = Author::query()
-        .with(Author::books.strict_loading_n_plus_one())
-        .filter(Author::name.eq("Bob"))
-        .all(db)
-        .await?;
-    let three = &bob_only[0].books()[0];
-    assert!(!three.is_strict_loading());
-    assert!(three.related(Book::reviews).all(db).await?.is_empty());
 
     // Propagation: the query's mark reaches the includes it already holds, nested ones too.
     let authors = Author::query()

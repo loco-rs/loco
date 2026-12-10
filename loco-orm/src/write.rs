@@ -114,10 +114,11 @@ fn lock_expected<M: Model>(column: &'static str, held: Bind, expect: Option<i64>
 }
 
 /// `Error::Stale` for a record whose locked write matched no row.
-fn stale<M: Keyed>(record: &M) -> Error {
+fn stale<M: Keyed>(record: &M, action: &'static str) -> Error {
     Error::Stale {
         model: M::NAME,
         key: format!("{:?}", record.key()),
+        action,
     }
 }
 
@@ -899,6 +900,15 @@ where
             .await?;
     }
     let pending = begin_write::<M>(&mut given, Op::Create)?;
+    if pending.skipped().is_some() {
+        // An `around_*` that did not yield: Rails' record is unsaved, in memory, and still gets its after halves and
+        // `after_*` callbacks. A create has no stored row to hand them (the key is not assigned), so it ends as a
+        // halt, after halves only.
+        if let Some(chain) = M::__chain() {
+            chain.unwind_skipped(pending);
+        }
+        return Err(Error::aborted::<M>(Op::Create));
+    }
     if M::GENERATED {
         M::__check_generated(&Draft::creating(&mut given))?;
     }
@@ -934,13 +944,15 @@ where
         } else {
             record
         };
-    if M::TOUCHES {
-        record.__touch_parents(None, M::COUNTS, db).await?;
-    }
     if M::COUNTS {
         record.__count_parents(None, 1, true, db).await?;
     }
     settle_with::<M, E, K>(&record, Op::Create, db, pending, kids).await?;
+    // Rails' `belongs_to .. touch` is an `after_create` of its own, declared before the model's callbacks, so
+    // those run first (and the parent's `touch_later` is sent at the commit, after every one of them).
+    if M::TOUCHES {
+        record.__touch_parents(None, M::COUNTS, db).await?;
+    }
     Ok(record)
 }
 
@@ -955,6 +967,16 @@ where
     E: Executor,
 {
     touch_parent_cols::<P, E>(&[], new, old, db).await
+}
+
+/// Whether the delete in progress is working on this row (a `dependent` cascade from it). Rails' `touch_later` of
+/// the child finds the parent destroyed when it is sent, and does nothing.
+fn being_deleted<E: Executor>(db: &E, table: &'static str, key: &Bind) -> bool {
+    db.__deleting().is_some_and(|rows| {
+        rows.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&(table, format!("{key:?}")))
+    })
 }
 
 /// [`touch_parent`] for `belongs_to :x, touch: :column` (D219): the parent's `column` takes the
@@ -972,6 +994,9 @@ where
 {
     let moved = old.filter(|old| new.as_ref() != Some(old));
     for key in new.into_iter().chain(moved) {
+        if being_deleted(db, P::TABLE, &key.to_bind()) {
+            continue;
+        }
         // Boxed: a `belongs_to .. touch` over the model's own table (Rails' `Node#parent`) makes
         // this call recursive through the touched rows' own `touch` parents. The recursion ends
         // where Rails' does: a touched row's `touch` parent key is `NULL` (the root has no parent)
@@ -1596,13 +1621,18 @@ where
     }
 }
 
-/// A deleted record takes its `has_and_belongs_to_many` join rows with it.
+/// A deleted record takes its `has_and_belongs_to_many` join rows with it. A soft delete is
+/// an `UPDATE` (Rails would not touch the join table either), so the rows stay and `restore`
+/// gives the record its associations back; `force_delete` takes them.
 #[doc(hidden)]
-pub async fn run_dependent_habtm<R, E>(source: &R::Source, db: &E) -> Result<()>
+pub async fn run_dependent_habtm<R, E>(source: &R::Source, db: &E, force: bool) -> Result<()>
 where
     R: crate::load::Habtm,
     E: Executor,
 {
+    if !force && <R::Source as Model>::SOFT_DELETE.is_some() {
+        return Ok(());
+    }
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
@@ -1689,10 +1719,11 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()
     let shared = std::sync::Arc::new(record.clone());
     let (committed, undone) = (shared.clone(), shared.clone());
     let identity = record.__key_bind().map(|(_, key)| format!("{key:?}"));
+    let in_order = db.__hooks().is_none_or(|h| h.commit_in_order());
     let mut deferred = Deferred::new(
         op,
-        move |op| committed.__after_commit(op),
-        move |op| undone.__after_rollback(op),
+        move |op| committed.__after_commit(op, in_order),
+        move |op| undone.__after_rollback(op, in_order),
     );
     if let Some(key) = identity {
         deferred = deferred.of(std::any::TypeId::of::<M>(), key);
@@ -2590,6 +2621,21 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self
     }
 
+    /// Keep every value this changeset holds as the one in memory and drop all pending writes
+    /// (Rails `clear_changes_information`): [`changes`](Self::changes) is empty, [`attribute`](Self::attribute)
+    /// still reads what was assigned, and an update writes nothing.
+    #[must_use]
+    pub fn clear_changes(mut self) -> Self {
+        self.forced.clear();
+        for (name, node) in std::mem::take(&mut self.sets) {
+            if let Node::Bind(bind) = node {
+                self.accepted.retain(|(n, _)| *n != name);
+                self.accepted.push((name, bind));
+            }
+        }
+        self
+    }
+
     fn attribute_was_bind<C: Column<Model = M>>(&self, _column: C) -> Option<Bind> {
         let Target::Record(record) = &self.target else {
             return None;
@@ -2704,7 +2750,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 .iter()
                 .any(|c| c.name == lock && c.logical == LogicalType::BigInt)
         {
-            return Err(stale(&record));
+            return Err(stale(&record, "update"));
         }
         if M::NORMALIZES {
             for (name, node) in &mut sets {
@@ -2738,6 +2784,18 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             Some(chain) => chain.begin(&mut Draft::updating(&record, &mut sets), Op::Update)?,
             None => callbacks::Staged::none(),
         };
+        if let Some(skipped) = pending.skipped() {
+            // An `around_*` that did not yield: nothing is written, the record is as it was, and the after halves
+            // and `after_*` callbacks still run. An `around_save` makes the update `false`, an `around_update` leaves it
+            // a success (`create_or_update` returns `result != false`).
+            if let Some(chain) = M::__chain() {
+                chain.finish_skipped(&record, Op::Update, pending)?;
+            }
+            return match skipped {
+                callbacks::Skipped::Save => Err(Error::aborted::<M>(Op::Update)),
+                callbacks::Skipped::Write => Ok((record, Vec::new())),
+            };
+        }
         let current = record.__binds();
         let mut sets: Vec<(&'static str, Node)> = sets
             .into_iter()
@@ -2802,7 +2860,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             .labelled(M::NAME, crate::ast::StatementKind::Update);
         let rows = db.__fetch(statement).await?;
         let stored = match rows.first() {
-            None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
+            None if M::LOCK_VERSION.is_some() => return Err(stale(&record, "update")),
             _ => decode_returned::<M>(&rows)?,
         };
         // A generated column is not refreshed by an update (Rails reads it again only on
@@ -2818,9 +2876,6 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         } else {
             stored
         };
-        if M::TOUCHES && !no_touch {
-            stored.__touch_parents(Some(&record), false, db).await?;
-        }
         if M::COUNTS {
             stored
                 .__count_parents(Some(&record), 0, !no_touch, db)
@@ -2830,6 +2885,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             assoc::cascade_key::<M, E>(&record, &stored, hop, db).await?;
         }
         settle_with::<M, E, K>(&stored, Op::Update, db, pending, kids).await?;
+        // After the model's own `after_update` callbacks: Rails' `belongs_to .. touch` is declared before them.
+        if M::TOUCHES && !no_touch {
+            stored.__touch_parents(Some(&record), false, db).await?;
+        }
         let mut changes = dirty::diff::<M>(
             &record.__binds(),
             M::COLUMNS
@@ -3342,6 +3401,15 @@ async fn delete_in<M: Keyed, E: Executor>(
     done
 }
 
+/// A destroy an `around_destroy` did not yield to: the row stays, the after halves and `after_destroy` still run
+/// (Rails' `run_callbacks` does not count a skipped block as a halt), and the destroy is `false`.
+fn skipped_destroy<M: Model>(record: &M, pending: callbacks::Staged<M>) -> Result<()> {
+    if let Some(chain) = M::__chain() {
+        chain.finish_destroy(record, pending)?;
+    }
+    Err(Error::aborted::<M>(Op::Delete))
+}
+
 async fn delete_body<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
@@ -3400,12 +3468,18 @@ async fn delete_body<M: Keyed, E: Executor>(
                     let staged = chain
                         .before_destroy_until(record, by_association, at)
                         .map_err(not_destroyed)?;
+                    if staged.skipped().is_some() {
+                        return skipped_destroy(record, staged).map_err(not_destroyed);
+                    }
                     marker = Some((at, staged));
                 }
                 _ if hooks_first => {
                     pending = chain
                         .begin_destroy(record, by_association)
                         .map_err(not_destroyed)?;
+                    if pending.skipped().is_some() {
+                        return skipped_destroy(record, pending).map_err(not_destroyed);
+                    }
                     begun = true;
                 }
                 _ => {}
@@ -3423,13 +3497,13 @@ async fn delete_body<M: Keyed, E: Executor>(
             if let (Some(chain), Some((_, staged))) = (M::__chain(), marker.as_mut()) {
                 chain.unwind_destroy(staged);
             }
-            return Err(stale(record));
+            return Err(stale(record, "destroy"));
         }
     }
     if M::DEPENDENTS {
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
-        if let Err(error) = Box::pin(record.__dependents(db)).await {
+        if let Err(error) = Box::pin(record.__dependents(db, force)).await {
             if let Some(chain) = M::__chain() {
                 chain.unwind_destroy(&mut pending);
                 if let Some((_, staged)) = marker.as_mut() {
@@ -3449,6 +3523,9 @@ async fn delete_body<M: Keyed, E: Executor>(
                     .begin_destroy(record, by_association)
                     .map_err(not_destroyed)?,
             };
+            if pending.skipped().is_some() {
+                return skipped_destroy(record, pending).map_err(not_destroyed);
+            }
         }
     }
     let statement = match soft {
@@ -3481,21 +3558,24 @@ async fn delete_body<M: Keyed, E: Executor>(
     };
     let statement = statement.labelled(M::NAME, crate::ast::StatementKind::Destroy);
     match db.__execute(statement).await? {
-        0 if M::LOCK_VERSION.is_some() => Err(stale(record)),
+        0 if M::LOCK_VERSION.is_some() => Err(stale(record, "destroy")),
         0 => Err(Error::not_found(M::NAME)),
         _ => {
             // A force delete of a row already marked: its counters moved down at the soft delete.
             let counted = M::COUNTS && (soft.is_some() || !already_marked(record));
-            if M::TOUCHES {
-                record.__touch_parents(None, counted, db).await?;
-            }
             if counted {
                 record.__count_parents(None, -1, true, db).await?;
             }
             if M::DEPENDENTS_AFTER {
                 Box::pin(record.__dependents_after(db)).await?;
             }
-            settle_deleted::<M, E>(record, db, pending, deferred).await
+            settle_deleted::<M, E>(record, db, pending, deferred).await?;
+            // After the model's own `after_destroy` callbacks, as Rails' `belongs_to .. touch` callback is declared
+            // before them; and not for a parent that is being destroyed itself (its `touch_later` finds it gone).
+            if M::TOUCHES {
+                record.__touch_parents(None, counted, db).await?;
+            }
+            Ok(())
         }
     }
 }
@@ -3668,19 +3748,20 @@ where
         .__fetch(crate::render::update(&ast, db.dialect())?)
         .await?;
     let stored = match rows.first() {
-        None if M::LOCK_VERSION.is_some() => return Err(stale(record)),
+        None if M::LOCK_VERSION.is_some() => return Err(stale(record, "touch")),
         _ => decode_returned::<M>(&rows)?,
     };
-    if M::TOUCHES {
-        // A touched record touches the parents (and owned rows) of its `touch` relations.
-        stored.__touch_parents(None, false, db).await?;
-    }
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
         if let Some(chain) = M::__chain() {
             chain.__touched(&stored)?;
         }
         defer_settled::<M, E>(&stored, Op::Update, db)?;
+    }
+    if M::TOUCHES {
+        // A touched record touches the parents (and owned rows) of its `touch` relations, after its own
+        // `after_touch` (the `belongs_to` callback is declared before the model's).
+        stored.__touch_parents(None, false, db).await?;
     }
     Ok(stored)
 }

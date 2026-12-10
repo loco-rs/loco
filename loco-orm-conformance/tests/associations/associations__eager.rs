@@ -513,7 +513,10 @@ async fn associations__eager__test_loading_polymorphic_association_with_mixed_ta
         .related(EgRating::taggings_without_tag)
         .all(&tx)
         .await;
-    check("L102", &relation("Tagging", &related));
+    check(
+        "L102",
+        &relation("Tagging", &related.map(crate::common::models_of)),
+    );
     let preloaded = EgRating::query()
         .with(EgRating::taggings_without_tag)
         .first(&tx)
@@ -524,7 +527,9 @@ async fn associations__eager__test_loading_polymorphic_association_with_mixed_ta
         "L105",
         &relation(
             "Tagging",
-            &Ok::<_, loco_orm::Error>(preloaded.taggings_without_tag().to_vec()),
+            &Ok::<_, loco_orm::Error>(crate::common::models_of(
+                preloaded.taggings_without_tag().to_vec(),
+            )),
         ),
     );
     let eager = EgRating::query()
@@ -537,7 +542,9 @@ async fn associations__eager__test_loading_polymorphic_association_with_mixed_ta
         "L108",
         &relation(
             "Tagging",
-            &Ok::<_, loco_orm::Error>(eager.taggings_without_tag().to_vec()),
+            &Ok::<_, loco_orm::Error>(crate::common::models_of(
+                eager.taggings_without_tag().to_vec(),
+            )),
         ),
     );
 }
@@ -2695,7 +2702,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
         .await
         .unwrap()
         .unwrap();
-    check("L1456", &essay.writer());
+    check("L1456", &essay.writer::<loco_orm::__private::Here, _>());
     let david = HmAuthor::find(Id::new(authors::DAVID), &tx).await.unwrap();
     let (_, sql) = capture(async {
         david.related(HmAuthor::essays).exists(&tx).await.unwrap();
@@ -2753,7 +2760,7 @@ async fn associations__eager__test_preloading_with_a_polymorphic_association_and
         .await
         .unwrap()
         .unwrap();
-    check("L1473", &essay.writer());
+    check("L1473", &essay.writer::<loco_orm::__private::Here, _>());
     let david = HmAuthor::find(Id::new(authors::DAVID), &tx).await.unwrap();
     let (_, sql) = capture(async {
         for _ in 0..2 {
@@ -3429,6 +3436,7 @@ mod sti_taggings {
             .taggings()
             .iter()
             .filter(|t| t.id.into_inner() == 2)
+            .map(|t| &**t)
             .collect();
         check(
             "L1032",

@@ -1,7 +1,7 @@
 # txcallbacksx2: commit and rollback callbacks, second round (D2105)
 
 `notes(title)`, seeded with two rows. `Note` declares, in this order: `after_commit on: [:create, :update]`, `after_save_commit`, `after_create_commit`, `after_update_commit`, `after_destroy_commit`, `after_rollback on: :create / :update / :destroy` and a plain `after_rollback`; each logs `<name> <title>`. Complements `txcallbacks` (D1912). Fixed NOW 2026-03-01 12:00Z.
-Order: the Ruby side keeps ActiveRecord's own default `run_after_transaction_callbacks_in_order_defined = false` (callbacks of one event run in reverse of the declaration); loco-orm does the same (`after_commit_prepend` is the way to put one first). A Rails app that sets `true` (`load_defaults 7.1`) gets the written order; loco-orm has no switch for it yet.
+Order: both sides run commit and rollback callbacks of one event in the written order (the Ruby side sets `ActiveRecord.run_after_transaction_callbacks_in_order_defined = true`, a new Rails 8.1 app's value, and loco-orm's pool defaults to it, D2108). `ConnectOptions::run_after_transaction_callbacks_in_order_defined(false)` gives ActiveRecord's own reverse order.
 
 | step | covers |
 |---|---|

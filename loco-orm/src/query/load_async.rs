@@ -124,6 +124,19 @@ impl<T> Loading<'_, T> {
     }
 }
 
+impl<'a, T: Send + 'a> Loading<'a, T> {
+    /// Rails `Promise#then`: a handle for `f` applied to the result once it is there. The query
+    /// keeps running in the background; `f` runs when the new handle is read, and not at all if the
+    /// query failed (the error is what the read returns). Chains: `a.then(f).then(g)`.
+    pub fn then<U: Send + 'a>(self, f: impl FnOnce(T) -> U + Send + 'a) -> Loading<'a, U> {
+        let foreground = self.foreground;
+        Loading {
+            state: State::Lazy(Box::pin(async move { self.wait().await.map(f) })),
+            foreground,
+        }
+    }
+}
+
 impl<T> Drop for Loading<'_, T> {
     fn drop(&mut self) {
         if let State::Running(handle) = &self.state {

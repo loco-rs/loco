@@ -1,0 +1,327 @@
+{
+  "file": "test/cases/encryption/unencrypted_attributes_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/unencrypted_attributes_test.rb::ActiveRecord::Encryption::UnencryptedAttributesTest#test_when_:support_unencrypted_data_is_off,_it_works_with_unencrypted_attributes_normally",
+      "class": "ActiveRecord::Encryption::UnencryptedAttributesTest",
+      "name": "test_when_:support_unencrypted_data_is_off,_it_works_with_unencrypted_attributes_normally",
+      "line": 7,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "The Starfleet is here!",
+          "value": "The Starfleet is here!",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"title\", \"body\", \"type\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "EncryptedPost Create",
+              "binds": [
+                "The Starfleet is here!",
+                "take cover!",
+                "EncryptedPost"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 11,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "expected": "The Starfleet is here!",
+          "value": "The Starfleet is here!",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "Other title",
+          "value": "{\"p\":\"+KwgOcy4x00PD/8=\",\"h\":{\"iv\":\"TID7OTEnrUatsRqd\",\"at\":\"xnqqmHyzjFFlzkHnm9GkIQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"posts\" SET \"title\" = ? WHERE \"posts\".\"id\" = ?",
+              "name": "EncryptedPost Update",
+              "binds": [
+                "{\"p\":\"+KwgOcy4x00PD/8=\",\"h\":{\"iv\":\"TID7OTEnrUatsRqd\",\"at\":\"xnqqmHyzjFFlzkHnm9GkIQ==\"}}",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 15,
+          "occurrence": 1,
+          "kind": "refute_equal",
+          "expected": "Other title",
+          "value": "{\"p\":\"+KwgOcy4x00PD/8=\",\"h\":{\"iv\":\"TID7OTEnrUatsRqd\",\"at\":\"xnqqmHyzjFFlzkHnm9GkIQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 15,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "Other title",
+          "value": "Other title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 15,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "expected": "Other title",
+          "value": "Other title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 15,
+          "occurrence": 4,
+          "kind": "refute_equal",
+          "expected": "Other title",
+          "value": "{\"p\":\"+KwgOcy4x00PD/8=\",\"h\":{\"iv\":\"TID7OTEnrUatsRqd\",\"at\":\"xnqqmHyzjFFlzkHnm9GkIQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"posts\".* FROM \"posts\" WHERE \"posts\".\"type\" = ? AND \"posts\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedPost Load",
+              "binds": [
+                "EncryptedPost",
+                1,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 15,
+          "occurrence": 5,
+          "kind": "refute_equal",
+          "expected": "Other title",
+          "value": "{\"p\":\"+KwgOcy4x00PD/8=\",\"h\":{\"iv\":\"TID7OTEnrUatsRqd\",\"at\":\"xnqqmHyzjFFlzkHnm9GkIQ==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 15,
+          "occurrence": 6,
+          "kind": "assert_equal",
+          "expected": "Other title",
+          "value": "Other title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 15,
+          "occurrence": 7,
+          "kind": "assert_equal",
+          "expected": "Other title",
+          "value": "Other title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/encryption/unencrypted_attributes_test.rb::ActiveRecord::Encryption::UnencryptedAttributesTest#test_when_:support_unencrypted_data_is_on,_it_won't_work_with_unencrypted_attributes",
+      "class": "ActiveRecord::Encryption::UnencryptedAttributesTest",
+      "name": "test_when_:support_unencrypted_data_is_on,_it_won't_work_with_unencrypted_attributes",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Decryption"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Decryption",
+            "message": "ActiveRecord::Encryption::Errors::Decryption"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"posts\" (\"title\", \"body\", \"type\") VALUES (?, ?, ?) RETURNING \"id\"",
+              "name": "EncryptedPost Create",
+              "binds": [
+                "The Starfleet is here!",
+                "take cover!",
+                "EncryptedPost"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}
