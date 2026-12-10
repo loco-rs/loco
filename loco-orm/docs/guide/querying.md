@@ -3269,6 +3269,59 @@ key column; `query_constraints` is a gap). A class-level verb inside `scoping { 
 explicit query: `Topic::filter(scope).filter(Topic::id.eq(id)).first(db).await.required()`.
 Tested in `loco-orm/tests/d2_features.rs`.
 
+## 200. Connection and driver settings
+
+`ConnectOptions` carries the pool and driver settings. The defaults suit most apps; these
+are the ones worth knowing.
+
+```rust,ignore
+let db = Db::connect_with(
+    ConnectOptions::new("sqlite://db/app.sqlite3")
+        .synchronous(Synchronous::Full)       // durability of every commit, not just the WAL's
+        .pragma("cache_size", "10000")        // any other pragma, run last on every connection
+        .test_before_acquire(true)            // see below
+        .statement_cache_capacity(200),
+).await?;
+// ... on shutdown:
+db.close().await;                             // waits for borrowed connections, then closes the pool
+```
+
+- **`test_before_acquire` (default `false`).** sqlx pings a pooled connection before every
+  acquire, one extra round trip per query on a pool (a find by key is about 30% faster
+  without it on PostgreSQL and SQLite). loco-orm instead pings only a connection that sat
+  idle for more than a second (Rails' `verify!`), so a busy pool pays nothing and a
+  connection that died while the app was quiet is replaced before use. What remains: a
+  connection that dies within that second of idleness, or mid-use, fails its statement with
+  `Error::ConnectionLost` (`BeforeSend`, safe to retry, for a read or a server shutdown;
+  `AutocommitWrite` for a write whose outcome is unknown). `idle_timeout` (10 minutes) and
+  `max_lifetime` (30 minutes) bound how long a dead connection can sit in the pool. Set
+  `test_before_acquire(true)` to ping on every acquire.
+- **SQLite file databases** follow Rails 8: `journal_mode = WAL`, `synchronous = NORMAL`
+  (with WAL a power loss can lose the last commits but never corrupts the file; a crash of the
+  process loses nothing), `busy_timeout = lock_timeout` (5 s), `mmap_size`, `journal_size_limit`
+  and `cache_size`. WAL leaves `-wal` and `-shm` files beside the database. In-memory databases
+  keep SQLite's own defaults. **WAL is unsafe on a network filesystem** (it needs shared
+  memory between processes on one host); and the `-wal` and `-shm` files are part of the
+  database: copy or move them with the `.sqlite3` file, or run `PRAGMA wal_checkpoint(TRUNCATE)`
+  first. Single-row writes are about 3 to 5 times faster than with
+  `synchronous = FULL`.
+- **`statement_cache_capacity` (default 100)** is per connection. Every statement is prepared
+  once and reused; a query shape that varies (an `IN` list of changing length) takes a slot per
+  shape, so raise it if the app has more distinct statements than that.
+- **`row_buffer_size`** (SQLite, default 50) is how many rows a connection's worker thread may
+  run ahead of the caller. A larger buffer measured no faster, so there is little reason to
+  change it.
+- **`copy_threshold`** (PostgreSQL, default 1000 rows). `insert_many(..).run(tx)` of that many
+  rows, with no `RETURNING` and no `on_conflict_ignore`, is sent with `COPY FROM STDIN`: 1.4 to
+  1.7 times faster and the same stored rows, row count and constraint errors. `COPY` is refused
+  by tables with row-level security and does not run `INSERT` rules; pass `None` for such tables.
+  It is used only when every value's type matches its column's (an `f64` into a `numeric` or
+  `integer` column, a `json` value, anything the server would cast, falls back to `INSERT`),
+  and it runs to its end even if the calling future is dropped, so the connection is never
+  left half way through a `COPY`.
+- **Options of the other dialect** (`journal_mode`, `synchronous`, `pragma`, `row_buffer_size`
+  on PostgreSQL; `copy_threshold` on SQLite) are `Error::Unsupported` at connect time.
+
 ## 70. Autosave graphs: collections, stored children, unsaved parents (A5, D164)
 
 `Graph::habtm` attaches a record to a `has_and_belongs_to_many`. The record is saved as the
@@ -6434,6 +6487,28 @@ An `order_by` with no limit on `update_all`/`delete_all` stays in the key subsel
 
 A relation's declared `select` has no typed form: a select ends a `Query`, so neither an association scope nor an ambient `Scoped` can hold one, and `select_partial` takes the model's own columns with no loads or string aliases. Port those checks as an explicit chain: `Developer::filter(..).select_partial((Developer::id, Developer::name)).first(&tx)` answers a `Partial` whose `has(col)`, `get(col)` and `attribute_names()` read what the select carried (D394 add. 3).
 
+## 152. Nested entries as targets, and their add callbacks (AG, D392)
+
+`Graph::targets(relation)` lists what a graph holds under a relation, nested entries included. For
+`.nested(Pirate::birds, params)` each entry is an `Attached`: `is_new()` for an entry with no id, `key_text()` for the
+key an entry names (`{ "id": 7, .. }`, as text), `get(Column)` for the values it assigns and
+`marked_for_destruction()` for `_destroy`. A graph holds drafts and reads nothing until it is saved, so there is no
+loaded/not-loaded state (Rails `loaded?`) and no `Graph::loaded`.
+
+```rust,ignore
+let graph = Graph::of(&pirate).nested(Pirate::birds, params);
+for bird in graph.targets(Pirate::birds) {
+    if let Some(id) = bird.key_text() { /* an existing bird, `bird.get(Bird::name)` is its new name */ }
+}
+graph.save(db).await?;
+```
+
+`before_add` / `after_add` of a nested relation run for each **new** entry, entry by entry, and not for an update or a
+destroy entry. Rails runs them while the attributes are assigned; a graph runs nothing until `save`, so here they run
+inside the save, just before the entry is inserted, with `Member::New(values)`. An `Err` from either aborts the whole
+save and nothing is written (`tests/ag_nested_callbacks.rs`). A hook is a plain `fn` with no database handle, so a hook
+that loads the target (Rails' `before_add` doing `birds.to_a`) is not expressible.
+
 ## 150. Drafts from a record and table-name settings (D395)
 
 `Model::new_from(&record)` is Rails' `dup`: a create shape with the record's values, ready to change and
@@ -6514,28 +6589,37 @@ A string id is parsed at the caller boundary into the key's Rust type, then hand
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
 
-## 152. Nested entries as targets, and their add callbacks (AG, D392)
+## 154. Unsaved records, translated names, and `belongs_to default:` (SR, D403)
 
-`Graph::targets(relation)` lists what a graph holds under a relation, nested entries included. For
-`.nested(Pirate::birds, params)` each entry is an `Attached`: `is_new()` for an entry with no id, `key_text()` for the
-key an entry names (`{ "id": 7, .. }`, as text), `get(Column)` for the values it assigns and
-`marked_for_destruction()` for `_destroy`. A graph holds drafts and reads nothing until it is saved, so there is no
-loaded/not-loaded state (Rails `loaded?`) and no `Graph::loaded`.
+**`unsaved`.** `Post::new().title("x").unsaved(&db)` is Rails' `Post.new(title: "x")` held as a value
+(`Unsaved<Post>`): each column as the shape sets it, else the table's own default, else NULL. Two unsaved
+records are equal when their columns are. The table defaults are read once per table per `Db`, cached, and
+kept out of statement hooks and logs; a migration clears the cache.
+
+**Translated names.** `Messages` takes the I18n names Rails reads from `activerecord.attributes.*`:
 
 ```rust,ignore
-let graph = Graph::of(&pirate).nested(Pirate::birds, params);
-for bird in graph.targets(Pirate::birds) {
-    if let Some(id) = bird.key_text() { /* an existing bird, `bird.get(Bird::name)` is its new name */ }
-}
-graph.save(db).await?;
+let messages = Messages::new()
+    .relation_name(Firm::companies, "client companies")              // %{record} of a restrict error
+    .nested_attribute_name(Person::references, "job_id", "Job")      // a nested `references.job_id`
+    .relation_format(Person::references, "%{message} (%{attribute})");
+let texts = messages.full_messages_in(Person::references, &errors);
 ```
 
-`before_add` / `after_add` of a nested relation run for each **new** entry, entry by entry, and not for an update or a
-destroy entry. Rails runs them while the attributes are assigned; a graph runs nothing until `save`, so here they run
-inside the save, just before the entry is inserted, with `Member::New(values)`. An `Err` from either aborts the whole
-save and nothing is written (`tests/ag_nested_callbacks.rs`). A hook is a plain `fn` with no database handle, so a hook
-that loads the target (Rails' `before_add` doing `birds.to_a`) is not expressible.
+A `restrict` refusal is `ErrorKind::Restricted { relation, many }`; its default text is unchanged ("Cannot
+delete record because dependent companies exist"), and a registered relation name replaces the relation word.
 
+**`belongs_to default`.** `#[belongs_to(developer: Developer, foreign_key = developer_id, default = first_developer)]`
+names an async fn that picks the parent when the key is NULL, before validation, on create and on update:
+
+```rust,ignore
+async fn first_developer<M: Model, E: Executor>(_draft: &Draft<'_, M>, db: &E) -> Result<Option<Id<Developer>>> {
+    Ok(Developer::query().first(db).await?.map(|d| d.id))
+}
+```
+
+A key the write sets is kept; clearing it (`developer_id(None)`) takes the default again. A single-column
+foreign key only.
 ## 153. Statement names, cache events and the SQL log (IN, D398)
 
 Every statement a model reports carries the name Rails puts in `payload[:name]`: `StatementEvent::name()` is
@@ -6570,37 +6654,6 @@ an explicit `table = ".."` is used as written.
 
 Addendum to §153 (D405): `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`; the binds stay on the statement event). `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
 
-## 154. Unsaved records, translated names, and `belongs_to default:` (SR, D403)
-
-**`unsaved`.** `Post::new().title("x").unsaved(&db)` is Rails' `Post.new(title: "x")` held as a value
-(`Unsaved<Post>`): each column as the shape sets it, else the table's own default, else NULL. Two unsaved
-records are equal when their columns are. The table defaults are read once per table per `Db`, cached, and
-kept out of statement hooks and logs; a migration clears the cache.
-
-**Translated names.** `Messages` takes the I18n names Rails reads from `activerecord.attributes.*`:
-
-```rust,ignore
-let messages = Messages::new()
-    .relation_name(Firm::companies, "client companies")              // %{record} of a restrict error
-    .nested_attribute_name(Person::references, "job_id", "Job")      // a nested `references.job_id`
-    .relation_format(Person::references, "%{message} (%{attribute})");
-let texts = messages.full_messages_in(Person::references, &errors);
-```
-
-A `restrict` refusal is `ErrorKind::Restricted { relation, many }`; its default text is unchanged ("Cannot
-delete record because dependent companies exist"), and a registered relation name replaces the relation word.
-
-**`belongs_to default`.** `#[belongs_to(developer: Developer, foreign_key = developer_id, default = first_developer)]`
-names an async fn that picks the parent when the key is NULL, before validation, on create and on update:
-
-```rust,ignore
-async fn first_developer<M: Model, E: Executor>(_draft: &Draft<'_, M>, db: &E) -> Result<Option<Id<Developer>>> {
-    Ok(Developer::query().first(db).await?.map(|d| d.id))
-}
-```
-
-A key the write sets is kept; clearing it (`developer_id(None)`) takes the default again. A single-column
-foreign key only.
 ## 155. Protected environments (SR, D408)
 
 `DatabaseTasks::protected_environments(&["staging", "production"])` sets the environments a destructive task refuses
@@ -6652,164 +6705,6 @@ order. Rails: a preload over records of which some already have the association 
 `OverRows` is a `Participant`, so `.also(..)` groups it with other preloads. Compile-time only: a row's loaded
 state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
 preload; a loaded middle level of a through chain is not supported.
-
-## 158. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)
-
-```rust,ignore
-let crew = Crew::query()
-    .filter(Crew::name.eq("Red"))
-    .create_with_nested(Crew::sailors, vec![SailorParams::new().name("Ann")])
-    .create(Crew::new(), db)
-    .await?;
-let (crew, created) = Crew::query()
-    .create_with_nested(Crew::sailors, params)
-    .find_or_create_by(Crew::name.eq("Blue"), Crew::new().name("Blue"), db)
-    .await?;
-```
-
-Rails `Parent.create_with(children_attributes: [..])` carries nested params on the relation's create shape. A
-relation holds columns, not a graph, so `create_with_nested` answers a `ScopedGraph`: `.nested(..)` adds more
-relations, `.create(new, db)` merges the pinned values (`filter(..)` equalities and `create_with`) under `new` and
-saves the parent and children in one `Graph` save, and `.find_or_create_by(cond, new, db)` runs the lookup first, so
-a hit saves nothing and returns `(row, false)`.
-
-## 159. Reading a built row (`Built::read`, CW, D459)
-
-```rust,ignore
-let built = Tag::query().filter(Tag::name.eq("a")).build(Tag::new());
-built.read(Tag::name);   // Some("a"): the value the relation pins
-built.read(Tag::uses);   // Some(0): a NOT NULL column with a database default
-built.read(Tag::label);  // None
-```
-
-`relation.build` answers a `Built`; `read` gives an attribute the way Rails reads it from the unsaved record. A
-column the shape sets reads that value; a `NOT NULL` column with a database default reads the zero of its type;
-anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
-the row is inserted. `get` answers only what the shape set.
-
-## 160. Association callbacks on built records, and `after_initialize` with the key (CB, D460)
-
-```rust,ignore
-#[has_many(people: Person, through = readers, source = person,
-           before_add = log_add, after_add = log_added,
-           before_remove = log_remove, after_remove = log_removed)]
-
-let built = post.assoc(Post::people).build_added(Person::new().first_name("Ted"))?;  // callbacks, no write
-post.assoc(Post::people).discard_built(&built)?;                                     // remove callbacks
-
-impl Callbacks for Bulb {
-    fn callbacks(chain: &mut Chain<Self>) {
-        chain.after_build(|values| { let car_id = values.get(Self::car_id); /* .. */ });
-    }
-}
-```
-
-`build_added` (`HasManyOf`, `HabtmOf`, `ThroughManyOf`) runs `before_add` / `after_add` for a record that is
-not stored, as `Member::New(NewValues)`; nothing is written. `discard_built` is the matching
-`before_remove` / `after_remove`. Rails: `collection.build` fires the add callbacks and `collection.delete` of a
-built record fires the remove ones.
-
-A `through` association's `create` / `linked` also fires the callbacks of the **join** association
-(`R::JoinRel`) around the join insert, with the join's values, so a callback on the join relation sees the
-target already stored (Rails: the child is visible to the join model's add callbacks).
-
-`Chain::after_build` is `after_initialize` for a record an association builds (`car.build_bulb`,
-`car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and
-reads them from `NewValues`. Rails: `attributes_after_initialize["car_id"]` is the owner's id. `after_initialize`
-itself still runs, without the key, when the builder is created.
-
-## 161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)
-
-```rust,ignore
-alias!(pub AuthorAddressesAuthors = AuthorAddress as "author_addresses_authors");
-
-let posts = Post::query()
-    .eager_load(Post::author.eager_load(Author::author_address))
-    .eager_load(Post::authors.eager_load(Author::author_address))
-    .reads_alias::<AuthorAddressesAuthors>()
-    .filter(AuthorAddressesAuthors::col(AuthorAddress::id).is_not_null())
-    .order_by(AuthorAddressesAuthors::col(AuthorAddress::id).desc())
-    .limit(3)
-    .all(&tx)
-    .await?;
-```
-
-### Reading a result as row hashes (EA, D680)
-
-```rust,ignore
-let result = raw::select_all("SELECT id, title FROM posts ORDER BY id").run(&tx).await?;
-assert!(result.includes_column("title"));
-let first = result.first().unwrap();            // ResultRow: column name -> Cast
-assert_eq!(first.keys(), ["id", "title"]);
-let last_two = result.last_n(2);                // Vec<ResultRow>, in row order
-let n = result.iter().len();                    // each without a block is a sized iterator
-```
-
-## 162. A polymorphic reference's changes (PY, D530)
-
-`change.morph_changed(Comment::author)` is `comment.author_changed?` of a `belongs_to :author,
-polymorphic: true`: true when the changeset sets the reference's key column(s) or its kind column.
-`saved.morph_previously_changed(Comment::author)` is `author_previously_changed?` of the `Saved` a
-write answers. Moving from an `Author` to a `Company` with the same id still changes the kind column,
-so both answer true.
-
-```rust,ignore
-let assigned = comment.change().author(Some(CommentAuthor::Company(id)));
-assert!(assigned.morph_changed(Comment::author));
-let saved = assigned.update_saved(&db).await?;
-assert!(saved.morph_previously_changed(Comment::author));
-```
-
-### A value the column type refuses (D531)
-
-A custom `AttributeType` may refuse to serialise a value (`try_serialize` returns `Err`, Rails'
-`serialize` raising). Rails serialises at save, not at assignment, so the value is the model's
-value until then: it can be assigned again and read back, and only the write fails, with
-`Error::Configuration`, before anything is sent.
-
-```rust,ignore
-let note = Note::new().body(Attr::<Picky>("!first".into())).body(Attr::<Picky>("!second".into()));
-assert_eq!(note.attribute(Note::body).map(|a| a.0), Some("!second".to_owned()));
-assert!(note.create(&db).await.is_err());
-```
-
-When one eager tree reaches a table twice, the first visit keeps the table name and the second is joined under
-`<plural_name>_<parent table>` (Rails' alias, here `author_addresses_authors`). `reads_alias::<A>()` says the
-statement filters or orders on that second visit: `A` is a declared `alias!` over the same table, and afterwards
-`A::col(..)` is a legal term. It adds no join; it fails the query (an `Error`, not a silent string) when the
-statement has no eager join of that table under that alias. A limit over the joined collection reads the
-distinct parent keys first (SQLite: the key alone; PostgreSQL: the order expression `AS alias_0`, then the key).
-
-### Group by an association (D526)
-
-Rails `Item.group(:shop).count` answers the *shop records* with their counts. `group_by_relation` does the same
-for a `belongs_to`: one grouped `COUNT(*)` over the foreign key (every column of a composite key), then the
-records those keys name, in the order of the groups.
-
-```rust,ignore
-let counts: Vec<(Shop, i64)> = Item::query()
-    .group_by_relation(Item::shop, &tx)
-    .await?;
-```
-
-Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is left out. The
-relation's key must be the target's key; a `through` relation is an `Unsupported` error.
-
-## 163. Through relations: a link-table filter and `inverse_of`
-
-```rust,ignore
-let rows = company
-    .related(Company::special_developers)
-    .filter_link(SpecialContract::id.is_not_null())
-    .all(&tx)
-    .await?;
-```
-
-`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
-`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
-
-A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
-back-filled through a through. Rails: `inverse_of` on a through reflection.
 
 ## 164. Reporting `build` of a deprecated association (`build_on`, HP, D540)
 
@@ -6922,85 +6817,113 @@ tx.rollback().await?;
 assert_eq!(handle.state(), TransactionState::RolledBack);
 ```
 
-## 165. `alias_attribute`, `has_attribute` and a table alias for `from` (CB, D556, D700)
-
-`#[model(alias_attribute(new_name = "column"))]` names a second spelling of a column. `Model::has_attribute(name)` is
-true for a column, a `#[transient]` field or an alias, and false for anything else (Rails `has_attribute?`).
+## 159. Reading a built row (`Built::read`, CW, D459)
 
 ```rust,ignore
-#[model(table = "companies", alias_attribute(new_name = "name"))]
-pub struct Company { /* .. */ #[transient] pub metadata: String }
-
-assert!(Company::has_attribute("name"));
-assert!(Company::has_attribute("new_name"));
-assert!(!Company::has_attribute("nope"));
+let built = Tag::query().filter(Tag::name.eq("a")).build(Tag::new());
+built.read(Tag::name);   // Some("a"): the value the relation pins
+built.read(Tag::uses);   // Some(0): a NOT NULL column with a database default
+built.read(Tag::label);  // None
 ```
 
-`Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
-subselect or a self-join can name its own table.
+`relation.build` answers a `Built`; `read` gives an attribute the way Rails reads it from the unsaved record. A
+column the shape sets reads that value; a `NOT NULL` column with a database default reads the zero of its type;
+anything else reads `None`. The schema's literal default is not carried, so a non-zero default reads `None` until
+the row is inserted. `get` answers only what the shape set.
 
-Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
-
-## 166. Date parts, `extract` (CW, D561)
+## 158. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)
 
 ```rust,ignore
-use loco_orm::sql::{cast, extract, DatePart};
-
-let years = Event::query()
-    .select(cast::<i64, _>(extract(DatePart::Year, Event::at)))
-    .all(db)
+let crew = Crew::query()
+    .filter(Crew::name.eq("Red"))
+    .create_with_nested(Crew::sailors, vec![SailorParams::new().name("Ann")])
+    .create(Crew::new(), db)
+    .await?;
+let (crew, created) = Crew::query()
+    .create_with_nested(Crew::sailors, params)
+    .find_or_create_by(Crew::name.eq("Blue"), Crew::new().name("Blue"), db)
     .await?;
 ```
 
-Rails' Arel `Arel::Nodes::Extract` (`attr.extract("year")`, `.as("y")`). `extract(DatePart::Year, col)` renders
-`EXTRACT(YEAR FROM "events"."at")` on every dialect, the text Arel's ToSql writes. PostgreSQL runs it; SQLite has no
-`EXTRACT` and rejects the statement when it runs, as it does in Rails. The part is a closed enum (`Year`, `Month`,
-`Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`, `DayOfYear`, `Epoch`, `Date`), never a string. The expression is `i64`
-and nullable, as sent: PostgreSQL 14+ answers `numeric`, so wrap it in `cast::<i64, _>(..)` when you read it into an
-integer.
+Rails `Parent.create_with(children_attributes: [..])` carries nested params on the relation's create shape. A
+relation holds columns, not a graph, so `create_with_nested` answers a `ScopedGraph`: `.nested(..)` adds more
+relations, `.create(new, db)` merges the pinned values (`filter(..)` equalities and `create_with`) under `new` and
+saves the parent and children in one `Graph` save, and `.find_or_create_by(cond, new, db)` runs the lookup first, so
+a hit saves nothing and returns `(row, false)`.
 
-## 167. `CUBE`, `ROLLUP` and `GROUPING SETS` (AR, D566)
-
-PostgreSQL can group by several dimensions in one pass. `cube`, `rollup` and `grouping_sets` take a tuple of
-columns and go to `group_by`; `together` makes one parenthesised dimension out of several columns. SQLite has none
-of these and answers `Error::Unsupported`.
+## 160. Association callbacks on built records, and `after_initialize` with the key (CB, D460)
 
 ```rust,ignore
-use loco_orm::sql::*;
+#[has_many(people: Person, through = readers, source = person,
+           before_add = log_add, after_add = log_added,
+           before_remove = log_remove, after_remove = log_removed)]
 
-// GROUP BY ROLLUP ("users"."name", "users"."bool")
-let totals = User::query()
-    .group_by(rollup((User::name, User::bool)))
-    .select(count_of(User::id));
+let built = post.assoc(Post::people).build_added(Person::new().first_name("Ted"))?;  // callbacks, no write
+post.assoc(Post::people).discard_built(&built)?;                                     // remove callbacks
 
-// GROUP BY CUBE (("users"."name"), ("users"."bool", "users"."created_at"))
-let cells = User::query()
-    .group_by(cube((together((User::name,)), together((User::bool, User::created_at)))))
-    .select(count_of(User::id));
-```
-
-Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attributes or `Grouping` nodes.
-
-## 168. An extra value beside each record, with `eager_load` (AR, D567)
-
-`Query::all_with(projection, db)` leads the select list with the projection, reads the records and their
-`eager_load`ed targets after it, and answers each loaded record paired with the projected value of its first
-joined row. A window (`limit`, `offset`) cuts parents, not joined rows.
-
-```rust,ignore
-// Shop.select("shops.rank * 10 AS ten").eager_load(:items)
-let rows = Shop::query()
-    .eager_load(Shop::items)
-    .order_by(Shop::id.asc())
-    .all_with(Shop::rank * 10_i64, &db)
-    .await?;
-for (shop, ten) in &rows {
-    println!("{} {} {}", shop.name, shop.items().len(), ten);
+impl Callbacks for Bulb {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_build(|values| { let car_id = values.get(Self::car_id); /* .. */ });
+    }
 }
 ```
 
-Rails: `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries the attribute `foo`.
-A typed record cannot hold a column its struct does not declare, so the value comes beside the record.
+`build_added` (`HasManyOf`, `HabtmOf`, `ThroughManyOf`) runs `before_add` / `after_add` for a record that is
+not stored, as `Member::New(NewValues)`; nothing is written. `discard_built` is the matching
+`before_remove` / `after_remove`. Rails: `collection.build` fires the add callbacks and `collection.delete` of a
+built record fires the remove ones.
+
+A `through` association's `create` / `linked` also fires the callbacks of the **join** association
+(`R::JoinRel`) around the join insert, with the join's values, so a callback on the join relation sees the
+target already stored (Rails: the child is visible to the join model's add callbacks).
+
+`Chain::after_build` is `after_initialize` for a record an association builds (`car.build_bulb`,
+`car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and
+reads them from `NewValues`. Rails: `attributes_after_initialize["car_id"]` is the owner's id. `after_initialize`
+itself still runs, without the key, when the builder is created.
+
+## 163. Through relations: a link-table filter and `inverse_of`
+
+```rust,ignore
+let rows = company
+    .related(Company::special_developers)
+    .filter_link(SpecialContract::id.is_not_null())
+    .all(&tx)
+    .await?;
+```
+
+`filter_link(cond)` adds a condition on a model that one link of the relation joins (the through table of a
+`has_many :through`). It panics if no link joins that model. Rails: `where` on the through table.
+
+A through relation may declare `inverse_of = ..`; `inverse_of(Relation)` then reports it. Loaded rows are not
+back-filled through a through. Rails: `inverse_of` on a through reflection.
+
+## 161. Naming the second visit of an eager-loaded table (`reads_alias`, EA, D525)
+
+```rust,ignore
+alias!(pub AuthorAddressesAuthors = AuthorAddress as "author_addresses_authors");
+
+let posts = Post::query()
+    .eager_load(Post::author.eager_load(Author::author_address))
+    .eager_load(Post::authors.eager_load(Author::author_address))
+    .reads_alias::<AuthorAddressesAuthors>()
+    .filter(AuthorAddressesAuthors::col(AuthorAddress::id).is_not_null())
+    .order_by(AuthorAddressesAuthors::col(AuthorAddress::id).desc())
+    .limit(3)
+    .all(&tx)
+    .await?;
+```
+
+### Reading a result as row hashes (EA, D680)
+
+```rust,ignore
+let result = raw::select_all("SELECT id, title FROM posts ORDER BY id").run(&tx).await?;
+assert!(result.includes_column("title"));
+let first = result.first().unwrap();            // ResultRow: column name -> Cast
+assert_eq!(first.keys(), ["id", "title"]);
+let last_two = result.last_n(2);                // Vec<ResultRow>, in row order
+let n = result.iter().len();                    // each without a block is a sized iterator
+```
 
 ## 169. A scope that narrows the select list, `reselect` and `merge_select` (MG, D458)
 
@@ -7184,6 +7107,27 @@ keyword: `INNER JOIN LATERAL (select) AS "bar" ON ..`, the alias being the table
 `left_join_lateral` is the `LEFT JOIN` form and makes the shape optional. It renders the same text on every dialect, as
 Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs. `tests/cw_lateral.rs` runs this page
 (`guide_lateral`).
+
+## 168. An extra value beside each record, with `eager_load` (AR, D567)
+
+`Query::all_with(projection, db)` leads the select list with the projection, reads the records and their
+`eager_load`ed targets after it, and answers each loaded record paired with the projected value of its first
+joined row. A window (`limit`, `offset`) cuts parents, not joined rows.
+
+```rust,ignore
+// Shop.select("shops.rank * 10 AS ten").eager_load(:items)
+let rows = Shop::query()
+    .eager_load(Shop::items)
+    .order_by(Shop::id.asc())
+    .all_with(Shop::rank * 10_i64, &db)
+    .await?;
+for (shop, ten) in &rows {
+    println!("{} {} {}", shop.name, shop.items().len(), ten);
+}
+```
+
+Rails: `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries the attribute `foo`.
+A typed record cannot hold a column its struct does not declare, so the value comes beside the record.
 
 ## 171. Named windows
 
@@ -7400,89 +7344,6 @@ decodes as a `Decimal` on both (SQLite reads a `REAL` back as its shortest decim
 digits, and decimal columns are stored the same way. Arithmetic is float arithmetic, so a comparison that is exact on
 PostgreSQL can differ in the last bit: `1999 > 19.99 * 100` is true on SQLite (`19.99 * 100` is `1998.9999999999998`)
 and false on PostgreSQL. Compare in integer cents (cast the decimal side down, or round) where equality matters.
-
-## 182. hstore arrays, citext and bit strings (BE, D1030)
-
-Three more PostgreSQL types in `loco_orm::pg`, all `Error::Unsupported` on SQLite (value and migration column alike).
-
-```rust,ignore
-#[model(table = "things")]
-pub struct Thing {
-    pub id: Id<Thing>,
-    pub payload: Option<HstoreArray>,   // hstore[]: Vec<Option<Hstore>>
-    pub label: Option<Citext>,          // citext (needs `CREATE EXTENSION citext`)
-    pub flags: Option<BitString>,       // bit(8) / bit varying(4)
-}
-
-s.enable_extension("citext");
-s.create_table("things", |t| {
-    t.id();
-    t.hstore_array("payload").null();
-    t.citext("label").null();
-    t.bit("flags", 8).default_sql("B'00000011'");   // t.bit_varying("v", 4); t.bit_unsized("b")
-});
-
-Thing::new().label(Citext::new("Cased Text")).create(&db).await?;
-Thing::query().filter(Thing::label.eq(Citext::new("cased text"))).all(&db).await?; // matches; no lower()
-BitString::parse("0101");                                  // None unless every char is 0 or 1
-```
-
-`Hstore` cycles every awkward string (quotes, commas, `=>`, backslashes, newlines, `NULL`, unicode)
-unchanged, and an `hstore[]` keeps `NULL` elements and the empty array. A `Citext` reads back in the
-case it was written; the database compares it case-insensitively, `eq_ignore_case` does the same in
-Rust. A bit string binds as `varbit`, so the column decides the type, and PostgreSQL rejects a value
-whose length a `bit(n)` column does not take (Rails: `PostgresqlBitStringTest`, `CitextTest`,
-`HstoreTest`).
-
-## 185. Geometric and network values, text forms and arrays (SR, D792, D793)
-
-The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
-`Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
-copied out of `psql` is a Rust value:
-
-```rust,ignore
-let p: Point = "(1.5, 2)".parse()?;
-let b: Box2D = "(0,0),(2,2)".parse()?;      // corners are put in order, as PostgreSQL does
-let l = Line::through(Point::new(0.0, 0.0), Point::new(1.0, 1.0))?;   // {1,-1,0}
-let host: Inet = "10.0.0.1".parse()?;        // /32 (or /128) unless a prefix is written
-let net: Cidr = "10.1.2.0/24".parse()?;      // bits right of the prefix must be zero
-let net = Cidr::masked("10.1.2.9".parse()?, 24);   // or clear them
-let nic: MacAddr = "08-00-2b-01-02-03".parse()?;   // ':' '-' '.' or none, any case
-```
-
-A bad value is a `pg::ParseError` (`invalid input syntax for type point: "x"`). `parse_blank_as_none`
-is for a form field: a blank string is `None`, anything else must parse.
-
-These types, and `PgInterval`, also make array columns: `Vec<Point>`, `Vec<Inet>`, `Vec<Polygon>`...
-(`point[]`, `inet[]`) bind and read like any array, as `Option<Vec<T>>` when null is allowed.
-There is no migration method for them; add the column with `s.execute("ALTER TABLE .. ADD COLUMN ..
-point[]")`. `dump_schema` writes a `point`, `polygon`, `inet`, `macaddr`, range, `money`, `interval`
-or `hstore` column as its migration method with its default (`t.point("spot").default_sql("'(1,2)'")`)
-instead of an `ALTER TABLE`. Arrays of these types are still written as `s.execute`. PostgreSQL only;
-`Error::Unsupported` on SQLite. Rails: `t.point`, `t.inet`, `t.macaddr` and `array: true`.
-
-## 187. A table with an optimizer hint, `from_raw` (IN, D768)
-
-`from_raw(text)` writes `text` after `FROM` as it is (Rails `Model.from("edges /*! USE INDEX (..) */")`). Use it for a
-hint after the table name. The text is a literal of the program, never request data, and it must read the model's own
-table, because conditions and columns still name that table. A `DELETE` or `UPDATE` has no `FROM` to hint, so it leaves
-the text out and still applies the filter. `from_table` is the quoted-name form (`FROM "name" AS "table"`).
-
-```rust
-# fn main() {}
-# use loco_orm::prelude::*;
-# #[model(table = "g172_edges")]
-# pub struct Edge { pub id: Id<Edge>, pub sink_id: i32 }
-# async fn run(tx: &Transaction<'_>) -> Result<()> {
-// SELECT COUNT(*) FROM g172_edges /*! USE INDEX (PRIMARY) */ WHERE g172_edges.sink_id < ?
-let n = Edge::query()
-    .from_raw("g172_edges /*! USE INDEX (PRIMARY) */")
-    .filter(Edge::sink_id.lt(5))
-    .count(tx)
-    .await?;
-# let _ = n;
-# Ok(()) }
-```
 
 ## 188. Days between two dates, `days_between` (SR, D786)
 
@@ -7976,6 +7837,35 @@ Visit::filter(Visit::ended_at.is_null())
 `correlate` before `filter`, since the filter is what reads the outer table. `seconds_between(later, earlier)` is whole
 seconds: `CAST((julianday(later) - julianday(earlier)) * 86400 AS INTEGER)` on SQLite (floating, truncating toward
 zero) and `CAST(FLOOR(EXTRACT(EPOCH FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
+
+## 195. SQLite connection options: directories, `database_exists`, shared cache (PY, D664)
+
+A file database whose parent directories are missing is still opened: they are created first
+(`Error::Configuration` if that fails), as Rails does for `sqlite3_create_folder`.
+
+```rust,ignore
+let opts = ConnectOptions::new("sqlite://tmp/data/app.sqlite3");
+assert!(!opts.database_exists()?);          // true for sqlite::memory:, Unsupported on PostgreSQL
+let db = Db::connect_with(opts.shared_cache(true)).await?;
+assert!(db.shared_cache());
+```
+
+Pragmas stay `.pragma("cache_size", "1000")`, `.journal_mode(..)`, `.synchronous(..)`; a file database starts
+from Rails 8's defaults and each option overrides one. A name or value that is not a plain word is an
+`Error::Configuration`. `shared_cache` and `database_exists` are `Error::Unsupported` on PostgreSQL.
+
+## 196. Filtered binds in the SQL log (ST, D1010)
+
+The SQL log line (`loco_orm::sql=debug`, `StatementEvent::log_line`) shows each bind under the column it
+feeds, `[["id", 10]]`, or under `nil` when no column owns it, `[[nil, "abcd"]]`. A bind whose column the
+process-wide default filter hides is shown as `[FILTERED]`:
+
+```rust,ignore
+let _filters = loco_orm::filter::set_default([AttrFilter::name_contains("auth")]);
+// select id from users where "auth_token" = ?   [["auth_token", "[FILTERED]"]]
+```
+
+Only name-based entries (`name_contains`, `name_where`) apply; a log bind knows its column, not its model.
 
 ## 209. Generate a day series with a recursive CTE (SA, D948)
 
@@ -9680,3 +9570,18 @@ statement runs**, as `execute` does; wrap it in `up_only(|s| s.run(..))` for a b
 (`Box::pin(async move { .. })`) because the migration is stored type-erased; `plan()` prints
 `-- run <closure type>` where a step runs. A data step is opaque to the schema catalog: do DDL with
 `execute`/the schema methods, not inside `run`.
+## 451. Connection URL corners (SX, D1114)
+
+`DatabaseUrl::parse` reads an IPv6 host in brackets (`postgres://[::1]:5454/foo` gives host `::1`, port
+5454), accepts a hyphenated scheme (an unknown one such as `ibm-db://` is a configuration error naming
+`ibm_db`), and `DatabaseConfigs::resolve("test", Some("foo"))` over an existing entry treats a URL with no
+scheme as the database name; with no entry it is an invalid URL.
+
+
+## 452. Structure dump and load (SX, D1115)
+
+`structure::dump` and `structure::load_with` already cover the Rails structure rake rows: `StructureDump`
+takes `ignore_tables` (named or prefix), `schemas` (empty is all), `extra_flags` and `env` (`PGSSLMODE` and
+the other SSL variables); `StructureLoad` takes `extra_flags` and `env`. A failing `pg_dump` or `psql`
+reports `failed to dump the structure` / `failed to load the structure` with the tool's stderr, and paths
+with spaces work. Connection details travel in the URL, so no `PGHOST`/`PGUSER` variables are set.
