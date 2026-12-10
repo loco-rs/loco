@@ -826,6 +826,77 @@ impl DatabaseTasks {
         Ok(all)
     }
 
+    /// Rails `purge_current(environment)`: drop and create the databases of the current environments.
+    pub async fn purge_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+    ) -> Result<()> {
+        for env in Self::current_environments(environment, skip_test_database) {
+            for config in configs.for_env(&env, None) {
+                Self::purge(config).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Rails `purge_all`: purge every local database of every environment.
+    pub async fn purge_all(all: &[&DbConfig]) -> Result<()> {
+        for config in all {
+            if config.database_tasks() && config.is_local() {
+                Self::purge(config).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Rails `truncate_all(environment)`: empty every table of each database of the current
+    /// environment. The tables emptied, by database name.
+    pub async fn truncate_current(
+        configs: &EnvConfigs,
+        environment: &str,
+    ) -> Result<Vec<(String, Vec<String>)>> {
+        let mut out = Vec::new();
+        for config in configs.for_env(environment, None) {
+            let db = Db::connect(&config.url).await?;
+            let names = Self::truncate_all(&db).await;
+            db.close().await;
+            out.push((config.name.clone(), names?));
+        }
+        Ok(out)
+    }
+
+    /// Rails `charset(config)`: the database's character set.
+    pub async fn charset(config: &DbConfig) -> Result<String> {
+        let db = Db::connect(&config.url).await?;
+        let out = db.charset().await;
+        db.close().await;
+        out
+    }
+
+    /// Rails `collation(config)`: the database's collation (`None` where it has none).
+    pub async fn collation(config: &DbConfig) -> Result<Option<String>> {
+        let db = Db::connect(&config.url).await?;
+        let out = db.collation().await;
+        db.close().await;
+        out
+    }
+
+    /// Rails `check_schema_file(file)`: a schema file that is not there is an error that says what to do.
+    ///
+    /// # Errors
+    /// `Error::Configuration` naming `file` when it does not exist.
+    pub fn check_schema_file(file: &Path) -> Result<()> {
+        if file.exists() {
+            Ok(())
+        } else {
+            Err(Error::Configuration(format!(
+                "{} doesn't exist yet. Run `cargo loco db migrate` to create it, then try again.",
+                file.display()
+            )))
+        }
+    }
+
     /// Rails `create_all`: create each local database; one on a remote host is left
     /// alone and named in a warning.
     pub async fn create_all(configs: &[DbConfig]) -> Result<CreateReport> {

@@ -691,7 +691,7 @@ area = "migrations"
 ruby = "test_purges_current_environment_database"
 class = "ActiveRecord::DatabaseTasksPurgeCurrentTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
@@ -702,7 +702,7 @@ area = "migrations"
 ruby = "test_purge_all_local_configurations"
 class = "ActiveRecord::DatabaseTasksPurgeAllTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
@@ -724,7 +724,7 @@ area = "migrations"
 ruby = "test_truncate_all_databases_for_environment"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
@@ -735,7 +735,7 @@ area = "migrations"
 ruby = "test_truncate_all_databases_with_url_for_environment"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
@@ -746,7 +746,7 @@ area = "migrations"
 ruby = "test_truncate_all_development_databases_when_env_is_not_specified"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
@@ -757,7 +757,7 @@ area = "migrations"
 ruby = "test_truncate_all_development_databases_when_env_is_development"
 class = "ActiveRecord::DatabaseTasksTruncateAllWithMultipleDatabasesTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
@@ -779,7 +779,7 @@ area = "migrations"
 ruby = "test_charset_current"
 class = "ActiveRecord::DatabaseTasksCharsetTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
@@ -801,7 +801,7 @@ area = "migrations"
 ruby = "test_collation_current"
 class = "ActiveRecord::DatabaseTasksCollationTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 decision = "D61"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
@@ -909,7 +909,7 @@ area = "migrations"
 ruby = "test_check_schema_file"
 class = "ActiveRecord::DatabaseTasksCheckSchemaFileTest"
 kind = "def"
-status = "na(R09)"
+status = "port"
 tags = ["spec-gap:12.24", "g2:was:deferred(schema-dump)"]
 
 [[test]]

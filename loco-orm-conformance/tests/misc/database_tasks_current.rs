@@ -456,3 +456,201 @@ async fn tasks__database_tasks__test_drops_testand_development_databases_when_ra
         .collect();
     check_held("L49", &["assert"], existing(&w, &remaining));
 }
+
+// ---- purge, truncate, charset, collation, schema file ------------------------------------------
+
+fn make_sqlite(file: &std::path::Path) {
+    std::fs::write(file, b"junk").unwrap();
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_purges_current_environment_database() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let w = world("purges_current", false);
+    for (_, file) in &w.files {
+        make_sqlite(file);
+    }
+    DatabaseTasks::purge_current(&w.configs, "production", true)
+        .await
+        .unwrap();
+    // Only the current environment's database is dropped and made again (empty).
+    let fresh = |env: &str| {
+        w.files
+            .iter()
+            .filter(|(e, _)| *e == env)
+            .all(|(_, f)| std::fs::metadata(f).is_ok_and(|m| m.len() == 0))
+    };
+    let untouched = |env: &str| {
+        w.files
+            .iter()
+            .filter(|(e, _)| *e == env)
+            .all(|(_, f)| std::fs::metadata(f).is_ok_and(|m| m.len() == 4))
+    };
+    check_held(
+        "L1285",
+        &["assert"],
+        fresh("production") && untouched("development") && untouched("test"),
+    );
+    let (_, prod) = w.files.iter().find(|(e, _)| *e == "production").unwrap();
+    check_held(
+        "L1290",
+        &["assert"],
+        Db::connect(&format!("sqlite://{}", prod.display()))
+            .await
+            .is_ok(),
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_purge_all_local_configurations() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let w = world("purge_all", false);
+    for (_, file) in &w.files {
+        make_sqlite(file);
+    }
+    let all: Vec<&DbConfig> = w.configs.for_env("development", None);
+    DatabaseTasks::purge_all(&all).await.unwrap();
+    let dev = w.files.iter().find(|(e, _)| *e == "development").unwrap();
+    check_held(
+        "L1305",
+        &["assert"],
+        std::fs::metadata(&dev.1).is_ok_and(|m| m.len() == 0),
+    );
+}
+
+async fn truncated(tag: &str, env: &str, expect: &[&str]) -> bool {
+    let w = world(tag, true);
+    for (_, file) in &w.files {
+        let db = Db::connect(&format!("sqlite://{}", file.display()))
+            .await
+            .unwrap();
+        loco_orm::raw::execute("CREATE TABLE t (id INTEGER PRIMARY KEY)")
+            .run(&db)
+            .await
+            .unwrap();
+        loco_orm::raw::execute("INSERT INTO t DEFAULT VALUES")
+            .run(&db)
+            .await
+            .unwrap();
+        db.close().await;
+    }
+    DatabaseTasks::truncate_current(&w.configs, env)
+        .await
+        .unwrap();
+    let mut ok = true;
+    for (e, file) in &w.files {
+        let db = Db::connect(&format!("sqlite://{}", file.display()))
+            .await
+            .unwrap();
+        let (n,): (i64,) = loco_orm::raw::query("SELECT count(*) FROM t")
+            .one(&db)
+            .await
+            .unwrap();
+        db.close().await;
+        ok &= (n == 0) == expect.contains(e);
+    }
+    ok
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_truncate_all_databases_for_environment() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    check_held(
+        "L49",
+        &["assert"],
+        truncated("trunc_env", "test", &["test"]).await,
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_truncate_all_databases_with_url_for_environment() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    check_held(
+        "L49",
+        &["assert"],
+        truncated("trunc_url", "production", &["production"]).await,
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_truncate_all_development_databases_when_env_is_not_specified()
+{
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    check_held(
+        "L49",
+        &["assert"],
+        truncated("trunc_dev", "development", &["development"]).await,
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_truncate_all_development_databases_when_env_is_development() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    check_held(
+        "L49",
+        &["assert"],
+        truncated("trunc_dev2", "development", &["development"]).await,
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_charset_current() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let w = world("charset_current", false);
+    let config = w.configs.for_env("production", None)[0];
+    check_held(
+        "L1498",
+        &["assert"],
+        DatabaseTasks::charset(config).await.is_ok(),
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_collation_current() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let w = world("collation_current", false);
+    let config = w.configs.for_env("production", None)[0];
+    check_held(
+        "L1531",
+        &["assert"],
+        DatabaseTasks::collation(config).await.is_ok(),
+    );
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_check_schema_file() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let out = DatabaseTasks::check_schema_file(std::path::Path::new("awesome-file.sql"));
+    check_held(
+        "L1688",
+        &["assert"],
+        out.is_err_and(|e| e.to_string().contains("awesome-file.sql")),
+    );
+}
