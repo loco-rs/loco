@@ -45,6 +45,8 @@ Hash = "serde_json::Value | Json<T>"
 "PG::ForeignKeyViolation" = "Error::ForeignKeyViolation"
 "PG::StringDataRightTruncation" = "Error::ValueTooLong"
 "PG::NumericValueOutOfRange" = "Error::ValueOutOfRange"
+# D1956: a server warning raised under db_warnings_action :raise (pg adapter warnings rows).
+"ActiveRecord::SQLWarning" = "Error::Warning"
 "ActiveRecord::CheckViolation" = "Error::CheckViolation"
 "ActiveRecord::ExclusionViolation" = "Error::ExclusionViolation"
 "ActiveRecord::RangeError" = "Error::ValueOutOfRange"
