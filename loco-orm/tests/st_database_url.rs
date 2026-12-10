@@ -157,3 +157,33 @@ fn unrecognised_schemes_stay_verbatim() {
     // Other unknown schemes are still refused up front.
     assert!(DatabaseUrl::parse("ridiculous://foo").is_err());
 }
+
+#[test]
+fn ipv6_hosts_hyphenated_schemes_authority_and_typed_params() {
+    let u = parse("postgresql://[2001:db8::1]/db");
+    assert_eq!((u.host.as_deref(), u.port), (Some("[2001:db8::1]"), None));
+    let u = parse("postgres://[::1]:5432/db");
+    assert_eq!((u.host.as_deref(), u.port), (Some("[::1]"), Some(5432)));
+    // A hyphenated scheme is read as a scheme, then refused as an unknown adapter.
+    let err = DatabaseUrl::parse("postgres-extended://h/d")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("nonexistent 'postgres-extended' adapter"),
+        "{err}"
+    );
+    let u = parse("sqlite3://localhost/foo.db");
+    assert_eq!(
+        (u.host.as_deref(), u.database.as_deref()),
+        (Some("localhost"), Some("/foo.db"))
+    );
+    assert_eq!(
+        parse("sqlite3:///abs/x.db").database.as_deref(),
+        Some("/abs/x.db")
+    );
+    let u = parse("postgres://h/d?pool=5&a=b=c&bad=x");
+    assert_eq!(u.param_as::<u32>("pool").unwrap(), Some(5));
+    assert_eq!(u.param("a"), Some("b=c"));
+    assert_eq!(u.param_as::<u32>("missing").unwrap(), None);
+    assert!(u.param_as::<u32>("bad").is_err());
+}

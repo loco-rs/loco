@@ -73,7 +73,11 @@ impl DatabaseUrl {
     pub fn parse(url: &str) -> Result<Self> {
         let (scheme, rest) = url
             .split_once(':')
-            .filter(|(s, _)| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric()))
+            .filter(|(s, _)| {
+                !s.is_empty()
+                    && s.chars()
+                        .all(|c| c.is_ascii_alphanumeric() || "-+.".contains(c))
+            })
             .ok_or_else(|| bad(format!("`{url}` is not a database URL: it has no scheme")))?;
         if scheme.eq_ignore_ascii_case("jdbc")
             || ((scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
@@ -99,8 +103,14 @@ impl DatabaseUrl {
             ..Self::default()
         };
         if dialect == Dialect::Sqlite {
-            let path = rest.strip_prefix("//").map_or(rest, |p| p);
-            out.database = (!path.is_empty()).then(|| decode(path));
+            if let Some(after) = rest.strip_prefix("//") {
+                // `sqlite3://host/path`: an authority is host only; the path keeps its slash.
+                let (authority, path) = after.find('/').map_or((after, ""), |i| after.split_at(i));
+                out.host = (!authority.is_empty()).then(|| decode(authority));
+                out.database = (!path.is_empty()).then(|| decode(path));
+            } else {
+                out.database = (!rest.is_empty()).then(|| decode(rest));
+            }
         } else if let Some(authority_and_path) = rest.strip_prefix("//") {
             let (authority, path) = authority_and_path
                 .split_once('/')
@@ -115,9 +125,17 @@ impl DatabaseUrl {
                 out.user = (!user.is_empty()).then(|| decode(user));
                 out.password = password.map(decode);
             }
-            let (host, port) = hostport
-                .rsplit_once(':')
-                .map_or((hostport, None), |(h, p)| (h, Some(p)));
+            // `[::1]:5432` / `[::1]`: a bracketed IPv6 host keeps its colons.
+            let (host, port) = if hostport.starts_with('[') {
+                hostport.find(']').map_or((hostport, None), |i| {
+                    let (h, tail) = hostport.split_at(i + 1);
+                    (h, tail.strip_prefix(':'))
+                })
+            } else {
+                hostport
+                    .rsplit_once(':')
+                    .map_or((hostport, None), |(h, p)| (h, Some(p)))
+            };
             out.host = (!host.is_empty()).then(|| decode(host));
             if let Some(port) = port {
                 out.port = Some(
@@ -162,6 +180,20 @@ impl DatabaseUrl {
             base.params.push((key, value));
         }
         base
+    }
+
+    /// Query parameter `key` as a `T` (`pool=5` as `u32`): `Ok(None)` when absent.
+    ///
+    /// # Errors
+    /// `Error::Configuration` naming the key when the value does not parse (Rails raises on a
+    /// pool setting of the wrong type).
+    pub fn param_as<T: std::str::FromStr>(&self, key: &str) -> Result<Option<T>> {
+        self.param(key)
+            .map(|v| {
+                v.parse()
+                    .map_err(|_| bad(format!("`{key}` must be a valid value, got `{v}`")))
+            })
+            .transpose()
     }
 
     /// The value of query parameter `key`.

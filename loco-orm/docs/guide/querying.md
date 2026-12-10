@@ -7150,6 +7150,8 @@ SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is
 
 A `jdbc:` or `http(s)://` URL is not interpreted: it stays as given in `DatabaseUrl::verbatim` (Rails keeps it under `url`) and every other part is empty. Any other unknown scheme is an `Error::Configuration`.
 
+A bracketed IPv6 host keeps its colons (`postgres://[::1]:5432/db`, with or without a port). A scheme may contain `-`, `+` and `.` (`postgres-extended://` is read as a scheme, then refused as an unknown adapter). `sqlite3://localhost/foo.db` has host `localhost` and database `/foo.db`. `u.param_as::<u32>("pool")?` reads a query parameter as a typed value: `Ok(None)` when absent, an `Error::Configuration` naming the key when it does not parse.
+
 ## 174. Pool keys as values, `PoolSettings` (ST, D1002)
 
 A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
