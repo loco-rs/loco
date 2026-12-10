@@ -105,7 +105,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | AG | 20f649141 | |
 | AR | 519cfffcb | |
 | BE | 3fc555b61 | 962d6b211 is ON HOLD: pg_type duplicates CW's #[db_enum(native=..)] D782 |
-| HP | a75770cac | |
+| HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
 | AH | c81b37f04 | |
 | QR | 67998f905 | adds tools/shard.sh |
@@ -129,7 +129,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
 | BE | dedupe enum write against CW D782; ui case for invalid_enum_update (then the coordinator applies compile-fail); then quoting int range, postgresql_adapter, timestamp, datatype, sqlite3 quoting, database_statements | D1985+ |
 | AG | PG array rows, then adapter_test 26 | D1373+, then D2030-2039 |
-| HP | SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178+ |
+| HP | SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
 | SX | standing: keep api_scan at 0 after each batch | D1133+ |
 | ST | mutation passes on render/select.rs, expr.rs, driver/mod.rs SQLSTATE mapping | D1427+ |
 | BK | KPI8 run; deferred db-error-classes 9 / truncate 5 / optimizer-hints 5 / multi-database 5 | D1457+ |
