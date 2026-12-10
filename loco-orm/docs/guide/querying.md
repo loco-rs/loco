@@ -8506,3 +8506,19 @@ pub struct Hole {
 }
 Hole::new().ints(vec![Some(1), None, Some(3)]).create(&db).await?;
 ```
+
+## 435. Two-dimensional arrays (D781)
+
+`Vec<Vec<T>>` is a PostgreSQL `integer[][]` (or `text[][]`, `boolean[][]`, ...) for the element types
+that PostgreSQL's binary format decodes directly: `i16`, `i32`, `i64`, `f64`, `bool`, `String`,
+`Uuid`. Rows must have equal length, as PostgreSQL requires; an empty vector is an empty array.
+NULL elements in a grid are not supported. SQLite answers `Error::Unsupported`.
+
+```rust,ignore
+#[model(table = "grids")]
+pub struct Grid {
+    pub id: Id<Grid>,
+    pub cells: Vec<Vec<i32>>,
+}
+Grid::new().cells(vec![vec![1, 2], vec![3, 4]]).create(&db).await?;
+```

@@ -523,6 +523,130 @@ array_item! {
     Decimal, Decimal, get_array_decimal;
 }
 
+/// An element of a multi-dimensional array, read from PostgreSQL's binary element encoding.
+#[doc(hidden)]
+pub trait BinaryElement: ArrayItem {
+    /// The value in `bytes`; `None` when they are not of this type.
+    fn from_pg_binary(bytes: &[u8]) -> Option<Self>;
+}
+
+macro_rules! binary_int {
+    ($($t:ty),+) => {$(
+        impl BinaryElement for $t {
+            fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
+                Some(Self::from_be_bytes(bytes.try_into().ok()?))
+            }
+        }
+    )+};
+}
+binary_int!(i16, i32, i64);
+
+impl BinaryElement for f64 {
+    fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
+        Some(Self::from_be_bytes(bytes.try_into().ok()?))
+    }
+}
+impl BinaryElement for bool {
+    fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
+        match bytes {
+            [b] => Some(*b != 0),
+            _ => None,
+        }
+    }
+}
+impl BinaryElement for String {
+    fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
+        String::from_utf8(bytes.to_vec()).ok()
+    }
+}
+impl BinaryElement for Uuid {
+    fn from_pg_binary(bytes: &[u8]) -> Option<Self> {
+        Uuid::from_slice(bytes).ok()
+    }
+}
+
+/// PostgreSQL's binary array: the dimension sizes, and the elements row-major (`None` is NULL).
+#[doc(hidden)]
+#[must_use]
+pub fn parse_pg_binary_array(bytes: &[u8]) -> Option<(Vec<usize>, Vec<Option<&[u8]>>)> {
+    fn int(bytes: &[u8], at: &mut usize) -> Option<i32> {
+        let v = i32::from_be_bytes(bytes.get(*at..*at + 4)?.try_into().ok()?);
+        *at += 4;
+        Some(v)
+    }
+    let mut at = 0;
+    let ndim = usize::try_from(int(bytes, &mut at)?).ok()?;
+    int(bytes, &mut at)?; // has-null flag
+    int(bytes, &mut at)?; // element oid
+    let mut dims = Vec::with_capacity(ndim);
+    for _ in 0..ndim {
+        dims.push(usize::try_from(int(bytes, &mut at)?).ok()?);
+        int(bytes, &mut at)?; // lower bound
+    }
+    let count: usize = dims.iter().product();
+    let mut items = Vec::new();
+    if ndim > 0 {
+        for _ in 0..count {
+            let len = int(bytes, &mut at)?;
+            if len < 0 {
+                items.push(None);
+            } else {
+                let len = usize::try_from(len).ok()?;
+                items.push(Some(bytes.get(at..at + len)?));
+                at += len;
+            }
+        }
+    }
+    Some((dims, items))
+}
+
+/// A two-dimensional PostgreSQL array: `Vec<Vec<T>>` is `integer[][]` and the like (D781).
+/// Every row has the same length, as PostgreSQL requires; an empty array is `[]`.
+impl<T: BinaryElement> SqlType for Vec<Vec<T>> {
+    const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
+    fn to_bind(&self) -> Bind {
+        Bind::Array(
+            T::ELEMENT,
+            self.iter()
+                .map(|row| Bind::Array(T::ELEMENT, row.iter().map(SqlType::to_bind).collect()))
+                .collect(),
+        )
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = row.get_raw(index)? else {
+            return Ok(None);
+        };
+        let bad = || Error::decode(index, "malformed multi-dimensional array".to_owned());
+        let (dims, items) = parse_pg_binary_array(&bytes).ok_or_else(bad)?;
+        let width = match dims.as_slice() {
+            [] => return Ok(Some(Vec::new())),
+            [_, width] => *width,
+            _ => return Err(bad()),
+        };
+        let mut out = Vec::with_capacity(dims[0]);
+        for chunk in items.chunks(width.max(1)) {
+            let mut line = Vec::with_capacity(width);
+            for item in chunk {
+                line.push(T::from_pg_binary((*item).ok_or_else(bad)?).ok_or_else(bad)?);
+            }
+            out.push(line);
+        }
+        Ok(Some(out))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Array(_, rows) => rows
+                .iter()
+                .map(|r| match r {
+                    Bind::Array(_, items) => items.iter().map(T::from_bind).collect(),
+                    _ => None,
+                })
+                .collect(),
+            _ => None,
+        }
+    }
+}
+
 /// A PostgreSQL array whose elements may be NULL: `Vec<Option<T>>` (D780).
 impl<T: ArrayItem> SqlType for Vec<Option<T>> {
     const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
