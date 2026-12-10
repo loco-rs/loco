@@ -112,7 +112,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | BK | e3196a2f2 | D1457 db-error/truncate/hints/multi-db audit |
 | MG | latest | |
 | CW | 8e367b74d (b159); 34aa62404 D1510 kpi15 settle fix for b160 | |
-| CM | f5001847a (b159); 2ba0fae04 KPI12 2-way 2414/7650, 3-way 356/4140, M40 mask fix, for b160 | |
+| CM | f5001847a (b159); 1b525acf1 (s_ddl_populated fixed), 2ba0fae04 KPI12 2-way 2414/7650, 3-way 356/4140, M40 mask fix, for b160 | |
 | IN | 920988866 | |
 | EA | 9a432594c | encryption bucket mapped: 196 have tests by name, 15 inexpressible; running enc_* suites |
 | IN | 945b39f4b | D789-D792 pg-infinity FromStr, Money::cast, network dirty, long-name serial, PG index opclass (supersedes c9c41a06a) |
@@ -134,7 +134,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | ST | mutation passes on render/select.rs, expr.rs, driver/mod.rs SQLSTATE mapping | D1427+ |
 | BK | e3196a2f2 (D1457 audit, adapter_truncate tests) for b160. Next: finish KPI8 bk run (15/60), then connection_pool 15 incl pool-config allow_preconnect + jitter | D1458-D1469 |
 | IN | idle; buckets moved to AR. Was: small PG buckets: infinity, foreign-table, network, extensions, money, serial, interval, enum-ddl, citext, bit-string, session-variables | |
-| CM | KPI12: largest gaps FS 1925, FC 921, FE ~393, SE 105, SC 89 (2-way 2414/7650) | |
+| CM | SQLite live rebuild: replay triggers/indexes/views (UPSTREAM gap). Then KPI12: largest gaps FS 1925, FC 921, FE ~393, SE 105, SC 89 (2-way 2414/7650) | |
 | RF | encryption.rs mutants at -j1 | |
 | AH | free (ddl.rs clippy moved to BE) | D2056-D2059 |
 | QR, CO | flake sweeps | |
