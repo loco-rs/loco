@@ -21,6 +21,7 @@ impl CustomRangeType for Words {
 pub struct Row {
     pub id: Id<Row>,
     pub words: Option<PgMultirange<CustomRange<Words>>>,
+    pub spans: Option<Vec<PgRange<CustomRange<Words>>>>,
 }
 
 fn w(x: &str) -> CustomRange<Words> {
@@ -41,7 +42,7 @@ async fn merges_and_round_trips() -> Result<()> {
         "DROP TABLE IF EXISTS be_word_ranges",
         "DROP TYPE IF EXISTS be_wordrange CASCADE",
         r#"CREATE TYPE be_wordrange AS RANGE (subtype = varchar, collation = "C", multirange_type_name = be_wordmultirange)"#,
-        "CREATE TABLE be_word_ranges (id bigserial PRIMARY KEY, words be_wordmultirange)",
+        "CREATE TABLE be_word_ranges (id bigserial PRIMARY KEY, words be_wordmultirange, spans be_wordrange[])",
     ] {
         raw::execute(sql).run(&db).await?;
     }
@@ -56,5 +57,12 @@ async fn merges_and_round_trips() -> Result<()> {
         .await?;
     let got = Row::find(made.id, &db).await?.words.unwrap();
     assert_eq!(got.ranges(), &[span("a", "d"), span("m", "p")]);
+    // An array of the custom range type keeps its members, in order, empty ones included.
+    let made = Row::new()
+        .spans(vec![span("m", "p"), PgRange::empty(), span("a", "c")])
+        .create(&db)
+        .await?;
+    let got = Row::find(made.id, &db).await?.spans.unwrap();
+    assert_eq!(got, vec![span("m", "p"), PgRange::empty(), span("a", "c")]);
     Ok(())
 }

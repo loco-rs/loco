@@ -60,6 +60,8 @@ pub enum PgKind {
     Composite(&'static str),
     /// The multirange type of a user-defined range type, by name (`CustomRangeType::MULTI_NAME`).
     CustomMultirange(&'static str),
+    /// A user-defined range type, by name (`CustomRangeType::NAME`).
+    CustomRange(&'static str),
     Date,
     Timestamp,
     Timestamptz,
@@ -72,7 +74,7 @@ pub enum PgKind {
 impl PgKind {
     /// The cast a text bind of this kind is sent under.
     #[must_use]
-    pub const fn cast(self) -> &'static str {
+    pub fn cast(self) -> &'static str {
         match self {
             Self::Int4Range => "int4range",
             Self::Int8Range => "int8range",
@@ -110,7 +112,7 @@ impl PgKind {
             Self::Cidr => "cidr",
             Self::MacAddr => "macaddr",
             Self::Xml => "xml",
-            Self::Composite(name) | Self::CustomMultirange(name) => name,
+            Self::Composite(name) | Self::CustomMultirange(name) | Self::CustomRange(name) => name,
             Self::Date => "date",
             Self::Timestamp => "timestamp",
             Self::Timestamptz => "timestamptz",
@@ -133,10 +135,25 @@ impl PgKind {
                 Self::DateRange => "daterange[]",
                 Self::TsRange => "tsrange[]",
                 Self::TstzRange => "tstzrange[]",
+                Self::CustomRange(name) => array_of(name),
                 _ => "text[]",
             },
         }
     }
+}
+
+/// `name[]`, leaked once per type name (the cast of an array of a user-defined range type).
+fn array_of(name: &'static str) -> &'static str {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static NAMES: OnceLock<Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
+    let mut names = NAMES
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    names
+        .entry(name)
+        .or_insert_with(|| Box::leak(format!("{name}[]").into_boxed_str()))
 }
 
 impl PgKind {
@@ -175,6 +192,7 @@ impl PgKind {
             Self::Xml => "xml columns",
             Self::Composite(_) => "composite columns",
             Self::CustomMultirange(_) => "multirange columns",
+            Self::CustomRange(_) => "range columns",
             Self::Inet | Self::Cidr | Self::MacAddr => "network address columns",
             Self::Date | Self::Timestamp | Self::Timestamptz => "infinite dates",
             Self::Array(inner) => inner.feature(),
@@ -2082,7 +2100,7 @@ where
 }
 
 impl<R: CustomRangeType> RangeBound for CustomRange<R> {
-    const RANGE: PgKind = PgKind::Composite(R::NAME);
+    const RANGE: PgKind = PgKind::CustomRange(R::NAME);
     const MULTI: PgKind = PgKind::CustomMultirange(R::MULTI_NAME);
     fn text(&self) -> String {
         self.0.bound_text()
