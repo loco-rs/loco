@@ -1,0 +1,105 @@
+//! `fixtures_test.rb`: loading fixtures and reading them back (unit XA, D2008). `create_fixtures` is
+//! `Fixtures::load` in the test's transaction; the harness's own `Cx::new(&["topics"])` is the
+//! `fixtures :topics` line, and the accessor `topics` with no argument is the whole table.
+use std::path::PathBuf;
+
+use loco_orm::fixtures::Fixtures;
+use loco_orm_conformance::models::{Aircraft, Binary, Course, Organization, Task, Topic};
+use loco_orm_conformance::oracle;
+use loco_orm_conformance::prelude::*;
+
+fn file(name: &str) -> PathBuf {
+    oracle::root().join("tests/fixture_files").join(name)
+}
+
+#[tokio::test]
+async fn fixtures__test_attributes() {
+    let _cx = Cx::new(&[]).await;
+    let fx = Fixtures::new()
+        .table_file::<Topic>(file("topics.yml"))
+        .unwrap();
+    let raw = |label: &str, column: &str| fx.raw_value::<Topic>(label, column);
+    check(
+        "L385",
+        &raw("first", "title").and_then(|v| v.as_str().map(str::to_owned)),
+    );
+    // `topics["second"]["author_email_address"]` is nil: the column is not in the fixture.
+    check(
+        "L386",
+        &raw("second", "author_email_address").and_then(|v| v.as_str().map(str::to_owned)),
+    );
+}
+
+#[tokio::test]
+async fn fixtures__test_no_args_returns_all() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let all = Topic::query().order_by(Topic::id).all(&tx).await.unwrap();
+    check("L391", &(all.len() as i64));
+    check("L392", &all.first().map(|t| t.title.clone()));
+    check("L393", &all.last().map(|t| t.id));
+}
+
+#[tokio::test]
+async fn fixtures__test_no_args_record_returns_all_without_array() {
+    let cx = Cx::new(&["binaries"]).await;
+    let tx = cx.tx().await;
+    let all = Binary::query().all(&tx).await.unwrap();
+    check("L399", &(all.len() as i64));
+}
+
+#[tokio::test]
+async fn fixtures__test_insert_with_datetime() {
+    let cx = Cx::new(&["tasks"]).await;
+    let tx = cx.tx().await;
+    check("L477", &Task::find(Id::new(1), &tx).await.ok());
+}
+
+#[tokio::test]
+async fn fixtures__test_insert_with_default_function() {
+    let cx = Cx::new(&["aircrafts"]).await;
+    let tx = cx.tx().await;
+    let a = Aircraft::find_by(Aircraft::name.eq("boeing-with-no-manufactured-at"), &tx)
+        .await
+        .unwrap();
+    // `assert_in_delta Time.now, aircraft.manufactured_at, 1.1`: a clock value, volatile in the trace.
+    check("L484", &a.and_then(|a| a.manufactured_at));
+}
+
+#[tokio::test]
+async fn fixtures__test_insert_with_default_value() {
+    let cx = Cx::new(&["aircrafts"]).await;
+    let tx = cx.tx().await;
+    let a = Aircraft::find_by(Aircraft::name.eq("boeing-with-no-wheels"), &tx)
+        .await
+        .unwrap();
+    check("L491", &a.map(|a| a.wheels_count));
+}
+
+#[tokio::test]
+async fn fixtures__test_create_fixtures() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = Fixtures::new()
+        .table_file::<Organization>(file("organizations.yml"))
+        .unwrap();
+    fx.load(&tx).await.unwrap();
+    let found = Organization::find_by(Organization::name.eq("No Such Agency"), &tx)
+        .await
+        .unwrap();
+    check("L365", &found);
+}
+
+#[tokio::test]
+async fn fixtures__test_create_symbol_fixtures() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = Fixtures::new()
+        .table_file::<Course>(file("collections.yml"))
+        .unwrap();
+    fx.load(&tx).await.unwrap();
+    let found = Course::find_by(Course::name.eq("Collection"), &tx)
+        .await
+        .unwrap();
+    check("L379", &found);
+}

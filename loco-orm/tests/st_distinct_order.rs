@@ -61,6 +61,9 @@ async fn run(url: &str) {
         assert_eq!(titles.unwrap(), ["b", "c", "a"]);
     } else {
         let err = titles.unwrap_err().to_string();
-        assert!(err.contains("ORDER BY expressions must appear in select list"), "{err}");
+        assert!(
+            err.contains("ORDER BY expressions must appear in select list"),
+            "{err}"
+        );
     }
 }
