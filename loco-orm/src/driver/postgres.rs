@@ -301,10 +301,48 @@ where
             .map_err(|e| super::attach(super::translate_for(e, Dialect::Postgres, read), &sql))
     })
     .await?;
+    if let Some(first) = rows.first() {
+        warn_unknown_oids(first);
+    }
     Ok(rows
         .into_iter()
         .map(|row| Row::new(RowInner::Postgres(row)))
         .collect())
+}
+
+/// Rails' "unknown OID" warning: a result column of a type this crate does not read natively is
+/// treated as text, and said so once per OID, as a `tracing` warning on target `loco_orm::unknown_oid` (`PostgreSQLAdapter#warn_unknown_oid`).
+fn warn_unknown_oids(row: &PgRow) {
+    use sqlx::{Column, Row as _, TypeInfo};
+    for column in row.columns() {
+        let info = column.type_info();
+        let name = info.name().to_ascii_lowercase();
+        let unknown = matches!(
+            name.as_str(),
+            "regclass"
+                | "regproc"
+                | "regprocedure"
+                | "regoper"
+                | "regoperator"
+                | "regtype"
+                | "regconfig"
+                | "regdictionary"
+                | "regnamespace"
+                | "regrole"
+                | "regcollation"
+        );
+        let Some(oid) = info.oid() else { continue };
+        if !unknown {
+            continue;
+        }
+        if super::warnings::first_sight_of_oid(oid.0) {
+            tracing::warn!(
+                target: "loco_orm::unknown_oid",
+                "unknown OID {}: failed to recognize type of '{name}'. It will be treated as String.",
+                oid.0
+            );
+        }
+    }
 }
 
 /// Column names and types per table, read for `COPY` (D767).

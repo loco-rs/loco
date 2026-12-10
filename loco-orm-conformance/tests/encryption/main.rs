@@ -21,4 +21,6 @@ mod models;
 mod providers;
 mod schemes;
 mod queries;
+mod record;
 mod serializers;
+mod uniqueness;
