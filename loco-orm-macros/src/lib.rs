@@ -8206,7 +8206,7 @@ impl<'a> Generator<'a> {
                 .foreign_key
                 .clone()
                 .unwrap_or_else(|| format_ident!("{}_id", relation.name));
-            if own.unraw().to_string() == alias
+            if own.unraw() == alias
                 || taken.contains(&alias)
                 || !self.fields.iter().any(|f| f.ident == own)
             {

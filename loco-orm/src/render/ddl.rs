@@ -60,7 +60,9 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
             }
             // A quote inside an unquoted part is part of the name (`hel"lo`), not a delimiter.
             '"' if !quoted && parts.last().is_some_and(|p| !p.is_empty()) => {
-                parts.last_mut().map(|p| p.push('"'));
+                if let Some(p) = parts.last_mut() {
+                    p.push('"');
+                }
             }
             '"' => quoted = !quoted,
             '.' if !quoted => parts.push(String::new()),
@@ -459,12 +461,11 @@ fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
                 ColType::Binary => Some("binary"),
                 _ => None,
             },
-        ) {
-            if limit > 0x3fff_ffff {
-                return Err(Error::Configuration(format!(
-                    "No {name} type has byte size {limit}. The limit on {name} can be at most 1GB - 1byte."
-                )));
-            }
+        ) && limit > 0x3fff_ffff
+        {
+            return Err(Error::Configuration(format!(
+                "No {name} type has byte size {limit}. The limit on {name} can be at most 1GB - 1byte."
+            )));
         }
     }
     type_sql(&column.ty, column.precision, dialect)

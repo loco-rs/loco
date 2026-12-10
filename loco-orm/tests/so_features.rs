@@ -726,7 +726,7 @@ async fn behaviour_b(db: &Db, world: &World, clock: &Moving) -> Result<()> {
     Ok(())
 }
 
-async fn behaviour_c(db: &Db, world: &World, clock: &Moving) -> Result<()> {
+async fn behaviour_c(db: &Db, world: &World, _clock: &Moving) -> Result<()> {
     let log = record(db);
     // -- force_delete really deletes (a marked row too); dependents go for real
     let doomed = Post::query()

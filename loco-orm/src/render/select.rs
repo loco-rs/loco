@@ -183,7 +183,7 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
                     continue;
                 }
                 let plain = |c: &Node| match c {
-                    Node::Keyed(i, _) | Node::Aliased(i, _) => &**i == &order.expr,
+                    Node::Keyed(i, _) | Node::Aliased(i, _) => **i == order.expr,
                     other => other == &order.expr,
                 };
                 if ast.columns.iter().any(plain) {

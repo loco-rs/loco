@@ -79,7 +79,7 @@ macro_rules! valid {
 }
 
 /// Every feature once, on one executor.
-async fn battery(ex: &(impl Executor + loco_orm::Primary)) -> Result<()> {
+async fn battery(ex: &impl loco_orm::Primary) -> Result<()> {
     // valid.presence + valid.length: blank, too short, too long.
     let blank = valid!(slug(), "").create(ex).await.unwrap_err();
     assert_eq!(kinds(&blank, Item::name)[0], ErrorKind::Blank);
