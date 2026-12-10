@@ -91,7 +91,9 @@ area = "adapters"
 ruby = "test_invalid_uuid_dont_match_to_nil"
 class = "PostgresqlUUIDTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3011"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_uuid_change_format_does_not_mark_dirty"
@@ -260,7 +262,9 @@ area = "adapters"
 ruby = "test_collection_association_with_uuid"
 class = "PostgresqlUUIDTestInverseOf"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3011"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_find_with_uuid"
@@ -269,7 +273,9 @@ area = "adapters"
 ruby = "test_find_with_uuid"
 class = "PostgresqlUUIDTestInverseOf"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3011"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_find_by_with_uuid"
@@ -278,7 +284,9 @@ area = "adapters"
 ruby = "test_find_by_with_uuid"
 class = "PostgresqlUUIDTestInverseOf"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3011"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_with_delegate_cache"
@@ -287,4 +295,6 @@ area = "adapters"
 ruby = "test_uuid_primary_key_and_disable_joins_with_delegate_cache"
 class = "PostgresqlUUIDHasManyThroughDisableJoinsTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3011"
+dialects = ["postgres"]
