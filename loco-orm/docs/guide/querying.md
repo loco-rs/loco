@@ -8020,3 +8020,23 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
+
+## 300. Relation-chain differential generator (ST, D1402)
+
+`loco-orm/tests/qgen_kpi14b.rs` extends the KPI 14 random-query rounds to relations. A parent
+table and a child table (with a nullable column) are seeded; each random tree is a kid predicate
+(comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
+Rust oracle for:
+
+```rust
+Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
+exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
+Parent::kids.any(cond)
+Kid::query().distinct().select(Kid::a)         // distinct + count / count_distinct
+Kid::query().filter(cond).select(Kid::b).all(db) // pluck; .first(db) is pick
+Parent::query().with(Parent::kids.order_by(Kid::id)) // preload; .eager_load(Parent::kids)
+```
+
+`NOT IN` over a set holding NULL yields no rows, and `count_distinct` skips NULL; both are
+checked. Each tree's digest is compared between SQLite and PostgreSQL (`ORM_PG_URL`).
+Run: `QGEN_SEED=<n> QGEN_TREES=1500 cargo test -p loco-orm --test qgen_kpi14b -- --test-threads=1`.
