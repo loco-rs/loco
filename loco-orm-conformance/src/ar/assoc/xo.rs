@@ -193,3 +193,69 @@ pub struct ComputersDeveloper {
     pub updated_at: Timestamp,
 }
 crate::ser_model!(ComputersDeveloper);
+
+/// `Doubloon < AbstractDoubloon`: `belongs_to :pirate` is declared on the abstract base class.
+#[model(table = "doubloons")]
+#[belongs_to(pirate: Pirate, foreign_key = pirate_id)]
+pub struct Doubloon {
+    pub id: Id<Doubloon>,
+    pub pirate_id: Option<Id<Pirate>>,
+    pub weight: Option<i32>,
+}
+crate::ser_model!(Doubloon);
+
+/// `Essay` (`essay.rb`), the target of `Author#owned_essay` by its `name`.
+#[model(table = "essays")]
+pub struct Essay {
+    pub id: Id<Essay>,
+    pub name: Option<String>,
+}
+crate::ser_model!(Essay);
+
+/// `Author`: `belongs_to :owned_essay, primary_key: :name, class_name: "Essay"`.
+#[model(table = "authors")]
+#[belongs_to(owned_essay: Essay, foreign_key = owned_essay_id, primary_key = name)]
+pub struct Author {
+    pub id: Id<Author>,
+    pub name: String,
+    pub owned_essay_id: Option<String>,
+}
+crate::ser_model!(Author);
+
+/// `Admin::ClassNameThatDoesNotFollowCONVENTIONS1` (`self.table_name = "randomly_named_table2"`).
+#[model(table = "randomly_named_table2")]
+pub struct RandomlyNamed {
+    pub id: Id<RandomlyNamed>,
+    pub some_attribute: Option<String>,
+    pub another_attribute: Option<i32>,
+}
+crate::ser_model!(RandomlyNamed);
+
+/// `Book.language` (`book.rb`: `enum :language, [:english, :spanish, :french], prefix: :in`).
+#[db_enum(int)]
+pub enum Language {
+    English = 0,
+    Spanish = 1,
+    French = 2,
+}
+
+impl Ser for Language {
+    fn ser(&self) -> Value {
+        json!(match self {
+            Language::English => "english",
+            Language::Spanish => "spanish",
+            Language::French => "french",
+        })
+    }
+}
+
+/// The `books` table with the enums `other_books.yml` and `books.yml` name.
+#[model(table = "books")]
+pub struct FixtureBook {
+    pub id: Id<FixtureBook, i32>,
+    pub name: Option<String>,
+    pub format: Option<String>,
+    pub status: Option<crate::int_enums::BookStatus>,
+    pub language: Option<Language>,
+}
+crate::ser_model!(FixtureBook);

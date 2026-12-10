@@ -69,6 +69,46 @@ pub fn identify(label: &str) -> i64 {
     i64::from(crc32(label.as_bytes()) % MAX_ID)
 }
 
+/// The fixture set names `fixtures :all` loads (Rails `test_fixtures.rb`): every `*.yml` under
+/// each of `paths`, at any depth, named by its path below that directory without `.yml`
+/// (`namespaced/accounts`), sorted and without repeats. A file under `file_fixture_path` is
+/// left out (it holds a test's data files, not fixtures). `owner` names the test class in the
+/// error for no paths.
+///
+/// # Errors
+/// `Error::Configuration` with Rails' message ("No fixture path found. Please set
+/// `<owner>.fixture_paths`.") when `paths` is empty.
+pub fn all_table_names(
+    owner: &str,
+    paths: &[std::path::PathBuf],
+    file_fixture_path: Option<&std::path::Path>,
+) -> Result<Vec<String>> {
+    if paths.is_empty() {
+        return Err(Error::Configuration(format!(
+            "No fixture path found. Please set `{owner}.fixture_paths`."
+        )));
+    }
+    let mut names = Vec::new();
+    for dir in paths {
+        let mut files = Vec::new();
+        collect_yml(dir, &mut files).map_err(|e| {
+            Error::Configuration(format!("fixtures: cannot read {}: {e}", dir.display()))
+        })?;
+        for file in files {
+            if file_fixture_path.is_some_and(|skip| file.starts_with(skip)) {
+                continue;
+            }
+            if let Ok(rest) = file.strip_prefix(dir) {
+                let name = rest.with_extension("").to_string_lossy().replace('\\', "/");
+                names.push(name);
+            }
+        }
+    }
+    names.sort();
+    names.dedup();
+    Ok(names)
+}
+
 /// The `created_at` / `updated_at` / `created_on` / `updated_on` columns a join table has.
 async fn join_timestamp_columns<E: Primary>(db: &E, table: &str) -> Result<Vec<String>> {
     let sql = match db.dialect() {
@@ -697,6 +737,16 @@ impl Fixtures {
             .filter(|t| t.table == M::TABLE)
             .flat_map(|t| t.rows.iter().map(|r| r.label.as_str()))
             .collect()
+    }
+
+    /// The table `M`'s fixture set was read for (Rails `FixtureSet#table_name`): the model's
+    /// own table, whatever the file or the set was named. `None` when `M` has no set.
+    #[must_use]
+    pub fn table_name<M: Model>(&self) -> Option<&'static str> {
+        self.tables
+            .iter()
+            .find(|t| t.table == M::TABLE)
+            .map(|t| t.table)
     }
 
     /// The `_fixture: model_class:` that `M`'s file named (Rails `FixtureSet::File#model_class`).

@@ -320,3 +320,174 @@ async fn fixtures__test_only_generates_a_pk_if_necessary() {
     let redbeard: Pirate = fx.get("redbeard", &tx).await.unwrap();
     check("L1469", &redbeard);
 }
+
+// ---- fixtures_test.rb lines 926 to 1670 ---------------------------------------------------
+
+use loco_orm::fixtures::all_table_names;
+use loco_orm_conformance::ar::assoc::xo::{
+    Author, Doubloon, Essay, FixtureBook, Language, RandomlyNamed,
+};
+use loco_orm_conformance::models::{FkPointingToNonExistentObject, Post};
+use serde_json::json;
+
+#[tokio::test]
+async fn fixtures__test_does_not_raise_if_no_fk_violations() {
+    let cx = Cx::new(&["fk_object_to_point_to"]).await;
+    let tx = cx.tx().await;
+    let loaded = Fixtures::new()
+        .table::<FkPointingToNonExistentObject>("first:\n  fk_object_to_point_to_id: 1\n")
+        .unwrap()
+        .load(&tx)
+        .await;
+    check_holds("L934", loaded.is_ok());
+}
+
+#[tokio::test]
+async fn fixtures__test_model_class_in_fixture_file_is_respected() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = Fixtures::new()
+        .table_file::<Post>(file("other_posts.yml"))
+        .unwrap();
+    fx.load(&tx).await.unwrap();
+    let post: Post = fx.get("second_welcome", &tx).await.unwrap();
+    let _ = post;
+    check(
+        "L1005",
+        &json!({ "__class": <Post as loco_orm::model::Model>::NAME }),
+    );
+}
+
+#[tokio::test]
+async fn fixtures__test_table_name_is_defined_in_the_model() {
+    let _cx = Cx::new(&[]).await;
+    let fx = Fixtures::new()
+        .table_file::<RandomlyNamed>(file("admin/randomly_named_a9.yml"))
+        .unwrap();
+    check("L1542", &fx.table_name::<RandomlyNamed>());
+    check("L1543", &<RandomlyNamed as loco_orm::model::Model>::TABLE);
+}
+
+fn other_books() -> Fixtures {
+    Fixtures::new()
+        .table_file::<FixtureBook>(file("other_books.yml"))
+        .unwrap()
+        .enum_names(
+            FixtureBook::status,
+            &[
+                (
+                    "proposed",
+                    loco_orm_conformance::int_enums::BookStatus::Proposed,
+                ),
+                (
+                    "written",
+                    loco_orm_conformance::int_enums::BookStatus::Written,
+                ),
+                (
+                    "published",
+                    loco_orm_conformance::int_enums::BookStatus::Published,
+                ),
+            ],
+        )
+        .enum_names(
+            FixtureBook::language,
+            &[
+                ("english", Language::English),
+                ("spanish", Language::Spanish),
+                ("french", Language::French),
+            ],
+        )
+}
+
+#[tokio::test]
+async fn fixtures__test_ignores_books_fixtures() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = other_books();
+    fx.load(&tx).await.unwrap();
+    for label in ["published", "published_paperback", "published_ebook"] {
+        check_err(
+            "L1555",
+            &fx.get::<FixtureBook, _>(label, &tx).await.map(|_| ()),
+        );
+    }
+    check("L1559", &FixtureBook::query().count(&tx).await.unwrap());
+    let awdr: FixtureBook = fx.get("awdr", &tx).await.unwrap();
+    check("L1560", &awdr.name);
+    check("L1561", &awdr.status);
+    check("L1562", &awdr.format);
+    check("L1563", &awdr.language);
+    let rfr: FixtureBook = fx.get("rfr", &tx).await.unwrap();
+    check("L1565", &rfr.name);
+    check("L1566", &rfr.format);
+    check("L1567", &rfr.status);
+}
+
+#[tokio::test]
+async fn fixtures__test_ignores_parrots_fixtures() {
+    setup!(tx, fx);
+    check_err(
+        "L1571",
+        &fx.get::<LiveParrot, _>("DEFAULT", &tx).await.map(|_| ()),
+    );
+    check_err(
+        "L1572",
+        &fx.get::<LiveParrot, _>("DEAD_PARROT", &tx)
+            .await
+            .map(|_| ()),
+    );
+    let polly: LiveParrot = fx.get("polly", &tx).await.unwrap();
+    check("L1574", &polly.parrot_sti_class);
+}
+
+#[tokio::test]
+async fn fixtures__test_creates_fixtures_with_belongs_to_associations_defined_in_abstract_base_classes(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = foxy()
+        .table_file::<Doubloon>(file("doubloons.yml"))
+        .unwrap()
+        .refer(Doubloon::pirate);
+    fx.load(&tx).await.unwrap();
+    let doubloon: Doubloon = fx.get("blackbeards_doubloon", &tx).await.unwrap();
+    check("L1595", &doubloon);
+    let pirate = doubloon.related(Doubloon::pirate).first(&tx).await.unwrap();
+    check("L1596", &pirate);
+}
+
+#[tokio::test]
+async fn fixtures__test_generates_the_correct_value() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = Fixtures::new()
+        .table_file::<Author>(file("primary_key_error/primary_key_error.yml"))
+        .unwrap()
+        .refer(Author::owned_essay);
+    let loaded = fx.load(&tx).await.map(|_| ());
+    check_err("L1658", &loaded);
+    let message = loaded.unwrap_err().to_string();
+    check("L1662", &message);
+}
+
+#[tokio::test]
+async fn fixtures__test_raises_an_error_when_all_fixtures_loaded() {
+    let _cx = Cx::new(&[]).await;
+    let all = all_table_names("NilFixturePathTest::TestCase", &[], None);
+    check_err("L1629", &all);
+    let message = all.unwrap_err().to_string();
+    check("L1636", &message);
+}
+
+#[tokio::test]
+async fn fixtures__test_ignores_file_fixtures() {
+    let _cx = Cx::new(&[]).await;
+    let all = file("all");
+    let names = all_table_names(
+        "FileFixtureConflictTest",
+        &[all.clone()],
+        Some(&all.join("admin")),
+    )
+    .unwrap();
+    check("L1652", &names);
+}
