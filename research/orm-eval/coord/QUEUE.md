@@ -71,7 +71,11 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 59. [CLAIMED XB 15:46, D1894] Corpus app "composedof": composed_of value objects (mapping, constructor, converter, allow_nil), where with a value object, immutability, plus attribute API value objects as the modern equivalent.
 60. [CLAIMED XG 15:46, D1895] Corpus app "typecast": assignment casting from strings (integer from "12abc", " 12 ", "1e3"; boolean from "0"/"f"/"off"/""; date/time parsing incl. invalid; decimal from strings), *_before_type_cast, *_came_from_user?, read_attribute vs public reader.
 61. [CLAIMED XB 15:48, D1896] Corpus app "tenancy": tenant scoping by default_scope + Current attributes equivalent, PG schema-per-tenant via search_path switching (connected_to / schema_search_path), table_name_prefix per tenant.
-62. Corpus app "aliases": alias_attribute (reads, writes, where/order/pluck/group/select with the alias, dirty methods on the alias), attribute name mapping in errors and as_json.
+62. [CLAIMED XJ 15:49, D1897] Corpus app "aliases": alias_attribute (reads, writes, where/order/pluck/group/select with the alias, dirty methods on the alias), attribute name mapping in errors and as_json.
+63. Corpus app "readonlyx": readonly? on records loaded via joins/select (Rails marks readonly), readonly relations, strict_loading + readonly together, update/destroy refusal error classes and messages.
+64. Corpus app "explain": explain output per adapter (EXPLAIN, EXPLAIN ANALYZE options on PG, explain on relations with includes = one explain per query), shape compared not costs.
+65. Corpus app "concurrency": optimistic lock retry loops, StaleObjectError details, lock_version with update_columns/touch/increment!, concurrent upserts, with_lock reload semantics, advisory locks (PG) across sessions.
+66. Corpus app "statements": prepared statement use (PG prepared_statements true/false), statement cache eviction, statement_limit, binds vs inline literals in to_sql vs executed SQL.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
