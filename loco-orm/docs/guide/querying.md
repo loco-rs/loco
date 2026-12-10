@@ -8073,3 +8073,40 @@ in the same direction, so the pages do not overlap; an index over them is what m
 either side makes the comparison NULL, so the rows it reaches are left out, as with any SQL comparison.
 `tests/d1155_row_compare.rs` runs it on both backends and pins the SQL. The `Keyset` cursor type of the note in
 §4 is still planned; this predicate is the part of it that needs the database.
+
+## 411. Numeric promotion: decimal × integer, and integers of different widths (HP, D1156)
+
+```rust,ignore
+// Product.joins(:stock_levels).sum("products.unit_cost * stock_levels.on_hand")
+let worth = Product::query()
+    .inner_join(StockLevel::product())
+    .select(sum(Product::unit_cost * StockLevel::on_hand))   // Decimal × i32, no cast
+    .first(db)
+    .await?;
+
+// StockLevel.group(:product_id).having("SUM(on_hand) < MIN(reorder_point)")
+let low = StockLevel::query()
+    .inner_join(StockLevel::product())
+    .group_by(StockLevel::product_id)
+    .having(sum(StockLevel::on_hand).lt(min(Product::reorder_point)))   // i64 sum < i32 column
+    .select(StockLevel::product_id)
+    .all(db)
+    .await?;
+```
+
+Rails lets an `integer` column meet a `decimal` one and leaves the promotion to the database. Loco's operators are typed, so
+two things used to need `cast::<Decimal, _>(..)` and no longer do:
+
+- **Arithmetic.** `+ - * / %` with a decimal or `f64` on the left accepts an integer (`i16`, `i32`, `i64`) column or
+  expression on the right. The result is typed as the decimal or `f64` side, and the SQL is the plain `a * b` Rails writes.
+  Write the decimal first: `unit_cost * on_hand` compiles, `on_hand * unit_cost` does not, because an integer-typed result
+  would lose the fraction. Use `cast::<Decimal, _>(on_hand) * unit_cost` for that order.
+- **Ordering comparisons.** `gt`, `ge`, `lt` and `le` between integer columns or expressions of different widths
+  (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` take the same promotion for
+  decimals and `f64` (an integer on the right of a decimal), but not for two integer widths: a mixed-width equality
+  stays a `cast`, as before.
+
+The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
+stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column (D81). Everything else keeps its
+strictness: a `String` against an integer, or a decimal against a `f64`, still does not compile.
+`tests/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.

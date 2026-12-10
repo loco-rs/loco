@@ -277,6 +277,46 @@ where
     }
 }
 
+/// Witness: an integer expression or column of another width compared with an integer one.
+#[doc(hidden)]
+pub struct IntWidened;
+
+/// Two distinct integer widths, which SQL compares as numbers (`i16`, `i32`, `i64`). The
+/// implementations are the six ordered pairs: a type is never its own widening, so the
+/// plain [`Operand`] path and this one never both apply (D1156).
+#[doc(hidden)]
+pub trait WidensTo<To> {}
+macro_rules! widens {
+    ($($a:ty => $($b:ty),+;)+) => { $($(impl WidensTo<$b> for $a {})+)+ };
+}
+widens! { i16 => i32, i64; i32 => i16, i64; i64 => i16, i32; }
+
+/// An integer expression of another width: the database compares the two as numbers.
+impl<X, S, T, N> Comparand<X, IntWidened> for Expr<S, T, N>
+where
+    X: IntoExpr,
+    T: WidensTo<X::Type>,
+    N: Nullability,
+{
+    type Out = (X::Scope, S);
+    fn comparand_node(self) -> Fragment {
+        Fragment(self.node)
+    }
+}
+
+/// An integer column of another width.
+impl<X, C> Comparand<X, IntWidened> for C
+where
+    X: IntoExpr,
+    C: Column,
+    C::Type: WidensTo<X::Type>,
+{
+    type Out = (X::Scope, C::Model);
+    fn comparand_node(self) -> Fragment {
+        Fragment(self.into_node())
+    }
+}
+
 /// An operand as it is rendered. Opaque: code outside this crate can only make one
 /// from a bound value.
 #[doc(hidden)]
@@ -503,12 +543,25 @@ impl<X, T, M, K> Present<X, T> for Id<M, K> {}
 impl<X, T, M, K> Present<X, T> for &Id<M, K> {}
 impl<X, T, U> Present<X, T> for Json<U> {}
 
+/// `Self` is accepted where a `T` is expected: itself, and an integer where a decimal or a
+/// `f64` is (the database promotes it, as Rails does: `unit_cost * on_hand`, D1156). The
+/// other direction is not promoted. Integers of different widths are compared by
+/// [`Comparand`], which is not an operand, so `set` never narrows.
+#[doc(hidden)]
+pub trait PromoteTo<T> {}
+impl<T> PromoteTo<T> for T {}
+macro_rules! promote_to {
+    ($($to:ty => $($from:ty),+;)+) => { $($(impl PromoteTo<$to> for $from {})+)+ };
+}
+promote_to! { Decimal => i16, i32, i64; f64 => i16, i32, i64; }
+
 /// A column of the same type is an operand; the condition reads both tables.
 #[diagnostic::do_not_recommend]
-impl<X, C> Operand<X, C::Type> for C
+impl<X, C, T> Operand<X, T> for C
 where
     C: Column,
-    X: IntoExpr<Type = C::Type>,
+    C::Type: PromoteTo<T>,
+    X: IntoExpr<Type = T>,
 {
     type Out = (X::Scope, C::Model);
     type Null = C::Null;
@@ -517,9 +570,10 @@ where
     }
 }
 
-impl<X, S, T, N> Operand<X, T> for Expr<S, T, N>
+impl<X, S, U, T, N> Operand<X, T> for Expr<S, U, N>
 where
     T: SqlType,
+    U: PromoteTo<T>,
     N: Nullability,
     X: IntoExpr<Type = T>,
 {
