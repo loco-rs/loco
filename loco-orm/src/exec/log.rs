@@ -4,7 +4,7 @@
 use super::instrument::StatementEvent;
 use crate::ast::StatementKind;
 use crate::types::Value;
-use crate::Dialect;
+use crate::error::Dialect;
 
 /// The tracing target of the SQL log; enable it with `loco_orm::sql=debug`.
 pub const LOG_TARGET: &str = "loco_orm::sql";
