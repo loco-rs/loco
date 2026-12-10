@@ -4207,7 +4207,8 @@ async fn s_ddl_populated() {
             10_001,
             "{d}: view survived"
         );
-        // A rebuild after the raw trigger: SQLite reflects the table live and rebuilds it (D1178);
+        // A rebuild after the raw trigger: SQLite reflects the table live, rebuilds it and replays its
+        // triggers (D1178, D1715);
         // Postgres alters in place. Both apply, and both reverse.
         let widen = Migrator::new(
             &db,
@@ -4215,19 +4216,29 @@ async fn s_ddl_populated() {
         );
         let r = widen.up().await;
         assert_eq!(r.unwrap().len(), 1, "{d}");
-        widen.down(1).await.unwrap();
+        // Only SQLite rebuilds; on PostgreSQL the column is bigint now and the model's i32 cannot decode it.
         if sqlite {
-            // The live rebuild (D1178) reflects columns, indexes, keys and checks, not triggers:
-            // the table's raw trigger goes with the dropped original (UPSTREAM.md). Both rebuilds (up and down) lose it; put it
-            // back so the chain's `down` finds it.
-            raw::execute(
-                "CREATE TRIGGER kh_dp_audit_t AFTER INSERT ON kh_dp_parents BEGIN \
-                 INSERT INTO kh_dp_audit (note) VALUES ('ins:' || NEW.id); END",
-            )
-            .run(&db)
-            .await
-            .unwrap();
+            // The rebuild replays the raw trigger: a new parent is still audited.
+            let audits = DpAudit::query().count(&db).await.unwrap();
+            DpFinal::new()
+                .name("after_widen")
+                .qty(1)
+                .note("x")
+                .score(1)
+                .create(&db)
+                .await
+                .unwrap();
+            assert_eq!(
+                DpAudit::query().count(&db).await.unwrap(),
+                audits + 1,
+                "{d}: the trigger survived the widen"
+            );
+            DpFinal::filter(DpFinal::name.eq("after_widen"))
+                .delete_all(&db)
+                .await
+                .unwrap();
         }
+        widen.down(1).await.unwrap();
         assert_eq!(DpFinal::query().count(&db).await.unwrap(), 10_001, "{d}");
         DpFinal::filter(DpFinal::name.eq("p00000"))
             .delete_all(&db)

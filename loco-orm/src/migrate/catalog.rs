@@ -244,6 +244,9 @@ pub struct Catalog {
     tables: BTreeMap<String, Table>,
     enums: BTreeMap<String, Vec<String>>,
     views: BTreeMap<String, String>,
+    /// `CREATE TRIGGER` statements read from the live database, by table: a SQLite
+    /// rebuild drops them with the old table and replays them.
+    triggers: BTreeMap<String, Vec<String>>,
     /// Conditional operations (`if_exists`, `if_not_exists`) that did nothing,
     /// by object. Their inverse then does nothing either.
     skipped: BTreeSet<String>,
@@ -1116,7 +1119,11 @@ impl Catalog {
         def: TableDef,
         indexes: Vec<IndexDef>,
         views: Vec<(String, String)>,
+        triggers: Vec<String>,
     ) {
+        if !triggers.is_empty() {
+            self.triggers.insert(def.name.clone(), triggers);
+        }
         for (name, sql) in views {
             self.views.entry(name).or_insert(sql);
         }
@@ -1189,6 +1196,14 @@ impl Catalog {
             name: (*name).clone(),
             sql: (*sql).clone(),
         }));
+        // Triggers go with the dropped table; replay them on the new one.
+        out.extend(
+            self.triggers
+                .get(table)
+                .into_iter()
+                .flatten()
+                .map(|sql| DdlOp::Execute(sql.clone())),
+        );
         Ok(out)
     }
 
