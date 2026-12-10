@@ -43,8 +43,18 @@ fn outcome<T>(r: Result<T>) -> Value {
 
 /// N01 the exact text of the violation, for each kind of lazy read.
 async fn n01(db: &Db) -> Value {
-    let book = Book::query().strict_loading().first(db).await.unwrap().unwrap();
-    let author = Author::query().strict_loading().first(db).await.unwrap().unwrap();
+    let book = Book::query()
+        .strict_loading()
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let author = Author::query()
+        .strict_loading()
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let plain = Author::find(Id::new(1), db).await.unwrap();
     json!({"belongs_to": message(book.related(Book::author).one(db).await),
            "has_many": message(book.related(Book::reviews).all(db).await),
@@ -54,7 +64,12 @@ async fn n01(db: &Db) -> Value {
 
 /// N02 reload keeps the mark; a plain record marked later.
 async fn n02(db: &Db) -> Value {
-    let book = Book::query().strict_loading().first(db).await.unwrap().unwrap();
+    let book = Book::query()
+        .strict_loading()
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let reloaded = book.reload(db).await.unwrap();
     let plain = Book::query().first(db).await.unwrap().unwrap();
     let before = plain.is_strict_loading();
@@ -68,22 +83,75 @@ async fn n02(db: &Db) -> Value {
 async fn n03(db: &Db) -> Value {
     let rel = || Book::query().strict_loading();
     let first = rel().first(db).await.unwrap().unwrap().is_strict_loading();
-    let last = rel().order_by(Book::id.desc()).first(db).await.unwrap().unwrap().is_strict_loading();
-    let found = rel().find(Id::new(1), db).await.unwrap().is_strict_loading();
-    let find_by = rel().filter(Book::id.eq(Id::new(2))).first(db).await.unwrap().unwrap().is_strict_loading();
+    let last = rel()
+        .order_by(Book::id.desc())
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .is_strict_loading();
+    let found = rel()
+        .find(Id::new(1), db)
+        .await
+        .unwrap()
+        .is_strict_loading();
+    let find_by = rel()
+        .filter(Book::id.eq(Id::new(2)))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .is_strict_loading();
     let titles = rel().select(Book::title).all(db).await.unwrap().len();
-    let filtered = rel().filter(Book::id.eq(Id::new(1))).first(db).await.unwrap().unwrap().is_strict_loading();
-    let limited: Vec<bool> = rel().order_by(Book::id).limit(2).all(db).await.unwrap().iter().map(|b| b.is_strict_loading()).collect();
-    let merged = Book::filter(Book::id.eq(Id::new(1))).merge(rel()).first(db).await.unwrap().unwrap().is_strict_loading();
-    let chained = rel().filter(Book::id.eq(Id::new(1))).first(db).await.unwrap().unwrap().is_strict_loading();
-    let none = Book::query().first(db).await.unwrap().unwrap().is_strict_loading();
+    let filtered = rel()
+        .filter(Book::id.eq(Id::new(1)))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .is_strict_loading();
+    let limited: Vec<bool> = rel()
+        .order_by(Book::id)
+        .limit(2)
+        .all(db)
+        .await
+        .unwrap()
+        .iter()
+        .map(|b| b.is_strict_loading())
+        .collect();
+    let merged = Book::filter(Book::id.eq(Id::new(1)))
+        .merge(rel())
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .is_strict_loading();
+    let chained = rel()
+        .filter(Book::id.eq(Id::new(1)))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .is_strict_loading();
+    let none = Book::query()
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .is_strict_loading();
     json!({"first": first, "last": last, "take": first, "find": found, "find_by": find_by, "pluck_ok": titles, "where": filtered,
            "order_then": limited, "merged": merged, "chained_before": chained, "none": none})
 }
 
 /// N04 a model that is strict by default: every row, however it is read.
 async fn n04(db: &Db) -> Value {
-    let all: Vec<bool> = Tag::query().all(db).await.unwrap().iter().map(|t| t.is_strict_loading()).collect();
+    let all: Vec<bool> = Tag::query()
+        .all(db)
+        .await
+        .unwrap()
+        .iter()
+        .map(|t| t.is_strict_loading())
+        .collect();
     json!({"tags": all, "first": Tag::query().first(db).await.unwrap().unwrap().is_strict_loading(),
            "find": Tag::find(Id::new(1), db).await.unwrap().is_strict_loading(),
            "new_record": na("a create shape is not a record: there is nothing to read lazily from it"),
@@ -92,7 +160,13 @@ async fn n04(db: &Db) -> Value {
 
 /// N05 a strict record reads what was preloaded.
 async fn n05(db: &Db) -> Value {
-    let authors = Author::query().with(Author::books).strict_loading().order_by(Author::id).all(db).await.unwrap();
+    let authors = Author::query()
+        .with(Author::books)
+        .strict_loading()
+        .order_by(Author::id)
+        .all(db)
+        .await
+        .unwrap();
     let first = &authors[0];
     let mut titles: Vec<String> = first.books().iter().map(|b| b.title.clone()).collect();
     titles.sort();
