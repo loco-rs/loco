@@ -3098,10 +3098,31 @@ async fn delete_body<M: Keyed, E: Executor>(
     let soft = M::SOFT_DELETE.filter(|_| !force);
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
-        record.__before_delete()?;
-        record.__before_delete_in(&AsPrimary::over(db)).await?;
+        // A `before_destroy` that throws `:abort` is Rails' `RecordNotDestroyed`, "Failed to destroy
+        // Note with id=5" (`persistence.rb:984`); `Error::Aborted` stays for the save paths.
+        let not_destroyed = |error: Error| match error {
+            Error::Aborted {
+                operation: Op::Delete,
+                ..
+            } => Error::NotDestroyed {
+                model: M::NAME,
+                key: format!(
+                    "{}={}",
+                    M::KEY_COLUMNS.join(", "),
+                    assoc::key_text(&record.key().to_bind())
+                ),
+            },
+            other => other,
+        };
+        record.__before_delete().map_err(not_destroyed)?;
+        record
+            .__before_delete_in(&AsPrimary::over(db))
+            .await
+            .map_err(not_destroyed)?;
         if let Some(chain) = M::__chain() {
-            pending = chain.begin_destroy(record, by_association)?;
+            pending = chain
+                .begin_destroy(record, by_association)
+                .map_err(not_destroyed)?;
         }
     }
     // Rails skips the count for a parent being destroyed; here the parent's own version is

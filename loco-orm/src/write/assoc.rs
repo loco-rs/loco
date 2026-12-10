@@ -3318,7 +3318,7 @@ where
 }
 
 /// A key value as Rails prints it in an error message (`ID=1`, not `Id(1)`).
-fn key_text(bind: &crate::types::Bind) -> String {
+pub(super) fn key_text(bind: &crate::types::Bind) -> String {
     use crate::types::Bind;
     match bind {
         Bind::I16(v) => v.to_string(),
