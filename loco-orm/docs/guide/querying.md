@@ -8255,6 +8255,15 @@ current-thread runtime, a reader and a non-default PG schema. An inner join drop
 keeps it with an absent (`Option`) right side, a filter on the joined table narrows the join, and an aliased left join
 keeps the root with no coach.
 
+## 337. Validations and write helpers across contexts (CM, D1701)
+
+`presence`, `length(min, max)`, `format`, `numericality`, `custom` and `unique` validations return the same typed
+`ErrorKind` (`Blank`, `TooShort`, `TooLong`, `Invalid`, `NotANumber`, `Custom`, `Taken`) on a `Db`, a transaction, a
+savepoint and a one-connection pool, on both dialects; a duplicate is refused by `create` and `validate_with` and only one
+row is stored. Timestamps set `created_at` and `updated_at` equal on create and move only `updated_at` on update, `touch`
+moves only `updated_at`, and `counters(..).add(col, n)` increments a NULL counter without moving `updated_at` unless
+`.touch()` is chained.
+
 
 ## 232. Ordering groups, and the model-level shortcuts
 

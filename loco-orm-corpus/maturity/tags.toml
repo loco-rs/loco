@@ -639,3 +639,24 @@ test = "kpi12_join::j_pg_schema"
 D = ["postgres"]
 C = ["pg.schema"]
 F = []
+# ---- KPI 12 validation and write cells (D1701)
+[[tag]]
+test = "kpi12_valid::v_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["valid.custom", "valid.format", "valid.length", "valid.numericality", "valid.presence", "valid.uniqueness", "write.increment", "write.timestamps", "write.touch"]
+[[tag]]
+test = "kpi12_valid::v_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["valid.uniqueness", "write.increment", "write.timestamps", "write.touch"]
+[[tag]]
+test = "kpi12_valid::v_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = ["valid.uniqueness", "write.increment", "write.timestamps", "write.touch"]
+[[tag]]
+test = "kpi12_valid::v_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["valid.uniqueness", "write.increment", "write.timestamps", "write.touch"]
