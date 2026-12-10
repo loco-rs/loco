@@ -9594,3 +9594,19 @@ call gives the same rows on a `Db`, a transaction, a savepoint, a pool of one co
 empty list, and a missing `has_one` gives `None`. A soft-deleted target is left out unless the preload says
 `with_deleted()` or `only_deleted()`. When the parents are paged with `limit`, the preload follows that page.
 A count per parent is `Shop::items.related_count()` in a filter: it counts live rows only, as the preload does.
+## 329. Range arrays and range value fidelity (CO, D1613)
+
+`Vec<PgRange<T>>` is a column type (`int4range[]` through `tstzrange[]`; migrations create the element
+range type, the array type is declared in SQL or the dump). Equality, create and read work as for any
+array; the bind is cast to the right array type. Discrete ranges (`int4range`, `int8range`,
+`daterange`) read back normalised to `[lower, upper)`, so `(1,5]` reads as `[2,6)`. Timestamp bounds
+keep microseconds, and a `tstzrange` bound is an instant, so an offset given at write time does not
+change what reads back. `PgRange<T>` holds finite bounds; for `infinity`/`-infinity` bounds use
+`PgRange<Infinitable<T>>` (`Date`, `NaiveDateTime`, `Timestamp`), which round-trips them (D1614). Reading
+an infinite bound into a finite `PgRange<T>` is a decode error, never a wrong value.
+
+```rust,ignore
+Span::new().tzs(vec![PgRange::from(a..b), PgRange::from(c..d)]).create(&db).await?;
+Span::query().filter(Span::r4.in_list([PgRange::from(2..6), PgRange::from(5..)]));
+Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
+```

@@ -40,6 +40,7 @@ column_values! {
     [] BitString; [] Xml; [] Vec<Xml>;
     [T: RangeBound] PgRange<T>;
     [T: RangeBound] PgMultirange<T>;
+    [T: RangeBound] Vec<PgRange<T>>;
     [C: CompositeType] Composite<C>;
     [T] Infinitable<T>;
 }

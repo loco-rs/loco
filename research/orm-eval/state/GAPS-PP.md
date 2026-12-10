@@ -856,3 +856,7 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | sqlite-extract | SA | CLOSED (D956): extract on SQLite via strftime/date; found by the library workload | D956 |
 | kpi12-ctx | CM | PARTIAL (D918): 14 of 22 contexts now execute the find/write battery; conc.*, tx.failed, cancel, stream.interleaved, stmt_cache.evict, tz.non_utc remain | D918 |
 | order-by-aggregate | EA | OPEN (D696): a grouped query cannot be ordered by an aggregate (`count_of(..).desc()`); apps sort the grouped rows in Rust; would be `deferred(order-by-aggregate)` | D696 |
+
+- D1613 (CO): a range with an `infinity` timestamp or date bound (`'[-infinity,infinity]'::tsrange`) reads back as a typed decode error, not a value: `PgRange<T>` holds chrono values, which cannot be infinite. Single infinite instants work through `Infinitable<T>` columns; infinite range bounds are not modelled.
+
+- D1614 (CO): the D1613 infinite-range-bound gap is closed: use `PgRange<Infinitable<T>>`; a finite `PgRange<T>` still errors on an infinite bound.
