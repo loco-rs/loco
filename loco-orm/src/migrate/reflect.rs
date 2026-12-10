@@ -1681,7 +1681,7 @@ fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
     out
 }
 
-/// `length("name") <= 40`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
+/// `length("name") <= 40`, `typeof("n") IN ('integer', 'null')`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
 /// give a SQLite column the range of its declared type.
 fn is_type_check(expr: &str) -> bool {
     let e = expr.trim();
@@ -1689,6 +1689,9 @@ fn is_type_check(expr: &str) -> bool {
         return rest
             .split_once(") <= ")
             .is_some_and(|(_, n)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+    }
+    if let Some(rest) = e.strip_prefix("typeof(") {
+        return rest.ends_with(") IN ('integer', 'null')");
     }
     e.split_once(" BETWEEN ").is_some_and(|(col, range)| {
         col.starts_with('"')
