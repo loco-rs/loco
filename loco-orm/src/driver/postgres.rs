@@ -125,7 +125,60 @@ type Query =
 
 fn prepare(statement: Statement) -> Result<Query> {
     let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(statement.sql.shared()));
+    // A text value written by INSERT/UPDATE is sent untyped (OID 0), so the server takes the
+    // target column's type: a native enum column (`CREATE TYPE .. AS ENUM`) accepts the label
+    // where a `text` parameter would fail with 42804 (D1955).
+    let sql = statement.sql.shared();
+    let head = sql.trim_start();
+    let writes = head
+        .get(..6)
+        .is_some_and(|h| h.eq_ignore_ascii_case("insert") || h.eq_ignore_ascii_case("update"));
+    // Only a value written directly (`VALUES ($1, ..)` or `col = $1`) is left to the server's type:
+    // under a cast (`CAST($1 AS tsvector)`) it has its type already, and as a function argument
+    // an untyped parameter makes the overload ambiguous.
+    let direct = |n: usize| {
+        let at = format!("${n}");
+        sql.match_indices(&at).all(|(i, _)| {
+            let after = sql[i + at.len()..].trim_start();
+            if after.starts_with(|c: char| c.is_ascii_digit() || c == ':') {
+                return false;
+            }
+            let before = sql[..i].trim_end();
+            if before.ends_with('=') && !before.ends_with(">=") && !before.ends_with("<=") {
+                return after.is_empty()
+                    || after.starts_with(',')
+                    || after.starts_with(')')
+                    || ["WHERE", "RETURNING", "ON "]
+                        .iter()
+                        .any(|k| after.starts_with(k));
+            }
+            if !(before.ends_with('(') || before.ends_with(',')) {
+                return false;
+            }
+            // The tuple holding it must be a `VALUES` row, not a call's arguments.
+            let mut depth = 0i32;
+            for (j, c) in sql[..i].char_indices().rev() {
+                match c {
+                    ')' => depth += 1,
+                    '(' if depth > 0 => depth -= 1,
+                    '(' => {
+                        let head = sql[..j].trim_end();
+                        return head.len() >= 6
+                            && head
+                                .get(head.len() - 6..)
+                                .is_some_and(|t| t.eq_ignore_ascii_case("values"))
+                            || head.ends_with(',');
+                    }
+                    _ => {}
+                }
+            }
+            false
+        })
+    };
+    let mut position = 0usize;
     for bind in statement.binds {
+        position += 1;
+        let writes = writes && direct(position);
         query = match bind {
             Bind::Null(kind) => match kind {
                 LogicalType::Bool => query.bind(None::<bool>),
@@ -135,6 +188,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Real => query.bind(None::<f32>),
                 LogicalType::Double => query.bind(None::<f64>),
                 LogicalType::Decimal => query.bind(None::<Decimal>),
+                LogicalType::Text if writes => query.bind(None::<Untyped>),
                 LogicalType::Text => query.bind(None::<String>),
                 LogicalType::Bytes => query.bind(None::<Vec<u8>>),
                 LogicalType::Timestamp => query.bind(None::<Timestamp>),
@@ -167,7 +221,7 @@ fn prepare(statement: Statement) -> Result<Query> {
             // A value with trailing blanks is a `char(n)` lookup the model padded (D788). Bound as
             // `text` it is compared with the column's blanks stripped and never matches; sent
             // untyped, the server takes the column's own type (`bpchar` ignores the padding).
-            Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),
+            Bind::Text(v) if writes || v.ends_with(' ') => query.bind(Untyped(v)),
             Bind::Text(v) => query.bind(v),
             Bind::Bytes(v) => query.bind(v),
             Bind::Timestamp(v) => query.bind(v),

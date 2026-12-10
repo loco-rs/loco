@@ -82,6 +82,21 @@ async fn native_enum_column_round_trips() -> Result<()> {
         .unwrap_err();
     assert!(matches!(err, Error::Decode { .. }), "{err:?}");
 
+    // D1955: the model writes the enum column (insert and update) without a cast.
+    raw::execute("DELETE FROM ea_postgresql_enums")
+        .run(&db)
+        .await?;
+    let made = PgEnum::new().current_mood(Mood::Sad).create(&db).await?;
+    let back = PgEnum::query()
+        .filter(PgEnum::id.eq(made.id))
+        .one(&db)
+        .await?;
+    assert_eq!(back.current_mood, Some(Mood::Sad));
+    let updated = back.change().current_mood(Mood::Happy).update(&db).await?;
+    assert_eq!(updated.current_mood, Some(Mood::Happy));
+    let nulled = updated.change().current_mood(None).update(&db).await?;
+    assert_eq!(nulled.current_mood, None);
+
     raw::execute("DROP TABLE ea_postgresql_enums")
         .run(&db)
         .await?;
