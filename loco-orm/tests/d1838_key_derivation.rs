@@ -49,3 +49,18 @@ fn key_derive_from_uses_sha256() {
         "faf49a00708eb9ec7ad65d27047c4a6e762700881a54531a0a142dbd5c99bc50"
     );
 }
+
+#[test]
+fn deterministic_ciphertext_matches_activerecord_encryption() {
+    // From Rails 8.1.4.1 in Ruby 3.3.6, `ActiveRecord::Encryption::Cipher::Aes256Gcm.new(key,
+    // deterministic: true).encrypt("hello world")` with `key` the SHA-256 derivation above.
+    use loco_orm::crypto::Cipher;
+    let key = KeyGenerator::new("salt", Digest::Sha256).derive_key_from("some password", 32);
+    let message = Cipher::encrypt(b"hello world", &key, true).unwrap();
+    assert_eq!(hex(&message.payload.clone().unwrap()), "e924940436ea18ef430fcf");
+    assert_eq!(hex(message.headers.iv().unwrap()), "267e6c7677f1a1aee558a03b");
+    assert_eq!(
+        hex(message.headers.auth_tag().unwrap()),
+        "e3f41fe45ee7f4956eb869f6a3b80ee2"
+    );
+}
