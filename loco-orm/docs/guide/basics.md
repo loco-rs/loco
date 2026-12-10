@@ -783,6 +783,11 @@ and `messages.record_invalid_message(&errors)`. The traits `HumanName`
 helpers they share are `error::humanize("price_estimate")`, which is `"Price estimate"`,
 and `error::interpolate(text, attribute, count, value)`.
 
+```rust
+assert_eq!(loco_orm::error::humanize("price_estimate"), "Price estimate");
+assert_eq!(loco_orm::error::humanize("author_id"), "Author");
+```
+
 Rules run in a *context*. `Context` has the two every model has, `Create` and `Update`;
 a model with rules also gets a `<Model>Context` enum (the `ValidationContext` trait) that
 adds the names its rules give with `on = name`, and `.context(..)` takes one
@@ -1974,6 +1979,23 @@ chain already in hand, so it skips the stages up to it.
   returning it to the pool.
 - `PreventWrites` is `while_preventing_writes` as a value: made by `preventing_writes()`, every
   statement that changes data through it is `Error::ReadOnly` and never reaches the database.
+
+  ```rust
+  # use loco_orm::prelude::*;
+  # use loco_orm::raw;
+  # #[model(table = "pw_notes")]
+  # pub struct Note { pub id: Id<Note>, pub body: String }
+  # #[tokio::main]
+  # async fn main() -> Result<()> {
+  # let db = Db::connect("sqlite::memory:").await?;
+  # raw::execute("CREATE TABLE pw_notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)").run(&db).await?;
+  let guard = db.preventing_writes();
+  assert!(matches!(Note::new().body("a").create(&guard).await, Err(Error::ReadOnly)));
+  // `while_preventing_writes(false)` nested inside: writes through the inner executor land.
+  Note::new().body("b").create(guard.allowing_writes()).await?;
+  assert_eq!(Note::query().count(&guard).await?, 1);
+  # Ok(()) }
+  ```
 - `set_constraints(&tx, ConstraintMode::Deferred, names)` defers or tightens `DEFERRABLE`
   constraints to the end of the transaction (`set_constraints_sql` renders the text).
 - `integrity::disable_referential_integrity(f)` runs `f` with foreign keys unenforced;

@@ -129,6 +129,16 @@ Rails `reset_pk_sequence!`).
 A model with a composite primary key gets its ids from `composite_identify(label, width)` (a `Vec<i64>`):
 the i-th key column is `(identify(label) << i) % MAX_ID`, as in Rails.
 
+```rust
+use loco_orm::fixtures::{composite_identify, identify, identify_uuid};
+let ids = composite_identify("david", 2);
+assert_eq!(ids[0], identify("david"));
+assert_eq!(ids.len(), 2);
+// Stable across runs, as Rails' `ActiveRecord::FixtureSet.identify(:david, :uuid)`.
+assert_eq!(identify_uuid("david"), identify_uuid("david"));
+assert_ne!(identify_uuid("david"), identify_uuid("mary"));
+```
+
 ## Loading in one transaction, chunking, caching, several databases
 
 `load_atomic(&db)` loads every table inside one transaction and fires the `after_commit` hooks once;
@@ -140,6 +150,38 @@ holds one `Fixtures` per named database: `FixtureSets::new().on("primary", fixtu
 By default each row is its own `INSERT`. `chunk_rows(n)` and `chunk_bytes(n)` set a `Chunking`
 (`max_rows`, `max_bytes`): consecutive rows of one table that fill the same columns share a
 multi-row `INSERT` that stops growing at the first limit reached.
+
+```rust,no_run
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::fixtures::Fixtures;
+# #[model(table = "cats")]
+# pub struct Cat { pub id: Id<Cat>, pub name: String }
+# #[model(table = "posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# async fn load(db_a: &Db, db_b: &Db) -> Result<()> {
+# let build = || -> Result<Fixtures> {
+Ok(Fixtures::new()
+    // `<%= expression %>` tags go through this hook (Rails' ERB).
+    .with_template(|expr| Ok(expr.trim().to_uppercase()))
+    .table::<Cat>("tom:\n  name: <%= tom %>\n")?
+    .table::<Post>("one:\n  title: First\n")?
+    // A habtm join table: label -> label.
+    .join_table("cats_posts", "- cat: tom\n  post: one\n")?
+    .chunk_rows(500)
+    .chunk_bytes(64 * 1024))
+# };
+let fx = build()?;
+// Every table in one transaction; the after_commit hooks fire once.
+let rows: usize = fx.load_atomic(db_a).await?;
+// Inside your own transaction (hooks run when it commits).
+let tx = db_a.begin().await?;
+fx.load_in(&tx).await?;
+tx.commit().await?;
+// One set into several databases, atomic per database.
+let per_db: Vec<(&str, usize)> = fx.load_each(&[("main", db_a), ("shard", db_b)]).await?;
+# let _ = (rows, per_db); Ok(()) }
+```
 
 `fingerprint()` hashes everything a load writes. A `FixtureCache` uses it to skip a set that is
 already loaded and unchanged; `invalidate()` makes the next load write again. `get_all::<Model, _>(&["david", "steve"], &db)`
