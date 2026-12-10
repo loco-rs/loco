@@ -2262,6 +2262,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D778 | IN | public quoting module: quote/quote_string/type_cast/quote_rational/quote_integer wide-int guard | decisions/D778.md |
 | D1800 | coord | `banned.sh` allows `task_local!` in `encryption_context.rs` only, matching `layers.py` (D1301 encryption contexts) | decisions/D1800.md |
 | D1409 | coord | 7 rake-task rows that only assert a mocked `establish_connection`/`clear_active_connections!` are n/a(R09); behaviour covered by `st_db_task_rows.rs` (D1408) | decisions/D1409.md |
+| D1801 | coord | 7 encryption forced_encoding rows n/a(R17) (UTF-8-only `String`), validate_column_sizes n/a(R15) (MySQL) — RF D982 | decisions/D1801.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.
@@ -2291,3 +2292,10 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 
 ## D1616 (CO): remaining range/multirange rows are Ruby-layer, not loco-orm gaps
 Dup-check vs EA (`origin/claude/orm-unit-ea` 784bb2f5f, D709 ea_pg_range.rs): EA ported 30 range rows; D1612-D1615 (CO) cover multirange, range arrays/row mechanics, infinite bounds and custom subtype ranges. What is left of `range_test.toml` / `quoting_test#test_quote_range` has no typed-Rust analogue: the 9 `timezone_awareness_*` rows depend on ActiveRecord's `time_zone_aware_types` attribute decoration (loco-orm values carry no ambient zone, and `PgRange<Timestamp>` already round-trips tstz exactly); the 8 `type_cast_for_schema` rows assert Ruby-literal schema-dump text; the 4 string-coercion rows (`exclude_beginning_for_subtypes_without_succ`, `ranges_correctly_escape_input`, `empty_string_range_values`, `quote_range`) assert Ruby `ArgumentError`/string-to-range coercion, which a typed `PgRange` cannot express (the escaping/empty-string behaviour itself is exercised in d1615_custom_range.rs). No code built, no manifest status touched (D960).
+| D930 | CM | KPI 12 migrate and runner cells (up/down/redo/reset/status, auto-invert, failed step, violations, two runners, PG lock) on SQLite and PG; no src change | decisions/D930.md |
+| D931 | CM | KPI 12 filter, order and page cells (28 features) on SQLite and PG; pool-only per the space; no src change | decisions/D931.md |
+| D932 | CM | KPI 12 column type cells (18 types) on SQLite and PG; pool-only per the space; native PG enum not bound by the model (spec TODO); no src change | decisions/D932.md |
+| D1700 | CM | KPI 12 join cells (inner, left, relation, self) on SQLite and PG; pool-only per the space; no src change | decisions/D1700.md |
+| D1701 | CM | KPI 12 validation (6) and write-helper (3) cells on SQLite and PG; pool-only per the space; no src change | decisions/D1701.md |
+| D1702 | CM | KPI 12 cte/set/window/bulk/expression cells (13) on SQLite and PG; distinct_on has no typed API; no src change | decisions/D1702.md |
+| D1703 | CM | KPI 12 soft-delete (5) and hook (3) cells on SQLite and PG, committed and rolled back; no src change | decisions/D1703.md |

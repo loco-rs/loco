@@ -8560,6 +8560,112 @@ off, a plain stored value is refused; on, it is read as is and encrypted on the 
 
 Inside a `preventing_writes()` guard, Rails lets a nested `while_preventing_writes(false)` write again.
 Here the guard hands back the executor it wraps:
+## 330. A row stream over a driver cursor, `stream(db)` (CM, D927)
+
+`Query::stream(db)` is the typed cursor: one statement, rows decoded as they arrive, no `LIMIT` batching
+(Rails' `find_each` without the batches). It returns a `RowStream<M>` with `next()` (`Result<Option<M>>`) and
+`each(async |row| ..)` (rows seen). Soft-delete scopes, `readonly` narrowing and in-memory overlays apply as for `all`.
+
+```rust,ignore
+let mut rows = Note::filter(Note::owner.eq("ann")).order_by(Note::qty).stream(&db).await?;
+while let Some(note) = rows.next().await? {
+    // another statement on `&db` is fine while the stream is open
+    let again = Note::find(note.id, &db).await?;
+}
+```
+
+- On a `Db` or `Replica` the stream owns one pooled connection until it is drained or dropped; a driver task
+  reads ahead at most 16 rows. Dropping the stream half read cancels the task and returns the connection.
+- With a pool of one connection, a second pool call while the stream is open (and the read-ahead is full) fails
+  `Error::PoolTimeout`; it does not hang. A second `stream` fails at the call.
+- On a `Transaction` or `Savepoint` one connection cannot serve two statements, so the rows are read first and then
+  iterated; writes made on the transaction inside the loop work.
+
+## 331. Row locks and optimistic locking across contexts (CM, D928)
+
+`for_update()`, `for_share()`, `.skip_locked()` and `.nowait()` run the same on a `Db`, a transaction, a savepoint and a
+pool of one connection. On PostgreSQL a second session that meets a held row gets `Error::LockTimeout` from
+`nowait`, steps over it with `skip_locked`, and two claimers using `skip_locked` never take the same row. SQLite has
+no row locks: it renders no lock clause (as Rails does), so the same reads answer the same rows, and the write
+transaction itself serialises writers. `#[lock_version]` behaves alike on both dialects: the loser of a race on one
+row gets `Error::Stale` from `update` and from `delete`.
+
+## 332. Nested, filtered and counted preloads across contexts (CM, D929)
+
+`.with(Shop::items.order_by(Item::name).with(Item::notes))` loads two levels in one batch per level, and the same
+call gives the same rows on a `Db`, a transaction, a savepoint, a pool of one connection and a current-thread runtime.
+`Shop::items.filter(..)` and `.order_by(..)` shape the loaded rows of each parent; a parent with no match gets an
+empty list, and a missing `has_one` gives `None`. A soft-deleted target is left out unless the preload says
+`with_deleted()` or `only_deleted()`. When the parents are paged with `limit`, the preload follows that page.
+A count per parent is `Shop::items.related_count()` in a filter: it counts live rows only, as the preload does.
+
+## 333. Migrations and the runner across contexts (CM, D930)
+
+A `Migrations` set of reversible steps (create/drop table, add/rename/remove column, add/remove index and reference,
+enum create/drop, `execute_with_down`) runs the same way on SQLite and PG: `up`, `up_to`, `down`, `down_to`, `redo`
+and `reset` return the steps they applied, `status()` shows each step Pending or Applied, and `down_to(0)` leaves no
+table behind. `Migrations::check_reversible()` fails before anything runs when a step cannot invert; plain
+`remove_column`, `drop_table` and `execute` are irreversible, the `_with` forms are not. A failing step stops the run,
+leaves the version where it was and applies nothing of itself. A NOT NULL column without a default over rows, a
+unique index over duplicates and a drop of a referenced table all fail with a typed error and a schema unchanged.
+Two runners started together apply every step once between them; on PG a runner that cannot take the advisory lock
+within `lock_timeout` returns `Error::MigrationLocked`.
+
+## 334. Filters, ordering and paging across contexts (CM, D931)
+
+The comparison filters (`eq`, `ne`, `gt`, `ge`, `lt`, `le`, `between`), the set filters (`in_list`, `not_in_list`, with
+an empty list matching nothing and everything), `is_null` / `is_not_null`, the pattern filters (`like`, `not_like`,
+`ilike`, `starts_with`, `ends_with`, `contains`) and the boolean operators `&`, `|`, `!` return the same rows on a `Db`,
+a transaction, any savepoint depth, a one-connection pool, a current-thread runtime, a reader, in-memory and WAL SQLite
+and a non-default PG schema. A comparison never matches a NULL column, and `starts_with("%")` matches a literal percent
+sign, not a wildcard. Ordering by `asc()` / `desc()` with `nulls_first()` / `nulls_last()`, `reverse_order()`, `limit`,
+`offset`, `paginate(page, size, ex)` (a page past the end is empty and keeps the total) and `select(..).distinct()`
+agree on both dialects.
+
+## 335. Column types across contexts (CM, D932)
+
+A row of every scalar type (`i16`, `i32`, `i64`, `f32`, `f64`, `bool`, `String` in `varchar` and in `text`, `Vec<u8>`,
+`Date`, `Time`, `Timestamp`, `Decimal`, `Uuid`, `serde_json::Value`, a `#[db_enum]`, `Option<_>` of each, and the `Id<M>`
+key) is written and read back equal on a `Db`, a transaction, a savepoint and a one-connection pool, on SQLite and PG:
+integer extremes, a leap day, a time with microseconds, a timestamp with microseconds, a decimal with six places that
+never goes through a float, quotes, backslashes and non-ASCII text, bytes containing 0 and 255, nested JSON, and an
+absent optional. An equality filter on a uuid, decimal, timestamp, enum or date column finds the row. A `#[db_enum]`
+binds as text, so on PG the column is `text` with a `CHECK`; a native PG enum type is not bound by the model yet.
+
+## 336. Joins across contexts (CM, D1700)
+
+`join` and `left_join` along a declared `belongs_to` or `has_many`, and `join_alias` / `left_join_alias` for a self-join
+(a player and their coach), return the same rows on a `Db`, a transaction, a savepoint, a one-connection pool, a
+current-thread runtime, a reader and a non-default PG schema. An inner join drops a parent with no children, a left join
+keeps it with an absent (`Option`) right side, a filter on the joined table narrows the join, and an aliased left join
+keeps the root with no coach.
+
+## 337. Validations and write helpers across contexts (CM, D1701)
+
+`presence`, `length(min, max)`, `format`, `numericality`, `custom` and `unique` validations return the same typed
+`ErrorKind` (`Blank`, `TooShort`, `TooLong`, `Invalid`, `NotANumber`, `Custom`, `Taken`) on a `Db`, a transaction, a
+savepoint and a one-connection pool, on both dialects; a duplicate is refused by `create` and `validate_with` and only one
+row is stored. Timestamps set `created_at` and `updated_at` equal on create and move only `updated_at` on update, `touch`
+moves only `updated_at`, and `counters(..).add(col, n)` increments a NULL counter without moving `updated_at` unless
+`.touch()` is chained.
+
+## 338. CTEs, set operations, windows and bulk writes across contexts (CM, D1702)
+
+`cte` and `recursive_cte` (attached with `with_cte`), `union` and `union_all`, `rank()` / `sum()` with `.over(Window)`,
+`insert_many`, `upsert` and `upsert_many`, expression selects and orderings (`score + 1`, `upper`, `case()`),
+`Query::none()`, `in_order_of` and a `Keyset` walk in pages return the same rows on a `Db`, a transaction, a savepoint, a
+one-connection pool and a PG schema. The bulk writes may send several statements, so they take a transaction (a savepoint
+inside one). There is no typed `DISTINCT ON`; `page.distinct_on` stays uncovered.
+
+## 339. Soft delete and write hooks across contexts (CM, D1703)
+
+`delete` on a soft-delete model marks the row (`find` then returns `NotFound`), `with_deleted` counts marked rows again,
+`only_deleted` returns just them, `restore` clears the marker and `force_delete` removes a live or marked row, on a `Db`,
+a transaction, a savepoint, a one-connection pool and a PG schema. `before_write` sees Create and Update and aborts with
+`Error::aborted`, leaving no row and no `after_write`; `after_write` sees Create, Update and Delete (a restore reports as
+Update); `after_commit` runs once per row for its last state after the outermost commit and never after a rollback. A model
+with callbacks writes only inside a transaction.
+
 
 ## 232. Ordering groups, and the model-level shortcuts
 
