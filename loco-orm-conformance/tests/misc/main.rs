@@ -26,5 +26,5 @@ mod quoting;
 mod r10;
 mod resolver;
 mod small;
-mod xo_foxy;
 mod sqlite_config;
+mod xo_foxy;

@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 use loco_orm::fixtures::{identify, Fixtures};
 use loco_orm_conformance::ar::assoc::xo::{
-    Breed, Computer, ComputersDeveloper, Developer, LiveParrot, Matey, Pirate, Ship, Treasure, TreasureLooter,
-    TreasureRow,
+    Breed, Computer, ComputersDeveloper, Developer, LiveParrot, Matey, Pirate, Ship, Treasure,
+    TreasureLooter, TreasureRow,
 };
 use loco_orm_conformance::oracle::{self, Instants};
 use loco_orm_conformance::prelude::*;
@@ -33,14 +33,20 @@ fn foxy() -> Fixtures {
         .unwrap()
         .enum_names(
             LiveParrot::breed,
-            &[("african", Breed::African), ("australian", Breed::Australian)],
+            &[
+                ("african", Breed::African),
+                ("australian", Breed::Australian),
+            ],
         )
         .refer(LiveParrot::killer)
         .habtm(LiveParrot::treasures)
         .table_file::<Pirate>(file("pirates.yml"))
         .unwrap()
         .refer(Pirate::parrot)
-        .join_table(LiveParrot::pirates, &std::fs::read_to_string(file("parrots_pirates.yml")).unwrap())
+        .join_table(
+            LiveParrot::pirates,
+            &std::fs::read_to_string(file("parrots_pirates.yml")).unwrap(),
+        )
         .unwrap()
         .table_file::<Treasure>(file("treasures.yml"))
         .unwrap()
@@ -153,7 +159,9 @@ async fn fixtures__test_ignores_belongs_to_symbols_if_association_and_foreign_ke
         .unwrap();
     fx.load(&tx).await.unwrap();
     let workstation: Computer = fx.get("workstation", &tx).await.unwrap();
-    let developer = Developer::find(Id::new(workstation.developer), &tx).await.unwrap();
+    let developer = Developer::find(Id::new(workstation.developer), &tx)
+        .await
+        .unwrap();
     check("L1406", &developer);
 }
 
@@ -210,24 +218,48 @@ async fn parrot_has_treasure(
 #[tokio::test]
 async fn fixtures__test_supports_inline_habtm() {
     setup!(tx, fx);
-    check("L1428", &parrot_has_treasure(&tx, &fx, "george", "diamond").await);
-    check("L1429", &parrot_has_treasure(&tx, &fx, "george", "sapphire").await);
-    check("L1430", &parrot_has_treasure(&tx, &fx, "george", "ruby").await);
+    check(
+        "L1428",
+        &parrot_has_treasure(&tx, &fx, "george", "diamond").await,
+    );
+    check(
+        "L1429",
+        &parrot_has_treasure(&tx, &fx, "george", "sapphire").await,
+    );
+    check(
+        "L1430",
+        &parrot_has_treasure(&tx, &fx, "george", "ruby").await,
+    );
 }
 
 #[tokio::test]
 async fn fixtures__test_supports_inline_habtm_with_specified_id() {
     setup!(tx, fx);
-    check("L1434", &parrot_has_treasure(&tx, &fx, "polly", "ruby").await);
-    check("L1435", &parrot_has_treasure(&tx, &fx, "polly", "sapphire").await);
-    check("L1436", &parrot_has_treasure(&tx, &fx, "polly", "diamond").await);
+    check(
+        "L1434",
+        &parrot_has_treasure(&tx, &fx, "polly", "ruby").await,
+    );
+    check(
+        "L1435",
+        &parrot_has_treasure(&tx, &fx, "polly", "sapphire").await,
+    );
+    check(
+        "L1436",
+        &parrot_has_treasure(&tx, &fx, "polly", "diamond").await,
+    );
 }
 
 #[tokio::test]
 async fn fixtures__test_supports_yaml_arrays() {
     setup!(tx, fx);
-    check("L1440", &parrot_has_treasure(&tx, &fx, "louis", "diamond").await);
-    check("L1441", &parrot_has_treasure(&tx, &fx, "louis", "sapphire").await);
+    check(
+        "L1440",
+        &parrot_has_treasure(&tx, &fx, "louis", "diamond").await,
+    );
+    check(
+        "L1441",
+        &parrot_has_treasure(&tx, &fx, "louis", "sapphire").await,
+    );
 }
 
 #[tokio::test]
@@ -236,7 +268,10 @@ async fn fixtures__test_strips_defaults_key() {
     let defaults = fx.get::<LiveParrot, _>("DEFAULTS", &tx).await;
     check_err("L1445", &defaults);
     for treasure in ["sapphire", "ruby"] {
-        check("L1448", &parrot_has_treasure(&tx, &fx, "davey", treasure).await);
+        check(
+            "L1448",
+            &parrot_has_treasure(&tx, &fx, "davey", treasure).await,
+        );
     }
 }
 
