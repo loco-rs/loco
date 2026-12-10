@@ -1100,7 +1100,16 @@ fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
             )
         }
         (Value::Object(e), _) if e.contains_key("__decimal") => {
-            if decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual) {
+            // `BigDecimal("Infinity")` and `NaN` have no `Decimal`: they match by their text.
+            let named = |v: &Value| {
+                v.get("__decimal")
+                    .and_then(Value::as_str)
+                    .filter(|t| matches!(*t, "Infinity" | "-Infinity" | "NaN"))
+                    .map(str::to_owned)
+            };
+            if named(expected).is_some() && named(expected) == named(actual) {
+                Ok(())
+            } else if decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual) {
                 Ok(())
             } else {
                 fail()

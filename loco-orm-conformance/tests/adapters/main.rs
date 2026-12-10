@@ -53,3 +53,4 @@ mod xm_pg_deferred;
 mod xm_pg_integrity;
 mod xm_pg_support;
 mod xm_pg_types;
+mod postgresql_range;

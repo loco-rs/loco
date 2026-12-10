@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_data_type_of_range_types"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_int4range_values"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_int4range_values"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_int8range_values"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_int8range_values"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_daterange_values"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_daterange_values"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_numrange_values"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_numrange_values"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_tsrange_values"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_tsrange_values"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_tstzrange_values"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_tstzrange_values"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_custom_range_values"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_custom_range_values"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__range__test_timezone_awareness_tzrange"
