@@ -1,0 +1,79 @@
+[[equivalent]]
+test = "associations__belongs_to_associations__test_where_on_polymorphic_association_with_empty_array"
+key = "L71"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"comments\" . * FROM \"comments\" WHERE 1 = 0"
+loco = "SELECT \"comments\" . \"id\" , \"comments\" . \"post_id\" , \"comments\" . \"body\" , \"comments\" . \"type\" , \"comments\" . \"label\" , \"comments\" . \"tags_count\" , \"comments\" . \"children_count\" , \"comments\" . \"parent_id\" , \"comments\" . \"author_type\" , \"comments\" . \"author_id\" , \"comments\" . \"resource_id\" , \"comments\" . \"resource_type\" , \"comments\" . \"origin_id\" , \"comments\" . \"origin_type\" , \"comments\" . \"developer_id\" , \"comments\" . \"updated_at\" , \"comments\" . \"deleted_at\" , \"comments\" . \"comments\" , \"comments\" . \"company\" FROM \"comments\" WHERE 1 = 0"
+
+[[equivalent]]
+test = "persistence__test_delete_with_multiple_composite_primary_keys"
+key = "L453"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "persistence__test_delete_with_multiple_composite_primary_keys"
+key = "L453"
+dialect = "all"
+reason = "redundant-parentheses"
+rails = "DELETE FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? OR \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+loco = "DELETE FROM \"cpk_books\" WHERE ( ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "persistence__test_destroy_with_multiple_composite_primary_keys"
+key = "L420"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? LIMIT ?"
+
+[[equivalent]]
+test = "persistence__test_destroy_with_multiple_composite_primary_keys"
+key = "L420"
+dialect = "all"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? OR \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE ( ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "finder__test_find_with_a_multiple_sets_of_composite_primary_key"
+key = "L2088"
+dialect = "all"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? OR \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE ( ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped_in_an_array_ordered"
+key = "L2100"
+dialect = "all"
+reason = "star-vs-columns+redundant-parentheses"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? OR \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) ORDER BY \"cpk_books\" . \"author_id\" ASC"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE ( ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) ) ORDER BY \"cpk_books\" . \"author_id\" ASC"
+
+[[equivalent]]
+test = "relation__field_ordered_values__test_in_order_of_with_nil"
+key = "L91"
+dialect = "all"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"books\" . * FROM \"books\" WHERE ( \"books\" . \"format\" IN ( 'ebook' , 'paperback' ) OR \"books\" . \"format\" IS NULL ) ORDER BY CASE WHEN \"books\" . \"format\" = 'ebook' THEN 1 WHEN \"books\" . \"format\" IS NULL THEN 2 WHEN \"books\" . \"format\" = 'paperback' THEN 3 END ASC"
+loco = "SELECT \"books\" . \"id\" , \"books\" . \"author_id\" , \"books\" . \"format\" , \"books\" . \"format_record_id\" , \"books\" . \"format_record_type\" , \"books\" . \"name\" , \"books\" . \"status\" , \"books\" . \"last_read\" , \"books\" . \"nullable_status\" , \"books\" . \"language\" , \"books\" . \"author_visibility\" , \"books\" . \"illustrator_visibility\" , \"books\" . \"font_size\" , \"books\" . \"difficulty\" , \"books\" . \"rating\" , \"books\" . \"cover\" , \"books\" . \"symbol_status\" , \"books\" . \"isbn\" , \"books\" . \"external_id\" , \"books\" . \"original_name\" , \"books\" . \"published_on\" , \"books\" . \"boolean_status\" , \"books\" . \"tags_count\" , \"books\" . \"created_at\" , \"books\" . \"updated_at\" , \"books\" . \"updated_on\" FROM \"books\" WHERE ( \"books\" . \"format\" IN ( ? , ? ) OR \"books\" . \"format\" IS NULL ) ORDER BY ( CASE WHEN ( \"books\" . \"format\" = ? ) THEN ? WHEN ( \"books\" . \"format\" IS NULL ) THEN ? WHEN ( \"books\" . \"format\" = ? ) THEN ? END ) ASC"
+
+[[equivalent]]
+test = "relation__where__test_where_with_tuple_syntax_on_composite_models"
+key = "L116"
+dialect = "all"
+reason = "star-vs-columns+redundant-parentheses+bind-vs-literal"
+rails = "SELECT \"cpk_books\" . * FROM \"cpk_books\" WHERE ( \"cpk_books\" . \"author_id\" = 1 AND \"cpk_books\" . \"id\" = 4 OR \"cpk_books\" . \"author_id\" = 3 AND \"cpk_books\" . \"id\" = 2 )"
+loco = "SELECT \"cpk_books\" . \"author_id\" , \"cpk_books\" . \"id\" , \"cpk_books\" . \"title\" , \"cpk_books\" . \"revision\" , \"cpk_books\" . \"order_id\" , \"cpk_books\" . \"shop_id\" FROM \"cpk_books\" WHERE ( ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) OR ( \"cpk_books\" . \"author_id\" = ? AND \"cpk_books\" . \"id\" = ? ) )"
+
+[[equivalent]]
+test = "relations__test_where_with_empty_set"
+key = "L2507"
+dialect = "all"
+reason = "star-vs-columns"
+rails = "SELECT \"authors\" . * FROM \"authors\" WHERE 1 = 0"
+loco = "SELECT \"authors\" . \"id\" , \"authors\" . \"name\" , \"authors\" . \"author_address_id\" , \"authors\" . \"author_address_extra_id\" , \"authors\" . \"organization_id\" , \"authors\" . \"owned_essay_id\" , \"authors\" . \"published_author_id\" FROM \"authors\" WHERE 1 = 0"

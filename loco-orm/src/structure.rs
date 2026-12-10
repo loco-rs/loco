@@ -220,7 +220,14 @@ pub async fn purge(url: &str) -> Result<bool> {
 pub async fn dump(url: &str, path: &Path, options: &StructureDump) -> Result<()> {
     match crate::driver::dialect_of(url)? {
         Dialect::Sqlite => {
-            let db = Db::connect(url).await?;
+            // Rails runs `sqlite3 .. .schema --nosys`; when that does not succeed the error is the
+            // command line.
+            let failed = |_: Error| {
+                let command = dump_command(url, path, options).unwrap_or_default();
+                let (tool, rest) = command.split_once(' ').unwrap_or(("sqlite3", ""));
+                failure(execution_failed(tool, &[rest.to_owned()], ""))
+            };
+            let db = Db::connect(url).await.map_err(failed)?;
             let rows = raw::query::<(String, String)>(
                 "SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL \
                  AND name NOT LIKE 'sqlite_%' ORDER BY rowid",
@@ -228,54 +235,139 @@ pub async fn dump(url: &str, path: &Path, options: &StructureDump) -> Result<()>
             .all(&db)
             .await;
             db.close().await;
+            let rows = rows.map_err(failed)?;
             let mut text = String::new();
-            for (name, sql) in rows? {
+            for (name, sql) in rows {
                 // An index or trigger belongs to its table's ignore rule through its own name
                 // only; Rails' `.schema` filter works the same way.
                 if options.ignore_tables.iter().any(|i| i.matches(&name)) {
                     continue;
                 }
                 text.push_str(&sql);
-                text.push_str(";\n\n");
+                text.push_str(";\n");
             }
             std::fs::write(path, text).map_err(|e| failure(e.to_string()))
         }
         Dialect::Postgres => {
+            let (env, args) = pg_dump_args(url, path, options)?;
             let mut command = Command::new("pg_dump");
-            command.args(["-s", "-x", "-O", "-f"]).arg(path);
-            for table in &options.ignore_tables {
-                match table {
-                    IgnoreTable::Named(name) => command.args(["-T", name]),
-                    // `pg_dump -T` takes a pattern; `_` is literal there, `*` is the wildcard.
-                    IgnoreTable::Prefix(prefix) => command.args(["-T", &format!("{prefix}*")]),
-                };
-            }
-            let schemas = if options.all_schemas {
-                &[][..]
-            } else if options.schemas.is_empty() {
-                &options.search_path[..]
-            } else {
-                &options.schemas[..]
-            };
-            for schema in schemas {
-                command.args(["-n", schema]);
-            }
-            command
-                .args(&options.extra_flags)
-                .args(flags_for(&options.driver_flags, Dialect::Postgres))
-                .arg(url);
+            command.args(&args);
+            command.envs(env.iter().map(|(k, v)| (k, v)));
             command.envs(options.env.iter().map(|(k, v)| (k, v)));
             let out = command
                 .output()
-                .map_err(|e| failure(format!("could not run pg_dump: {e}")))?;
+                .map_err(|e| failure(execution_failed("pg_dump", &args, &e.to_string())))?;
             if !out.status.success() {
-                return Err(failure(format!(
-                    "failed to dump the structure: {}",
-                    String::from_utf8_lossy(&out.stderr)
-                )));
+                // Rails lets the tool's own output reach the terminal; the error is the command.
+                eprint!("{}", String::from_utf8_lossy(&out.stderr));
+                return Err(failure(execution_failed("pg_dump", &args, "")));
             }
             let text = std::fs::read_to_string(path).map_err(|e| failure(e.to_string()))?;
             std::fs::write(path, clean_pg_dump(&text)).map_err(|e| failure(e.to_string()))
+        }
+    }
+}
+
+/// The statements of a SQLite structure file: a line ending in `;` closes a statement, except
+/// inside a `CREATE TRIGGER` body, which closes at `END;`.
+fn sqlite_statements(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    for line in text.lines() {
+        current.push_str(line);
+        current.push('\n');
+        let done = line.trim_end().ends_with(';')
+            && (!current.to_ascii_uppercase().contains("CREATE TRIGGER")
+                || line.trim_end().to_ascii_uppercase().ends_with("END;"));
+        if done {
+            out.push(std::mem::take(&mut current).trim().to_owned());
+        }
+    }
+    if !current.trim().is_empty() {
+        out.push(current.trim().to_owned());
+    }
+    out.retain(|s| s != ";");
+    out
+}
+
+/// The message Rails raises when a structure tool does not succeed: the command line it ran
+/// and where to look.
+fn execution_failed(tool: &str, args: &[String], cause: &str) -> String {
+    let _ = cause;
+    format!(
+        "failed to execute:\n{tool} {}\n\nPlease check the output above for any errors and make sure that `{tool}` is installed in your PATH and has proper permissions.\n\n",
+        args.join(" ")
+    )
+}
+
+/// The `pg_dump` arguments Rails builds (`--schema-only --no-privileges --no-owner --file F`, then
+/// ignored tables, schemas, extra flags, and the database name) and the environment that carries
+/// the connection (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`) taken from the URL.
+fn pg_dump_args(
+    url: &str,
+    path: &Path,
+    options: &StructureDump,
+) -> Result<(Vec<(String, String)>, Vec<String>)> {
+    let parts = crate::database_url::DatabaseUrl::parse(url)?;
+    let mut env = Vec::new();
+    for (key, value) in [
+        ("PGHOST", parts.host.clone()),
+        ("PGPORT", parts.port.map(|p| p.to_string())),
+        ("PGUSER", parts.user.clone()),
+        ("PGPASSWORD", parts.password.clone()),
+    ] {
+        if let Some(value) = value {
+            env.push((key.to_owned(), value));
+        }
+    }
+    let mut args: Vec<String> = ["--schema-only", "--no-privileges", "--no-owner", "--file"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    args.push(path.display().to_string());
+    for table in &options.ignore_tables {
+        args.push("-T".to_owned());
+        args.push(match table {
+            IgnoreTable::Named(name) => name.clone(),
+            // `pg_dump -T` takes a pattern; `_` is literal there, `*` is the wildcard.
+            IgnoreTable::Prefix(prefix) => format!("{prefix}*"),
+        });
+    }
+    let schemas = if options.all_schemas {
+        &[][..]
+    } else if options.schemas.is_empty() {
+        &options.search_path[..]
+    } else {
+        &options.schemas[..]
+    };
+    for schema in schemas {
+        args.push(format!("--schema={schema}"));
+    }
+    args.extend(options.extra_flags.iter().cloned());
+    args.extend(flags_for(&options.driver_flags, Dialect::Postgres).cloned());
+    args.push(parts.database_name().unwrap_or_default().to_owned());
+    Ok((env, args))
+}
+
+/// The command line a structure dump of `url` to `path` runs, as Rails shows it when it fails:
+/// `pg_dump --schema-only --no-privileges --no-owner --file F .. DB` (the connection goes in the
+/// environment), or `sqlite3 [flags] DB .schema --nosys` (SQLite is read in process; the line is
+/// what Rails runs).
+///
+/// # Errors
+/// When the URL is unusable.
+pub fn dump_command(url: &str, path: &Path, options: &StructureDump) -> Result<String> {
+    match crate::driver::dialect_of(url)? {
+        Dialect::Postgres => {
+            let (_, args) = pg_dump_args(url, path, options)?;
+            Ok(format!("pg_dump {}", args.join(" ")))
+        }
+        Dialect::Sqlite => {
+            let parts = crate::database_url::DatabaseUrl::parse(url)?;
+            let mut args: Vec<String> = options.extra_flags.clone();
+            args.push(parts.database.unwrap_or_default());
+            args.push(".schema --nosys".to_owned());
+            Ok(format!("sqlite3 {}", args.join(" ")))
         }
     }
 }
@@ -298,8 +390,8 @@ pub async fn load_with(url: &str, path: &Path, options: &StructureLoad) -> Resul
         Dialect::Sqlite => {
             let text = std::fs::read_to_string(path).map_err(|e| failure(e.to_string()))?;
             let db = Db::connect(url).await?;
-            for statement in text.split(";\n\n").map(str::trim).filter(|s| !s.is_empty()) {
-                if let Err(e) = raw::execute(statement).run(&db).await {
+            for statement in sqlite_statements(&text) {
+                if let Err(e) = raw::execute(&statement).run(&db).await {
                     db.close().await;
                     return Err(e);
                 }
