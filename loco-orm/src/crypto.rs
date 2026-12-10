@@ -352,8 +352,10 @@ impl Key {
     }
 }
 
-/// The digest of the derivation (`config.hash_digest_class`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The digest of the derivation (`config.hash_digest_class`). In a configuration it is spelled
+/// `sha1`, `sha256` or `sha512`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Digest {
     /// SHA-1 (Rails' `hash_digest_class` default, `encryption/config.rb:58`).
     Sha1,
