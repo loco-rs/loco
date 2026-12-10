@@ -1,13 +1,27 @@
-//! Deterministic seed over raw sqlx (CONVENTIONS section 1).
+//! Seed: three parts.
 
 use sqlx::{Connection, SqliteConnection};
 
+pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
+
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
-    let mut conn = SqliteConnection::connect(url).await?;
-    let mut tx = conn.begin().await?;
-    sqlx::query("INSERT INTO items (id, sku, name, qty, price, note) VALUES (1,'a','alpha',1,1.5,'n1'),(2,'b','beta',2,2.5,NULL),(3,'c','gamma',3,3.5,'n3')")
-        .execute(&mut *tx)
+    let mut c = SqliteConnection::connect(url).await?;
+    for (id, sku, code, name, qty, price) in [
+        (1, "p1", "c1", "widget", 10, 100),
+        (2, "p2", "c2", "gadget", 20, 200),
+        (3, "p3", "c3", "doohickey", 30, 300),
+    ] {
+        sqlx::query(
+            "INSERT INTO parts (id, sku, code, name, qty, price) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(sku)
+        .bind(code)
+        .bind(name)
+        .bind(qty)
+        .bind(price)
+        .execute(&mut c)
         .await?;
-    tx.commit().await?;
+    }
     Ok(())
 }

@@ -1,4 +1,4 @@
-//! Migrations and models, written from the guide alone.
+//! Migrations and models.
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Migrator;
@@ -8,16 +8,16 @@ pub struct CreateUpsertx;
 
 impl Change for CreateUpsertx {
     fn change(&self, s: &mut Schema) {
-        s.create_table("items", |t| {
+        s.create_table("parts", |t| {
             t.id();
             t.string("sku").limit(16);
-            t.string("name").limit(16);
-            t.integer("qty").default(0);
-            t.double("price").default(0);
-            t.string("note").limit(16).null();
+            t.string("code").limit(16);
+            t.string("name").limit(32);
+            t.integer("qty");
+            t.integer("price");
+            t.unique("sku");
+            t.unique("code");
         });
-        s.add_index("items", "sku").unique();
-        s.add_index("items", "name").unique();
     }
 }
 
@@ -32,13 +32,11 @@ pub async fn migrate(db: &Db) {
 }
 
 #[model]
-pub struct Item {
-    pub id: Id<Item>,
+pub struct Part {
+    pub id: Id<Part>,
     pub sku: String,
+    pub code: String,
     pub name: String,
-    #[column(default)]
     pub qty: i32,
-    #[column(default)]
-    pub price: f64,
-    pub note: Option<String>,
+    pub price: i32,
 }

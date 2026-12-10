@@ -1,15 +1,15 @@
-# upsertx (D1950)
+# upsertx — insert_all / upsert_all shapes (queue 116, D2301)
 
-`upsert` / `upsert_all` / `insert_all` options on one table. `items` has a unique `sku`, a second unique
-index on `name`, and `qty`, `price`, `note`. Seed: a (qty 1), b (qty 2), c (qty 3). Rails wins.
+Table `parts` (`sku` unique, `code` unique, `name`, `qty`, `price`), three seeded rows. Steps run in order on one database.
+Rails spells the conflict target `unique_by: :sku` or by an index name; Loco takes typed columns only (SPEC §12 row 75), so the
+Ruby side passes the column and, in X04, the index name of the same index.
 
-| Step | Does | Out |
-|---|---|---|
-| U01 | `insert_all` skips duplicates; `insert_all!` raises on one | counts, label |
-| U02 | `upsert_all`: on_duplicate update all (the default) | rows |
-| U03 | `on_duplicate: :skip` | rows |
-| U04 | `update_only: [:qty]` (named columns; Rails 8.1 takes no array in `on_duplicate`) | rows |
-| U05 | `on_duplicate: Arel.sql("qty = items.qty + excluded.qty")` | rows |
-| U06 | `unique_by:` the `sku` index and the `name` index | rows, error label |
-| U07 | `returning:` false and a column list | returned values |
-| U08 | a single `upsert` | row |
+| step | covers |
+|---|---|
+| X01 | `insert_all` (`ON CONFLICT DO NOTHING`): a duplicate sku is skipped, a new row lands |
+| X02 | `upsert_all(unique_by: :sku)` default: every non-key column of a conflicting row is updated |
+| X03 | `update_only: [:qty]`: only that column changes on a conflict, a new row is inserted whole |
+| X04 | conflict on the other unique index (`code`), by column and by index name |
+| X05 | `returning: [:id, :sku]` rows, and `returning: false` |
+| X06 | `on_duplicate: Arel.sql("qty = parts.qty + excluded.qty")`: an expression of the stored and proposed row |
+| X07 | final rows |

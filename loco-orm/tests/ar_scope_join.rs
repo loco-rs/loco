@@ -269,7 +269,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         last(&seen),
         fit(&format!(
-            r#"SELECT COUNT(*) FROM "sj_comments" LEFT JOIN {POST_JOIN} {SCOPE_ON}"#
+            r#"SELECT COUNT(*) FROM "sj_comments" LEFT OUTER JOIN {POST_JOIN} {SCOPE_ON}"#
         ))
     );
     let eager = Comment::query().eager_load(Comment::post).all(db).await?;
@@ -282,7 +282,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     let sql = last(&seen);
     assert!(
-        sql.contains(&fit(&format!(r#"LEFT JOIN {POST_JOIN} {SCOPE_ON}"#))),
+        sql.contains(&fit(&format!(r#"LEFT OUTER JOIN {POST_JOIN} {SCOPE_ON}"#))),
         "{sql}"
     );
     assert!(sql.starts_with(&format!(r#"SELECT {COMMENT}, "#)), "{sql}");
@@ -307,7 +307,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     );
     assert_eq!(
         last(&seen),
-        format!(r#"SELECT COUNT(*) FROM "sj_comments" LEFT JOIN {POST_JOIN}"#)
+        format!(r#"SELECT COUNT(*) FROM "sj_comments" LEFT OUTER JOIN {POST_JOIN}"#)
     );
     for dialect in [Dialect::Sqlite, Dialect::Postgres] {
         let sql = Comment::query()
@@ -315,7 +315,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
             .to_sql(dialect)
             .unwrap();
         assert!(
-            sql.contains(r#"LEFT JOIN "sj_posts""#) && !sql.contains("sj_authors"),
+            sql.contains(r#"LEFT OUTER JOIN "sj_posts""#) && !sql.contains("sj_authors"),
             "{sql}"
         );
         let sql = Comment::query()

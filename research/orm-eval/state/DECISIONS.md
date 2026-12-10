@@ -4,6 +4,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2302 | XD | guide claims audit (queue 21): 11 comparing sentences checked against Rails; one stale (`take` exists), none contradict Rails | decisions/D2302.md |
+| D2301 | XD | corpus app `upsertx` (insert_all skip, upsert_all default/update_only/by other index/returning/expression): 7 steps, 0 diffs SQLite and PG | decisions/D2301.md |
+| D2300 | XD | corpus app `timestampsx` (created_on/updated_on, several updated columns, touch: false, update_columns, insert_all/upsert_all stamping): 7 steps, 0 diffs SQLite and PG; finding: Rails bulk writes stamp with the DB clock | decisions/D2300.md |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
 | D1912 | XH | corpus app txcallbacks: commit/rollback callbacks across nested transactions, savepoints, double saves, destroy, raising after_commit; 0 diffs | decisions/D1912.md |
@@ -2279,6 +2282,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1923 | XA | corpus app `joinsx`: 18 steps vs nested/left/string joins, association scopes in joins, merge, distinct, one table twice; 0 diffs, no Loco change | decisions/D1923.md |
 | D1847 | XA | compile-error quality: `on_unimplemented` on IntoCond/Relation/Executor, `hints` shims (save, update, destroy_all, pluck, update_all); 21 probes, table in compile-errors-xa.md | compile-errors-xa.md |
 | D1931 | XA | corpus app `querymethods`: 18 steps vs or+joins, rewhere/reorder/reselect/unscope, only/except, extending, excluding, in_order_of, invert_where; 0 diffs, no Loco change | decisions/D1931.md |
+| D2000 | XA | corpus app `storedproc`: 12 steps vs views/materialized views as models, schema-qualified view, from-subquery, CTE/recursive CTE; 0 diffs, no Loco change | decisions/D2000.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |
@@ -2513,6 +2517,15 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1826 | IN | pg-money/network/serial audit: Money::cast, network dirty, serial long names | decisions/D1826.md |
 | D1827 | IN | PG index opclass: builder, render, reflect, dump | decisions/D1827.md |
 | D1509 | CW | pg_parallel.sh 3 full run: 7 red binaries, cw_pg_partials fixed, 5 owned, kpi15_faults2 load flake reported | decisions/D1509.md |
+| D1834 | XC | deferred-audit part 2 (PostgreSQL families + prevent-writes): stale audit mostly built; fixed weak deferred-constraints test, schema-qualified rows, `t.serial`/`t.ltree` + dump, schema-qualified `remove_index` name | decisions/D1834.md |
+| D1839 | XC | Rails-parity audit of D1-D799: habtm `replace` repeated target linked per occurrence (Rails has_many through); 30 s/5 s default PG timeouts reported (owner ruling) | decisions/D1839.md |
+| D1843 | XC | corpus app `marketplace` (decimal precision/rounding, 22 steps, 0 differences on SQLite and PG) | decisions/D1843.md |
+| D1845 | XC | corpus app `bulkops` (19 steps): upsert with a custom `.set` no longer stamps `updated_at` (Rails raw update SQL); 4 expected update_all stamping diffs until D1835 | decisions/D1845.md |
+| D1848 | XC | corpus app `callbacks` (18 steps): touch now runs in a transaction (after_touch, before_commit, after_commit order); around after half on inner halt needs a Finish signature change (reported) | decisions/D1848.md |
+| D1853 | XC | corpus app `replicas` (18 steps, 0 differences SQLite+PG): a read `execute` through a reading-role executor runs; gaps listed | decisions/D1853.md |
+| D1856 | XC | corpus app `counters` (18 steps, 0 differences SQLite+PG): counter_cache create/destroy/reassign, polymorphic, custom column, touch, reset_counters, update_counters | decisions/D1856.md |
+| D1859 | XC | corpus app `nested` (18 steps, 0 differences SQLite+PG): accepts_nested_attributes_for, validation errors, dependent options; gaps listed | decisions/D1859.md |
+| D1917 | XC | corpus app `callbackhalt` (12 steps, 0 differences SQLite+PG, 5 expected): one list per event for before/around/after, `Chain::prepend`, halt messages, update_columns | decisions/D1917.md |
 | D1833 | XB | deferred-audit part 1 (non-PG families): from_utf8_lossy, SQLite pragma value checks, restored adapter-alias lookup, stale ignore_case test fixed; deferred-audit-xb.md | decisions/D1833.md |
 | D1876 | XB | enumsx corpus app: EnumLabels, validate::enum_label, Option enum reads unknown stored value as None (supersedes D191 for Option); 14 steps, 0 diffs | decisions/D1876.md |
 | D1883 | XB | calcs corpus app (12 steps, 0 diffs): avg_distinct_decimal, REAL to Decimal 16-digit truncation | decisions/D1883.md |
@@ -2559,7 +2572,15 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1861 | coordinator | DDL type parity with Rails 8.1: PG default pk bigserial (identity opt-in); timestamps/soft_delete follow datetime_type (default timestamp(6)); no loco_len/loco_range CHECKs on SQLite (supersedes the SQLite CHECK emulation). Queue 48-50 after base merge. | decisions/D1861.md |
 | D1919 | coordinator | verify.sh gives each run that reaches V3 its own PostgreSQL database (orm_verify_<N>_<pid>, dropped at exit; ORM_VERIFY_SHARED_DB=1 keeps the shared one) and starts a stopped cluster up front. Leftover tables/extensions in the shared orm_test caused a third of recent reds (116, 121, 122, 124). From coord/process-review.md P1. | — |
 | D1920 | coordinator | bootstrap.sh installs the Rails oracle gems (Gemfile incl. activerecord 8.1.4.1, sqlite3) and psycopg when missing and prints ok/FAIL each, so a container restart is caught at bootstrap, not 40 min into V3. From coord/process-review.md P2. | — |
+| D1924 | XC | corpus app `serialize` (12 steps, 0 differences SQLite+PG): serialize JSON/YAML/custom coders, store over text and json columns, per-key dirty, JSON attribute; `Key::text_json`, NULL `attribute_was` | decisions/D1924.md |
+| D1934 | XC | corpus app `migrationsx` (16 steps, 0 differences SQLite+PG): change_column/null/default, renames with indexes, references, checks, join table, revert; join-table column names use Rails singularize | decisions/D1934.md |
+| D1936 | XC | corpus app `dependentx` (10 steps, 0 differences SQLite+PG): has_one/has_many/through/belongs_to dependent, destroy callback order across a tree, destroyed_by_association; `chain.dependents_here()`, belongs_to dependent not by association | decisions/D1936.md |
 | D1925 | XI | corpus app callbackscope: Draft::current, dependents before before_destroy hooks, first_or_initialize_with; skip/inherit/saved_change gaps | decisions/D1925.md |
 | D1932 | XB | persistx corpus app (10 steps, 0 diffs): validation failure message is Rails' "Validation failed: Title can't be blank, .." | decisions/D1932.md |
 | D1941 | XB | own transaction control in driver/opentx.rs (no sqlx Transaction): COMMIT/ROLLBACK carry the query-log comment; drop-safe rollback on a task; QL16 equal, EXPECTED_DIFF removed | decisions/D1941.md |
 | D2607 | XG | updated_at regression is update_all going bare (queue 80), not save; corpus Loco sides stamp explicitly | decisions/D2607.md |
+| D2100 | XB | tokensx2 corpus app (9 steps, 0 diffs): blank secure_token value is generated on create (Rails) | decisions/D2100.md |
+| D2101 | XB | nested transaction blocks box their body: savepoint_d5 runs on the default 2 MB debug stack (queue 123) | decisions/D2101.md |
+| D1942 | coord | mappings.toml: ActiveRecord::IrreversibleOrderError = Error::IrreversibleOrder (D1892 raises the real variant; XA report) | decisions/D1942.md |
+| D1943 | coord | rulings: nullrel NR03/NR06 Rails wins (no or-folding, parenthesised OR); insert_all stamps with ctx.clock (accepted divergence); SQLite DDL text Rails order (queue 125); throughx scope | decisions/D1943.md |
+| D2200 | XC | corpus app `validationsx2` (10 steps, 0 differences SQLite+PG): numericality order and `in_range`, `when`/`unless` on a field, length/format options | decisions/D2200.md |

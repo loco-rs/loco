@@ -8,9 +8,7 @@ use loco_orm::prelude::*;
 use loco_orm::Encrypted;
 use serde_json::{json, Value};
 
-use crate::schema::{
-    Bio, Email, Nick, OldNote, OldPerson, OldSsn, Person, Ssn, Stored,
-};
+use crate::schema::{Bio, Email, Nick, OldNote, OldPerson, OldSsn, Person, Ssn, Stored};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 

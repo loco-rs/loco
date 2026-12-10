@@ -175,3 +175,44 @@ Loco fixes (regression test `loco-orm/tests/xf_statements.rs`, both dialects):
 
 Ruby-side notes: `Widget.where("qty > ?", 2)` is a string condition Rails writes in place (`(qty > 2)`), so the steps use
 `where(qty: 2..)`, which binds; Rails' PostgreSQL registry keys are prefixed with the search path (`"$user", public-`).
+
+## nullrel (D1926)
+
+8 steps (NR01..NR08): the null relation (`none`: reads, chaining, `or`, writes, grouped and plucked pairs) and the empty or
+short `IN` lists. Each step reports the results and the statements the pool received, so "no query is sent" is compared.
+Reads, chaining, writes and calculations through `none` match Rails on SQLite and PG (no statement is sent, empty values).
+
+Loco fixes found:
+
+- **Empty `IN` text:** Rails writes `1=0` / `1=1` (no spaces, no parentheses); Loco wrote `(1 = 0)`. Now `1=0` / `1=1`
+  (`render/expr.rs`; `vi_features` expectation updated).
+- **A one-value list is `col = value`** (and `!=` under `not`), as Rails' `ArrayHandler` writes it; Loco wrote `IN (v)`. Fixed
+  in `in_list`, `not_in_list` and `in_list_nullable`.
+
+Open, two textual differences with the same rows (ruling requested from the coordinator, not masked): NR03
+(`where(x).or(none)` is `(x OR 1=0)` in Rails; Loco folds the empty branch out of an `or`) and NR06
+(Rails parenthesises a top-level OR, `(c = ? OR c IS NULL)`; Loco writes it bare).
+`sum` over `none` is `0` in Rails; Loco answers `Option` (`None`), mapped with `unwrap_or(0)` in the step.
+
+## timekeeper, second pass: `default_timezone :local` (D1849 / D2500)
+
+`TZ=America/New_York CORPUS_TZ_LOCAL=1 python3 loco-orm-corpus/scripts/corpus_diff.py timekeeper [--pg URL]`: both sides run with
+Rails' `default_timezone = :local` / `ConnectOptions::default_timezone(Local)` (the Ruby PostgreSQL session is set to the process
+zone, as a server configured like the process would be). New steps TK17 (a winter and a summer instant written and read, the
+stored SQLite text) and TK18 (hand-written wall times: ordinary, the hour the clocks skip, the hour they repeat; SQLite only).
+18 steps, 0 diffs on SQLite and PG in both modes (without the env the steps are the UTC pass).
+
+Found by the pass: a `touch_later` flushed at commit was sent without `Hooks::tag` (so without the local conversion, and without
+the query-log comment); an ambiguous wall time reads as the LATER instant in Rails (`Time.local`), not the earlier one the design
+assumed. Ruby-side: `tm()` printed `time` columns converted to UTC under local.
+
+## multidb (D2501)
+
+8 steps (MD01..MD08), 0 diffs on SQLite and PostgreSQL, no Loco change needed. The primary of the default shard is the run's
+database; the replica (two rows behind the primary), shard `one` and its replica are made by each run itself (SQLite: files in a
+temp directory; PostgreSQL: schemas `mdb_*` of the same database). Ruby: `connects_to shards:` over `writing`/`reading`, with
+`replica: true` configs; Loco: `Registry` + `Scope` over `ConnectOptions::replica_url`.
+Covers the writing database against its lagging replica, a write in the reading role (`ReadOnlyError`, same code and message
+up to the SQL), `prevent_writes` / `while_preventing_writes`, reading then writing, prevention switched off inside prevention,
+shards with their replicas, the role and prevention each block sees (`reading` implies preventing writes on both sides), and the
+replica catching up.

@@ -3141,18 +3141,20 @@ where
             // Only the join table is read (its target-key column, filtered by the owner key):
             // joining the target table would apply its scopes and hide join rows of targets
             // outside them, so `replace` would insert duplicates for those.
-            let current: HashSet<<R::Target as Keyed>::Key> =
-                habtm_linked_keys::<R, E>(hops, &owner, db)
-                    .await?
-                    .into_iter()
-                    .collect();
-            // A target listed twice is linked once; only the missing links are added.
+            let linked = habtm_linked_keys::<R, E>(hops, &owner, db).await?;
+            let current: HashSet<<R::Target as Keyed>::Key> = linked.iter().cloned().collect();
+            // A target listed twice is linked twice (Rails' `HasManyThroughAssociation#difference`
+            // counts occurrences; a habtm is a has_many through): only the missing links are
+            // added, the existing ones stay.
             let mut seen = HashSet::new();
-            let wanted: Vec<<R::Target as Keyed>::Key> = targets
-                .iter()
-                .map(Keyed::key)
-                .filter(|k| seen.insert(k.clone()))
-                .collect();
+            let mut have: std::collections::HashMap<<R::Target as Keyed>::Key, usize> =
+                std::collections::HashMap::new();
+            for k in &linked {
+                *have.entry(k.clone()).or_default() += 1;
+            }
+            for t in targets {
+                seen.insert(t.key());
+            }
             let leaving: Vec<Bind> = current
                 .iter()
                 .filter(|k| !seen.contains(*k))
@@ -3176,16 +3178,19 @@ where
             for target in &gone {
                 super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
-            let added: Vec<Bind> = wanted
-                .iter()
-                .filter(|k| !current.contains(*k))
-                .map(|k| k.to_bind())
-                .collect();
+            let mut added: Vec<Bind> = Vec::new();
+            let mut joining: Vec<&R::Target> = Vec::new();
+            for t in targets {
+                let k = t.key();
+                match have.get_mut(&k) {
+                    Some(n) if *n > 0 => *n -= 1,
+                    _ => {
+                        added.push(k.to_bind());
+                        joining.push(t);
+                    }
+                }
+            }
             let n = added.len() as u64;
-            let joining: Vec<&R::Target> = targets
-                .iter()
-                .filter(|t| added.contains(&t.key().to_bind()))
-                .collect();
             for target in &joining {
                 super::graph::before_add::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
@@ -3393,7 +3398,7 @@ where
 }
 
 /// A key value as Rails prints it in an error message (`ID=1`, not `Id(1)`).
-fn key_text(bind: &crate::types::Bind) -> String {
+pub(super) fn key_text(bind: &crate::types::Bind) -> String {
     use crate::types::Bind;
     match bind {
         Bind::I16(v) => v.to_string(),

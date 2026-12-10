@@ -898,12 +898,12 @@ fn join_statements(d: Dialect) -> Result<Vec<String>> {
 /// The join forms' statements, exactly; the same text on both dialects (no placeholders).
 const JOIN_STATEMENTS: [&str; 7] = [
     r#"SELECT "so_authors"."id" FROM "so_authors" INNER JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
-    r#"SELECT "so_authors"."id" FROM "so_authors" LEFT JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
+    r#"SELECT "so_authors"."id" FROM "so_authors" LEFT OUTER JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
     r#"SELECT "so_authors"."id" FROM "so_authors" INNER JOIN "so_posts" AS "wrote_posts" ON "so_authors"."id" = "wrote_posts"."author_id" AND "wrote_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
-    r#"SELECT "so_authors"."id" FROM "so_authors" LEFT JOIN "so_posts" AS "wrote_posts" ON "so_authors"."id" = "wrote_posts"."author_id" AND "wrote_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
-    r#"SELECT "so_authors"."id", "so_authors"."name", "so_authors"."deleted_at" FROM "so_authors" LEFT JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
-    r#"SELECT "so_authors"."id", "so_authors"."name", "so_authors"."deleted_at" FROM "so_authors" LEFT JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" WHERE "so_authors"."deleted_at" IS NULL"#,
-    r#"SELECT "so_authors"."id", "so_authors"."name", "so_authors"."deleted_at" FROM "so_authors" LEFT JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NOT NULL WHERE "so_authors"."deleted_at" IS NULL"#,
+    r#"SELECT "so_authors"."id" FROM "so_authors" LEFT OUTER JOIN "so_posts" AS "wrote_posts" ON "so_authors"."id" = "wrote_posts"."author_id" AND "wrote_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
+    r#"SELECT "so_authors"."id", "so_authors"."name", "so_authors"."deleted_at" FROM "so_authors" LEFT OUTER JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NULL WHERE "so_authors"."deleted_at" IS NULL"#,
+    r#"SELECT "so_authors"."id", "so_authors"."name", "so_authors"."deleted_at" FROM "so_authors" LEFT OUTER JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" WHERE "so_authors"."deleted_at" IS NULL"#,
+    r#"SELECT "so_authors"."id", "so_authors"."name", "so_authors"."deleted_at" FROM "so_authors" LEFT OUTER JOIN "so_posts" ON "so_posts"."author_id" = "so_authors"."id" AND "so_posts"."deleted_at" IS NOT NULL WHERE "so_authors"."deleted_at" IS NULL"#,
 ];
 
 #[test]

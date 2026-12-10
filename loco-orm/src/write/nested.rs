@@ -44,6 +44,25 @@ use crate::types::{Bind, SqlType};
 pub trait NestedModel: Keyed + Writable {
     /// The serde shape of one nested record.
     type Params: NestedParams;
+
+    /// Nested attributes of this record's own nested relations (`parts_attributes` inside a
+    /// `birds_attributes` entry): saved right after the record, in the same transaction. Failures
+    /// are filed under the parent relation by the caller. Generated for a model whose relations
+    /// declare `nested(..)`; nothing to do otherwise.
+    #[doc(hidden)]
+    fn __validate_children(params: &Self::Params, errors: &mut ValidationErrors) {
+        let _ = (params, errors);
+    }
+
+    #[doc(hidden)]
+    fn __children<E: Executor>(
+        params: &Self::Params,
+        saved: &Self,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
+        let _ = (params, saved, db);
+        async move { Ok(()) }
+    }
 }
 
 /// One nested record's attributes (generated).
@@ -111,6 +130,14 @@ where
     const REJECT: Option<RejectFn<<Self::Target as NestedModel>::Params>>;
     /// The relation's `dependent`: what happens to a `has_one` a new record replaces.
     const REPLACE: Option<Dependent>;
+    /// `limit_fn = f` (Rails `limit: -> { n }`): the limit is computed.
+    const LIMIT_FN: Option<fn() -> usize> = None;
+    /// `limit_of = f` (Rails `limit: :method`, called on the owner): read from a stored owner.
+    const LIMIT_OF: Option<fn(&Self::Source) -> usize> = None;
+    /// `reject_if_of = f` (Rails `reject_if: :method`, called on the owner with the attributes):
+    /// decided by a stored owner.
+    const REJECT_OF: Option<fn(&Self::Source, &<Self::Target as NestedModel>::Params) -> bool> =
+        None;
 }
 
 /// The records of a `has_many` as they arrive: a list, or Rails' hash keyed by position
@@ -315,6 +342,9 @@ where
     R::Target: NestedModel,
 {
     entries: Vec<<R::Target as NestedModel>::Params>,
+    /// The stored owner the graph was built over, for `limit_of` and `reject_if_of` (a new owner
+    /// has no record to hand them).
+    owner: Option<R::Source>,
     /// A `belongs_to` target queued for destruction after the owner is written.
     doomed: Option<R::Target>,
     /// What each entry assigns, kept for `Graph::targets` (nothing is read to build it).
@@ -334,22 +364,29 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         N: IntoEntries<<R::Target as NestedModel>::Params>,
     {
         let entries = params.into_entries();
-        let drafts = entries
+        let owner = self.__owner().cloned();
+        let mut nested: Nested<R> = Nested {
+            entries,
+            owner,
+            drafts: Vec::new(),
+            doomed: None,
+            prepared: None,
+            _relation: PhantomData,
+        };
+        let drafts: Vec<Draft> = nested
+            .entries
             .iter()
-            .filter(|p| Nested::<R>::will_destroy(p) || !Nested::<R>::rejected(p))
+            .filter(|p: &&<R::Target as NestedModel>::Params| {
+                Nested::<R>::will_destroy(p) || !nested.rejected(p)
+            })
             .map(|p| Draft {
                 key: p.__id().filter(|b| !bind_blank(b)),
                 marked: Nested::<R>::will_destroy(p),
                 values: p.__values(),
             })
             .collect();
-        self.__push(Nested {
-            entries,
-            drafts,
-            doomed: None,
-            prepared: None,
-            _relation: PhantomData,
-        })
+        nested.drafts = drafts;
+        self.__push(nested)
     }
 }
 
@@ -358,7 +395,15 @@ where
     R::Target: NestedModel,
 {
     fn ignored(&self, params: &<R::Target as NestedModel>::Params) -> bool {
-        R::REJECT.is_some_and(|reject| reject(params))
+        R::REJECT.is_some_and(|reject| reject(params)) || self.reject_of(params)
+    }
+
+    /// `reject_if_of`: the owner's own method, when the owner is stored.
+    fn reject_of(&self, params: &<R::Target as NestedModel>::Params) -> bool {
+        match (R::REJECT_OF, &self.owner) {
+            (Some(reject), Some(owner)) => reject(owner, params),
+            _ => false,
+        }
     }
 
     /// The values of a new record as its rules see them. A `has_one` / `has_many` declared
@@ -393,9 +438,9 @@ where
         R::ALLOW_DESTROY && params.__destroy()
     }
 
-    fn rejected(params: &<R::Target as NestedModel>::Params) -> bool {
+    fn rejected(&self, params: &<R::Target as NestedModel>::Params) -> bool {
         // `call_reject_if` is false for a record that will be destroyed.
-        Self::will_destroy(params) || R::REJECT.is_some_and(|f| f(params))
+        Self::will_destroy(params) || self.ignored(params)
     }
 
     fn not_found(owner_key: &str, id: &Bind) -> Error {
@@ -438,7 +483,12 @@ where
     }
 
     fn check_limit(&self) -> Result<()> {
-        match R::LIMIT {
+        let limit = R::LIMIT.or_else(|| R::LIMIT_FN.map(|f| f())).or_else(|| {
+            R::LIMIT_OF
+                .zip(self.owner.as_ref())
+                .map(|(f, owner)| f(owner))
+        });
+        match limit {
             Some(limit) if self.entries.len() > limit => Err(Error::TooManyRecords {
                 relation: R::NAME,
                 limit,
@@ -461,7 +511,7 @@ where
         let mut loaded: Option<Option<R::Target>> = None;
         for (index, params) in self.entries.iter().enumerate() {
             let id = params.__id().filter(|b| !bind_blank(b));
-            let rejected = Self::rejected(params);
+            let rejected = self.rejected(params);
             let needs = R::UPDATE_ONLY || id.is_some() || !rejected;
             if needs && loaded.is_none() {
                 loaded = Some(match current() {
@@ -558,7 +608,7 @@ where
         for (index, params) in self.entries.iter().enumerate() {
             let id = params.__id().filter(|b| !bind_blank(b));
             match id {
-                None if !Self::rejected(params) => ops.push((index, Op::Create(params.__values()))),
+                None if !self.rejected(params) => ops.push((index, Op::Create(params.__values()))),
                 None => {}
                 Some(id) => match existing.iter().find(|r| r.key().to_bind() == id) {
                     Some(found) if Self::will_destroy(params) => {
@@ -605,6 +655,23 @@ where
         self.resolve_one(owner_key, parent_ast, db).await
     }
 
+    /// The nested attributes inside entry `index`, for the record it became. A failure is filed
+    /// under this relation (`birds[1].parts.name`, with `index_errors`).
+    async fn children<E: Executor>(&self, index: usize, saved: &R::Target, db: &E) -> Result<()> {
+        let Some(params) = self.entries.get(index) else {
+            return Ok(());
+        };
+        match <R::Target as NestedModel>::__children(params, saved, db).await {
+            Err(Error::Validation(own)) => {
+                let mut errors = ValidationErrors::new();
+                let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(index);
+                errors.nest(R::NAME, at, &own);
+                Err(Error::Validation(errors))
+            }
+            other => other,
+        }
+    }
+
     async fn write_has<E: Executor>(
         &self,
         owner: &R::Source,
@@ -631,7 +698,7 @@ where
                 }
             }
         }
-        for (_, op) in rest {
+        for (index, op) in rest {
             match op {
                 Op::Create(mut values) => {
                     values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
@@ -652,10 +719,12 @@ where
                     if let Some((hops, link_owner)) = join {
                         habtm_link(hops, link_owner, vec![saved.key().to_bind()], db).await?;
                     }
+                    self.children(index, &saved, db).await?;
                 }
                 Op::Update(record, mut values) => {
                     values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
-                    write_columns::<R::Target, E>(&record, values, skip, db).await?;
+                    let saved = write_columns::<R::Target, E>(&record, values, skip, db).await?;
+                    self.children(index, &saved, db).await?;
                 }
                 Op::Destroy(_) => {}
             }
@@ -732,10 +801,14 @@ where
         }
         for (index, params) in self.entries.iter().enumerate() {
             let blank_id = params.__id().is_none_or(|b| bind_blank(&b));
-            if !blank_id || Self::rejected(params) {
+            if !blank_id || self.rejected(params) {
                 continue;
             }
-            if let Err(own) = validate_new::<R::Target>(&Self::as_validated(params.__values())) {
+            let mut own = validate_new::<R::Target>(&Self::as_validated(params.__values()))
+                .err()
+                .unwrap_or_default();
+            <R::Target as NestedModel>::__validate_children(params, &mut own);
+            if !own.is_empty() {
                 let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(index);
                 errors.nest(R::NAME, at, &own);
             }
@@ -990,5 +1063,37 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
             return Ok((found, false));
         }
         scoped.create(new, db).await.map(|made| (made, true))
+    }
+}
+
+/// The rules of the new records among `entries` (a nested relation inside a nested record), filed
+/// on `errors` as the owner's graph files its own: `relation[i].column`. Existing records wait for
+/// the write, as at the first level.
+#[doc(hidden)]
+pub fn __validate_entries<R: NestedRel>(
+    _relation: R,
+    entries: &[<R::Target as NestedModel>::Params],
+    errors: &mut ValidationErrors,
+) where
+    R::Target: NestedModel,
+{
+    if R::UPDATE_ONLY {
+        return;
+    }
+    for (index, params) in entries.iter().enumerate() {
+        let blank_id = params.__id().is_none_or(|b| bind_blank(&b));
+        let rejected =
+            (R::ALLOW_DESTROY && params.__destroy()) || R::REJECT.is_some_and(|f| f(params));
+        if !blank_id || rejected {
+            continue;
+        }
+        let mut own = validate_new::<R::Target>(&params.__values())
+            .err()
+            .unwrap_or_default();
+        <R::Target as NestedModel>::__validate_children(params, &mut own);
+        if !own.is_empty() {
+            let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(index);
+            errors.nest(R::NAME, at, &own);
+        }
     }
 }

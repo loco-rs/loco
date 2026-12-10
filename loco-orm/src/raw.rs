@@ -66,6 +66,7 @@ impl RawExecute {
             self.sql = portable_sql(&self.sql, db.dialect());
         }
         db.__execute(Statement {
+            local: false,
             reports: Vec::new(),
             skip_cache: false,
             asynchronous: false,
@@ -293,6 +294,7 @@ impl<T: FromRow> RawQuery<T> {
         }
         let rows = db
             .__fetch(Statement {
+                local: false,
                 reports: Vec::new(),
                 skip_cache: false,
                 asynchronous: false,
@@ -661,6 +663,7 @@ impl SelectAll {
         }
         let rows = db
             .__fetch(Statement {
+                local: false,
                 reports: Vec::new(),
                 skip_cache: self.dirties,
                 asynchronous: false,
@@ -726,7 +729,7 @@ fn reads(text: &str) -> bool {
 }
 
 /// The column names of a `SELECT` that returned no row: the same text is run as
-/// `SELECT q.* FROM (SELECT 1) d LEFT JOIN (<text>) q ON 1 = 0`, which yields exactly one row of
+/// `SELECT q.* FROM (SELECT 1) d LEFT OUTER JOIN (<text>) q ON 1 = 0`, which yields exactly one row of
 /// NULLs that carries the names. (`PRAGMA` and `SHOW` cannot be a subquery and keep no columns.)
 async fn probe_columns<E: Executor>(db: &E, text: &str, binds: &[Bind]) -> Result<Vec<String>> {
     let head = text.trim_start();
@@ -738,11 +741,12 @@ async fn probe_columns<E: Executor>(db: &E, text: &str, binds: &[Bind]) -> Resul
         return Ok(Vec::new());
     }
     let sql = format!(
-        "SELECT q.* FROM (SELECT 1) d LEFT JOIN ({}) q ON 1 = 0",
+        "SELECT q.* FROM (SELECT 1) d LEFT OUTER JOIN ({}) q ON 1 = 0",
         text.trim().trim_end_matches(';')
     );
     let rows = db
         .__fetch(Statement {
+            local: false,
             reports: Vec::new(),
             skip_cache: true,
             asynchronous: false,
@@ -804,6 +808,7 @@ impl ExecQuery {
             db.__dirty_cache();
             let n = db
                 .__execute(Statement {
+                    local: false,
                     reports: Vec::new(),
                     skip_cache: true,
                     asynchronous: false,
@@ -892,13 +897,16 @@ impl RawInsert {
             && self.id_value.is_none()
             && let Some(pool) = db.__pool()
         {
-            return pool.transaction(async |tx| self.clone().run_here(tx).await).await;
+            return pool
+                .transaction(async |tx| self.clone().run_here(tx).await)
+                .await;
         }
         self.run_here(db).await
     }
 
     async fn run_here<E: Primary>(self, db: &E) -> Result<Option<i64>> {
         let statement = |sql: String, binds: Vec<Bind>| Statement {
+            local: false,
             reports: Vec::new(),
             skip_cache: false,
             asynchronous: false,

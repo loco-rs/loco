@@ -77,6 +77,7 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         # are NOT masked: their stored ciphertext differs until D1838, so EN15 and the people table are in EXPECTED_DIFF.
         "encrypt": ({f"EN{i:02}" for i in range(1, 16)}, {"people": ["bio", "note", "original_email"]}),
         "tokens": ({f"T{i:02}" for i in range(1, 19)}, {"users": ["token", "auth_token", "password_digest", "recovery_password_digest"]}),  # D1868: random tokens and bcrypt salts differ on every run
+        "tokensx2": ({f"X{i:02}" for i in range(1, 10)}, {"users": ["token", "init_token"]}),  # D2100: random secure tokens differ on every run
         "vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id", "id"]}),
@@ -268,8 +269,7 @@ def main_pg(a, app_dir, exe, steps, wd):
 # the run; once it matches, the run fails (XPASS) so the entry is removed and the step becomes a normal gate.
 EXPECTED_DIFF = {("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
-                 ("largedata", "D06"): "sqlite: D1908 (queue 79): Loco sets PRAGMA case_sensitive_like, Rails' LIKE is ASCII-case-insensitive on SQLite (D49 superseded)",
-                 ("largedata", "D08"): "sqlite: D1908 (queue 79): same, a hand-written LIKE string",
+                 ("timestampsx", "table:entries"): "D2300: insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
                  ("pgtypes", "T10"): "D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
                  ("pgtypes", "table:inet_masks"): "D1881: the table T10 writes"}
 PG_RUN = False

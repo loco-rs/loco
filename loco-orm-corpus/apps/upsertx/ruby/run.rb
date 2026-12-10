@@ -1,78 +1,69 @@
 # upsertx, ActiveRecord side. Loco's migrations own the schema.
 require "active_record"
 require "json"
+require "active_support/testing/time_helpers"
+include ActiveSupport::Testing::TimeHelpers
+
+NOW = Time.utc(2026, 3, 1, 12, 0, 0)
 
 path, *wanted = ARGV
 require_relative "../../../scripts/ar_connect"
-DIALECT = ar_connect(path)
+ar_connect(path)
 
-class Item < ActiveRecord::Base; end
-
-def rows
-  Item.order(:sku).pluck(:sku, :name, :qty, :price, :note)
+class Part < ActiveRecord::Base
+  self.record_timestamps = false
 end
 
-def row(sku, name, qty, price = 0.0, note = nil) = { sku: sku, name: name, qty: qty, price: price, note: note }
-
-def label
-  yield
-  nil
-rescue ActiveRecord::RecordNotUnique
-  "unique_violation"
-rescue ActiveRecord::StatementInvalid
-  "statement_invalid"
-end
+def part(sku, code, name, qty, price) = { sku: sku, code: code, name: name, qty: qty, price: price }
+def rows = Part.order(:id).map { |p| [p.id, p.sku, p.code, p.name, p.qty, p.price] }
+def code_index = ActiveRecord::Base.connection.indexes("parts").find { |i| i.columns == ["code"] }.name
 
 STEPS = {}
 
-STEPS["U01"] = lambda do
-  skipped = Item.insert_all([row("a", "alpha2", 9), row("d", "delta", 4)])
-  err = label { Item.insert_all!([row("b", "beta2", 9)]) }
-  { after_skip: rows, err: err, ids: skipped.length }
+STEPS["X01"] = lambda do
+  r = Part.insert_all([part("p1", "c9", "dupe", 1, 1), part("p4", "c4", "new4", 4, 40)])
+  { inserted: r.length, rows: rows }
 end
 
-STEPS["U02"] = lambda do
-  Item.upsert_all([row("a", "alpha", 10, 9.5, "x"), row("z", "zeta", 26)], unique_by: :sku)
-  { rows: rows }
+STEPS["X02"] = lambda do
+  Part.upsert_all([part("p2", "c2", "gadget2", 21, 210), part("p5", "c5", "new5", 5, 50)], unique_by: :sku)
+  rows
 end
 
-STEPS["U03"] = lambda do
-  Item.upsert_all([row("a", "alpha", 77), row("y", "yota", 25)], unique_by: :sku, on_duplicate: :skip)
-  { rows: rows }
-end
-
-STEPS["U04"] = lambda do
-  Item.upsert_all([row("a", "ignored", 5, 9.9, "ignored"), row("c", "ignored", 6, 9.9, "ignored")],
+STEPS["X03"] = lambda do
+  Part.upsert_all([part("p1", "c1", "changed", 99, 999), part("p6", "c6", "new6", 6, 60)],
                   unique_by: :sku, update_only: [:qty])
-  { rows: rows }
+  rows
 end
 
-STEPS["U05"] = lambda do
-  Item.upsert_all([row("a", "alpha", 100)], unique_by: :sku, on_duplicate: Arel.sql("qty = items.qty + excluded.qty"))
-  { rows: rows }
+STEPS["X04"] = lambda do
+  Part.upsert_all([part("zz", "c3", "viacode", 33, 330)], unique_by: code_index)
+  rows
 end
 
-STEPS["U06"] = lambda do
-  Item.upsert_all([row("b2", "gamma", 33)], unique_by: :index_items_on_name)
-  by_name = rows
-  err = label { Item.upsert_all([row("c", "other", 1)], unique_by: :index_items_on_name) }
-  { by_name: by_name, wrong_target: err ? "error" : nil }
+STEPS["X05"] = lambda do
+  r = Part.upsert_all([part("p2", "c2", "gadget2", 22, 210), part("p7", "c7", "new7", 7, 70)],
+                      unique_by: :sku, returning: %w[id sku])
+  ids = r.rows.map { |id, sku| [id, sku] }.sort_by(&:to_s)
+  ok = begin
+    Part.upsert_all([part("p8", "c8", "new8", 8, 80)], unique_by: :sku, returning: false)
+    true
+  rescue ActiveRecord::ActiveRecordError
+    false
+  end
+  { returning: ids, no_returning_ok: ok }
 end
 
-STEPS["U07"] = lambda do
-  none = Item.upsert_all([row("a", "alpha", 1)], unique_by: :sku, returning: false)
-  cols = Item.upsert_all([row("a", "alpha", 2), row("q", "quebec", 17)], unique_by: :sku, returning: %w[sku qty])
-  { none: none.rows, cols: cols.rows.sort, columns: cols.columns }
+STEPS["X06"] = lambda do
+  Part.upsert_all([part("p1", "c1", "x", 5, 0), part("p3", "zz", "x", 7, 0)], unique_by: :sku,
+                  on_duplicate: Arel.sql("qty = parts.qty + excluded.qty"))
+  rows
 end
 
-STEPS["U08"] = lambda do
-  Item.upsert(row("a", "alpha", 5, 5.5, "u"), unique_by: :sku)
-  Item.upsert(row("m", "mike", 13), unique_by: :sku)
-  { rows: rows }
-end
+STEPS["X07"] = lambda { rows }
 
-STEPS.sort_by { |id, _| id }.each do |id, f|
+STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
-
+  travel_to(NOW)
   puts JSON.generate({ step: id, value: f.call })
 end

@@ -72,6 +72,7 @@ impl<D: SqlDialect> SqlBuf<D> {
     /// The statement; `reports` and `skip_cache` are set by the caller.
     pub fn finish(self) -> Statement {
         Statement {
+            local: false,
             sql: self.sql.into(),
             binds: self.binds,
             reports: Vec::new(),
