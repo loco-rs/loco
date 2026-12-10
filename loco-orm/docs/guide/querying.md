@@ -8020,3 +8020,20 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
+
+## 231. A JSON array column, `Vec<Json<T>>` (IN, D774)
+
+Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here it is `Vec<Json<T>>`
+(`Option<..>` when it may be NULL), the same way `Vec<String>` is a `text[]`:
+
+```rust,ignore
+#[model(table = "events")]
+pub struct Event {
+    pub id: Id<Event>,
+    pub objects: Option<Vec<Json<serde_json::Value>>>,
+}
+Event::new().objects(Some(vec![Json(json!({"foo": "bar"}))])).create(&db).await?;
+```
+
+Both `json[]` and `jsonb[]` columns read and take it (PostgreSQL casts the bound `jsonb[]` on assignment).
+SQLite has no arrays: reading or binding one is `Unsupported`.
