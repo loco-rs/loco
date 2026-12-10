@@ -28,7 +28,11 @@ static HOOK: Once = Once::new();
 fn watch(db: &Db) {
     HOOK.call_once(|| {
         db.on_statement(|e| {
-            if e.sql().trim_start().to_ascii_uppercase().starts_with("SELECT") {
+            if e.sql()
+                .trim_start()
+                .to_ascii_uppercase()
+                .starts_with("SELECT")
+            {
                 QUERIES.fetch_add(1, Ordering::SeqCst);
             }
         });
@@ -57,13 +61,26 @@ macro_rules! shape {
 
 async fn x01(db: &Db) -> Value {
     watch(db);
-    let a = Author::query().eager_load(Author::posts).order_by(Author::id).limit(2).all(db).await.unwrap();
+    let a = Author::query()
+        .eager_load(Author::posts)
+        .order_by(Author::id)
+        .limit(2)
+        .all(db)
+        .await
+        .unwrap();
     out(json!(shape!(a, posts)))
 }
 
 async fn x02(db: &Db) -> Value {
     watch(db);
-    let a = Author::query().eager_load(Author::posts).order_by(Author::id).limit(2).offset(1).all(db).await.unwrap();
+    let a = Author::query()
+        .eager_load(Author::posts)
+        .order_by(Author::id)
+        .limit(2)
+        .offset(1)
+        .all(db)
+        .await
+        .unwrap();
     out(json!(shape!(a, posts)))
 }
 
@@ -82,19 +99,37 @@ async fn x03(db: &Db) -> Value {
 
 async fn x04(db: &Db) -> Value {
     watch(db);
-    let a = Author::query().eager_load(Author::posts).order_by(Author::name.desc()).limit(2).all(db).await.unwrap();
+    let a = Author::query()
+        .eager_load(Author::posts)
+        .order_by(Author::name.desc())
+        .limit(2)
+        .all(db)
+        .await
+        .unwrap();
     out(json!(shape!(a, posts)))
 }
 
 async fn x05(db: &Db) -> Value {
     watch(db);
-    let a = Author::query().eager_load(Author::published_posts).order_by(Author::id).limit(3).all(db).await.unwrap();
+    let a = Author::query()
+        .eager_load(Author::published_posts)
+        .order_by(Author::id)
+        .limit(3)
+        .all(db)
+        .await
+        .unwrap();
     out(json!(shape!(a, published_posts)))
 }
 
 async fn x06(db: &Db) -> Value {
     watch(db);
-    let a = Author::query().eager_load(Author::posts).order_by(Author::id).first(db).await.unwrap().unwrap();
+    let a = Author::query()
+        .eager_load(Author::posts)
+        .order_by(Author::id)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let mut titles: Vec<String> = a.posts().iter().map(|p| p.title.clone()).collect();
     titles.sort();
     out(json!([a.name, titles]))
