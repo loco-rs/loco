@@ -3739,3 +3739,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2126 (XB): encryption ports group 6 (extended deterministic queries, 14 rows -> port); crypto.rs serializer test follows Rails (Encoding); contexts port without assert!.
 
 - D2127 (XB): encryption ports group 7 (unencrypted attributes 2, uniqueness validations 6, MessagePack binary 2: 10 rows -> port).
+- D2213 (XC): `Db::with_raw_connection(retry, f)` retries a lost connection within `Retry`; `ConnectOptions::advisory_locks(false)` / `Db::advisory_locks_enabled()`; a PostgreSQL `Transaction` is invalidated by a deadlock or serialization failure inside `Transaction::with_raw_connection`.

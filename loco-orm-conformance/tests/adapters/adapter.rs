@@ -2,7 +2,7 @@
 //! reconnects, prepared-statement switches). The statements are raw SQL on the fixture schema's `subscribers`, `posts`
 //! and `events`.
 use loco_orm::raw::{self, Cast};
-use loco_orm_conformance::oracle::{check_err, rails_skipped};
+use loco_orm_conformance::oracle::{check_completes, check_err, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
@@ -428,4 +428,78 @@ async fn adapter__test_queries_containing_sql_functions_do_not_allow_retries() {
     .await;
     check("L805", &n(flags.len()));
     check("L808", &flags.iter().any(|f| *f));
+}
+
+use loco_orm::Retry;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
+
+fn lost() -> loco_orm::Error {
+    loco_orm::Error::ConnectionLost {
+        phase: loco_orm::error::Phase::BeforeSend,
+    }
+}
+
+/// Raises `ConnectionFailed` on the first attempt (after sleeping `pause`), succeeds after.
+async fn flaky(db: &loco_orm::Db, retry: Option<Retry>, pause: Duration) -> loco_orm::Result<()> {
+    let attempts = AtomicU32::new(0);
+    db.with_raw_connection(retry, || async {
+        if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+            tokio::time::sleep(pause).await;
+            return Err(lost());
+        }
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn adapter__test_can_reconnect_and_retry_queries_under_limit_when_retry_deadline_is_set() {
+    let cx = Cx::new(&[]).await;
+    let r = flaky(
+        cx.db(),
+        Some(Retry::times(1).deadline(Duration::from_millis(100))),
+        Duration::ZERO,
+    )
+    .await;
+    check_completes(r.is_ok());
+}
+
+#[tokio::test]
+async fn adapter__test_does_not_reconnect_and_retry_queries_when_retries_are_disabled() {
+    let cx = Cx::new(&[]).await;
+    let r = flaky(cx.db(), None, Duration::ZERO).await;
+    check_err("L875", &r);
+}
+
+#[tokio::test]
+async fn adapter__test_does_not_reconnect_and_retry_queries_that_exceed_retry_deadline() {
+    let cx = Cx::new(&[]).await;
+    let r = flaky(
+        cx.db(),
+        Some(Retry::times(1).deadline(Duration::from_millis(100))),
+        Duration::from_millis(200),
+    )
+    .await;
+    check_err("L887", &r);
+}
+
+#[tokio::test]
+async fn adapter__test_advisory_locks_enabled() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    check("L1009", &cx.db().advisory_locks_enabled());
+    let url = std::env::var("ORM_PG_URL").unwrap();
+    let off = loco_orm::Db::connect_with(
+        loco_orm::ConnectOptions::new(url.clone()).advisory_locks(false),
+    )
+    .await
+    .unwrap();
+    check("L1016", &off.advisory_locks_enabled());
+    let on = loco_orm::Db::connect_with(loco_orm::ConnectOptions::new(url).advisory_locks(true))
+        .await
+        .unwrap();
+    check("L1022", &on.advisory_locks_enabled());
 }
