@@ -81,8 +81,12 @@ assert_eq!(kinds(&no_note.unwrap_err(), User::note), vec![ErrorKind::Blank]);
 # Ok(()) }
 ```
 
-An update checks the columns it sets, so a rule on an unchanged column does not run; the one
-exception is `unique`, which looks again when a scope column changed or the value is `NULL`.
+An update through `change()` on a loaded record validates the whole merged record, as Rails does
+on every `save`: the stored values and the ones the changeset sets, every rule of the update context
+(`on = update` included) over columns the changeset leaves alone too, so a stored row that breaks a
+rule cannot be saved until it is fixed. The one query rule, `unique`, still looks again only when the
+value, a scope column or a condition changed (Rails `validation_needed?`), or the value is `NULL`. A bulk
+write with no record in hand (`update_all`) validates nothing.
 
 ## 62. Callback chains
 
@@ -697,7 +701,7 @@ implicit (`owner_id`) is checked; its error type is `blank` and its text `must e
 
 `loco-orm/tests/xf_validations.rs` runs this page on SQLite and Postgres.
 
-## 530. Callback order, `prepend`, and halting (XC, D1917)
+## 532. Callback order, `prepend`, and halting (XC, D1917)
 
 Rails keeps `before_save`, `around_save` and `after_save` in one list. A callback runs where it stands in it:
 `before`s front to back, an `around` nests everything behind it, `after`s back to front. Loco's `Chain` keeps

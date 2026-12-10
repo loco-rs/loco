@@ -1587,7 +1587,11 @@ migration on a second database and compares the two `SchemaDump`s and their text
 dump as `t.xml(..)`, `t.tsvector(..)`, `t.oid(..)` and `t.citext(..)` instead of a raw `ALTER TABLE`. `BLESS_RF_DUMP=1` rewrites the
 committed files.
 
-## 529. Roles: `Routed::transaction` and `DatabaseSelector` (XC, D1853)
+## 528. Query-log tags on COMMIT and ROLLBACK (XB, D1941)
+
+A transaction's `COMMIT` and `ROLLBACK` carry the query-log comment like every other statement of it (`COMMIT /*application:blog*/`), as Rails writes it. The driver sends `BEGIN`, `COMMIT` and `ROLLBACK` itself (no sqlx `Transaction`), and a transaction dropped before it ended rolls back on a task of its own. `loco-orm-corpus/apps/querylogs` QL16 matches ActiveRecord on SQLite and PostgreSQL.
+
+## 531. Roles: `Routed::transaction` and `DatabaseSelector` (XC, D1853)
 
 `Registry::route(base, &scope)` answers a `Routed` executor. `routed.transaction(async |tx| { .. })` is
 Rails `connected_to(role: :reading) { Model.transaction { .. } }`: it opens the transaction on the role's pool

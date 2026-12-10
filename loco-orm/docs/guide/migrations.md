@@ -1128,7 +1128,7 @@ fn down(s: &mut Schema) {
 }
 ```
 
-## 528. `serial`, `ltree`, and a schema in an index name (XC, D1834)
+## 530. `serial`, `ltree`, and a schema in an index name (XC, D1834)
 
 ```rust,ignore
 s.create_table("things", |t| {

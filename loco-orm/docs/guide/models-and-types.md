@@ -1726,7 +1726,7 @@ pub enum Kind {
 
 `loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
 
-## 531. `store` over a text column and a NULL `serialize` (XC, D1924)
+## 533. `store` over a text column and a NULL `serialize` (XC, D1924)
 
 Rails' default `store :settings, accessors: [:color], coder: JSON` keeps the hash in a `text` column. Declare the column
 `Option<AsText<Json<Settings>>>` and each accessor as `Key::text_json(Profile::settings, |s| s.color.clone())` (a json

@@ -202,6 +202,10 @@ name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
 [[bin]]
+name = "timestampsx"
+path = "apps/timestampsx/src/main.rs"
+
+[[bin]]
 name = "readsx"
 path = "apps/readsx/src/main.rs"
 
@@ -456,6 +460,10 @@ path = "apps/scopesx2/src/main.rs"
 [[bin]]
 name = "rawsql"
 path = "apps/rawsql/src/main.rs"
+
+[[bin]]
+name = "attrapi2"
+path = "apps/attrapi2/src/main.rs"
 
 [[bin]]
 name = "callbackhalt"
