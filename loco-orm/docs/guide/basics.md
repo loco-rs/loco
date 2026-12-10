@@ -245,6 +245,11 @@ pub struct Tagging {
 }
 ```
 
+A `has_many` finds the child's key by the owner's name (`User` has `documents` ⇒ `Document::user_id`).
+When the child's `belongs_to` is named differently (`#[belongs_to(owner: User)]` stores `owner_id`),
+say so on the parent: `#[has_many(documents: Document, foreign_key = owner_id)]`, as `Employee`
+does above. Without it the macro reports a missing `Document::user_id` (E0599).
+
 A model is ordinary data. It can be built with a struct literal in a unit test,
 cloned, compared and pattern-matched; it carries no connection and no hidden state.
 
@@ -2047,6 +2052,27 @@ let renamed = books[0].clone().change().title("New").update(db).await?;  // a Ve
 # let _ = (again, renamed, created);
 # Ok(()) }
 ```
+
+The same move bites inside one expression, because the receiver is evaluated first:
+`account.change().balance(account.balance - amount)` fails with E0382 (`account` was moved by
+`change()` before the argument reads it). Compute the new value on the line before, and keep
+what you print or assert afterwards from the record `update` returns.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db, book: Book, other: Book) -> Result<()> {
+let next = book.year_published + 1;                 // read first ...
+let book = book.change().year_published(next).update(db).await?;   // ... then move
+assert_eq!(book.year_published, next);              // the returned record is the new one
+let gone = other.id;                                 // `delete` moves too: copy the id first
+other.delete(db).await?;
+# let _ = gone;
+# Ok(()) }
+```
+
+A column typed `Id<Transfer>` compares with an `Id<Transfer>`, not an `Option`: write
+`Entry::transfer_id.eq(transfer.id)`, not `.eq(Some(transfer.id))` (E0277). Only a nullable
+column (`Option<Id<..>>`) takes `Some(..)`.
 
 **`#[db_enum]` already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`**; do not add your own
 `#[derive]` for those (E0119). The stored values come from the traits the prelude carries.
