@@ -4,7 +4,7 @@ error[E0277]: column `topic::title` is `String`; it cannot be compared with `Obj
 15 |     Topic::query().filter(Topic::title.eq(Object)).all(db).await
    |                                        ^^ expected `String` or an expression of that type
    |
-help: the trait `__title_operand<(Topic, _)>` is not implemented for `Object`
+help: the trait `__title_ordered<_, _>` is not implemented for `Object`
   --> tests/ui/misc_quoting__test_quote_object_instance.rs:12:1
    |
 12 | struct Object;

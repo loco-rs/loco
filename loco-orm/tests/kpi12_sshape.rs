@@ -4207,27 +4207,38 @@ async fn s_ddl_populated() {
             10_001,
             "{d}: view survived"
         );
-        // A rebuild after the raw trigger: SQLite refuses with a typed error and changes nothing;
-        // Postgres alters in place.
+        // A rebuild after the raw trigger: SQLite reflects the table live, rebuilds it and replays its
+        // triggers (D1178, D1715);
+        // Postgres alters in place. Both apply, and both reverse.
         let widen = Migrator::new(
             &db,
             dp_full(sqlite).add(6, "widen_score", F(dp_widen_score)),
         );
         let r = widen.up().await;
+        assert_eq!(r.unwrap().len(), 1, "{d}");
+        // Only SQLite rebuilds; on PostgreSQL the column is bigint now and the model's i32 cannot decode it.
         if sqlite {
-            assert!(
-                matches!(r, Err(Error::Unsupported { .. })),
-                "{d}: SQLite will not rebuild a table raw execute() changed: {r:?}"
-            );
+            // The rebuild replays the raw trigger: a new parent is still audited.
+            let audits = DpAudit::query().count(&db).await.unwrap();
+            DpFinal::new()
+                .name("after_widen")
+                .qty(1)
+                .note("x")
+                .score(1)
+                .create(&db)
+                .await
+                .unwrap();
             assert_eq!(
-                db.check_schema::<DpFinal>().await.unwrap(),
-                [],
-                "{d}: nothing changed"
+                DpAudit::query().count(&db).await.unwrap(),
+                audits + 1,
+                "{d}: the trigger survived the widen"
             );
-        } else {
-            assert_eq!(r.unwrap().len(), 1, "{d}");
-            widen.down(1).await.unwrap();
+            DpFinal::filter(DpFinal::name.eq("after_widen"))
+                .delete_all(&db)
+                .await
+                .unwrap();
         }
+        widen.down(1).await.unwrap();
         assert_eq!(DpFinal::query().count(&db).await.unwrap(), 10_001, "{d}");
         DpFinal::filter(DpFinal::name.eq("p00000"))
             .delete_all(&db)
