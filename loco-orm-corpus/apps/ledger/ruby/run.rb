@@ -601,7 +601,7 @@ STEPS["G36"] = lambda do
 end
 
 # --- G37-G43: concurrency and fault steps (PG-only ones are skipped on SQLite, see GAPS_concurrency.md)
-PG_ONLY = %w[G37 G38 G39 G42 G43].freeze
+PG_ONLY = %w[G37 G38 G39 G42 G43 G44 G45 G46].freeze
 
 class Gate
   def initialize(n) = (@n = n; @count = 0; @m = Mutex.new; @cv = ConditionVariable.new)
@@ -760,22 +760,28 @@ STEPS["G41"] = lambda do
     active_total: dec(active_holds(bob.id).sum(0.to_d, &:amount), 4) }
 end
 
-# A tiny TCP proxy that closes both sides when a client chunk contains "COMMIT" (not forwarded).
-def cut_proxy(target_url)
+# A tiny TCP proxy. With cut_on_commit it closes both sides when a client chunk contains
+# "COMMIT" (not forwarded). Returns [server, port, close_all].
+def cut_proxy(target_url, cut_on_commit: true)
   require "socket"
   require "uri"
   u = URI.parse(target_url)
   server = TCPServer.new("127.0.0.1", 0)
-  armed = true
+  socks = []
+  lock = Mutex.new
+  close_all = lambda do
+    lock.synchronize { socks.each { |s| s.close rescue nil }; socks.clear }
+  end
   Thread.new do
     loop do
       client = server.accept
       Thread.new do
         up = TCPSocket.new(u.host || "127.0.0.1", u.port || 5432)
+        lock.synchronize { socks << client << up }
         pump = lambda do |from, to, cut|
           loop do
             data = from.readpartial(16_384)
-            if cut && armed && data.include?("COMMIT")
+            if cut && cut_on_commit && data.include?("COMMIT")
               client.close rescue nil
               up.close rescue nil
               break
@@ -793,14 +799,14 @@ def cut_proxy(target_url)
       end
     end
   end
-  [server, server.addr[1]]
+  [server, server.addr[1], close_all]
 end
 
 STEPS["G42"] = lambda do
   book = book_id("acme-us")
   by = ->(code) { Account.find_by!(book_id: book, code: code).balance }
   before = [by.("1000"), by.("4000")]
-  server, port = cut_proxy(path)
+  server, port, = cut_proxy(path)
   via = path.sub(%r{@[^/]+/}, "@127.0.0.1:#{port}/") + "?sslmode=disable"
   ActiveRecord::Base.establish_connection(url: via, pool: 1)
   error =
@@ -846,6 +852,136 @@ STEPS["G43"] = lambda do
       { error: "statement_timeout" }
     end
   { report: report, after: Journal.count }
+end
+
+
+# --- G44-G46: KPI15 faults, the ledger must balance with no partial posting (D1353)
+def ledger_check
+  per_journal = Entry.group(:journal_id).sum(:amount)
+  counts = Entry.group(:journal_id).count
+  per_account = Entry.group(:account_id).sum(:amount)
+  journals = Journal.pluck(:id)
+  { unbalanced: per_journal.values.count { |v| !v.zero? },
+    partial: counts.values.count { |n| n < 2 },
+    orphan_entries: per_journal.keys.count { |k| !journals.include?(k) },
+    empty_journals: journals.count { |j| !per_journal.key?(j) },
+    balance_mismatch: Account.all.count { |a| a.balance != (per_account[a.id] || BigDecimal("0")) } }
+end
+
+def reconnect(path)
+  ActiveRecord::Base.connection_handler.clear_all_connections!
+  ar_connect(path)
+end
+
+STEPS["G44"] = lambda do
+  book = book_id("acme-us")
+  alice = Account.find_by!(book_id: book, code: "W-ALICE")
+  carol = Account.find_by!(book_id: book, code: "W-CAROL")
+  period = Period.where(book_id: book).where("starts_on <= ? AND ends_on >= ?", "2026-03-01", "2026-03-01").first
+  server, port, close_all = cut_proxy(path, cut_on_commit: false)
+  ActiveRecord::Base.establish_connection(url: path.sub(%r{@[^/]+/}, "@127.0.0.1:#{port}/") + "?sslmode=disable", pool: 1)
+  error =
+    begin
+      ActiveRecord::Base.transaction do
+        j = Journal.create!(book_id: book, period_id: period.id, external_ref: "kill-1", description: "G44",
+                            effective_date: "2026-03-01", status: "posted", posted_at: NOW)
+        Entry.create!(journal_id: j.id, line_no: 1, account_id: alice.id, amount: d("5.00"), currency: "USD")
+        close_all.call
+        Entry.create!(journal_id: j.id, line_no: 2, account_id: carol.id, amount: d("-5.00"), currency: "USD")
+      end
+      nil
+    rescue ActiveRecord::ConnectionFailed, ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementInvalid => e
+      warn "G44 #{e.class}: #{e.message[0, 120]}" if ENV["LEDGER_DEBUG"]
+      "connection_lost"
+    end
+  reconnect(path)
+  server.close
+  { error: error, journals: Journal.where(book_id: book, external_ref: "kill-1").count, ledger: ledger_check }
+end
+
+STEPS["G45"] = lambda do
+  book = book_id("acme-us")
+  c = ActiveRecord::Base.connection
+  c.execute("CREATE FUNCTION ledger_balanced() RETURNS trigger AS $$ BEGIN " \
+            "IF (SELECT sum(amount) FROM entries WHERE journal_id = NEW.journal_id) <> 0 THEN " \
+            "RAISE EXCEPTION 'journal does not balance' USING ERRCODE = 'check_violation'; END IF; " \
+            "RETURN NULL; END $$ LANGUAGE plpgsql")
+  c.execute("CREATE CONSTRAINT TRIGGER ledger_balanced AFTER INSERT ON entries DEFERRABLE " \
+            "INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_balanced()")
+  alice = Account.find_by!(book_id: book, code: "W-ALICE")
+  carol = Account.find_by!(book_id: book, code: "W-CAROL")
+  period = Period.where(book_id: book).where("starts_on <= ? AND ends_on >= ?", "2026-03-01", "2026-03-01").first
+  bad =
+    begin
+      ActiveRecord::Base.transaction do
+        j = Journal.create!(book_id: book, period_id: period.id, external_ref: "def-bad", description: "G45",
+                            effective_date: "2026-03-01", status: "posted", posted_at: NOW)
+        [[alice, d("10.00")], [carol, d("-5.00")]].each_with_index do |(a, amt), i|
+          Entry.create!(journal_id: j.id, line_no: i + 1, account_id: a.id, amount: amt, currency: "USD")
+        end
+      end
+      "committed"
+    rescue ActiveRecord::CheckViolation
+      "check_violation"
+    end
+  good =
+    begin
+      ActiveRecord::Base.transaction do
+        post(book, "def-ok", "2026-03-01", "G45", [["W-ALICE", d("2.00")], ["W-CAROL", d("-2.00")]])
+      end
+      true
+    rescue StandardError
+      false
+    end
+  c.execute("DROP TRIGGER ledger_balanced ON entries")
+  c.execute("DROP FUNCTION ledger_balanced()")
+  { bad: bad, bad_journals: Journal.where(book_id: book, external_ref: "def-bad").count, good: good,
+    good_journals: Journal.where(book_id: book, external_ref: "def-ok").count, ledger: ledger_check }
+end
+
+STEPS["G46"] = lambda do
+  book = book_id("acme-us")
+  url = path
+  ActiveRecord::Base.connection_handler.clear_all_connections!
+  ActiveRecord::Base.establish_connection(url: url, pool: 4, checkout_timeout: 0.3)
+  held = Gate.new(12)
+  done = Gate.new(12)
+  transfer = lambda do
+    ActiveRecord::Base.transaction do
+      post(book, nil, "2026-03-01", "G46", [["W-ALICE", d("1.00")], ["W-CAROL", d("-1.00")]])
+    end
+  end
+  threads = (0...12).map do |k|
+    Thread.new do
+      if k < 4
+        first = true
+        with_retry(20) do
+          ActiveRecord::Base.transaction do
+            if first
+              first = false
+              held.wait
+              done.wait
+            end
+            post(book, nil, "2026-03-01", "G46", [["W-ALICE", d("1.00")], ["W-CAROL", d("-1.00")]])
+          end
+        end
+        "ok"
+      else
+        held.wait
+        r = begin
+          transfer.call
+          "ok"
+        rescue ActiveRecord::ConnectionTimeoutError
+          "pool_timeout"
+        end
+        done.wait
+        r
+      end
+    end
+  end
+  outs = threads.map(&:value)
+  reconnect(path)
+  { outcomes: outs.tally.sort.to_h, ledger: ledger_check }
 end
 
 STEPS.each do |id, f|

@@ -57,7 +57,8 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
 RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.
-        "ledger": ({"G37", "G38", "G39", "G40", "G41"},
+        # D1353: G46 (pool exhaustion) interleaves its 4 winning transfers the same way.
+        "ledger": ({"G37", "G38", "G39", "G40", "G41", "G46"},
                    {"journals": ["id"], "entries": ["id", "journal_id", "account_id"], "holds": ["id", "reference"],
                     # G38: which joint wallet wins the write skew is scheduling dependent.
                     "accounts": ["balance", "entries_count", "lock_version"]})}

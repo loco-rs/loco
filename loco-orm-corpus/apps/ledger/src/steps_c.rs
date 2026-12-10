@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use tokio::sync::Barrier;
 
 use crate::posting::{self, PostError};
-use crate::schema::{Account, Entry, Hold, Journal};
+use crate::schema::{Account, Entry, Hold, Journal, Period};
 use crate::steps::{book_id, d, day, dec, display, post_error, Step};
 
 /// The database URL of the run, set by `main`.
@@ -38,6 +38,9 @@ pub const ALL: &[(&str, Step, bool)] = &[
     ("G41", |db| Box::pin(g41(db)), false),
     ("G42", |db| Box::pin(g42(db)), true),
     ("G43", |db| Box::pin(g43(db)), true),
+    ("G44", |db| Box::pin(g44(db)), true),
+    ("G45", |db| Box::pin(g45(db)), true),
+    ("G46", |db| Box::pin(g46(db)), true),
 ];
 
 /// Does the step run on this database (the PG-only ones are not on SQLite)?
@@ -424,4 +427,306 @@ async fn g43(db: &Db) -> Value {
     };
     let after = Journal::query().count(db).await.unwrap();
     json!({"report": report, "after": after})
+}
+
+// ---- G44-G46 (KPI15 faults on the ledger, D1353): after each fault the ledger balances and no
+// posting is partial.
+
+/// The ledger invariants: every journal sums to zero and has legs, and every account's balance
+/// is the sum of its entries.
+async fn ledger_check(db: &Db) -> Value {
+    use std::collections::{BTreeMap, BTreeSet};
+    let entries = Entry::filter(Entry::line_no.gt(0_i16))
+        .all(db)
+        .await
+        .unwrap();
+    let mut per_journal: BTreeMap<i64, (Decimal, usize)> = BTreeMap::new();
+    let mut per_account: BTreeMap<i64, Decimal> = BTreeMap::new();
+    for e in &entries {
+        let j = per_journal.entry(e.journal_id).or_default();
+        j.0 += e.amount;
+        j.1 += 1;
+        *per_account.entry(e.account_id).or_default() += e.amount;
+    }
+    let journals: BTreeSet<i64> = Journal::filter(Journal::book_id.gt(0_i64))
+        .all(db)
+        .await
+        .unwrap()
+        .iter()
+        .map(|j| *j.id.get())
+        .collect();
+    let unbalanced = per_journal
+        .values()
+        .filter(|(sum, _)| !sum.is_zero())
+        .count();
+    let partial = per_journal.values().filter(|(_, n)| *n < 2).count();
+    let orphan_entries = per_journal.keys().filter(|k| !journals.contains(k)).count();
+    let empty_journals = journals
+        .iter()
+        .filter(|j| !per_journal.contains_key(j))
+        .count();
+    let mismatched = Account::filter(Account::book_id.gt(0_i64))
+        .all(db)
+        .await
+        .unwrap()
+        .iter()
+        .filter(|a| {
+            a.balance
+                != per_account
+                    .get(a.id.get())
+                    .copied()
+                    .unwrap_or(Decimal::ZERO)
+        })
+        .count();
+    json!({
+        "unbalanced": unbalanced,
+        "partial": partial,
+        "orphan_entries": orphan_entries,
+        "empty_journals": empty_journals,
+        "balance_mismatch": mismatched,
+    })
+}
+
+async fn period_of(tx: &impl Executor, book: i64) -> i64 {
+    *Period::filter(
+        Period::book_id.eq(book)
+            & Period::starts_on.le(day("2026-03-01"))
+            & Period::ends_on.ge(day("2026-03-01")),
+    )
+    .first(tx)
+    .await
+    .unwrap()
+    .unwrap()
+    .id
+    .get()
+}
+
+async fn count_ref(db: &Db, book: i64, r: &str) -> i64 {
+    Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(r))
+        .count(db)
+        .await
+        .unwrap()
+}
+
+/// G44 kill_between_debit_credit: the connection is killed after the debit leg is written and
+/// before the credit leg.
+async fn g44(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let (proxy, via) = faultproxy::Proxy::start(&url()).await;
+    let through = Db::connect_with(
+        ConnectOptions::new(via)
+            .max_connections(1)
+            .clock(FixedClock(posting::now())),
+    )
+    .await
+    .expect("connect");
+    let (alice, carol) = (
+        crate::steps::wallet(db, book, "W-ALICE").await,
+        crate::steps::wallet(db, book, "W-CAROL").await,
+    );
+    let period = period_of(db, book).await;
+    let r = through
+        .transaction(async |tx| -> loco_orm::Result<()> {
+            let j = Journal::new()
+                .book_id(book)
+                .period_id(period)
+                .external_ref(Some("kill-1".to_string()))
+                .description("G44".to_string())
+                .effective_date(day("2026-03-01"))
+                .status("posted".to_string())
+                .posted_at(Some(posting::now()))
+                .reverses_id(None)
+                .create(tx)
+                .await?;
+            Entry::new()
+                .journal_id(*j.id.get())
+                .line_no(1)
+                .account_id(*alice.id.get())
+                .amount(d("5.00"))
+                .currency("USD".to_string())
+                .create(tx)
+                .await?;
+            proxy.close_all();
+            Entry::new()
+                .journal_id(*j.id.get())
+                .line_no(2)
+                .account_id(*carol.id.get())
+                .amount(d("-5.00"))
+                .currency("USD".to_string())
+                .create(tx)
+                .await?;
+            Ok(())
+        })
+        .await;
+    proxy.pass();
+    let error = match r {
+        Ok(()) => json!(null),
+        Err(e) => json!(e.label()),
+    };
+    json!({
+        "error": error,
+        "journals": count_ref(db, book, "kill-1").await,
+        "ledger": ledger_check(db).await,
+    })
+}
+
+/// G45 deferred_constraint_commit: a deferred constraint trigger (journals must sum to zero)
+/// fails the commit of an unbalanced journal; a balanced one still posts.
+async fn g45(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    // deferred(raw): no typed DDL for a constraint trigger; the statements are test setup only.
+    for sql in [
+        "CREATE FUNCTION ledger_balanced() RETURNS trigger AS $$ BEGIN \
+         IF (SELECT sum(amount) FROM entries WHERE journal_id = NEW.journal_id) <> 0 THEN \
+         RAISE EXCEPTION 'journal does not balance' USING ERRCODE = 'check_violation'; END IF; \
+         RETURN NULL; END $$ LANGUAGE plpgsql",
+        "CREATE CONSTRAINT TRIGGER ledger_balanced AFTER INSERT ON entries DEFERRABLE \
+         INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_balanced()",
+    ] {
+        loco_orm::raw::execute(sql).run(db).await.expect("setup");
+    }
+    let (alice, carol) = (
+        crate::steps::wallet(db, book, "W-ALICE").await,
+        crate::steps::wallet(db, book, "W-CAROL").await,
+    );
+    let period = period_of(db, book).await;
+    let bad = db
+        .transaction(async |tx| -> loco_orm::Result<()> {
+            let j = Journal::new()
+                .book_id(book)
+                .period_id(period)
+                .external_ref(Some("def-bad".to_string()))
+                .description("G45".to_string())
+                .effective_date(day("2026-03-01"))
+                .status("posted".to_string())
+                .posted_at(Some(posting::now()))
+                .reverses_id(None)
+                .create(tx)
+                .await?;
+            for (i, (a, amt)) in [(&alice, d("10.00")), (&carol, d("-5.00"))]
+                .iter()
+                .enumerate()
+            {
+                Entry::new()
+                    .journal_id(*j.id.get())
+                    .line_no(i as i16 + 1)
+                    .account_id(*a.id.get())
+                    .amount(*amt)
+                    .currency("USD".to_string())
+                    .create(tx)
+                    .await?;
+            }
+            Ok(())
+        })
+        .await;
+    let good = db
+        .transaction(async |tx| {
+            posting::post(
+                tx,
+                book,
+                Some("def-ok"),
+                day("2026-03-01"),
+                "G45",
+                &[("W-ALICE", d("2.00")), ("W-CAROL", d("-2.00"))],
+                None,
+            )
+            .await
+        })
+        .await;
+    for sql in [
+        "DROP TRIGGER ledger_balanced ON entries",
+        "DROP FUNCTION ledger_balanced()",
+    ] {
+        loco_orm::raw::execute(sql).run(db).await.expect("teardown");
+    }
+    json!({
+        "bad": bad.map_or_else(|e| e.label().to_string(), |()| "committed".to_string()),
+        "bad_journals": count_ref(db, book, "def-bad").await,
+        "good": good.is_ok(),
+        "good_journals": count_ref(db, book, "def-ok").await,
+        "ledger": ledger_check(db).await,
+    })
+}
+
+/// G46 pool_exhaustion_during_transfers: four connections, all held by open transfers; eight
+/// more transfers cannot get one and time out; the four then commit.
+async fn g46(db: &Db) -> Value {
+    let book = book_id(db, "acme-us").await;
+    let db = Db::connect_with(
+        ConnectOptions::new(url())
+            .max_connections(4)
+            .acquire_timeout(Duration::from_millis(300))
+            .clock(FixedClock(posting::now())),
+    )
+    .await
+    .expect("connect");
+    let held = Arc::new(Barrier::new(12));
+    let done = Arc::new(Barrier::new(12));
+    let mut outs: Vec<String> = race(&db, 12, move |k, db| {
+        let (held, done) = (held.clone(), done.clone());
+        async move {
+            if k < 4 {
+                // A stale-object error (#[lock_version]) is not retried by `Retry`, as in Rails;
+                // the holder retries it by hand, as the Ruby side does with `with_retry`.
+                let mut attempt = 0u32;
+                let r = loop {
+                    let r = db
+                        .transaction(async |tx| {
+                            if attempt == 0 {
+                                held.wait().await;
+                                done.wait().await;
+                            }
+                            g46_transfer(tx, book).await
+                        })
+                        .await;
+                    let stale = matches!(&r, Err(PostError::Db(e)) if e.label() == "stale");
+                    if stale && attempt < 20 {
+                        attempt += 1;
+                        tokio::time::sleep(Duration::from_millis(2)).await;
+                        continue;
+                    }
+                    break r;
+                };
+                match r {
+                    Ok(_) => "ok".to_string(),
+                    Err(PostError::Db(e)) => format!("holder:{}", e.label()),
+                    Err(PostError::Validation(v)) => v.to_string(),
+                }
+            } else {
+                held.wait().await;
+                let r = db
+                    .transaction(async |tx| g46_transfer(tx, book).await)
+                    .await;
+                done.wait().await;
+                match r {
+                    Ok(_) => "ok".to_string(),
+                    Err(PostError::Db(e)) => e.label().to_string(),
+                    Err(PostError::Validation(v)) => v.to_string(),
+                }
+            }
+        }
+    })
+    .await;
+    outs.sort_unstable();
+    let mut summary: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for o in &outs {
+        *summary.entry(o.clone()).or_default() += 1;
+    }
+    json!({"outcomes": summary, "ledger": ledger_check(&db).await})
+}
+
+async fn g46_transfer(
+    tx: &Transaction<'_>,
+    book: i64,
+) -> std::result::Result<posting::Posted, PostError> {
+    posting::post(
+        tx,
+        book,
+        None,
+        day("2026-03-01"),
+        "G46",
+        &[("W-ALICE", d("1.00")), ("W-CAROL", d("-1.00"))],
+        None,
+    )
+    .await
 }
