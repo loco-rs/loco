@@ -186,7 +186,7 @@ async fn adapters__postgresql__array__test_column() {
     let m = with_rails_table().await;
     let tags = column(&m, "tags").await;
     check("L40", &Sym::new(rails_type(tags.ty)));
-    check("L41", &tags.sql_type);
+    check("L41", &tags.rails_sql_type());
     check("L42", &tags.array);
     // `assert_not_predicate @type, :binary?`: a string array is not a binary type.
     check("L43", &(tags.ty != loco_orm::reflect::DbColumnType::Blob));
