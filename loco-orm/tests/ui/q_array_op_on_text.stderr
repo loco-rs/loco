@@ -10,13 +10,13 @@ error[E0599]: the method `overlaps` exists for struct `post::title`, but its tra
   | -------- method `overlaps` not found for this struct because it doesn't satisfy `post::title: GeometricOps`, `post::title: NetOps`, `post::title: RangeOps` or `post::title: loco_orm::Array`
   |
   = note: the following trait bounds were not satisfied:
-          `String: loco_orm::expr::ArrayType`
+          `std::string::String: loco_orm::expr::ArrayType`
           which is required by `post::title: loco_orm::Array`
-          `String: loco_orm::pg::Geometric`
+          `std::string::String: loco_orm::pg::Geometric`
           which is required by `post::title: GeometricOps`
-          `String: loco_orm::pg::NetType`
+          `std::string::String: loco_orm::pg::NetType`
           which is required by `post::title: NetOps`
-          `String: loco_orm::pg::RangeType`
+          `std::string::String: loco_orm::pg::RangeType`
           which is required by `post::title: RangeOps`
           `&post::title: loco_orm::expr::IntoExpr`
           which is required by `&post::title: loco_orm::Array`

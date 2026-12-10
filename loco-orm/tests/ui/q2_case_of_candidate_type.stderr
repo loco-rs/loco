@@ -1,10 +1,10 @@
-error[E0277]: column `post::title` is `String`; it cannot be compared with `{integer}`
+error[E0277]: column `post::title` is `std::string::String`; it cannot be compared with `{integer}`
  --> tests/ui/q2_case_of_candidate_type.rs:7:34
   |
 7 |     let _ = case_of(Post::title).when(1, "one").otherwise("other");
-  |                                  ^^^^ expected `String` or an expression of that type
+  |                                  ^^^^ expected `std::string::String` or an expression of that type
   |
-  = help: the trait `loco_orm::expr::Operand<post::title, String>` is not implemented for `{integer}`
+  = help: the trait `loco_orm::expr::Operand<post::title, std::string::String>` is not implemented for `{integer}`
   = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
             `f32` implements `loco_orm::expr::Operand<X, f32>`
             `f64` implements `loco_orm::expr::Operand<X, f64>`

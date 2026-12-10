@@ -1,18 +1,18 @@
-error[E0277]: column `post::votes` is `i32`; it cannot be compared with `String`
+error[E0277]: column `post::votes` is `i32`; it cannot be compared with `std::string::String`
  --> tests/ui/p1_gt_string_on_int.rs:5:25
   |
 5 |     let _ = Post::votes.gt(String::from("1"));
   |                         ^^ expected `i32` or an expression of that type
   |
-  = help: the trait `loco_orm::expr::Operand<post::votes, i32>` is not implemented for `String`
+  = help: the trait `loco_orm::expr::Operand<post::votes, i32>` is not implemented for `std::string::String`
 help: the following other types implement trait `loco_orm::expr::Operand<X, T>`
  --> src/expr.rs
   |
   |               impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |               |
-  |               `&String`
-  |               `String`
+  |               `&std::string::String`
+  |               `std::string::String`
 ...
   | / values! {
   | |     bool => [bool];

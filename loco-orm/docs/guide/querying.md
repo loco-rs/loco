@@ -8628,3 +8628,19 @@ no oracle trace is recorded for hstore, so they are native tests like `py_pg_xml
 stores its own canonical text: a box is reordered to its upper-right corner first, a line given by two
 points becomes `{a,b,c}`. A column default is `.default_sql("'(12.2,13.3)'")` and the schema dump keeps
 the type and the default. `tests/ea_pg_geometric.rs` runs this on PostgreSQL.
+## SQLite connection settings (RF, D970)
+
+`ConnectOptions` carries the SQLite settings Rails' `database.yml` has: `shared_cache`, `read_only`,
+`journal_mode`, `synchronous`, `pragma`, `lock_timeout` (SQLite `busy_timeout`) and `strict_strings`
+(sections 183 to 185 above). The pool always uses UTF-8. `Isolation::ReadUncommitted` runs only on a
+shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
+
+
+## Reflection round trip (RF, D978)
+
+A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/rf_reflect_roundtrip.rs`
+builds `rf_all_types`, one column of every type a dialect has, reads it with `db.dump_schema(&DumpOptions::new().only(&["rf_all_types"]))`,
+checks `dump.render()` is the committed `tests/rf_reflect_roundtrip/schema_<dialect>.rs`, then runs that file's `schema` as a
+migration on a second database and compares the two `SchemaDump`s and their text. `xml`, `tsvector`, `oid` and `citext` columns now
+dump as `t.xml(..)`, `t.tsvector(..)`, `t.oid(..)` and `t.citext(..)` instead of a raw `ALTER TABLE`. `BLESS_RF_DUMP=1` rewrites the
+committed files.

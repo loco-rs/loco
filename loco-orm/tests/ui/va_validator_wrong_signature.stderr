@@ -11,5 +11,5 @@ error[E0631]: type mismatch in function arguments
    | -------------------- found signature defined here
    |
    = note: expected function signature `for<'a, 'b> fn(&'a Validator<'b, Note>) -> _`
-              found function signature `fn(&String) -> _`
-   = note: required for `for<'a> fn(&'a String) {check}` to implement `loco_orm::validate::ModelValidator<Note>`
+              found function signature `fn(&std::string::String) -> _`
+   = note: required for `for<'a> fn(&'a std::string::String) {check}` to implement `loco_orm::validate::ModelValidator<Note>`

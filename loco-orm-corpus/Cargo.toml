@@ -26,6 +26,10 @@ name = "analytics"
 path = "apps/analytics/src/main.rs"
 
 [[bin]]
+name = "auction"
+path = "apps/auction/src/main.rs"
+
+[[bin]]
 name = "jobs"
 path = "apps/jobs/src/main.rs"
 

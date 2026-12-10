@@ -6,7 +6,7 @@ error[E0308]: mismatched types
   |             |
   |             arguments to this function are incorrect
   |
-  = note: expected struct `loco_orm::Select<_, String>`
+  = note: expected struct `loco_orm::Select<_, std::string::String>`
              found struct `loco_orm::Select<Comment, loco_orm::Id<Comment>>`
 note: associated function defined here
  --> src/model.rs
