@@ -474,6 +474,10 @@ name = "attrapi2"
 path = "apps/attrapi2/src/main.rs"
 
 [[bin]]
+name = "storedproc"
+path = "apps/storedproc/src/main.rs"
+
+[[bin]]
 name = "lockingx"
 path = "apps/lockingx/src/main.rs"
 
