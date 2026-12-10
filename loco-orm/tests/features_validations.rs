@@ -238,7 +238,13 @@ async fn guide_page(db: &Db) -> Result<()> {
         .await
         .unwrap_err();
     assert_eq!(kinds(&cleared, Event::note), [ErrorKind::Blank]);
-    let reseated = first.clone().change().seats(41).update(db).await.unwrap_err();
+    let reseated = first
+        .clone()
+        .change()
+        .seats(41)
+        .update(db)
+        .await
+        .unwrap_err();
     assert_eq!(kinds(&reseated, Event::note), [ErrorKind::Blank]);
     let reseated = first
         .clone()
