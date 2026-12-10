@@ -33,17 +33,53 @@ pub fn quote(ident: &str) -> String {
     out.as_sql().to_owned()
 }
 
-/// A table name, quoted per part: `schema.t` is `"schema"."t"`. Splits on the FIRST `.`
-/// only (schema, rest), as sea-query's `table_ref` did: `a.b.c` is `"a"."b.c"`.
+/// A table name split into (schema, table), honouring pre-quoted parts as Rails'
+/// `Utils.extract_schema_qualified_name` does: `test_schema."things.table"` is
+/// `("test_schema", "things.table")`, `"table.name"` is `(None, "table.name")`. Unquoted names
+/// split on the FIRST `.` only (schema, rest), as sea-query's `table_ref` did: `a.b.c` is
+/// `("a", "b.c")`.
+pub fn split_table_name(name: &str) -> (Option<String>, String) {
+    if !name.contains('"') {
+        return match name.split_once('.') {
+            Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
+            None => (None, name.to_owned()),
+        };
+    }
+    let mut parts: Vec<String> = vec![String::new()];
+    let mut quoted = false;
+    let mut chars = name.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' if quoted && chars.peek() == Some(&'"') => {
+                chars.next();
+                parts.last_mut().map(|p| p.push('"'));
+            }
+            '"' => quoted = !quoted,
+            '.' if !quoted => parts.push(String::new()),
+            _ => {
+                parts.last_mut().map(|p| p.push(c));
+            }
+        }
+    }
+    if parts.len() == 1 {
+        return (None, parts.remove(0));
+    }
+    let schema = parts.remove(0);
+    (Some(schema), parts.join("."))
+}
+
+/// A table name, quoted per part: `schema.t` is `"schema"."t"`; parts already quoted are kept
+/// as one part (`schema."t.u"` is `"schema"."t.u"`, `"a.b"` is `"a.b"`); see
+/// [`split_table_name`].
 pub fn quote_table(name: &str) -> String {
     let mut out = SqlBuf::<Sqlite>::default();
-    match name.split_once('.') {
-        Some((schema, table)) => {
-            out.ident(schema);
+    match split_table_name(name) {
+        (Some(schema), table) => {
+            out.ident(&schema);
             out.push_char('.');
-            out.ident(table);
+            out.ident(&table);
         }
-        None => out.ident(name),
+        (None, table) => out.ident(&table),
     }
     out.as_sql().to_owned()
 }
@@ -814,34 +850,51 @@ fn drop_table(name: &str, if_exists: bool) -> String {
 /// after the table and the column (`<table>_<column>_seq`, a serial or identity key).
 /// Schema-qualified names are left alone (the objects are looked up by bare name).
 fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
-    if from.contains('.') || to.contains('.') {
-        return Vec::new();
-    }
+    // Rails renames the new name's table part inside the old table's schema.
+    let (schema, from) = split_table_name(from);
+    let (_, to) = split_table_name(to);
+    let (from, to) = (from.as_str(), to.as_str());
+    let in_schema = |name: &str| match &schema {
+        Some(schema) => format!("{}.{}", quote(schema), quote(name)),
+        None => quote(name),
+    };
     let lit = |s: &str| format!("'{}'", s.replace('\'', "''"));
-    vec![
-        format!(
+    // PostgreSQL cuts identifiers at 63 bytes: a long table name makes `<to>_pkey`
+    // the table's own name, which cannot be taken twice, so that rename is skipped.
+    let new_pkey = format!("{to}_pkey");
+    let cut = (0..=63.min(new_pkey.len()))
+        .rev()
+        .find(|&i| new_pkey.is_char_boundary(i))
+        .unwrap_or(0);
+    let mut out = Vec::new();
+    if &new_pkey[..cut] != to {
+        out.push(format!(
             "ALTER INDEX IF EXISTS {} RENAME TO {}",
-            quote(&format!("{from}_pkey")),
-            quote(&format!("{to}_pkey"))
-        ),
-        format!(
+            in_schema(&format!("{from}_pkey")),
+            quote(&new_pkey)
+        ));
+    }
+    out.push(format!(
             "DO $$ DECLARE r record; BEGIN \
              FOR r IN SELECT s.relname AS seq, a.attname AS col FROM pg_depend d \
              JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' \
              JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid \
              WHERE d.refobjid = to_regclass({to_q})::oid AND d.deptype IN ('a', 'i') \
-             AND s.relname = {from_l} || '_' || a.attname || '_seq' LOOP \
+             AND s.relname = {from_l} || '_' || a.attname || '_seq' \
+             AND left({to_l} || '_' || a.attname || '_seq', 63) <> {to_l} LOOP \
              EXECUTE format('ALTER SEQUENCE %I RENAME TO %I', r.seq, {to_l} || '_' || r.col || '_seq'); \
              END LOOP; END $$",
-            to_q = lit(&quote(to)),
+            to_q = lit(&in_schema(to)),
             from_l = lit(from),
             to_l = lit(to),
-        ),
-    ]
+        ));
+    out
 }
 
 fn rename_table(from: &str, to: &str) -> String {
-    format!("ALTER TABLE {} RENAME TO {}", quote(from), quote(to))
+    // The new name is the table part only: the table stays in its schema.
+    let (_, to) = split_table_name(to);
+    format!("ALTER TABLE {} RENAME TO {}", quote_table(from), quote(&to))
 }
 
 fn add_column(
@@ -926,12 +979,13 @@ fn rebuild(
         let list = list.join(", ");
         out.push(format!(
             "INSERT INTO {} ({list}) SELECT {list} FROM {}",
-            quote(&temp),
-            quote(&def.name)
+            quote_table(&temp),
+            quote_table(&def.name)
         ));
     }
-    // Q9: the table names are one identifier, not split on `.`.
-    out.push(format!("DROP TABLE {}", quote(&def.name)));
+    // The table names are read like `create_table` and `rename_table` read them (D694): a
+    // `schema.t` name stays in its schema in every statement of the rebuild.
+    out.push(format!("DROP TABLE {}", quote_table(&def.name)));
     out.push(rename_table(&temp, &def.name));
     for index in indexes {
         out.push(create_index(index, dialect, false)?);
@@ -1282,6 +1336,18 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn quote_table_keeps_quoted_parts_whole() {
+        assert_eq!(super::quote_table("a.b"), r#""a"."b""#);
+        assert_eq!(
+            super::quote_table(r#"schema_name."table.name""#),
+            r#""schema_name"."table.name""#
+        );
+        assert_eq!(super::quote_table(r#""table.name""#), r#""table.name""#);
+        assert_eq!(super::quote_table(r#"s."Things""#), r#""s"."Things""#);
+        assert_eq!(super::split_table_name("t"), (None, "t".to_owned()));
+    }
+
     use super::{quote_table, render};
     use crate::ast::ddl::{
         CheckDef, ColType, ColumnDef, DdlOp, FkAction, ForeignKeyDef, IndexDef, Presence, TableDef,
@@ -1499,7 +1565,7 @@ mod tests {
     }
 
     /// Ruling (D142.S6): a table name splits on the FIRST dot only (`a.b.c` is
-    /// `"a"."b.c"`); `RENAME TABLE` (Q9) quotes each whole name as one identifier.
+    /// `"a"."b.c"`); `RENAME TABLE` keeps the table in its schema and renames to the table part (D694).
     #[test]
     fn dotted_table_names_split_on_the_first_dot() {
         let t = || "a.b.c".to_owned();
@@ -1518,12 +1584,16 @@ mod tests {
             },
             r#"DROP TABLE "a"."b.c""#,
         );
-        pin(
-            &DdlOp::RenameTable {
-                from: t(),
-                to: "s.u".to_owned(),
-            },
-            r#"ALTER TABLE "a.b.c" RENAME TO "s.u""#,
+        let rename = DdlOp::RenameTable {
+            from: t(),
+            to: "s.u".to_owned(),
+        };
+        assert_eq!(
+            show(&rename, Dialect::Sqlite),
+            r#"ALTER TABLE "a"."b.c" RENAME TO "u""#
+        );
+        assert!(
+            show(&rename, Dialect::Postgres).starts_with(r#"ALTER TABLE "a"."b.c" RENAME TO "u""#)
         );
         pin(
             &DdlOp::AddColumn {
@@ -1551,7 +1621,7 @@ mod tests {
         );
     }
 
-    /// Q9: the rebuild's `DROP`/`RENAME` quote `schema.t` as one identifier.
+    /// The rebuild keeps `schema.t` in its schema in every statement (D694; Q9 read it as one identifier).
     #[test]
     fn rebuild_quotes_the_table_as_one_identifier() {
         let op = DdlOp::Rebuild {
@@ -1561,7 +1631,7 @@ mod tests {
         };
         pin(
             &op,
-            r#"CREATE TABLE "s"."t__new" ( "x" text NOT NULL ) ; INSERT INTO "s.t__new" ("x") SELECT "x" FROM "s.t" ; DROP TABLE "s.t" ; ALTER TABLE "s.t__new" RENAME TO "s.t""#,
+            r#"CREATE TABLE "s"."t__new" ( "x" text NOT NULL ) ; INSERT INTO "s"."t__new" ("x") SELECT "x" FROM "s"."t" ; DROP TABLE "s"."t" ; ALTER TABLE "s"."t__new" RENAME TO "t""#,
         );
     }
 

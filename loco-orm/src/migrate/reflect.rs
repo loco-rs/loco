@@ -454,12 +454,23 @@ impl<E: Executor> SchemaReader<'_, E> {
                 dialect,
             });
         };
+        // A pre-quoted name (`schema."t.u"`) reaches the catalog as `schema.t.u`: the
+        // statements split on the first `.`.
+        let first = binds.first().copied().flatten().filter(|b| b.contains('"'));
+        let normalized = first.map(|b| match crate::render::ddl::split_table_name(b) {
+            (Some(schema), table) => format!("{schema}.{table}"),
+            (None, table) => table,
+        });
         self.exec
             .__fetch(Statement {
                 sql: text_sql.into(),
                 binds: binds
                     .iter()
-                    .map(|b| b.map_or(Bind::Null(LogicalType::Text), text))
+                    .enumerate()
+                    .map(|(i, b)| match (i, &normalized) {
+                        (0, Some(n)) => text(n),
+                        _ => b.map_or(Bind::Null(LogicalType::Text), text),
+                    })
                     .collect(),
                 // The catalog is read live: a cached answer would hide a migration.
                 skip_cache: true,
@@ -683,7 +694,13 @@ impl<E: Executor> SchemaReader<'_, E> {
         if !self.postgres() {
             return Ok(false);
         }
-        Ok(name == "plpgsql" || self.extensions().await?.iter().any(|e| e == name))
+        // A schema-qualified entry (`other_schema.hstore`) answers to its bare name too.
+        Ok(name == "plpgsql"
+            || self
+                .extensions()
+                .await?
+                .iter()
+                .any(|e| e == name || e.rsplit_once('.').is_some_and(|(_, ext)| ext == name)))
     }
 
     async fn assemble(&self, filter: Option<&str>) -> Result<Vec<DbTable>> {
@@ -735,10 +752,13 @@ impl<E: Executor> SchemaReader<'_, E> {
                 t.exclusions.push(e);
             }
         }
+        // One read for every table's key order, composite or not, so the statement count
+        // does not depend on what else the database holds.
+        let mut keys = self.load_primary_keys(filter).await?;
         let mut tables: Vec<DbTable> = tables.into_values().collect();
         for t in &mut tables {
             if t.columns.iter().filter(|c| c.primary_key).count() > 1 {
-                t.key_order = self.primary_key(&t.name).await?;
+                t.key_order = keys.remove(&t.name).unwrap_or_default();
             }
         }
         Ok(tables)
@@ -849,12 +869,27 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// The primary key's columns in key order; empty for a table or view without one.
     pub async fn primary_key(&self, table: &str) -> Result<Vec<String>> {
-        let mut out = Vec::new();
-        for r in self.rows(Read::PrimaryKeys, &[Some(table)]).await? {
+        Ok(self
+            .load_primary_keys(Some(table))
+            .await?
+            .remove(table)
+            .unwrap_or_default())
+    }
+
+    /// Each table's primary-key columns in key order: one statement for all (or the one named).
+    async fn load_primary_keys(
+        &self,
+        table: Option<&str>,
+    ) -> Result<BTreeMap<String, Vec<String>>> {
+        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for r in self.rows(Read::PrimaryKeys, &[table]).await? {
+            let name = st(&r, 0)?;
             if self.postgres() {
-                out.extend(r.get_array_string(1)?.unwrap_or_default());
+                out.entry(name)
+                    .or_default()
+                    .extend(r.get_array_string(1)?.unwrap_or_default());
             } else {
-                out.push(st(&r, 1)?);
+                out.entry(name).or_default().push(st(&r, 1)?);
             }
         }
         Ok(out)

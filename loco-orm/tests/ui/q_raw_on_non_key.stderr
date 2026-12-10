@@ -10,7 +10,7 @@ error[E0599]: the method `raw` exists for struct `post::title`, but its trait bo
   | -------- method `raw` not found for this struct because it doesn't satisfy `post::title: RawKey`
   |
   = note: the following trait bounds were not satisfied:
-          `String: loco_orm::expr::KeyType`
+          `std::string::String: loco_orm::expr::KeyType`
           which is required by `post::title: RawKey`
           `&post::title: loco_orm::expr::IntoExpr`
           which is required by `&post::title: RawKey`

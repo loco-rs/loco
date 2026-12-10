@@ -26,6 +26,10 @@ name = "analytics"
 path = "apps/analytics/src/main.rs"
 
 [[bin]]
+name = "auction"
+path = "apps/auction/src/main.rs"
+
+[[bin]]
 name = "jobs"
 path = "apps/jobs/src/main.rs"
 
@@ -40,6 +44,14 @@ path = "apps/messaging/src/main.rs"
 [[bin]]
 name = "booking"
 path = "apps/booking/src/main.rs"
+
+[[bin]]
+name = "inventory"
+path = "apps/inventory/src/main.rs"
+
+[[bin]]
+name = "telemetry"
+path = "apps/telemetry/src/main.rs"
 
 [[bin]]
 name = "library"
@@ -57,6 +69,10 @@ path = "apps/shapes/src/main.rs"
 name = "legacy"
 path = "apps/legacy/src/main.rs"
 
+[[bin]]
+name = "billing"
+path = "apps/billing/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
@@ -70,3 +86,48 @@ serde = { version = "1", features = ["derive"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
 chrono = "0.4.45"
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
+
+[[bin]]
+name = "lms"
+path = "apps/lms/src/main.rs"
+
+[[bin]]
+name = "rentals"
+path = "apps/rentals/src/main.rs"
+
+[[bin]]
+name = "newsroom"
+path = "apps/newsroom/src/main.rs"
+
+[[bin]]
+name = "listings"
+path = "apps/listings/src/main.rs"
+
+[[bin]]
+name = "logistics"
+path = "apps/logistics/src/main.rs"
+
+[[bin]]
+name = "warehouse"
+path = "apps/warehouse/src/main.rs"
+
+[[bin]]
+name = "school"
+path = "apps/school/src/main.rs"
+
+[[bin]]
+name = "clinic"
+path = "apps/clinic/src/main.rs"
+
+[[bin]]
+name = "payroll"
+path = "apps/payroll/src/main.rs"
+
+[[bin]]
+name = "auditlog"
+path = "apps/auditlog/src/main.rs"
+
+[[bin]]
+name = "payments"
+path = "apps/payments/src/main.rs"
+

@@ -926,8 +926,8 @@ area = "associations"
 ruby = "test_preload_polymorph_many_types"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(polymorphic-preload-multi-type)"
-decision = "D841"
+status = "port"
+decision = "D1251"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -937,8 +937,8 @@ area = "associations"
 ruby = "test_preload_nil_polymorphic_belongs_to"
 class = "AssociationsJoinModelTest"
 kind = "def"
-status = "deferred(polymorphic-preload-multi-type)"
-decision = "D841"
+status = "port"
+decision = "D1251"
 tags = ["t1e:was:port"]
 
 [[test]]

@@ -14,7 +14,7 @@ use common::{UpOnly, F};
 
 #[model(table = "qrv_virtual_columns")]
 pub struct VirtualColumn {
-    pub id: i32,
+    pub id: i64,
     pub name: Option<String>,
     pub column1: Option<i32>,
     #[column(generated)]
@@ -23,7 +23,7 @@ pub struct VirtualColumn {
 
 #[model(table = "qrv_regular_columns")]
 pub struct RegularColumn {
-    pub id: i32,
+    pub id: i64,
     pub name: Option<String>,
 }
 

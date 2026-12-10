@@ -162,6 +162,8 @@ pub struct Account {
     pub overdraft_group: Option<String>,
     pub balance: Decimal,
     pub entries_count: i32,
+    #[lock_version]
+    pub lock_version: i32,
     pub closed_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

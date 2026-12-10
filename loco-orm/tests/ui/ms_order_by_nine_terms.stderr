@@ -1,4 +1,4 @@
-error[E0277]: the trait bound `(Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>): loco_orm::expr::IntoOrder<Thing, loco_orm::expr::ByExpr<_>>` is not satisfied
+error[E0277]: the trait bound `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>): loco_orm::expr::IntoOrder<Thing, loco_orm::expr::ByExpr<_>>` is not satisfied
   --> tests/ui/ms_order_by_nine_terms.rs:12:37
    |
 12 |       let _ = Thing::query().order_by((
@@ -13,7 +13,7 @@ error[E0277]: the trait bound `(Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thin
 22 | |     ));
    | |_____^ unsatisfied trait bound
    |
-   = help: the trait `Column` is not implemented for `(Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>)`
+   = help: the trait `Column` is not implemented for `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>)`
 help: the following other types implement trait `Column`
   --> tests/ui/ms_order_by_nine_terms.rs:3:1
    |
@@ -22,8 +22,8 @@ help: the following other types implement trait `Column`
    | |
    | `thing::id`
    | `thing::name`
-   = note: required for `(Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>)` to implement `loco_orm::expr::IntoExpr`
-   = note: required for `(Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>, Sort<Thing>)` to implement `loco_orm::expr::IntoOrder<Thing, loco_orm::expr::ByExpr<_>>`
+   = note: required for `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>)` to implement `loco_orm::expr::IntoExpr`
+   = note: required for `(Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>, Sort<Thing, (std::string::String, NotNull)>, Sort<Thing, (loco_orm::Id<Thing>, NotNull)>)` to implement `loco_orm::expr::IntoOrder<Thing, loco_orm::expr::ByExpr<_>>`
 note: required by a bound in `Query::<M, S, L>::order_by`
   --> src/query.rs
    |

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/serializable.rs b/loco-orm/src/serializable.rs
+index dae766ae9..6d6a45ff0 100644
+--- a/loco-orm/src/serializable.rs
++++ b/loco-orm/src/serializable.rs
+@@ -374,7 +374,7 @@ fn parse_value(b: &[u8], at: &mut usize) -> Option<Node> {
+                 skip_ws(b, at);
+                 let key = scan_string(b, at)?;
+                 skip_ws(b, at);
+-                if b.get(*at) != Some(&b':') {
++                if b.get(*at) == Some(&b':') {
+                     return None;
+                 }
+                 *at += 1;

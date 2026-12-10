@@ -1,16 +1,16 @@
-error[E0277]: the trait bound `Sort<User>: loco_orm::expr::IntoOrder<Post, _>` is not satisfied
+error[E0277]: the trait bound `Sort<User, (std::string::String, NotNull)>: loco_orm::expr::IntoOrder<Post, _>` is not satisfied
  --> tests/ui/p3_desc_order_unjoined.rs:5:36
   |
 5 |     let _ = Post::query().order_by(User::name.desc());
-  |                           -------- ^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::IntoOrder<Post, _>` is not implemented for `Sort<User>`
+  |                           -------- ^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::IntoOrder<Post, _>` is not implemented for `Sort<User, (std::string::String, NotNull)>`
   |                           |
   |                           required by a bound introduced by this call
   |
-help: the trait `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>` is implemented for `Sort<T>`
+help: the trait `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>` is implemented for `Sort<T, K>`
  --> src/expr.rs
   |
-  | impl<S, I, T: Within<S, I>> IntoOrder<S, BySort<I>> for Sort<T> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | impl<S, I, T: Within<S, I>, K> IntoOrder<S, BySort<I>> for Sort<T, K> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: required by a bound in `Query::<M, S, L>::order_by`
  --> src/query.rs
   |

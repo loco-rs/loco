@@ -400,8 +400,14 @@ type is `Error::Decode`.
 
 ### 4.2 Composite primary keys
 
-> Not yet implemented — planned (deferred: composite-keys).
-```rust,ignore
+A foreign key of several columns is a tuple, in the key's order (Rails `foreign_key: [:shop_id, :invoice_number]`).
+On a `belongs_to` the fields are the model's own and map onto the target's key; on a `has_many` / `has_one` they are
+columns of the target and map onto this model's key. The number of fields must equal the width of the key and each
+field must have the key component's type, or the model does not compile. A nullable component makes the relation
+optional, and a row with any NULL component belongs to nobody.
+
+```rust
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[model(key = (shop_id, number))]
@@ -426,13 +432,16 @@ pub async fn lines(db: &Db) -> Result<()> {
     let invoice = Invoice::find((3, 1042), db).await?;
     let lines = invoice.related(Invoice::lines).all(db).await?;
     let both = Invoice::query().with(Invoice::lines).all(db).await?;
-    let _ = (lines, both);
+    let owner = InvoiceLine::query().join(InvoiceLine::invoice).all(db).await?;
+    let _ = (lines, both, owner);
     Ok(())
 }
 ```
 
-Find, preload, join and `in_list` on key tuples all work with composite keys; SQL
-row values are used where the dialect has them.
+Find, preload, join, `exists` and `in_list` on key tuples all work with composite keys. A composite key is never
+compared as a row value (`(a, b) IN (..)`): a join is `ON t.a = o.a AND t.b = o.b`, a preload is
+`(a = ? AND b = ?) OR (..)` in chunks, so SQLite and PostgreSQL send the same text. `querying.md` §108 lists the
+writers, `primary_key = (a, b)`, `touch` and `counter_cache` over a composite link.
 
 ### 4.3 Self joins
 
@@ -610,6 +619,32 @@ Rails needs `inverse_of` so that `author.books.first.author` is the same object 
 parent nor a lazy read, so there is no `inverse_of` option (D95): the attribute is a
 compile error that says so. `.with(Author::books.with(Book::author))` loads the
 authors again in one statement and returns equal values.
+
+### 7.4 Records that are not stored yet
+
+Rails lets a new record hold a collection (`author.books << book`, `author.book_ids = [1, 2]`)
+and answers reads without touching the database. Loco splits that in two, and neither sends a
+statement until the save:
+
+- **Reading a relation of a create shape.** `Author::new().name("David").related(Author::books)`
+  is the relation the database holds for the values the shape sets: one statement when the
+  link's key is set, and none when it is not (the null relation, `WHERE key IS NULL AND (1=0)`;
+  `.all`, `.count`, `.pluck`, `.sum` answer `[]`, `0`, `[]`, `0`, and `.first` answers `None`).
+  A `belongs_to` of a shape whose foreign key is unset is `None`, also with no statement.
+- **Holding records for the save.** A [`Graph`] keeps what is attached. `.has_many(..)`,
+  `.belongs_to(..)` and `.set_ids(..)` add, `.detach(..)` takes a record back, and
+  `.attached(rel)`, `.targets(rel)` and `.ids(rel)` read the graph (Rails `size`, `to_a` and
+  `book_ids` of a record that is not stored); `.save(db)` writes everything in one transaction.
+
+```rust,ignore
+let graph = Graph::create(Company::new().name("Some Company"))
+    .set_ids(Company::contracts, [a.id, b.id]);
+assert_eq!(graph.ids(Company::contracts), vec![a.id, b.id]); // nothing was read
+let company = graph.save(db).await?; // links both contracts to the new company
+```
+
+`ids(rel)` answers the keys `set_ids` was given, in order, and `[]` when none was. Rails' `loaded?`
+has no counterpart: a relation is a query, not a cached collection (§7.1).
 
 ## 8. Reference
 
