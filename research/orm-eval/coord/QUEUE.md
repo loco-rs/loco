@@ -23,7 +23,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 12. [CLAIMED XF 14:44, D1850] Corpus app "validations": uniqueness (scope, case_sensitive, conditions), presence of associations, numericality/length/format/inclusion, custom validators, validate on: contexts, errors.details/full_messages.
 13. [CLAIMED XA 14:45, D1851] Corpus app "attributes": attribute API custom types, normalizes, serialize/store/store_accessor, enum (prefix/suffix/scopes/validate), readonly attributes, attr changes (saved_changes, previous_changes, will_save_change_to).
 14. [CLAIMED XJ 14:47, D1852] Corpus app "inheritance": delegated_type, STI with custom inheritance_column, abstract classes, becomes/becomes!, type casting of STI on find, polymorphic over STI.
-15. Corpus app "replicas": connected_to roles (reading/writing), prevent_writes, replica lag tolerance where Loco has it; whatever multi-db Loco supports, compared with Rails.
+15. [CLAIMED XC 14:48, D1853] Corpus app "replicas": connected_to roles (reading/writing), prevent_writes, replica lag tolerance where Loco has it; whatever multi-db Loco supports, compared with Rails.
 16. [CLAIMED XF 14:43, D1849] default_timezone :local as a per-connection option (bind/decode/arrays/ranges/COPY/literals), code after base merge.
 
 ## Coordinator-only (not for units)
