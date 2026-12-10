@@ -52,6 +52,18 @@ pub fn serialize_opt<T: RailsTime, S: Serializer>(t: &Option<T>, s: S) -> Result
 
 // ---- Time zones (Rails `Time.zone`, `time_zone_aware_attributes`; D1838 over D1424) -----------
 
+/// A time zone name or time that Rails' `Time.zone` would refuse (`ArgumentError`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ZoneError(pub String);
+
+impl std::fmt::Display for ZoneError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ZoneError {}
+
 /// A time zone for time-zone-aware attributes: Rails' `Time.zone` as a value, since a
 /// loco-orm call reads no ambient state (D61).
 ///
@@ -69,7 +81,7 @@ pub fn serialize_opt<T: RailsTime, S: Serializer>(t: &Option<T>, s: S) -> Result
 /// let stored = pacific.parse("2016-01-01 10:00:00")?;           // 18:00 UTC
 /// assert_eq!(stored.to_rfc3339(), "2016-01-01T18:00:00+00:00");
 /// assert_eq!(pacific.local(stored).to_rfc3339(), "2016-01-01T10:00:00-08:00");
-/// # Ok::<(), loco_orm::Error>(())
+/// # Ok::<(), loco_orm::rails_time::ZoneError>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Zone(chrono_tz::Tz);
@@ -84,12 +96,12 @@ impl Zone {
     /// A zone by IANA name (`"America/Los_Angeles"`, which `Time.zone = ..` also accepts).
     ///
     /// # Errors
-    /// `Error::Configuration` for a name the time zone database does not have (Rails raises
+    /// `ZoneError` for a name the time zone database does not have (Rails raises
     /// `ArgumentError: Invalid Timezone`).
-    pub fn named(name: &str) -> crate::Result<Self> {
+    pub fn named(name: &str) -> Result<Self, ZoneError> {
         name.parse::<chrono_tz::Tz>()
             .map(Self)
-            .map_err(|_| crate::Error::Configuration(format!("Invalid Timezone: {name}")))
+            .map_err(|_| ZoneError(format!("Invalid Timezone: {name}")))
     }
 
     /// The zone's name.
@@ -122,8 +134,8 @@ impl Zone {
     /// written.
     ///
     /// # Errors
-    /// `Error::Configuration` for text that is not a date and time.
-    pub fn parse(&self, text: &str) -> crate::Result<DateTime<Utc>> {
+    /// `ZoneError` for text that is not a date and time.
+    pub fn parse(&self, text: &str) -> Result<DateTime<Utc>, ZoneError> {
         let text = text.trim();
         if let Ok(t) = DateTime::parse_from_rfc3339(text) {
             return Ok(t.with_timezone(&Utc));
@@ -141,9 +153,7 @@ impl Zone {
                 return Ok(self.at(wall));
             }
         }
-        Err(crate::Error::Configuration(format!(
-            "invalid time {text:?} for Time.zone.parse"
-        )))
+        Err(ZoneError(format!("invalid time {text:?} for Time.zone.parse")))
     }
 
     /// A stored instant as the zone shows it (`TimeWithZone`): same instant, this zone's offset.

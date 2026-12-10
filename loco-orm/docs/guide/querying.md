@@ -10669,7 +10669,7 @@ is opened, so a misspelt double-quoted identifier is an error instead of a silen
 real column and single-quoted literals are untouched. The default is off, as in Rails. On PostgreSQL the option is a
 documented no-op. The only `unsafe` is one `sqlite3_db_config` call in the tiny `loco-orm-sqlite-ffi` crate; `loco-orm`
 itself keeps `forbid(unsafe_code)`.
-SQLite has no row locks or serializable conflicts; a busy database is `LockTimeout`.
+SQLite has no row locks or serializable conflicts; a busy database is `StatementTimeout`, as Rails maps `SQLite3::BusyException` (D1838).
 
 ## 217. PostgreSQL extensions (SA, D953)
 
@@ -13359,8 +13359,9 @@ serialisable transaction `SerializationFailure` (both retryable), a lock wait ov
 `LockTimeout`, a statement over `statement_timeout` `StatementTimeout` (not retryable), an
 exhausted pool `PoolTimeout`, a closed pool `PoolClosed`, a write on a read-only session
 `ReadOnly`, and a cut connection `ConnectionLost { phase }` where `BeforeSend` and `InTransaction`
-are safe to retry and `AutocommitWrite` and `Commit` leave the outcome unknown. SQLite maps both
-`SQLITE_BUSY` and `SQLITE_BUSY_SNAPSHOT` to `LockTimeout`; only the first is helped by a longer
+are safe to retry and `AutocommitWrite` and `Commit` leave the outcome unknown. SQLite maps
+`SQLITE_BUSY` and its subcodes (`SQLITE_BUSY_SNAPSHOT`) to `StatementTimeout`, as Rails does (D1838; not retryable, a caller
+that retries a busy write says so), and `SQLITE_LOCKED` to `LockTimeout`; only a plain busy is helped by a longer
 `busy_timeout`. `#[db_enum(native = "type")]` and `Vec<T>` columns round-trip on PostgreSQL
 (`kpi12_types`), and `distinct_on` is `Unsupported` on SQLite (`kpi12_distinct`).
 
@@ -14350,3 +14351,21 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 `opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
+
+
+## 500. Time-zone-aware attributes (XG, D1838)
+
+`loco_orm::rails_time::Zone` is Rails' `Time.zone` as a value (no ambient zone). The database keeps the UTC
+instant; the zone converts at the edges, as `time_zone_aware_attributes` does.
+
+```rust
+use loco_orm::rails_time::Zone;
+let pacific = Zone::named("America/Los_Angeles")?;
+let stored = pacific.parse("2016-07-01 10:15:00")?;            // assign: read in the zone, 17:15 UTC
+assert_eq!(pacific.local(stored).to_rfc3339(), "2016-07-01T10:15:00-07:00"); // read: shown in the zone
+# Ok::<(), loco_orm::rails_time::ZoneError>(())
+```
+
+`parse` follows `Time.zone.parse`: a string with its own offset keeps it; a wall time that happens twice is the
+earlier one and one that never happens moves on by the gap. Names are IANA. Tested on SQLite and PostgreSQL (scalar and
+`timestamptz[]`) in `tests/d1838_time_zone.rs`.
