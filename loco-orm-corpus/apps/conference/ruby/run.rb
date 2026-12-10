@@ -152,7 +152,9 @@ STEPS["C07"] = lambda do
     unrated: Talk.where.missing(:ratings).order(:id).pluck(:id),
     leads: Speaker.where(id: Appearance.where(role: "lead").select(:speaker_id)).order(:id).pluck(:name),
     left: Track.left_joins(:talks).where(level: 2).order("tracks.id", "talks.id").pluck("tracks.name", "talks.title"),
-    conf_no_talks: Conference.left_joins(:talks).where(talks: { id: nil }).distinct.pluck(:name),
+    conf_no_talks: Conference.where.missing(:talks).distinct.order(:name).pluck(:name),
+    track_no_speakers: Track.where.missing(:speakers).distinct.order(:name).pluck(:name),
+    conf_no_speakers: Conference.where.missing(:speakers).distinct.order(:name).pluck(:name),
     conf_none: Conference.where.not(id: Track.joins(:talks).select(:conference_id)).pluck(:name) }
 end
 

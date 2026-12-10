@@ -864,6 +864,8 @@ let (book, (author, ())) = first.into_parts();   // the Book, and what was loade
 | `R.filter(c)`, `R.order_by(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `with` loads |
 | `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (querying §115) | refine what `with` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
+| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `with` loads |
+| `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists (over a `through` chain Rails' `where.missing`, a left join along the chain) |
 | `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _, _>(condition)` | join |
 | `Model::query().with(R).preload(rows, db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
 | `record.assoc(R).push(&target, db)`, `.delete(&target, db)`, `.replace(&targets, db)`, `.set_ids(ids, db)` | write a habtm or a `through` over a pure join model |

@@ -4404,27 +4404,52 @@ pub trait RelationOps: Relation {
         Ok(Cond::from_node(eq_sets(hop.from_table, sets)))
     }
 
-    /// Source rows that have no related row (`NOT EXISTS`).
+    /// Source rows that have no related row. One link is `NOT EXISTS`; a `through` chain follows
+    /// Rails' `where.missing`, a `LEFT OUTER JOIN` along the whole chain with the last table's
+    /// key `IS NULL`: a row is reported when any link on some path dead-ends, so an owner with
+    /// one empty middle row is missing even if its other middle rows lead somewhere (D1046).
+    /// Written as nested `EXISTS`, which selects the same rows without repeating them.
     fn missing(self) -> Cond<Self::Source> {
-        Cond::from_node(Node::Exists {
-            query: Box::new(subquery::<Self>(None)),
-            negated: true,
-        })
+        Cond::from_node(missing_node(&Self::hops(), <Self::Target as Model>::TABLE))
     }
 }
 
 impl<R: Relation> RelationOps for R {}
 
+/// `missing` over `hops`: `NOT EXISTS` of the first link, or a first-link row for which the rest
+/// is missing in turn (the `LEFT JOIN` chain keeps a row whose path stops at any link).
+fn missing_node(hops: &[Hop], target: &'static str) -> Node {
+    let first_only = subquery_hops(&hops[..hops.len().min(1)], target, None);
+    let none = Node::Exists {
+        query: Box::new(first_only),
+        negated: true,
+    };
+    if hops.len() < 2 {
+        return none;
+    }
+    // The rest, correlated with the first link's row (its table is the rest's outer row).
+    let rest = missing_node(&hops[1..], target);
+    let inner = subquery_hops(&hops[..1], target, Some(rest));
+    let some_dead_end = Node::Exists {
+        query: Box::new(inner),
+        negated: false,
+    };
+    Node::Binary(Box::new(none), BinOp::Or, Box::new(some_dead_end))
+}
+
 fn subquery<R: Relation>(filter: Option<Node>) -> SelectAst {
+    subquery_hops(&R::hops(), <R::Target as Model>::TABLE, filter)
+}
+
+fn subquery_hops(hops: &[Hop], target: &'static str, filter: Option<Node>) -> SelectAst {
     // A chain that ends in the outer row's own table is refused by `chain_select_in`.
-    let hops = R::hops();
     let (mut ast, first) = chain_select_in(
-        &hops,
-        <R::Target as Model>::TABLE,
+        hops,
+        target,
         Vec::new(),
         hops.first().map(|hop| hop.from_table),
     );
-    let source = R::hops().first().map(|hop| hop.source_node(hop.from_table));
+    let source = hops.first().map(|hop| hop.source_node(hop.from_table));
     if let Some(source) = source {
         ast.and_filter(eq_nodes(first, source));
     }

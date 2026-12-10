@@ -2365,3 +2365,4 @@ D1501 (CW, KPI 9 tasks 11-20). 7/10 first try, 9/10 after one edit; four guide-g
 | D980 | RF | Encryption impossible-by-type rows ported as trybuild compile_fail probes (7), coordinator ruling class A | decisions/D980.md |
 | D981 | RF | Encryption string attribute names (`Model::column_named`/`DynColumn`), declaration listeners, `Encrypted<S>` serde dump/load; coordinator ruling class C | decisions/D981.md |
 | D982 | RF | Encryption rows ruled n/a by coordinator (forced_encoding x7, validate_column_sizes) reported, not edited | decisions/D982.md |
+| D1046 | BE | `missing()` over a `through` chain follows Rails (left join along the chain, nested EXISTS); 1/2/3-hop tests; C07 uses missing() directly | decisions/D1046.md |
