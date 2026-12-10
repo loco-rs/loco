@@ -509,6 +509,11 @@ pub fn new_record_changes<M: Model>(values: &[(&'static str, Bind)]) -> Vec<Attr
             continue;
         };
         out.retain(|c| c.column.name != *name);
+        // A lock column starts at 0 (Rails' lock type reads NULL as 0), so a new record's 0 is
+        // no change.
+        if M::LOCK_VERSION == Some(*name) && matches!(bind, Bind::I32(0) | Bind::I64(0)) {
+            continue;
+        }
         let initial = initial.iter().find(|(n, _)| n == name).map(|(_, b)| b);
         if matches!(bind, Bind::Null(_)) && initial.is_none() {
             continue;

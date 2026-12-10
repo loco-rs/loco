@@ -839,8 +839,17 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
         let (skip, contexts) = take_marks(row);
         // Rails `InsertAll#verify_attributes` (insert_all.rb:206-210): every row names the
         // same columns as the first (D1838; supersedes D1117's per-row DEFAULT).
-        let keys: std::collections::BTreeSet<&'static str> =
-            row.iter().map(|(name, _)| *name).collect();
+        // A row that leaves out the primary key is Rails' `{ id: nil, .. }`: the database numbers
+        // it (`DEFAULT`), whatever the other rows name, so the key is not compared.
+        let keys: std::collections::BTreeSet<&'static str> = row
+            .iter()
+            .map(|(name, _)| *name)
+            .filter(|name| {
+                !M::COLUMNS
+                    .iter()
+                    .any(|c| c.name == *name && c.primary_key && c.has_default)
+            })
+            .collect();
         match &first {
             None => first = Some(keys),
             Some(expected) if *expected != keys => {

@@ -61,12 +61,19 @@ impl Plan {
     /// Ask for the rows of `keys` read by the statement `shape` (its key list empty); `build`
     /// makes the statement for a chunk of keys.
     pub(crate) fn add(&mut self, shape: SelectAst, keys: Vec<Bind>, build: BuildFn) {
-        let at = match self
-            .entries
-            .iter()
-            .position(|entry| !entry.ran && entry.shape == shape)
-        {
-            Some(at) => at,
+        let at = match self.entries.iter().position(|entry| {
+            !entry.ran && (entry.shape == shape || star_twin(&entry.shape, &shape))
+        }) {
+            Some(at) => {
+                // A middle stage (`t.*`) and a plain read of the same table share one statement
+                // (Rails' preloader reads `t.*` once for both): the one that names its columns
+                // stays, the middle stage finds its keys by name.
+                if is_star(&self.entries[at].shape) && !is_star(&shape) {
+                    self.entries[at].shape = shape;
+                    self.entries[at].build = build;
+                }
+                at
+            }
             None => {
                 self.entries.push(PlanEntry {
                     shape,
@@ -173,9 +180,25 @@ impl Fetched {
     pub(crate) fn rows(&self, shape: &SelectAst) -> impl Iterator<Item = &crate::driver::Row> {
         self.entries
             .iter()
-            .filter(move |(known, _)| known == shape)
+            .filter(move |(known, _)| known == shape || star_twin(known, shape))
             .flat_map(|(_, rows)| rows.iter())
     }
+}
+
+/// A statement that reads `t.*` of its table (a middle stage of a through chain).
+fn is_star(shape: &SelectAst) -> bool {
+    matches!(shape.columns.as_slice(), [Node::TableStar(_)])
+}
+
+/// Two statements that differ only in the columns, one of them reading `t.*`.
+fn star_twin(a: &SelectAst, b: &SelectAst) -> bool {
+    if is_star(a) == is_star(b) {
+        return false;
+    }
+    let (mut a, mut b) = (a.clone(), b.clone());
+    a.columns.clear();
+    b.columns.clear();
+    a == b
 }
 
 /// How many target rows a relation reaches from one source row.

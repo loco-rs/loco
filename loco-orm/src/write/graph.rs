@@ -702,12 +702,20 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     /// the attached records only (a stored owner's are counted against the table instead,
     /// see [`Graph::size_failures`]).
     fn check(&self, sized: bool) -> Result<(), ValidationErrors> {
+        self.check_as(sized, true)
+    }
+
+    /// [`check`](Self::check); `own` false leaves the owner's own rules out (a stored record
+    /// attached to another graph with no changes is not validated again, Rails'
+    /// `changed_for_autosave?` guard in `association_valid?`).
+    fn check_as(&self, sized: bool, own: bool) -> Result<(), ValidationErrors> {
         let mut errors = ValidationErrors::new();
         if let Root::New(values) = &self.root {
             if let Err(own) = validate_new_rules::<M>(values) {
                 errors.nest_flat(&own);
             }
         } else if let Root::Existing(changes) = &self.root
+            && own
             && let Err(own) = changes.validate_rules()
         {
             errors.nest_flat(&own);
@@ -1059,7 +1067,8 @@ where
 {
     fn __validate(&self, errors: &mut ValidationErrors) {
         // A stored record's `size(..)` rules count the table too: `__resolve` files them.
-        if let Err(own) = self.check(!self.sizes_deferred()) {
+        let unchanged = matches!(&self.root, Root::Existing(changes) if !changes.is_changed());
+        if let Err(own) = self.check_as(!self.sizes_deferred(), !unchanged) {
             errors.nest_flat(&own);
         }
     }
