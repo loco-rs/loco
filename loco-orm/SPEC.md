@@ -3613,3 +3613,4 @@ Truncate (ST, D1418): `DatabaseTasks::{truncate, truncate_tables, truncate_model
 Encrypted clean-text candidate (RF, D985): on a `DOWNCASE` scheme `Encrypted::candidates` downcases the plaintext candidate like Rails' clean-text previous type.
 Vault corpus app (RF, D985): `loco-orm-corpus/apps/vault` runs 11 encrypted-attribute steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL.
 PG array fix (CW, D1505): `Vec<Box2D>` binds with the `;` element delimiter (`box[]`). NaN dirty-tracking is IN D788.
+PG array rows (CW, D1506): `Vec<Vec<T>>` and `Vec<Option<T>>` carry the Rails multi_dimensional and contains_nils rows; no new API.
