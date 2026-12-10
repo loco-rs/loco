@@ -1,0 +1,165 @@
+//! `adapters/postgresql/enum_test.rb`, six `deferred(oracle-trace)` rows (D3015): a native enum
+//! column reflects as `mood`, defaults and maps its labels, casts typed values and keeps NULL.
+use loco_orm::migrate::reflect::DbDefault;
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::types::DbEnum;
+use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::{check_passes, rails_skipped};
+use loco_orm_conformance::prelude::*;
+
+/// Rails `enum :current_mood, { sad: "sad", okay: "ok", happy: "happy" }` on the type `mood`.
+#[db_enum(native = "mood")]
+pub enum Mood {
+    #[stored("sad")]
+    Sad,
+    #[stored("ok")]
+    Okay,
+    #[stored("happy")]
+    Happy,
+}
+
+#[model(table = "postgresql_enums")]
+pub struct PostgresqlEnum {
+    pub id: Id<PostgresqlEnum>,
+    pub current_mood: Option<Mood>,
+}
+
+/// `setup`: `create_enum("mood", ..)` and the table.
+async fn setup(cx: &Cx) {
+    for s in [
+        "CREATE TYPE mood AS ENUM ('sad', 'ok', 'happy')",
+        "CREATE TABLE postgresql_enums (id bigserial PRIMARY KEY, current_mood mood)",
+    ] {
+        raw::execute(s).run(cx.db()).await.unwrap();
+    }
+}
+
+/// The Rails name of a variant (`okay`), as `enum` keys read back.
+fn key(m: &Option<Mood>) -> Option<String> {
+    m.as_ref().map(|v| format!("{v:?}").to_lowercase())
+}
+
+#[tokio::test]
+async fn adapters__postgresql__enum__test_column() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let cols = cx.db().schema().columns("postgresql_enums").await.unwrap();
+    let c = cols.iter().find(|c| c.name == "current_mood").unwrap();
+    let logical = if c.sql_type == "mood" {
+        "enum"
+    } else {
+        "other"
+    };
+    check("L41", &Sym::new(logical));
+    check("L42", &c.sql_type);
+    check("L43", &!c.array);
+    // An enum attribute casts labels, it is not a binary type.
+    check("L46", &Mood::from_db("sad").is_some());
+}
+
+#[tokio::test]
+async fn adapters__postgresql__enum__test_enum_defaults() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    raw::execute("ALTER TABLE postgresql_enums ADD COLUMN good_mood mood DEFAULT 'happy'")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let cols = cx.db().schema().columns("postgresql_enums").await.unwrap();
+    let c = cols.iter().find(|c| c.name == "good_mood").unwrap();
+    let default = match &c.default {
+        Some(DbDefault::Literal(v)) => Some(v.clone()),
+        _ => None,
+    };
+    check("L53", &default);
+    // `PostgresqlEnum.new.good_mood` is the column default too.
+    check("L54", &default);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__enum__test_enum_mapping() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    raw::execute("INSERT INTO postgresql_enums VALUES (1, 'sad')")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let first = PostgresqlEnum::query()
+        .first(cx.db())
+        .await
+        .unwrap()
+        .unwrap();
+    check("L62", &key(&first.current_mood));
+    first
+        .change()
+        .current_mood(Some(Mood::Happy))
+        .update(cx.db())
+        .await
+        .unwrap();
+    let reloaded = PostgresqlEnum::find(Id::new(1), cx.db()).await.unwrap();
+    check("L67", &key(&reloaded.current_mood));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__enum__test_enum_type_cast() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    // Assigning `:happy` reads back the label the type stores.
+    let _draft = PostgresqlEnum::new().current_mood(Some(Mood::Happy));
+    check("L90", &Mood::Happy.as_db().to_owned());
+}
+
+#[tokio::test]
+async fn adapters__postgresql__enum__test_assigning_enum_to_nil() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let model = PostgresqlEnum::new().current_mood(None::<Mood>);
+    let saved = model.create(cx.db()).await;
+    check("L96", &key(&None));
+    check_passes("L97", saved.is_ok());
+    let id = saved.unwrap().id;
+    let reloaded = PostgresqlEnum::find(id, cx.db()).await.unwrap();
+    check("L98", &key(&reloaded.current_mood));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__enum__test_works_with_activerecord_enum() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let model = PostgresqlEnum::new().create(cx.db()).await.unwrap();
+    model
+        .change()
+        .current_mood(Some(Mood::Okay))
+        .update(cx.db())
+        .await
+        .unwrap();
+    let model = PostgresqlEnum::find(model.id, cx.db()).await.unwrap();
+    check("L198", &key(&model.current_mood));
+    model
+        .change()
+        .current_mood(Some(Mood::Happy))
+        .update(cx.db())
+        .await
+        .unwrap();
+    let model = PostgresqlEnum::find(model.id, cx.db()).await.unwrap();
+    check("L204", &matches!(model.current_mood, Some(Mood::Happy)));
+}

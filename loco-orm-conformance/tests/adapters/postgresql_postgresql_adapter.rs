@@ -38,7 +38,7 @@ async fn cleanup(m: &Mig, schema: Option<&str>) {
         .await
         .ok();
     // The shared database has `hstore` installed for the other tests; put it back.
-    m.execute("CREATE EXTENSION IF NOT EXISTS hstore")
+    m.execute("CREATE EXTENSION IF NOT EXISTS hstore SCHEMA public")
         .await
         .ok();
 }

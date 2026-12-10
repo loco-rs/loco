@@ -11,7 +11,8 @@ area = "adapters"
 ruby = "test_tsvector_column"
 class = "PostgresqlFullTextTest"
 kind = "def"
-status = "deferred(pg-tsvector)"
+status = "port"
+decision = "D3206"
 
 [[test]]
 id = "adapters__postgresql__full_text__test_update_tsvector"
@@ -20,7 +21,8 @@ area = "adapters"
 ruby = "test_update_tsvector"
 class = "PostgresqlFullTextTest"
 kind = "def"
-status = "deferred(pg-tsvector)"
+status = "port"
+decision = "D3206"
 
 [[test]]
 id = "adapters__postgresql__full_text__test_schema_dump_with_shorthand"

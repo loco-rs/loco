@@ -54,6 +54,18 @@ async fn adapters__postgresql__connection__test_reconnection_after_actual_discon
 }
 
 #[tokio::test]
+async fn adapters__postgresql__connection__test_set_session_variable_true() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let db = connect_with("debug_print_plan", SessionValue::On)
+        .await
+        .unwrap();
+    check("L166", &show_rows(&db, "DEBUG_PRINT_PLAN").await);
+}
+
+#[tokio::test]
 async fn adapters__postgresql__connection__test_set_session_variable_false() {
     if rails_skipped() {
         return;
