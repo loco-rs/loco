@@ -15,7 +15,10 @@ async fn reset(db: &Db, table: &str) {
     if db.dialect() == loco_orm::Dialect::Postgres {
         r.unwrap();
     } else {
-        assert!(matches!(r, Err(loco_orm::Error::Unsupported { .. })), "{r:?}");
+        assert!(
+            matches!(r, Err(loco_orm::Error::Unsupported { .. })),
+            "{r:?}"
+        );
     }
 }
 
@@ -47,7 +50,10 @@ async fn run(url: &str) {
     }
 
     // Movie.delete_all; reset_pk_sequence!; Movie.create -> id 1
-    raw::execute("DELETE FROM xb_movies").run(&db).await.unwrap();
+    raw::execute("DELETE FROM xb_movies")
+        .run(&db)
+        .await
+        .unwrap();
     reset(&db, "xb_movies").await;
     raw::execute("INSERT INTO xb_movies (name) VALUES ('fight club')")
         .run(&db)
@@ -80,7 +86,10 @@ async fn run(url: &str) {
         .run(&db)
         .await
         .unwrap();
-    raw::execute("DELETE FROM xb_subscribers").run(&db).await.unwrap();
+    raw::execute("DELETE FROM xb_subscribers")
+        .run(&db)
+        .await
+        .unwrap();
     reset(&db, "xb_subscribers").await;
     raw::execute("INSERT INTO xb_subscribers (nick, name) VALUES ('bob drake', 'robert drake')")
         .run(&db)

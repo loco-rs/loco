@@ -26,21 +26,44 @@ steps! {
 fn token_ok(t: &Option<Uuid>) -> Value {
     t.as_ref().map_or(Value::Null, |t| {
         let t = t.to_string();
-        json!(t.len() >= 32 && t.len() <= 36 && t.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase() || c == '-'))
+        json!(
+            t.len() >= 32
+                && t.len() <= 36
+                && t.chars()
+                    .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase() || c == '-')
+        )
     })
 }
 
 fn recent(t: &Option<NaiveDateTime>) -> Value {
-    t.as_ref().map_or(Value::Null, |t| json!((Utc::now().naive_utc() - *t).num_seconds().abs() < 3600))
+    t.as_ref().map_or(Value::Null, |t| {
+        json!((Utc::now().naive_utc() - *t).num_seconds().abs() < 3600)
+    })
 }
 
-fn view(name: &Option<String>, qty: Option<i32>, status: &Option<String>, note: &Option<String>, total: Option<i32>, token: &Option<Uuid>, stamped: &Option<NaiveDateTime>) -> Value {
+fn view(
+    name: &Option<String>,
+    qty: Option<i32>,
+    status: &Option<String>,
+    note: &Option<String>,
+    total: Option<i32>,
+    token: &Option<Uuid>,
+    stamped: &Option<NaiveDateTime>,
+) -> Value {
     json!({"name": name, "qty": qty, "status": status, "note": note, "total": total,
            "token": token_ok(token), "stamped": recent(stamped)})
 }
 
 fn item_view(i: &Item) -> Value {
-    view(&i.name, i.qty, &i.status, &i.note, i.total, &i.token, &i.stamped_at)
+    view(
+        &i.name,
+        i.qty,
+        &i.status,
+        &i.note,
+        i.total,
+        &i.token,
+        &i.stamped_at,
+    )
 }
 
 async fn raw_row(db: &Db, id: i64) -> Value {
@@ -83,7 +106,13 @@ async fn f02(db: &Db) -> Value {
 
 /// F03 an explicit nil beats the default.
 async fn f03(db: &Db) -> Value {
-    let i = Item::new().name("b").qty(None).status(None).create(db).await.unwrap();
+    let i = Item::new()
+        .name("b")
+        .qty(None)
+        .status(None)
+        .create(db)
+        .await
+        .unwrap();
     json!({"created": item_view(&i), "raw": raw_row(db, *i.id.get()).await})
 }
 
@@ -122,7 +151,12 @@ async fn f07(db: &Db) -> Value {
     let b = Item::query().build(Item::new());
     let first = a.get(Item::ticket);
     let second = b.get(Item::ticket);
-    json!([first, second, a.get(Item::ticket), Item::query().build(Item::new()).get(Item::color)])
+    json!([
+        first,
+        second,
+        a.get(Item::ticket),
+        Item::query().build(Item::new()).get(Item::color)
+    ])
 }
 
 /// F08 the defaults a class reports (a transient attribute is listed as `~name`).

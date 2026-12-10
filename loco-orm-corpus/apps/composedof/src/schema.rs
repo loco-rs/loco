@@ -60,12 +60,18 @@ impl Composed<Customer> for Money {
         ])
     }
     fn blank() -> Cond<Customer> {
-        Cond::all_of([Customer::balance_cents.is_null(), Customer::balance_currency.is_null()])
+        Cond::all_of([
+            Customer::balance_cents.is_null(),
+            Customer::balance_currency.is_null(),
+        ])
     }
     fn compose(row: &Customer) -> Option<Self> {
         Some(Self {
             cents: row.balance_cents.unwrap_or(0),
-            currency: row.balance_currency.clone().unwrap_or_else(|| "USD".to_owned()),
+            currency: row
+                .balance_currency
+                .clone()
+                .unwrap_or_else(|| "USD".to_owned()),
         })
     }
     fn aggregate() -> AggregateInfo {
@@ -85,7 +91,10 @@ impl ComposedWrite<Customer> for Money {
 /// `converter: ->(value) { Money.new((value * 100).to_i, "USD") }`
 impl Convert<Customer, f64> for Money {
     fn convert(value: f64) -> Self {
-        Self { cents: (value * 100.0) as i32, currency: "USD".to_owned() }
+        Self {
+            cents: (value * 100.0) as i32,
+            currency: "USD".to_owned(),
+        }
     }
 }
 
@@ -111,13 +120,19 @@ impl Composed<Customer> for Address {
         ])
     }
     fn blank() -> Cond<Customer> {
-        Cond::all_of([Customer::address_street.is_null(), Customer::address_city.is_null()])
+        Cond::all_of([
+            Customer::address_street.is_null(),
+            Customer::address_city.is_null(),
+        ])
     }
     fn compose(row: &Customer) -> Option<Self> {
         if row.address_street.is_none() && row.address_city.is_none() {
             None
         } else {
-            Some(Self { street: row.address_street.clone(), city: row.address_city.clone() })
+            Some(Self {
+                street: row.address_street.clone(),
+                city: row.address_city.clone(),
+            })
         }
     }
     fn aggregate() -> AggregateInfo {
@@ -143,14 +158,20 @@ impl ComposedWrite<Customer> for Address {
 }
 impl ComposedNil<Customer> for Address {
     fn nil() -> Vec<Part<Customer>> {
-        vec![Part::null(Customer::address_street), Part::null(Customer::address_city)]
+        vec![
+            Part::null(Customer::address_street),
+            Part::null(Customer::address_city),
+        ]
     }
 }
 /// `converter: ->(value) { Address.new(*value.split(", ", 2)) }`
 impl Convert<Customer, &str> for Address {
     fn convert(value: &str) -> Self {
         let mut parts = value.splitn(2, ", ");
-        Self { street: parts.next().map(str::to_owned), city: parts.next().map(str::to_owned) }
+        Self {
+            street: parts.next().map(str::to_owned),
+            city: parts.next().map(str::to_owned),
+        }
     }
 }
 
@@ -170,8 +191,14 @@ impl AttributeType for GpsType {
         Ok(match input {
             AttributeInput::Text(text) => {
                 let mut parts = text.split(',');
-                let lat = parts.next().and_then(|p| p.trim().parse().ok()).unwrap_or(0.0);
-                let lon = parts.next().and_then(|p| p.trim().parse().ok()).unwrap_or(0.0);
+                let lat = parts
+                    .next()
+                    .and_then(|p| p.trim().parse().ok())
+                    .unwrap_or(0.0);
+                let lon = parts
+                    .next()
+                    .and_then(|p| p.trim().parse().ok())
+                    .unwrap_or(0.0);
                 Some(Gps { lat, lon })
             }
             _ => None,

@@ -28,7 +28,9 @@ steps! {
 static HOOK: AtomicBool = AtomicBool::new(false);
 
 fn iso(t: &Option<Timestamp>) -> Value {
-    t.as_ref().map_or(Value::Null, |t| json!(t.format("%Y-%m-%dT%H:%M:%S.%6fZ").to_string()))
+    t.as_ref().map_or(Value::Null, |t| {
+        json!(t.format("%Y-%m-%dT%H:%M:%S.%6fZ").to_string())
+    })
 }
 
 fn kind_text(k: &Option<Kind>) -> Value {
@@ -107,7 +109,9 @@ async fn d04(db: &Db) -> Value {
     let orig = find(db, 1).await;
     // The unsaved state of a record is a changeset; its dup is the create shape with those values.
     let pending = orig.clone().change().title("unsaved").views(99);
-    let d = Article::new_from(&orig).title(pending.attribute(Article::title).unwrap()).views(pending.attribute(Article::views).unwrap());
+    let d = Article::new_from(&orig)
+        .title(pending.attribute(Article::title).unwrap())
+        .views(pending.attribute(Article::views).unwrap());
     let mut changed: Vec<&str> = [
         ("body", d.will_save_change_to(Article::body)),
         ("kind", d.will_save_change_to(Article::kind)),
@@ -120,10 +124,13 @@ async fn d04(db: &Db) -> Value {
     .filter_map(|(n, on)| on.then_some(n))
     .collect();
     changed.sort_unstable();
-    let mut orig_changed: Vec<&str> = [("title", pending.will_save_change_to(Article::title)), ("views", pending.will_save_change_to(Article::views))]
-        .into_iter()
-        .filter_map(|(n, on)| on.then_some(n))
-        .collect();
+    let mut orig_changed: Vec<&str> = [
+        ("title", pending.will_save_change_to(Article::title)),
+        ("views", pending.will_save_change_to(Article::views)),
+    ]
+    .into_iter()
+    .filter_map(|(n, on)| on.then_some(n))
+    .collect();
     orig_changed.sort_unstable();
     json!({"title": d.attribute(Article::title), "views": d.attribute(Article::views), "changed": changed,
            "title_change": [Value::Null, d.attribute(Article::title)], "views_change": [0, d.attribute(Article::views)],
@@ -134,7 +141,8 @@ async fn d04(db: &Db) -> Value {
 fn dup(other: &Article) -> crate::schema::NewArticle<(Set, Set, Set)> {
     let d = Article::new_from(other);
     if HOOK.load(Ordering::Relaxed) {
-        d.slug(format!("{}-copy", other.slug)).title(format!("Copy of {}", other.title))
+        d.slug(format!("{}-copy", other.slug))
+            .title(format!("Copy of {}", other.title))
     } else {
         d
     }
@@ -162,7 +170,10 @@ async fn d05(db: &Db) -> Value {
 
 fn errors(e: &loco_orm::Error) -> Value {
     match e {
-        loco_orm::Error::Validation(v) => json!(v.details().map(|(c, k, _)| json!([c, k.code()])).collect::<Vec<_>>()),
+        loco_orm::Error::Validation(v) => json!(v
+            .details()
+            .map(|(c, k, _)| json!([c, k.code()]))
+            .collect::<Vec<_>>()),
         other => json!(format!("{other}")),
     }
 }
@@ -177,9 +188,15 @@ async fn d06(db: &Db) -> Value {
     let saved = dup(&orig).create(db).await;
     HOOK.store(false, Ordering::Relaxed);
     let h = saved.as_ref().ok();
-    let comments_orig = Comment::filter(Comment::article_id.eq(orig.id)).count(db).await.unwrap();
+    let comments_orig = Comment::filter(Comment::article_id.eq(orig.id))
+        .count(db)
+        .await
+        .unwrap();
     let comments_dup = match h {
-        Some(h) => Comment::filter(Comment::article_id.eq(h.id)).count(db).await.unwrap(),
+        Some(h) => Comment::filter(Comment::article_id.eq(h.id))
+            .count(db)
+            .await
+            .unwrap(),
         None => -1,
     };
     json!({"plain_saved": plain.is_ok(), "errors": plain.as_ref().err().map_or(json!([]), errors),
@@ -194,8 +211,14 @@ async fn d06(db: &Db) -> Value {
 /// D07 an STI record dups as its own class and keeps its kind.
 async fn d07(db: &Db) -> Value {
     let any = AnyArticle::find(Id::new(2), db).await.unwrap();
-    let AnyArticle::FeaturedArticle(f) = any else { return json!({"error": "not featured"}) };
-    let d = FeaturedArticle::new_from(&f).slug("beta-copy").create(db).await.unwrap();
+    let AnyArticle::FeaturedArticle(f) = any else {
+        return json!({"error": "not featured"});
+    };
+    let d = FeaturedArticle::new_from(&f)
+        .slug("beta-copy")
+        .create(db)
+        .await
+        .unwrap();
     json!({"orig_class": "FeaturedArticle", "dup_class": "FeaturedArticle", "kind": DbEnum::as_db(&d.kind),
            "raw": raw_row(db, *d.id.get()).await})
 }
@@ -203,19 +226,34 @@ async fn d07(db: &Db) -> Value {
 /// D08 becomes: the same row as another class; becomes! also writes the kind.
 async fn d08(db: &Db) -> Value {
     let any = AnyArticle::find(Id::new(2), db).await.unwrap();
-    let AnyArticle::FeaturedArticle(f) = any else { return json!({"error": "not featured"}) };
+    let AnyArticle::FeaturedArticle(f) = any else {
+        return json!({"error": "not featured"});
+    };
     let a: Article = f.becomes().unwrap();
     let mut v = json!({"class": "Article", "id": a.id.get(), "persisted": true, "kind": kind_text(&a.kind)});
     let nil_row = find(db, 1).await;
     v["null_kind"] = match nil_row.becomes::<FeaturedArticle>() {
-        Err(_) => json!({"n_a": "a FeaturedArticle holds a Kind, never NULL: becoming it from a row with no kind is an error in Rust"}),
+        Err(_) => {
+            json!({"n_a": "a FeaturedArticle holds a Kind, never NULL: becoming it from a row with no kind is an error in Rust"})
+        }
         Ok(f) => json!(DbEnum::as_db(&f.kind)),
     };
-    v["shared"] = json!({"n_a": "becomes shares the attribute hash; a typed record has no shared state"});
-    let change = find(db, 1).await.becomes_as_changes::<FeaturedArticle>().unwrap();
+    v["shared"] =
+        json!({"n_a": "becomes shares the attribute hash; a typed record has no shared state"});
+    let change = find(db, 1)
+        .await
+        .becomes_as_changes::<FeaturedArticle>()
+        .unwrap();
     let kind_change = change.attribute_change(FeaturedArticle::kind);
-    v["bang_kind"] = json!(DbEnum::as_db(&change.attribute(FeaturedArticle::kind).unwrap()));
-    v["bang_kind_change"] = kind_change.map_or(Value::Null, |(was, now)| json!([was.as_ref().map(DbEnum::as_db), now.as_ref().map(DbEnum::as_db)]));
+    v["bang_kind"] = json!(DbEnum::as_db(
+        &change.attribute(FeaturedArticle::kind).unwrap()
+    ));
+    v["bang_kind_change"] = kind_change.map_or(Value::Null, |(was, now)| {
+        json!([
+            was.as_ref().map(DbEnum::as_db),
+            now.as_ref().map(DbEnum::as_db)
+        ])
+    });
     let saved = change.update(db).await.unwrap();
     v["raw_kind"] = json!(raw_row(db, 1).await[0]);
     v["after_save_lock"] = json!(saved.lock_version);
@@ -224,7 +262,13 @@ async fn d08(db: &Db) -> Value {
 
 /// D09 dup of a destroyed record, and of a dup.
 async fn d09(db: &Db) -> Value {
-    let x = Article::new().title("gone").slug("gone").views(0).create(db).await.unwrap();
+    let x = Article::new()
+        .title("gone")
+        .slug("gone")
+        .views(0)
+        .create(db)
+        .await
+        .unwrap();
     let title = x.title.clone();
     x.delete(db).await.unwrap();
     let d = Article::new().title(title.clone()).slug("gone2").views(0);

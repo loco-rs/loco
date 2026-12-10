@@ -4,7 +4,9 @@ use sqlx::{Connection, SqliteConnection};
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     #[allow(clippy::type_complexity)]
     let rows: &[(&str, Option<i32>, Option<&str>, Option<&str>, Option<&str>)] = &[

@@ -76,9 +76,19 @@ async fn exists_on_a_relation_that_joins_a_polymorphic_has_many() -> Result<()> 
             raw::execute(statement).run(&db).await?;
         }
         // Pad the tables so that the posts' key and the taggings' key differ.
-        Tagging::new().comment(Some("other".into())).create(&db).await?;
-        Tagging::new().comment(Some("other".into())).create(&db).await?;
-        let post = Post::new().title("Post").body("default").create(&db).await?;
+        Tagging::new()
+            .comment(Some("other".into()))
+            .create(&db)
+            .await?;
+        Tagging::new()
+            .comment(Some("other".into()))
+            .create(&db)
+            .await?;
+        let post = Post::new()
+            .title("Post")
+            .body("default")
+            .create(&db)
+            .await?;
         Tagging::new()
             .comment(Some("tagging comment".into()))
             .taggable(Some(Taggable::from(post.id)))
@@ -94,7 +104,12 @@ async fn exists_on_a_relation_that_joins_a_polymorphic_has_many() -> Result<()> 
 
         let rel = || tagged_with_comment("tagging comment");
         // exists?(title: ["Post"])
-        assert!(rel().filter(Post::title.in_list(vec!["Post"])).exists(&db).await?);
+        assert!(
+            rel()
+                .filter(Post::title.in_list(vec!["Post"]))
+                .exists(&db)
+                .await?
+        );
         // exists?(["title LIKE ?", "Post%"])
         assert!(rel().filter(Post::title.like("Post%")).exists(&db).await?);
         // exists?

@@ -4013,7 +4013,10 @@ impl<'a> Generator<'a> {
                     if nullable {
                         // The discriminator of an STI family stays strict: an unknown class name is
                         // an error (Rails `SubclassNotFound`), not NULL.
-                        let reader = if self.sti.is_some_and(|(sti_column, _)| *sti_column == field.ident) {
+                        let reader = if self
+                            .sti
+                            .is_some_and(|(sti_column, _)| *sti_column == field.ident)
+                        {
                             quote!(decode_nullable_strict)
                         } else {
                             quote!(decode_nullable)
@@ -9024,7 +9027,13 @@ impl<'a> Generator<'a> {
                 let already: Vec<Tokens> = slots
                     .iter()
                     .enumerate()
-                    .map(|(i, slot)| if i == position { quote!(#p::Set) } else { quote!(#slot) })
+                    .map(|(i, slot)| {
+                        if i == position {
+                            quote!(#p::Set)
+                        } else {
+                            quote!(#slot)
+                        }
+                    })
                     .collect();
                 impls.push(quote! {
                     impl<#(#others,)*> #new_shape<(#(#already,)*)> {
@@ -10604,9 +10613,14 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut by_name = false;
     let mut krate_path = None;
     if !args.is_empty() {
-        for meta in &syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args.clone())? {
+        for meta in &syn::parse::Parser::parse2(
+            Punctuated::<Meta, Token![,]>::parse_terminated,
+            args.clone(),
+        )? {
             match meta {
-                Meta::Path(path) if path.is_ident("int") || path.is_ident("float") => by_name = true,
+                Meta::Path(path) if path.is_ident("int") || path.is_ident("float") => {
+                    by_name = true
+                }
                 Meta::NameValue(pair) if pair.path.is_ident("crate") => {
                     krate_path = Some(crate_path(&pair.value)?);
                 }

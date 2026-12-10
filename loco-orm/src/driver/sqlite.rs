@@ -2,8 +2,8 @@
 
 use std::str::FromStr;
 
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use chrono::Timelike as _;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::Row as _;
 
 use super::{translate, JournalMode, PoolConfig, Row, RowInner, Synchronous};
@@ -553,7 +553,9 @@ pub(super) fn decimal_as_real(v: &Decimal) -> Option<f64> {
 fn truncate_16_digits(f: f64) -> Option<String> {
     let text = format!("{f:e}");
     let (mantissa, exp) = text.split_once('e')?;
-    let (sign, digits) = mantissa.strip_prefix('-').map_or(("", mantissa), |m| ("-", m));
+    let (sign, digits) = mantissa
+        .strip_prefix('-')
+        .map_or(("", mantissa), |m| ("-", m));
     let mut kept = 0;
     let mut out = String::new();
     for c in digits.chars() {
