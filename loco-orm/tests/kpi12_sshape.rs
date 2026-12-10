@@ -3979,6 +3979,7 @@ fn dp_tables(s: &mut Schema) {
     s.create_table("kh_dp_kids", |t| {
         t.id();
         t.references("parent_id", "kh_dp_parents")
+            .foreign_key(true)
             .on_delete(OnDelete::Cascade);
         t.string("label");
     });

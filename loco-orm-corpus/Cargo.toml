@@ -77,6 +77,10 @@ path = "apps/legacy/src/main.rs"
 name = "billing"
 path = "apps/billing/src/main.rs"
 
+[[bin]]
+name = "readonlyx"
+path = "apps/readonlyx/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
@@ -168,10 +172,6 @@ path = "apps/collections/src/main.rs"
 [[bin]]
 name = "sqllog"
 path = "apps/sqllog/src/main.rs"
-
-[[bin]]
-name = "readonlyx"
-path = "apps/readonlyx/src/main.rs"
 
 [[bin]]
 name = "stiassoc"
@@ -536,3 +536,7 @@ path = "apps/i18nerr/src/main.rs"
 [[bin]]
 name = "txcallbacksx2"
 path = "apps/txcallbacksx2/src/main.rs"
+
+[[bin]]
+name = "stinames"
+path = "apps/stinames/src/main.rs"

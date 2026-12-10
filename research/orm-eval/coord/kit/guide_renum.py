@@ -34,3 +34,8 @@ import glob
 for f in glob.glob(d+'*.md'):
     for h in re.findall(r'^## (\d+)\. ',open(f).read(),flags=re.M): heads[int(h)]+=1
 print('dup headings left:',[k for k,v in heads.items() if v>1])
+# Same title twice on one page (a merge kept both headings): report it; fix by hand.
+for f in glob.glob(d+'*.md'):
+    t=collections.Counter(re.findall(r'^## \d+\. (.*)$',open(f).read(),flags=re.M))
+    for k,v in t.items():
+        if v>1: print('DUPLICATE HEADING', f, k[:60])
