@@ -1,0 +1,219 @@
+## round HalfDown 0
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 1.0) - (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) ELSE ROUND((ABS("t"."n") * 1.0)) END) / 1.0 ELSE (CASE WHEN (ABS("t"."n") * 1.0) - (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) ELSE ROUND((ABS("t"."n") * 1.0)) END) / 1.0 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 1.0) - (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) ELSE ROUND((ABS("t"."n") * 1.0)) END) / 1.0 ELSE (CASE WHEN (ABS("t"."n") * 1.0) - (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) ELSE ROUND((ABS("t"."n") * 1.0)) END) / 1.0 END) | []
+## round HalfDown 2
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 100.0) - (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) ELSE ROUND((ABS("t"."n") * 100.0)) END) / 100.0 ELSE (CASE WHEN (ABS("t"."n") * 100.0) - (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) ELSE ROUND((ABS("t"."n") * 100.0)) END) / 100.0 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 100.0) - (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) ELSE ROUND((ABS("t"."n") * 100.0)) END) / 100.0 ELSE (CASE WHEN (ABS("t"."n") * 100.0) - (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) ELSE ROUND((ABS("t"."n") * 100.0)) END) / 100.0 END) | []
+## round HalfDown -1
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 0.1) - (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) ELSE ROUND((ABS("t"."n") * 0.1)) END) / 0.1 ELSE (CASE WHEN (ABS("t"."n") * 0.1) - (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) ELSE ROUND((ABS("t"."n") * 0.1)) END) / 0.1 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 0.1) - (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) ELSE ROUND((ABS("t"."n") * 0.1)) END) / 0.1 ELSE (CASE WHEN (ABS("t"."n") * 0.1) - (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) = 0.5 THEN (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) ELSE ROUND((ABS("t"."n") * 0.1)) END) / 0.1 END) | []
+## round HalfEven 0
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 1.0) - (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 1.0) / 2) ELSE ROUND((ABS("t"."n") * 1.0)) END) / 1.0 ELSE (CASE WHEN (ABS("t"."n") * 1.0) - (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 1.0) / 2) ELSE ROUND((ABS("t"."n") * 1.0)) END) / 1.0 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 1.0) - (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 1.0) / 2) ELSE ROUND((ABS("t"."n") * 1.0)) END) / 1.0 ELSE (CASE WHEN (ABS("t"."n") * 1.0) - (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 1.0) / 2) ELSE ROUND((ABS("t"."n") * 1.0)) END) / 1.0 END) | []
+## round HalfEven 2
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 100.0) - (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 100.0) / 2) ELSE ROUND((ABS("t"."n") * 100.0)) END) / 100.0 ELSE (CASE WHEN (ABS("t"."n") * 100.0) - (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 100.0) / 2) ELSE ROUND((ABS("t"."n") * 100.0)) END) / 100.0 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 100.0) - (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 100.0) / 2) ELSE ROUND((ABS("t"."n") * 100.0)) END) / 100.0 ELSE (CASE WHEN (ABS("t"."n") * 100.0) - (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 100.0) / 2) ELSE ROUND((ABS("t"."n") * 100.0)) END) / 100.0 END) | []
+## round HalfEven -1
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 0.1) - (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 0.1) / 2) ELSE ROUND((ABS("t"."n") * 0.1)) END) / 0.1 ELSE (CASE WHEN (ABS("t"."n") * 0.1) - (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 0.1) / 2) ELSE ROUND((ABS("t"."n") * 0.1)) END) / 0.1 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 0.1) - (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 0.1) / 2) ELSE ROUND((ABS("t"."n") * 0.1)) END) / 0.1 ELSE (CASE WHEN (ABS("t"."n") * 0.1) - (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) = 0.5 THEN 2 * ROUND((ABS("t"."n") * 0.1) / 2) ELSE ROUND((ABS("t"."n") * 0.1)) END) / 0.1 END) | []
+## round TowardZero 0
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) / 1.0 ELSE (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) / 1.0 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) / 1.0 ELSE (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) / 1.0 END) | []
+## round TowardZero 2
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) / 100.0 ELSE (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) / 100.0 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) / 100.0 ELSE (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) / 100.0 END) | []
+## round TowardZero -1
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) / 0.1 ELSE (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) / 0.1 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) / 0.1 ELSE (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) / 0.1 END) | []
+## round Floor 0
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END < (ABS("t"."n") * 1.0) THEN 1 ELSE 0 END) / 1.0 ELSE (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) / 1.0 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END < (ABS("t"."n") * 1.0) THEN 1 ELSE 0 END) / 1.0 ELSE (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) / 1.0 END) | []
+## round Floor 2
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END < (ABS("t"."n") * 100.0) THEN 1 ELSE 0 END) / 100.0 ELSE (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) / 100.0 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END < (ABS("t"."n") * 100.0) THEN 1 ELSE 0 END) / 100.0 ELSE (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) / 100.0 END) | []
+## round Floor -1
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END < (ABS("t"."n") * 0.1) THEN 1 ELSE 0 END) / 0.1 ELSE (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) / 0.1 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END < (ABS("t"."n") * 0.1) THEN 1 ELSE 0 END) / 0.1 ELSE (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) / 0.1 END) | []
+## round Ceiling 0
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) / 1.0 ELSE (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END < (ABS("t"."n") * 1.0) THEN 1 ELSE 0 END) / 1.0 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END) / 1.0 ELSE (CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 1.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 1.0) - 0.5) END < (ABS("t"."n") * 1.0) THEN 1 ELSE 0 END) / 1.0 END) | []
+## round Ceiling 2
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) / 100.0 ELSE (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END < (ABS("t"."n") * 100.0) THEN 1 ELSE 0 END) / 100.0 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END) / 100.0 ELSE (CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 100.0) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 100.0) - 0.5) END < (ABS("t"."n") * 100.0) THEN 1 ELSE 0 END) / 100.0 END) | []
+## round Ceiling -1
+sqlite: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) / 0.1 ELSE (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END < (ABS("t"."n") * 0.1) THEN 1 ELSE 0 END) / 0.1 END) | []
+postgres: DELETE FROM "t" WHERE (CASE WHEN "t"."n" < 0 THEN -(CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END) / 0.1 ELSE (CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END + CASE WHEN CASE WHEN (ABS("t"."n") * 0.1) < 1 THEN 0 ELSE ROUND((ABS("t"."n") * 0.1) - 0.5) END < (ABS("t"."n") * 0.1) THEN 1 ELSE 0 END) / 0.1 END) | []
+## between of sum
+sqlite: DELETE FROM "t" WHERE ("t"."a" + "t"."b") BETWEEN ? AND ("t"."a" + ?) | [I64(1), I64(2)]
+postgres: DELETE FROM "t" WHERE ("t"."a" + "t"."b") BETWEEN $1 AND ("t"."a" + $2) | [I64(1), I64(2)]
+## bitnot of sum
+sqlite: DELETE FROM "t" WHERE ~("t"."a" + "t"."b") | []
+postgres: DELETE FROM "t" WHERE ~("t"."a" + "t"."b") | []
+## cast of sum
+sqlite: DELETE FROM "t" WHERE CAST(("t"."a" + "t"."b") AS TEXT) | []
+postgres: DELETE FROM "t" WHERE CAST(("t"."a" + "t"."b") AS TEXT) | []
+## cast of column
+sqlite: DELETE FROM "t" WHERE CAST("t"."a" AS TEXT) | []
+postgres: DELETE FROM "t" WHERE CAST("t"."a" AS TEXT) | []
+## in list
+sqlite: DELETE FROM "t" WHERE "t"."a" IN (?, ?, ?) | [I64(1), I64(2), I64(3)]
+postgres: DELETE FROM "t" WHERE "t"."a" IN ($1, $2, $3) | [I64(1), I64(2), I64(3)]
+## not in empty
+sqlite: DELETE FROM "t" WHERE (1 = 1) | []
+postgres: DELETE FROM "t" WHERE (1 = 1) | []
+## composite key bind
+sqlite: DELETE FROM "t" WHERE "t"."a" = (?, ?, ?) | [I64(1), I64(2), I64(3)]
+postgres: DELETE FROM "t" WHERE "t"."a" = ($1, $2, $3) | [I64(1), I64(2), I64(3)]
+## contains
+sqlite: DELETE FROM "t" WHERE instr("t"."a", ?) > ? | [Text("x"), I32(0)]
+postgres: DELETE FROM "t" WHERE strpos("t"."a", $1) > $2 | [Text("x"), I32(0)]
+## contains empty
+sqlite: DELETE FROM "t" WHERE TRUE | []
+postgres: DELETE FROM "t" WHERE TRUE | []
+## starts
+sqlite: DELETE FROM "t" WHERE substr("t"."a", ?, length(?)) = ? | [I32(1), Text("x"), Text("x")]
+postgres: DELETE FROM "t" WHERE left("t"."a", length($1)) = $2 | [Text("x"), Text("x")]
+## ends
+sqlite: DELETE FROM "t" WHERE substr("t"."a", ? - length(?)) = ? | [I32(0), Text("xy"), Text("xy")]
+postgres: DELETE FROM "t" WHERE right("t"."a", length($1)) = $2 | [Text("xy"), Text("xy")]
+## array contains
+sqlite: ERR array operators is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE "t"."a" @> "t"."b" | []
+## array overlaps
+sqlite: ERR array operators is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE "t"."a" && "t"."b" | []
+## any of
+sqlite: ERR array operators is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE "t"."a" = ANY("t"."b") | []
+## pg operator
+sqlite: ERR PostgreSQL value-type operators is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE "t"."a" && "t"."b" | []
+## json contains
+sqlite: ERR jsonb containment is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE "t"."a" @> "t"."b" | []
+## regexp
+sqlite: ERR regexp match (~) is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE "t"."a" ~* $1 | [Text("^a")]
+## grouping Cube
+sqlite: ERR CUBE is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE CUBE ("t"."a", "t"."b") | []
+## grouping Rollup
+sqlite: ERR ROLLUP is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE ROLLUP ("t"."a", "t"."b") | []
+## grouping Sets
+sqlite: ERR GROUPING SETS is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE GROUPING SETS ("t"."a", "t"."b") | []
+## row
+sqlite: DELETE FROM "t" WHERE ("t"."a", ?) | [I64(1)]
+postgres: DELETE FROM "t" WHERE ("t"."a", $1) | [I64(1)]
+## extract Year
+sqlite: DELETE FROM "t" WHERE CAST(strftime('%Y', "t"."at") AS INTEGER) | []
+postgres: DELETE FROM "t" WHERE EXTRACT(YEAR FROM "t"."at") | []
+## extract Month
+sqlite: DELETE FROM "t" WHERE CAST(strftime('%m', "t"."at") AS INTEGER) | []
+postgres: DELETE FROM "t" WHERE EXTRACT(MONTH FROM "t"."at") | []
+## extract Day
+sqlite: DELETE FROM "t" WHERE CAST(strftime('%d', "t"."at") AS INTEGER) | []
+postgres: DELETE FROM "t" WHERE EXTRACT(DAY FROM "t"."at") | []
+## extract Hour
+sqlite: DELETE FROM "t" WHERE CAST(strftime('%H', "t"."at") AS INTEGER) | []
+postgres: DELETE FROM "t" WHERE EXTRACT(HOUR FROM "t"."at") | []
+## extract Minute
+sqlite: DELETE FROM "t" WHERE CAST(strftime('%M', "t"."at") AS INTEGER) | []
+postgres: DELETE FROM "t" WHERE EXTRACT(MINUTE FROM "t"."at") | []
+## extract Second
+sqlite: DELETE FROM "t" WHERE CAST(strftime('%S', "t"."at") AS INTEGER) | []
+postgres: DELETE FROM "t" WHERE EXTRACT(SECOND FROM "t"."at") | []
+## extract DayOfWeek
+sqlite: DELETE FROM "t" WHERE CAST(strftime('%w', "t"."at") AS INTEGER) | []
+postgres: DELETE FROM "t" WHERE EXTRACT(DOW FROM "t"."at") | []
+## extract DayOfYear
+sqlite: DELETE FROM "t" WHERE CAST(strftime('%j', "t"."at") AS INTEGER) | []
+postgres: DELETE FROM "t" WHERE EXTRACT(DOY FROM "t"."at") | []
+## extract Epoch
+sqlite: DELETE FROM "t" WHERE CAST(strftime('%s', "t"."at") AS INTEGER) | []
+postgres: DELETE FROM "t" WHERE EXTRACT(EPOCH FROM "t"."at") | []
+## extract Date
+sqlite: DELETE FROM "t" WHERE date("t"."at") | []
+postgres: DELETE FROM "t" WHERE EXTRACT(DATE FROM "t"."at") | []
+## extract no arg
+sqlite: ERR configuration: function called without an argument
+postgres: ERR configuration: function called without an argument
+## json JsonNumberAt
+sqlite: DELETE FROM "t" WHERE CASE WHEN json_type("t"."doc", '$."a"."b''c"') IN ('integer', 'real') THEN json_extract("t"."doc", '$."a"."b''c"') END | []
+postgres: DELETE FROM "t" WHERE CASE WHEN jsonb_typeof(jsonb_extract_path("t"."doc", 'a', 'b''c')) = 'number' THEN jsonb_extract_path_text("t"."doc", 'a', 'b''c')::float8 END | []
+## json JsonTextAt
+sqlite: DELETE FROM "t" WHERE CASE WHEN json_type("t"."doc", '$."a"."b''c"') = 'text' THEN json_extract("t"."doc", '$."a"."b''c"') END | []
+postgres: DELETE FROM "t" WHERE CASE WHEN jsonb_typeof(jsonb_extract_path("t"."doc", 'a', 'b''c')) = 'string' THEN jsonb_extract_path_text("t"."doc", 'a', 'b''c') END | []
+## json JsonBoolAt
+sqlite: DELETE FROM "t" WHERE CASE WHEN json_type("t"."doc", '$."a"."b''c"') IN ('true', 'false') THEN json_extract("t"."doc", '$."a"."b''c"') END | []
+postgres: DELETE FROM "t" WHERE CASE WHEN jsonb_typeof(jsonb_extract_path("t"."doc", 'a', 'b''c')) = 'boolean' THEN jsonb_extract_path_text("t"."doc", 'a', 'b''c')::boolean END | []
+## json quote key
+sqlite: ERR configuration: a JSON path needs a document and text keys
+postgres: ERR configuration: a JSON path needs a document and text keys
+## json no keys
+sqlite: ERR configuration: a JSON path needs a document and text keys
+postgres: ERR configuration: a JSON path needs a document and text keys
+## json non-text key
+sqlite: ERR configuration: a JSON path needs a document and text keys
+postgres: ERR configuration: a JSON path needs a document and text keys
+## ts_config
+sqlite: ERR full-text search is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE to_tsvector(CAST($1 AS regconfig), "t"."a") | [Text("english")]
+## ts_config no arg
+sqlite: ERR full-text search is not supported on Sqlite
+postgres: ERR configuration: function called without an argument
+## ts_setweight
+sqlite: ERR full-text search is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE setweight("t"."v", 'A') | []
+## multirange
+sqlite: ERR multirange columns is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE CASE WHEN "t"."m" IS NULL THEN NULL ELSE ARRAY(SELECT unnest("t"."m")) END | []
+## seconds_between
+sqlite: DELETE FROM "t" WHERE CAST(ROUND((julianday("t"."a") - julianday("t"."b")) * 86400000.0) / 1000 AS INTEGER) | []
+postgres: DELETE FROM "t" WHERE CAST(FLOOR(EXTRACT(EPOCH FROM ("t"."a" - "t"."b"))) AS BIGINT) | []
+## seconds_between 1 arg
+sqlite: ERR configuration: function called without an argument
+postgres: ERR configuration: function called without an argument
+## date
+sqlite: DELETE FROM "t" WHERE date("t"."a") | []
+postgres: DELETE FROM "t" WHERE CAST("t"."a" AS DATE) | []
+## date no arg
+sqlite: ERR configuration: function called without an argument
+postgres: ERR configuration: function called without an argument
+## add_days
+sqlite: DELETE FROM "t" WHERE date("t"."a", '-3 day') | []
+postgres: DELETE FROM "t" WHERE CAST("t"."a" + INTERVAL '-3 day' AS DATE) | []
+## days_between
+sqlite: DELETE FROM "t" WHERE CAST(julianday(date("t"."a")) - julianday(date("t"."b")) AS INTEGER) | []
+postgres: DELETE FROM "t" WHERE (CAST("t"."a" AS DATE) - CAST("t"."b" AS DATE)) | []
+## date_trunc
+sqlite: DELETE FROM "t" WHERE strftime('%Y-%m-01 00:00:00', "t"."a") | []
+postgres: DELETE FROM "t" WHERE date_trunc('month', "t"."a") | []
+## pg function
+sqlite: ERR PostgreSQL functions is not supported on Sqlite
+postgres: DELETE FROM "t" WHERE jsonb_typeof("t"."a") | []
+## count no arg
+sqlite: ERR configuration: function called without an argument
+postgres: ERR configuration: function called without an argument
+## row_number
+sqlite: DELETE FROM "t" WHERE ROW_NUMBER() | []
+postgres: DELETE FROM "t" WHERE ROW_NUMBER() | []
+## least
+sqlite: DELETE FROM "t" WHERE MIN("t"."a", "t"."b") | []
+postgres: DELETE FROM "t" WHERE LEAST("t"."a", "t"."b") | []
+## lower extra arg
+sqlite: DELETE FROM "t" WHERE LOWER("t"."a") | []
+postgres: DELETE FROM "t" WHERE LOWER("t"."a") | []
+## fragment
+sqlite: DELETE FROM "t" WHERE (a = ? AND b = '?' AND c = "?" AND d = ?) | [I64(1), I64(2)]
+postgres: DELETE FROM "t" WHERE (a = $1 AND b = '?' AND c = "?" AND d = $2) | [I64(1), I64(2)]
+## fragment quote in quote
+sqlite: DELETE FROM "t" WHERE (a = 'it"s ?' AND b = ?) | [I64(7)]
+postgres: DELETE FROM "t" WHERE (a = 'it"s ?' AND b = $1) | [I64(7)]
+## fragment too few
+sqlite: ERR configuration: too few binds for `a = ?`
+postgres: ERR configuration: too few binds for `a = ?`
+## fragment too many
+sqlite: ERR configuration: too many binds for `a = 1`
+postgres: ERR configuration: too many binds for `a = 1`

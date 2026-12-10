@@ -1565,3 +1565,424 @@ fn fragment<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {
     out.push(&chunk);
     Ok(())
 }
+
+/// D1427: a frozen transcript of the forms the seeded generator never reaches (rounding
+/// modes, date parts, JSON paths, full-text calls, fragments, dialect-only operators and
+/// `IN` lists written as literals), plus targeted select tests. Re-bless with
+/// `cargo test -p loco-orm --lib bless_expr_golden -- --ignored` and read the diff.
+#[cfg(test)]
+mod golden {
+    use super::*;
+    use crate::ast::{
+        DeleteAst, LockAst, LockStrength, LockWait, OrderAst, SelectAst, SetOp, TruncUnit,
+    };
+    use crate::render::dialect::{Postgres, Sqlite};
+    use crate::render::sql::SqlBuf;
+
+    const GOLDEN: &str = include_str!("testdata/st_expr_golden.txt");
+
+    fn c(name: &'static str) -> Node {
+        Node::Column {
+            table: "t",
+            column: name,
+        }
+    }
+    fn txt(s: &str) -> Node {
+        Node::Bind(Bind::Text(s.to_string()))
+    }
+    fn int(n: i64) -> Node {
+        Node::Bind(Bind::I64(n))
+    }
+    fn plus(a: Node, b: Node) -> Node {
+        a.binary(BinOp::Add, b)
+    }
+
+    fn cases() -> Vec<(String, Node)> {
+        let mut v: Vec<(String, Node)> = Vec::new();
+        let mut add = |label: &str, node: Node| v.push((label.to_string(), node));
+        for mode in [
+            RoundMode::HalfDown,
+            RoundMode::HalfEven,
+            RoundMode::TowardZero,
+            RoundMode::Floor,
+            RoundMode::Ceiling,
+        ] {
+            for digits in [0, 2, -1] {
+                add(
+                    &format!("round {mode:?} {digits}"),
+                    Node::Func(Func::RoundMode(mode, digits), vec![c("n")]),
+                );
+            }
+        }
+        add(
+            "between of sum",
+            Node::Between {
+                expr: Box::new(plus(c("a"), c("b"))),
+                low: Box::new(int(1)),
+                high: Box::new(plus(c("a"), int(2))),
+            },
+        );
+        add(
+            "bitnot of sum",
+            Node::BitNot(Box::new(plus(c("a"), c("b")))),
+        );
+        add(
+            "cast of sum",
+            Node::Cast(Box::new(plus(c("a"), c("b"))), LogicalType::Text),
+        );
+        add(
+            "cast of column",
+            Node::Cast(Box::new(c("a")), LogicalType::Text),
+        );
+        add(
+            "in list",
+            Node::In {
+                expr: Box::new(c("a")),
+                list: vec![int(1), int(2), int(3)],
+                negated: false,
+            },
+        );
+        add(
+            "not in empty",
+            Node::In {
+                expr: Box::new(c("a")),
+                list: vec![],
+                negated: true,
+            },
+        );
+        add(
+            "composite key bind",
+            c("a").binary(
+                BinOp::Eq,
+                Node::Bind(Bind::Row(vec![Bind::I64(1), Bind::I64(2), Bind::I64(3)])),
+            ),
+        );
+        add(
+            "contains",
+            Node::Contains {
+                expr: Box::new(c("a")),
+                literal: "x".into(),
+            },
+        );
+        add(
+            "contains empty",
+            Node::Contains {
+                expr: Box::new(c("a")),
+                literal: String::new(),
+            },
+        );
+        add(
+            "starts",
+            Node::StartsWith {
+                expr: Box::new(c("a")),
+                literal: "x".into(),
+            },
+        );
+        add(
+            "ends",
+            Node::EndsWith {
+                expr: Box::new(c("a")),
+                literal: "xy".into(),
+            },
+        );
+        add(
+            "array contains",
+            c("a").binary(BinOp::ArrayContains, c("b")),
+        );
+        add(
+            "array overlaps",
+            c("a").binary(BinOp::ArrayOverlaps, c("b")),
+        );
+        add("any of", c("a").binary(BinOp::AnyOf, c("b")));
+        add("pg operator", c("a").binary(BinOp::Pg("&&"), c("b")));
+        add("json contains", c("a").binary(BinOp::JsonContains, c("b")));
+        add(
+            "regexp",
+            Node::Regexp {
+                expr: Box::new(c("a")),
+                pattern: Box::new(txt("^a")),
+                negated: false,
+                case_insensitive: true,
+            },
+        );
+        for kind in [GroupingKind::Cube, GroupingKind::Rollup, GroupingKind::Sets] {
+            add(
+                &format!("grouping {kind:?}"),
+                Node::Grouping(kind, vec![c("a"), c("b")]),
+            );
+        }
+        add("row", Node::Row(vec![c("a"), int(1)]));
+        for part in [
+            DatePart::Year,
+            DatePart::Month,
+            DatePart::Day,
+            DatePart::Hour,
+            DatePart::Minute,
+            DatePart::Second,
+            DatePart::DayOfWeek,
+            DatePart::DayOfYear,
+            DatePart::Epoch,
+            DatePart::Date,
+        ] {
+            add(
+                &format!("extract {part:?}"),
+                Node::Func(Func::Extract(part), vec![c("at")]),
+            );
+        }
+        add(
+            "extract no arg",
+            Node::Func(Func::Extract(DatePart::Year), vec![]),
+        );
+        for f in [Func::JsonNumberAt, Func::JsonTextAt, Func::JsonBoolAt] {
+            add(
+                &format!("json {f:?}"),
+                Node::Func(f, vec![c("doc"), txt("a"), txt("b'c")]),
+            );
+        }
+        add(
+            "json quote key",
+            Node::Func(Func::JsonTextAt, vec![c("doc"), txt("a\"b")]),
+        );
+        add("json no keys", Node::Func(Func::JsonTextAt, vec![c("doc")]));
+        add(
+            "json non-text key",
+            Node::Func(Func::JsonTextAt, vec![c("doc"), int(1)]),
+        );
+        add(
+            "ts_config",
+            Node::Func(Func::TsConfig("to_tsvector"), vec![txt("english"), c("a")]),
+        );
+        add(
+            "ts_config no arg",
+            Node::Func(Func::TsConfig("to_tsvector"), vec![]),
+        );
+        add(
+            "ts_setweight",
+            Node::Func(Func::TsSetWeight('A'), vec![c("v")]),
+        );
+        add("multirange", Node::Func(Func::MultirangeRead, vec![c("m")]));
+        add(
+            "seconds_between",
+            Node::Func(Func::SecondsBetween, vec![c("a"), c("b")]),
+        );
+        add(
+            "seconds_between 1 arg",
+            Node::Func(Func::SecondsBetween, vec![c("a")]),
+        );
+        add("date", Node::Func(Func::Date, vec![c("a")]));
+        add("date no arg", Node::Func(Func::Date, vec![]));
+        add("add_days", Node::Func(Func::AddDays(-3), vec![c("a")]));
+        add(
+            "days_between",
+            Node::Func(Func::DaysBetween, vec![c("a"), c("b")]),
+        );
+        add(
+            "date_trunc",
+            Node::Func(Func::DateTrunc(TruncUnit::Month), vec![c("a")]),
+        );
+        add(
+            "pg function",
+            Node::Func(Func::Pg("jsonb_typeof"), vec![c("a")]),
+        );
+        add("count no arg", Node::Func(Func::Count, vec![]));
+        add("row_number", Node::Func(Func::RowNumber, vec![]));
+        add("least", Node::Func(Func::Least, vec![c("a"), c("b")]));
+        add(
+            "lower extra arg",
+            Node::Func(Func::Lower, vec![c("a"), c("b")]),
+        );
+        add(
+            "fragment",
+            Node::Fragment {
+                text: "a = ? AND b = '?' AND c = \"?\" AND d = ?".into(),
+                binds: vec![Bind::I64(1), Bind::I64(2)],
+            },
+        );
+        add(
+            "fragment quote in quote",
+            Node::Fragment {
+                text: "a = 'it\"s ?' AND b = ?".into(),
+                binds: vec![Bind::I64(7)],
+            },
+        );
+        add(
+            "fragment too few",
+            Node::Fragment {
+                text: "a = ?".into(),
+                binds: vec![],
+            },
+        );
+        add(
+            "fragment too many",
+            Node::Fragment {
+                text: "a = 1".into(),
+                binds: vec![Bind::I64(1)],
+            },
+        );
+        v
+    }
+
+    fn render(dialect: Dialect, filter: Node) -> String {
+        let ast = DeleteAst {
+            table: "t",
+            filter: Some(filter),
+        };
+        match crate::render::dml::delete(&ast, dialect) {
+            Ok(s) => format!("{} | {:?}", &*s.sql, s.binds),
+            Err(e) => format!("ERR {e}"),
+        }
+    }
+
+    fn transcript() -> String {
+        let mut out = String::new();
+        for (label, node) in cases() {
+            out.push_str(&format!("## {label}\n"));
+            out.push_str(&format!(
+                "sqlite: {}\n",
+                render(Dialect::Sqlite, node.clone())
+            ));
+            out.push_str(&format!("postgres: {}\n", render(Dialect::Postgres, node)));
+        }
+        out
+    }
+
+    #[test]
+    #[ignore = "writes the golden file"]
+    fn bless_expr_golden() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src/render/testdata/st_expr_golden.txt"
+        );
+        std::fs::write(path, transcript()).expect("write golden");
+    }
+
+    #[test]
+    fn expression_text_matches_the_golden_transcript() {
+        let now = transcript();
+        for (n, (want, got)) in GOLDEN.lines().zip(now.lines()).enumerate() {
+            assert_eq!(want, got, "line {}", n + 1);
+        }
+        assert_eq!(GOLDEN.lines().count(), now.lines().count());
+    }
+
+    fn many(n: usize) -> SelectAst {
+        let mut s = SelectAst::new("t", vec![c("id")]);
+        s.filter = Some(Node::In {
+            expr: Box::new(c("id")),
+            list: (0..n as i64).map(int).collect(),
+            negated: false,
+        });
+        s
+    }
+
+    #[test]
+    fn in_lists_become_literals_only_past_the_bind_limit() {
+        let sqlite = <Sqlite as SqlDialect>::BIND_LIMIT;
+        let at = crate::render::select::select(&many(sqlite), Dialect::Sqlite).unwrap();
+        assert_eq!(at.binds.len(), sqlite);
+        let past = crate::render::select::select(&many(sqlite + 1), Dialect::Sqlite).unwrap();
+        assert!(past.binds.is_empty());
+        assert!(past.sql.contains("IN (0, 1, 2"));
+        let pg = <Postgres as SqlDialect>::BIND_LIMIT;
+        let at = crate::render::select::select(&many(pg), Dialect::Postgres).unwrap();
+        assert_eq!(at.binds.len(), pg);
+    }
+
+    #[test]
+    fn inlined_in_list_literals_per_bind_kind() {
+        let mut s = SelectAst::new("t", vec![c("id")]);
+        s.filter = Some(Node::In {
+            expr: Box::new(c("id")),
+            list: vec![
+                Node::Bind(Bind::I16(1)),
+                Node::Bind(Bind::I32(-2)),
+                Node::Bind(Bind::I64(3)),
+                txt("it's"),
+            ],
+            negated: false,
+        });
+        let mut buf = SqlBuf::<Sqlite>::inlining();
+        crate::render::select::select_into::<Sqlite, _>(&s, &mut buf).unwrap();
+        let st = buf.finish();
+        assert_eq!(
+            &*st.sql,
+            "SELECT \"t\".\"id\" FROM \"t\" WHERE \"t\".\"id\" IN (1, -2, 3, 'it''s')"
+        );
+        assert!(st.binds.is_empty());
+        // A list holding a bind that has no literal form stays bound.
+        s.filter = Some(Node::In {
+            expr: Box::new(c("id")),
+            list: vec![Node::Bind(Bind::I64(1)), Node::Bind(Bind::Bool(true))],
+            negated: true,
+        });
+        let mut buf = SqlBuf::<Sqlite>::inlining();
+        crate::render::select::select_into::<Sqlite, _>(&s, &mut buf).unwrap();
+        assert_eq!(buf.finish().binds.len(), 2);
+    }
+
+    #[test]
+    fn locked_and_skip_cache_reads_never_use_the_cache() {
+        let sel = |skip: bool, lock: bool| {
+            let mut s = SelectAst::new("t", vec![c("id")]);
+            s.skip_cache = skip;
+            if lock {
+                s.lock = Some(LockAst {
+                    strength: LockStrength::Update,
+                    wait: LockWait::Wait,
+                });
+            }
+            crate::render::select::select(&s, Dialect::Postgres)
+                .unwrap()
+                .skip_cache
+        };
+        assert!(!sel(false, false));
+        assert!(sel(true, false));
+        assert!(sel(false, true));
+        assert!(sel(true, true));
+    }
+
+    #[test]
+    fn optimizer_hints_are_spaced_apart() {
+        let mut s = SelectAst::new("t", vec![c("id")]);
+        s.optimizer_hints = vec!["A", "B", "C"];
+        let sql = crate::render::select::select(&s, Dialect::Postgres)
+            .unwrap()
+            .sql;
+        assert!(sql.starts_with("SELECT /*+ A B C */ "), "{}", &*sql);
+    }
+
+    #[test]
+    fn a_wrapper_around_a_compound_renders_the_compound() {
+        let mut inner = SelectAst::new("t", vec![c("id")]);
+        inner
+            .set_ops
+            .push((SetOp::Union, SelectAst::new("t", vec![c("id")])));
+        let mut outer = SelectAst::new("t", vec![c("id")]);
+        outer.from = Some(Box::new(inner.clone()));
+        assert!(crate::render::select::redundant_wrapper_with(&outer, false).is_some());
+        let wrapped = crate::render::select::select(&outer, Dialect::Sqlite).unwrap();
+        let plain = crate::render::select::select(&inner, Dialect::Sqlite).unwrap();
+        assert_eq!(&*wrapped.sql, &*plain.sql);
+        // A clause of its own keeps the wrapper.
+        outer.order.push(OrderAst {
+            expr: c("id"),
+            desc: false,
+            nulls: None,
+        });
+        assert!(crate::render::select::redundant_wrapper_with(&outer, false).is_none());
+    }
+
+    #[test]
+    fn select_inline_writes_values_in_place() {
+        let mut s = SelectAst::new("t", vec![c("id")]);
+        s.filter = Some(c("id").binary(BinOp::Eq, int(5)));
+        assert_eq!(
+            crate::render::select::select_inline(&s, Dialect::Sqlite).unwrap(),
+            "SELECT \"t\".\"id\" FROM \"t\" WHERE \"t\".\"id\" = 5"
+        );
+        assert_eq!(
+            crate::render::select::select_inline(&s, Dialect::Postgres).unwrap(),
+            "SELECT \"t\".\"id\" FROM \"t\" WHERE \"t\".\"id\" = 5"
+        );
+    }
+}
