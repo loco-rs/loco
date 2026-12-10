@@ -335,6 +335,16 @@ pub fn bind(b: &Bind) -> Value {
             .message()
             .parse::<i64>()
             .map_or(Value::Null, |n| json!(n)),
+        // `infinity` in a date or timestamp column is Ruby's `Float::INFINITY`; a finite one is the usual text.
+        Bind::Pg(
+            loco_orm::pg::PgKind::Date | loco_orm::pg::PgKind::Timestamp | loco_orm::pg::PgKind::Timestamptz,
+            held,
+        ) => match held.message() {
+            "infinity" => float(f64::INFINITY),
+            "-infinity" => float(f64::NEG_INFINITY),
+            text => chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S%.f")
+                .map_or_else(|_| Value::String(text.to_owned()), |n| n.ser()),
+        },
         Bind::Unencodable(v) => json!({ "__opaque": "unencodable", "value": v }),
         // `Bind::Null` and any variant added later
         _ => Value::Null,

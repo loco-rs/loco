@@ -2694,3 +2694,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2909 | XJ | conformance: adapters test binary wired for adapter/postgresql/sqlite3 ports | decisions/D2909.md |
 | D2805 | XI | validatesx3 corpus app (11 steps, 0 diffs): `allow_nil`/`allow_blank`/`strict` beside the rules of a field | decisions/D2805.md |
 | D2121 | XB | encryption ports group 2 (serializers; 12 rows -> port); `ErrorKind::Encoding` | decisions/D2121.md |
+| D2910 | XJ | pg-infinity: 12 rows ported against the PG traces; in_range with infinite ends is 1=1 | decisions/D2910.md |
