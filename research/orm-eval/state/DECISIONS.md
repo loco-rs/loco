@@ -2059,3 +2059,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1317 | AR | fixtures.md audit: ERB/omap/binary/sequence-reset claims corrected, blocks compiled | decisions/D1317.md |
 | D1318 | AR | migrations.md audit: schema-dump claim corrected, header note fixed, data steps listed as unbuilt | decisions/D1318.md |
 | D1319 | AR | querying.md audit: only/rewhere/regroup/readonly/unscope claims corrected, blocks compiled | decisions/D1319.md |
+| D1320 | AR | querying.md audit: Compare::is(Option) and Query::scope built; eager-load/preload/explain blocks fixed; stream, projection, Row, cte, strict_loading, with_count listed | decisions/D1320.md |

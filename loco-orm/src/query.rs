@@ -1392,6 +1392,14 @@ impl<M: Model, S, L> Query<M, S, L> {
         Ok(out)
     }
 
+    /// Apply a query scope, a function from a query to a query (Rails `relation.scope_name`):
+    /// `Book::filter(..).scope(Book::recent)` is `Book::recent(Book::filter(..))`, read left to
+    /// right.
+    #[must_use]
+    pub fn scope(self, scope: impl FnOnce(Self) -> Self) -> Self {
+        scope(self)
+    }
+
     /// At most `n` rows for each value of `partition`, the first `n` in `order` (Rails
     /// `limit_per_parent` of an eager load, D1022): the query's rows are numbered
     /// `ROW_NUMBER() OVER (PARTITION BY partition ORDER BY order)` in a derived table named for

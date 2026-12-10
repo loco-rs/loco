@@ -110,7 +110,10 @@ rows at a time (Rails' methods of the same names). Between batches the connectio
 so the block can write. They answer how many batches ran. `stream(db)` is the other tool — one statement, read row
 by row, for exports that must not hold rows in memory:
 
-> Not yet implemented — planned (deferred: batches-stream).
+Not built: `stream(db)`, one statement read row by row. The driver returns a statement's
+rows whole, and a cursor-backed stream is a driver feature. The block below is the planned
+shape and is not compiled; `find_each` bounds memory today:
+
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use futures_util::TryStreamExt;
@@ -168,8 +171,7 @@ let doctors = Author::filter(Author::title.eq("Dr.")).all(db).await?;
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: nullable-eq).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, wanted: Option<String>) -> Result<()> {
 // A value that may be absent: `is` renders `= ?` or `IS NULL`.
@@ -421,7 +423,10 @@ This is `select`, `pluck` and `pick` in one. Rails `select(:isbn)` returns `Book
 objects whose other attributes raise `MissingAttributeError` when read; Loco returns
 `Vec<String>`. For wide rows, name the shape:
 
-> Not yet implemented — planned (deferred: projection-structs).
+Not built: a named projection struct (`#[projection(Book)]` with `select_as`). The shape
+below is planned and not compiled; today select a tuple (`select((Book::id, Book::title))`)
+or a `Partial`:
+
 ```rust,ignore
 use loco_orm::prelude::*;
 use loco_orm::guide::bookstore::*;
@@ -888,8 +893,12 @@ for book in &books {
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: eager-load-options).
-```rust,ignore
+Not built: Rails' `limit_per_parent` on an eager load (`with(R.limit_per(..))`) and a child
+count loaded with the parent (`with_count`). For the newest `n` rows of each parent in one
+statement use `Query::limit_per(partition, order, n)` on the child query; for counts use a
+counter cache (`counter_cache`).
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let books = Book::query()
@@ -897,13 +906,11 @@ let books = Book::query()
     .with(Book::reviews
         .filter(Review::state.eq(ReviewState::Published))
         .order_by(Review::created_at.desc())
-        .limit_per_parent(3)
         .with(Review::customer))
-    .with_count(Book::line_items)
     .all(db).await?;
 
 for book in &books {
-    println!("{} sold {} times", book.title, book.line_items_count());
+    println!("{}", book.title);
     for review in book.reviews() {
         println!("  {} by {}", review.rating, review.customer().email);
     }
@@ -930,20 +937,21 @@ let authors = Author::query()
 
 Rows you already hold can be loaded after the fact:
 
-> Not yet implemented — planned (deferred: preload-helpers).
-```rust,ignore
+`Query::preload(rows, db)` is Rails' `ActiveRecord::Associations::Preloader`: it loads what the
+query names onto rows already in hand (a `load_for` that answers a map is not built).
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, books: Vec<Book>) -> Result<()> {
-let reviews = Book::reviews.load_for(&books, db).await?;          // HashMap<Id<Book>, Vec<Review>>
-let loaded = Book::preload(books, Book::author, db).await?;       // Vec of loaded books
-# let _ = (reviews, loaded);
+let loaded = Book::query().with(Book::author).preload(books, db).await?;   // loaded books
+# let _ = loaded;
 # Ok(()) }
 ```
 
 Implicit lazy loading is not provided, so the N+1 that `strict_loading` guards
 against cannot be written: a relation that was not named in `with` has no accessor.
 `strict_loading` itself — refusing an explicit `related(..)` query on rows marked
-strict — is not yet implemented — planned (deferred: strict-loading). Today's
+strict — is not built: it needs a ruling on where the strict mark lives (row or query). Today's
 workaround: take the loaded type (below) in the function's signature, so the caller
 has to load.
 
@@ -993,11 +1001,12 @@ let classics = Book::filter(Book::in_print() | Book::old()).count(db).await?;
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: query-scope).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# fn in_print() -> Cond<Book> { Book::out_of_print.eq(false) }
+# fn recent(q: Query<Book>) -> Query<Book> { q.order_by(Book::created_at.desc()).limit(20) }
 # async fn run(db: &Db) -> Result<()> {
-let books = Book::filter(Book::in_print()).scope(Book::recent).all(db).await?;
+let books = Book::filter(in_print()).scope(recent).all(db).await?;
 # let _ = books;
 # Ok(()) }
 ```
@@ -1162,7 +1171,11 @@ let n = raw::execute("UPDATE books SET year_published = ? WHERE title = ?")
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: raw-typed).
+Not built: a typed row for a raw query, `#[derive(Row)]` with `raw::query::<T>(..)`
+(the driver reads columns by position and a derive needs its own decode path; the guide's
+`raw::query(..).all(db)` answers `ResultRow`s). The block below is the planned shape and is not
+compiled:
+
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 #[derive(Row)]
@@ -1309,8 +1322,7 @@ filter on it from a CTE or derived table.
 
 ## 23. Running EXPLAIN
 
-> Not yet implemented — planned (deferred: explain).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let plan: String = Customer::filter(Customer::id.eq(Id::new(1)))
@@ -1433,8 +1445,8 @@ AS (…)`.
 
 A CTE model of the wrong shape (`cte` given a select of other types) is a compile
 error. The `#[cte]` attribute of the specification, which would also forbid writes
-to such a model, is not yet implemented — planned (deferred: raw-typed); today do
-not call `create` or `delete_all` on a CTE model.
+to such a model, is not built (a CTE model that refuses writes needs a marker trait the derive would
+emit); today do not call `create` or `delete_all` on a CTE model.
 
 ## 25. CASE and concatenation
 
