@@ -3009,7 +3009,7 @@ where
         } else {
             <X::Type as SqlType>::decode(row, at)?
         };
-        <Nullish<X, S, I> as Nullability>::wrap(value)
+        <Nullish<X, S, I> as Nullability>::wrap(value.map(X::post))
             .ok_or_else(|| Error::decode(at, "NULL in an expression typed NOT NULL"))
     }
 }

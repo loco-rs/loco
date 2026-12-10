@@ -1664,6 +1664,12 @@ pub trait Column: Copy + Send + Sync + 'static {
     type Null: crate::types::Nullability;
     /// Column name in the database.
     const NAME: &'static str;
+    /// What reading the column through a projection (`select(col)`, a `group_by` tuple) does to the stored value: a
+    /// `#[column(decimal(p, s))]` column casts to its scale, as Rails' column type does for a plucked value.
+    #[doc(hidden)]
+    fn post(value: Self::Type) -> Self::Type {
+        value
+    }
 }
 
 impl<C: Column> crate::error::ErrorKey for C {
