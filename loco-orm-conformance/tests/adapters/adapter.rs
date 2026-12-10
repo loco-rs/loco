@@ -118,3 +118,113 @@ async fn adapter__test_database_related_exceptions_are_translated_to_statement_i
     check("L292", &Class("ActiveRecord::StatementInvalid"));
     check("L293", &Class("SQLite3::SQLException"));
 }
+
+use loco_orm_conformance::models::Book;
+
+/// `Book.create(name: "my \x00 book")`, reloaded, updated and reloaded.
+#[tokio::test]
+async fn adapter__test_update_prepared_statement() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let b = Book::new().name("my \0 book").create(&tx).await.unwrap();
+    let b = Book::find(b.id, &tx).await.unwrap();
+    check("L35", &b.name);
+    let b = b
+        .change()
+        .name("my other \0 book")
+        .update(&tx)
+        .await
+        .unwrap();
+    let b = Book::find(b.id, &tx).await.unwrap();
+    check("L38", &b.name);
+}
+
+/// `Book.create(id: 0)`, `Book.find(0).id`, `Book.destroy(0)`.
+#[tokio::test]
+async fn adapter__test_create_record_with_pk_as_zero() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    Book::new()
+        .id(loco_orm::Id::new(0))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = Book::find(loco_orm::Id::new(0), &tx).await.unwrap();
+    check("L44", &i64::from(*found.id.get()));
+    // `assert_nothing_raised { Book.destroy(0) }` records the destroyed record.
+    let destroyed = found.clone().delete(&tx).await;
+    destroyed.unwrap();
+    check("L45", &found);
+}
+
+/// `table_alias_for` with a 10 character alias length.
+#[tokio::test]
+async fn adapter__test_table_alias() {
+    let cx = Cx::new(&[]).await;
+    check(
+        "L230",
+        &loco_orm::raw::quoting::table_alias_for("posts", 10),
+    );
+    check(
+        "L231",
+        &loco_orm::raw::quoting::table_alias_for("posts_comments", 10),
+    );
+    check(
+        "L232",
+        &loco_orm::raw::quoting::table_alias_for("dbo.posts", 10),
+    );
+}
+
+use loco_orm_conformance::models::{Author, Post};
+
+/// `select_one` / `select_all` / `select_value` / `select_values` of a relation: the one column of its rows.
+async fn select_methods(
+    tx: &impl loco_orm::Executor,
+    relation: loco_orm::Query<Post>,
+    keys: [&str; 4],
+) {
+    let titles = relation.select(Post::title).all(tx).await;
+    let titles = titles.unwrap();
+    check(keys[0], &json!({ "title": titles.first().cloned() }));
+    check(keys[1], &true);
+    check(keys[2], &titles.first().cloned());
+    check(keys[3], &titles);
+}
+
+#[tokio::test]
+async fn adapter__test_select_methods_passing_a_relation() {
+    let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+    let tx = cx.tx().await;
+    Post::new()
+        .title("foo")
+        .body("bar")
+        .create(&tx)
+        .await
+        .unwrap();
+    select_methods(
+        &tx,
+        Post::filter(Post::title.eq("foo")),
+        ["L356", "L357", "L358", "L359"],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn adapter__test_select_methods_passing_a_association_relation() {
+    let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+    let tx = cx.tx().await;
+    let author = Author::new().name("john").create(&tx).await.unwrap();
+    Post::new()
+        .author_id(*author.id.get())
+        .title("foo")
+        .body("bar")
+        .create(&tx)
+        .await
+        .unwrap();
+    select_methods(
+        &tx,
+        Post::filter(Post::author_id.eq(*author.id.get())).filter(Post::title.eq("foo")),
+        ["L347", "L348", "L349", "L350"],
+    )
+    .await;
+}
