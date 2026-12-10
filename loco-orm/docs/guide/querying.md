@@ -10411,11 +10411,65 @@ two things used to need `cast::<Decimal, _>(..)` and no longer do:
   (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` take the same promotion for
   decimals and `f64` (an integer on the right of a decimal), but not for two integer widths: a mixed-width equality
   stays a `cast`, as before.
+  The integer-first order, `on_hand * unit_cost`, is guide §412.
+- **Ordering comparisons.** `gt`, `ge`, `lt` and `le` between integer columns or expressions of different widths
+  (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` across widths are guide §412.
 
 The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
 stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column (D81). Everything else keeps its
-strictness: a `String` against an integer, or a decimal against a `f64`, still does not compile.
+strictness: a `String` against an integer still does not compile.
 `tests/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
+
+## 412. The three limits closed: integer × decimal, `eq`/`ne` across widths, decimal against `f64` (HP, D1157)
+
+```rust,ignore
+// Item.where("qty * price > 30")                      integer first, decimal second
+let worth = Item::filter((Item::qty * Item::price).gt(Decimal::from(30))).all(db).await?;
+// Item.where("qty = big")                             i32 column against an i64 column
+let same = Item::filter(Item::qty.eq(Item::big)).all(db).await?;
+// Item.where("price > ratio")                         decimal column against a f64 column
+let above = Item::filter(Item::price.gt(Item::ratio)).all(db).await?;
+// StockLevel.where.not("on_hand = (SELECT SUM(qty) ...)")   a counter against a ledger sum (i64)
+let drift = StockLevel::filter(StockLevel::on_hand.ne(ledger)).all(db).await?;
+```
+
+§411 left three `cast`s behind. They are gone, on SQLite and PostgreSQL alike, and the SQL is the bare operator:
+
+- **Integer on the left of a decimal or `f64`.** `qty * price` is a decimal and `qty * ratio` a `f64`, whichever side the
+  integer is on. The result type follows one table: equal types stay as they are, an integer meets a decimal as a
+  decimal, an integer meets a `f64` as a `f64`, a decimal meets a `f64` as a `f64`. `price * ratio` is therefore a `f64`.
+  It nests (`sum(qty * price)` is a decimal sum) and keeps nullability (a nullable side makes the result nullable).
+- **`eq` and `ne` take the same widenings as `gt`/`lt`.** An `i32` column equals an `i64` column or an `i64` sum, in
+  either direction, and `ne` does the same.
+- **Decimal against `f64`.** `gt`, `ge`, `lt`, `le`, `eq` and `ne` between a decimal and a `f64` expression or column,
+  either way round, and an integer against a decimal (`qty.gt(price)`).
+
+What still took a `cast` here (two integer widths in arithmetic, a decimal or `f64` literal) is guide §413.
+A `String` against a number does not compile.
+
+`tests/d1157_numeric_pairs.rs` runs all of it on SQLite and PostgreSQL and pins the SQL; the `inventory` corpus app's
+ledger step is now cast-free.
+
+## 413. Mixed integer widths in arithmetic, decimal and `f64` literals (HP, D1158)
+
+```rust,ignore
+// Item.where("qty + big > 10")                  i32 column plus i64 column
+let wide = Item::filter((Item::qty + Item::big).gt(10_i64)).all(db).await?;
+// Item.where("price > 5.0")                     decimal column against a f64 literal
+let priced = Item::filter(Item::price.gt(5.0_f64)).all(db).await?;
+// Item.where("ratio < 5.00")                    f64 column against a decimal literal
+let low = Item::filter(Item::ratio.lt(Decimal::new(500, 2))).all(db).await?;
+```
+
+- **Two integer widths in arithmetic** (`+ - * / %`, either order) give the wider one: `i16` with `i32` is an `i32`, and
+  anything with an `i64` is an `i64`. `sum(big * qty)` is therefore an `i64` sum. Integer *literals* still take their
+  column's own type, so `qty * 2` infers as before.
+- **A decimal or `f64` value** compares with a column of the other numeric type: `price.gt(5.0_f64)`,
+  `ratio.ge(Decimal::new(700, 2))`, and likewise `eq`, `ne`, `lt`, `le`. A decimal value also meets an integer column.
+  The SQL is the bare operator with one bound parameter, no `CAST`.
+
+`tests/d1158_mixed_widths.rs` runs it on SQLite and PostgreSQL and pins the SQL.
+
 ## PostgreSQL enum type DDL (SA, D955)
 
 `create_enum`, `drop_enum` and `rename_enum_value` are reversible migration steps, and the type name may carry a schema. `drop_enum_if_exists` does nothing when the type is gone; plain `drop_enum` of a missing type is an error. An empty value list is allowed. On SQLite no enum type exists, so these steps send nothing.
@@ -10486,7 +10540,7 @@ table and a child table (with a nullable column) are seeded; each random tree is
 (comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
 Rust oracle for:
 
-```rust
+```rust,ignore
 Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
 exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
 Parent::kids.any(cond)

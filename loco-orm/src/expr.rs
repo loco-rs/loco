@@ -354,10 +354,28 @@ where
     }
 }
 
+/// A decimal or `f64` value against a column of another numeric type (D1158).
+macro_rules! numeric_values {
+    ($($t:ty),+) => {$(
+        impl<X> Comparand<X, Numeric> for $t
+        where
+            X: IntoExpr,
+            $t: ComparesWith<X::Type>,
+        {
+            type Out = X::Scope;
+            fn comparand_node(self) -> Fragment {
+                Fragment(Node::Bind(<$t as SqlType>::to_bind(&self)))
+            }
+        }
+    )+};
+}
+numeric_values!(Decimal, f64);
+
 /// The type of an arithmetic expression over `Self` and `U`: the type itself when both
 /// are the same, and the wider of an integer and a decimal or `f64` (a decimal and a
-/// `f64` give a `f64`), as SQL promotes them (D1157). Not defined for two integer
-/// widths, which stay the left side's type.
+/// `f64` give a `f64`), as SQL promotes them (D1157). Two integer widths give the
+/// wider one (D1158). Integer *values* still only combine with their own type, so a
+/// literal like `x * 2` infers.
 #[doc(hidden)]
 pub trait Common<U> {
     /// The type of the result.
@@ -375,6 +393,8 @@ common! {
     i16, f64 => f64; i32, f64 => f64; i64, f64 => f64;
     f64, i16 => f64; f64, i32 => f64; f64, i64 => f64;
     Decimal, f64 => f64; f64, Decimal => f64;
+    i16, i32 => i32; i32, i16 => i32; i16, i64 => i64; i64, i16 => i64;
+    i32, i64 => i64; i64, i32 => i64;
 }
 
 /// The right-hand side of arithmetic on `X`: a column, an expression, a bound parameter
