@@ -80,7 +80,7 @@ fn create_options_render_like_rails() {
 }
 
 #[tokio::test]
-async fn postgres_create_database_with_typed_options() {
+async fn postgres_create_database_options_typed_options() {
     use loco_orm::{CreateOptions, Db};
     let Ok(base) = std::env::var("ORM_PG_URL") else {
         eprintln!("skip postgres: ORM_PG_URL not set");
@@ -93,8 +93,8 @@ async fn postgres_create_database_with_typed_options() {
         ctype: Some("C".into()),
         ..CreateOptions::default()
     };
-    assert!(Db::create_database_with(&url, &options).await.unwrap());
-    assert!(!Db::create_database_with(&url, &options).await.unwrap());
+    assert!(Db::create_database_options(&url, &options).await.unwrap());
+    assert!(!Db::create_database_options(&url, &options).await.unwrap());
     let db = Db::connect(&url).await.unwrap();
     assert_eq!(db.collation().await.unwrap().as_deref(), Some("C"));
     assert_eq!(db.charset().await.unwrap(), "UTF8");

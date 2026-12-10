@@ -1136,7 +1136,7 @@ fn postgres_admin(url: &str) -> Result<(String, String)> {
 }
 
 /// Typed options of `CREATE DATABASE` (Rails `create_database(name, encoding:, collation:,
-/// ctype:, locale_provider:, locale:, ..)`); [`Db::create_database_with`] renders them.
+/// ctype:, locale_provider:, locale:, ..)`); [`Db::create_database_options`] renders them.
 /// SQLite ignores all of them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CreateOptions {
@@ -1283,11 +1283,12 @@ impl Db {
         }
     }
 
-    /// [`Db::create_database`] with typed [`CreateOptions`].
+    /// [`Db::create_database`] with the string-valued [`CreateOptions`] (see
+    /// [`Db::create_database_with`] for the typed [`CreateDatabase`](crate::CreateDatabase)).
     ///
     /// # Errors
     /// As [`Db::create_database`].
-    pub async fn create_database_with(url: &str, options: &CreateOptions) -> Result<bool> {
+    pub async fn create_database_options(url: &str, options: &CreateOptions) -> Result<bool> {
         Self::create_database(url, Some(&options.render())).await
     }
 
