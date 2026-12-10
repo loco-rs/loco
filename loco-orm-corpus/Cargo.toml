@@ -375,3 +375,7 @@ path = "apps/associationcache/src/main.rs"
 [[bin]]
 name = "countercachex"
 path = "apps/countercachex/src/main.rs"
+
+[[bin]]
+name = "dependentx"
+path = "apps/dependentx/src/main.rs"
