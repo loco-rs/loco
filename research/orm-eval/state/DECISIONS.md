@@ -2405,3 +2405,4 @@ D1970 (MG, KPI 9 trial 12). 12 new multi-model tasks (>=3 models), fresh guide-o
 | D1172 | HP | pg case_insensitive_test ported, no gap | decisions/D1172.md |
 | D1173 | HP | pg bind_parameter_test 6 rows ported, pass | decisions/D1173.md |
 | D1174 | HP | sqlite3 bind_parameter_test 6 rows ported; quote(Bool) now TRUE/FALSE per Rails | decisions/D1174.md |
+| D1990 | AH | schema-qualified rename_table renames the owned sequence via its schema (was: bare name, failed on PG); live PG schema DDL/index/FK tests; pg-schema-* rows stay deferred (no traces, D960) | decisions/D1990.md |

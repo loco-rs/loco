@@ -933,7 +933,7 @@ fn drop_table(name: &str, if_exists: bool) -> String {
 /// What Rails' PostgreSQL `rename_table` does besides `ALTER TABLE .. RENAME`: the primary key
 /// index follows the table name, and so does each sequence the table owns when it is named
 /// after the table and the column (`<table>_<column>_seq`, a serial or identity key).
-/// Schema-qualified names are left alone (the objects are looked up by bare name).
+/// The sequence is addressed through its own schema, so a schema-qualified table renames too.
 fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
     // Rails renames the new name's table part inside the old table's schema.
     let (schema, from) = split_table_name(from);
@@ -961,13 +961,14 @@ fn rename_table_objects(from: &str, to: &str) -> Vec<String> {
     }
     out.push(format!(
             "DO $$ DECLARE r record; BEGIN \
-             FOR r IN SELECT s.relname AS seq, a.attname AS col FROM pg_depend d \
+             FOR r IN SELECT n.nspname AS sch, s.relname AS seq, a.attname AS col FROM pg_depend d \
              JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S' \
+             JOIN pg_namespace n ON n.oid = s.relnamespace \
              JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid \
              WHERE d.refobjid = to_regclass({to_q})::oid AND d.deptype IN ('a', 'i') \
              AND s.relname = {from_l} || '_' || a.attname || '_seq' \
              AND left({to_l} || '_' || a.attname || '_seq', 63) <> {to_l} LOOP \
-             EXECUTE format('ALTER SEQUENCE %I RENAME TO %I', r.seq, {to_l} || '_' || r.col || '_seq'); \
+             EXECUTE format('ALTER SEQUENCE %I.%I RENAME TO %I', r.sch, r.seq, {to_l} || '_' || r.col || '_seq'); \
              END LOOP; END $$",
             to_q = lit(&in_schema(to)),
             from_l = lit(from),
