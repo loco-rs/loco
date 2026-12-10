@@ -14,8 +14,6 @@ use crate::types::{Bind, Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.6f";
 const DATE_FORMAT: &str = "%Y-%m-%d";
-/// Rails' SQLite spelling of a `time` value: the date part is always 2000-01-01 (ActiveModel::Type::Time).
-const TIME_FORMAT: &str = "2000-01-01 %H:%M:%S%.6f";
 
 /// An in-memory SQLite database lives in one connection, so the pool is capped at one.
 pub(super) fn is_in_memory(url: &str) -> bool {
