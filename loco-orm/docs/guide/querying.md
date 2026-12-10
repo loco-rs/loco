@@ -965,6 +965,7 @@ Rows you already hold can be loaded after the fact:
 query names onto rows already in hand (`count_for`, §357, answers the per-parent count; a `load_for` that answers a map is not built).
 `Query::preload(rows, db)` is Rails' `ActiveRecord::Associations::Preloader`: it loads what the
 query names onto rows already in hand (a `load_for` that answers a map is not built).
+query names onto rows already in hand (`count_for`, §357, answers the per-parent count; `count_for_keyed` answers it as a map; a `load_for` that answers a map is not built).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -9314,6 +9315,10 @@ SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is
 
 A `jdbc:` or `http(s)://` URL is not interpreted: it stays as given in `DatabaseUrl::verbatim` (Rails keeps it under `url`) and every other part is empty. Any other unknown scheme is an `Error::Configuration`.
 
+A bracketed IPv6 host keeps its colons (`postgres://[::1]:5432/db`, with or without a port). A scheme may contain `-`, `+` and `.` (`postgres-extended://` is read as a scheme, then refused as an unknown adapter). `sqlite3://localhost/foo.db` has host `localhost` and database `/foo.db`. `u.param_as::<u32>("pool")?` reads a query parameter as a typed value: `Ok(None)` when absent, an `Error::Configuration` naming the key when it does not parse.
+
+A custom scheme can be an alias of a built-in adapter: `let adapters = Adapters::new().alias("postgres-extended", Dialect::Postgres);` then `DatabaseUrl::parse_with(url, &adapters)?` reads `postgres-extended://…` as PostgreSQL (`DatabaseUrl::parse` uses an empty registry).
+
 ## 174. Pool keys as values, `PoolSettings` (ST, D1002)
 
 A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
@@ -9979,6 +9984,14 @@ same way on both dialects, except that `Collation::NoCase` has no PostgreSQL spe
 the header comments and `\restrict` lines stripped (`clean_pg_dump`). SQLite reads `sqlite_master`.
 `db.charset()` and `db.collation()` report the database's encoding and collation. The URL is always an
 argument: nothing reads `DATABASE_URL` from the environment.
+
+Rails' `schema_search_path` / `dump_schemas` strings are `StructureDump::default().schemas_from("foo,bar")`
+(`"all"` or an empty string dumps every schema, which is also what an empty `schemas` does), and the
+per-driver `structure_dump_flags` hash is `.flags_by_driver(url, [("postgresql", flags), ("mysql2", other)])`:
+only the entry for the URL's driver is used (`StructureLoad` has the same method).
+`Db::create_database_options(url, &CreateOptions { encoding, collation, ctype, locale_provider, locale, template, owner })`
+is `create_database` with typed options; a collation, ctype or locale makes the template `template0`
+unless you set one.
 
 ## 203. SQLite connection config (ST, D1004)
 
@@ -13183,6 +13196,7 @@ Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
 ```
 A scheme may carry its own text codec (`Scheme::codec`) and previous codecs for reading old data
 (`Scheme::previous_codecs`); `Encrypted::<S>::previous_scheme_count()` reports how many.
+
 ## 304. Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge (ST, D1408)
 
 Rails' `sqlite_rake_test`, `postgresql_rake_test`, `postgresql/active_schema_test` and the two
@@ -13832,23 +13846,32 @@ let posts = Post::query().all(db).await?;
 let name = &posts[0].author().name;               // no statement
 let live = Live::query().all(db).await?;          // INNER JOIN de_authors .. WHERE active = ?
 let bare = Post::unscoped().all(db).await?;       // no join, no accessor
-# let _ = (name, live, bare);
+// The joined table is in the scope of `query()`: a typed filter on it needs no `.join(..)`.
+// WHERE de_authors.active = ?   (the same one LEFT JOIN)
+let active = Post::query().filter(Author::active.eq(true)).all(db).await?;
+# let _ = (name, live, bare, active);
 # Ok(()) }
 ```
 
 - **One statement.** `all`, `find`, `first` and `count` carry the join; a
   `has_many` default folds the joined rows into one parent each, and a `limit` windows parents,
   as `eager_load` does (D1323).
-- **Filtering.** The joined table is filtered in the `default_scope` closure, where the query
-  type is open (`q.join(..).filter(Author::active.eq(true))`). The scope's join and the eager
-  join are the same `JOIN` (Rails merges them the same way), so rows and association agree.
-  `Post::query()` itself has one fixed type, so a typed filter on the joined table after
-  `query()` is written as `.join(..)` as usual; it is not widened by the default.
+- **Filtering.** The joined table is in the scope of `query()`, `Model::filter` and the other
+  `Model::` starters (D1348): `Post::query().filter(Author::active.eq(true))`, `order_by(Author::name)`
+  and the like type-check with no `.join(..)`, and the statement keeps its one `LEFT JOIN`
+  (the filter makes it behave as an inner one, as in Rails' `references`). The `default_scope`
+  closure joins and filters the same way (`q.join(..).filter(..)`); the scope's join and the eager
+  join are the same `JOIN`, so rows and association agree. `.join(Post::author)` after `query()`
+  still works and reuses the eager join. The limits are exact: the scope names up to three
+  eager relations (more keep the model's own scope, so write the `.join(..)`); `unscoped()` has no
+  join and no eager table in its scope, so a filter on `Author` does not compile there; a model that
+  eager-loads **itself** is not covered (its own table would be two witnesses, an ambiguous
+  filter), so keep that condition in the scope closure.
 - **Taking it off.** `unscoped()` drops it; `with(..)` composes beside it.
 - **Writes.** `update_all`/`delete_all` use the joined-scope rewrite of §355 (a key subselect); the
   eager `LEFT JOIN` is not part of a write.
 
-`tests/ar_default_eager.rs` runs this on SQLite and Postgres and asserts the statements.
+`tests/ar_default_eager.rs` and `tests/ar_eager_filter.rs` run this on SQLite and Postgres and assert the statements.
 
 ## 357. `count_for`, a filtered `with_count` and a nested `with_count` (AR, D1341, D1342)
 
@@ -13880,18 +13903,48 @@ let posts = Post::query().all(db).await?;
 let counts = Post::count_for(Post::comments, &posts, db).await?;     // [2, 0, 5]: one value per post
 let same = Post::comments.count_for(&posts, db).await?;              // the relation form
 let approved = Post::count_for(Post::comments.filter(Comment::approved.eq(true)), &posts, db).await?;
-# let _ = (counts, same, approved);
+// The keyed form answers a `HashMap` from the parent's key to its count: one statement, repeated
+// parents collapse to one entry, a parent with no related row is present as `0`.
+let by_key = Post::count_for_keyed(Post::comments, &posts, db).await?;   // HashMap<Id<Post>, i64>
+let same_key = Post::comments.count_for_keyed(&posts, db).await?;        // the relation form
+# let _ = (counts, same, approved, by_key, same_key);
 # Ok(()) }
 ```
 
 Pass the plain model rows (`Post::query().all(db)`); rows that carry other loads are read with
-`into_parts` first. SPEC planned a `HashMap` keyed by the parent's key; the aligned
-vector is what a caller zips with the rows and what a composite key needs no key type for.
+`into_parts` first. `count_for` is the aligned vector (what a caller zips with the rows);
+`count_for_keyed` (D1347) is the map to look a parent up by. A composite-key parent is keyed by
+`CompositeKey((shop_id, id))`, the wrapper every composite key already uses; a parent whose key is
+null is left out of the map. `tests/ar_count_keyed.rs` runs both on SQLite and Postgres.
 
 **A filtered `with_count`.** `with_count(rel.filter(cond))` counts only the related rows matching the condition
 (Laravel `withCount(['comments as approved' => ..])`); the condition goes in the count subselect, so the
-statement count is unchanged. The accessor is the relation's `comments_count()`; counting one relation twice
-(whole and filtered) in one query is not supported, as both would answer the same accessor.
+statement count is unchanged. The accessor is the relation's `comments_count()`.
+
+**The same relation counted twice (D1348).** A second count of one relation takes a name of its own:
+declare a marker with `count_alias!`, pass it to `with_count_as`, and read it with `count_as`. Each count is
+its own statement and its own accessor, the plain one still `comments_count()`; the alias is also the key
+the count serializes under. It works at the top level and on an include (`Post::comments.with_count_as::<..>(..)`).
+
+```rust
+# use loco_orm::{count_alias, prelude::*};
+# fn main() {}
+# #[model(table = "cc3_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "cc3_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub approved: bool }
+count_alias!(Approved = "approved_comments");
+# async fn guide_count_twice(db: &Db) -> Result<()> {
+let posts = Post::query()
+    .with_count(Post::comments)                                                         // comments_count()
+    .with_count_as::<Approved, _, _>(Post::comments.filter(Comment::approved.eq(true))) // count_as::<Approved>()
+    .all(db).await?;
+let (all, approved) = (posts[0].comments_count(), posts[0].count_as::<Approved, _, _>());
+# let _ = (all, approved);
+# Ok(()) }
+```
 
 **A nested `with_count`.** `with(rel.with_count(rel2))` loads the count of `rel2` for each row the preload
 reads, in one more statement for all of them, and the accessor is on those rows:
@@ -13922,7 +13975,7 @@ for post in &posts {
 # Ok(()) }
 ```
 
-`tests/ar_count_for.rs` and `tests/ar_count_filtered.rs` run these on SQLite and Postgres and assert the
+`tests/ar_count_for.rs`, `tests/ar_count_filtered.rs` and `tests/ar_count_twice.rs` run these on SQLite and Postgres and assert the
 statements and the rows.
 
 
@@ -14140,4 +14193,160 @@ protecting_encrypted_data_sync(|| {
     assert_eq!(encryption_context::current().current_mode(), Mode::Protected);
     assert!(ensure_writable().is_err());
 });
+## 370. Typed `CREATE DATABASE` options (AG, D1368)
+
+`Db::create_database(url, options)` takes the raw clause. `Db::create_database_with(url, &CreateDatabase)` takes
+Rails' `create_database(name, options)` keys as a builder: `owner`, `template`, `encoding` (default `utf8`),
+`locale_provider(LocaleProvider::{Libc, Icu, Builtin})`, `locale`, `collation` (`LC_COLLATE`), `ctype`
+(`LC_CTYPE`), `tablespace` and `connection_limit`. It answers `true` when it created the database and `false`
+when it was there. `CreateDatabase::sql(name)` shows the statement. SQLite ignores the options. An ICU `LOCALE`
+needs PostgreSQL 17; on 16 use `locale_provider(Libc)`.
+
+```rust
+use loco_orm::{CreateDatabase, LocaleProvider};
+
+let opts = CreateDatabase::new().template("template0").collation("C").ctype("C");
+assert_eq!(
+    opts.sql("app"),
+    r#"CREATE DATABASE "app" TEMPLATE = "template0" ENCODING = 'utf8' LC_COLLATE = 'C' LC_CTYPE = 'C'"#
+);
+let _ = LocaleProvider::Icu;
+
+## 456. The other PostgreSQL operator traits (SX, D1130)
+
+Besides `RangeOps`, `GeometricOps` and `NetOps` (§201), the prelude carries typed operator traits for the rest
+of PostgreSQL's geometric, network, bit-string, multirange, XML and money functions. They are PostgreSQL
+only: `to_sql(Dialect::Postgres)` shows the SQL without a connection, and running one on SQLite is
+`Error::Unsupported`.
+
+| Trait | Methods | Column types |
+|---|---|---|
+| `AreaOps`, `LengthOps` | `area`, `shape_length` | `box`/`path`/`circle`; `lseg`/`path` |
+| `CenterOps`, `CircleOps`, `BoxOps` | `center`; `radius`, `diameter`; `width`, `height` | `circle`/`box`; `circle`; `box` |
+| `PathOps`, `VertexOps` | `is_closed`, `is_open`; `npoints` | `path`; `path`/`polygon` |
+| `ShapeRelations`, `LineRelations` | `intersects`, `strictly_left_of`, `strictly_right_of`, `same_as`, `translated_by`; `parallel`, `perpendicular` | any geometric type; `lseg`/`line` |
+| `NetFuncs`, `MacOps` | `strictly_within`, `strictly_holds`, `family`, `masklen`, `host_text`, `abbrev`, `network`, `netmask`, `hostmask`, `plus`, `minus`, `diff`; `trunc`, `bit_and`, `bit_or`, `bit_not` | `inet`/`cidr`; `macaddr` |
+| `BitOps` | `bit_and`, `bit_or`, `shift_right`, `concat_bits`, `bit_length`, `bit_count`, `get_bit`, `set_bit`, .. | `bit`/`bit varying` |
+| `MultirangeOps` | `contains`, `contains_range`, `contains_value`, `contained_by`, `overlaps`, `overlaps_range`, .. | `PgMultirange<T>` |
+| `XmlOps`, `XmlText` | `xpath_exists`, `xpath`; `is_well_formed_xml` | `xml`; `text` |
+| `MoneyOps` | `plus`, `minus`, `times`, `divided_by`, `ratio`, `cash_words` | `money` |
+
+Each method returns a typed expression (`Expr`) or a condition (`Cond`), so the result goes into `filter`,
+`select` or `order_by` like any column. `translated_by` takes a `Point`; `ratio` is `money / money` as a
+double, `divided_by` is `money / f64` as `money`.
+
+`RangePointOps`, on every `PgRange<T>` column, is the half of the range operators that names the
+range's *element*. `contains_value(v)` is `range @> v` (the value lies in the range), and `lower_bound()` /
+`upper_bound()` are `lower(range)` / `upper(range)`, typed as the element and nullable (an unbounded or empty
+range has no bound). `RangeOps` (§201) compares a range with a range.
+
+```rust
+# use loco_orm::{prelude::*, Dialect};
+# use loco_orm::pg::*;
+# #[model(table = "spans")]
+# pub struct Span { pub id: Id<Span>, pub r: Option<PgRange<i32>> }
+# fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
+let q = Span::query().filter(Span::r.contains_value(5));
+let sql = q.select(Span::id).to_sql(Dialect::Postgres)?;
+assert!(sql.contains("@>"), "{sql}");
+
+let q = Span::query().order_by(Span::r.lower_bound().asc());
+let sql = q.select(Span::id).to_sql(Dialect::Postgres)?;
+assert!(sql.contains("lower("), "{sql}");
+# Ok(())
+# }
 ```
+
+```rust
+# use loco_orm::{prelude::*, Dialect};
+# use loco_orm::pg::*;
+# #[model(table = "shapes")]
+# pub struct Shape {
+#     pub id: Id<Shape>,
+#     pub circle: Option<Circle>,
+#     pub frame: Option<Box2D>,
+#     pub route: Option<Path>,
+#     pub edge: Option<LSeg>,
+#     pub axis: Option<Line>,
+#     pub ip: Option<Inet>,
+#     pub mac: Option<MacAddr>,
+#     pub flags: Option<BitString>,
+#     pub doc: Option<Xml>,
+#     pub note: Option<String>,
+#     pub hours: Option<PgMultirange<i32>>,
+#     pub price: Option<Money>,
+# }
+# fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
+// Geometry: sizes, centres, paths and relations.
+let q = Shape::query().select((
+    Shape::frame.area(), Shape::route.shape_length(), Shape::circle.diameter(),
+    Shape::frame.height(), Shape::frame.center(), Shape::route.npoints(),
+)).filter(Shape::route.is_closed());
+let text = q.to_sql(Dialect::Postgres)?;
+assert!(text.contains("area(") && text.contains("height(") && text.contains("isclosed("));
+
+let origin_shift = "(1,1)".parse::<Point>()?;
+let q = Shape::query().filter(
+    Shape::frame.translated_by(origin_shift).same_as("(0,0),(1,1)".parse::<Box2D>()?),
+);
+assert!(q.to_sql(Dialect::Postgres)?.contains("~="));
+
+let q = Shape::query().filter(Shape::edge.perpendicular("[(0,0),(1,0)]".parse::<LSeg>()?));
+assert!(q.to_sql(Dialect::Postgres)?.contains("?-|"));
+
+// Network: text forms, strictly-inside tests and address arithmetic.
+let q = Shape::query().select((
+    Shape::ip.masklen(), Shape::ip.host_text(), Shape::ip.abbrev(),
+    Shape::ip.netmask(), Shape::ip.hostmask(),
+)).filter(Shape::ip.strictly_holds("10.0.0.1".parse::<Inet>()?));
+assert!(q.to_sql(Dialect::Postgres)?.contains("masklen("));
+let q = Shape::query().select(Shape::ip.diff("10.0.0.1".parse::<Inet>()?));
+assert!(q.to_sql(Dialect::Postgres)?.contains(" - "));
+
+// Bit strings: `||` and `set_bit`.
+let q = Shape::query().select((
+    Shape::flags.concat_bits("101".parse::<BitString>()?), Shape::flags.set_bit(0, 1),
+));
+assert!(q.to_sql(Dialect::Postgres)?.contains("set_bit("));
+
+// Multiranges: a range member rather than a whole multirange.
+let q = Shape::query()
+    .filter(Shape::hours.contains_range(PgRange::from(1..3)))
+    .filter(Shape::hours.overlaps_range(PgRange::from(2..9)));
+let text = q.to_sql(Dialect::Postgres)?;
+assert!(text.contains("@>") && text.contains("&&"));
+
+// XML, MAC addresses and money.
+let q = Shape::query()
+    .filter(Shape::doc.xpath_exists("/a/b"))
+    .filter(Shape::note.is_well_formed_xml());
+assert!(q.to_sql(Dialect::Postgres)?.contains("xpath_exists("));
+let q = Shape::query().select((Shape::mac.trunc(), Shape::price.divided_by(4.0)));
+assert!(q.to_sql(Dialect::Postgres)?.contains("trunc("));
+# Ok(()) }
+```
+
+## 501. Infinity strings (D789)
+
+`Infinitable<T>` implements `FromStr`: `"infinity"` and `"-infinity"` (any case) become the infinities and
+anything else parses as `T`, which is Rails' string cast on a date or datetime column. Floats take
+`"Infinity"`, `"-Infinity"` and `"NaN"` through `str::parse::<f64>()`. `timestamp` and `timestamptz` columns
+(`Infinitable<NaiveDateTime>`, `Infinitable<Timestamp>`) round trip, filter and `update_all` like dates.
+
+## 502. Money casts, network dirty tracking (D790, D791)
+
+`Money::cast("$12.345.678,12")` is Rails' money string cast: either decimal mark, `$`, a leading `-` or
+parentheses for a negative amount, and zero for anything else. It runs in linear time, so a hostile
+`"$,,,,,.11!"` costs nothing. `Cidr`/`Inet`/`MacAddr` parse once, so re-assigning the same address in another
+spelling or case is not a change, while a changed prefix is.
+
+## §503 PostgreSQL index operator classes
+
+```rust,ignore
+s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
+// CREATE INDEX ... ON "things" ("name" text_pattern_ops)
+```
+
+`opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
+reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
+`.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.

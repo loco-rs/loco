@@ -12,7 +12,3 @@ error[E0599]: the method `change` exists for struct `Readonly<Toy>`, but its tra
    = note: the following trait bounds were not satisfied:
            `Readonly<Toy>: Keyed`
            which is required by `Readonly<Toy>: Record`
-           `&Readonly<Toy>: Keyed`
-           which is required by `&Readonly<Toy>: Record`
-           `&mut Readonly<Toy>: Keyed`
-           which is required by `&mut Readonly<Toy>: Record`

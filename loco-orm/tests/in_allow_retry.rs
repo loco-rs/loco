@@ -30,11 +30,12 @@ async fn reads_allow_retry_writes_do_not() {
             .await
             .unwrap();
         raw::execute("SELECT id FROM ar_t").run(&db).await.unwrap();
-        let seen = seen.lock().unwrap();
-        let get = |p: &str| seen.iter().find(|(s, _)| s.starts_with(p)).unwrap().1;
-        assert!(!get("INSERT"), "{url}");
-        assert!(get("SELECT"), "{url}");
-        drop(seen);
+        {
+            let seen = seen.lock().unwrap();
+            let get = |p: &str| seen.iter().find(|(s, _)| s.starts_with(p)).unwrap().1;
+            assert!(!get("INSERT"), "{url}");
+            assert!(get("SELECT"), "{url}");
+        }
         raw::execute("DROP TABLE ar_t").run(&db).await.unwrap();
     }
 }

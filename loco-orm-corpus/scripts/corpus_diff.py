@@ -45,6 +45,12 @@ def norm(v):
         m = _TS.match(v)
         if m:
             return m.group(1) + "." + (m.group(2) or "").ljust(6, "0")
+        # D1036: loco keeps a JSON object's key order, AR's text differs; the document is the same.
+        if v[:1] in "{[" and v[-1:] in "}]":
+            try:
+                return json.loads(v)
+            except ValueError:
+                pass
     return v
 
 

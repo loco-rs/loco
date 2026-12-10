@@ -272,7 +272,7 @@ impl Fixtures {
     /// Add `M`'s table from this YAML text: a map of label to a map of column to value. Reading
     /// the YAML is the only thing done here; columns and values are checked at
     /// [`load`](Self::load).
-    pub fn table<M: Model>(mut self, yaml: &str) -> Result<Self> {
+    pub fn table<M: Model>(self, yaml: &str) -> Result<Self> {
         let expanded;
         let yaml = match &self.template {
             Some(hook) => {
@@ -281,7 +281,11 @@ impl Fixtures {
             }
             None => yaml,
         };
-        let (rows, model_class) = parse(M::TABLE, yaml)?;
+        let (rows, model_class) = parse(M::TABLE, yaml, None)?;
+        self.push_table::<M>(rows, model_class)
+    }
+
+    fn push_table<M: Model>(mut self, rows: Vec<Row>, model_class: Option<String>) -> Result<Self> {
         if let Some(class) = model_class {
             let last = |name: &str| name.rsplit("::").next().unwrap_or(name).to_string();
             if last(&class) != last(M::NAME) {
@@ -329,7 +333,7 @@ impl Fixtures {
             }
             None => yaml,
         };
-        let (rows, _) = parse(table, yaml)?;
+        let (rows, _) = parse(table, yaml, None)?;
         self.joins.push(JoinSet {
             table,
             refs: Vec::new(),
@@ -391,20 +395,66 @@ impl Fixtures {
     /// [`table`](Self::table), reading `<dir>/<table>.yml`.
     pub fn table_in<M: Model>(self, dir: impl AsRef<std::path::Path>) -> Result<Self> {
         let path = dir.as_ref().join(format!("{}.yml", M::TABLE));
-        let text = std::fs::read_to_string(&path).map_err(|e| {
-            Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
-        })?;
-        self.table::<M>(&text)
+        self.table_file::<M>(path)
     }
 
     /// [`table`](Self::table), reading the file at `path`, which may sit in a subdirectory
-    /// (`fixtures/blog/posts.yml`): the file name has no bearing on the table, `M` does.
+    /// (`fixtures/blog/posts.yml`): the file name has no bearing on the table, `M` does. A
+    /// malformed file is an error naming the path, as Rails' `FixtureSet::File` does
+    /// (`fixture is not a hash: <path>`).
     pub fn table_file<M: Model>(self, path: impl AsRef<std::path::Path>) -> Result<Self> {
         let path = path.as_ref();
         let text = std::fs::read_to_string(path).map_err(|e| {
             Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
         })?;
-        self.table::<M>(&text)
+        let text = self.expand(M::TABLE, &text)?;
+        let (rows, model_class) = parse(M::TABLE, &text, Some(path))?;
+        self.push_table::<M>(rows, model_class)
+    }
+
+    /// One table from every `*.yml` file under `dir`, at any depth (Rails reads
+    /// `fixtures/<table>/**/*.yml` into one set, whatever the files are called). Files are read
+    /// in path order; a label given twice keeps its first position and its last row. No file
+    /// is an error, as in Rails (`No fixture files found for <table>`).
+    pub fn table_dir<M: Model>(self, dir: impl AsRef<std::path::Path>) -> Result<Self> {
+        let mut files = Vec::new();
+        collect_yml(dir.as_ref(), &mut files).map_err(|e| {
+            Error::Configuration(format!(
+                "fixtures: cannot read {}: {e}",
+                dir.as_ref().display()
+            ))
+        })?;
+        if files.is_empty() {
+            return Err(Error::Configuration(format!(
+                "No fixture files found for {}",
+                M::TABLE
+            )));
+        }
+        files.sort();
+        let mut rows: Vec<Row> = Vec::new();
+        let mut model_class = None;
+        for file in files {
+            let text = std::fs::read_to_string(&file).map_err(|e| {
+                Error::Configuration(format!("fixtures: cannot read {}: {e}", file.display()))
+            })?;
+            let text = self.expand(M::TABLE, &text)?;
+            let (found, class) = parse(M::TABLE, &text, Some(&file))?;
+            model_class = model_class.or(class);
+            for row in found {
+                match rows.iter_mut().find(|r| r.label == row.label) {
+                    Some(existing) => *existing = row,
+                    None => rows.push(row),
+                }
+            }
+        }
+        self.push_table::<M>(rows, model_class)
+    }
+
+    fn expand(&self, table: &str, text: &str) -> Result<String> {
+        match &self.template {
+            Some(hook) => expand_template(table, text, &*hook.0),
+            None => Ok(text.to_string()),
+        }
     }
 
     /// Let the YAML name an integer enum's variants: with `#[db_enum(int)]` on `Status`,
@@ -568,6 +618,7 @@ impl Fixtures {
         }
         let mut inserts = Vec::new();
         for set in &self.tables {
+            set.check_columns()?;
             for row in &set.rows {
                 inserts.push(set.insert(row, now)?);
             }
@@ -1019,7 +1070,23 @@ fn plain(sql: &str) -> Statement {
     }
 }
 
-fn parse(table: &str, yaml: &str) -> Result<(Vec<Row>, Option<String>)> {
+fn collect_yml(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            collect_yml(&path, out)?;
+        } else if path.extension().is_some_and(|e| e == "yml") {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+fn parse(
+    table: &str,
+    yaml: &str,
+    path: Option<&std::path::Path>,
+) -> Result<(Vec<Row>, Option<String>)> {
     let bad = |message: String| Error::Configuration(format!("fixtures {table}: {message}"));
     if yaml.trim().is_empty() {
         return Ok((Vec::new(), None));
@@ -1048,8 +1115,29 @@ fn parse(table: &str, yaml: &str) -> Result<(Vec<Row>, Option<String>)> {
             }
             merged
         }
-        _ => return Err(bad("the file must be a map of label to row".into())),
+        _ => {
+            return Err(match path {
+                Some(p) => Error::Configuration(format!("fixture is not a hash: {}", p.display())),
+                None => bad("the file must be a map of label to row".into()),
+            })
+        }
     };
+    if let Some(p) = path {
+        // Rails names every label whose body is not a map, in one error.
+        let invalid: Vec<String> = map
+            .iter()
+            .filter(|(_, body)| !matches!(body, Yaml::Mapping(_)))
+            .filter_map(|(label, _)| scalar_text(label))
+            .map(|l| format!("{l:?}"))
+            .collect();
+        if !invalid.is_empty() {
+            return Err(Error::Configuration(format!(
+                "fixture key is not a hash: {}, keys: [{}]",
+                p.display(),
+                invalid.join(", ")
+            )));
+        }
+    }
     let mut defaults = BTreeMap::new();
     let mut rows = Vec::new();
     let mut model_class = None;
@@ -1179,6 +1267,36 @@ impl JoinSet {
 }
 
 impl TableSet {
+    /// Rails' `table "parrots" has no columns named "arrr", "foobar".`: every key of every row
+    /// that is neither a column nor a name the set resolves (a reference, a polymorphic
+    /// reference, an inline `habtm` list), in the order met, in one error.
+    fn check_columns(&self) -> Result<()> {
+        let mut unknown: Vec<&str> = Vec::new();
+        for row in &self.rows {
+            for key in row.values.keys() {
+                let known = self.columns.iter().any(|c| c.name == key)
+                    || self.habtm.iter().any(|(name, ..)| name == key)
+                    || self.morphs.iter().any(|(name, ..)| name == key)
+                    || self.refs.iter().any(|(name, _)| name == key);
+                if !known && !unknown.contains(&key.as_str()) {
+                    unknown.push(key);
+                }
+            }
+        }
+        if unknown.is_empty() {
+            return Ok(());
+        }
+        let names = unknown
+            .iter()
+            .map(|n| format!("{n:?}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        Err(Error::Configuration(format!(
+            "table \"{}\" has no columns named {names}.",
+            self.table
+        )))
+    }
+
     /// The key a label stands for in `column`: `identify(label)`, or its uuid for a uuid column.
     fn id_bind(&self, column: &str, label: &str) -> Bind {
         match self.columns.iter().find(|c| c.name == column) {
@@ -1678,18 +1796,6 @@ fn parse_timestamp(text: &str) -> std::result::Result<Timestamp, String> {
     Err(format!("`{text}` is not a timestamp"))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn identify_is_zlibs_crc32_modulo_max_id() {
-        // Rails: `ActiveRecord::FixtureSet.identify(:david)` => 1_059_351_516 % 1_073_741_823.
-        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
-        assert_eq!(identify("david"), i64::from(crc32(b"david") % MAX_ID));
-    }
-}
-
 /// The join table a `has_and_belongs_to_many` relation names.
 fn join_table_of<R: Relation>(_relation: R) -> &'static str {
     habtm_hops::<R>().0
@@ -1710,4 +1816,16 @@ fn habtm_hops<R: Relation>() -> (&'static str, &'static str, &'static str) {
         R::NAME
     );
     (hops[0].to_table, hops[0].to_col, hops[1].from_col)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identify_is_zlibs_crc32_modulo_max_id() {
+        // Rails: `ActiveRecord::FixtureSet.identify(:david)` => 1_059_351_516 % 1_073_741_823.
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+        assert_eq!(identify("david"), i64::from(crc32(b"david") % MAX_ID));
+    }
 }

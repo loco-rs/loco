@@ -726,7 +726,7 @@ async fn behaviour_b(db: &Db, world: &World, clock: &Moving) -> Result<()> {
     Ok(())
 }
 
-async fn behaviour_c(db: &Db, world: &World, clock: &Moving) -> Result<()> {
+async fn behaviour_c(db: &Db, world: &World, _clock: &Moving) -> Result<()> {
     let log = record(db);
     // -- force_delete really deletes (a marked row too); dependents go for real
     let doomed = Post::query()
@@ -1364,6 +1364,8 @@ async fn read_paths(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// Each phase is boxed: their debug-build futures are large, and awaiting them
+/// inline in one frame overflows the 2 MiB test-thread stack.
 async fn every_check(db: &Db, ddl: &[&str], clock: &Moving) -> Result<()> {
     let world = seed(db, ddl, clock).await?;
     snapshots(db, &world).await?;

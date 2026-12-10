@@ -1,0 +1,12 @@
+error[E0277]: the trait bound `std::string::String: loco_orm::load::KeyField<loco_orm::Id<Parent>>` is not satisfied
+  --> tests/ui/mg_implied_fk_conflict.rs:10:1
+   |
+10 | #[model]
+   | ^^^^^^^^ the trait `loco_orm::load::KeyField<loco_orm::Id<Parent>>` is not implemented for `std::string::String`
+   |
+help: the trait `loco_orm::load::KeyField<K>` is implemented for `Option<K>`
+  --> src/load.rs
+   |
+   | impl<K: Clone> KeyField<K> for Option<K> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

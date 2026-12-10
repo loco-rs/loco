@@ -1,0 +1,82 @@
+//! D791: network values and dirty tracking (`network_test.rb`), serial reflection with long table
+//! names (`serial_test.rb`).
+#![allow(clippy::unwrap_used, clippy::panic)]
+
+use loco_orm::pg::{Cidr, Inet, MacAddr};
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[model(table = "in_nets")]
+pub struct Net {
+    pub id: Id<Net>,
+    pub cidr: Option<Cidr>,
+    pub inet: Option<Inet>,
+    pub mac: Option<MacAddr>,
+}
+
+#[tokio::test]
+async fn postgres_network_dirty_tracking() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return;
+    };
+    let db = Db::connect(&url).await.unwrap();
+    raw::execute("DROP TABLE IF EXISTS in_nets")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute(
+        "CREATE TABLE in_nets (id bigserial PRIMARY KEY, cidr cidr, inet inet, mac macaddr)",
+    )
+    .run(&db)
+    .await
+    .unwrap();
+    let rec = Net::new()
+        .cidr(Some("192.168.0.0/24".parse().unwrap()))
+        .inet(Some("10.1.2.3".parse().unwrap()))
+        .mac(Some("aa:bb:cc:dd:ee:ff".parse().unwrap()))
+        .create(&db)
+        .await
+        .unwrap();
+    let rec = Net::find(rec.id, &db).await.unwrap();
+    // Re-assigning the same mac written in another case or spelling is not a change.
+    assert!(!rec
+        .clone()
+        .change()
+        .mac(Some("AA-BB-CC-DD-EE-FF".parse().unwrap()))
+        .is_changed());
+    // Changing only the prefix of a cidr is.
+    assert!(rec
+        .clone()
+        .change()
+        .cidr(Some("192.168.0.0/25".parse().unwrap()))
+        .is_changed());
+    // An invalid address is refused when parsed.
+    assert!("not an address".parse::<Inet>().is_err());
+    assert!("192.168.0.1/33".parse::<Cidr>().is_err());
+    raw::execute("DROP TABLE in_nets").run(&db).await.unwrap();
+}
+
+#[tokio::test]
+async fn postgres_serial_with_long_table_name() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return;
+    };
+    let db = Db::connect(&url).await.unwrap();
+    let long = format!("in_serial_{}", "x".repeat(50));
+    raw::execute(&format!("DROP TABLE IF EXISTS {long}"))
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute(&format!(
+        "CREATE TABLE {long} (seq bigserial PRIMARY KEY, other serial)"
+    ))
+    .run(&db)
+    .await
+    .unwrap();
+    let t = db.schema().table(&long).await.unwrap().unwrap();
+    assert!(t.columns.iter().all(|c| c.serial), "{:?}", t.columns);
+    raw::execute(&format!("DROP TABLE {long}"))
+        .run(&db)
+        .await
+        .unwrap();
+}

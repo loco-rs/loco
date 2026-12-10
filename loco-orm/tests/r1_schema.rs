@@ -90,8 +90,9 @@ async fn index_sql_uses_the_rails_name() {
                 "CREATE UNIQUE INDEX \"index_posts_on_author_id_and_title\" ON \"posts\" \
                  (\"author_id\", \"title\")",
                 // `if_not_exists` is decided from the migrations: `posts` has no such
-                // index yet, so it is created.
-                "CREATE INDEX \"index_posts_on_votes\" ON \"posts\" (\"votes\")",
+                // index yet, so it is created, still with `IF NOT EXISTS` as Rails writes
+                // it (an index made outside the migrations is then no error).
+                "CREATE INDEX IF NOT EXISTS \"index_posts_on_votes\" ON \"posts\" (\"votes\")",
             ],
             "{dialect:?}"
         );

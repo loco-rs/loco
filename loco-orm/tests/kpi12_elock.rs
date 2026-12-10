@@ -514,6 +514,7 @@ async fn e_stmt_timeout() {
                 .statement_timeout(Some(ms(100)))
         })
         .await
+        .into_iter()
         {
             if env.sqlite() {
                 continue; // SQLite has no server side; the option answers Unsupported
@@ -1272,7 +1273,7 @@ async fn e_race_fk() {
             let (d, db) = (env.d, &env.db);
             for round in 0..6 {
                 let parent = Parent::new()
-                    .name(&format!("p{round}"))
+                    .name(format!("p{round}"))
                     .create(db)
                     .await
                     .unwrap();

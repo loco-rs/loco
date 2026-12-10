@@ -165,6 +165,18 @@ On an existing table: `s.add_reference(table, name, ref_table)` and
 operation; `add_timestamps_with(table, |c| ..)` applies a modifier to both. §3.4 has
 an example of both.
 
+```rust
+# use loco_orm::migrate::prelude::*;
+# fn f(s: &mut Schema) {
+// NOT NULL timestamps, as `add_timestamps` writes them…
+s.add_timestamps("audits");
+// …or nullable ones, for a table that already has rows.
+s.add_timestamps_with("reviews", |c| {
+    c.null();
+});
+# }
+```
+
 ### 3.4 Creating a join table
 
 ```rust
@@ -325,11 +337,15 @@ s.change_table("books", |t| {
 `s.change_table("books", |t| …)` gives the same `TableBuilder`, plus `t.remove(name)`,
 `t.rename(from, to)`, `t.remove_index(columns)`, `t.remove_check(name, sql)`,
 `t.remove_foreign_key(columns, ref_table, ref_columns)`,
-`t.remove_foreign_key_to(ref_table)`, `t.remove_morph(name)` and the three column
-changes of §3.8:
+`t.remove_foreign_key_to(ref_table)`, `t.remove_morph(name)`, `t.remove_reference(name,
+table)` (Rails `t.remove_references` / `t.remove_belongs_to`: foreign key, index, then column),
+`t.remove_timestamps()` (`updated_at`, then `created_at`; give the options they were added
+with so the inverse can put them back) and the three column changes of §3.8:
 `t.change(column, |c| …)` (with `.from(|c| …)` to make it reversible),
 `t.change_default(column, from, to)` and `t.change_null(column, nullable)` (with
-`.backfill(value)`). Each call is recorded as its own operation, in order
+`.backfill(value)`). `t.remove_if_exists(name)` does nothing when the column is absent, and a column
+added in the block with `.if_not_exists()` (`t.string("slug").null().if_not_exists();`) is skipped when it is
+already there. Removing a column that does not exist is an error on PostgreSQL (SQLite rebuilds the table and does not check). Each call is recorded as its own operation, in order
 (`s.operations()` lists them):
 
 ```rust
@@ -344,6 +360,8 @@ s.change_table("books", |t| {
     });
     t.change_default("pages", 0, 1);
     t.change_null("title", false).backfill("untitled".to_owned());
+    t.remove_reference("editor_id", "editors");
+    t.remove_timestamps().null();
     t.references("shelf_id", "shelves").null().foreign_key(false);
     t.index(["author", "published_on"])
         .desc("published_on")
@@ -358,16 +376,45 @@ error. On SQLite the three go through the table rebuild of §8.3. Outside a bloc
 takes the column's definition so it can be put back), `s.rename_column`,
 `s.drop_table` and `s.drop_table_with` (which takes the table's definition).
 
+**Asking the live schema.** `t.column_exists("c")` and `t.index_exists(["a", "b"])` (and
+`s.column_exists(table, c)` / `s.index_exists(table, cols)` outside a block) answer from the
+database being migrated, so a migration can be re-run safely. Inside a block they also
+see the block's own earlier `column`, `remove`, `rename`, `index`, `remove_index`, `timestamps`, `references` and `morph` (and their removals).
+They answer `false` where there is no database (`Migrator::plan`, `recorded`, catalog
+replay), every probe also sees what the migration did earlier (tables made, dropped or renamed;
+columns and indexes added, removed or renamed), as in Rails where each operation runs at
+once. Operations restricted with `s.on(..)` are not counted. The body is recorded twice (once to learn which tables it
+asks about), so keep it free of side effects.
+
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::migrate::Schema;
+# fn m(s: &mut Schema) {
+s.change_table("posts", |t| {
+    if !t.column_exists("slug") {
+        t.string("slug").null();
+    }
+    if !t.index_exists("slug") {
+        t.index("slug");
+    }
+});
+# }
+```
+
 ### 3.8 Changing columns
 
 `s.change_null(table, column, false)` makes a column `NOT NULL`;
 `.backfill(value)` on the `ChangeNullBuilder` first replaces the `NULL`s. As in Rails'
 `change_column_null(table, column, true, value)`, a backfill given with `true` is used
 when the change is reverted, which makes the column `NOT NULL` again.
-`s.change_default(table, column, from, to)` changes the default. It always takes both
-values, so it is always reversible; Rails' irreversible
-`change_column_default(table, column, value)` form does not exist and does not
-compile.
+`s.change_default(table, column, from, to)` changes the default. It takes both
+values, so it is always reversible (`change_default(table, column, 1)` with one value
+does not compile). Rails' one-value
+`change_column_default(table, column, value)` is `s.change_default_to(table, column, value)`
+(`t.change_default_to(column, value)` inside `change_table`): it records no old
+default, so reverting it fails with `Error::Irreversible`. SQLite rebuilds the table;
+PostgreSQL runs `ALTER COLUMN .. SET DEFAULT` (`DROP DEFAULT` for
+`DefaultValue::none()`).
 `s.change_column(table, column, |c| …)` changes the type and options; it is
 irreversible unless the `ChangeColumnBuilder` is told the previous definition:
 
@@ -380,6 +427,45 @@ s.change_column("books", "isbn", |c| {
 .from(|c| {
     c.string().limit(13);
 });
+# }
+```
+
+The default and the nullability have their own steps, and both run on SQLite (table
+rebuild) and PostgreSQL (`ALTER COLUMN`):
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# use loco_orm::migrate::{Migrations, Migrator};
+# use loco_orm::{raw, Db, Error};
+struct Base;
+impl Change for Base {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("tallies", |t| {
+            t.id();
+            t.integer("votes").default(0);
+            t.string("label").null();
+        });
+    }
+}
+struct Tune;
+impl Change for Tune {
+    fn change(&self, s: &mut Schema) {
+        // One value: irreversible. Give `from` too, and it can be reverted.
+        s.change_default_to("tallies", "votes", 5);
+        s.change_null("tallies", "label", false).backfill("none".to_owned());
+    }
+}
+# #[tokio::main]
+# async fn main() -> loco_orm::Result<()> {
+# let db = Db::connect("sqlite::memory:").await?;
+let migrator = Migrator::new(&db, Migrations::new().add(1, "base", Base).add(2, "tune", Tune));
+migrator.up().await?;
+raw::execute("INSERT INTO tallies (label) VALUES ('a')").run(&db).await?;
+let (votes,): (i64,) = raw::query("SELECT votes FROM tallies").one(&db).await?;
+assert_eq!(votes, 5);
+let reverted = migrator.down(1).await;
+assert!(matches!(reverted, Err(Error::Irreversible { .. })));
+# Ok(())
 # }
 ```
 
@@ -689,6 +775,49 @@ async fn main() -> Result<()> {
 }
 ```
 
+## Data steps
+
+`Schema::run(|db| ..)` and `Schema::run_with_down(up, down)` put a Rust closure in the operation
+list. It gets the migration's own `Connection`, runs inside the migration's transaction, and
+returns a `DataFuture` (`loco_orm::migrate::DataFuture`, a boxed future of `Result<()>`); the
+closure with its name is a `DataStep` (`loco_orm::migrate::DataStep`), which is what `up` and
+`down` show in a plan. `run` has no inverse, so going down fails with `Error::Irreversible`
+before anything runs; `run_with_down` is reversible.
+
+```rust
+use loco_orm::migrate::prelude::*;
+use loco_orm::migrate::{Migrations, Migrator};
+use loco_orm::raw;
+use loco_orm::prelude::*;
+
+struct Seeded;
+impl Change for Seeded {
+    fn change(&self, s: &mut Schema) {
+        s.create_table("seed_tags", |t| { t.id(); t.string("name"); });
+        s.run_with_down(
+            |db| Box::pin(async move {
+                raw::execute("INSERT INTO seed_tags (name) VALUES ('rust')").run(db).await?;
+                Ok(())
+            }),
+            |db| Box::pin(async move {
+                raw::execute("DELETE FROM seed_tags").run(db).await?;
+                Ok(())
+            }),
+        );
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    let migrator = Migrator::new(&db, Migrations::new().add(20240101, "Seed tags", Seeded));
+    migrator.up().await?;
+    assert_eq!(raw::query::<(String,)>("SELECT name FROM seed_tags").all(&db).await?.len(), 1);
+    migrator.down(1).await?;   // the down step runs, then the table is dropped
+    Ok(())
+}
+```
+
 ## 6. Transactions and safety
 
 ### 6.1 Transactions
@@ -784,11 +913,37 @@ suffix)` say whether the `ar_internal_metadata` table is kept and what it is cal
 `schema.column_of(Post::title)`, `primary_key_of`, `table_exists_of`, `foreign_keys_of`,
 `check_constraints_of`, `foreign_key_exists_of(Post::author_id)` and `index_exists_of(Post::slug)`
 (an index on exactly that one column) for a model; `index_name_exists("posts", "by_slug")` (table, then index name),
+(an index on exactly that one column) for a model; `index_name_exists("posts", "by_slug")`,
 `data_sources()` (tables, then views) and `virtual_tables()` (SQLite; empty elsewhere) by name.
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::raw;
+# #[model(table = "sr_authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "sr_posts")]
+# #[belongs_to(author: Author)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub slug: String }
+# #[tokio::main]
+# async fn main() -> Result<()> {
+# let db = Db::connect("sqlite::memory:").await?;
+# raw::execute("CREATE TABLE sr_authors (id INTEGER PRIMARY KEY, name TEXT NOT NULL)").run(&db).await?;
+# raw::execute("CREATE TABLE sr_posts (id INTEGER PRIMARY KEY, author_id INTEGER NOT NULL REFERENCES sr_authors(id), slug TEXT NOT NULL)").run(&db).await?;
+raw::execute("CREATE INDEX by_slug ON sr_posts (slug)").run(&db).await?;
+let schema = db.schema();
+assert!(schema.index_exists_of(Post::slug).await?);          // an index on exactly that column
+assert!(!schema.index_exists_of(Post::author_id).await?);
+assert!(schema.foreign_key_exists_of(Post::author_id).await?);
+assert!(schema.index_name_exists("sr_posts", "by_slug").await?);
+# Ok(()) }
+```
+
 What it reads is typed: a `DbColumn` (`default_bool()` for a boolean literal, `default_expression()`
 for one like `now()`), a `DbForeignKey` (a composite key has several `columns`; its `DbAction` is
 what it does when the referenced row changes), a `DbCheck`, a `DbUnique`, a `DbExclusion` and a
 `DbVirtualTable` (`CREATE VIRTUAL TABLE name USING module(values)`).
+
+On PostgreSQL `DbColumn::serial` is Rails' `serial?`: the default draws from `<table>_<column>_seq` (names
+cut to 63 bytes as Rails does). A column drawing from any other sequence is `identity` but not `serial`.
 
 ### Dumping and database tasks
 
@@ -808,6 +963,34 @@ when it is protected, then the work. `truncate_all` empties every table except
 once), `schema_dump_path` says where a config's schema is dumped, `db_dir` is the database
 directory and `target_version(Some("042"))` reads `VERSION` as a number (`042` is 42, as is
 `2000_01_01_000042`).
+
+```rust
+# use loco_orm::migrate::{DatabaseTasks, DbConfig, Migrations, SchemaFile, SchemaFormat};
+# fn main() -> loco_orm::Result<()> {
+// A directory of `<version>_<name>.rs` files, read relative to a base directory.
+let base = std::env::temp_dir().join(format!("guide_from_dir_{}", std::process::id()));
+std::fs::create_dir_all(base.join("db/migrate")).unwrap();
+std::fs::write(base.join("db/migrate/20240101000001_create_posts.rs"), "").unwrap();
+std::fs::write(base.join("db/migrate/20240101000002_add_slug.rs"), "").unwrap();
+let migrations = Migrations::from_dir_in(&base, "db/migrate")?;
+assert_eq!(migrations.list().len(), 2);
+std::fs::remove_dir_all(&base).unwrap();
+
+// `VERSION=042` is the number 42; an unset or empty one is `None`.
+assert_eq!(DatabaseTasks::target_version(Some("042")), Some(42));
+assert_eq!(DatabaseTasks::target_version(Some("")), None);
+assert_eq!(DatabaseTasks::target_version(None), None);
+
+// A config says where its schema is dumped.
+let tasks = DatabaseTasks::new("db");
+let config = DbConfig::primary("sqlite::memory:").schema_file(SchemaFile::Named("main.rs".into()));
+let path = tasks.schema_dump_path(&config, SchemaFormat::Source, None);
+assert_eq!(path, Some(std::path::PathBuf::from("db/main.rs")));
+let off = DbConfig::primary("sqlite::memory:").schema_file(SchemaFile::Disabled);
+assert_eq!(tasks.schema_dump_path(&off, SchemaFormat::Source, None), None);
+# Ok(())
+# }
+```
 
 ## 8. Notes per database
 
@@ -840,8 +1023,8 @@ contains an operation with no inverse.
 
 - Schema dumps (`schema.rb` / `structure.sql`) are built: see "Dumping and database
   tasks" (`SchemaDump`, `DumpOptions`, `DatabaseTasks::dump_all`).
-- Data steps inside the operation list (`run`, `run_with_down`) are not built; use
-  `execute` / `execute_with_down` in the operation list, or `up`/`down`.
+- Data steps inside the operation list are built: `Schema::run` and `Schema::run_with_down`
+  take a Rust closure (a `DataStep`), see "Data steps" below.
 - Seeds and engines' migrations belong to the Loco app, not the ORM.
 
 ## Schemas, extensions, foreign tables, structure loads
@@ -851,6 +1034,32 @@ swaps the names, and tables in the schema move with it. The `SchemaReader` answe
 `extension_enabled(name)`, `foreign_tables()` and `foreign_table_exists(name)` (PostgreSQL;
 `false` or empty elsewhere). `structure::load_with(url, path, &StructureLoad)` is `structure::load`
 with `psql` flags and environment; `StructureLoad` carries those options.
+
+```rust
+# use loco_orm::structure::{self, StructureDump, StructureLoad};
+# use loco_orm::migrate::reflect::Reflect;
+# use loco_orm::{raw, Db};
+# #[tokio::main]
+# async fn main() -> loco_orm::Result<()> {
+# let dir = std::env::temp_dir().join(format!("guide_structure_{}", std::process::id()));
+# std::fs::create_dir_all(&dir).unwrap();
+# let (from, to) = (dir.join("from.sqlite3"), dir.join("to.sqlite3"));
+# let (from_url, to_url) = (format!("sqlite://{}?mode=rwc", from.display()), format!("sqlite://{}?mode=rwc", to.display()));
+# let source = Db::connect(&from_url).await?;
+# raw::execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)").run(&source).await?;
+# source.close().await;
+let file = dir.join("structure.sql");
+structure::dump(&from_url, &file, &StructureDump::default()).await?;
+// `psql` flags and environment only matter on PostgreSQL; SQLite ignores them.
+let options = StructureLoad { extra_flags: vec!["--quiet".into()], ..StructureLoad::default() };
+structure::load_with(&to_url, &file, &options).await?;
+# let copy = Db::connect(&to_url).await?;
+# assert!(copy.schema().table_exists("notes").await?);
+# copy.close().await;
+# std::fs::remove_dir_all(&dir).unwrap();
+# Ok(())
+# }
+```
 
 ## Column types, temporary and unlogged tables, composite types
 
@@ -864,6 +1073,21 @@ with no length.
 PostgreSQL. `set_create_unlogged_tables(true)` makes every non-temporary `create_table` unlogged, and
 `create_unlogged_tables()` reads it back.
 
+```rust
+# use loco_orm::migrate::{
+#     create_unlogged_tables, datetime_type, set_create_unlogged_tables, set_datetime_type,
+#     DatetimeType,
+# };
+// Process-wide switches, as Rails' class attributes are.
+set_datetime_type(DatetimeType::Timestamptz);
+assert_eq!(datetime_type(), DatetimeType::Timestamptz);
+set_datetime_type(DatetimeType::Timestamp);
+
+set_create_unlogged_tables(true);
+assert!(create_unlogged_tables());
+set_create_unlogged_tables(false);
+```
+
 `schema.create_type("address", [("street", ColType::Text)])` creates a PostgreSQL composite type
 (use it with `t.composite(col, "address")`); `schema.drop_type(name, fields)` is its inverse.
 
@@ -871,3 +1095,31 @@ PostgreSQL. `set_create_unlogged_tables(true)` makes every non-temporary `create
 (`Error::Unsupported` on SQLite); `schema.drop_domain(name, base)` is its inverse. Use the domain as a
 column with `t.composite(col, "custom_money")` (it names any PostgreSQL type); the model field takes the
 base type's Rust type (`Option<Decimal>`), so a domain column reads and writes like its base type.
+
+`schema.create_range_type(name, subtype, subtype_diff, collation)` creates a PostgreSQL range over a subtype of
+your own, `CREATE TYPE name AS RANGE (subtype = ..)` (`Error::Unsupported` on SQLite). `subtype_diff` names the
+difference function a GiST index uses, and `collation` the one a text subtype compares under; pass `None` for
+either to leave it out. `schema.drop_range_type(..)` is its inverse and takes the same four arguments, so a
+`change` body that creates the type can be reverted. Use the type as a column with `t.composite(col, name)`,
+and a `PgRange<CustomRange<R>>` field on the model (`querying.md`, custom ranges).
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# use loco_orm::migrate::ColType;
+struct AddFloatRange;
+impl Change for AddFloatRange {
+    fn change(&self, s: &mut Schema) {
+        s.create_range_type("floatrange", ColType::Double, Some("float8mi"), None);
+        s.create_table("readings", |t| {
+            t.id();
+            t.composite("span", "floatrange").null();
+        });
+    }
+}
+
+// To drop it by hand, give the same arguments as the create.
+fn down(s: &mut Schema) {
+    s.drop_table("readings");
+    s.drop_range_type("floatrange", ColType::Double, Some("float8mi"), None);
+}
+```

@@ -467,6 +467,7 @@ ruby = "test_has_many_through_with_custom_primary_key_on_has_many_source"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
+decision = "D1113"
 tags = ["t1e:was:port"]
 
 [[test]]

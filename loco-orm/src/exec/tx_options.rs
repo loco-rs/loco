@@ -38,6 +38,7 @@ pub struct Retry {
     times: u32,
     base: Duration,
     max: Duration,
+    deadline: Option<Duration>,
 }
 
 impl Retry {
@@ -48,7 +49,21 @@ impl Retry {
             times: n,
             base: Duration::from_millis(10),
             max: Duration::from_secs(1),
+            deadline: None,
         }
+    }
+
+    /// A time budget for the whole retry sequence (Rails `retry_deadline`): once this much
+    /// time has passed since the first attempt began, a failure surfaces instead of running
+    /// the block again, whatever `times` is left. Default: none.
+    #[must_use]
+    pub const fn deadline(mut self, d: Duration) -> Self {
+        self.deadline = Some(d);
+        self
+    }
+
+    pub(crate) const fn deadline_budget(&self) -> Option<Duration> {
+        self.deadline
     }
 
     /// Wait a random time up to `base * 2^attempt` (at most `max`) between attempts

@@ -58,10 +58,6 @@ error[E0599]: the method `change` exists for struct `Query<Paperback>`, but its 
            `Paperback: Writable`
            `Query<Paperback>: Keyed`
            which is required by `Query<Paperback>: Record`
-           `&Query<Paperback>: Keyed`
-           which is required by `&Query<Paperback>: Record`
-           `&mut Query<Paperback>: Keyed`
-           which is required by `&mut Query<Paperback>: Record`
 note: the trait `Writable` must be implemented
   --> src/model.rs
    |

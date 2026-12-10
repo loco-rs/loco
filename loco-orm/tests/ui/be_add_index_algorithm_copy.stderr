@@ -1,0 +1,5 @@
+error[E0599]: no method named `algorithm` found for mutable reference `&mut IndexBuilder` in the current scope
+ --> tests/ui/be_add_index_algorithm_copy.rs:6:40
+  |
+6 |     s.add_index("people", "last_name").algorithm("copy");
+  |                                        ^^^^^^^^^ method not found in `&mut IndexBuilder`

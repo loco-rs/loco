@@ -8,7 +8,6 @@
 mod common;
 
 use common::F;
-use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm::raw;
 use loco_orm::reflect::Reflect;

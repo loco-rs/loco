@@ -203,6 +203,7 @@ impl KeyProvider for EnvelopeEncryptionKeyProvider {
     }
 }
 
+#[doc(hidden)]
 /// Encrypt `clear` with the provider's encryption key.
 pub fn encrypt_with(
     content: &dyn ContentCodec,
@@ -218,6 +219,7 @@ pub fn encrypt_with(
     )?))
 }
 
+#[doc(hidden)]
 /// Decrypt a stored message with the keys the provider offers for it.
 pub fn decrypt_with(
     content: &dyn ContentCodec,

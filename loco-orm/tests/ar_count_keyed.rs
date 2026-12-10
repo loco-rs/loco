@@ -1,0 +1,192 @@
+//! `Model::count_for_keyed` and `RelationOps::count_for_keyed` (D1347): the per-parent count keyed by
+//! the parent's key (a tuple for a composite key), beside the aligned `count_for` of D1341.
+//! SQLite always, Postgres when `ORM_PG_URL` is set. Guide §357.
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+use std::sync::{Arc, Mutex};
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[model(table = "ky_authors")]
+#[has_many(books: Book)]
+#[has_many(reviews: Review, through = books, source = reviews)]
+pub struct Author {
+    pub id: Id<Author>,
+    pub name: String,
+}
+
+#[model(table = "ky_books")]
+#[belongs_to(author: Author)]
+#[has_many(reviews: Review)]
+pub struct Book {
+    pub id: Id<Book>,
+    pub author_id: Id<Author>,
+    pub title: String,
+}
+
+#[model(table = "ky_reviews")]
+#[belongs_to(book: Book)]
+pub struct Review {
+    pub id: Id<Review>,
+    pub book_id: Id<Book>,
+}
+
+#[model(table = "ky_carts", key = (shop_id, id))]
+#[has_many(items: Item, foreign_key = (shop_id, cart_id))]
+pub struct Cart {
+    pub shop_id: i64,
+    pub id: i64,
+}
+
+#[model(table = "ky_items")]
+#[belongs_to(cart: Cart, foreign_key = (shop_id, cart_id))]
+pub struct Item {
+    pub id: Id<Item>,
+    pub shop_id: i64,
+    pub cart_id: i64,
+}
+
+fn capture(db: &Db) -> Arc<Mutex<Vec<String>>> {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    db.on_statement(move |event| sink.lock().unwrap().push(event.sql().to_owned()));
+    seen
+}
+
+async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
+    for statement in ddl {
+        raw::execute(statement).run(db).await?;
+    }
+    let ann = Author::new().name("Ann").create(db).await?;
+    let bob = Author::new().name("Bob").create(db).await?;
+    let _cy = Author::new().name("Cy").create(db).await?;
+    let one = Book::new()
+        .author_id(ann.id)
+        .title("One")
+        .create(db)
+        .await?;
+    Book::new()
+        .author_id(ann.id)
+        .title("Two")
+        .create(db)
+        .await?;
+    Book::new()
+        .author_id(bob.id)
+        .title("Three")
+        .create(db)
+        .await?;
+    for _ in 0..3 {
+        Review::new().book_id(one.id).create(db).await?;
+    }
+
+    let authors = Author::query().order_by(Author::id).all(db).await?;
+    let seen = capture(db);
+    let counts = Author::count_for_keyed(Author::books, &authors, db).await?;
+    assert_eq!(counts.len(), 3);
+    assert_eq!(counts[&ann.id], 2);
+    assert_eq!(counts[&bob.id], 1);
+    assert_eq!(counts[&authors[2].id], 0);
+    let sql = std::mem::take(&mut *seen.lock().unwrap());
+    assert_eq!(sql.len(), 1, "{sql:?}");
+    assert!(
+        sql[0].contains("COUNT(*)") && sql[0].contains(" IN ("),
+        "{sql:?}"
+    );
+
+    // Repeated parents collapse to one entry; the relation form is the same call.
+    let shuffled = vec![authors[0].clone(), authors[0].clone(), authors[1].clone()];
+    let counts = Author::books.count_for_keyed(&shuffled, db).await?;
+    assert_eq!(counts.len(), 2);
+    assert_eq!(counts[&ann.id], 2);
+    // It agrees with the aligned form.
+    let aligned = Author::count_for(Author::books, &authors, db).await?;
+    let keyed = Author::count_for_keyed(Author::books, &authors, db).await?;
+    for (author, n) in authors.iter().zip(aligned) {
+        assert_eq!(keyed[&author.id], n);
+    }
+    // `through`, and a filtered relation.
+    assert_eq!(
+        Author::count_for_keyed(Author::reviews, &authors, db).await?[&ann.id],
+        3
+    );
+    assert_eq!(
+        Author::count_for_keyed(Author::books.filter(Book::title.eq("One")), &authors, db).await?
+            [&ann.id],
+        1
+    );
+    // No parents: no statement, an empty map.
+    seen.lock().unwrap().clear();
+    assert!(Author::count_for_keyed(Author::books, &[], db)
+        .await?
+        .is_empty());
+    assert!(seen.lock().unwrap().is_empty());
+
+    // Composite-key parents: the key is a tuple.
+    Cart::new().shop_id(1).id(1).create(db).await?;
+    Cart::new().shop_id(1).id(2).create(db).await?;
+    Cart::new().shop_id(2).id(1).create(db).await?;
+    for (shop, cart) in [(1, 1), (1, 1), (2, 1)] {
+        Item::new().shop_id(shop).cart_id(cart).create(db).await?;
+    }
+    let carts = Cart::query().all(db).await?;
+    let counts = Cart::count_for_keyed(Cart::items, &carts, db).await?;
+    assert_eq!(counts.len(), 3);
+    assert_eq!(counts[&CompositeKey((1, 1))], 2);
+    assert_eq!(counts[&CompositeKey((1, 2))], 0);
+    assert_eq!(counts[&CompositeKey((2, 1))], 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn sqlite() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    run(
+        &db,
+        &[
+            "CREATE TABLE ky_authors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+            "CREATE TABLE ky_books (id INTEGER PRIMARY KEY AUTOINCREMENT, author_id INTEGER NOT NULL, title TEXT NOT NULL)",
+            "CREATE TABLE ky_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, book_id INTEGER NOT NULL)",
+            "CREATE TABLE ky_carts (shop_id INTEGER NOT NULL, id INTEGER NOT NULL, PRIMARY KEY (shop_id, id))",
+            "CREATE TABLE ky_items (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id INTEGER NOT NULL, cart_id INTEGER NOT NULL)",
+        ],
+    )
+    .await
+}
+
+#[tokio::test]
+async fn postgres() -> Result<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("ar_count_keyed: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    run(
+        &db,
+        &[
+            "DROP TABLE IF EXISTS ky_items",
+            "DROP TABLE IF EXISTS ky_carts",
+            "DROP TABLE IF EXISTS ky_reviews",
+            "DROP TABLE IF EXISTS ky_books",
+            "DROP TABLE IF EXISTS ky_authors",
+            "CREATE TABLE ky_authors (id bigserial PRIMARY KEY, name text NOT NULL)",
+            "CREATE TABLE ky_books (id bigserial PRIMARY KEY, author_id bigint NOT NULL, title text NOT NULL)",
+            "CREATE TABLE ky_reviews (id bigserial PRIMARY KEY, book_id bigint NOT NULL)",
+            "CREATE TABLE ky_carts (shop_id bigint NOT NULL, id bigint NOT NULL, PRIMARY KEY (shop_id, id))",
+            "CREATE TABLE ky_items (id bigserial PRIMARY KEY, shop_id bigint NOT NULL, cart_id bigint NOT NULL)",
+        ],
+    )
+    .await?;
+    for table in [
+        "ky_items",
+        "ky_carts",
+        "ky_reviews",
+        "ky_books",
+        "ky_authors",
+    ] {
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run(&db)
+            .await?;
+    }
+    Ok(())
+}

@@ -213,3 +213,34 @@ fn equals_in_a_query_value() {
     let u = parse("postgresql://localhost/foo?options=-cmyoption=on");
     assert_eq!(u.param("options"), Some("-cmyoption=on"));
 }
+
+#[test]
+fn sqlite_authority_and_typed_params() {
+    let u = parse("sqlite3://localhost/foo.db");
+    assert_eq!(
+        (u.host.as_deref(), u.database.as_deref()),
+        (Some("localhost"), Some("/foo.db"))
+    );
+    assert_eq!(
+        parse("sqlite3:///abs/x.db").database.as_deref(),
+        Some("/abs/x.db")
+    );
+    let u = parse("postgres://h/d?pool=5&a=b=c&bad=x");
+    assert_eq!(u.param_as::<u32>("pool").unwrap(), Some(5));
+    assert_eq!(u.param("a"), Some("b=c"));
+    assert_eq!(u.param_as::<u32>("missing").unwrap(), None);
+    assert!(u.param_as::<u32>("bad").is_err());
+}
+
+#[test]
+fn adapter_aliases_map_a_scheme_to_a_builtin_adapter() {
+    use loco_orm::database_url::Adapters;
+    let adapters = Adapters::new().alias("Postgres-Extended", Dialect::Postgres);
+    let u = DatabaseUrl::parse_with("postgres-extended://h:5/d", &adapters).unwrap();
+    assert_eq!(
+        (u.dialect, u.host.as_deref(), u.port),
+        (Some(Dialect::Postgres), Some("h"), Some(5))
+    );
+    assert!(DatabaseUrl::parse_with("other://h/d", &adapters).is_err());
+    assert!(DatabaseUrl::parse("postgres-extended://h/d").is_err());
+}

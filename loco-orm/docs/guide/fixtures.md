@@ -65,6 +65,28 @@ written `label (Type)`: `commentable: welcome (Post)` writes `commentable_id` as
 `identify("welcome")` and `commentable_type` as `Post`, the text as written. A value
 without the parenthesised type is an error.
 
+```rust,no_run
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::fixtures::Fixtures;
+# #[model] pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model] pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model]
+# pub struct Comment {
+#     pub id: Id<Comment>,
+#     pub body: String,
+#     #[morph_to(Post, Author)]
+#     pub commentable: Commentable,
+# }
+# fn fixtures() -> Result<Fixtures> {
+Fixtures::new()
+    .table::<Post>("welcome:\n  title: Hello\n")?
+    .table::<Author>("david:\n  name: David\n")?
+    .table::<Comment>("first:\n  body: Nice\n  commentable: welcome (Post)\nsecond:\n  body: Hi\n  commentable: david (Author)\n")
+    .map(|f| f.refer_morph("commentable", Comment::commentable))
+# }
+```
+
 Integer enums: `enum_names(Ticket::status, &[("draft", Status::Draft), ("live",
 Status::Live)])` lets a row say `status: live`; an unknown name lists the valid ones. A
 string enum needs nothing, since its stored text is the YAML value.
@@ -72,7 +94,12 @@ string enum needs nothing, since its stored text is the YAML value.
 A `_fixture:` block is read like Rails': `ignore: [template]` drops those labels, and
 `model_class:` must name the model passed to `table` (the type, not the file, picks the
 model). `table_file::<Ticket>("fixtures/blog/tickets.yml")` reads a file from any
-subdirectory.
+subdirectory. `table_dir::<Tag>("fixtures/tags")` reads every `*.yml` under a directory, at
+any depth and under any file name, as one table (a label in two files keeps its first
+position and its last row; no file is an error). A malformed file is named by path, as in
+Rails (`fixture is not a hash: <path>`, `fixture key is not a hash: <path>, keys: ["two"]`),
+and a file with keys that are no column fails the load with one error naming all of them
+(`table "parrots" has no columns named "arrr", "foobar".`) before anything is written.
 
 ERB is replaced by `Fixtures::with_template(hook)`: every `<%= expression %>` tag of a file
 added afterwards is replaced by what the Rust closure returns for the expression text, and

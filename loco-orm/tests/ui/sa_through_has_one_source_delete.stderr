@@ -13,13 +13,9 @@ error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, author::s
    | ----------------------------------------- doesn't satisfy `ThroughManyOf<'_, author::specials>: Keyed` or `ThroughManyOf<'_, author::specials>: Record`
    |
    = note: the following trait bounds were not satisfied:
+           `post::special: loco_orm::write::ThroughSource`
            `ThroughManyOf<'_, author::specials>: Keyed`
            which is required by `ThroughManyOf<'_, author::specials>: Record`
-           `post::special: loco_orm::write::ThroughSource`
-           `&ThroughManyOf<'_, author::specials>: Keyed`
-           which is required by `&ThroughManyOf<'_, author::specials>: Record`
-           `&mut ThroughManyOf<'_, author::specials>: Keyed`
-           which is required by `&mut ThroughManyOf<'_, author::specials>: Record`
 note: the trait `loco_orm::write::ThroughSource` must be implemented
   --> src/write/assoc.rs
    |

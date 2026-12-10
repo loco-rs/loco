@@ -7,6 +7,7 @@ error[E0277]: column `post::votes` is `i32`; it cannot be compared with `Expr<()
   |                                               required by a bound introduced by this call
   |
   = help: the trait `loco_orm::expr::Operand<post::votes, i32>` is not implemented for `Expr<(), f64, Nullable>`
+  = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
 help: the trait `loco_orm::expr::Operand<X, T>` is conditionally implemented for `Expr<S, U, N>`
  --> src/expr.rs
   |

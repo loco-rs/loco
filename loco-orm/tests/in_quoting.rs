@@ -34,7 +34,7 @@ fn quoting_surface() {
             "'2000-01-01 12:30:00.999999'"
         );
     }
-    assert_eq!(quote(&Bind::Bool(true), Dialect::Sqlite).unwrap(), "1");
+    assert_eq!(quote(&Bind::Bool(true), Dialect::Sqlite).unwrap(), "TRUE");
     assert_eq!(quote(&Bind::Bool(true), Dialect::Postgres).unwrap(), "TRUE");
     assert!(matches!(
         type_cast(Bind::Bool(true), Dialect::Sqlite),

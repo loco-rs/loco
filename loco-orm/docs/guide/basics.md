@@ -58,13 +58,18 @@ table compiled into the macro; when it guesses wrong, say so:
   the database. `Id<Book>` and `Id<Author>` are different types, so a book id cannot
   be passed where an author id is expected. `Id::new(7)` wraps a raw key,
   `id.get()` borrows it and `id.into_inner()` takes it out.
-- **Foreign keys.** `<relation>_id`, typed as the target's id: `author_id: Id<Author>`.
-  The struct lists every column, so a `#[belongs_to(author: Author)]` struct declares
-  `author_id` itself (`Option<Id<Author>>` when the link is optional); the create shape then
-  takes `.author_id(author.id)` or, spelled by the relation, `.author(author.id)`. The same
-  holds for `t.timestamps()` in a migration: it makes `created_at` and `updated_at`
-  `NOT NULL`, so the struct needs both fields (or the insert fails on a NULL timestamp). A
-  `counter_cache = loans_count` column on the parent is `#[column(default)]` (it starts at 0).
+- **Foreign keys.** Declarations imply columns, the Rails way. A
+  `#[belongs_to(author: Author)]` adds `author_id: Id<Author>` to the struct for you
+  (`#[belongs_to(editor: Editor, optional)]` adds `editor_id: Option<Id<Editor>>`); the create
+  shape takes `.author_id(author.id)` or, spelled by the relation, `.author(author.id)`. List the
+  field yourself only to change it (a `Uuid` key, `Id<Author, Uuid>`): a field you list always
+  wins, and a composite `foreign_key = (a, b)` is always listed by hand.
+- **Timestamps flag.** `#[model(timestamps)]` adds `created_at` and `updated_at`
+  (`Timestamp`) and the ORM sets them on create and on update, matching `t.timestamps()` in the
+  migration. Without the flag, list both fields (a table whose migration has
+  `t.timestamps()` and a struct with neither fails on a NULL timestamp).
+- **Counter caches.** `#[has_many(loans: Loan, counter_cache)]` adds `loans_count: i64`
+  (default 0) to the parent; `counter_cache = loans_total` names the column.
 - **Nullability.** `Option<T>` is a nullable column; anything else is `NOT NULL`.
 - **Timestamps.** Fields named `created_at` and `updated_at` of type `Timestamp` are
   set by the ORM on create and on update. A table that names them otherwise says so
@@ -391,6 +396,27 @@ compile; neither does `Book::isnb`. Every terminal of a query is also on the mod
 `Book::first(db)` is `Book::query().first(db)`. `Option` results become "or not
 found" with `.required()`: `Book::find_by(cond, db).await.required()?`. The
 querying chapter covers the rest.
+
+**A column named by a string.** Rails' `find_by("name" => value)` is the one place a column
+name is a string. `Book::column_named(name)` answers a `DynColumn<Book>` (by database name or
+field name, `None` when there is no such column); `eq` / `eq_text` build the condition, and
+`info()` is the column's `ColumnInfo` (name, field, SQL type, nullability, key, default,
+read-only, generated, encryption). Prefer the typed constant (`Book::title`) when the name is
+known at compile time.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let col = Book::column_named("isbn").expect("a column called isbn");
+assert_eq!(col.name(), "isbn");
+assert!(!col.info().primary_key);
+assert!(Book::column_named("no_such_column").is_none());
+
+let found: Option<Book> = Book::find_by(col.eq_text("978-1593278281"), db).await?;
+let same: Vec<Book> = Book::filter(col.eq("978-1593278281".to_owned())).all(db).await?;
+# let _ = (found, same);
+# Ok(()) }
+```
 
 ### 5.3 Update
 
@@ -1908,12 +1934,24 @@ on both databases.
 
 **Database tasks.** `Db::create_database` (`rails db:create`) answers `true` when it created the database and `false`
 when it already existed; `Db::drop_database` (`rails db:drop`) answers `true` when it dropped one. SQLite removes the file
-and its `-wal` / `-shm` files; PostgreSQL needs no other session on it. After inserting rows with explicit keys,
+and its `-wal` / `-shm` files; PostgreSQL needs no other session on it. `Db::drop_database_forced(url)` is the same drop for a PostgreSQL database other sessions still hold open: it ends them first (`DROP DATABASE .. WITH (FORCE)`, what Rails' `purge` does) and answers `true` when it dropped one. After inserting rows with explicit keys,
 `Db::reset_key_sequence` moves a PostgreSQL key sequence to `MAX(key)` so the next default insert does not collide (SQLite
 does nothing). `Db::supports_concurrent_connections` says whether statements can run on more than one connection at once
 (false for a pool of one or an in-memory SQLite database). `Db::deprecated_associations` reads the current
 `deprecated_associations_options`, whose `DeprecatedAssociations::backtrace` is Rails' `backtrace` flag.
 `ConnectOptions::query_logs` writes query-log comments from the first statement.
+
+```rust,no_run
+# use loco_orm::prelude::*;
+# async fn f() -> Result<()> {
+let url = "postgres://localhost/app_test";
+// A pool the app still holds would make `drop_database` fail; the forced form ends it.
+let dropped = Db::drop_database_forced(url).await?;
+Db::create_database(url, None).await?;
+# let _ = dropped;
+# Ok(())
+# }
+```
 
 **Retrying a transaction.** A `Db::transaction_with` block's error type implements `AsDbError` to say whether it carries a
 database error that may be retried: `as_db_error` answers that error, if any. The loco-orm `Error` already does.
@@ -1980,6 +2018,26 @@ model's query may be read as a query of `N`, an ancestor up to the base declared
 `Record::touch_columns_later` is `touch_later(:col)`, also stamping the named columns; `Draft::is_set` says whether a write
 sets a column (to a value, an expression or NULL); `Record::related_through` is `related` of a `through` relation.
 
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::raw;
+# #[model(table = "tl_widgets")]
+# pub struct Widget { pub id: Id<Widget>, pub name: String, pub created_at: Timestamp, pub updated_at: Timestamp }
+# #[tokio::main]
+# async fn main() -> Result<()> {
+# let db = Db::connect("sqlite::memory:").await?;
+# raw::execute("CREATE TABLE tl_widgets (id INTEGER PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run(&db).await?;
+let widget = Widget::new().name("w").create(&db).await?;
+// `touch_later(:created_at)`: both stamps are queued, one UPDATE at the commit.
+let tx = db.begin().await?;
+widget.touch_columns_later(Widget::created_at, &tx).await?;
+tx.commit().await?;
+// `reload(unscoped: true)`: the row again, without any default scope.
+let again = widget.reload_unscoped(&db).await?;
+assert_eq!(again.id, widget.id);
+# Ok(()) }
+```
+
 **Preloading.** `Counted` is a `has_many` declared with `counter_cache = col`; only such a relation can be `reset` by
 `Model::counters`. `MorphLoaded` is a polymorphic reference loaded with relations of its target models
 (`Sponsor::sponsorable.under::<Author, _>(Author::post)`), and `MorphWith` is the reference together with what is loaded
@@ -2012,11 +2070,68 @@ chain already in hand, so it skips the stages up to it.
   assert_eq!(Note::query().count(&guard).await?, 1);
   # Ok(()) }
   ```
+- `Db::connected_to(Role::Reading)` is Rails' `connected_to(role: :reading)`: it answers a `RoleDb`
+  (`loco_orm::exec::RoleDb`), an executor bound to a `Role` that you read with `.role()`. A
+  statement that changes rows sent through the `Reading` role is `Error::ReadOnly`; a typed write
+  needs the plain `Db`, and does not compile for a `RoleDb`.
+
+  ```rust
+  # use loco_orm::prelude::*;
+  # use loco_orm::exec::Role;
+  # use loco_orm::raw;
+  # #[model(table = "ro_notes")]
+  # pub struct Note { pub id: Id<Note>, pub body: String }
+  # #[tokio::main]
+  # async fn main() -> Result<()> {
+  # let db = Db::connect("sqlite::memory:").await?;
+  # raw::execute("CREATE TABLE ro_notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)").run(&db).await?;
+  let reader = db.connected_to(Role::Reading);
+  assert_eq!(reader.role(), Role::Reading);
+  assert!(raw::query::<(i64,)>("SELECT id FROM ro_notes").all(&reader).await?.is_empty());
+  // With no `replica_url` the reading role reads the primary.
+  assert_eq!(Note::query().count(&reader).await?, 0);
+  # Ok(()) }
+  ```
+- `Locales::current_messages()` is the catalogue of the locale in force, and
+  `locale::scoped_locale()` is the tag `with_locale` set around the code that asks, or `None`
+  outside any (querying.md, "Locale switching").
+
+  ```rust
+  # use loco_orm::locale::{scoped_locale, with_locale_sync, Locales};
+  # use loco_orm::messages::Messages;
+  let locales = Locales::new().locale("en", Messages::new()).locale("es", Messages::new());
+  assert_eq!(scoped_locale(), None);
+  with_locale_sync("es", || {
+      assert_eq!(scoped_locale().as_deref(), Some("es"));
+      assert!(locales.current_messages().is_ok());
+  });
+  ```
 - `set_constraints(&tx, ConstraintMode::Deferred, names)` defers or tightens `DEFERRABLE`
   constraints to the end of the transaction (`set_constraints_sql` renders the text).
 - `integrity::disable_referential_integrity(f)` runs `f` with foreign keys unenforced;
   `integrity::check_all_foreign_keys_valid()` fails with `Error::ForeignKeyViolation` if any row
   breaks one.
+  ```rust
+  # use loco_orm::constraints::{set_constraints, ConstraintMode};
+  # use loco_orm::{integrity, raw, Db, Error, Result};
+  # #[tokio::main]
+  # async fn main() -> Result<()> {
+  # let db = Db::connect("sqlite::memory:").await?;
+  # raw::execute("CREATE TABLE owners (id INTEGER PRIMARY KEY)").run(&db).await?;
+  # raw::execute("CREATE TABLE pets (id INTEGER PRIMARY KEY, owner_id INTEGER REFERENCES owners(id))").run(&db).await?;
+  // SQLite has no deferrable-constraint switch.
+  let err = set_constraints(&db, ConstraintMode::Deferred, &[]).await.unwrap_err();
+  assert!(matches!(err, Error::Unsupported { .. }));
+  // A pet with no owner is refused…
+  assert!(raw::execute("INSERT INTO pets (owner_id) VALUES (99)").run(&db).await.is_err());
+  // …unless the block runs with foreign keys unenforced.
+  let n: u64 = integrity::disable_referential_integrity(&db, async || -> Result<u64> {
+      raw::execute("INSERT INTO pets (owner_id) VALUES (99)").run(&db).await
+  })
+  .await?;
+  assert_eq!(n, 1);
+  # Ok(()) }
+  ```
 - `pg::Hstore::with_null(key)` sets a key to `NULL`; `pg::Infinitable::finite()` is the finite
   value when there is one and `is_infinite()` tells `infinity` from a date.
 

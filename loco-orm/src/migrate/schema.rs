@@ -12,6 +12,7 @@ use crate::exec::Connection;
 use super::data::{DataFuture, DataStep};
 
 use super::catalog::{index_name, MAX_IDENTIFIER};
+use super::probe::Probe;
 
 use super::recorded::{
     ColumnSpec, ExclusionSpec, ForeignKeySpec, IndexSpec, RecordedOp, ReferenceSpec, TableSpec,
@@ -233,6 +234,8 @@ pub struct ColumnBuilder {
     pub(crate) def: ColumnDef,
     index: bool,
     typed: bool,
+    /// `if_not_exists`: skip the add when the column is already there (`change_table`).
+    skip_if_present: bool,
     errors: Vec<String>,
 }
 
@@ -357,12 +360,16 @@ column_types! {
     macaddr => ColType::Pg(PgKind::MacAddr);
 }
 
+/// The largest `limit` a `binary` column accepts (1 GB - 1 byte, as in Rails).
+const BINARY_MAX_LIMIT: u32 = 1_073_741_823;
+
 impl ColumnBuilder {
     fn new(name: &str, ty: ColType) -> Self {
         Self {
             def: ColumnDef::new(name, ty),
             index: false,
             typed: true,
+            skip_if_present: false,
             errors: Vec::new(),
         }
     }
@@ -371,6 +378,13 @@ impl ColumnBuilder {
         let mut column = Self::new(name, ColType::Text);
         column.typed = false;
         column
+    }
+
+    /// `if_not_exists: true` on a `change_table` column: does nothing when the column is
+    /// already there (PostgreSQL `ADD COLUMN IF NOT EXISTS`), and so does its inverse then.
+    pub const fn if_not_exists(&mut self) -> &mut Self {
+        self.skip_if_present = true;
+        self
     }
 
     fn set_type(&mut self, ty: ColType) -> &mut Self {
@@ -444,11 +458,18 @@ impl ColumnBuilder {
         self
     }
 
-    /// The length of a `string` or `char` column.
+    /// The length of a `string` or `char` column. A `binary` column takes a limit but has
+    /// none (`bytea` is limitless): the limit is accepted up to 1 GB - 1 byte, and a larger one
+    /// is refused as Rails does.
     pub fn limit(&mut self, length: u32) -> &mut Self {
         match self.def.ty {
             ColType::String(_) => self.def.ty = ColType::String(Some(length)),
             ColType::Char(_) => self.def.ty = ColType::Char(length),
+            ColType::Binary if length > BINARY_MAX_LIMIT => self.errors.push(format!(
+                "column {}: no binary type has byte size {length}; the limit on binary is at \
+                 most 1GB - 1 byte",
+                self.def.name
+            )),
             ColType::Text | ColType::Binary => self.def.limit = Some(length),
             _ => self.errors.push(format!(
                 "column {}: limit() applies to string, char, text and binary columns",
@@ -568,6 +589,7 @@ impl ColumnBuilder {
                 using: None,
                 include: Vec::new(),
                 desc: Vec::new(),
+                opclass: Vec::new(),
                 lengths: Vec::new(),
                 comment: None,
                 if_exists: false,
@@ -606,6 +628,7 @@ impl IndexBuilder {
                 using: None,
                 include: Vec::new(),
                 desc: Vec::new(),
+                opclass: Vec::new(),
                 lengths: Vec::new(),
                 comment: None,
                 if_exists: false,
@@ -685,6 +708,14 @@ impl IndexBuilder {
         if !self.def.desc.iter().any(|c| c == column) {
             self.def.desc.push(column.to_owned());
         }
+        self
+    }
+
+    /// An operator class for `column` (Rails `opclass: { column: :text_pattern_ops }`;
+    /// PostgreSQL).
+    pub fn opclass(&mut self, column: &str, class: &str) -> &mut Self {
+        self.def.opclass.retain(|(c, _)| c != column);
+        self.def.opclass.push((column.to_owned(), class.to_owned()));
         self
     }
 
@@ -1418,12 +1449,14 @@ enum TableItem {
     Timestamps(usize),
     Morph(usize),
     RemoveMorph(usize),
-    Remove(String),
+    RemoveReference(usize),
+    RemoveTimestamps(usize),
+    Remove(String, bool),
     Rename(String, String),
     RenameIndex(String, String),
     Change(usize),
     Null(usize),
-    Default(String, DefaultValue, DefaultValue),
+    Default(String, Option<DefaultValue>, DefaultValue),
 }
 
 /// What `datetime` means on PostgreSQL (Rails `PostgreSQLAdapter.datetime_type`).
@@ -1525,9 +1558,104 @@ pub struct TableBuilder {
     items: Vec<TableItem>,
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
+    probe: Probe,
+    /// What the migration recorded before this block (probes see its effects).
+    prior: Vec<Op>,
 }
 
 impl TableBuilder {
+    /// `change_table` only: Rails `t.column_exists?(column)`. The live schema read before
+    /// the migration runs (D2011), as this block has changed it so far: columns added,
+    /// removed or renamed above this call count, as they do in Rails where each runs at
+    /// once; so do `timestamps`, `references` and `morph` (and their removals).
+    #[must_use]
+    pub fn column_exists(&self, column: &str) -> bool {
+        let mut set = self.base().map(|b| b.columns).unwrap_or_default();
+        for item in &self.items {
+            match item {
+                TableItem::Column(i) => {
+                    set.insert(self.columns[*i].def.name.clone());
+                }
+                TableItem::Timestamps(i) => {
+                    let t = &self.timestamps[*i];
+                    set.insert(t.created.def.name.clone());
+                    set.insert(t.updated.def.name.clone());
+                }
+                TableItem::RemoveTimestamps(i) => {
+                    let t = &self.timestamps[*i];
+                    set.remove(&t.created.def.name);
+                    set.remove(&t.updated.def.name);
+                }
+                TableItem::Reference(i) => {
+                    set.insert(self.references[*i].column.def.name.clone());
+                }
+                TableItem::RemoveReference(i) => {
+                    set.remove(&self.references[*i].column.def.name);
+                }
+                TableItem::Morph(i) => {
+                    let m = &self.morphs[*i];
+                    set.insert(m.kind.def.name.clone());
+                    set.insert(m.id.def.name.clone());
+                }
+                TableItem::RemoveMorph(i) => {
+                    let m = &self.morphs[*i];
+                    set.remove(&m.kind.def.name);
+                    set.remove(&m.id.def.name);
+                }
+                TableItem::Remove(name, _) => {
+                    set.remove(name);
+                }
+                TableItem::Rename(from, to) => {
+                    if set.remove(from) {
+                        set.insert(to.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+        set.contains(column)
+    }
+
+    /// The table as the live schema has it, after the operations recorded before this block.
+    fn base(&self) -> Option<super::probe::TableState> {
+        let probe = &self.probe;
+        super::probe::effect(
+            &self.name,
+            |t| {
+                let columns = probe.columns(t)?;
+                let indexes = probe.indexes(t)?;
+                Some(super::probe::TableState { columns, indexes })
+            },
+            &self.prior,
+        )
+    }
+
+    /// `change_table` only: Rails `t.index_exists?(columns)`; see
+    /// [`TableBuilder::column_exists`]. Indexes added or removed above this call count.
+    #[must_use]
+    pub fn index_exists(&self, columns: impl Columns) -> bool {
+        let wanted = columns.__columns();
+        let mut list = self.base().map(|b| b.indexes).unwrap_or_default();
+        for item in &self.items {
+            match item {
+                TableItem::Index(i) => list.push(self.indexes[*i].def.columns.clone()),
+                TableItem::RemoveIndex(i) => {
+                    let gone = &self.indexes[*i].def.columns;
+                    list.retain(|columns| columns != gone);
+                }
+                TableItem::Reference(i) if self.references[*i].index => {
+                    list.push(vec![self.references[*i].column.def.name.clone()]);
+                }
+                TableItem::RemoveReference(i) => {
+                    let gone = vec![self.references[*i].column.def.name.clone()];
+                    list.retain(|columns| *columns != gone);
+                }
+                _ => {}
+            }
+        }
+        list.contains(&wanted)
+    }
+
     /// `create_table(.., temporary: true)`: `CREATE TEMPORARY TABLE`. Temporary wins over
     /// unlogged (PostgreSQL has no `CREATE TEMPORARY UNLOGGED TABLE`).
     pub const fn temporary(&mut self) -> &mut Self {
@@ -1563,6 +1691,8 @@ impl TableBuilder {
             unlogged: false,
             items: Vec::new(),
             errors: Vec::new(),
+            probe: Probe::default(),
+            prior: Vec::new(),
         }
     }
 
@@ -1705,6 +1835,26 @@ impl TableBuilder {
             .push(ReferenceBuilder::new(&self.name, name, table));
         self.items.push(TableItem::Reference(at));
         &mut self.references[at]
+    }
+
+    /// `change_table` only: Rails `t.remove_references` / `t.remove_belongs_to`. Removes
+    /// the foreign key, the index and the column (give the same definition; the inverse
+    /// adds the reference back). `if_exists(true)` skips what is not there.
+    pub fn remove_reference(&mut self, name: &str, table: &str) -> &mut ReferenceBuilder {
+        let at = self.references.len();
+        self.references
+            .push(ReferenceBuilder::new(&self.name, name, table));
+        self.items.push(TableItem::RemoveReference(at));
+        &mut self.references[at]
+    }
+
+    /// `change_table` only: Rails `t.remove_timestamps`. Removes `updated_at` then
+    /// `created_at` (give the options they were added with; the inverse adds them back).
+    pub fn remove_timestamps(&mut self) -> &mut TimestampsBuilder {
+        let at = self.timestamps.len();
+        self.timestamps.push(TimestampsBuilder::new());
+        self.items.push(TableItem::RemoveTimestamps(at));
+        &mut self.timestamps[at]
     }
 
     /// A polymorphic reference: `<name>_type`, `<name>_id` and an index on both.
@@ -1895,7 +2045,13 @@ impl TableBuilder {
 
     /// `change_table` only: remove a column (irreversible).
     pub fn remove(&mut self, name: &str) {
-        self.items.push(TableItem::Remove(name.to_owned()));
+        self.items.push(TableItem::Remove(name.to_owned(), false));
+    }
+
+    /// `change_table` only: remove a column if it exists (Rails `t.remove(.., if_exists: true)`);
+    /// does nothing when it is not there. Irreversible.
+    pub fn remove_if_exists(&mut self, name: &str) {
+        self.items.push(TableItem::Remove(name.to_owned(), true));
     }
 
     /// `change_table` only: rename a column.
@@ -1948,8 +2104,18 @@ impl TableBuilder {
         from: impl Into<DefaultValue>,
         to: impl Into<DefaultValue>,
     ) {
+        self.items.push(TableItem::Default(
+            name.to_owned(),
+            Some(from.into()),
+            to.into(),
+        ));
+    }
+
+    /// `change_table` only: set a column's default without the old one, as
+    /// `Schema::change_default_to`; irreversible.
+    pub fn change_default_to(&mut self, name: &str, to: impl Into<DefaultValue>) {
         self.items
-            .push(TableItem::Default(name.to_owned(), from.into(), to.into()));
+            .push(TableItem::Default(name.to_owned(), None, to.into()));
     }
 
     fn definition(&self, errors: &mut Vec<String>) -> (TableDef, Vec<IndexDef>) {
@@ -2011,7 +2177,9 @@ impl TableBuilder {
                 | TableItem::Unique(..)
                 | TableItem::Exclusion(..)
                 | TableItem::RemoveMorph(_)
-                | TableItem::Remove(_)
+                | TableItem::RemoveReference(_)
+                | TableItem::RemoveTimestamps(_)
+                | TableItem::Remove(..)
                 | TableItem::Rename(..)
                 | TableItem::RenameIndex(..)
                 | TableItem::Change(_)
@@ -2019,7 +2187,7 @@ impl TableBuilder {
                 | TableItem::Default(..) => {
                     errors.push(format!(
                         "create_table {}: remove, rename, remove_index, remove_foreign_key, \
-                         remove_check, remove_morph, change, change_null, change_default, \
+                         remove_check, remove_morph, remove_reference, remove_timestamps, change, change_null, change_default, \
                          unique_constraint and exclusion_constraint are for change_table",
                         self.name
                     ));
@@ -2056,6 +2224,19 @@ impl TableBuilder {
         let mut ops = Vec::new();
         for item in &self.items {
             let op = match item {
+                TableItem::RemoveTimestamps(i) => {
+                    let [(created, created_index), (updated, updated_index)] =
+                        self.timestamps[*i].columns(table, errors);
+                    // Rails: `remove_columns table, :updated_at, :created_at`.
+                    ops.push(add_column_op(table, updated, updated_index, false).invert());
+                    add_column_op(table, created, created_index, false).invert()
+                }
+                TableItem::RemoveReference(i) => {
+                    let reference = &self.references[*i];
+                    let (column, index, fk) = reference.finish(errors);
+                    let skip = reference.if_exists;
+                    reference_op(table, column, index, fk, &reference.ref_table, false, skip)
+                }
                 TableItem::Timestamps(i) => {
                     let [(created, created_index), (updated, updated_index)] =
                         self.timestamps[*i].columns(table, errors);
@@ -2089,8 +2270,9 @@ impl TableBuilder {
                     exclusion_op(&self.exclusions[*i], *add, *by_name)
                 }
                 TableItem::Column(i) => {
+                    let skip = self.columns[*i].skip_if_present;
                     let (column, index) = self.columns[*i].finish(table, errors);
-                    add_column_op(table, column, index, false)
+                    add_column_op(table, column, index, skip)
                 }
                 TableItem::Reference(i) => {
                     let reference = &self.references[*i];
@@ -2114,12 +2296,14 @@ impl TableBuilder {
                 }
                 TableItem::ValidateCheck(name) => validate_check_op(table, name),
                 TableItem::ValidateConstraint(name) => validate_constraint_op(table, name),
-                TableItem::Remove(name) => remove_column_op(table, name, false),
+                TableItem::Remove(name, skip) => remove_column_op(table, name, *skip),
                 TableItem::Rename(from, to) => rename_column_op(table, from, to),
                 TableItem::RenameIndex(from, to) => rename_index_op(table, from, to),
                 TableItem::Change(i) => self.changes[*i].op(errors),
                 TableItem::Null(i) => self.nulls[*i].op(),
-                TableItem::Default(name, from, to) => change_default_op(table, name, from, to),
+                TableItem::Default(name, from, to) => {
+                    change_default_op(table, name, from.as_ref(), to)
+                }
             };
             ops.push(op);
         }
@@ -2744,13 +2928,18 @@ fn rename_enum_value_op(name: &str, from: &str, to: &str) -> Op {
     )
 }
 
-fn change_default_op(table: &str, name: &str, from: &DefaultValue, to: &DefaultValue) -> Op {
-    let change = |from: &DefaultValue, to: &DefaultValue| {
+fn change_default_op(
+    table: &str,
+    name: &str,
+    from: Option<&DefaultValue>,
+    to: &DefaultValue,
+) -> Op {
+    let change = |from: Option<&DefaultValue>, to: &DefaultValue| {
         (
             RecordedOp::ChangeDefault {
                 table: table.to_owned(),
                 column: name.to_owned(),
-                from: from.clone(),
+                from: from.cloned(),
                 to: to.clone(),
             },
             vec![DdlOp::ChangeDefault {
@@ -2765,7 +2954,7 @@ fn change_default_op(table: &str, name: &str, from: &DefaultValue, to: &DefaultV
         recorded,
         format!("{table}.{name}"),
         steps,
-        Some(change(to, from)),
+        from.map(|from| change(Some(to), from)),
     )
 }
 
@@ -2978,9 +3167,54 @@ pub struct Schema {
     nulls: Vec<ChangeNullBuilder>,
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
+    pub(super) probe: Probe,
 }
 
 impl Schema {
+    /// A recording whose `column_exists` / `index_exists` answer through `probe` (D2011).
+    pub(super) fn with_probe(probe: Probe) -> Self {
+        Self {
+            probe,
+            ..Self::default()
+        }
+    }
+
+    /// Rails `column_exists?(table, column)`: whether the table has the column when the
+    /// migration runs. Answers from the live schema read before the body is recorded
+    /// again (D2011); `false` where there is no database (`plan`, `recorded`) and for a
+    /// table the migration itself creates, which the live read cannot know yet.
+    #[must_use]
+    pub fn column_exists(&self, table: &str, column: &str) -> bool {
+        self.table_state(table)
+            .is_some_and(|state| state.columns.contains(column))
+    }
+
+    /// Rails `index_exists?(table, columns)`: an index on exactly these columns; see
+    /// [`Schema::column_exists`].
+    #[must_use]
+    pub fn index_exists(&self, table: &str, columns: impl Columns) -> bool {
+        let wanted = columns.__columns();
+        self.table_state(table)
+            .is_some_and(|state| state.indexes.contains(&wanted))
+    }
+
+    /// The table as the live schema has it, with what this migration recorded so far done
+    /// to it (D2013): tables made, dropped or renamed, columns and indexes added, removed
+    /// or renamed.
+    fn table_state(&self, table: &str) -> Option<super::probe::TableState> {
+        let (ops, _) = self.finish();
+        let probe = &self.probe;
+        super::probe::effect(
+            table,
+            |t| {
+                let columns = probe.columns(t)?;
+                let indexes = probe.indexes(t)?;
+                Some(super::probe::TableState { columns, indexes })
+            },
+            &ops,
+        )
+    }
+
     /// An empty recording.
     #[must_use]
     pub fn new() -> Self {
@@ -3225,6 +3459,8 @@ impl Schema {
     /// recorded as its own operation.
     pub fn change_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, true);
+        t.probe = self.probe.clone();
+        t.prior = self.finish().0;
         f(&mut t);
         for op in t.change_ops(&mut self.errors) {
             self.push(op);
@@ -3238,6 +3474,8 @@ impl Schema {
     /// in reverse order.
     pub fn change_table_bulk(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, true);
+        t.probe = self.probe.clone();
+        t.prior = self.finish().0;
         f(&mut t);
         let ops = t.change_ops(&mut self.errors);
         let recorded = RecordedOp::ChangeTable {
@@ -3360,7 +3598,20 @@ impl Schema {
         from: impl Into<DefaultValue>,
         to: impl Into<DefaultValue>,
     ) {
-        self.push(change_default_op(table, name, &from.into(), &to.into()));
+        self.push(change_default_op(
+            table,
+            name,
+            Some(&from.into()),
+            &to.into(),
+        ));
+    }
+
+    /// Set a column's default without saying what it was (Rails'
+    /// `change_column_default(table, column, value)`): irreversible, so reverting it
+    /// fails with `Error::Irreversible`. Give the old default to
+    /// [`change_default`](Self::change_default) to be able to revert.
+    pub fn change_default_to(&mut self, table: &str, name: &str, to: impl Into<DefaultValue>) {
+        self.push(change_default_op(table, name, None, &to.into()));
     }
 
     /// An index on `columns`; inverse `remove_index`.
@@ -4042,7 +4293,7 @@ impl Schema {
 
     /// Operations that run on one dialect only.
     pub fn on(&mut self, dialect: Dialect, f: impl FnOnce(&mut Self)) {
-        let mut inner = Self::new();
+        let mut inner = Self::with_probe(self.probe.clone());
         f(&mut inner);
         let (ops, errors) = inner.finish();
         self.errors.extend(errors);
@@ -4055,7 +4306,7 @@ impl Schema {
     /// Record the inverse of the block, in reverse order. An operation with no inverse
     /// becomes a step that fails with `Error::Irreversible` before any statement runs.
     pub fn revert(&mut self, f: impl FnOnce(&mut Self)) {
-        let mut inner = Self::new();
+        let mut inner = Self::with_probe(self.probe.clone());
         f(&mut inner);
         let (ops, errors) = inner.finish();
         self.errors.extend(errors);

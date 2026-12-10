@@ -17,11 +17,11 @@ help: the following other types implement trait `loco_orm::types::ArrayItem`
   |               `i64`
 ...
   | / array_item! {
-  | |     bool, Bool, get_array_bool;
-  | |     i16, SmallInt, get_array_i16;
-  | |     i32, Integer, get_array_i32;
+  | |     bool, Bool, get_array_bool, get_array_opt_bool;
+  | |     i16, SmallInt, get_array_i16, get_array_opt_i16;
+  | |     i32, Integer, get_array_i32, get_array_opt_i32;
 ... |
-  | |     Decimal, Decimal, get_array_decimal;
+  | |     Decimal, Decimal, get_array_decimal, get_array_opt_decimal;
   | | }
   | |_- in this macro invocation
   = note: required for `Vec<f32>` to implement `SqlType`
@@ -51,11 +51,11 @@ help: the following other types implement trait `loco_orm::types::ArrayItem`
   |               `i64`
 ...
   | / array_item! {
-  | |     bool, Bool, get_array_bool;
-  | |     i16, SmallInt, get_array_i16;
-  | |     i32, Integer, get_array_i32;
+  | |     bool, Bool, get_array_bool, get_array_opt_bool;
+  | |     i16, SmallInt, get_array_i16, get_array_opt_i16;
+  | |     i32, Integer, get_array_i32, get_array_opt_i32;
 ... |
-  | |     Decimal, Decimal, get_array_decimal;
+  | |     Decimal, Decimal, get_array_decimal, get_array_opt_decimal;
   | | }
   | |_- in this macro invocation
   = note: required for `Vec<f32>` to implement `SqlType`
@@ -80,11 +80,11 @@ help: the following other types implement trait `loco_orm::types::ArrayItem`
   |               `i64`
 ...
   | / array_item! {
-  | |     bool, Bool, get_array_bool;
-  | |     i16, SmallInt, get_array_i16;
-  | |     i32, Integer, get_array_i32;
+  | |     bool, Bool, get_array_bool, get_array_opt_bool;
+  | |     i16, SmallInt, get_array_i16, get_array_opt_i16;
+  | |     i32, Integer, get_array_i32, get_array_opt_i32;
 ... |
-  | |     Decimal, Decimal, get_array_decimal;
+  | |     Decimal, Decimal, get_array_decimal, get_array_opt_decimal;
   | | }
   | |_- in this macro invocation
   = note: required for `Vec<f32>` to implement `SqlType`
@@ -114,11 +114,11 @@ help: the following other types implement trait `loco_orm::types::ArrayItem`
   |               `i64`
 ...
   | / array_item! {
-  | |     bool, Bool, get_array_bool;
-  | |     i16, SmallInt, get_array_i16;
-  | |     i32, Integer, get_array_i32;
+  | |     bool, Bool, get_array_bool, get_array_opt_bool;
+  | |     i16, SmallInt, get_array_i16, get_array_opt_i16;
+  | |     i32, Integer, get_array_i32, get_array_opt_i32;
 ... |
-  | |     Decimal, Decimal, get_array_decimal;
+  | |     Decimal, Decimal, get_array_decimal, get_array_opt_decimal;
   | | }
   | |_- in this macro invocation
   = note: required for `Vec<f32>` to implement `SqlType`
