@@ -92,7 +92,9 @@ area = "adapters"
 ruby = "test_primary_key_returns_nil_for_no_pk"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_connection_no_db"
@@ -348,7 +350,9 @@ area = "adapters"
 ruby = "test_tables"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_tables_logs_name"
@@ -375,7 +379,9 @@ area = "adapters"
 ruby = "test_columns"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_columns_with_default"
@@ -384,7 +390,9 @@ area = "adapters"
 ruby = "test_columns_with_default"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_columns_with_not_null"
@@ -393,7 +401,9 @@ area = "adapters"
 ruby = "test_columns_with_not_null"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_add_column_with_not_null"
@@ -420,7 +430,9 @@ area = "adapters"
 ruby = "test_no_indexes"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_index"
@@ -429,7 +441,9 @@ area = "adapters"
 ruby = "test_index"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_index_with_if_not_exists"
@@ -447,7 +461,9 @@ area = "adapters"
 ruby = "test_non_unique_index"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_compound_index"
@@ -456,7 +472,9 @@ area = "adapters"
 ruby = "test_compound_index"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_partial_index_with_comment"
@@ -555,7 +573,9 @@ area = "adapters"
 ruby = "test_primary_key"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_no_primary_key"
@@ -564,7 +584,9 @@ area = "adapters"
 ruby = "test_no_primary_key"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_copy_table_with_existing_records_have_custom_primary_key"
@@ -735,7 +757,9 @@ area = "adapters"
 ruby = "test_rowid_column"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_lowercase_rowid_column"
@@ -744,7 +768,9 @@ area = "adapters"
 ruby = "test_lowercase_rowid_column"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_non_integer_column_returns_false_for_rowid"
@@ -753,7 +779,9 @@ area = "adapters"
 ruby = "test_non_integer_column_returns_false_for_rowid"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_mixed_case_integer_column_returns_true_for_rowid"
@@ -762,7 +790,9 @@ area = "adapters"
 ruby = "test_mixed_case_integer_column_returns_true_for_rowid"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_rowid_column_with_autoincrement_returns_true_for_rowid"
@@ -771,7 +801,9 @@ area = "adapters"
 ruby = "test_rowid_column_with_autoincrement_returns_true_for_rowid"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_integer_cpk_column_returns_false_for_rowid"
@@ -780,7 +812,9 @@ area = "adapters"
 ruby = "test_integer_cpk_column_returns_false_for_rowid"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "na(R10)"
+status = "port"
+decision = "D2514"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_rowid_changes_column_equality"
