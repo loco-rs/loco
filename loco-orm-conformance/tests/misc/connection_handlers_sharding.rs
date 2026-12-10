@@ -2,9 +2,8 @@
 //! `ConnectionNotDefined` messages, `prohibit_shard_swapping`, an unknown shard having no pool. Rails' class-level
 //! `connects_to` / `connected_to` is `Registry::connect` / `Registry::route` over a `Scope`; nothing is ambient.
 //!
-//! Not ported: `ActiveRecord::ConnectionNotDefined` is not in `oracle/mappings.toml`, so the `assert_raises` line
-//! itself is not checked (the message, which is the subject of the test, is); `error.connection_name`, `.shard`
-//! and `.role` are Rails exception attributes with no counterpart (`Error::Configuration` carries the text).
+//! Not ported: `error.connection_name`, `.shard` and `.role` are Rails exception attributes with no counterpart
+//! (`Error::Configuration` carries the text).
 use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm_conformance::oracle::{check_err, rails_skipped};
 use loco_orm_conformance::prelude::*;
@@ -50,6 +49,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_calling_conn
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx, &[ShardKey::DEFAULT]);
     let scope = Scope::new().shard(ShardKey("foo"));
+    check_err("L332", &reg.route(BASE, &scope).map(|_| ()));
     check("L338", &message(reg.route(BASE, &scope)));
 }
 

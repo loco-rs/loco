@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_can_access_context_properties_with_top_level_getters"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__configurable__test_configure_configures_initial_config_properties"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_.configure_configures_initial_config_properties"
 class = "ActiveRecord::Encryption::ConfigurableTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__configurable__test_can_add_listeners_that_will_get_invoked_when_declaring_encrypted_attributes"
