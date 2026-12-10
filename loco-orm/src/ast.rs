@@ -219,6 +219,8 @@ pub enum Node {
     Fragment {
         text: String,
         binds: Vec<Bind>,
+        /// Rails `Arel.sql(text, retryable: true)`: the read may be retried after a connection error.
+        retryable: bool,
     },
     Binary(Box<Self>, BinOp, Box<Self>),
     Not(Box<Self>),
@@ -1351,6 +1353,9 @@ pub struct Label {
     pub model: &'static str,
     /// What the statement does.
     pub kind: StatementKind,
+    /// A connection error may be retried for this read (Rails `payload[:allow_retry]`): false when the select carries a
+    /// raw SQL fragment or a SQL function that is not an aggregate.
+    pub retryable: bool,
 }
 
 impl Statement {
@@ -1367,16 +1372,26 @@ impl Label {
     /// pointer (a statement is copied through many futures; its size is stack depth).
     #[must_use]
     pub fn new(model: &'static str, kind: StatementKind) -> &'static Self {
+        Self::with_retry(model, kind, true)
+    }
+
+    /// [`Label::new`] for a read that may (`retryable`) or may not be retried after a connection error.
+    #[must_use]
+    pub fn with_retry(model: &'static str, kind: StatementKind, retryable: bool) -> &'static Self {
         use std::collections::HashMap;
         use std::sync::{Mutex, OnceLock, PoisonError};
-        static LABELS: OnceLock<Mutex<HashMap<(&'static str, StatementKind), &'static Label>>> =
-            OnceLock::new();
+        type Key = (&'static str, StatementKind, bool);
+        static LABELS: OnceLock<Mutex<HashMap<Key, &'static Label>>> = OnceLock::new();
         let mut labels = LABELS
             .get_or_init(Default::default)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        labels
-            .entry((model, kind))
-            .or_insert_with(|| Box::leak(Box::new(Self { model, kind })))
+        labels.entry((model, kind, retryable)).or_insert_with(|| {
+            Box::leak(Box::new(Self {
+                model,
+                kind,
+                retryable,
+            }))
+        })
     }
 }
