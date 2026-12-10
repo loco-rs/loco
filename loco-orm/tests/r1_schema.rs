@@ -503,7 +503,7 @@ async fn guide_example_runs() {
             t.id();
             t.big_integer("author_id");
             t.integer("pages");
-            t.references("publisher_id", "publishers");
+            t.references("publisher_id", "publishers").foreign_key(true);
             t.check("pages_positive", "pages > 0");
         });
     }
@@ -524,7 +524,6 @@ async fn guide_example_runs() {
         s.change_table("books", |t| {
             t.remove_check("pages_positive", "pages > 0");
             t.remove_foreign_key_to("publishers");
-            t.remove_index("isbn").if_exists();
         });
     }
     for db in dbs("r1_guide").await {

@@ -41,9 +41,15 @@ fn column_shapes_follow_rails() {
         json,
         r#"{"id":1,"author_id":null,"price":"100.0","created_at":"2026-03-01T12:00:00.000Z","meta":{"a":[1,null]}}"#
     );
-    let json = Serializable::new(&post(Some("12.50"))).only(Post::price).to_json().unwrap();
+    let json = Serializable::new(&post(Some("12.50")))
+        .only(Post::price)
+        .to_json()
+        .unwrap();
     assert_eq!(json, r#"{"price":"12.5"}"#);
-    let json = Serializable::new(&post(None)).only(Post::price).to_json().unwrap();
+    let json = Serializable::new(&post(None))
+        .only(Post::price)
+        .to_json()
+        .unwrap();
     assert_eq!(json, r#"{"price":null}"#);
 }
 
@@ -57,7 +63,11 @@ fn nil_included_relation_has_no_key() {
         authors: Vec<&'a Author>,
     }
     let p = post(None);
-    let loaded = Loaded { post: &p, author: None, authors: vec![] };
+    let loaded = Loaded {
+        post: &p,
+        author: None,
+        authors: vec![],
+    };
     let json = Serializable::<_, Post>::of(&loaded)
         .only(Post::id)
         .include(Post::author, Spec::new().only(Author::name))
@@ -89,8 +99,15 @@ fn methods_inside_an_include() {
         author: &'a MAuthor,
         authors: Vec<&'a MAuthor>,
     }
-    let a = MAuthor { id: Id::new(2), name: "bo".into() };
-    let loaded = Loaded { id: 1, author: &a, authors: vec![&a, &a] };
+    let a = MAuthor {
+        id: Id::new(2),
+        name: "bo".into(),
+    };
+    let loaded = Loaded {
+        id: 1,
+        author: &a,
+        authors: vec![&a, &a],
+    };
     let spec = Spec::<MAuthor>::new()
         .only(MAuthor::name)
         .method("shout", |a: &MAuthor| a.name.to_uppercase());

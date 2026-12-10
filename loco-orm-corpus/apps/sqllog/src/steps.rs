@@ -58,7 +58,9 @@ fn arm(db: &Db) {
 /// The duration of a log line is masked: `Item Load (0.4ms)  SELECT` -> `Item Load (Xms)  SELECT`.
 fn mask(line: &str) -> String {
     match (line.find(" ("), line.find("ms)")) {
-        (Some(open), Some(close)) if close > open => format!("{}(Xms){}", &line[..=open], &line[close + 3..]),
+        (Some(open), Some(close)) if close > open => {
+            format!("{}(Xms){}", &line[..=open], &line[close + 3..])
+        }
         _ => line.to_string(),
     }
 }
@@ -70,9 +72,20 @@ fn rails_form(line: &str) -> String {
     // A bound array travels as text under a cast the driver needs; Rails sends the placeholder alone.
     let mut line = line.replace("(CAST($1 AS text[]))", "($1)");
     if let (Some(from), Some(select)) = (line.find(" FROM "), line.find("SELECT \"")) {
-        if line[select..from].matches("\".\"").count() > 1 && !line.contains("SELECT 1") && !line.contains("COUNT") {
-            let table = line[select + 8..].split('"').next().unwrap_or("").to_string();
-            if line[select..from].starts_with(&format!("SELECT \"{table}\".\"")) && line[select..from].contains(&format!("\"{table}\".\"")) && line[select..from].matches(&format!("\"{table}\"")).count() == line[select..from].matches("\".\"").count() {
+        if line[select..from].matches("\".\"").count() > 1
+            && !line.contains("SELECT 1")
+            && !line.contains("COUNT")
+        {
+            let table = line[select + 8..]
+                .split('"')
+                .next()
+                .unwrap_or("")
+                .to_string();
+            if line[select..from].starts_with(&format!("SELECT \"{table}\".\""))
+                && line[select..from].contains(&format!("\"{table}\".\""))
+                && line[select..from].matches(&format!("\"{table}\"")).count()
+                    == line[select..from].matches("\".\"").count()
+            {
                 line = format!("{}SELECT \"{table}\".*{}", &line[..select], &line[from..]);
             }
         }
@@ -91,8 +104,11 @@ fn take_lines() -> Vec<String> {
         .into_iter()
         .filter(|s| {
             let sql = s.line.to_ascii_uppercase();
-            !(sql.contains(" BEGIN") || sql.contains(" COMMIT") || sql.contains("SAVEPOINT")
-                || sql.starts_with("BEGIN") || sql.starts_with("COMMIT"))
+            !(sql.contains(" BEGIN")
+                || sql.contains(" COMMIT")
+                || sql.contains("SAVEPOINT")
+                || sql.starts_with("BEGIN")
+                || sql.starts_with("COMMIT"))
         })
         .map(|s| rails_form(&mask(&s.line)))
         .collect()
@@ -111,9 +127,15 @@ async fn l01(db: &Db) -> Value {
     arm(db);
     let _ = Item::find(Id::new(1), db).await;
     let _ = Item::filter(Item::title.eq("alpha")).all(db).await;
-    let _ = Item::filter(Item::title.eq("it's \"quoted\"")).exists(db).await;
+    let _ = Item::filter(Item::title.eq("it's \"quoted\""))
+        .exists(db)
+        .await;
     let _ = Item::query().count(db).await;
-    let _ = Item::query().order_by(Item::id).select(Item::title).all(db).await;
+    let _ = Item::query()
+        .order_by(Item::id)
+        .select(Item::title)
+        .all(db)
+        .await;
     let _ = Item::filter(Item::qty.in_list([1, 2])).all(db).await;
     let _ = Item::find(Id::new(99), db).await;
     json!(take_lines())
@@ -135,8 +157,19 @@ async fn l02(db: &Db) -> Value {
         .create(db)
         .await
         .unwrap();
-    let _ = Item::new().title("plain").at(db.now()).create(db).await.unwrap();
-    let _ = made.change().title("renamed").qty(6).update(db).await.unwrap();
+    let _ = Item::new()
+        .title("plain")
+        .at(db.now())
+        .create(db)
+        .await
+        .unwrap();
+    let _ = made
+        .change()
+        .title("renamed")
+        .qty(6)
+        .update(db)
+        .await
+        .unwrap();
     let _ = made.delete(db).await;
     json!(take_lines())
 }
@@ -150,7 +183,11 @@ async fn l03(db: &Db) -> Value {
         .into_iter()
         .map(|s| json!({"name": s.name, "cached": s.cached, "async": s.is_async, "row_count": s.row_count}))
         .collect();
-    let _ = Item::filter(Item::qty.ge(100)).change().flag(true).update_all(db).await;
+    let _ = Item::filter(Item::qty.ge(100))
+        .change()
+        .flag(true)
+        .update_all(db)
+        .await;
     let writes: Vec<Value> = take_seen()
         .into_iter()
         .map(|s| json!({"name": s.name, "row_count": s.row_count}))
@@ -162,10 +199,10 @@ async fn l03(db: &Db) -> Value {
 async fn l04(db: &Db) -> Value {
     arm(db);
     db.cached(async |db| {
-            let _ = Item::find(Id::new(1), db).await;
-            let _ = Item::find(Id::new(1), db).await;
-        })
-        .await;
+        let _ = Item::find(Id::new(1), db).await;
+        let _ = Item::find(Id::new(1), db).await;
+    })
+    .await;
     let seen = take_seen();
     json!({"lines": seen.iter().map(|s| rails_form(&mask(&s.line))).collect::<Vec<_>>(),
            "cached": seen.iter().map(|s| s.cached).collect::<Vec<_>>()})
@@ -177,7 +214,10 @@ async fn l05(db: &Db) -> Value {
         return json!({"skipped": "postgres-only"});
     }
     arm(db);
-    let _ = ItemTags::new().tags(vec!["a".to_string(), "b c".to_string()]).create(db).await;
+    let _ = ItemTags::new()
+        .tags(vec!["a".to_string(), "b c".to_string()])
+        .create(db)
+        .await;
     json!(take_lines())
 }
 

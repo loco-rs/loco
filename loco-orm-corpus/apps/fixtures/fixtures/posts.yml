@@ -1,0 +1,22 @@
+welcome:
+  title: $LABEL by david
+  author: david
+  views: <%= 6 * 7 %>
+  tags: [rust, orm]
+
+second:
+  title: Second
+  author: mary
+  views: 0
+  tags: [orm]
+
+explicit_id:
+  id: 7
+  title: Explicit
+  author: david
+  views: <%= 1 + 1 %>
+
+by_erb_id:
+  title: Erb id
+  author_id: <%= ActiveRecord::FixtureSet.identify(:mary) %>
+  views: 3

@@ -167,14 +167,24 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
         .map(|p| p.name)
         .collect();
     assert_eq!(bosses, ["Boss"]);
-    // The same for a one-link self reference in a subquery (`Person.reports.exists`).
-    let refused = Person::filter(Person::reports.exists()).all(db).await;
-    assert!(refused.is_err());
-    // A subquery that ends in the outer row's own table would name the wrong row: refused.
-    let refused = Person::filter(Person::reports_of_reports.exists())
-        .all(db)
-        .await;
-    assert!(refused.is_err());
+    // The same for a one-link self reference in a subquery (`Person.reports.exists`): the target is read
+    // under an alias, the outer row keeps the table's name (D1841).
+    let names = |rows: Vec<Person>| rows.into_iter().map(|p| p.name).collect::<Vec<_>>();
+    let with_reports = names(
+        Person::filter(Person::reports.exists())
+            .order_by(Person::id)
+            .all(db)
+            .await?,
+    );
+    assert_eq!(with_reports, ["Boss", "Mid"]);
+    // A chain that ends in the outer row's own table is read the same way.
+    let with_grand_reports = names(
+        Person::filter(Person::reports_of_reports.exists())
+            .order_by(Person::id)
+            .all(db)
+            .await?,
+    );
+    assert_eq!(with_grand_reports, ["Boss"]);
     Ok(())
 }
 

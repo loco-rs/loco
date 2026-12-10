@@ -5,6 +5,8 @@
 mod r#gen;
 mod posting;
 mod schema;
+#[path = "../../stats.rs"]
+mod stats;
 mod steps;
 mod steps_c;
 
@@ -46,10 +48,16 @@ async fn main() {
                 .await
                 .expect("connect");
             let _ = steps_c::URL.set(url.clone());
+            let stats = stats::install(&db);
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
-                    println!("{}", serde_json::json!({"step": id, "value": f(&db).await}));
+                    let started = stats.as_ref().map(stats::Stats::start);
+                    let value = f(&db).await;
+                    if let (Some(s), Some(t)) = (&stats, started) {
+                        s.report(id, t);
+                    }
+                    println!("{}", serde_json::json!({"step": id, "value": value}));
                 }
             }
             for (id, f, pg_only) in steps_c::ALL {

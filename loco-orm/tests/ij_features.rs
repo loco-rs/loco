@@ -131,7 +131,7 @@ fn a_relation_joined_twice_is_one_join() {
 
 #[test]
 fn a_target_the_query_already_joined_is_read_under_an_alias() {
-    // `Author.joins(:posts, :welcome_posts)`: the second read of `ij_posts` is `ij_posts_1`.
+    // `Author.joins(:posts, :welcome_posts)`: the second read of `ij_posts` is `welcome_posts_ij_authors`.
     let text = sql(|d| {
         Author::query()
             .join(Author::posts)
@@ -141,7 +141,7 @@ fn a_target_the_query_already_joined_is_read_under_an_alias() {
     });
     both(
         &text,
-        r#"SELECT "ij_authors"."id" FROM "ij_authors" INNER JOIN "ij_posts" ON "ij_posts"."author_id" = "ij_authors"."id" INNER JOIN "ij_posts" AS "ij_posts_1" ON "ij_posts_1"."author_id" = "ij_authors"."id" AND "ij_posts_1"."title" = 'Welcome'"#,
+        r#"SELECT "ij_authors"."id" FROM "ij_authors" INNER JOIN "ij_posts" ON "ij_posts"."author_id" = "ij_authors"."id" INNER JOIN "ij_posts" AS "welcome_posts_ij_authors" ON "welcome_posts_ij_authors"."author_id" = "ij_authors"."id" AND "welcome_posts_ij_authors"."title" = 'Welcome'"#,
     );
 }
 
@@ -175,7 +175,7 @@ fn an_inner_join_over_a_left_join_of_the_same_relation_makes_it_inner() {
 
 #[test]
 fn a_relation_joined_under_an_alias_is_found_again_by_its_condition() {
-    // `joins(:posts, :welcome_posts, :welcome_posts)`: the third call finds `ij_posts_1`.
+    // `joins(:posts, :welcome_posts, :welcome_posts)`: the third call finds `welcome_posts_ij_authors`.
     let text = sql(|d| {
         Author::query()
             .join(Author::posts)
@@ -186,7 +186,7 @@ fn a_relation_joined_under_an_alias_is_found_again_by_its_condition() {
     });
     both(
         &text,
-        r#"SELECT "ij_authors"."id" FROM "ij_authors" INNER JOIN "ij_posts" ON "ij_posts"."author_id" = "ij_authors"."id" INNER JOIN "ij_posts" AS "ij_posts_1" ON "ij_posts_1"."author_id" = "ij_authors"."id" AND "ij_posts_1"."title" = 'Welcome'"#,
+        r#"SELECT "ij_authors"."id" FROM "ij_authors" INNER JOIN "ij_posts" ON "ij_posts"."author_id" = "ij_authors"."id" INNER JOIN "ij_posts" AS "welcome_posts_ij_authors" ON "welcome_posts_ij_authors"."author_id" = "ij_authors"."id" AND "welcome_posts_ij_authors"."title" = 'Welcome'"#,
     );
 }
 

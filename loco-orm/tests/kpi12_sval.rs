@@ -2792,7 +2792,9 @@ async fn db_default(d: &str, db: &Db) -> Result<()> {
         row.made
     );
     assert_eq!(row.note.as_deref(), Some("dflt"), "{d}");
-    assert_eq!(row.shout.as_deref(), Some("ABC"), "{d}");
+    // Rails' SQLite adapter does not read a generated column back after an insert (D1904).
+    let shout = if d == "sqlite" { None } else { Some("ABC") };
+    assert_eq!(row.shout.as_deref(), shout, "{d}");
     let back = Dd::find(row.id, db).await?;
     assert_eq!(
         (back.score, back.note.clone()),

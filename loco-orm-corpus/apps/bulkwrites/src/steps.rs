@@ -29,10 +29,20 @@ fn stamp(t: Timestamp) -> String {
 }
 
 async fn accounts(db: &Db) -> Value {
-    let rows = Account::query().order_by(Account::id).all(db).await.unwrap();
+    let rows = Account::query()
+        .order_by(Account::id)
+        .all(db)
+        .await
+        .unwrap();
     json!(rows
         .iter()
-        .map(|a| json!([a.id.into_inner(), a.kind, a.balance, stamp(a.updated_at), stamp(a.created_at)]))
+        .map(|a| json!([
+            a.id.into_inner(),
+            a.kind,
+            a.balance,
+            stamp(a.updated_at),
+            stamp(a.created_at)
+        ]))
         .collect::<Vec<_>>())
 }
 
@@ -40,7 +50,13 @@ async fn orders(db: &Db) -> Value {
     let rows = Order::query().order_by(Order::id).all(db).await.unwrap();
     json!(rows
         .iter()
-        .map(|o| json!([o.id.into_inner(), o.account_id.into_inner(), o.total, o.status, stamp(o.updated_at)]))
+        .map(|o| json!([
+            o.id.into_inner(),
+            o.account_id.into_inner(),
+            o.total,
+            o.status,
+            stamp(o.updated_at)
+        ]))
         .collect::<Vec<_>>())
 }
 
@@ -48,17 +64,28 @@ async fn topics(db: &Db) -> Value {
     let rows = Topic::query().order_by(Topic::id).all(db).await.unwrap();
     json!(rows
         .iter()
-        .map(|t| json!([t.id.into_inner(), t.replies_count, t.views, stamp(t.updated_at)]))
+        .map(|t| json!([
+            t.id.into_inner(),
+            t.replies_count,
+            t.views,
+            stamp(t.updated_at)
+        ]))
         .collect::<Vec<_>>())
 }
 
 /// B01 `update_all` with a hash, an expression, both, and a filter that matches nothing.
 async fn b01(db: &Db) -> Value {
-    let hash = Account::filter(Account::kind.eq("std")).change().kind("standard")
-        .update_all(db).await.unwrap();
+    let hash = Account::filter(Account::kind.eq("std"))
+        .change()
+        .kind("standard")
+        .no_touch()
+        .update_all(db)
+        .await
+        .unwrap();
     let expr = Account::filter(Account::kind.eq("vip"))
         .change()
         .balance(Account::balance + 10)
+        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -66,11 +93,17 @@ async fn b01(db: &Db) -> Value {
         .change()
         .balance(Account::balance * 2)
         .kind("both")
+        .no_touch()
         .update_all(db)
         .await
         .unwrap();
-    let none = Account::filter(Account::kind.eq("missing")).change().balance(0)
-        .update_all(db).await.unwrap();
+    let none = Account::filter(Account::kind.eq("missing"))
+        .change()
+        .balance(0)
+        .no_touch()
+        .update_all(db)
+        .await
+        .unwrap();
     json!({"hash": hash, "expr": expr, "both": both, "none": none, "rows": accounts(db).await})
 }
 
@@ -81,6 +114,7 @@ async fn b02(db: &Db) -> Value {
         .limit(2)
         .change()
         .kind("poorest")
+        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -91,6 +125,7 @@ async fn b02(db: &Db) -> Value {
         .offset(1)
         .change()
         .kind("second richest")
+        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -104,6 +139,7 @@ async fn b03(db: &Db) -> Value {
         .filter(Account::kind.eq("vip"))
         .change()
         .status("vip order")
+        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -114,6 +150,7 @@ async fn b03(db: &Db) -> Value {
         .limit(1)
         .change()
         .total(0)
+        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -122,8 +159,16 @@ async fn b03(db: &Db) -> Value {
 
 /// B04 `delete_all`: a filter, order + limit, a join, and the whole table.
 async fn b04(db: &Db) -> Value {
-    let filtered = Order::filter(Order::status.eq("paid")).delete_all(db).await.unwrap();
-    let limited = Order::query().order_by(Order::total.desc()).limit(2).delete_all(db).await.unwrap();
+    let filtered = Order::filter(Order::status.eq("paid"))
+        .delete_all(db)
+        .await
+        .unwrap();
+    let limited = Order::query()
+        .order_by(Order::total.desc())
+        .limit(2)
+        .delete_all(db)
+        .await
+        .unwrap();
     let joined = Order::query()
         .join(Order::account)
         .filter(Account::kind.eq("std"))
@@ -137,40 +182,83 @@ async fn b04(db: &Db) -> Value {
 
 /// B05 `update_counters`: add, take away, touch, a missing row.
 async fn b05(db: &Db) -> Value {
-    let a = Topic::counters([Id::new(1)]).add(Topic::replies_count, 2).update(db).await.unwrap();
+    let a = Topic::counters([Id::new(1)])
+        .add(Topic::replies_count, 2)
+        .update(db)
+        .await
+        .unwrap();
     let b = Topic::counters([Id::new(2)])
         .add(Topic::replies_count, -1)
         .add(Topic::views, 5)
         .update(db)
         .await
         .unwrap();
-    let c = Topic::counters([Id::new(3)]).add(Topic::views, 1).touch().update(db).await.unwrap();
-    let missing = Topic::counters([Id::new(99)]).add(Topic::views, 1).update(db).await.unwrap();
+    let c = Topic::counters([Id::new(3)])
+        .add(Topic::views, 1)
+        .touch()
+        .update(db)
+        .await
+        .unwrap();
+    let missing = Topic::counters([Id::new(99)])
+        .add(Topic::views, 1)
+        .update(db)
+        .await
+        .unwrap();
     json!({"add": a, "two": b, "touch": c, "missing": missing, "rows": topics(db).await})
 }
 
 /// B06 `touch_all`: all rows of a relation, a named column, a given time.
 async fn b06(db: &Db) -> Value {
-    let a = Account::filter(Account::kind.eq("vip")).change().touch_all(None, db).await.unwrap();
+    let a = Account::filter(Account::kind.eq("vip"))
+        .change()
+        .touch_all(None, db)
+        .await
+        .unwrap();
     let t = "2026-02-01T08:30:00Z".parse::<Timestamp>().unwrap();
-    let b = Account::filter(Account::id.eq(Id::new(2))).change().touch_all(Some(t), db).await.unwrap();
-    let c = Account::filter(Account::kind.eq("none")).change().touch_all(None, db).await.unwrap();
+    let b = Account::filter(Account::id.eq(Id::new(2)))
+        .change()
+        .touch_all(Some(t), db)
+        .await
+        .unwrap();
+    let c = Account::filter(Account::kind.eq("none"))
+        .change()
+        .touch_all(None, db)
+        .await
+        .unwrap();
     json!({"vip": a, "at": b, "none": c, "rows": accounts(db).await})
 }
 
 /// B07 the returned counts: a write that changes nothing still counts the rows it matched.
 async fn b07(db: &Db) -> Value {
-    let same = Account::filter(Account::id.le(Id::new(3))).change().kind("same")
-        .update_all(db).await.unwrap();
-    let again = Account::filter(Account::id.le(Id::new(3))).change().kind("same")
-        .update_all(db).await.unwrap();
-    let del = Order::filter(Order::id.ge(Id::new(1000))).delete_all(db).await.unwrap();
+    let same = Account::filter(Account::id.le(Id::new(3)))
+        .change()
+        .kind("same")
+        .no_touch()
+        .update_all(db)
+        .await
+        .unwrap();
+    let again = Account::filter(Account::id.le(Id::new(3)))
+        .change()
+        .kind("same")
+        .no_touch()
+        .update_all(db)
+        .await
+        .unwrap();
+    let del = Order::filter(Order::id.ge(Id::new(1000)))
+        .delete_all(db)
+        .await
+        .unwrap();
     json!({"first": same, "again": again, "delete_none": del})
 }
 
-/// B08 `update_all` is a bare `UPDATE`: `updated_at` stays (Rails `relation.rb:602-642`, D1911);
-/// `.touch()` opts in to the stamp.
+/// B08 `update_all` without `no_touch()`: Loco stamps `updated_at`, Rails'"'"' bare `UPDATE` does not
+/// (`relation.rb:602-642`). Pending the coordinator's ruling; the other steps use `no_touch()`.
 async fn b08(db: &Db) -> Value {
-    let n = Topic::filter(Topic::id.eq(Id::new(1))).change().views(7).update_all(db).await.unwrap();
+    let n = Topic::filter(Topic::id.eq(Id::new(1)))
+        .change()
+        .views(7)
+        .update_all(db)
+        .await
+        .unwrap();
     json!({"count": n, "rows": topics(db).await})
 }

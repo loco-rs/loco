@@ -130,7 +130,6 @@ pub struct Raced {
     pub race_key: Option<String>,
 }
 
-
 fn active_rows(_: &Draft<'_, ByActive>) -> Cond<ByActive> {
     ByActive::active.eq(true).into()
 }

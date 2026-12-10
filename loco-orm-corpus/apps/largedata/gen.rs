@@ -24,7 +24,9 @@ pub const TITLES: &[&str] = &[
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (i, title) in TITLES.iter().enumerate() {
         sqlx::query("INSERT INTO docs (id, title, body, data) VALUES (?, ?, ?, NULL)")

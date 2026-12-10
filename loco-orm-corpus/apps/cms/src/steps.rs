@@ -1459,7 +1459,7 @@ async fn s45(db: &Db) -> Value {
 const RETRIES: u32 = 200;
 
 fn retryable(e: &E) -> bool {
-    matches!(e, E::Db(e) if matches!(e.label(), "deadlock" | "serialization_failure" | "busy" | "lock_timeout"))
+    matches!(e, E::Db(e) if matches!(e.label(), "deadlock" | "serialization_failure" | "busy" | "lock_timeout" | "statement_timeout"))
 }
 
 async fn retrying<T>(unit: impl AsyncFn() -> Result<T, E>) -> Result<T, E> {

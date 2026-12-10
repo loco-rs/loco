@@ -53,7 +53,13 @@ fn ids(rows: &[Doc]) -> Vec<i64> {
 }
 
 async fn put(db: &Db, title: &str, body: String, data: Option<Vec<u8>>) -> Doc {
-    Doc::new().title(title).body(body).data(data).create(db).await.unwrap()
+    Doc::new()
+        .title(title)
+        .body(body)
+        .data(data)
+        .create(db)
+        .await
+        .unwrap()
 }
 
 /// D01 text of 0, 1, 255, 65535, 65536 and 1,000,000 characters read back unchanged.
@@ -83,7 +89,10 @@ async fn d02(db: &Db) -> Value {
         let doc = put(db, name, String::new(), Some(bytes.clone())).await;
         let back = Doc::find(doc.id, db).await.unwrap();
         let same = back.data.as_deref() == Some(&bytes[..]);
-        let found = Doc::filter(Doc::data.eq(bytes.clone())).count(db).await.unwrap();
+        let found = Doc::filter(Doc::data.eq(bytes.clone()))
+            .count(db)
+            .await
+            .unwrap();
         out.push(json!({"case": name, "same": same, "digest": blob_digest(back.data.as_deref().unwrap_or(&[])), "found": found}));
     }
     let null = put(db, "null", String::new(), None).await;
@@ -96,30 +105,45 @@ async fn d03(db: &Db) -> Value {
     let mut doc_text = long.clone();
     doc_text.push_str("NEEDLE-xyz");
     let doc = put(db, "long", doc_text.clone(), None).await;
-    let eq = Doc::filter(Doc::body.eq(doc_text.clone())).count(db).await.unwrap();
-    let eq_miss = Doc::filter(Doc::body.eq(long.clone())).count(db).await.unwrap();
-    let contains = Doc::filter(Doc::body.like(LikePattern::new("%NEEDLE-xyz".to_string()).escape('\\')))
+    let eq = Doc::filter(Doc::body.eq(doc_text.clone()))
         .count(db)
         .await
         .unwrap();
-    let starts = Doc::filter(Doc::body.like(LikePattern::new(format!("{}%", &long[..40])).escape('\\')))
+    let eq_miss = Doc::filter(Doc::body.eq(long.clone()))
         .count(db)
         .await
         .unwrap();
-    let len = Doc::filter(Doc::id.eq(doc.id)).select(loco_orm::sql::length(Doc::body)).first(db).await.unwrap();
+    let contains =
+        Doc::filter(Doc::body.like(LikePattern::new("%NEEDLE-xyz".to_string()).escape('\\')))
+            .count(db)
+            .await
+            .unwrap();
+    let starts =
+        Doc::filter(Doc::body.like(LikePattern::new(format!("{}%", &long[..40])).escape('\\')))
+            .count(db)
+            .await
+            .unwrap();
+    let len = Doc::filter(Doc::id.eq(doc.id))
+        .select(loco_orm::sql::length(Doc::body))
+        .first(db)
+        .await
+        .unwrap();
     json!({"eq": eq, "eq_miss": eq_miss, "like_end": contains, "like_start": starts, "length": len})
 }
 
 /// D04 unicode in `where`, LIKE and `length`: emoji, combining marks, CJK, a zero-width space.
 async fn d04(db: &Db) -> Value {
     let mut out = Vec::new();
-    for needle in ["😀", "e\u{301}", "é", "日本", "ÄÖÜ", "ß", "\u{200b}", "🇵🇹", "zèbre"] {
+    for needle in [
+        "😀", "e\u{301}", "é", "日本", "ÄÖÜ", "ß", "\u{200b}", "🇵🇹", "zèbre",
+    ] {
         let eq = Doc::filter(Doc::title.eq(needle)).all(db).await.unwrap();
-        let like = Doc::filter(Doc::title.like(LikePattern::new(format!("%{needle}%")).escape('\\')))
-            .order_by(Doc::id)
-            .all(db)
-            .await
-            .unwrap();
+        let like =
+            Doc::filter(Doc::title.like(LikePattern::new(format!("%{needle}%")).escape('\\')))
+                .order_by(Doc::id)
+                .all(db)
+                .await
+                .unwrap();
         out.push(json!({"needle": needle, "eq": ids(&eq), "like": ids(&like)}));
     }
     let lengths = Doc::query()
@@ -134,7 +158,13 @@ async fn d04(db: &Db) -> Value {
 
 /// D05 ordering of mixed-script titles: the adapter's default collation and a lowercased key.
 async fn d05(db: &Db) -> Value {
-    let default = Doc::query().filter(Doc::id.le(Id::new(14))).order_by(Doc::title).order_by(Doc::id).all(db).await.unwrap();
+    let default = Doc::query()
+        .filter(Doc::id.le(Id::new(14)))
+        .order_by(Doc::title)
+        .order_by(Doc::id)
+        .all(db)
+        .await
+        .unwrap();
     let lower = Doc::query()
         .filter(Doc::id.le(Id::new(14)))
         .order_by(loco_orm::sql::lower(Doc::title))
@@ -150,11 +180,12 @@ async fn d05(db: &Db) -> Value {
 async fn d06(db: &Db) -> Value {
     let mut out = Vec::new();
     for needle in ["alpha", "ALPHA", "%lPh%", "STRASSE", "straSSe"] {
-        let hits = Doc::filter(Doc::title.like(LikePattern::new(format!("%{needle}%")).escape('\\')))
-            .order_by(Doc::id)
-            .all(db)
-            .await
-            .unwrap();
+        let hits =
+            Doc::filter(Doc::title.like(LikePattern::new(format!("%{needle}%")).escape('\\')))
+                .order_by(Doc::id)
+                .all(db)
+                .await
+                .unwrap();
         out.push(json!({"needle": needle, "like": ids(&hits)}));
     }
     json!(out)
@@ -163,12 +194,15 @@ async fn d06(db: &Db) -> Value {
 /// D07 the case-insensitive match (Rails `matches`: `ILIKE` on PostgreSQL, `LIKE` on SQLite).
 async fn d07(db: &Db) -> Value {
     let mut out = Vec::new();
-    for needle in ["alpha", "ALPHA", "lPh", "STRASSE", "straSSe", "é", "É", "ä", "Ä"] {
-        let hits = Doc::filter(Doc::title.ilike(LikePattern::new(format!("%{needle}%")).escape('\\')))
-            .order_by(Doc::id)
-            .all(db)
-            .await
-            .unwrap();
+    for needle in [
+        "alpha", "ALPHA", "lPh", "STRASSE", "straSSe", "é", "É", "ä", "Ä",
+    ] {
+        let hits =
+            Doc::filter(Doc::title.ilike(LikePattern::new(format!("%{needle}%")).escape('\\')))
+                .order_by(Doc::id)
+                .all(db)
+                .await
+                .unwrap();
         out.push(json!({"needle": needle, "ilike": ids(&hits)}));
     }
     json!(out)
@@ -178,12 +212,18 @@ async fn d07(db: &Db) -> Value {
 async fn d08(db: &Db) -> Value {
     let mut out = Vec::new();
     for needle in ["alpha", "ALPHA", "%lPh%", "STRASSE", "straSSe", "é", "É"] {
-        let marker = if db.dialect() == loco_orm::Dialect::Postgres { "$1" } else { "?" };
-        let rows = loco_orm::raw::query::<(i64,)>(&format!("SELECT id FROM docs WHERE title LIKE {marker} ORDER BY id"))
-            .bind(format!("%{needle}%"))
-            .all(db)
-            .await
-            .unwrap();
+        let marker = if db.dialect() == loco_orm::Dialect::Postgres {
+            "$1"
+        } else {
+            "?"
+        };
+        let rows = loco_orm::raw::query::<(i64,)>(&format!(
+            "SELECT id FROM docs WHERE title LIKE {marker} ORDER BY id"
+        ))
+        .bind(format!("%{needle}%"))
+        .all(db)
+        .await
+        .unwrap();
         out.push(json!({"needle": needle, "like": rows.iter().map(|r| r.0).collect::<Vec<_>>()}));
     }
     json!(out)

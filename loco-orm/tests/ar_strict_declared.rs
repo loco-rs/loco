@@ -62,7 +62,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     Tag::new().label("a").create(db).await?;
     let seen = capture(db);
 
-    // Relation-level: preloaded books are strict without a call-site mark; the parent is not.
+    // Relation-level (Rails `Association#violates_strict_loading?`: `reflection.strict_loading?`
+    // decides for the association itself): a preload still reads, and its rows are not marked.
     let authors = Author::query()
         .with(Author::books)
         .with(Author::notes)
@@ -70,23 +71,22 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert!(!authors[0].is_strict_loading());
     let book = &authors[0].books()[0];
-    assert!(book.is_strict_loading());
-    let error = book.related(Book::author).one(db).await.unwrap_err();
-    assert!(is_violation(&error, "Book", "author"), "{error:?}");
-    // The undeclared relation is not strict.
+    assert!(!book.is_strict_loading());
+    assert!(book.related(Book::author).one(db).await.is_ok());
     let note = &authors[0].notes()[0];
     assert!(!note.is_strict_loading());
     assert!(note.related(Note::author).one(db).await.is_ok());
 
-    // Relation-level, lazy path: rows read through `related` are strict.
+    // Relation-level, lazy path: reading the declared relation of a plain record is refused and sends
+    // no statement; the undeclared relation reads as usual.
     let ann_row = Author::query().find(ann.id, db).await?;
     seen.lock().unwrap().clear();
-    let books = ann_row.related(Author::books).all(db).await?;
-    assert_eq!(books.len(), 1);
-    assert!(books[0].is_strict_loading());
-    assert_eq!(seen.lock().unwrap().len(), 1);
+    let error = ann_row.related(Author::books).all(db).await.unwrap_err();
+    assert!(is_violation(&error, "Author", "books"), "{error:?}");
+    assert!(seen.lock().unwrap().is_empty());
     let notes = ann_row.related(Author::notes).all(db).await?;
     assert!(!notes[0].is_strict_loading());
+    assert_eq!(seen.lock().unwrap().len(), 1);
 
     // Model-level: every row of Tag is strict, however it was loaded.
     let tags = Tag::query().all(db).await?;

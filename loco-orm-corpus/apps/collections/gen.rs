@@ -19,21 +19,40 @@ const LOANS: &[(i64, i64, i64)] = &[(1, 1, 1), (2, 1, 2), (3, 2, 1), (4, 3, 3)];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, name) in SHELVES {
-        sqlx::query("INSERT INTO shelves (id, name) VALUES (?, ?)").bind(id).bind(name).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO shelves (id, name) VALUES (?, ?)")
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, shelf, title, pages) in BOOKS {
         sqlx::query("INSERT INTO books (id, shelf_id, title, pages) VALUES (?, ?, ?, ?)")
-            .bind(id).bind(shelf).bind(title).bind(pages).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(shelf)
+            .bind(title)
+            .bind(pages)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, name) in READERS {
-        sqlx::query("INSERT INTO readers (id, name) VALUES (?, ?)").bind(id).bind(name).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO readers (id, name) VALUES (?, ?)")
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, book, reader) in LOANS {
         sqlx::query("INSERT INTO loans (id, book_id, reader_id) VALUES (?, ?, ?)")
-            .bind(id).bind(book).bind(reader).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(book)
+            .bind(reader)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     Ok(())

@@ -36,11 +36,33 @@ async fn r01(db: &Db) -> Value {
         .await
         .unwrap()
         .unwrap();
-    let writable = Book::query().readonly().writable().first(db).await.unwrap().unwrap();
+    let writable = Book::query()
+        .readonly()
+        .writable()
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let ann = Author::find(Id::new(1), db).await.unwrap();
-    let scoped = ann.related(Author::frozen_books).first(db).await.unwrap().unwrap();
-    let strict = Book::query().strict_loading().first(db).await.unwrap().unwrap();
-    let both = Book::query().strict_loading().readonly().first(db).await.unwrap().unwrap();
+    let scoped = ann
+        .related(Author::frozen_books)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let strict = Book::query()
+        .strict_loading()
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let both = Book::query()
+        .strict_loading()
+        .readonly()
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     json!({
         "plain": is_readonly(&plain), "readonly": is_readonly(&readonly), "joins": is_readonly(&joined),
         "readonly_false": is_readonly(&writable), "readonly_relation": is_readonly(&scoped),
@@ -58,14 +80,27 @@ async fn r02(db: &Db) -> Value {
         .unwrap()
         .unwrap();
     let a = joined.change().qty(9).update(db).await.unwrap();
-    let writable = Book::query().readonly().writable().order_by(Book::id).first(db).await.unwrap().unwrap();
+    let writable = Book::query()
+        .readonly()
+        .writable()
+        .order_by(Book::id)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let b = writable.change().title("renamed").update(db).await.unwrap();
     json!({"joined_qty": a.qty, "writable_title": b.title})
 }
 
 /// R03 strict_loading and readonly together: the lazy read is refused with Rails' message.
 async fn r03(db: &Db) -> Value {
-    let both = Book::query().strict_loading().readonly().first(db).await.unwrap().unwrap();
+    let both = Book::query()
+        .strict_loading()
+        .readonly()
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let err = both.related(Book::author).one(db).await.err();
     json!({
         "readonly": is_readonly(&both),
@@ -80,8 +115,17 @@ async fn r04(db: &Db) -> Value {
     let show = |e: &Error| json!({"label": e.label(), "message": rails_form(&e.to_string())});
     let updated = book.clone().change().qty(1).update(&ro).await;
     let deleted = book.delete(&ro).await;
-    let created = Book::new().author_id(Id::new(1)).title("x").create(&ro).await;
-    let update_all = Book::query().all_rows().change().qty(2).update_all(&ro).await;
+    let created = Book::new()
+        .author_id(Id::new(1))
+        .title("x")
+        .create(&ro)
+        .await;
+    let update_all = Book::query()
+        .all_rows()
+        .change()
+        .qty(2)
+        .update_all(&ro)
+        .await;
     let delete_all = Book::query().all_rows().delete_all(&ro).await;
     json!({
         "update": updated.as_ref().err().map(show),

@@ -64,7 +64,14 @@ struct P {
 
 impl P {
     const fn new() -> Self {
-        Self { email: "new@example.com", org: 9, handle: "new", nick: "New", code: None, race_key: None }
+        Self {
+            email: "new@example.com",
+            org: 9,
+            handle: "new",
+            nick: "New",
+            code: None,
+            race_key: None,
+        }
     }
 }
 
@@ -144,8 +151,26 @@ async fn u06(db: &Db) -> Value {
 
 /// U07 the race: no validation rule, the unique index refuses the second insert.
 async fn u07(db: &Db) -> Value {
-    let first = fresh!(Raced, P { email: "r1@example.com", race_key: Some("k1"), ..P::new() }).create(db).await;
-    let second = fresh!(Raced, P { email: "r2@example.com", race_key: Some("k1"), ..P::new() }).create(db).await;
+    let first = fresh!(
+        Raced,
+        P {
+            email: "r1@example.com",
+            race_key: Some("k1"),
+            ..P::new()
+        }
+    )
+    .create(db)
+    .await;
+    let second = fresh!(
+        Raced,
+        P {
+            email: "r2@example.com",
+            race_key: Some("k1"),
+            ..P::new()
+        }
+    )
+    .create(db)
+    .await;
     json!({
         "first": first.is_ok(),
         "error": match &second { Ok(_) => json!("ok"), Err(e) => json!(e.label()) },

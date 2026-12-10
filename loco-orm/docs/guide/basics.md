@@ -452,10 +452,11 @@ let book = book.change().views(Book::views + 1).update(db).await?;
 # Ok(()) }
 ```
 
-`update_all` is a bare `UPDATE`, as in Rails (`Relation#update_all`, `relation.rb:602`): it
-writes only the columns you set and leaves `updated_at` as it was (it does move a
-`#[lock_version]` column, as Rails' hash form does; `.keep_version()` leaves that alone).
-To stamp `updated_at` as well, ask for it with `.touch()`:
+`update_all` is a bare `UPDATE`, as in Rails (`Relation#update_all`): it writes the columns it is given,
+never `updated_at`, and moves a `#[lock_version]` up by one (the hash form does in Rails;
+`.keep_version()` leaves the lock column, as Rails' string form does). `touch_all` is the
+explicit stamp, and `.touch()` before `.update_all(db)` stamps in the same statement (Rails
+`update_columns(.., touch: true)`).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -466,20 +467,13 @@ let n: u64 = Book::filter(Book::views.lt(10))
     .views(Book::views + 1)
     .update_all(db)
     .await?;
-// Same, and every `#[timestamp(updated)]` column moves to the clock.
-let n2: u64 = Book::filter(Book::views.lt(10))
-    .change()
-    .views(Book::views + 1)
-    .touch()
-    .update_all(db)
-    .await?;
-# let _ = (n, n2);
+# let _ = n;
 # Ok(()) }
 ```
 
-On a one-row `update`, `.no_touch()` is Rails' `save(touch: false)`: the record's own write
-stamps `updated_at`, and `.no_touch()` leaves it. Both are checked on SQLite and PostgreSQL
-in `tests/no_touch_expr.rs`.
+`.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Both are
+checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (`update` moves the stamp unless
+`.no_touch()`, `update_all` never does).
 
 `change()` borrows the record (the changeset keeps its own copy), so the old values stay
 readable in the same expression, `book.change().year_published(book.year_published + 1)`, and

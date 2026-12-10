@@ -65,7 +65,11 @@ async fn j02(db: &Db) -> Value {
 /// J03 `methods:` computed keys, with `only`.
 async fn j03(db: &Db) -> Value {
     let post = Post::find(Id::new(1), db).await.unwrap();
-    let words = |p: &Post| p.body.as_deref().map_or(0, |b| b.split_whitespace().count());
+    let words = |p: &Post| {
+        p.body
+            .as_deref()
+            .map_or(0, |b| b.split_whitespace().count())
+    };
     let shout = |p: &Post| p.title.to_uppercase();
     let s = Serializable::new(&post)
         .only(Post::id)
@@ -92,7 +96,10 @@ async fn j04(db: &Db) -> Value {
     let s = Serializable::<_, Post>::of(&post)
         .only(Post::id)
         .only(Post::title)
-        .include(Post::author, Spec::new().only(Author::name).only(Author::karma))
+        .include(
+            Post::author,
+            Spec::new().only(Author::name).only(Author::karma),
+        )
         .include(Post::comments, Spec::new().except(Comment::post_id));
     val(s.to_json())
 }
@@ -176,13 +183,23 @@ async fn j07(db: &Db) -> Value {
     }
     // Update a column in place and read it again.
     let mut p = Post::find(Id::new(2), db).await.unwrap();
-    p = p.change().meta(Json(json!({"replaced": true}))).update(db).await.unwrap();
+    p = p
+        .change()
+        .meta(Json(json!({"replaced": true})))
+        .update(db)
+        .await
+        .unwrap();
     json!({"round_trip": out, "updated": val(Serializable::new(&p).only(Post::meta).to_json())})
 }
 
 /// J08 `root:` (`include_root_in_json`) on one record and a list.
 async fn j08(db: &Db) -> Value {
-    let posts = Post::query().order_by(Post::id).limit(2).all(db).await.unwrap();
+    let posts = Post::query()
+        .order_by(Post::id)
+        .limit(2)
+        .all(db)
+        .await
+        .unwrap();
     let spec = Spec::<Post>::new().only(Post::id).only(Post::title);
     json!({
         "root": val(Serializable::new(&posts[0]).only(Post::id).root("post").to_json()),
@@ -199,9 +216,10 @@ async fn j09(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let spec = Spec::<Author>::new()
-        .only(Author::name)
-        .include(Author::posts, Spec::new().only(Post::title).only(Post::published));
+    let spec = Spec::<Author>::new().only(Author::name).include(
+        Author::posts,
+        Spec::new().only(Post::title).only(Post::published),
+    );
     val(to_json_list(&authors, &spec, None))
 }
 
@@ -217,7 +235,10 @@ async fn j10(db: &Db) -> Value {
         .except(Post::body)
         .except(Post::meta)
         .except(Post::created_at)
-        .include(Post::comments, Spec::new().except(Comment::body).except(Comment::post_id));
+        .include(
+            Post::comments,
+            Spec::new().except(Comment::body).except(Comment::post_id),
+        );
     val(s.to_json())
 }
 
@@ -249,9 +270,11 @@ async fn j12(db: &Db) -> Value {
         .only(Post::id)
         .include(
             Post::author,
-            Spec::new().only(Author::name).method("display_name", |a: &Author| {
-                format!("{} <{}>", a.name, a.email.as_deref().unwrap_or("-"))
-            }),
+            Spec::new()
+                .only(Author::name)
+                .method("display_name", |a: &Author| {
+                    format!("{} <{}>", a.name, a.email.as_deref().unwrap_or("-"))
+                }),
         )
         .include(
             Post::comments,

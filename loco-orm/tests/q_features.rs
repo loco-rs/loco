@@ -1065,15 +1065,28 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
         .await?;
     assert_eq!(nothing, 0);
 
-    // Rows that set different columns: each keeps its own, the rest are defaults.
+    // Rows that set different columns are refused, as Rails' `insert_all` does (D1838) ...
+    let refused = db
+        .transaction(async |tx| {
+            let row = |name: &str| Item::new().shop_id(shop).name(name).price(1).flags(BULK);
+            Item::insert_many([row("mixed a"), row("mixed b").note("b").stock(7)])
+                .run(tx)
+                .await
+        })
+        .await;
+    assert!(
+        matches!(refused, Err(Error::Configuration(ref m)) if m == "All objects being inserted must have the same keys"),
+        "{refused:?}"
+    );
+    // ... rows that set the same columns each keep their own values.
     let stored = db
         .transaction(async |tx| {
             let row = |name: &str| Item::new().shop_id(shop).name(name).price(1).flags(BULK);
             Item::insert_many([
-                row("mixed a"),
+                row("mixed a").note("a").stock(5),
                 row("mixed b").note("b").stock(7),
                 row("mixed c").stock(9).note("c"),
-                row("mixed d"),
+                row("mixed d").stock(0).note(None::<String>),
             ])
             .returning(tx)
             .await
@@ -1086,7 +1099,7 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
     assert_eq!(
         seen,
         [
-            ("mixed a", None, 0),
+            ("mixed a", Some("a"), 5),
             ("mixed b", Some("b"), 7),
             ("mixed c", Some("c"), 9),
             ("mixed d", None, 0),
@@ -1106,7 +1119,12 @@ async fn insert_checks(db: &Db, north: &Shop) -> Result<()> {
                 .name(tx_name)
                 .price(1)
                 .flags(BULK),
-            Item::new().shop_id(shop).name(tx_name).price(2).flags(BULK),
+            Item::new()
+                .id(Id::new(*taken.get() + 1_000_000))
+                .shop_id(shop)
+                .name(tx_name)
+                .price(2)
+                .flags(BULK),
         ]
     };
     let failed: Result<u64> = db

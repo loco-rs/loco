@@ -20,7 +20,10 @@ async fn run(db: &Db, ddl: &[&str]) {
     assert!(guard.is_preventing_writes());
 
     let refused = Note::new().body("a").create(&guard).await;
-    assert!(matches!(refused, Err(Error::ReadOnly { .. })), "{refused:?}");
+    assert!(
+        matches!(refused, Err(Error::ReadOnly { .. })),
+        "{refused:?}"
+    );
 
     // Nested `while_preventing_writes(false)`: writes through the inner executor land.
     let inner = guard.allowing_writes();

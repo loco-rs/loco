@@ -1,0 +1,5 @@
+error[E0609]: no field `title` on type `impl Future<Output = Result<Post, loco_orm::Error>> + Send`
+ --> tests/ui/xa_08_missing_await.rs:7:18
+  |
+7 |     let _ = post.title;
+  |                  ^^^^^ unknown field

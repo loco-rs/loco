@@ -16,6 +16,7 @@ use crate::query::{Lockable, Page, Query};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::write::{Changes, OneRow};
 
+pub mod hints;
 mod signed;
 pub use signed::{GeneratesTokens, SignedId, TokenFor};
 
@@ -41,6 +42,8 @@ pub struct ColumnInfo {
     pub generated: bool,
     /// Set when the column is `Encrypted<S>`: how it is encrypted (Rails `encrypts`).
     pub encryption: Option<EncryptedColumn>,
+    /// Set when the column is an `Attr<T>`: the type's `changed?` over two binds.
+    pub changed: Option<crate::types::ChangedFn>,
 }
 
 pub use crate::types::EncryptedColumn;
@@ -576,7 +579,24 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
                 "`becomes_as_changes` needs a target that declares `sti(..)`".to_string(),
             ));
         };
-        let record: T = self.becomes()?;
+        let record: T = match self.becomes() {
+            Ok(record) => record,
+            Err(first) => {
+                // The row's discriminator is NULL (a base row), which the target's `Kind` cannot
+                // hold: read it with the target's own kind and remember the stored NULL.
+                let Ok(record) = self.becomes_as::<T>() else {
+                    return Err(first);
+                };
+                let was = Bind::Null(match &value {
+                    Bind::I32(_) => LogicalType::Integer,
+                    _ => LogicalType::Text,
+                });
+                return Ok(Changes::for_record(record)
+                    .set_named(column, value)
+                    .stored_as(column, was)
+                    .into());
+            }
+        };
         Ok(Changes::for_record(record).set_named(column, value).into())
     }
 
@@ -1167,6 +1187,16 @@ impl<'a, M: Model> Draft<'a, M> {
         }
     }
 
+    /// What the record holds in the column once this write is applied: the value the write sets,
+    /// else the stored one (Rails reading `qty` in a callback, where `qty_changed?` is the
+    /// difference between this and [`Draft::record`]). `None` when the write sets NULL or an
+    /// expression such as `views + 1`. [`get`](Self::get) answers only what the write sets.
+    #[must_use]
+    pub fn current<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        self.__effective(C::NAME)
+            .and_then(|bind| <C::Type as SqlType>::from_bind(&bind))
+    }
+
     /// Give the column a value, replacing what the write set before.
     pub fn set<C: Column<Model = M>>(&mut self, _column: C, value: impl Into<C::Type>) {
         self.put(C::NAME, value.into().to_bind());
@@ -1468,7 +1498,10 @@ fn find_statement<M: Keyed>(
         skip_cache: false,
         internal: false,
         // The first `find` renders the statement with its label; the cached text must keep it.
-        label: Some(crate::ast::Label::new(M::NAME, crate::ast::StatementKind::Load)),
+        label: Some(crate::ast::Label::new(
+            M::NAME,
+            crate::ast::StatementKind::Load,
+        )),
         asynchronous: false,
     }))
 }
@@ -1958,7 +1991,8 @@ where
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::Cardinality;
+    use crate::load::{Cardinality, Inverse};
+    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
     let query = match R::source_key(model) {
         Some(key) => crate::query::related_query_of::<R>(model, &key),
         None => Query::<R::Target>::new().none(),
@@ -1981,7 +2015,8 @@ where
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::Cardinality;
+    use crate::load::{Cardinality, Inverse};
+    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
     let query = match R::source_key(model) {
         Some(key) => crate::query::related_query_of::<R>(model, &key).unscoped_default(),
         None => Query::<R::Target>::new().none(),
