@@ -11,6 +11,7 @@
 )]
 
 mod adapter_truncate;
+mod base_r04;
 mod base_test;
 mod cache_key;
 mod connection_handlers_sharding;
