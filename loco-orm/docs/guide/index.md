@@ -386,4 +386,3 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 
 | 542 | [Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)](callbacks-and-validations.md#542-saved-changes-inherited-and-skipped-callbacks-destroy-order-xi-d1925) | callbacks-and-validations |
 
-| 539 | [Function and sequence defaults: `default_function` (XB, D2103)](models-and-types.md#539-function-and-sequence-defaults-default_function-xb-d2103) | models-and-types |
