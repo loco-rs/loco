@@ -178,3 +178,7 @@ path = "apps/estate/src/main.rs"
 [[bin]]
 name = "archive"
 path = "apps/archive/src/main.rs"
+
+[[bin]]
+name = "preload"
+path = "apps/preload/src/main.rs"

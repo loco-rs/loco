@@ -4859,16 +4859,10 @@ where
                 .into_iter()
                 .map(|(key, target)| (target, Some(key)))
                 .collect();
-            // A through chain with a `has_one` link goes hop by hop on its own too (Rails' preloader),
-            // so that link hands one row per owner on; other chains keep their one statement.
-            let own = if fetched.is_none()
-                && !R::DISABLE_JOINS
-                && self.hop_mode()
-                && (R::hops()
-                    .split_last()
-                    .is_some_and(|(_, link)| link.iter().any(|h| h.scope.first))
-                    || self.hop_planned())
-            {
+            // A through chain of plain links goes hop by hop (Rails' preloader reads the middle rows,
+            // then the targets: `Post.includes(:tags)` is posts, taggings, tags), so a `has_one`
+            // link hands one row per owner on and the statement count is Rails' (D1860).
+            let own = if fetched.is_none() && !R::DISABLE_JOINS && self.hop_mode() {
                 let mut plan = Plan::default();
                 self.plan_hops(parents, &mut plan, false);
                 Some(plan.run(db).await?)
