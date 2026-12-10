@@ -471,3 +471,7 @@ path = "apps/lockingx/src/main.rs"
 [[bin]]
 name = "upsertx"
 path = "apps/upsertx/src/main.rs"
+
+[[bin]]
+name = "arrayjson"
+path = "apps/arrayjson/src/main.rs"
