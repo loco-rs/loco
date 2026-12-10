@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3301 | XN | `array-cast` equivalence reason (column CAST before @>, <@, && unwrapped; with bind-vs-literal); 3 arel array rows | decisions/D3301.md |
 | D2710 | XH | two sharding rows (`connected_to` with neither role nor shard, `connects_to` with database and shards) are compile-fail probes (E0061) | decisions/D2710.md |
 | D2709 | XH | the five connection_swapping_nested rows ported through the typed Registry (names read back from the routed role and shard) | decisions/D2709.md |
 | D1966 | coord | mappings: ActiveRecord::ConnectionNotDefined = Error::Configuration (XH sharding rows) | decisions/D1966.md |
@@ -75,6 +76,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3014 | XK | adapters/postgresql/timestamp_test: 5 infinity/BC rows ported against the PG trace | decisions/D3014.md |
 | D3015 | XK | adapters/postgresql/enum_test: 6 rows ported against the PG trace | decisions/D3015.md |
 | D3016 | XK | R17 audit pass 1: 7 probe-backed rows -> compile-fail; buildable classes listed | decisions/D3016.md |
+| D3017 | XK | transactions_test: 9 R17 rows ported (state after rollback observed on the database) | decisions/D3017.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
@@ -2721,6 +2723,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2909 | XJ | conformance: adapters test binary wired for adapter/postgresql/sqlite3 ports | decisions/D2909.md |
 | D2805 | XI | validatesx3 corpus app (11 steps, 0 diffs): `allow_nil`/`allow_blank`/`strict` beside the rules of a field | decisions/D2805.md |
 | D2121 | XB | encryption ports group 2 (serializers; 12 rows -> port); `ErrorKind::Encoding` | decisions/D2121.md |
+| D2806 | XI | PG conformance mismatches group 1: through/habtm preload sorts an owner's targets by the final statement order when the scope orders (Rails preload_index); halted delete accepted as NotDestroyed in the b2 port | decisions/D2806.md |
 | D2910 | XJ | pg-infinity: 12 rows ported against the PG traces; in_range with infinite ends is 1=1 | decisions/D2910.md |
 | D2122 | XB | check_raised reads the Encryption::Errors mappings; ForbiddenClass rows stay typed-away (decision) | decisions/D2122.md |
 | D2123 | XB | encryption ports group 3 (key providers; 18 rows -> port); key_id = SHA-1 first 4 hex as Rails | decisions/D2123.md |
@@ -2731,3 +2734,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3100 | XL: conformance fallout (keyless reload, NotDestroyed, through order, habtm validation, stale equivalences) | decisions/D3100.md |
 | D2911 | XJ | pg-interval/citext/money/network: 26 rows ported against the PG traces | decisions/D2911.md |
 | D2213 | XC | Db::with_raw_connection (retry within a deadline), advisory_locks option, Transaction invalidation by rollback errors; check_completes harness check | decisions/D2213.md |
+| D2912 | XJ | pg-range: 39 rows ported, 8 type_cast_for_schema na(R10) | decisions/D2912.md |
