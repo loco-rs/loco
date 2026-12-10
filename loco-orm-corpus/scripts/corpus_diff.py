@@ -78,6 +78,7 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         "encrypt": ({f"EN{i:02}" for i in range(1, 16)}, {"people": ["bio", "note", "original_email"]}),
         "tokens": ({f"T{i:02}" for i in range(1, 19)}, {"users": ["token", "auth_token", "password_digest", "recovery_password_digest"]}),  # D1868: random tokens and bcrypt salts differ on every run
         "tokensx2": ({f"X{i:02}" for i in range(1, 10)}, {"users": ["token", "init_token"]}),  # D2100: random secure tokens differ on every run
+        "securepass2": ({f"P{i:02}" for i in range(1, 8)}, {"users": ["password_digest", "recovery_password_digest", "pin_digest"]}),  # D2107: bcrypt salts differ on every run
         "vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id", "id"]}),

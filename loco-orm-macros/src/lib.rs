@@ -1850,6 +1850,9 @@ struct FieldInfo {
     /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`, D255):
     /// the digest column; the cost is the bcrypt cost.
     secure_password: Option<u32>,
+    /// `secure_password(reset_token(expires_in = secs))`: the password-reset token's life; `None` for
+    /// `reset_token = false` (Rails `has_secure_password reset_token: ..`, default 15 minutes).
+    secure_reset_expires: Option<u64>,
     /// `secure_token(initialize)` (Rails `has_secure_token on: :initialize`): `new()` already holds it.
     secure_initialize: bool,
     /// `#[column(initial = path)]` (D266, Rails `attribute :x, default: -> { .. }`): `Model::new()`
@@ -2776,6 +2779,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut decimal_scale: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
     let mut secure_password: Option<u32> = None;
+    let mut secure_reset_expires: Option<u64> = Some(900);
     let mut secure_initialize = false;
     let mut initial: Option<syn::Path> = None;
     let mut transient = false;
@@ -2853,10 +2857,52 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                                         ));
                                     }
                                 }
+                                Meta::NameValue(pair) if pair.path.is_ident("reset_token") => {
+                                    let Expr::Lit(syn::ExprLit {
+                                        lit: syn::Lit::Bool(flag),
+                                        ..
+                                    }) = &pair.value
+                                    else {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "`reset_token = false` turns the reset token off; `reset_token(expires_in = secs)` sets its life",
+                                        ));
+                                    };
+                                    if !flag.value {
+                                        secure_reset_expires = None;
+                                    }
+                                }
+                                Meta::List(reset) if reset.path.is_ident("reset_token") => {
+                                    for part in reset.parse_args_with(
+                                        Punctuated::<Meta, Token![,]>::parse_terminated,
+                                    )? {
+                                        match &part {
+                                            Meta::NameValue(pair) if pair.path.is_ident("expires_in") => {
+                                                let Expr::Lit(syn::ExprLit {
+                                                    lit: syn::Lit::Int(n),
+                                                    ..
+                                                }) = &pair.value
+                                                else {
+                                                    return Err(Error::new(
+                                                        pair.value.span(),
+                                                        "`expires_in` is a number of seconds",
+                                                    ));
+                                                };
+                                                secure_reset_expires = Some(n.base10_parse()?);
+                                            }
+                                            _ => {
+                                                return Err(Error::new(
+                                                    part.span(),
+                                                    "`reset_token` takes `expires_in = secs`",
+                                                ))
+                                            }
+                                        }
+                                    }
+                                }
                                 _ => {
                                     return Err(Error::new(
                                         inner.span(),
-                                        "`secure_password` takes `cost = n`",
+                                        "`secure_password` takes `cost = n`, `reset_token = false` and `reset_token(expires_in = secs)`",
                                     ))
                                 }
                             }
@@ -3228,6 +3274,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         normalize_nil,
         secure_token,
         secure_password,
+        secure_reset_expires,
         secure_initialize,
         initial,
         transient,
@@ -8966,10 +9013,22 @@ impl<'a> Generator<'a> {
         tokens.extend(self.fields.iter().filter_map(|f| {
             let cost = f.secure_password?;
             let ident = &f.ident;
+            let attribute = ident.unraw().to_string();
+            let attribute = attribute.strip_suffix("_digest").unwrap_or(&attribute);
+            let name = format!("{attribute}_reset");
+            let reset = f.secure_reset_expires.map(|secs| {
+                quote! {
+                    impl #p::ResetsPassword for #module::#ident {
+                        const RESET_NAME: &'static str = #name;
+                        const RESET_EXPIRES_IN: u64 = #secs;
+                    }
+                }
+            });
             Some(quote! {
                 impl #p::SecurePassword for #module::#ident {
                     const COST: u32 = #cost;
                 }
+                #reset
             })
         }));
         let normalize_cmp: Vec<Tokens> = self
