@@ -2072,3 +2072,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D679 | PY | Typed full-text (to_tsvector/to_tsquery family, `@@`, ts_rank/ts_rank_cd, setweight, ts_headline), PG only, `Unsupported` on SQLite; closes G1; newsroom ranked search now typed | decisions/D679.md |
 | D774 | IN | json[]/jsonb[] array columns as Vec<Json<T>> (Element::Json); port postgresql json test_deserialize_with_array | decisions/D774.md |
 | D775 | IN | KPI15 faults on SQLite (held write lock, mid-tx failure, cancelled future, 16 writers, closed pool) and the sixteen-task exhausted pool on both dialects | decisions/D775.md |
+| D1460 | CW | auction corpus app (KPI16): lock_version and FOR UPDATE bids, reserve auto-close, HABTM watchers, counter caches; 3 racers x3 on SQLite and PG, 0 ORM gaps | decisions/D1460.md |
