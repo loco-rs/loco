@@ -87,6 +87,8 @@ pub struct Hooks {
     /// `@statements`, D250); bounded by `statement_cache_capacity`.
     prepared: std::sync::Mutex<Vec<String>>,
     prepared_capacity: Capacity,
+    /// The pool's dialect, to write values into a statement when it is not prepared.
+    dialect: std::sync::OnceLock<super::Dialect>,
 }
 
 /// The registry's bound: sqlx's default statement cache size until `Db` sets the pool's.
@@ -240,7 +242,23 @@ impl Hooks {
         if let Some(active) = active {
             active.tag(statement, context);
         }
-        self.note_prepared(statement.sql.as_str());
+        // `prepared_statements: false`: Rails writes the values into the SQL (D1901).
+        if !self.prepares_statements()
+            && !statement.binds.is_empty()
+            && let Some(dialect) = self.dialect.get().copied()
+            && let Ok(inline) =
+                crate::render::inline_binds(statement.sql.as_str(), &statement.binds, dialect)
+        {
+            statement.sql = inline.into();
+            statement.binds.clear();
+        }
+        if crate::driver::is_cached_read(statement.sql.as_str()) {
+            self.note_prepared(statement.sql.as_str());
+        }
+    }
+
+    pub fn set_dialect(&self, dialect: super::Dialect) {
+        let _ = self.dialect.set(dialect);
     }
 
     /// Rails `schema_cache.dump_to`: what the pool has read of the schema, as JSON text (the

@@ -14477,3 +14477,43 @@ assert_eq!(pacific.local(stored).to_rfc3339(), "2016-07-01T10:15:00-07:00"); // 
 `parse` follows `Time.zone.parse`: a string with its own offset keeps it; a wall time that happens twice is the
 earlier one and one that never happens moves on by the gap. Names are IANA. Tested on SQLite and PostgreSQL (scalar and
 `timestamptz[]`) in `tests/d1838_time_zone.rs`.
+
+## 520. Numericality options and the order of validation errors (XF, D1850)
+
+`numericality(..)` takes Rails' options: `greater_than`, `greater_than_or_equal_to`, `equal_to`, `less_than`,
+`less_than_or_equal_to`, `other_than`, `odd`, `even`, `only_integer`, `allow_nil` and `message = ".."`. Each
+failing option adds its own error, in the order written, with Rails' error type (`greater_than`, `less_than`,
+`equal_to`, `other_than`, `odd`, `even`, `not_an_integer`) and text (`Age must be greater than 17`). `allow_nil`
+skips a `None`; without it a NULL is `not_a_number`.
+
+```rust,ignore
+#[validate(numericality(greater_than = 17, less_than = 120, allow_nil))]
+pub age: Option<i32>,
+```
+
+Errors are listed in declaration order, as Rails lists them: a `unique` failure appears where its rule stands among
+the other rules of the model, not after all of them. `errors.details()` and `errors.full_messages()` therefore
+match Rails' `errors.details` and `errors.full_messages` entry for entry. A `belongs_to(.., required)` whose key is
+implicit (`owner_id`) is checked; its error type is `blank` and its text `must exist`, as Rails' `required`
+(`validates_presence_of`, `message: :required`).
+
+`loco-orm/tests/xf_validations.rs` runs this page on SQLite and Postgres.
+
+## 521. Another stored text for a variant: `#[also("..")]` (XF, D1872)
+
+Rails maps a stored `type` to a class with `find_sti_class`, so a table can hold names the class family no longer writes (`Legacy` rows that are cars).
+A `#[db_enum]` variant takes `#[also("Legacy")]` (any number of them): that text reads as the variant and is never written. A subtype's query
+still filters on the primary text only, as Rails' `type IN (sti_name, ..)` does.
+
+```rust,ignore
+#[db_enum]
+pub enum Kind {
+    #[stored("Car")]
+    #[also("Legacy")]
+    Car,
+    #[stored("Lorry")]
+    Truck,
+}
+```
+
+`loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
