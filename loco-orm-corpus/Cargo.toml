@@ -54,6 +54,8 @@ name = "telemetry"
 path = "apps/telemetry/src/main.rs"
 
 [[bin]]
+
+[[bin]]
 name = "library"
 path = "apps/library/src/main.rs"
 
@@ -102,6 +104,10 @@ path = "apps/newsroom/src/main.rs"
 [[bin]]
 
 [[bin]]
+name = "listings"
+path = "apps/listings/src/main.rs"
+
+[[bin]]
 name = "logistics"
 path = "apps/logistics/src/main.rs"
 
@@ -130,3 +136,5 @@ path = "apps/auditlog/src/main.rs"
 [[bin]]
 name = "payments"
 path = "apps/payments/src/main.rs"
+
+[[bin]]
