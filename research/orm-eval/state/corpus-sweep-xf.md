@@ -281,3 +281,7 @@ Notes: Loco `t.float` is `real` (f32) by design (D-float, `t.double` is f64), wh
 New corpus app `selectx` (6 steps SX01-SX06 + table): aliases read back (`price * pages AS total`, `upper(title) AS shout`, grouped `COUNT(*) AS n`), select across a join, `from(subquery)` (rows, count, sum), PG `DISTINCT ON` (SQLite: `{"unsupported":true}` on both sides), `annotate` (repeats dropped, order of comments) with `optimizer_hints` (`SELECT /*+ .. */`), `select` + `count`/`size`/limit/distinct. SQLite and PostgreSQL: 0 differences, no Loco change.
 
 Not mirrored on purpose: Rails' `select(:id, :title).count` and `select("x AS t").count` send `COUNT(id, title)` / `COUNT(x AS t)`, a SQL error on both databases; Loco's `Select::count` counts the rows of the select.
+
+## Queue 169: wherex (D2508)
+
+New corpus app `wherex` (6 steps WH01-WH06 + table): endless/beginless/exclusive ranges, arrays with nil (`in_list_nullable`), conditions on a joined table, `where.not` over several keys (NAND, NULL rows included), text enum labels, `missing`/`associated` over two associations (Rails side uses `distinct`; Loco's `exists` already yields each book once). SQLite and PostgreSQL: 0 differences, no Loco change.
