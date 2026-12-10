@@ -50,12 +50,17 @@ def norm(v):
 
 # D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
-SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
+SCHED_IDS = {("cms", "cms.37"): ["taggings"],
+             # social.32: 32 tasks race to like one post; which user gets which id (and notification id) is scheduling.
+             ("social", "32"): ["likes", "notifications"]}
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
 RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
-                                              "messages": ["seq"], "reactions": ["user_id"]})}
+                                              "messages": ["seq"], "reactions": ["user_id"]}),
+        # D672: commerce.21/.23 race guest checkouts for the last unit / one single-use code; which racer's
+        # order lands on the winning row (email, idempotency_key) is scheduling, the set of orders is not.
+        "commerce": ({"21", "23"}, {"orders": ["email", "idempotency_key"]})}
 
 
 def dump(path, unordered=(), mask=None):
