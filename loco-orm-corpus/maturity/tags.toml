@@ -583,3 +583,59 @@ test = "kpi12_types::t_pool_size_1"
 D = ["sqlite", "postgres"]
 C = ["pool_size_1"]
 F = []
+# ---- KPI 12 join cells (D1700)
+[[tag]]
+test = "kpi12_join::j_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["join.inner", "join.left", "join.relation", "join.self"]
+[[tag]]
+test = "kpi12_join::j_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = []
+[[tag]]
+test = "kpi12_join::j_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = []
+[[tag]]
+test = "kpi12_join::j_savepoint_d2"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d2"]
+F = []
+[[tag]]
+test = "kpi12_join::j_savepoint_d5"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d5"]
+F = []
+[[tag]]
+test = "kpi12_join::j_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = []
+[[tag]]
+test = "kpi12_join::j_rt_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = []
+[[tag]]
+test = "kpi12_join::j_replica"
+D = ["sqlite", "postgres"]
+C = ["replica"]
+F = []
+[[tag]]
+test = "kpi12_join::j_sqlite_wal"
+D = ["sqlite"]
+C = ["sqlite.wal"]
+F = []
+[[tag]]
+test = "kpi12_join::j_sqlite_memory"
+D = ["sqlite"]
+C = ["sqlite.memory"]
+F = []
+[[tag]]
+test = "kpi12_join::j_pg_schema"
+D = ["postgres"]
+C = ["pg.schema"]
+F = []

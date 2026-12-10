@@ -8247,6 +8247,14 @@ never goes through a float, quotes, backslashes and non-ASCII text, bytes contai
 absent optional. An equality filter on a uuid, decimal, timestamp, enum or date column finds the row. A `#[db_enum]`
 binds as text, so on PG the column is `text` with a `CHECK`; a native PG enum type is not bound by the model yet.
 
+## 336. Joins across contexts (CM, D1700)
+
+`join` and `left_join` along a declared `belongs_to` or `has_many`, and `join_alias` / `left_join_alias` for a self-join
+(a player and their coach), return the same rows on a `Db`, a transaction, a savepoint, a one-connection pool, a
+current-thread runtime, a reader and a non-default PG schema. An inner join drops a parent with no children, a left join
+keeps it with an absent (`Option`) right side, a filter on the joined table narrows the join, and an aliased left join
+keeps the root with no coach.
+
 
 ## 232. Ordering groups, and the model-level shortcuts
 
