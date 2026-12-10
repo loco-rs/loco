@@ -58,13 +58,18 @@ table compiled into the macro; when it guesses wrong, say so:
   the database. `Id<Book>` and `Id<Author>` are different types, so a book id cannot
   be passed where an author id is expected. `Id::new(7)` wraps a raw key,
   `id.get()` borrows it and `id.into_inner()` takes it out.
-- **Foreign keys.** `<relation>_id`, typed as the target's id: `author_id: Id<Author>`.
-  The struct lists every column, so a `#[belongs_to(author: Author)]` struct declares
-  `author_id` itself (`Option<Id<Author>>` when the link is optional); the create shape then
-  takes `.author_id(author.id)` or, spelled by the relation, `.author(author.id)`. The same
-  holds for `t.timestamps()` in a migration: it makes `created_at` and `updated_at`
-  `NOT NULL`, so the struct needs both fields (or the insert fails on a NULL timestamp). A
-  `counter_cache = loans_count` column on the parent is `#[column(default)]` (it starts at 0).
+- **Foreign keys.** Declarations imply columns, the Rails way. A
+  `#[belongs_to(author: Author)]` adds `author_id: Id<Author>` to the struct for you
+  (`#[belongs_to(editor: Editor, optional)]` adds `editor_id: Option<Id<Editor>>`); the create
+  shape takes `.author_id(author.id)` or, spelled by the relation, `.author(author.id)`. List the
+  field yourself only to change it (a `Uuid` key, `Id<Author, Uuid>`): a field you list always
+  wins, and a composite `foreign_key = (a, b)` is always listed by hand.
+- **Timestamps flag.** `#[model(timestamps)]` adds `created_at` and `updated_at`
+  (`Timestamp`) and the ORM sets them on create and on update, matching `t.timestamps()` in the
+  migration. Without the flag, list both fields (a table whose migration has
+  `t.timestamps()` and a struct with neither fails on a NULL timestamp).
+- **Counter caches.** `#[has_many(loans: Loan, counter_cache)]` adds `loans_count: i64`
+  (default 0) to the parent; `counter_cache = loans_total` names the column.
 - **Nullability.** `Option<T>` is a nullable column; anything else is `NOT NULL`.
 - **Timestamps.** Fields named `created_at` and `updated_at` of type `Timestamp` are
   set by the ORM on create and on update. A table that names them otherwise says so
