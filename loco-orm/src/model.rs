@@ -1012,6 +1012,55 @@ pub(crate) enum DraftSlot<'a> {
 }
 
 impl<'a, M: Model> Draft<'a, M> {
+    /// This write seen as a write of another model over the same table (a subtype's write read by its
+    /// base's callbacks): the same values, `record` as the base holds it.
+    pub(crate) fn view_as<N: Model, R>(
+        &mut self,
+        record: Option<&N>,
+        f: impl FnOnce(&mut Draft<'_, N>) -> R,
+    ) -> R {
+        let slot = match &mut self.slot {
+            DraftSlot::Create(values) => DraftSlot::Create(&mut **values),
+            DraftSlot::Update(sets) => DraftSlot::Update(&mut **sets),
+        };
+        let mut view = Draft {
+            slot,
+            record,
+            contexts: self.contexts,
+            full: self.full,
+            attached: self.attached,
+        };
+        f(&mut view)
+    }
+
+    /// [`view_as`](Self::view_as) of a write that is only read (a `validate` callback).
+    pub(crate) fn view_ref_as<N: Model, R>(
+        &self,
+        record: Option<&N>,
+        f: impl FnOnce(&Draft<'_, N>) -> R,
+    ) -> R {
+        let mut creates;
+        let mut updates;
+        let slot = match &self.slot {
+            DraftSlot::Create(values) => {
+                creates = (**values).clone();
+                DraftSlot::Create(&mut creates)
+            }
+            DraftSlot::Update(sets) => {
+                updates = (**sets).clone();
+                DraftSlot::Update(&mut updates)
+            }
+        };
+        let view = Draft {
+            slot,
+            record,
+            contexts: self.contexts,
+            full: self.full,
+            attached: self.attached,
+        };
+        f(&view)
+    }
+
     pub(crate) const fn creating(values: &'a mut Vec<(&'static str, Bind)>) -> Self {
         Self {
             slot: DraftSlot::Create(values),

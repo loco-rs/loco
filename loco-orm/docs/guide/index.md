@@ -364,3 +364,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 524 | [Association corpus findings: guild, estate, archive (XI, D1841)](querying.md#524-association-corpus-findings-guild-estate-archive-xi-d1841) | querying |
 | 525 | [Time-zone-aware attributes (XG, D1838)](querying.md#525-time-zone-aware-attributes-xg-d1838) | querying |
 | 526 | [The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)](querying.md#526-the-column-cache-columnshash-resetcolumninformation-dump-xg-d1906) | querying |
+| 527 | [Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)](callbacks-and-validations.md#527-saved-changes-inherited-and-skipped-callbacks-destroy-order-xi-d1925) | callbacks-and-validations |

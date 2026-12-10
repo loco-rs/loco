@@ -3645,3 +3645,5 @@ Callback order and reads (XI, D1925): `dependent: :destroy` children are destroy
 - XH D1914: `Query::sole` / `Query::find_sole_by` (Rails names); `one` is the deprecated name for `sole`.
 - XH D1918: `ValidationErrors::details_valued()` / `with_last_value`: `#[validate(unique)]` records the refused value (Rails `errors.details[:email]` `value:`).
 - D1932 (XB): `Error::Validation` displays as `RecordInvalid#message`: "Validation failed: " plus the full messages joined with ", " (was "validation failed: title can't be blank; ..."); guide §515.
+
+Saved changes and inherited callbacks (XI, D1925, guide §527): `Chain::after_create_changes` / `after_update_changes` / `after_save_changes` give `SavedChanges` (`changed`, `change`, `before`, `columns`, `any`, `created`); `Chain::name(Point, name)`, `Chain::inherit::<Base>()` (an STI subtype takes the base's callbacks, in order, before its own) and `Chain::skip_callback(Point, name)`.

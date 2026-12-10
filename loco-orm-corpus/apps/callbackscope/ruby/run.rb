@@ -11,6 +11,7 @@ DIALECT = ar_connect(path, timeout_ms: 5000)
 LOG = []
 
 class Widget < ActiveRecord::Base
+  self.inheritance_column = "kind"
   has_many :parts, dependent: :destroy
   def named? = name.present?
   def quiet? = qty.zero?
@@ -26,7 +27,7 @@ class Widget < ActiveRecord::Base
   before_validation :squish_name, if: :named?
 
   before_save { LOG << "bs" }
-  before_save(unless: :quiet?) { LOG << "bs:loud" }
+  before_save :audit_loud, unless: :quiet?
   before_save(if: [:named?, :positive?]) { LOG << "bs:named+positive" }
   before_save(if: -> { qty_changed? }) { LOG << "bs:qty_changed" }
   before_save(if: :named?, unless: :quiet?) { LOG << "bs:if+unless" }
@@ -45,10 +46,19 @@ class Widget < ActiveRecord::Base
   after_commit(on: :create) { LOG << "commit:create" }
   after_commit(on: [:update, :destroy]) { LOG << "commit:update_or_destroy" }
 
+  def audit_loud = LOG << "bs:loud"
+
   def squish_name
     LOG << "squish"
     self.name = name.squish
   end
+end
+
+class Gadget < Widget
+  skip_callback :save, :before, :audit_loud
+  before_save { LOG << "gadget:bs" }
+  after_find { LOG << "gadget:find" }
+  after_save(if: -> { saved_change_to_qty? }) { LOG << "gadget:as:qty" }
 end
 
 class Part < ActiveRecord::Base
@@ -218,6 +228,36 @@ STEPS["C18"] = lambda do
   l4 = log!
   { create: l1.select { |e| e.start_with?("as:") || e.start_with?("au:") }, qty: l2.select { |e| e.start_with?("as:") || e.start_with?("au:") },
     name: l3.select { |e| e.start_with?("as:") || e.start_with?("au:") }, noop: l4.select { |e| e.start_with?("as:") || e.start_with?("au:") } }
+end
+
+# C19 a subclass takes the callbacks of its parent and skips one by name: create, update, no-op.
+STEPS["C19"] = lambda do
+  g = Gadget.create!(name: " gad  get ", qty: 2, status: "open")
+  l1 = log!
+  g.update!(qty: 3)
+  l2 = log!
+  g.update!(name: "gadget")
+  l3 = log!
+  { kind: g.kind, name: g.name, create: l1, qty: l2, name_only: l3 }
+end
+
+# C20 loading a subclass row: the parent's find callbacks, then its own; a plain Widget is unaffected.
+STEPS["C20"] = lambda do
+  g = Gadget.find_by!(name: "gadget")
+  l1 = log!
+  gs = Gadget.where(status: "open").order(:id).map(&:name)
+  l2 = log!
+  w = Widget.create!(name: "plain", qty: 1, status: "open")
+  l3 = log!
+  { find: l1, where: [gs, l2], widget_save: l3.select { |e| e.start_with?("bs") || e.start_with?("gadget") } }
+end
+
+# C21 destroying a subclass row runs the parent's destroy callbacks.
+STEPS["C21"] = lambda do
+  g = Gadget.find_by!(name: "gadget")
+  LOG.clear
+  g.destroy
+  { destroy: log!, gone: !Widget.exists?(name: "gadget") }
 end
 
 STEPS.each do |id, f|

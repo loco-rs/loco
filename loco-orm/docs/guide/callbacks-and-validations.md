@@ -696,3 +696,35 @@ implicit (`owner_id`) is checked; its error type is `blank` and its text `must e
 (`validates_presence_of`, `message: :required`).
 
 `loco-orm/tests/xf_validations.rs` runs this page on SQLite and Postgres.
+
+## 527. Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)
+
+**Saved changes.** `after_create_changes`, `after_update_changes` and `after_save_changes` take a second argument, the
+`SavedChanges` of the write (Rails `saved_change_to_<attr>?`, `saved_change_to_<attr>`, `attribute_before_last_save`,
+`saved_changes.keys`): `saved.changed(Widget::qty)`, `saved.change(Widget::qty)` (`Some((before, after))`),
+`saved.before(Widget::qty)`, `saved.columns()`, `saved.any()`, `saved.created()`. A create compares every column with nil, an
+update the stored row with the row after the write. They run at the place they were registered among `after_save`.
+Inside `before_*` a callback reads the value a write leaves with `Draft::current(col)` (the set value, else the stored one);
+`Draft::get` answers only what the write sets.
+
+```rust,ignore
+chain.after_save_changes(|row, saved| {
+    if let Some((was, now)) = saved.change(Widget::qty) { audit(row.id, was, now); }
+    Ok(())
+});
+```
+
+**Named, inherited and skipped callbacks.** `chain.name(Point::BeforeSave, "audit")` names the callback registered last at that
+point (Rails `before_save :audit`). A single-table-inheritance subtype takes its base's callbacks with `chain.inherit::<Base>()`,
+called first in its `callbacks`: they run in the base's order on the subtype's row read as the base's (`becomes`), then the
+subtype's own. `chain.skip_callback(Point::BeforeSave, "audit")` switches one inherited callback off, as Rails'
+`skip_callback :save, :before, :audit`; skipping what was not inherited panics when the chain is built. A subtype that does not
+call `inherit` has only its own callbacks (Rails inherits implicitly; here it is one explicit line). Callbacks that build children
+and `after_build` are not inherited.
+
+**Destroy order.** `dependent: :destroy` children go before the owner's own `before_destroy` callbacks, as in Rails when the
+association is declared first; a callback that halts takes them back. `chain.destroy_hooks_before_dependents()` puts the hooks
+first (Rails `before_destroy ..., prepend: true`).
+
+`loco-orm/tests/xi_callback_inherit.rs` and `xi_callback_order.rs` run this page on SQLite and Postgres; the corpus app
+`callbackscope` (21 steps) diffs it against ActiveRecord.

@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Migrator;
 use loco_orm::prelude::*;
+use loco_orm::Point;
 
 pub struct CreateCallbackscope;
 
@@ -15,6 +16,7 @@ impl Change for CreateCallbackscope {
             t.string("name").limit(40);
             t.integer("qty");
             t.string("status").limit(8);
+            t.string("kind").limit(8).null();
         });
         s.create_table("parts", |t| {
             t.id();
@@ -44,13 +46,49 @@ pub fn take_history() -> Vec<String> {
     std::mem::take(&mut *HISTORY.lock().expect("history"))
 }
 
-#[model(callbacks)]
+#[db_enum(text)]
+pub enum WidgetKind {
+    #[stored("Gadget")]
+    Gadget,
+}
+
+#[model(table = "widgets", sti(column = kind), callbacks)]
 #[has_many(parts: Part, dependent = delete)]
 pub struct Widget {
     pub id: Id<Widget>,
     pub name: String,
     pub qty: i32,
     pub status: String,
+    pub kind: Option<WidgetKind>,
+}
+
+/// `class Gadget < Widget`: takes the callbacks of `Widget`, skips one by name, adds its own.
+#[model(table = "widgets", sti(column = kind, kinds = [WidgetKind::Gadget]), callbacks)]
+pub struct Gadget {
+    pub id: Id<Gadget>,
+    pub name: String,
+    pub qty: i32,
+    pub status: String,
+    pub kind: WidgetKind,
+}
+
+impl Callbacks for Gadget {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .inherit::<Widget>()
+            .skip_callback(Point::BeforeSave, "audit_loud")
+            .before_save(|_| {
+                log("gadget:bs");
+                Ok(())
+            })
+            .after_find(|_| log("gadget:find"))
+            .after_save_changes(|_, saved| {
+                if saved.changed(Gadget::qty) {
+                    log("gadget:as:qty");
+                }
+                Ok(())
+            });
+    }
 }
 
 #[model(callbacks)]
@@ -137,6 +175,7 @@ impl Callbacks for Widget {
                 }
                 Ok(())
             })
+            .name(Point::BeforeSave, "audit_loud")
             .before_save(move |d| {
                 if !name_of(d).is_empty() && qty_of(d) > 0 {
                     log("bs:named+positive");

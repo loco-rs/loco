@@ -192,6 +192,11 @@ pub struct Chain<M: Model> {
     after_commit: Vec<(Vec<Op>, Settled<M>)>,
     after_rollback: Vec<(Vec<Op>, Settled<M>)>,
     commit_in_order: bool,
+    /// Names of callbacks (`Chain::name`): `(point, index in that point's list, name)`.
+    names: Vec<(&'static str, usize, &'static str)>,
+    /// Callbacks a subtype took from its base (`Chain::inherit`): `(point, name, switch)`;
+    /// `skip_callback` turns the switch off.
+    inherited: Vec<(&'static str, Option<&'static str>, std::sync::Arc<std::sync::atomic::AtomicBool>)>,
     /// `before_destroy` callbacks run before the `dependent` cascade (see
     /// [`Chain::destroy_hooks_before_dependents`]).
     hooks_before_dependents: bool,
@@ -199,6 +204,9 @@ pub struct Chain<M: Model> {
     marks_create: Vec<(usize, &'static str)>,
     marks_update: Vec<(usize, &'static str)>,
 }
+
+mod inherit;
+pub use inherit::Point;
 
 /// What a write's after callbacks hand control to at an `autosave(relation)` marker: the
 /// attached records of that relation (a graph's kids), saved in the write's transaction.
@@ -251,6 +259,8 @@ impl<M: Model> Default for Chain<M> {
             after_commit: Vec::new(),
             after_rollback: Vec::new(),
             commit_in_order: false,
+            names: Vec::new(),
+            inherited: Vec::new(),
             hooks_before_dependents: false,
             marks_create: Vec::new(),
             marks_update: Vec::new(),
