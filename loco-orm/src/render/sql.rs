@@ -768,4 +768,214 @@ mod tests {
         only.uint(5);
         assert!(!BindsOnly::WRITES_SQL && only.0.is_empty());
     }
+
+    // D1426: mutation-pass killers for the sinks, `normalise` and `array_literal`.
+    fn held(text: &str) -> crate::types::Held {
+        crate::types::Held::by_text(text.to_owned(), ())
+    }
+
+    #[test]
+    fn inline_sink_writes_text_and_literals() {
+        let mut i = Inline::<Postgres>::new();
+        i.push("a=");
+        i.push_char('(');
+        i.bind(&Bind::Text("it's".into())).unwrap();
+        i.push_char(',');
+        i.bind_owned(Bind::I64(7)).unwrap();
+        i.push_char(',');
+        i.bind_u64_deferred(9).unwrap();
+        i.push_char(',');
+        i.bind(&Bind::Array(Element::Integer, vec![Bind::I32(1)]))
+            .unwrap();
+        i.push_char(')');
+        assert_eq!(i.finish().unwrap(), "a=('it''s',7,9,'{1}')");
+        let mut i = Inline::<Sqlite>::new();
+        i.bind_u64_deferred(u64::MAX).unwrap();
+        i.push("x");
+        assert!(matches!(i.finish(), Err(Error::ValueOutOfRange { .. })));
+        let mut i = Inline::<Sqlite>::new();
+        assert!(i.bind(&Bind::Array(Element::Integer, vec![])).is_err());
+        assert!(i
+            .bind(&Bind::Pg(crate::pg_value::PgKind::Citext, held("a")))
+            .is_err());
+    }
+
+    #[test]
+    fn buffer_counts_sizes_and_defers_out_of_range() {
+        let mut b = SqlBuf::<Postgres>::default();
+        assert!(!b.inline_lists());
+        assert!(SqlBuf::<Postgres>::inlining().inline_lists());
+        assert_eq!(b.bind_count(), 0);
+        b.push("x ");
+        b.bind_owned(Bind::I64(1)).unwrap();
+        b.bind_u64_deferred(2).unwrap();
+        assert_eq!(b.bind_count(), 2);
+        assert!(b.take_deferred().is_none());
+        assert_eq!(b.sizes(), (b.as_sql().len(), 2));
+        assert!(b.sizes().0 > 0);
+        assert_eq!(b.as_sql(), "x $1$2");
+        b.bind_u64_deferred(u64::MAX).unwrap();
+        assert_eq!(b.bind_count(), 3);
+        assert!(matches!(
+            b.take_deferred(),
+            Some(Error::ValueOutOfRange { .. })
+        ));
+        assert!(b.take_deferred().is_none());
+        // The first deferred error wins.
+        b.bind_u64_deferred(u64::MAX).unwrap();
+        b.bind_u64_deferred(u64::MAX - 1).unwrap();
+        match b.take_deferred() {
+            Some(Error::ValueOutOfRange { message, .. }) => {
+                assert!(message.starts_with(&u64::MAX.to_string()), "{message}");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn owned_binds_normalise_like_borrowed_ones() {
+        let mut b = SqlBuf::<Postgres>::default();
+        b.bind_owned(Bind::Array(Element::Text, vec![Bind::Text("a".into())]))
+            .unwrap();
+        b.bind_owned(Bind::Pg(crate::pg_value::PgKind::Citext, held("Ab")))
+            .unwrap();
+        b.bind_owned(Bind::Pg(
+            crate::pg_value::PgKind::Int4Multirange,
+            held("{[1,2)}"),
+        ))
+        .unwrap();
+        b.bind_owned(Bind::Pg(crate::pg_value::PgKind::Money, held("1.50")))
+            .unwrap();
+        b.bind_owned(Bind::Null(LogicalType::Pg(crate::pg_value::PgKind::Citext)))
+            .unwrap();
+        b.bind_owned(Bind::Null(LogicalType::Array(Element::Uuid)))
+            .unwrap();
+        assert_eq!(
+            b.as_sql(),
+            "CAST($1 AS text[])CAST($2 AS citext)CAST(CAST($3 AS text) AS int4multirange)\
+             CAST(CAST($4 AS numeric) AS money)CAST($5 AS citext)CAST($6 AS uuid[])"
+        );
+        assert_eq!(b.bind_count(), 6);
+        assert!(b.bind_owned(Bind::Unencodable("bad".into())).is_err());
+        assert!(b.bind_owned(Bind::Row(vec![])).is_ok());
+        let mut s = SqlBuf::<Sqlite>::default();
+        assert!(s.bind_owned(Bind::Array(Element::Text, vec![])).is_err());
+        assert!(s
+            .bind_owned(Bind::Pg(crate::pg_value::PgKind::Citext, held("a")))
+            .is_err());
+        assert!(s
+            .bind_owned(Bind::Null(LogicalType::Pg(crate::pg_value::PgKind::Citext)))
+            .is_err());
+        assert!(s
+            .bind_owned(Bind::Null(LogicalType::Array(Element::Text)))
+            .is_err());
+        assert!(s.bind_owned(Bind::Held(held("held"))).is_err());
+        assert_eq!(s.bind_count(), 0);
+    }
+
+    #[test]
+    fn binds_only_sink_uses_the_provided_defaults() {
+        let mut only = BindsOnly(Vec::new());
+        only.bind_owned(Bind::I64(3)).unwrap();
+        only.bind_u64(4).unwrap();
+        only.bind_u64_deferred(5).unwrap();
+        assert_eq!(only.0.len(), 3);
+        assert!(only.bind_u64(u64::MAX).is_err());
+        assert!(only.bind_u64_deferred(u64::MAX).is_err());
+        assert!(!only.inline_lists());
+        assert_eq!(only.0.len(), 3);
+    }
+
+    #[test]
+    fn normalise_is_dialect_checked() {
+        use crate::pg_value::PgKind;
+        let arr = Bind::Array(Element::Integer, vec![Bind::I32(1), Bind::I32(2)]);
+        let (bind, cast) = normalise(&arr, Dialect::Postgres).unwrap();
+        assert!(matches!(&bind, Bind::Text(t) if t == "{1,2}"));
+        assert_eq!(cast, Some("integer[]"));
+        assert!(matches!(
+            normalise(&arr, Dialect::Sqlite),
+            Err(Error::Unsupported {
+                feature: "array columns",
+                dialect: Dialect::Sqlite
+            })
+        ));
+        // A bad element is a configuration error, even on SQLite.
+        let bad = Bind::Array(Element::Integer, vec![Bind::Bytes(vec![1])]);
+        assert!(matches!(
+            normalise(&bad, Dialect::Sqlite),
+            Err(Error::Configuration(_))
+        ));
+        let null = Bind::Null(LogicalType::Array(Element::Bool));
+        assert_eq!(
+            normalise(&null, Dialect::Postgres).unwrap().1,
+            Some("boolean[]")
+        );
+        assert!(matches!(
+            normalise(&null, Dialect::Sqlite),
+            Err(Error::Unsupported {
+                feature: "array columns",
+                ..
+            })
+        ));
+        let pg = Bind::Pg(PgKind::Citext, held("x"));
+        assert_eq!(normalise(&pg, Dialect::Postgres).unwrap().1, Some("citext"));
+        assert!(matches!(
+            normalise(&pg, Dialect::Sqlite),
+            Err(Error::Unsupported { .. })
+        ));
+        let pg_null = Bind::Null(LogicalType::Pg(PgKind::Citext));
+        assert_eq!(
+            normalise(&pg_null, Dialect::Postgres).unwrap().1,
+            Some("citext")
+        );
+        assert!(matches!(
+            normalise(&pg_null, Dialect::Sqlite),
+            Err(Error::Unsupported { .. })
+        ));
+        assert!(matches!(
+            normalise(&Bind::Unencodable("u".into()), Dialect::Postgres),
+            Err(Error::Configuration(m)) if m == "u"
+        ));
+        assert!(matches!(
+            normalise(&Bind::Held(held("h")), Dialect::Sqlite),
+            Err(Error::Configuration(m)) if m == "h"
+        ));
+        let plain = normalise(&Bind::I64(1), Dialect::Sqlite).unwrap();
+        assert!(matches!(plain, (Bind::I64(1), None)));
+        let (owned, cast) = normalise_owned(Bind::Text("t".into()), Dialect::Sqlite).unwrap();
+        assert!(matches!(owned, Bind::Text(t) if t == "t") && cast.is_none());
+        assert!(normalise_owned(Bind::Held(held("h")), Dialect::Postgres).is_err());
+    }
+
+    #[test]
+    fn array_text_forms() {
+        let ts = chrono::DateTime::from_timestamp(1_700_000_000, 5_000).unwrap();
+        let items = vec![
+            Bind::Bool(true),
+            Bind::Bool(false),
+            Bind::I16(-1),
+            Bind::I32(2),
+            Bind::I64(3),
+            Bind::F64(0.5),
+            Bind::F64(f64::NAN),
+            Bind::F64(f64::INFINITY),
+            Bind::F64(f64::NEG_INFINITY),
+            Bind::Uuid(uuid::Uuid::nil()),
+            Bind::Decimal(rust_decimal::Decimal::new(150, 2)),
+            Bind::NaiveDateTime(ts.naive_utc()),
+            Bind::Timestamp(ts),
+            Bind::Json(serde_json::json!({"k": "v\"q\\"})),
+            Bind::Text("a\"b\\c".into()),
+        ];
+        assert_eq!(
+            array_literal(&items).unwrap(),
+            "{t,f,-1,2,3,0.5,NaN,Infinity,-Infinity,00000000-0000-0000-0000-000000000000,1.50,\
+             \"2023-11-14 22:13:20.000005\",\"2023-11-14 22:13:20.000005+00\",\
+             \"{\\\"k\\\":\\\"v\\\\\\\"q\\\\\\\\\\\"}\",\"a\\\"b\\\\c\"}"
+        );
+        assert_eq!(array_literal(&[]).unwrap(), "{}");
+        assert!(array_literal(&[Bind::I64(1), Bind::Bytes(vec![])]).is_err());
+        assert_eq!(array_type(Element::Json), "jsonb[]");
+    }
 }

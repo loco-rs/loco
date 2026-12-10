@@ -1680,3 +1680,1128 @@ mod tests {
         assert_eq!(quote_table("a.b.c"), "\"a\".\"b.c\"");
     }
 }
+
+/// Golden transcript of the DDL writer (D1426): every operation, type and literal on both
+/// dialects, one line each, so a mutated branch of this file changes the text. The lines
+/// are today's output, which the conformance suites pin against Rails; this is the
+/// unit-level pin that `--lib` mutation runs can see.
+#[cfg(test)]
+mod golden {
+    use super::*;
+    use crate::ast::ddl::Presence;
+    use crate::types::{Element, LogicalType};
+
+    const GOLDEN: &str = include_str!("testdata/st_ddl_golden.txt");
+
+    fn s(v: &str) -> String {
+        v.to_owned()
+    }
+
+    fn strs(v: &[&str]) -> Vec<String> {
+        v.iter().map(|x| (*x).to_owned()).collect()
+    }
+
+    fn fk() -> ForeignKeyDef {
+        ForeignKeyDef {
+            name: s("fk_a"),
+            table: s("posts"),
+            columns: strs(&["user_id"]),
+            ref_table: s("users"),
+            ref_columns: strs(&["id"]),
+            on_delete: Some(FkAction::SetNull),
+            on_update: Some(FkAction::Restrict),
+            deferrable: false,
+            immediate: false,
+            validate: true,
+            if_exists: false,
+            undo: false,
+            any_column: false,
+        }
+    }
+
+    fn index() -> IndexDef {
+        IndexDef {
+            name: s("ix_a"),
+            table: s("posts"),
+            columns: strs(&["a", "b"]),
+            expression: None,
+            unique: false,
+            where_: None,
+            nulls_not_distinct: false,
+            concurrently: false,
+            using: None,
+            include: Vec::new(),
+            desc: Vec::new(),
+            lengths: Vec::new(),
+            comment: None,
+            if_exists: false,
+            undo: false,
+        }
+    }
+
+    fn table(name: &str, columns: Vec<ColumnDef>) -> TableDef {
+        TableDef {
+            name: s(name),
+            columns,
+            primary_key: Vec::new(),
+            foreign_keys: Vec::new(),
+            checks: Vec::new(),
+            temporary: false,
+            unlogged: false,
+        }
+    }
+
+    fn col(name: &str, ty: ColType) -> ColumnDef {
+        ColumnDef::new(name, ty)
+    }
+
+    fn check(validate: bool) -> CheckDef {
+        CheckDef {
+            validate,
+            name: s("ck"),
+            sql: s("a > 0"),
+            if_exists: false,
+            undo: false,
+        }
+    }
+
+    fn unique() -> UniqueDef {
+        UniqueDef {
+            table: s("s.posts"),
+            name: s("uq"),
+            columns: strs(&["a", "b"]),
+            using_index: None,
+            nulls_not_distinct: false,
+            deferrable: None,
+        }
+    }
+
+    fn exclusion() -> ExclusionDef {
+        ExclusionDef {
+            table: s("posts"),
+            name: s("ex"),
+            expression: s("a WITH ="),
+            using: None,
+            where_: None,
+            deferrable: None,
+        }
+    }
+
+    fn show(r: Result<Vec<String>>) -> String {
+        match r {
+            Ok(v) if v.is_empty() => "(none)".to_owned(),
+            Ok(v) => v.join(" ; "),
+            Err(e) => format!("ERR {e}"),
+        }
+    }
+
+    fn both(out: &mut String, name: &str, f: impl Fn(Dialect) -> Result<Vec<String>>) {
+        for (tag, dialect) in [("lite", Dialect::Sqlite), ("pg", Dialect::Postgres)] {
+            out.push_str(&format!("{name} [{tag}] {}\n", show(f(dialect))));
+        }
+    }
+
+    fn one(out: &mut String, name: &str, op: &DdlOp) {
+        both(out, name, |d| render(op, d));
+    }
+
+    fn types(out: &mut String) {
+        let all = [
+            ColType::Boolean,
+            ColType::SmallInt,
+            ColType::Integer,
+            ColType::BigInt,
+            ColType::JoinKey,
+            ColType::Float,
+            ColType::Double,
+            ColType::Decimal(Some((10, 2))),
+            ColType::Decimal(None),
+            ColType::String(Some(40)),
+            ColType::String(None),
+            ColType::Char(3),
+            ColType::Text,
+            ColType::Binary,
+            ColType::Date,
+            ColType::Time,
+            ColType::Timestamp,
+            ColType::DateTime,
+            ColType::Uuid,
+            ColType::Json,
+            ColType::Xml,
+            ColType::EnumText(strs(&["a", "b'c"])),
+            ColType::EnumInt(vec![1, 2]),
+            ColType::EnumNative {
+                type_name: s("s.mood"),
+                values: strs(&["x", "y"]),
+            },
+            ColType::Array(Box::new(ColType::Integer)),
+            ColType::Pg(PgKind::Interval),
+            ColType::Pg(PgKind::Citext),
+            ColType::Pg(PgKind::Point),
+            ColType::Bits {
+                varying: true,
+                length: Some(8),
+            },
+            ColType::Bits {
+                varying: false,
+                length: None,
+            },
+        ];
+        let precisions = [
+            ("default", Precision::Default),
+            ("unset", Precision::Unset),
+            ("p3", Precision::Digits(3)),
+            ("p7", Precision::Digits(7)),
+        ];
+        for ty in &all {
+            for (pname, precision) in precisions {
+                for (tag, dialect) in [("lite", Dialect::Sqlite), ("pg", Dialect::Postgres)] {
+                    let text = match type_sql(ty, precision, dialect) {
+                        Ok(t) => t,
+                        Err(e) => format!("ERR {e}"),
+                    };
+                    out.push_str(&format!("type {ty:?} {pname} [{tag}] {text}\n"));
+                }
+            }
+        }
+    }
+
+    fn literals(out: &mut String) {
+        let ts = chrono::DateTime::from_timestamp(1_700_000_000, 123_456_000).unwrap();
+        let binds = vec![
+            Bind::Null(LogicalType::Text),
+            Bind::Bool(true),
+            Bind::Bool(false),
+            Bind::I16(-3),
+            Bind::I32(7),
+            Bind::I64(i64::MIN),
+            Bind::F32(1.5),
+            Bind::F32(f32::NAN),
+            Bind::F64(-2.25),
+            Bind::F64(f64::INFINITY),
+            Bind::Decimal(rust_decimal::Decimal::new(12345, 2)),
+            Bind::Numeric(s("123456789012345678901234567890")),
+            Bind::Text(s("it's")),
+            Bind::Bytes(vec![0, 1, 255]),
+            Bind::Timestamp(ts),
+            Bind::NaiveDateTime(ts.naive_utc()),
+            Bind::Date(ts.date_naive()),
+            Bind::Time(ts.time()),
+            Bind::Uuid(uuid::Uuid::nil()),
+            Bind::Json(serde_json::json!({"a": [1, null]})),
+            Bind::Pg(PgKind::Citext, crate::types::Held::by_text(s("Ab'c"), ())),
+            Bind::Unencodable(s("nope")),
+            Bind::Row(vec![Bind::I64(1)]),
+            Bind::Array(Element::Bool, vec![Bind::Bool(true), Bind::Bool(false)]),
+            Bind::Array(Element::SmallInt, vec![Bind::I16(1), Bind::I16(-2)]),
+            Bind::Array(Element::Integer, vec![Bind::I32(1)]),
+            Bind::Array(Element::BigInt, vec![Bind::I64(9)]),
+            Bind::Array(
+                Element::Double,
+                vec![
+                    Bind::F64(1.5),
+                    Bind::F64(f64::NAN),
+                    Bind::F64(f64::INFINITY),
+                    Bind::F64(f64::NEG_INFINITY),
+                ],
+            ),
+            Bind::Array(
+                Element::Text,
+                vec![Bind::Text(s("a\"b\\c")), Bind::Text(s("d"))],
+            ),
+            Bind::Array(Element::Uuid, vec![Bind::Uuid(uuid::Uuid::nil())]),
+            Bind::Array(Element::Integer, Vec::new()),
+            Bind::Array(Element::Integer, vec![Bind::Bytes(vec![])]),
+        ];
+        for bind in &binds {
+            for (tag, dialect) in [("lite", Dialect::Sqlite), ("pg", Dialect::Postgres)] {
+                let text = match literal(bind, dialect) {
+                    Ok(t) => t,
+                    Err(e) => format!("ERR {e}"),
+                };
+                out.push_str(&format!("literal {bind:?} [{tag}] {text}\n"));
+            }
+        }
+    }
+
+    fn names(out: &mut String) {
+        for name in [
+            "t",
+            "a.b",
+            "a.b.c",
+            r#""a.b""#,
+            r#"s."t.u""#,
+            r#""s"."t""#,
+            r#""a""b".c"#,
+            r#"s."""#,
+            r#""x"."y"."z""#,
+        ] {
+            out.push_str(&format!(
+                "split {name} => {:?} / {}\n",
+                split_table_name(name),
+                quote_table(name)
+            ));
+        }
+        let long = "x".repeat(70);
+        let multi = format!("{}é{}", "y".repeat(53), "z".repeat(20));
+        for name in ["short", &"n".repeat(63), &"n".repeat(64), &long, &multi, ""] {
+            out.push_str(&format!("short {} => {}\n", name.len(), short_name(name)));
+        }
+    }
+
+    fn columns(out: &mut String) {
+        let mut id = col("id", ColType::BigInt);
+        id.identity = true;
+        id.primary_key = true;
+        let mut serial = col("n", ColType::Integer);
+        serial.identity = true;
+        let mut full = col("full", ColType::String(Some(9)));
+        full.null = true;
+        full.default = Some(DefaultDef::Value(Bind::Text(s("d"))));
+        full.unique = true;
+        full.collation = Some(CollationDef::NoCase);
+        full.check = Some(s("length(full) > 1"));
+        full.comment = Some(s("it's full"));
+        let mut generated = col("g", ColType::Integer);
+        generated.generated = Some(s("a + 1"));
+        let mut virt = col("v", ColType::Integer);
+        virt.generated = Some(s("a + 2"));
+        virt.generated_virtual = true;
+        let mut pk = col("code", ColType::Char(2));
+        pk.primary_key = true;
+        let mut sql_default = col("sd", ColType::Text);
+        sql_default.default = Some(DefaultDef::Sql(s("lower('X')")));
+        let mut binary = col("bin", ColType::Text);
+        binary.collation = Some(CollationDef::Binary);
+        let mut named = col("nm", ColType::Text);
+        named.collation = Some(CollationDef::Named(s("de_DE")));
+        let mut blank = col("blank", ColType::Text);
+        blank.comment = Some(s("  "));
+        let mut small = col("sm", ColType::SmallInt);
+        small.null = true;
+        let mut enum_text = col("et", ColType::EnumText(strs(&["a", "b"])));
+        enum_text.null = true;
+        let mut enum_int = col("ei", ColType::EnumInt(vec![1, 2]));
+        enum_int.null = true;
+        let enum_native = col(
+            "en",
+            ColType::EnumNative {
+                type_name: s("mood"),
+                values: strs(&["x", "y'z"]),
+            },
+        );
+        let all = vec![
+            id,
+            serial,
+            full,
+            generated,
+            virt,
+            pk,
+            sql_default,
+            binary,
+            named,
+            blank,
+            small,
+            col("int", ColType::Integer),
+            col("big", ColType::BigInt),
+            col("ch", ColType::Char(4)),
+            col("txt", ColType::Text),
+            enum_text,
+            enum_int,
+            enum_native,
+        ];
+        for column in &all {
+            let t = table("cols", vec![column.clone()]);
+            let op = DdlOp::CreateTable {
+                def: t,
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            };
+            one(out, &format!("column {}", column.name), &op);
+            let op = DdlOp::AddColumn {
+                table: s("cols"),
+                column: column.clone(),
+                cond: Presence::default(),
+            };
+            one(out, &format!("add_column {}", column.name), &op);
+        }
+        // A long table name gives a hashed range-check name.
+        let long = "q".repeat(60);
+        let t = table(
+            &long,
+            vec![
+                col("c", ColType::Integer),
+                col("d", ColType::String(Some(5))),
+            ],
+        );
+        one(
+            out,
+            "long_table",
+            &DdlOp::CreateTable {
+                def: t,
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            },
+        );
+        let mut nopk = col("v", ColType::Integer);
+        nopk.identity = true;
+        one(
+            out,
+            "identity_not_key",
+            &DdlOp::CreateTable {
+                def: table("t", vec![nopk]),
+                indexes: Vec::new(),
+                cond: Presence::default(),
+            },
+        );
+        let mut id = col("id", ColType::BigInt);
+        id.identity = true;
+        id.primary_key = true;
+        let mut with_comment = col("note", ColType::Text);
+        with_comment.comment = Some(s("n"));
+        one(
+            out,
+            "add_column_if_not_exists",
+            &DdlOp::AddColumn {
+                table: s("s.t"),
+                column: with_comment,
+                cond: Presence {
+                    skip: true,
+                    undo: false,
+                },
+            },
+        );
+    }
+
+    fn tables(out: &mut String) {
+        let mut def = table(
+            "posts",
+            vec![col("a", ColType::Integer), col("b", ColType::Text)],
+        );
+        def.primary_key = strs(&["a", "b"]);
+        def.foreign_keys = vec![fk()];
+        def.checks = vec![check(true)];
+        let plain = |def: TableDef, skip: bool| DdlOp::CreateTable {
+            def,
+            indexes: Vec::new(),
+            cond: Presence { skip, undo: false },
+        };
+        one(out, "table full", &plain(def.clone(), false));
+        one(out, "table if_not_exists", &plain(def.clone(), true));
+        let mut temp = def.clone();
+        temp.temporary = true;
+        one(out, "table temporary", &plain(temp, false));
+        let mut unlogged = def.clone();
+        unlogged.unlogged = true;
+        one(out, "table unlogged", &plain(unlogged, false));
+        let mut both_flags = def.clone();
+        both_flags.unlogged = true;
+        both_flags.temporary = true;
+        one(out, "table temp+unlogged", &plain(both_flags, false));
+        one(out, "table empty", &plain(table("e", Vec::new()), false));
+        // Foreign keys: deferrable (immediate / deferred), unvalidated, quoted names.
+        for (label, deferrable, immediate, validate) in [
+            ("deferred", true, false, true),
+            ("immediate", true, true, true),
+            ("not_valid", false, false, false),
+            ("deferred_not_valid", true, false, false),
+        ] {
+            let mut d = table("posts", vec![col("user_id", ColType::Integer)]);
+            let mut f = fk();
+            f.deferrable = deferrable;
+            f.immediate = immediate;
+            f.validate = validate;
+            d.foreign_keys = vec![f];
+            one(out, &format!("table fk {label}"), &plain(d, false));
+        }
+        let mut only_fk = table("posts", Vec::new());
+        let mut f = fk();
+        f.deferrable = true;
+        only_fk.foreign_keys = vec![f];
+        one(out, "table fk deferrable no body", &plain(only_fk, false));
+        let mut schema_fk = table("posts", vec![col("user_id", ColType::Integer)]);
+        let mut f = fk();
+        f.ref_table = s("auth.users");
+        f.on_delete = Some(FkAction::NoAction);
+        f.on_update = Some(FkAction::SetDefault);
+        schema_fk.foreign_keys = vec![f];
+        one(out, "table fk schema", &plain(schema_fk, false));
+        let mut bare_fk = table("posts", vec![col("user_id", ColType::Integer)]);
+        let mut f = fk();
+        f.on_delete = Some(FkAction::Cascade);
+        f.on_update = None;
+        bare_fk.foreign_keys = vec![f];
+        one(out, "table fk cascade", &plain(bare_fk, false));
+        let mut with_index = index();
+        with_index.comment = Some(s("why"));
+        one(
+            out,
+            "table with index",
+            &DdlOp::CreateTable {
+                def: table("posts", vec![col("a", ColType::Integer)]),
+                indexes: vec![with_index],
+                cond: Presence {
+                    skip: true,
+                    undo: false,
+                },
+            },
+        );
+        for skip in [false, true] {
+            one(
+                out,
+                &format!("drop_table skip={skip}"),
+                &DdlOp::DropTable {
+                    name: s("s.t"),
+                    cond: Presence { skip, undo: false },
+                },
+            );
+        }
+        one(
+            out,
+            "drop_cascade",
+            &DdlOp::DropTableCascade { name: s("t") },
+        );
+        one(
+            out,
+            "create_table_as",
+            &DdlOp::CreateTableAs {
+                name: s("c"),
+                postgres: Some(s("SELECT 1")),
+                sqlite: None,
+            },
+        );
+        one(
+            out,
+            "create_table_as other",
+            &DdlOp::CreateTableAs {
+                name: s("c"),
+                postgres: None,
+                sqlite: Some(s("SELECT 2")),
+            },
+        );
+        for (from, to) in [("tags", "labels"), ("s.tags", "s.labels"), ("a", "b'c")] {
+            one(
+                out,
+                &format!("rename_table {from}"),
+                &DdlOp::RenameTable {
+                    from: s(from),
+                    to: s(to),
+                },
+            );
+        }
+        let long_to = "l".repeat(58);
+        one(
+            out,
+            "rename_table long",
+            &DdlOp::RenameTable {
+                from: s("t"),
+                to: long_to,
+            },
+        );
+        let long_to = "l".repeat(57);
+        one(
+            out,
+            "rename_table long57",
+            &DdlOp::RenameTable {
+                from: s("t"),
+                to: long_to,
+            },
+        );
+        let long_to = format!("{}é", "l".repeat(61));
+        one(
+            out,
+            "rename_table multibyte",
+            &DdlOp::RenameTable {
+                from: s("t"),
+                to: long_to,
+            },
+        );
+    }
+
+    fn indexes(out: &mut String) {
+        let mut variants: Vec<(&str, IndexDef)> = vec![("plain", index())];
+        let mut i = index();
+        i.unique = true;
+        i.concurrently = true;
+        i.using = Some(s("gin"));
+        i.where_ = Some(s("a > 1"));
+        i.desc = strs(&["b"]);
+        i.lengths = vec![(s("a"), 4)];
+        i.comment = Some(s("c'mt"));
+        variants.push(("full", i));
+        let mut i = index();
+        i.expression = Some(s("lower(a)"));
+        i.table = s("s.posts");
+        variants.push(("expression", i));
+        let mut i = index();
+        i.include = strs(&["c"]);
+        variants.push(("include", i));
+        let mut i = index();
+        i.nulls_not_distinct = true;
+        i.unique = true;
+        variants.push(("nulls_not_distinct", i));
+        let mut i = index();
+        i.comment = Some(s("  "));
+        variants.push(("blank_comment", i));
+        let mut i = index();
+        i.concurrently = true;
+        i.table = s("s.posts");
+        variants.push(("concurrently_schema", i));
+        for (label, ix) in variants {
+            one(
+                out,
+                &format!("add_index {label}"),
+                &DdlOp::AddIndex(ix.clone()),
+            );
+            one(
+                out,
+                &format!("remove_index {label}"),
+                &DdlOp::RemoveIndex(ix.clone()),
+            );
+            both(out, &format!("create_index if_not_exists {label}"), |d| {
+                create_index_with_comment(&ix, d, true)
+            });
+            one(
+                out,
+                &format!("rename_index {label}"),
+                &DdlOp::RenameIndex {
+                    from: s("old"),
+                    to: ix.clone(),
+                },
+            );
+            one(
+                out,
+                &format!("rename_index_to {label}"),
+                &DdlOp::RenameIndexTo {
+                    table: ix.table.clone(),
+                    from: s("old"),
+                    to: s("new"),
+                },
+            );
+        }
+        let mut d = table("tags", vec![col("tag", ColType::Text)]);
+        d.primary_key = strs(&["tag"]);
+        let mut ix = index();
+        ix.table = s("tags");
+        ix.columns = strs(&["tag"]);
+        one(
+            out,
+            "rebuild",
+            &DdlOp::Rebuild {
+                def: d.clone(),
+                indexes: vec![ix.clone()],
+                copy: strs(&["tag"]),
+            },
+        );
+        one(
+            out,
+            "rebuild no copy",
+            &DdlOp::Rebuild {
+                def: d,
+                indexes: Vec::new(),
+                copy: Vec::new(),
+            },
+        );
+        let mut d = table("s.tags", vec![col("tag", ColType::Text)]);
+        d.primary_key = strs(&["tag"]);
+        one(
+            out,
+            "rebuild schema",
+            &DdlOp::Rebuild {
+                def: d,
+                indexes: vec![ix],
+                copy: strs(&["tag"]),
+            },
+        );
+    }
+
+    fn constraints(out: &mut String) {
+        let mut valid = fk();
+        valid.validate = true;
+        let mut not_valid = fk();
+        not_valid.validate = false;
+        let mut deferred = fk();
+        deferred.deferrable = true;
+        let mut immediate = fk();
+        immediate.deferrable = true;
+        immediate.immediate = true;
+        for (label, f) in [
+            ("valid", valid),
+            ("not_valid", not_valid),
+            ("deferred", deferred),
+            ("immediate", immediate),
+        ] {
+            one(
+                out,
+                &format!("add_fk {label}"),
+                &DdlOp::AddForeignKey(f.clone()),
+            );
+            one(
+                out,
+                &format!("remove_fk {label}"),
+                &DdlOp::RemoveForeignKey(f.clone()),
+            );
+            one(
+                out,
+                &format!("validate_fk {label}"),
+                &DdlOp::ValidateForeignKey(f),
+            );
+        }
+        one(
+            out,
+            "validate_constraint",
+            &DdlOp::ValidateConstraint {
+                table: s("s.t"),
+                name: s("c"),
+            },
+        );
+        for validate in [true, false] {
+            one(
+                out,
+                &format!("add_check validate={validate}"),
+                &DdlOp::AddCheck {
+                    table: s("s.t"),
+                    check: check(validate),
+                },
+            );
+        }
+        one(
+            out,
+            "remove_check",
+            &DdlOp::RemoveCheck {
+                table: s("s.t"),
+                check: check(true),
+            },
+        );
+        one(
+            out,
+            "validate_check",
+            &DdlOp::ValidateCheck {
+                table: s("s.t"),
+                name: s("ck"),
+            },
+        );
+        let mut variants = vec![("plain", unique())];
+        let mut u = unique();
+        u.nulls_not_distinct = true;
+        u.deferrable = Some(Deferral::Immediate);
+        variants.push(("nulls_not_distinct", u));
+        let mut u = unique();
+        u.using_index = Some(s("ix"));
+        u.nulls_not_distinct = true;
+        u.deferrable = Some(Deferral::Deferred);
+        variants.push(("using_index", u));
+        for (label, u) in variants {
+            one(
+                out,
+                &format!("add_unique {label}"),
+                &DdlOp::AddUnique(u.clone()),
+            );
+            one(
+                out,
+                &format!("remove_unique {label}"),
+                &DdlOp::RemoveUnique(u),
+            );
+        }
+        let mut variants = vec![("plain", exclusion())];
+        let mut e = exclusion();
+        e.using = Some(s("gist"));
+        e.where_ = Some(s("b > 1"));
+        e.deferrable = Some(Deferral::Deferred);
+        variants.push(("full", e));
+        let mut e = exclusion();
+        e.deferrable = Some(Deferral::Immediate);
+        variants.push(("immediate", e));
+        for (label, e) in variants {
+            one(
+                out,
+                &format!("add_exclusion {label}"),
+                &DdlOp::AddExclusion(e.clone()),
+            );
+            one(
+                out,
+                &format!("remove_exclusion {label}"),
+                &DdlOp::RemoveExclusion(e),
+            );
+        }
+        one(
+            out,
+            "rename_constraint",
+            &DdlOp::RenameConstraint {
+                table: s("s.t"),
+                from: s("a"),
+                to: s("b"),
+            },
+        );
+    }
+
+    fn alters(out: &mut String) {
+        let mut changed = col("c", ColType::Integer);
+        changed.null = true;
+        changed.default = Some(DefaultDef::Value(Bind::I32(5)));
+        changed.collation = Some(CollationDef::Binary);
+        changed.comment = Some(s("changed"));
+        let plain = col("c", ColType::Text);
+        let mut ts = col("ts", ColType::Timestamp);
+        ts.precision = Precision::Digits(3);
+        for (label, column, using) in [
+            ("full", changed, Some(s("c::int"))),
+            ("plain", plain, None),
+            ("precision", ts, None),
+        ] {
+            one(
+                out,
+                &format!("change_column {label}"),
+                &DdlOp::ChangeColumn {
+                    table: s("s.t"),
+                    column,
+                    using,
+                },
+            );
+        }
+        for null in [true, false] {
+            one(
+                out,
+                &format!("change_null {null}"),
+                &DdlOp::ChangeNull {
+                    table: s("s.t"),
+                    column: s("c"),
+                    null,
+                },
+            );
+        }
+        for to in [
+            None,
+            Some(DefaultDef::Value(Bind::Text(s("x")))),
+            Some(DefaultDef::Sql(s("now()"))),
+        ] {
+            one(
+                out,
+                &format!("change_default {to:?}"),
+                &DdlOp::ChangeDefault {
+                    table: s("s.t"),
+                    column: s("c"),
+                    to,
+                },
+            );
+        }
+        one(
+            out,
+            "backfill",
+            &DdlOp::Backfill {
+                table: s("s.t"),
+                column: s("c"),
+                value: Bind::Text(s("v'v")),
+            },
+        );
+        one(
+            out,
+            "backfill unencodable",
+            &DdlOp::Backfill {
+                table: s("t"),
+                column: s("c"),
+                value: Bind::Unencodable(s("bad")),
+            },
+        );
+        for skip in [false, true] {
+            one(
+                out,
+                &format!("remove_column skip={skip}"),
+                &DdlOp::RemoveColumn {
+                    table: s("s.t"),
+                    name: s("c"),
+                    cond: Presence { skip, undo: false },
+                },
+            );
+        }
+        one(
+            out,
+            "rename_column",
+            &DdlOp::RenameColumn {
+                table: s("s.t"),
+                from: s("a"),
+                to: s("b"),
+            },
+        );
+        for comment in [Some(s("it's")), Some(s(" ")), None] {
+            one(
+                out,
+                &format!("table_comment {comment:?}"),
+                &DdlOp::SetTableComment {
+                    table: s("s.t"),
+                    comment: comment.clone(),
+                },
+            );
+            one(
+                out,
+                &format!("column_comment {comment:?}"),
+                &DdlOp::SetColumnComment {
+                    table: s("s.t"),
+                    column: s("c"),
+                    comment,
+                },
+            );
+        }
+        let add = |name: &str, ty: ColType| DdlOp::AddColumn {
+            table: s("s.t"),
+            column: col(name, ty),
+            cond: Presence::default(),
+        };
+        let mut commented = col("k", ColType::Text);
+        commented.comment = Some(s("kk"));
+        let bulks = [
+            (
+                "columns",
+                vec![
+                    add("a", ColType::Integer),
+                    add("b", ColType::Text),
+                    DdlOp::RemoveColumn {
+                        table: s("s.t"),
+                        name: s("z"),
+                        cond: Presence::default(),
+                    },
+                    DdlOp::ChangeNull {
+                        table: s("s.t"),
+                        column: s("c"),
+                        null: true,
+                    },
+                    DdlOp::ChangeDefault {
+                        table: s("s.t"),
+                        column: s("c"),
+                        to: None,
+                    },
+                ],
+            ),
+            (
+                "with_comment",
+                vec![
+                    DdlOp::AddColumn {
+                        table: s("s.t"),
+                        column: commented,
+                        cond: Presence::default(),
+                    },
+                    add("e", ColType::Integer),
+                ],
+            ),
+            (
+                "mixed",
+                vec![
+                    add("a", ColType::Integer),
+                    DdlOp::RenameColumn {
+                        table: s("s.t"),
+                        from: s("a"),
+                        to: s("b"),
+                    },
+                    add("c", ColType::Integer),
+                    DdlOp::AddIndex(index()),
+                ],
+            ),
+            ("empty", Vec::new()),
+        ];
+        for (label, ops) in bulks {
+            one(
+                out,
+                &format!("bulk {label}"),
+                &DdlOp::Bulk {
+                    table: s("s.t"),
+                    ops,
+                },
+            );
+        }
+    }
+
+    fn others(out: &mut String) {
+        let ops = [
+            (
+                "create_enum",
+                DdlOp::CreateEnum {
+                    name: s("s.mood"),
+                    values: strs(&["a", "b'c"]),
+                },
+            ),
+            (
+                "drop_enum",
+                DdlOp::DropEnum {
+                    name: s("mood"),
+                    if_exists: true,
+                },
+            ),
+            (
+                "drop_enum plain",
+                DdlOp::DropEnum {
+                    name: s("mood"),
+                    if_exists: false,
+                },
+            ),
+            (
+                "add_enum_value",
+                DdlOp::AddEnumValue {
+                    name: s("mood"),
+                    value: s("v'v"),
+                },
+            ),
+            (
+                "rename_enum",
+                DdlOp::RenameEnum {
+                    from: s("s.a"),
+                    to: s("s.b"),
+                },
+            ),
+            (
+                "rename_enum bare",
+                DdlOp::RenameEnum {
+                    from: s("a"),
+                    to: s("b"),
+                },
+            ),
+            (
+                "rename_enum_value",
+                DdlOp::RenameEnumValue {
+                    name: s("mood"),
+                    from: s("a"),
+                    to: s("b"),
+                },
+            ),
+            (
+                "create_type",
+                DdlOp::CreateType {
+                    name: s("s.pair"),
+                    fields: vec![
+                        (s("x"), ColType::Integer),
+                        (s("y"), ColType::Array(Box::new(ColType::Text))),
+                    ],
+                },
+            ),
+            ("drop_type", DdlOp::DropType { name: s("s.pair") }),
+            (
+                "create_domain",
+                DdlOp::CreateDomain {
+                    name: s("s.dom"),
+                    base: ColType::String(Some(4)),
+                },
+            ),
+            ("drop_domain", DdlOp::DropDomain { name: s("s.dom") }),
+            (
+                "create_virtual_table",
+                DdlOp::CreateVirtualTable {
+                    name: s("v"),
+                    module: s("fts5"),
+                    args: strs(&["a", "b"]),
+                },
+            ),
+            (
+                "drop_virtual_table",
+                DdlOp::DropVirtualTable { name: s("v") },
+            ),
+            (
+                "enable_extension",
+                DdlOp::EnableExtension { name: s("hstore") },
+            ),
+            (
+                "enable_extension schema",
+                DdlOp::EnableExtension {
+                    name: s("s.hstore"),
+                },
+            ),
+            (
+                "disable_extension",
+                DdlOp::DisableExtension {
+                    name: s("s.hstore"),
+                    cascade: true,
+                },
+            ),
+            (
+                "disable_extension plain",
+                DdlOp::DisableExtension {
+                    name: s("hstore"),
+                    cascade: false,
+                },
+            ),
+            (
+                "create_schema",
+                DdlOp::CreateSchema {
+                    name: s("s"),
+                    if_not_exists: true,
+                    force: true,
+                },
+            ),
+            (
+                "create_schema plain",
+                DdlOp::CreateSchema {
+                    name: s("s"),
+                    if_not_exists: false,
+                    force: false,
+                },
+            ),
+            (
+                "drop_schema",
+                DdlOp::DropSchema {
+                    name: s("s"),
+                    if_exists: true,
+                },
+            ),
+            (
+                "drop_schema plain",
+                DdlOp::DropSchema {
+                    name: s("s"),
+                    if_exists: false,
+                },
+            ),
+            (
+                "rename_schema",
+                DdlOp::RenameSchema {
+                    from: s("a"),
+                    to: s("b"),
+                },
+            ),
+            (
+                "create_view",
+                DdlOp::CreateView {
+                    name: s("v"),
+                    sql: s("SELECT 1"),
+                },
+            ),
+            ("drop_view", DdlOp::DropView { name: s("v") }),
+            ("execute", DdlOp::Execute(s("VACUUM"))),
+        ];
+        for (label, op) in &ops {
+            one(out, label, op);
+        }
+    }
+
+    fn transcript() -> String {
+        let mut out = String::new();
+        types(&mut out);
+        literals(&mut out);
+        names(&mut out);
+        columns(&mut out);
+        tables(&mut out);
+        indexes(&mut out);
+        constraints(&mut out);
+        alters(&mut out);
+        others(&mut out);
+        out
+    }
+
+    /// Rewrites the golden file: `cargo test -p loco-orm --lib bless_ddl_golden -- --ignored`.
+    #[test]
+    #[ignore = "writes the golden file"]
+    fn bless_ddl_golden() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src/render/testdata/st_ddl_golden.txt"
+        );
+        std::fs::write(path, transcript()).unwrap();
+    }
+
+    #[test]
+    fn ddl_text_matches_the_golden_transcript() {
+        let got = transcript();
+        let want: Vec<&str> = GOLDEN.lines().collect();
+        let have: Vec<&str> = got.lines().collect();
+        for (n, line) in have.iter().enumerate() {
+            assert_eq!(Some(line), want.get(n), "line {}", n + 1);
+        }
+        assert_eq!(have.len(), want.len());
+    }
+}
