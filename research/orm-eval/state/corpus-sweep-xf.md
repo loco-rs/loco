@@ -253,3 +253,13 @@ matches the Ruby one. 14 steps, 0 diffs on SQLite and PG. No library change.
 `shapes`, SQLite table `nums` row 14: AR rounds an assigned decimal to the column scale (`0.0000005` to `0.000001`), Loco stored `5e-07`.
 `#[column(decimal(p, s))]` was parsed and ignored; it is now a normalizer (`types::round_decimal`) rounding half away from zero on create,
 update and `insert_many`; shapes declares `decimal(18, 6)` / `decimal(28, 10)`. 14 steps, 0 diffs on SQLite and PG; `xf_decimal_scale.rs`.
+
+## cachekeyx (D2504, queue 157)
+
+7 steps (CK01..CK07), 0 diffs on SQLite and PostgreSQL, no Loco change. Record keys (`usec` stamp, `cache_timestamp_format :number`,
+`cache_versioning`, a `docs/notes` key), `touch(time:)` and update moving them, and the collection keys, whose md5 is over the SQL
+text, so equal keys mean equal SQL: `all`, `where`, `order`, `limit` / `offset` / `distinct` (derived table), `joins`, `select`, an
+explicit timestamp column (`cache_key(:edited_at)` against `cache_key_with(Note::edited_at, db)`), an empty collection, an
+all-NULL timestamp column, and `collection_cache_versioning`.
+Not covered, noted: a managed `updated_at` must be a non-null `Timestamp` in Loco, so a row whose `updated_at` is NULL (Rails'
+`notes/5` with no stamp) has no typed form; the app seeds every `updated_at`.
