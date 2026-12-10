@@ -328,7 +328,10 @@ impl Executor for Routed {
             }
             match self.role {
                 Role::Writing => self.db.__execute(statement).await,
-                Role::Reading => self.db.replica().__execute(statement).await,
+                // A read statement (`SELECT`, `EXPLAIN`, `SHOW`) runs on the replica pool, as
+                // `connected_to(role: :reading) { connection.execute("SELECT 1") }` does in Rails;
+                // the replica executor itself refuses every `execute`.
+                Role::Reading => self.db.replica().__fetch(statement).await.map(|_| 0),
             }
         }
     }
