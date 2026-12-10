@@ -750,13 +750,15 @@ impl<M: Model> Query<M, M, ()> {
     {
         let mut ast = self.ast;
         ast.columns = model_columns::<N>();
-        if N::SCOPED && N::TABLE == M::TABLE
-            && let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter {
-                ast.filter = Some(match ast.filter.take() {
-                    Some(filter) => filter.and(scope),
-                    None => scope,
-                });
-            }
+        if N::SCOPED
+            && N::TABLE == M::TABLE
+            && let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter
+        {
+            ast.filter = Some(match ast.filter.take() {
+                Some(filter) => filter.and(scope),
+                None => scope,
+            });
+        }
         if N::TABLE != M::TABLE {
             ast.invalid = Some(format!(
                 "`widen` reads a query of `{}` as `{}`, which is over another table",
@@ -1692,9 +1694,10 @@ impl<M: Model, S, L> Query<M, S, L> {
                     if let Some(bind) = logical
                         .and_then(|l| key_bind_of(&row, key_at, l).transpose())
                         .transpose()?
-                        && seen.insert(format!("{bind:?}")) {
-                            ids.push(bind);
-                        }
+                        && seen.insert(format!("{bind:?}"))
+                    {
+                        ids.push(bind);
+                    }
                 }
                 if ids.is_empty() {
                     return Ok(Vec::new());
@@ -2300,9 +2303,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                 _ => total,
             };
             if let Some(o) = offset
-                && total.saturating_sub(o) < expected {
-                    expected = total.saturating_sub(o);
-                }
+                && total.saturating_sub(o) < expected
+            {
+                expected = total.saturating_sub(o);
+            }
             self.ast.and_filter(in_list(&keys));
             let rows = self.all(db).await?;
             if rows.len() as u64 == expected {
@@ -2473,7 +2477,10 @@ fn unowned_related_query<R: Relation>(
     let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
     ast.joins = chain.joins;
     ast.pending = chain.pending;
-    let names = hops.first().map(|hop| hop.source_cols()).unwrap_or_default();
+    let names = hops
+        .first()
+        .map(|hop| hop.source_cols())
+        .unwrap_or_default();
     let items = match first {
         Node::Row(items) if items.len() == names.len() => items,
         Node::Row(_) => return Query::<R::Target>::new().none(),
@@ -2869,10 +2876,7 @@ impl<S, T> Select<S, T> {
     /// record to hold the loaded target, so the join only joins: the target's columns join the
     /// scope, nullable, for conditions and order, and the rows are the projection's.
     #[must_use]
-    pub fn eager_load<E, I>(
-        mut self,
-        spec: E,
-    ) -> Select<Added<S, <E::Rel as Relation>::Target>, T>
+    pub fn eager_load<E, I>(mut self, spec: E) -> Select<Added<S, <E::Rel as Relation>::Target>, T>
     where
         E: crate::load::EagerSpec,
         <E::Rel as Relation>::Source: Within<S, I>,

@@ -799,9 +799,10 @@ async fn relocate(
     let (old_root, old_depth) = (tree[0].path.clone(), tree[0].depth);
     let parent = new_parent.map(Id::<Page>::new).or(page.parent_id);
     if let Some(np) = new_parent
-        && tree.iter().any(|t| *t.id.get() == np) {
-            return Err(E::App("conflict"));
-        }
+        && tree.iter().any(|t| *t.id.get() == np)
+    {
+        return Err(E::App("conflict"));
+    }
     let slug = nfc(new_slug.unwrap_or(&page.slug));
     let (new_root, new_depth) = match parent {
         Some(pid) => {
