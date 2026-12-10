@@ -5,6 +5,18 @@ Do not create new sessions; when a unit reports done, send it the top unclaimed 
 (warm build cache, bootstrap already done). Re-use the unit's own branch; give it the next
 free decision number (STATE.json next_decision) per new item. Keep all ten busy at all times.
 
+## Protocol from 2026-12-10 17:20 (owner: accelerate; D452 cadence)
+- Decision numbers: each unit owns a block and numbers its own items from it, never STATE next_decision:
+  XA D2000-2099, XB D2100-2199, XC D2200-2299, XD D2300-2399, XE D2400-2499, XF D2500-2599,
+  XG D2600-2699, XH D2700-2799, XI D2800-2899, XJ D2900-2999. (Numbers already used stay.)
+- Claiming: `git fetch` and read this file on origin first; take the lowest unclaimed item whose number is
+  not CLAIMED here; tell the coordinator "claim N Dxxxx". The coordinator records it. If two units claim the
+  same item, the earlier message wins and the later one takes the next free item.
+- Landing: before "merged <sha>", merge the CURRENT origin base into your branch. The coordinator lands a tip
+  whose merge with the base is conflict-free after the quick gates, without its own cargo run; the full verify
+  (about hourly) is the record and is fixed forward. A tip that conflicts goes back to its unit.
+- Findings that are Loco bugs or missing features become new items here (the finder may take them).
+
 ## Always first after "base pushed" (each unit)
 - merge `claude/zen-cerf-rrf4oa`, rerun own tests, report.
 
@@ -112,14 +124,24 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 100. [CLAIMED XC 16:30, D1934] Corpus app "migrationsx": change_column, rename_column with indexes, add_reference/remove_reference (polymorphic, foreign_key), change_column_null/default, add_check_constraint, create_join_table, reversible/revert, schema dump comparison per adapter.
 101. [CLAIMED XI 17:10, D1935] Corpus app "enumx2": enum with _prefix/_suffix, scopes and negative scopes (not_active), enum in where with string vs symbol vs integer, enum validate: true, enum default, enum on PG native enum type, enum change tracking.
 102. [CLAIMED XA 17:10, D1936] Corpus app "attrapi2": attribute with default procs evaluated per instance, attribute in-place mutation tracking of arrays/hashes, attribute_will_change!, restore_attributes, clear_attribute_changes, changes_applied, saved_changes after create vs update.
-103. Corpus app "lockingx": lock(true)/lock("FOR UPDATE SKIP LOCKED"/"NOWAIT") per adapter, with_lock nesting, lock! reload semantics, pessimistic lock inside transactions on SQLite (no-op), optimistic lock with custom locking_column.
-104. Corpus app "associationcache": association caching (reload vs reset), association(:x).loaded?, target replaced after write, stale association after FK change (belongs_to reload on fk change), preloaded association reused vs re-queried after where on it.
-105. Corpus app "countercachex": counter_cache with custom column names, counter_cache on has_many through, reset_counters, counters after dependent destroy and reassignment of belongs_to, touch with counter caches.
-106. Corpus app "dependentx": dependent: :destroy/:delete_all/:nullify/:restrict_* on has_one, has_many, has_many through, belongs_to dependent, ordering of destroy callbacks across a tree, destroyed_by_association.
-107. Corpus app "scopesx2": scopes returning nil (fall back to all), class methods as scopes, scope with lambda args and defaults, scope chaining across associations, default_scope with joins and order on preloaded associations, unscoped block.
-108. Corpus app "rawsql": find_by_sql with binds, select_all/select_rows/select_value/exec_query results (columns, rows, types), sanitize_sql_array/like, connection.quote per adapter, execute returning counts.
-109. Corpus app "timestampsx": record_timestamps false, touch: false on save, created_at preserved on update, custom timestamp attributes, updated_at only on change (no-op save), timestamps on insert_all (record_timestamps), precision.
-110. Corpus app "validationsx2": validates_associated, validates numericality options (only_integer, greater_than with procs, in:), format with/without, length with tokenizer-free ranges, conditional validations with contexts (on: :custom), valid?(context).
+103. [CLAIMED XG, D2600] Corpus app "lockingx": lock(true)/lock("FOR UPDATE SKIP LOCKED"/"NOWAIT") per adapter, with_lock nesting, lock! reload semantics, pessimistic lock inside transactions on SQLite (no-op), optimistic lock with custom locking_column.
+104. [CLAIMED XG, D1938] Corpus app "associationcache": association caching (reload vs reset), association(:x).loaded?, target replaced after write, stale association after FK change (belongs_to reload on fk change), preloaded association reused vs re-queried after where on it.
+105. [CLAIMED XG, D1939] Corpus app "countercachex": counter_cache with custom column names, counter_cache on has_many through, reset_counters, counters after dependent destroy and reassignment of belongs_to, touch with counter caches.
+106. [CLAIMED XG, D1940] Corpus app "dependentx": dependent: :destroy/:delete_all/:nullify/:restrict_* on has_one, has_many, has_many through, belongs_to dependent, ordering of destroy callbacks across a tree, destroyed_by_association.
+107. [CLAIMED XG, D2601 (was D1941, collided with XB)] Corpus app "scopesx2": scopes returning nil (fall back to all), class methods as scopes, scope with lambda args and defaults, scope chaining across associations, default_scope with joins and order on preloaded associations, unscoped block.
+108. [CLAIMED XG, D2602 (was D1942)] Corpus app "rawsql": find_by_sql with binds, select_all/select_rows/select_value/exec_query results (columns, rows, types), sanitize_sql_array/like, connection.quote per adapter, execute returning counts.
+109. [CLAIMED XD, D2300] Corpus app "timestampsx": record_timestamps false, touch: false on save, created_at preserved on update, custom timestamp attributes, updated_at only on change (no-op save), timestamps on insert_all (record_timestamps), precision.
+110. [CLAIMED XC, D2200] Corpus app "validationsx2": validates_associated, validates numericality options (only_integer, greater_than with procs, in:), format with/without, length with tokenizer-free ranges, conditional validations with contexts (on: :custom), valid?(context).
+111. Loco fix (XG D1938 finding): collection.destroy(record) SELECTs the members first; Rails destroys the given record with no read. Match Rails' statement count; keep the skip-non-member semantics only where Rails has them. Drop the associationcache C02 EXPECTED_DIFF.
+112. Loco bug (XG D2602 finding): raw::insert().read_back on an unpinned SQLite pool returns id 0 (last_insert_rowid from another connection). Use INSERT .. RETURNING (as Rails does) on both adapters.
+113. Missing feature (XC D1934): add_reference / references / morph columns infer the referenced table's primary-key type (Rails 7.1+), e.g. uuid or integer, instead of always bigint.
+114. Rails wins (XC D1934): change_column without null() must leave the column's nullability as it is (Rails PG/SQLite), not set NOT NULL; ColumnBuilder's NOT NULL default applies to add/create only. Re-pin the tests.
+115. Corpus app "tokensx2": signed_id/find_signed expiry and purpose, generates_token_for with expiry and a block over attributes (token invalidated by attribute change), has_secure_token regenerate, find_by_token_for! errors.
+116. Corpus app "upsertx": upsert/upsert_all on_duplicate: :skip/:update/[cols], unique_by index name vs columns, returning: false/[cols], record_timestamps, update_only, per-adapter SQL shapes compared on rows.
+117. Corpus app "storedproc": DB views and materialized views as models (read-only), refresh, a model over a SQL function result (from), CTE models (with/with_recursive), table_name over a schema-qualified view (PG).
+118. Corpus app "arrayjson": PG arrays and jsonb in where (contains/overlap/@>, ->> paths), array columns dirty tracking, json column ordering by key, SQLite JSON1 equivalents through where with SQL fragments.
+119. Corpus app "multidb": connects_to with writing/reading roles, connected_to(role:, prevent_writes:), while_preventing_writes errors, replica lag simulation via separate DB files, shard switching with connected_to(shard:).
+120. Corpus app "i18nerr": human_attribute_name, model_name.human, error messages with custom locale keys (activerecord.errors.models.x.attributes.y.blank), full_message format overrides.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).

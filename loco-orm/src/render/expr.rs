@@ -715,11 +715,11 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push_char('~');
             atom::<D, S>(inner, out)
         }
-        Node::Binary(_, BinOp::ArrayContains | BinOp::ArrayOverlaps | BinOp::AnyOf | BinOp::AllOf, _)
-            if dialect != Dialect::Postgres =>
-        {
-            Err(unsupported("array operators", dialect))
-        }
+        Node::Binary(
+            _,
+            BinOp::ArrayContains | BinOp::ArrayOverlaps | BinOp::AnyOf | BinOp::AllOf,
+            _,
+        ) if dialect != Dialect::Postgres => Err(unsupported("array operators", dialect)),
         Node::Binary(_, BinOp::Pg(_), _) if dialect != Dialect::Postgres => {
             Err(unsupported("PostgreSQL value-type operators", dialect))
         }
@@ -728,7 +728,11 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         }
         Node::Binary(value, op @ (BinOp::AnyOf | BinOp::AllOf), array) => {
             atom::<D, S>(value, out)?;
-            out.push(if matches!(op, BinOp::AnyOf) { " = ANY(" } else { " = ALL(" });
+            out.push(if matches!(op, BinOp::AnyOf) {
+                " = ANY("
+            } else {
+                " = ALL("
+            });
             expr::<D, S>(array, out)?;
             out.push_char(')');
             Ok(())

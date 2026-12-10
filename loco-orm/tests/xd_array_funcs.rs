@@ -53,8 +53,11 @@ async fn postgres_behaviour() -> Result<()> {
     ] {
         raw::execute(sql).run(&db).await?;
     }
-    let rows: [(&str, Vec<&str>, Vec<i32>); 3] =
-        [("a", vec!["x"], vec![2, 2]), ("b", vec!["x", "y"], vec![2, 3]), ("c", vec![], vec![])];
+    let rows: [(&str, Vec<&str>, Vec<i32>); 3] = [
+        ("a", vec!["x"], vec![2, 2]),
+        ("b", vec!["x", "y"], vec![2, 3]),
+        ("c", vec![], vec![]),
+    ];
     for (l, t, s) in rows {
         Bag::new()
             .label(l)

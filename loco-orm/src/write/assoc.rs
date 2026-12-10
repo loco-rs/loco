@@ -604,6 +604,13 @@ impl<'a, R: Relation> HasManyOf<'a, R> {
     pub const fn __new(owner: &'a R::Source) -> Self {
         Self { owner }
     }
+
+    /// Rails `proxy_association.owner`: the record this collection belongs to, for an extension
+    /// written as a trait on the proxy.
+    #[must_use]
+    pub const fn owner(&self) -> &'a R::Source {
+        self.owner
+    }
 }
 
 impl<R> HasManyOf<'_, R>
@@ -2596,14 +2603,15 @@ collection_reads!(ThroughManyOf);
 
 impl<R> HasManyOf<'_, R>
 where
-    R: Relation + crate::load::Counted,
+    R: Relation,
     R::Target: Keyed,
 {
     /// `collection.size` (HB, D218): the owner's counter column when the relation declares
     /// `counter_cache = col` and the column holds a number, without reading the children;
-    /// otherwise a `COUNT`.
+    /// otherwise a `COUNT` (any `has_many`, as Rails' `size` of a collection that is not loaded).
     pub async fn size<E: Executor>(&self, db: &E) -> Result<i64> {
-        match crate::model::bind_of(self.owner, R::counter()).filter(|_| R::ACTIVE) {
+        let counter = R::counter_cache().filter(|_| R::COUNTER_ACTIVE);
+        match counter.and_then(|c| crate::model::bind_of(self.owner, c.name())) {
             Some(Bind::I16(n)) => Ok(i64::from(n)),
             Some(Bind::I32(n)) => Ok(i64::from(n)),
             Some(Bind::I64(n)) => Ok(n),

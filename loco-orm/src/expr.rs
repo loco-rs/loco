@@ -1344,9 +1344,11 @@ impl From<&String> for LikePattern {
     }
 }
 
-/// Text matching, available on every text expression. `like`, `not_like`,
-/// `contains`, `starts_with` and `ends_with` are case-sensitive on both dialects;
-/// `ilike` and `not_ilike` are not.
+/// Text matching, available on every text expression. `contains`, `starts_with` and
+/// `ends_with` are case-sensitive on both dialects. `like` and `not_like` are the database's
+/// own `LIKE`, as in Rails (`arel_table[:c].matches(..)` is a plain `LIKE` on SQLite): case-sensitive
+/// on PostgreSQL, ASCII-case-insensitive on SQLite. `ilike` and `not_ilike` are
+/// case-insensitive on both.
 pub trait Text: IntoExpr<Type = String> {
     /// `self LIKE pattern`; `%` and `_` are wildcards.
     fn like(self, pattern: impl Into<LikePattern>) -> Cond<Self::Scope> {
@@ -1986,10 +1988,7 @@ where
 
     /// `cardinality(self)`: the number of elements (0 for an empty array).
     fn cardinality(self) -> Expr<Self::Scope, i32, Self::Null> {
-        Expr::from_node(Node::Func(
-            Func::Pg("cardinality"),
-            vec![self.into_node()],
-        ))
+        Expr::from_node(Node::Func(Func::Pg("cardinality"), vec![self.into_node()]))
     }
 }
 

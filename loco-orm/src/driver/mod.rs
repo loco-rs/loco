@@ -456,9 +456,7 @@ impl Pool {
     pub(crate) async fn acquire(&self) -> Result<Conn> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => Ok(Conn::Sqlite(
-                sqlite_acquire(pool).await?,
-            )),
+            Self::Sqlite(pool) => Ok(Conn::Sqlite(sqlite_acquire(pool).await?)),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
                 Some(pg_acquire(pool, copy_at).await?),

@@ -85,10 +85,7 @@ async fn t01(db: &Db) -> Value {
         return n_a();
     }
     let enums = db.schema().enums().await.unwrap();
-    let values: Vec<Value> = enums
-        .iter()
-        .map(|e| json!([e.name, e.values]))
-        .collect();
+    let values: Vec<Value> = enums.iter().map(|e| json!([e.name, e.values])).collect();
     entry(db, "e1", Some(Mood::Happy), &["a"], &[1], vec![]).await;
     entry(db, "e2", Some(Mood::Sad), &["b"], &[2], vec![]).await;
     entry(db, "e3", Some(Mood::Ecstatic), &["a", "b"], &[3, 4], vec![]).await;
@@ -104,8 +101,14 @@ async fn t01(db: &Db) -> Value {
         .iter()
         .map(|e| json!([e.label, e.mood.map(mood_name)]))
         .collect();
-    let happy = Entry::filter(Entry::mood.eq(Mood::Happy)).count(db).await.unwrap();
-    let none = Entry::filter(Entry::mood.is_null()).count(db).await.unwrap();
+    let happy = Entry::filter(Entry::mood.eq(Mood::Happy))
+        .count(db)
+        .await
+        .unwrap();
+    let none = Entry::filter(Entry::mood.is_null())
+        .count(db)
+        .await
+        .unwrap();
     json!({"enums": values, "ordered": ordered, "happy": happy, "none": none})
 }
 
@@ -153,7 +156,10 @@ async fn t03(db: &Db) -> Value {
         .await
         .unwrap();
     let rows = Entry::query().order_by(Entry::id).all(db).await.unwrap();
-    let out: Vec<Value> = rows.iter().map(|e| json!([e.label, e.tags, e.scores])).collect();
+    let out: Vec<Value> = rows
+        .iter()
+        .map(|e| json!([e.label, e.tags, e.scores]))
+        .collect();
     let sizes: Vec<i32> = Entry::query()
         .order_by(Entry::id)
         .select(Entry::tags.cardinality())
@@ -179,7 +185,12 @@ async fn t04(db: &Db) -> Value {
         .unwrap();
     let back: Vec<Value> = rows
         .iter()
-        .map(|e| json!([e.label, e.moods.iter().map(|m| mood_name(*m)).collect::<Vec<_>>()]))
+        .map(|e| {
+            json!([
+                e.label,
+                e.moods.iter().map(|m| mood_name(*m)).collect::<Vec<_>>()
+            ])
+        })
         .collect();
     let has_sad = names(
         Entry::filter(Entry::moods.contains(vec![Mood::Sad]))
@@ -225,27 +236,23 @@ async fn t05(db: &Db) -> Value {
         });
     }
     let ids = |rows: Vec<Stay>| -> Vec<i64> { rows.into_iter().map(|s| s.id).collect() };
-    let overlap = ids(
-        Stay::filter(Stay::during.overlaps(PgRange::from(day("2026-05-04")..day("2026-05-06"))))
-            .order_by(Stay::id)
-            .all(db)
-            .await
-            .unwrap(),
-    );
-    let holds = ids(
-        Stay::filter(Stay::during.contains_value(day("2026-05-05")))
-            .order_by(Stay::id)
-            .all(db)
-            .await
-            .unwrap(),
-    );
-    let big = ids(
-        Stay::filter(Stay::guests.contains_value(4))
-            .order_by(Stay::id)
-            .all(db)
-            .await
-            .unwrap(),
-    );
+    let overlap = ids(Stay::filter(
+        Stay::during.overlaps(PgRange::from(day("2026-05-04")..day("2026-05-06"))),
+    )
+    .order_by(Stay::id)
+    .all(db)
+    .await
+    .unwrap());
+    let holds = ids(Stay::filter(Stay::during.contains_value(day("2026-05-05")))
+        .order_by(Stay::id)
+        .all(db)
+        .await
+        .unwrap());
+    let big = ids(Stay::filter(Stay::guests.contains_value(4))
+        .order_by(Stay::id)
+        .all(db)
+        .await
+        .unwrap());
     json!({"results": results, "overlap": overlap, "holds_05": holds, "guests_4": big})
 }
 
@@ -257,7 +264,10 @@ async fn t06(db: &Db) -> Value {
     for (l, span) in [
         ("year", PgInterval::new(14, 0, 0)),
         ("days", PgInterval::days(3)),
-        ("mixed", PgInterval::new(1, 2, 3 * 3_600_000_000 + 4_000_000)),
+        (
+            "mixed",
+            PgInterval::new(1, 2, 3 * 3_600_000_000 + 4_000_000),
+        ),
         ("hour", PgInterval::hours(1)),
     ] {
         Timing::new().label(l).span(span).create(db).await.unwrap();
@@ -321,7 +331,13 @@ async fn t08(db: &Db) -> Value {
     ] {
         let addr: Inet = a.parse().unwrap();
         let net: Cidr = n.parse().unwrap();
-        Host::new().label(l).addr(addr).net(net).create(db).await.unwrap();
+        Host::new()
+            .label(l)
+            .addr(addr)
+            .net(net)
+            .create(db)
+            .await
+            .unwrap();
     }
     let names = |rows: Vec<Host>| -> Vec<String> { rows.into_iter().map(|h| h.label).collect() };
     let lan: Cidr = "192.168.0.0/16".parse().unwrap();
