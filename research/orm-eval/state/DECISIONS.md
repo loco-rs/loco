@@ -1911,6 +1911,7 @@ SA: commerce.02. `left_join_derived` (typed LEFT JOIN of a subquery with an ON c
 SA: commerce.03. `cast::<Decimal, _>(expr)` now renders: `CAST(x AS NUMERIC)` on PostgreSQL, `CAST(x AS REAL)` on SQLite (the same REAL/text handling `get_decimal` already decodes). `tests/cast_decimal.rs` runs integer cents against `price * 100` on SQLite and PG; a render pin test covers both dialects. SQLite's precision limit (double, 15-17 digits; `19.99 * 100` is not exactly 1999) is documented in the guide section "Cast to a decimal".
 
 | D943 | SA | typed cast to Decimal (NUMERIC / REAL) | decisions/D943.md |
+| D692 | EA | pg-schema-ddl / pg-schema-qualified: schema DDL options, rename_schema, schema_names, schema.table reflection | decisions/D692.md |
 | D790 | SR | generated columns on the model: #[column(generated)] read-only; generated_virtual migration (SQLite, PG Unsupported) | decisions/D790.md |
 | D791 | SR | expression collation sql::collate(expr, Collation) (Node::Collate) | decisions/D791.md |
 | D880 | BK | corpus app booking: 43/43 steps agree with ActiveRecord (reads, writes, concurrency B40-B43); no loco-orm bug found | decisions/D880.md |
@@ -2027,6 +2028,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D910 | CM | Encryption primitives (`loco_orm::crypto`): Cipher, Key/KeyGenerator, Message/Properties, JSON serializer, zlib compression, Null/EncryptingOnly/ReadOnly encryptors; ErrorKind on EncryptionError | decisions/D910.md |
 | D911 | CM | Encrypted attribute options: downcase, previous schemes, ciphertext_for/is_encrypted/decrypt_text, extended deterministic queries via candidates() | decisions/D911.md |
 | D1034 | BE | Model-level encryption API: ColumnInfo.encryption, Model::encrypted_attributes, EncryptedRecord encrypt/decrypt/ciphertext_for | decisions/D1034.md |
+| D693 | EA | schema_search_path (ConnectOptions + Schema::set_schema_search_path) and qualified column keys (typed, already worked); schema_test rows stay deferred for want of a PG trace | decisions/D693.md |
 | D891 | BK | prevent-writes: existing guard (ST D1000) verified; verb/transaction behaviour tests | decisions/D891.md |
 | D892 | BK | SPEC 5.3 shapes harness (CORPUS_SHAPES/CORPUS_SCALE, seed_with + apply_shapes) in booking and cms; 0 diffs on SQLite (both apps) and PG (cms), two shape sets each | decisions/D892.md |
 | D893 | BK | cms S.rows.empty: both engines return `{"error":"not_found"}` for missing anchors (runner mapping + step read-order fixes); 45/45 | decisions/D893.md |
@@ -2084,3 +2086,5 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1108 | SX | KPI 16 round 1: new `library` corpus app (21 steps, SQLite + PG, 0 differences vs ActiveRecord); 0 loco-orm defects, 2 workload mistakes fixed in the workload | decisions/D1108.md |
 | D1109 | SX | KPI 16 round 2: new `ticketing` corpus app (14 steps: concurrency, morph/through, JSON, savepoints, upserts, windows; SQLite + PG, 0 differences vs ActiveRecord); 0 loco-orm defects; 3 guide clarifications | decisions/D1109.md |
 | D975 | RF | pre-verify sweep: CTE delete_all stays UnfilteredWrite (test follows D925); p3 diagnostic shortened via do_not_recommend | decisions/D975.md |
+| D694 | EA | pg-schema-qualified: pre-quoted table parts, qualified rename_table/join tables/index+FK ops built and tested; manifest statuses stay deferred(pg-schema-qualified) per D960 | decisions/D694.md |
+| D695 | EA | PG conformance fixes: long-name rename_table skips colliding pkey/sequence renames; interval dump test matches t.interval | decisions/D695.md |

@@ -510,12 +510,15 @@ pub enum RecordedOp {
     /// `create_schema`; the inverse is `drop_schema`.
     CreateSchema {
         name: String,
+        if_not_exists: bool,
+        force: bool,
     },
     /// `drop_schema`; the inverse is `create_schema`.
     DropSchema {
         name: String,
+        if_exists: bool,
     },
-    /// `rename_schema`; the inverse swaps the names.
+    /// `rename_schema`; the inverse renames back.
     RenameSchema {
         from: String,
         to: String,

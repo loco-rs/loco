@@ -713,6 +713,7 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | date-helper | SA | CLOSED (D941): `sql::date()` added; saas.20 typed | D941 |
 | null-into-not-null | SA | saas.39 raw INSERT writes NULL into a NOT NULL column (typestate cannot); deferred(null-into-not-null) | D941 |
 | D920 (CO) | commerce.02 typed via `left_join_derived` + `coalesce_joined` (SA db0c58eeb), commerce.06 typed via `sql::date()` (SA 1a7ca44d); both agree 0 diffs. Remaining reads raw: 03 (Decimal cast on SQLite, SA). Writes 17-45 raw, deferred (column-arithmetic update_all CM, INSERT..SELECT, models for stock_movements/order_discounts/addresses). |
+| pg-schema-ddl / pg-schema-qualified | EA | CLOSED in code (D692): schema DDL options, `rename_schema`, `schema_names`, `schema.table` reflection. The 33 `adapters/postgresql/schema_test` rows stay deferred: no PG trace for `schema_test.rb` (needs an oracle recording). Still open: `schema_search_path=`, qualified column keys in where/pluck | D692 |
 | connections | `client_deadline` CLOSED (HP, D629): `ConnectOptions::client_timeout` built; blackhole reads, autocommit writes and transactions end by the deadline with `ConnectionLost{phase}` | the deferred row of D628 | none (per-query `Query::timeout` still not built) |
 | corpus-cms | cms.13 `comments_awaiting_moderation` (CM, deferred(polymorphic-join)): comments of type Post/Page joined to the commentable's title in one statement | a polymorphic belongs_to has no typed join, so each side is read typed (`Comment`, `Post`, `Page`) and the join is done in the step | `join_on` over a `type` column picking the table, or `left_join(Comment::commentable)` for a `#[morph]` relation | §6 |
 
@@ -744,6 +745,7 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - D908 (CM): `encryption` bucket partly built: `loco_orm::Encrypted<S>` (deterministic + non-deterministic, config keys, rotation, unencrypted-data support). Still unbuilt: key-provider classes, `with_encryption_context`, MessagePack, uniqueness on encrypted columns; rows stay `deferred(encryption)`.
 - D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
 - D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
+| pg-schema-qualified | EA | D693: schema_search_path= built (ConnectOptions::schema_search_path, Schema::set_schema_search_path); qualified column keys already render for typed columns. The 33 schema_test rows stay deferred only for lack of oracle/traces/postgres/schema_test.json |
 | shapes-gaps | BK | booking has no PG tier; cms S.rows.empty crashes both engines on missing anchors; large/tree/time shapes not applied (D892) | D892 |
 | shapes-gaps | BK | cms S.rows.empty crash CLOSED (D893); booking PG tier and S.tree/large/time shapes still open | D893 |
 | statement-timeout | SA | CLOSED, no new code (D949 not needed): the typed knob already exists (`ConnectOptions::statement_timeout`, `TxOptions::statement_timeout`, `Error::StatementTimeout`; PG enforced, `Error::Unsupported` on SQLite); analytics.19 runs on SQLite where neither side has a timeout | kpi15_faults.rs |
@@ -790,3 +792,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 
 ## D936 (CO): x1_features postgres isolation
 The `x1_features::postgres` dump check failed whenever another test left an extension (`postgres_fdw`, from `pg_foreign_table`) in the shared test database, because the dump lists the database's extensions. The test now creates and drops its own database (`DatabaseTasks::create`/`drop`). Test-only change; 3 consecutive runs 7/7.
+| pg-schema-qualified | EA | BUILT (D694): quoted parts, qualified rename_table, join tables, index/FK ops; statuses stay deferred(pg-schema-qualified) per D960 | D694 |

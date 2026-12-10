@@ -297,6 +297,114 @@ async fn extensions_and_schemas_are_postgres_steps() {
 }
 
 #[tokio::test]
+async fn schema_ddl_options_render_as_rails() {
+    let sql = plan(
+        |s| {
+            s.create_schema_if_not_exists("a");
+            s.create_schema_force("b");
+            s.drop_schema_if_exists("c");
+            s.rename_schema("d", "e");
+        },
+        Dialect::Postgres,
+    )
+    .await;
+    assert_eq!(
+        sql,
+        [
+            r#"CREATE SCHEMA IF NOT EXISTS "a""#,
+            r#"DROP SCHEMA IF EXISTS "b" CASCADE"#,
+            r#"CREATE SCHEMA "b""#,
+            r#"DROP SCHEMA IF EXISTS "c" CASCADE"#,
+            r#"ALTER SCHEMA "d" RENAME TO "e""#,
+        ]
+    );
+    // Rails raises ArgumentError for both options; here the migration is invalid.
+    let err = plan_error(|s| s.create_schema_with("x", true, true), Dialect::Postgres).await;
+    assert!(
+        err.to_string().contains("cannot be used simultaneously"),
+        "{err}"
+    );
+    let err = plan_error(|s| s.rename_schema("x", "y"), Dialect::Sqlite).await;
+    assert!(matches!(err, Error::Unsupported { .. }), "{err:?}");
+}
+
+#[tokio::test]
+async fn schema_ddl_runs_on_postgres() {
+    let Some(db) = common::pg("m2_schema_ddl").await else {
+        return;
+    };
+    for n in ["ea_s3", "ea_s4"] {
+        raw::execute(&format!("DROP SCHEMA IF EXISTS {n} CASCADE"))
+            .run(&db)
+            .await
+            .unwrap();
+    }
+    Migrator::new(
+        &db,
+        Migrations::new()
+            .add(1, "create", F(|s| s.create_schema("ea_s3")))
+            .add(2, "again", F(|s| s.create_schema_if_not_exists("ea_s3")))
+            .add(3, "force", F(|s| s.create_schema_force("ea_s3")))
+            .add(4, "rename", F(|s| s.rename_schema("ea_s3", "ea_s4"))),
+    )
+    .up()
+    .await
+    .unwrap();
+    let names = db.schema().schema_names().await.unwrap();
+    assert!(names.contains(&"public".to_owned()), "{names:?}");
+    assert!(names.contains(&"ea_s4".to_owned()), "{names:?}");
+    assert!(!names.contains(&"ea_s3".to_owned()), "{names:?}");
+    // a plain create of an existing schema fails; if_exists drops a missing one quietly
+    let dup = Migrator::new(
+        &db,
+        Migrations::new().add(10, "dup", F(|s| s.create_schema("ea_s4"))),
+    )
+    .up()
+    .await;
+    assert!(dup.is_err());
+    Migrator::new(
+        &db,
+        Migrations::new()
+            .add(11, "drop", F(|s| s.drop_schema_if_exists("ea_s4")))
+            .add(12, "drop-missing", F(|s| s.drop_schema_if_exists("ea_s4"))),
+    )
+    .up()
+    .await
+    .unwrap();
+    assert!(!db
+        .schema()
+        .schema_names()
+        .await
+        .unwrap()
+        .contains(&"ea_s4".to_owned()));
+}
+
+#[tokio::test]
+async fn schema_qualified_tables_are_reflected_on_postgres() {
+    let Some(db) = common::pg("m2_qualified_reflection").await else {
+        return;
+    };
+    raw::execute("DROP SCHEMA IF EXISTS ea_q CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute("CREATE SCHEMA ea_q CREATE TABLE things (id integer, name varchar(50))")
+        .run(&db)
+        .await
+        .unwrap();
+    let t = db.schema().table("ea_q.things").await.unwrap().unwrap();
+    let cols: Vec<_> = t.columns.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(cols, ["id", "name"]);
+    // unqualified, the table is not in `current_schema()`
+    assert!(db.schema().table("things").await.unwrap().is_none());
+    assert!(db.schema().table("nope.things").await.unwrap().is_none());
+    raw::execute("DROP SCHEMA IF EXISTS ea_q CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn guide_extensions_and_schemas() {
     let Some(db) = common::pg("m2_extensions").await else {
         return;
@@ -919,4 +1027,194 @@ async fn rename_schema_moves_its_tables_and_reverses() {
         .await
         .unwrap();
     Migrator::new(&db, migrations()).down(1).await.unwrap();
+}
+
+mod qualified {
+    use loco_orm::prelude::*;
+
+    #[model(table = "ea_qm.things")]
+    pub struct Thing {
+        pub id: Id<Thing>,
+        pub name: String,
+    }
+}
+
+#[tokio::test]
+async fn schema_qualified_model_filters_and_plucks() {
+    use loco_orm::prelude::*;
+    use qualified::Thing;
+    let Some(db) = common::pg("m2_qualified_model").await else {
+        return;
+    };
+    raw::execute("DROP SCHEMA IF EXISTS ea_qm CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute(
+        "CREATE SCHEMA ea_qm CREATE TABLE things (id bigserial primary key, name varchar(50))",
+    )
+    .run(&db)
+    .await
+    .unwrap();
+    raw::execute("INSERT INTO ea_qm.things (name) VALUES ('thing1'), ('thing2')")
+        .run(&db)
+        .await
+        .unwrap();
+    let sql = Thing::query()
+        .filter(Thing::name.eq("thing1"))
+        .to_sql(loco_orm::Dialect::Postgres)
+        .unwrap();
+    assert_eq!(
+        sql,
+        r#"SELECT "ea_qm"."things"."id", "ea_qm"."things"."name" FROM "ea_qm"."things" WHERE "ea_qm"."things"."name" = $1"#
+    );
+    let names: Vec<String> = Thing::query()
+        .filter(Thing::name.eq("thing1"))
+        .select(Thing::name)
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(names, ["thing1"]);
+    raw::execute("DROP SCHEMA IF EXISTS ea_qm CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn schema_search_path_resolves_unqualified_names() {
+    use loco_orm::{ConnectOptions, Db};
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        // SQLite has no schemas: the option is rejected at connect.
+        let err =
+            Db::connect_with(ConnectOptions::new("sqlite::memory:").schema_search_path(&["a"]))
+                .await
+                .err()
+                .expect("unsupported");
+        assert!(matches!(err, Error::Unsupported { .. }));
+        return;
+    };
+    let admin = Db::connect(&url).await.unwrap();
+    for sql in [
+        "DROP SCHEMA IF EXISTS ea_sp CASCADE",
+        "CREATE SCHEMA ea_sp CREATE TABLE things (id integer, name varchar(50))",
+    ] {
+        raw::execute(sql).run(&admin).await.unwrap();
+    }
+    // Without the path the table is invisible; with it, reflection finds it unqualified.
+    assert!(admin.schema().table("things").await.unwrap().is_none());
+    let db =
+        Db::connect_with(ConnectOptions::new(url.clone()).schema_search_path(&["ea_sp", "public"]))
+            .await
+            .unwrap();
+    let t = db.schema().table("things").await.unwrap().unwrap();
+    assert_eq!(t.columns.len(), 2);
+    // An empty list is ignored (Rails' nil): the server default stays.
+    let db = Db::connect_with(ConnectOptions::new(url.clone()).schema_search_path(&[]))
+        .await
+        .unwrap();
+    assert!(db.schema().table("things").await.unwrap().is_none());
+    // The migration helper sets the path on the migrating connection.
+    let db = common::pg("m2_sp_migration").await.unwrap();
+    Migrator::new(
+        &db,
+        Migrations::new().add(
+            1,
+            "path",
+            F(|s| {
+                // keep the schema holding `schema_migrations` reachable
+                s.set_schema_search_path(&["ea_sp", "m2_sp_migration"]);
+            }),
+        ),
+    )
+    .up()
+    .await
+    .unwrap();
+    raw::execute("DROP SCHEMA IF EXISTS ea_sp CASCADE")
+        .run(&admin)
+        .await
+        .unwrap();
+}
+
+/// Rails `schema_test.rb`: index, foreign-key, rename and join-table operations on
+/// schema-qualified and pre-quoted table names.
+#[tokio::test]
+async fn schema_qualified_migration_operations_on_postgres() {
+    use loco_orm::Db;
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return;
+    };
+    let admin = Db::connect(&url).await.unwrap();
+    for sql in [
+        "DROP SCHEMA IF EXISTS ea_q1 CASCADE",
+        "DROP SCHEMA IF EXISTS ea_q2 CASCADE",
+        "CREATE SCHEMA ea_q1",
+        "CREATE SCHEMA ea_q2",
+        r#"CREATE TABLE ea_q1."things.table" (id integer primary key, name varchar(50))"#,
+        r#"CREATE TABLE ea_q1."Things" (id integer primary key, name varchar(50))"#,
+        "CREATE TABLE ea_q1.things (id integer primary key, name varchar(50))",
+        "CREATE TABLE ea_q2.things (id integer primary key, name varchar(50))",
+        "CREATE TABLE ea_q1.posts (id integer primary key)",
+        "CREATE TABLE ea_q1.comments (id integer primary key)",
+        "CREATE TABLE ea_q1.trains (id integer primary key)",
+        "CREATE TABLE ea_q2.trains (id integer primary key)",
+        "CREATE TABLE ea_q1.wagons (id integer primary key, train_id integer)",
+    ] {
+        raw::execute(sql).run(&admin).await.unwrap();
+    }
+    let db = common::pg("m2_qualified_ops").await.unwrap();
+    Migrator::new(
+        &db,
+        Migrations::new().add(
+            1,
+            "qualified",
+            F(|s| {
+                s.add_index("ea_q1.things", "name").name("things_Index");
+                s.add_index(r#"ea_q1."things.table""#, "name");
+                s.add_index(r#"ea_q1."Things""#, "name");
+                s.add_foreign_key("ea_q1.wagons", "train_id", "ea_q1.trains", "id");
+                s.rename_index("ea_q1.things", "things_Index", "things_renamed");
+                s.add_foreign_key("ea_q1.wagons", "train_id", "ea_q2.trains", "id")
+                    .name("fk_other_schema");
+                s.add_index("ea_q2.things", "name").name("things_Index");
+                s.remove_index("ea_q2.things", "name").name("things_Index");
+                s.rename_table("ea_q1.comments", "ea_q1.remarks");
+                s.create_join_table("ea_q1.posts", "ea_q1.remarks", |_| {});
+            }),
+        ),
+    )
+    .up()
+    .await
+    .unwrap();
+    let schema = admin.schema();
+    assert!(schema
+        .index_name_exists("ea_q1.things", "things_renamed")
+        .await
+        .unwrap());
+    assert!(!schema
+        .index_name_exists("ea_q1.things", "things_Index")
+        .await
+        .unwrap());
+    assert!(schema
+        .index_exists(r#"ea_q1."things.table""#, &["name"])
+        .await
+        .unwrap());
+    assert!(schema
+        .index_exists(r#"ea_q1."Things""#, &["name"])
+        .await
+        .unwrap());
+    assert!(schema.table_exists("ea_q1.remarks").await.unwrap());
+    assert!(!schema.table_exists("ea_q1.comments").await.unwrap());
+    assert!(schema
+        .foreign_key_exists("ea_q1.wagons", "ea_q1.trains")
+        .await
+        .unwrap());
+    assert!(schema.table_exists("ea_q1.posts_remarks").await.unwrap());
+    let join = schema.table("ea_q1.posts_remarks").await.unwrap().unwrap();
+    let mut cols: Vec<_> = join.columns.iter().map(|c| c.name.clone()).collect();
+    cols.sort();
+    assert_eq!(cols, ["post_id", "remark_id"]);
+    for sql in ["DROP SCHEMA ea_q1 CASCADE", "DROP SCHEMA ea_q2 CASCADE"] {
+        raw::execute(sql).run(&admin).await.unwrap();
+    }
 }
