@@ -170,3 +170,7 @@ path = "apps/fleet/src/main.rs"
 [[bin]]
 name = "trial_xj"
 path = "apps/trial_xj/src/main.rs"
+
+[[bin]]
+name = "inheritance"
+path = "apps/inheritance/src/main.rs"
