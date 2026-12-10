@@ -32,12 +32,12 @@ pub trait PartialRow<M: Model>: Sized {
     /// The columns the relation's first link reads must be set; one that is not reaches nothing.
     /// Reads, never writes: the shape is not a stored row (SPEC §12.7), so the rows are those the
     /// database holds for the values.
-    fn related<R>(self, _relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+    fn related<R>(self, _relation: R) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
     where
         R: Relation<Source = M>,
     {
         use crate::load::Cardinality;
-        R::Card::rows(crate::query::related_query_of_values::<R>(
+        R::Card::rows_in::<R>(crate::query::related_query_of_values::<R>(
             &self.__partial(),
         ))
     }

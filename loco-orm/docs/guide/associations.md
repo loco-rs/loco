@@ -747,9 +747,10 @@ Already covered by the type system, so there is no option: `class_name` (the typ
 written in the attribute), `optional` (`Option<Id<_>>`) and `polymorphic` (the
 `#[morph_to]` field).
 
-`strict_loading` is built as a mark on the query or the row and as a call-site form on an
-association, `with(Book::reviews.strict_loading())`; see querying.md §353. There is no
-declaration-level option: the mark is chosen where the rows are loaded. The `n_plus_one_only` mode and
+`strict_loading` is built as a mark on the query or the row, as a call-site form on an
+association, `with(Book::reviews.strict_loading())`, and as a declaration:
+`#[has_many(books: Book, strict_loading)]` or `#[model(strict_loading_by_default)]`; see
+querying.md §353. The `n_plus_one_only` mode and
 propagation into nested includes are querying.md §358. Not built: a
 `has_many` `extend` option (an extension is a trait implemented for the writer proxy,
 querying.md §118, so there is no option).

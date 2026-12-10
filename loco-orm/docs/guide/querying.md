@@ -11284,6 +11284,215 @@ Note::new().body("b").create(guard.allowing_writes()).await?; // lands
 
 `allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
 everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (SQLite, Postgres).
+Rails has no built-in `with_count` (it is `left_joins(:reviews).group(:id).select("COUNT(..)")`, or a counter
+cache); Laravel's `withCount` is the model. A count over a filtered subset of the children
+(`withCount(['reviews as x' => ..])`) is `with_count(rel.filter(cond))`, and a count loaded for the rows of a
+preload is `with(rel.with_count(..))` (§357). `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
+SQLite and Postgres.
+
+## 352. `limit_per_parent`: the first `n` rows of each parent in one preload (AR, D1325)
+
+`Author::books.order_by(..).limit_per_parent(n)` inside `with(..)` loads at most `n` target rows for each
+parent (Rails 7.2 `limit_per_parent`, the "latest three comments of each post" preload). It stays one
+statement for the whole page of parents: the rows are numbered
+`ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY <the include's order>)` in a derived table and the
+numbers `<= n` are kept, which is portable to SQLite 3.25+ and Postgres. The order decides which `n` are the
+first; without an `order_by` the database picks.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let authors = Author::query()
+    .with(Author::books.order_by(Book::id.desc()).limit_per_parent(3)) // the newest three of each
+    .all(db).await?;                                                    // 2 statements
+
+for author in &authors {
+    println!("{}: {} recent books", author.last_name, author.books().len());
+}
+# Ok(()) }
+```
+
+It composes with the rest of the include: a `filter` is applied before the numbering, a `through` relation is
+numbered in its one joined statement (the owner key rides out of the derived table), and `.with(..)` under it
+loads the kept rows only. `with_count` beside it is not limited. A limited include is read, not joined: it is
+not available to `eager_load`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::query()
+    .with(Book::reviews.order_by(Review::id.desc()).limit_per_parent(2).with(Review::customer))
+    .with_count(Book::reviews)          // the whole count, beside the last two reviews
+    .all(db).await?;
+# Ok(()) }
+```
+
+`Query::limit_per(partition, order, n)` (D1022) is the same window on a query of the child model itself.
+`tests/ar_limit_per_parent.rs` runs the behaviour and asserts the `ROW_NUMBER() OVER (PARTITION BY` statement on
+SQLite and Postgres.
+
+## 353. `strict_loading`: rows that refuse a lazy association query (AR, D1326)
+
+`Book::query().strict_loading()` marks every row of the query, `book.strict_loading()` marks
+one row (Rails `strict_loading!`), and `is_strict_loading()` reads the mark (Rails
+`strict_loading?`). On a strict row an explicit `related(..)`, `related_unscoped(..)` or
+`related_through(..)` returns `Error::StrictLoading` and sends no statement; an association
+preloaded with `with(..)` reads as usual.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+let books = Book::query().strict_loading().all(db).await?;
+let book = &books[0];
+assert!(book.is_strict_loading());
+match book.related(Book::author).one(db).await {
+    Err(Error::StrictLoading { .. }) => {}
+    _ => panic!("lazy access on a strict row must fail"),
+}
+# Ok(()) }
+```
+
+The mark on one row, and on one association only (Rails' `strict_loading` option on a
+preload): `with(Book::author.strict_loading())` marks the loaded authors, the books stay
+plain.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db, book: Book) -> Result<(), Error> {
+let book = book.strict_loading();
+assert!(book.is_strict_loading());
+let books = Book::query().with(Book::author.strict_loading()).all(db).await?;
+assert!(!books[0].is_strict_loading());
+# Ok(()) }
+```
+
+The `mode: :n_plus_one_only` form and the propagation of the query mark into nested includes are
+section 358.
+
+Declared on the association (Rails `has_many :books, strict_loading: true`) or on the model
+(`self.strict_loading_by_default = true`), the mark needs no call site: every row read for that
+relation, by a preload or by `related`, is strict, and so is every row of a model declared
+`strict_loading_by_default` (D1345).
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(table = "sd_doc_authors")]
+#[has_many(books: Book, strict_loading)]
+pub struct Author { pub id: Id<Author>, pub name: String }
+
+#[model(table = "sd_doc_books")]
+#[belongs_to(author: Author)]
+pub struct Book { pub id: Id<Book>, pub author_id: Id<Author>, pub title: String }
+
+#[model(table = "sd_doc_tags", strict_loading_by_default)]
+pub struct Tag { pub id: Id<Tag>, pub label: String }
+
+# async fn f(db: &Db) -> Result<(), Error> {
+let authors = Author::query().with(Author::books).all(db).await?;
+assert!(!authors[0].is_strict_loading());
+assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
+let tags = Tag::query().all(db).await?;
+assert!(tags.iter().all(|t| t.is_strict_loading()));
+# Ok(()) }
+```
+
+
+## 354. Named rows: `#[derive(Row)]` for raw SQL and `#[projection]` with `select_as` (AR, D1336)
+
+A tuple names nothing. `#[derive(Row)]` reads a raw statement's rows into a struct by column
+**name**, so the select list can be in any order and can return more columns than the struct
+reads. A field of type `Option<T>` reads a column that can be NULL; `#[row(rename = "..")]`
+names the column when it is not the field's name. Any type a tuple entry can be works as a
+field. `raw::query::<T>(..)` then ends in `all`, `first` (an `Option`) or `one` as ever (Rails
+`find_by_sql`, whose rows carry the extra columns as attributes).
+
+```rust
+# use loco_orm::{prelude::*, raw, guide::bookstore::*};
+#[derive(Row, Debug)]
+pub struct Bestseller {
+    pub title: String,
+    #[row(rename = "sold")]
+    pub copies: i64,
+    pub isbn: Option<String>,
+}
+
+# async fn guide_derive_row(db: &Db) -> Result<()> {
+let rows: Vec<Bestseller> = raw::query::<Bestseller>(
+    "SELECT b.title, SUM(li.quantity) AS sold, NULL AS isbn
+       FROM books b JOIN line_items li ON li.book_id = b.id
+      GROUP BY b.title ORDER BY sold DESC LIMIT ?")
+    .portable()
+    .bind(10_i64)
+    .all(db)
+    .await?;
+# let _ = rows;
+# Ok(()) }
+```
+
+A column the statement does not return is an `Error::Decode` that names the struct and the
+column; a NULL in a field that is not an `Option` is the same error.
+
+`#[projection(Book)]` is the typed counterpart: a struct whose fields are columns of `Book` of
+the same name and exactly the same type (checked when it compiles; `Option<T>` for a nullable
+column). `select_as::<BookLine>()` selects those columns, in field order, and returns
+`Vec<BookLine>`. It takes the place of `select((..))` in a chain, so filters, order, limit,
+`first` and the other terminals read as they do there.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+#[projection(Book)]
+#[derive(Debug)]
+pub struct BookLine {
+    pub id: Id<Book>,
+    pub title: String,
+    pub price: Decimal,
+}
+
+# async fn guide_select_as(db: &Db) -> Result<()> {
+let lines: Vec<BookLine> = Book::query().order_by(Book::title).select_as::<BookLine>().all(db).await?;
+let cheap: Option<BookLine> = Book::filter(Book::price.lt(Decimal::from(10)))
+    .select_as::<BookLine>()
+    .first(db)
+    .await?;
+# let _ = (lines, cheap);
+# Ok(()) }
+```
+
+Rails `select(:id, :title)` returns partially filled `Book`s whose other attributes raise
+when read; a projection is a different type that has only what was selected. A field that
+is not the column of its name, or is an expression, carries `#[select(..)]` with the
+expression; its type must be the expression's own (`i64` for `count()`, `Option<i64>` for
+`max` of a column). A grouped query takes `select_as` as well:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+#[projection(Book)]
+#[derive(Debug)]
+pub struct YearStat {
+    #[select(Book::year_published)]
+    pub year: i32,
+    #[select(count())]
+    pub books: i64,
+    #[select(max(Book::views))]
+    pub most_viewed: Option<i32>,
+}
+
+# async fn guide_select_as_grouped(db: &Db) -> Result<()> {
+let stats: Vec<YearStat> = Book::query()
+    .group_by(Book::year_published)
+    .order_by(Book::year_published)
+    .select_as::<YearStat>()
+    .all(db)
+    .await?;
+# let _ = stats;
+# Ok(()) }
+```
+
+Not built: `select_as` over a column of a joined model (a projection names the columns of the
+one model it is declared for; select a tuple across a join), a `#[cte]` struct (`derive(Row)`
+does not make one), `stream` for a named row, and `#[derive(Row)]` on a tuple struct or enum.
 
 
 ## 232. Ordering groups, and the model-level shortcuts
@@ -13761,9 +13970,23 @@ marks none. A single-row `all()` counts as alone, as in Rails. The record-level 
 
 **Propagation.** `Query::strict_loading()` and `strict_loading_n_plus_one()` also mark the nested includes the
 query holds, so `Author::query().with(Author::books.with(Book::reviews)).strict_loading()` makes the books and
-the reviews strict too (Rails propagates the mark to the preloaded records). The mark reaches only the includes
-already on the query, so call it after the `with(..)`s: `.strict_loading().with(..)` leaves the later include
-plain. A polymorphic nested include (`MorphWith`) is not rewritten.
+the reviews strict too (Rails propagates the mark to the preloaded records). Call order does not matter
+(D1346): an include added after the mark, `.strict_loading().with(..)`, adopts it, and so does one nested after
+`Include::strict_loading()`. The mark also goes below a polymorphic reference: what `under::<T, _>(..)` loads
+for each target model is marked, in either order. The rows of the reference itself are plain `T` records with
+no load list, so they carry no mark; mark the model with `strict_loading_by_default` (section 353) to cover
+those.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+let authors = Author::query()
+    .strict_loading()                                // before the with(..): still reaches it
+    .with(Author::books.with(Book::reviews))
+    .all(db).await?;
+assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
+# Ok(()) }
+```
 
 **Assoc writers.** Not built, and nothing to build: `create`, `build` and `<<` on an association do not read
 the association first, so a strict row has no lazy read to refuse (Rails does not raise there either).

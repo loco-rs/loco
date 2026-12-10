@@ -379,6 +379,8 @@ struct ModelArgs {
     /// `#[model(default_eager_load = [a, b])]`: relations every `Model::query()` reads from its own
     /// statement's `LEFT JOIN` (Rails `default_scope { includes(..).references(..) }`, D1340).
     default_eager: Vec<Ident>,
+    /// `#[model(strict_loading_by_default)]` (Rails `self.strict_loading_by_default = true`, D1345).
+    strict_by_default: bool,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
     params: bool,
     /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
@@ -611,6 +613,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         scopes: Vec::new(),
         default_load: Vec::new(),
         default_eager: Vec::new(),
+        strict_by_default: false,
         params: false,
         implicit: Vec::new(),
         implicit_only: false,
@@ -719,6 +722,19 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
             ("params", Meta::Path(_)) => out.params = true,
+            ("strict_loading_by_default", Meta::Path(_)) => out.strict_by_default = true,
+            ("strict_loading_by_default", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(b),
+                    ..
+                }) => out.strict_by_default = b.value,
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`strict_loading_by_default` takes `true` or `false`",
+                    ))
+                }
+            },
             // Bare: redact with the process-wide default (`loco_orm::filter::set_default`).
             ("filter_attributes", Meta::Path(_)) => out.filter_debug = true,
             ("filter_attributes", Meta::NameValue(pair)) => {
@@ -982,6 +998,8 @@ struct RelationDecl {
     disable_joins: bool,
     /// `readonly` (Rails `-> { readonly }`): the rows the relation loads are `Readonly<T>` (D219).
     readonly: bool,
+    /// `strict_loading` (Rails `has_many :x, strict_loading: true`): the rows it loads are strict (D1345).
+    strict_loading: bool,
     /// `through = relation`: a relation of this model that leads to the join model (§5.1).
     through: Option<Ident>,
     /// `source = relation`: the join model's relation that reaches the target.
@@ -1127,6 +1145,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         deprecated: false,
         disable_joins: false,
         readonly: false,
+        strict_loading: false,
         through: None,
         source: None,
         source_type: None,
@@ -1200,6 +1219,18 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                     return Err(Error::new(
                         other.span(),
                         "`required` is a flag, or `required = always` to check the parent when the key did not change",
+                    ))
+                }
+            },
+            "strict_loading" => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.strict_loading = flag.value,
+                other => {
+                    return Err(Error::new(
+                        other.span(),
+                        "`strict_loading` is a flag: write `strict_loading`",
                     ))
                 }
             },
@@ -3378,6 +3409,7 @@ struct Generator<'a> {
     scopes: Vec<(Expr, bool)>,
     default_load: Vec<Ident>,
     default_eager: Vec<Ident>,
+    strict_by_default: bool,
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
@@ -3455,6 +3487,7 @@ impl<'a> Generator<'a> {
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
             default_eager: args.default_eager.clone(),
+            strict_by_default: args.strict_by_default,
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
@@ -5239,7 +5272,16 @@ impl<'a> Generator<'a> {
                 ty = quote!((#p::Include<#module::#name, ()>, #ty));
                 val = quote!((#p::Include::<#module::#name, ()>::new(), #rest));
             }
+            if self.strict_by_default {
+                ty = quote!((#p::StrictMark, #ty));
+                val = quote!((#p::StrictMark, #val));
+            }
             (ty, val)
+        };
+        let (by_default_ty, by_default_val) = if self.strict_by_default {
+            (quote!((#p::StrictMark, L)), quote!(((), __values)))
+        } else {
+            (quote!(L), quote!(__values))
         };
         let scoped = (!self.scopes.is_empty()).then(|| {
             let all = self
@@ -5426,6 +5468,13 @@ impl<'a> Generator<'a> {
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
                 type DefaultLoads = #default_loads_ty;
+                type ByDefault<L: #p::LoadSet<Self>> = #by_default_ty;
+
+                fn __by_default<L: #p::LoadSet<Self>>(
+                    __values: L::Values,
+                ) -> <Self::ByDefault<L> as #p::LoadSet<Self>>::Values {
+                    #by_default_val
+                }
 
                 #[allow(clippy::unused_unit)]
                 fn __default_loads() -> Self::DefaultLoads {
@@ -6448,6 +6497,11 @@ impl<'a> Generator<'a> {
             } else {
                 quote!(#p::NoInverse)
             };
+            let inv = if relation.strict_loading {
+                quote!(#p::DeclaredStrict<#inv>)
+            } else {
+                quote!(#p::Declared<#inv>)
+            };
             let opt = |flag: Option<bool>| match flag {
                 Some(flag) => quote!(::core::option::Option::Some(#flag)),
                 None => quote!(::core::option::Option::None),
@@ -7338,6 +7392,16 @@ impl<'a> Generator<'a> {
                 type Step<S: #p::ScopeOf> = S;
             }
 
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #optional_ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #optional_ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
+
+
             impl #p::Load<#model> for #optional_ident {
                 type Value = ::core::option::Option<#record_enum>;
 
@@ -7603,6 +7667,26 @@ impl<'a> Generator<'a> {
                     type Step<S: #p::ScopeOf> = S;
                 }
 
+                impl<__Mk, #(#gens),*> #p::MarkHead<#model, __Mk> for #nested<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    type Out = Self;
+                    fn mark_head(self, _mark: &__Mk) -> Self {
+                        self
+                    }
+                }
+
+                impl<__X: #p::Load<#model>, #(#gens),*> #p::AdoptHead<#model, __X> for #nested<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    type Out = __X;
+                    fn adopt(&self, added: __X) -> __X {
+                        added
+                    }
+                }
+
                 impl<#(#gens),*> #p::Load<#model> for #nested<#(#gens),*>
                 where
                     #(#bounds,)*
@@ -7731,6 +7815,16 @@ impl<'a> Generator<'a> {
                     #p::MorphWith::__new(self).under(__preload)
                 }
             }
+
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
+
 
             impl #p::Load<#model> for #ident {
                 type Value = #value_ty;
@@ -9941,7 +10035,7 @@ impl<'a> Generator<'a> {
                 /// A query over the rows a relation reaches from this record (`Record::related`);
                 /// a strict-loading record's query fails with `Error::StrictLoading` and sends
                 /// nothing.
-                pub fn related<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::Rows<R::Target>
+                pub fn related<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsIn<R>
                 where
                     R: #p::Relation<Source = #model>,
                 {
@@ -9949,7 +10043,7 @@ impl<'a> Generator<'a> {
                 }
 
                 /// [`Self::related`] without the target's default scope.
-                pub fn related_unscoped<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::Rows<R::Target>
+                pub fn related_unscoped<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsIn<R>
                 where
                     R: #p::Relation<Source = #model>,
                 {
@@ -9960,7 +10054,7 @@ impl<'a> Generator<'a> {
                 pub fn related_through<R>(
                     &self,
                     relation: R,
-                ) -> #p::Query<R::Target, R::Scope, <R::Target as #p::Model>::DefaultLoads>
+                ) -> #p::Query<R::Target, R::Scope, #p::LazyLoads<R>>
                 where
                     R: #p::ThroughScope<Source = #model, Card = #p::Many>,
                 {

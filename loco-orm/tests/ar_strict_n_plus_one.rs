@@ -158,14 +158,14 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let error = review.related(Review::book).one(db).await.unwrap_err();
     assert!(is_violation(&error, "Review", "book"), "{error:?}");
 
-    // The same mark called before the `with` does not reach it (order matters): documented.
+    // The mark called before the `with` reaches it too (D1346: call order no longer matters).
     let authors = Author::query()
         .strict_loading()
         .with(Author::books)
         .all(db)
         .await?;
     assert!(authors[0].is_strict_loading());
-    assert!(!authors[0].books()[0].is_strict_loading());
+    assert!(authors[0].books()[0].is_strict_loading());
     Ok(())
 }
 

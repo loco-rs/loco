@@ -196,6 +196,14 @@ pub trait Cardinality: Send + Sync + 'static {
     type Rows<M: Model>;
     #[doc(hidden)]
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M>;
+    /// [`Cardinality::Rows`] for the target of the relation `R`: the load list also carries the mark
+    /// of a relation declared `strict_loading` (D1345).
+    #[doc(hidden)]
+    type RowsIn<R: Relation<Card = Self>>;
+    #[doc(hidden)]
+    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R>
+    where
+        Self: Sized;
     /// The wrapped form of exactly one item.
     #[doc(hidden)]
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T>;
@@ -235,6 +243,12 @@ impl Cardinality for One {
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
     }
+    type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+        query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            <R::Target as Model>::__default_loads(),
+        ))
+    }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = T;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> T {
         item
@@ -256,6 +270,12 @@ impl Cardinality for OptionalOne {
     type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
+    }
+    type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+        query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            <R::Target as Model>::__default_loads(),
+        ))
     }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Option<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Option<T> {
@@ -288,6 +308,10 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.readonly()
     }
+    type RowsIn<R: Relation<Card = Self>> = crate::query::ReadonlyQuery<R::Target>;
+    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+        query.readonly()
+    }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = C::Wrap<crate::query::Readonly<T>>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T> {
         C::single(crate::query::Readonly::new(item))
@@ -317,6 +341,12 @@ impl Cardinality for Many {
     type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
+    }
+    type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+        query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            <R::Target as Model>::__default_loads(),
+        ))
     }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Vec<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Vec<T> {
@@ -1774,6 +1804,11 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
         owner: &R::Source,
         nested: N::Values,
     ) -> <Self::Set<N> as LoadSet<R::Target>>::Values;
+    /// The load list of `record.related(rel)`: the target's default loads `L`, plus the mark a
+    /// relation declared `strict_loading` puts on the rows it reaches (D1345).
+    type Lazy<L: LoadSet<R::Target>>: LoadSet<R::Target>;
+    /// [`Inverse::Lazy`] as a value.
+    fn lazy<L: LoadSet<R::Target>>(loads: L) -> Self::Lazy<L>;
     /// The inverse relation, when one was declared.
     fn info() -> Option<RelationInfo>;
     /// Whether an inverse exists (Rails `has_inverse?`); a polymorphic one has no single
@@ -1795,6 +1830,10 @@ impl<R: Relation> Inverse<R> for PolymorphicInverse {
     fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
         nested
     }
+    type Lazy<L: LoadSet<R::Target>> = L;
+    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
+        loads
+    }
     fn info() -> Option<RelationInfo> {
         None
     }
@@ -1812,6 +1851,10 @@ impl<R: Relation> Inverse<R> for NoInverse {
     type Set<N: LoadSet<R::Target>> = N;
     fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
         nested
+    }
+    type Lazy<L: LoadSet<R::Target>> = L;
+    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
+        loads
     }
     fn info() -> Option<RelationInfo> {
         None
@@ -1834,6 +1877,10 @@ where
     ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
         <I::Card as Cardinality>::seed::<I, N>(owner, nested)
     }
+    type Lazy<L: LoadSet<R::Target>> = L;
+    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
+        loads
+    }
     fn info() -> Option<RelationInfo> {
         Some(RelationInfo::of::<I>())
     }
@@ -1853,10 +1900,81 @@ where
     fn values<N: LoadSet<R::Target>>(_owner: &R::Source, nested: N::Values) -> N::Values {
         nested
     }
+    type Lazy<L: LoadSet<R::Target>> = L;
+    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
+        loads
+    }
     fn info() -> Option<RelationInfo> {
         Some(RelationInfo::of::<I>())
     }
 }
+
+/// An inverse as `#[model]` writes it for every relation: what the target model marks its rows
+/// with by default (`#[model(strict_loading_by_default)]`, D1345) goes in front of the loads of
+/// the rows the relation reaches.
+#[doc(hidden)]
+pub struct Declared<I>(PhantomData<fn() -> I>);
+
+impl<R, I> Inverse<R> for Declared<I>
+where
+    R: Relation,
+    I: Inverse<R>,
+{
+    type Set<N: LoadSet<R::Target>> = <R::Target as Model>::ByDefault<I::Set<N>>;
+    fn values<N: LoadSet<R::Target>>(
+        owner: &R::Source,
+        nested: N::Values,
+    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
+        <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
+    }
+    type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
+    fn lazy<L: LoadSet<R::Target>>(loads: L) -> Self::Lazy<L> {
+        I::lazy(loads)
+    }
+    fn info() -> Option<RelationInfo> {
+        I::info()
+    }
+    fn declared() -> bool {
+        I::declared()
+    }
+}
+
+/// [`Declared`] for a relation written `strict_loading` (Rails `has_many :x, strict_loading:
+/// true`, D1345): the rows it reaches, by preload or by `related`, carry the [`StrictMark`].
+#[doc(hidden)]
+pub struct DeclaredStrict<I>(PhantomData<fn() -> I>);
+
+impl<R, I> Inverse<R> for DeclaredStrict<I>
+where
+    R: Relation,
+    I: Inverse<R>,
+{
+    type Set<N: LoadSet<R::Target>> = (StrictMark, <R::Target as Model>::ByDefault<I::Set<N>>);
+    fn values<N: LoadSet<R::Target>>(
+        owner: &R::Source,
+        nested: N::Values,
+    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
+        (
+            (),
+            <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested)),
+        )
+    }
+    type Lazy<L: LoadSet<R::Target>> = (StrictMark, I::Lazy<L>);
+    fn lazy<L: LoadSet<R::Target>>(loads: L) -> Self::Lazy<L> {
+        (StrictMark, I::lazy(loads))
+    }
+    fn info() -> Option<RelationInfo> {
+        I::info()
+    }
+    fn declared() -> bool {
+        I::declared()
+    }
+}
+
+/// The load list of `record.related(rel)`.
+#[doc(hidden)]
+pub type LazyLoads<R> =
+    <<R as Relation>::Inv as Inverse<R>>::Lazy<<<R as Relation>::Target as Model>::DefaultLoads>;
 
 /// The slot of a loaded row that holds the row it was loaded through (the inverse of the
 /// relation it was loaded by). A loader fills it; a query of `related` fills it from the record
@@ -2155,17 +2273,160 @@ where
     }
 }
 
-/// A polymorphic reference loads rows of several models; their nested loads are not rewritten.
+/// A polymorphic reference loads rows of several models: the mark reaches what is loaded under
+/// each of them (`under`), D1346. The reference's own rows are `T` records without a load list,
+/// so they carry no mark.
 impl<M, B, N, Mk> MarkHead<M, Mk> for MorphWith<B, N>
 where
     M: Model,
     B: Load<M>,
     B::Value: Sync,
+    N: UnderSet<B::Value> + MarkUnders<Mk>,
+    N::Out: UnderSet<B::Value>,
+{
+    type Out = MorphWith<B, N::Out>;
+    fn mark_head(self, mark: &Mk) -> Self::Out {
+        MorphWith {
+            base: self.base,
+            nested: self.nested.mark_unders(mark),
+        }
+    }
+}
+
+/// The `under` list of a polymorphic preload with the mark added below each target model.
+#[doc(hidden)]
+pub trait MarkUnders<Mk> {
+    /// The list after the rewrite.
+    type Out;
+    #[doc(hidden)]
+    fn mark_unders(self, mark: &Mk) -> Self::Out;
+}
+
+impl<Mk> MarkUnders<Mk> for () {
+    type Out = ();
+    fn mark_unders(self, _mark: &Mk) {}
+}
+
+impl<Mk, T, L, Rest> MarkUnders<Mk> for (Under<T, L>, Rest)
+where
+    T: Model,
+    L: MarkHead<T, Mk>,
+    Rest: MarkUnders<Mk>,
+{
+    type Out = (Under<T, L::Out>, Rest::Out);
+    fn mark_unders(self, mark: &Mk) -> Self::Out {
+        (
+            Under {
+                load: self.0.load.mark_head(mark),
+                _target: PhantomData,
+            },
+            self.1.mark_unders(mark),
+        )
+    }
+}
+
+/// What a head of a load list does to an include added after it (D1346): a strict mark marks
+/// it, so a mark called before `with(..)` reaches the include too; any other head leaves it.
+#[doc(hidden)]
+pub trait AdoptHead<M: Model, X: Load<M>>: Load<M> {
+    /// The added head after this one has been through it.
+    type Out: Load<M>;
+    #[doc(hidden)]
+    fn adopt(&self, added: X) -> Self::Out;
+}
+
+impl<M: Model, X: MarkHead<M, StrictMark>> AdoptHead<M, X> for StrictMark {
+    type Out = X::Out;
+    fn adopt(&self, added: X) -> X::Out {
+        added.mark_head(&StrictMark)
+    }
+}
+
+impl<M: Model, X: MarkHead<M, NPlusOneMark>> AdoptHead<M, X> for NPlusOneMark {
+    type Out = X::Out;
+    fn adopt(&self, added: X) -> X::Out {
+        added.mark_head(&NPlusOneMark)
+    }
+}
+
+impl<R: Relation, N, X: Load<R::Source>> AdoptHead<R::Source, X> for Include<R, N>
+where
+    Include<R, N>: Load<R::Source>,
+{
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<R: Relation, N, X: Load<R::Source>> AdoptHead<R::Source, X> for JoinedNested<Include<R, N>>
+where
+    JoinedNested<Include<R, N>>: Load<R::Source>,
+{
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<R: Relation, X: Load<R::Source>> AdoptHead<R::Source, X> for WithCount<R> {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<I: Relation, X: Load<I::Source>> AdoptHead<I::Source, X> for Seeded<I> {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<M, B, N, X> AdoptHead<M, X> for MorphWith<B, N>
+where
+    M: Model,
+    X: Load<M>,
+    B: Load<M>,
+    B::Value: Sync,
     N: UnderSet<B::Value>,
 {
-    type Out = Self;
-    fn mark_head(self, _mark: &Mk) -> Self {
-        self
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+/// The head `X` after the load list `L` of `M` has marked it.
+#[doc(hidden)]
+pub type Adopted<M, L, X> = <L as Adopt<M, X>>::Out;
+
+/// A load list that a head added later goes through: each strict mark in it marks the head.
+#[doc(hidden)]
+pub trait Adopt<M: Model, X: Load<M>>: LoadSet<M> {
+    /// The added head after the list's marks.
+    type Out: Load<M>;
+    #[doc(hidden)]
+    fn adopt(&self, added: X) -> Self::Out;
+}
+
+impl<M: Model, X: Load<M>> Adopt<M, X> for () {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<M, X, H, T> Adopt<M, X> for (H, T)
+where
+    M: Model,
+    X: Load<M>,
+    H: AdoptHead<M, X>,
+    T: Adopt<M, H::Out>,
+{
+    type Out = T::Out;
+    fn adopt(&self, added: X) -> T::Out {
+        self.1.adopt(self.0.adopt(added))
     }
 }
 
@@ -3129,9 +3390,16 @@ impl<R: Relation, N> Include<R, N> {
     }
 
     /// Also load a relation of the target rows.
-    pub fn with<P: Preload<R::Target>>(self, preload: P) -> Include<R, (P::Spec, N)> {
+    #[allow(clippy::type_complexity)]
+    pub fn with<P: Preload<R::Target>>(
+        self,
+        preload: P,
+    ) -> Include<R, (Adopted<R::Target, N, P::Spec>, N)>
+    where
+        N: Adopt<R::Target, P::Spec>,
+    {
         Include {
-            nested: (preload.into_load(), self.nested),
+            nested: (self.nested.adopt(preload.into_load()), self.nested),
             deleted: self.deleted,
             filter: self.filter,
             order: self.order,
