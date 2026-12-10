@@ -219,10 +219,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// it. `Comment::query().eager_load_as::<ChildrenComments, _, _>(Comment::children)` is
     /// `.. LEFT JOIN "comments" AS "children_comments" ON ..`; filter and order the joined rows
     /// with `ChildrenComments::col(Comment::label)`. The relation must be a single link.
-    pub fn eager_load_as<A, R, I>(
-        mut self,
-        _relation: R,
-    ) -> Query<M, S::Plus<Opt<A>>, (crate::load::Include<R, ()>, L)>
+    pub fn eager_load_as<A, R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<A>>, Eager<R, L>>
     where
         A: TableAlias<Model = R::Target>,
         R: Relation,
@@ -330,3 +327,6 @@ fn alias_join<R: Relation>(
     });
     ast.joins.extend(scope_joins);
 }
+
+/// An eager-loaded relation prepended to the loads `L` of a query.
+type Eager<R, L> = (crate::load::Include<R, ()>, L);

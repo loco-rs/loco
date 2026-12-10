@@ -2,6 +2,7 @@
 //! D1059): a generated column is read, never written, reflects as virtual or stored, can be
 //! added by `change_table`, and does not make a regular column of another table skip inserts.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+#![allow(non_snake_case, reason = "test names mirror the Rails test ids")]
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::{Migrations, Migrator};

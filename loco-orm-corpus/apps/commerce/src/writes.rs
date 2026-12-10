@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tokio::sync::Barrier;
 
-use crate::r#gen::{d2, dec, price_lines, Disc, NOW};
+use crate::r#gen::{d2, dec, price_lines, Disc};
 use crate::schema::*;
 use loco_orm::sql::{case, count, lower, not_exists, round, sum, Window};
 
@@ -63,10 +63,6 @@ impl Fail {
 }
 
 type R<T> = Result<T, Fail>;
-
-fn nows() -> String {
-    NOW.to_string()
-}
 
 fn m(d: Decimal) -> Value {
     Value::String(d2(d))
@@ -229,11 +225,10 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
     let disc = match &code {
         None => None,
         Some(c) => {
-            if let Some(min) = c.minimum_subtotal {
-                if subtotal < min {
+            if let Some(min) = c.minimum_subtotal
+                && subtotal < min {
                     return Err(Fail::Validation);
                 }
-            }
             Some(if c.kind == "percent" {
                 Disc::Percent(c.percent_off.unwrap_or(Decimal::ZERO))
             } else {
@@ -1346,7 +1341,7 @@ pub async fn s45(db: &Db) -> Value {
         .await
         .unwrap()
         .into_iter()
-        .filter_map(|(c, n)| c.map(|c| (*c.get(), n as i64)))
+        .filter_map(|(c, n)| c.map(|c| (*c.get(), n)))
         .collect();
     let spent: BTreeMap<i64, Decimal> = Order::filter(Order::status.in_list([
         "paid",

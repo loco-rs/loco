@@ -5,7 +5,6 @@
 //! write answers. A record that was not just written has no `Saved`: a write that changes
 //! nothing sends no statement and answers one with no changes.
 
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::Client;
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
 use loco_orm_conformance::ar::dy::{DyFirmCompany, DyNode};
@@ -188,7 +187,7 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
     let book = CrBook::new()
         .author_id(Id::new(3))
         .id(4)
-        .order_id(Some(i64::from(old_order.id)))
+        .order_id(Some(old_order.id))
         .shop_id(Some(old_order.shop_id))
         .create(&tx)
         .await
@@ -207,7 +206,7 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
         .clone()
         .change()
         .shop_id(Some(new_order.shop_id))
-        .order_id(Some(i64::from(new_order.id)));
+        .order_id(Some(new_order.id));
     check("L1799", &assigned.association_changed(CrBook::order));
     check(
         "L1800",

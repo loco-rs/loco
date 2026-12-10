@@ -11,7 +11,7 @@ use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as ReplyTopic, WhichTopic
 use loco_orm_conformance::ar::assoc::{j1, t3, Account, AsRails, Client, Company};
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{CpkBook, Customer, Developer, Topic};
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -21,11 +21,6 @@ fn first_bind() -> &'static str {
         OracleDialect::Postgres => "$1",
         OracleDialect::Sqlite => "?",
     }
-}
-
-/// A row loco-orm cannot express yet: the report records the gap on whichever dialect runs.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
 /// `assert_queries_match(/ORDER BY .. /i) { .. }`: `None` when a statement matches, as Rails records

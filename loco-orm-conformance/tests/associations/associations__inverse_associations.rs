@@ -11,7 +11,6 @@
 //! or `has_many_inversing` is `na(R17)` under D110 and has no test here.
 //!
 //! Rows left as `known_gap` have their slug in `research/orm-eval/state/GAPS-PP.md`.
-use crate::common::gap;
 use loco_orm::{has_inverse, inverse_of};
 use loco_orm_conformance::ar::assoc::i1::{
     reflection, AdminAccount, Bulb, Car, Club, Comment, Face, FacePolymorphicHumanRecord, Human,
@@ -593,13 +592,13 @@ async fn wrong_parent_interest(
         .into_iter()
         .find(|i| i.id == interest.id)
         .unwrap();
-    let found_human = found
+
+    found
         .related(Interest::human)
         .first(tx)
         .await
         .unwrap()
-        .unwrap();
-    found_human
+        .unwrap()
 }
 
 #[tokio::test]

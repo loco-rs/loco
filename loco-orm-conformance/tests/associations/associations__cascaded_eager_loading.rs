@@ -3,7 +3,6 @@
 //! `includes(posts: :comments)` is `.with(Author::posts.with(Post::comments))`: one statement per
 //! level (D61), and the loaded accessors (`posts()`, `comments()`) read memory only. The rows of
 //! unit IJ (D195) use the models of `ar::ij`; the rows that still gap name their slug.
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::f1::{
     Author as F1Author, Category, Comment as F1Comment, Post as F1Post, Vertex,
 };
@@ -488,9 +487,7 @@ mod sti {
         "edges",
         "topics",
     ];
-    use loco_orm_conformance::ar::assoc::t3::{
-        Author, Post, Reply, SpecialComment, Topic, VerySpecialComment,
-    };
+    use loco_orm_conformance::ar::assoc::t3::{Author, Post, Reply, SpecialComment, Topic};
 
     /// `Topic.includes(:replies).order("topics.id")`.
     #[tokio::test]

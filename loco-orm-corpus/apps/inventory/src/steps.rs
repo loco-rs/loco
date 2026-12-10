@@ -122,10 +122,7 @@ async fn w02(db: &Db) -> Value {
         .join(StockLevel::warehouse)
         .join(StockLevel::product)
         .group_by(Warehouse::id)
-        .select((
-            Warehouse::id,
-            sum(Product::unit_cost * cast::<Decimal, _>(StockLevel::on_hand)),
-        ))
+        .select((Warehouse::id, sum(Product::unit_cost * StockLevel::on_hand)))
         .order_by(Warehouse::id)
         .all(db)
         .await
@@ -396,7 +393,7 @@ async fn w12(db: &Db) -> Value {
     let rows: Vec<(String, Option<i64>, i32)> = StockLevel::query()
         .join(StockLevel::product)
         .group_by(Product::id)
-        .having(sum(StockLevel::on_hand).lt(cast::<i64, _>(Product::reorder_point)))
+        .having(sum(StockLevel::on_hand).lt(Product::reorder_point))
         .select((
             Product::sku,
             sum(StockLevel::on_hand),

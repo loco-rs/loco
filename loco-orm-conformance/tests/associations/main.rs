@@ -3,7 +3,7 @@
 //!
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/associations/<module>.rs`) when porting its first test.
-#![allow(non_snake_case)]
+#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
 #![recursion_limit = "512"]
 
 mod common;
@@ -27,6 +27,7 @@ mod associations__eager;
 mod associations__has_many_h3;
 mod associations__has_many_h4;
 mod associations__has_many_hm;
+mod associations__sx_unsaved;
 mod associations_a6;
 mod associations_a6_gaps;
 mod associations_as;

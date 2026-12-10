@@ -776,7 +776,7 @@ async fn query_cache__test_query_serialized_string() {
     raw::execute(ddl).run(&tx).await.unwrap();
     // `YAMLObj.create!(payload: "payload")`, then `YAMLObj.find_by!(payload: "payload")`: the
     // string is bound as its YAML text, both on the INSERT and in the WHERE.
-    let made = YamlObj::new()
+    let _made = YamlObj::new()
         .payload(Coded::<YamlText>("payload".to_owned()))
         .create(&tx)
         .await

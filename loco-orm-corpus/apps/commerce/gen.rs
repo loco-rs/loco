@@ -10,8 +10,6 @@ use sqlx::{Connection, SqliteConnection};
 use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 
-pub const NOW: &str = "2025-11-28 14:00:00.000000";
-
 pub fn now() -> NaiveDateTime {
     dt(2025, 11, 28, 14, 0, 0, 0)
 }
@@ -163,32 +161,12 @@ type Row = Vec<Arg>;
 #[derive(Default)]
 struct Tables {
     warehouses: Vec<Row>,
-    customers: Vec<(
-        i64,
-        String,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-        bool,
-        Option<i64>,
-        NaiveDateTime,
-    )>,
+    customers: Vec<CustomerRow>,
     addresses: Vec<Row>,
     products: Vec<Row>,
     variants: Vec<Row>,
     levels: Vec<(i64, i64, i64)>, // id, variant, warehouse
-    codes: Vec<(
-        i64,
-        String,
-        String,
-        Option<Decimal>,
-        Option<Decimal>,
-        Option<Decimal>,
-        Option<i64>,
-        NaiveDateTime,
-        Option<NaiveDateTime>,
-        NaiveDateTime,
-    )>,
+    codes: Vec<CodeRow>,
     orders: Vec<Row>,
     lines: Vec<Row>,
     payments: Vec<Row>,
@@ -269,14 +247,7 @@ struct Ctx {
     line_id: i64,
     pay_id: i64,
     // phase movements: (level, delta, reason, order, note, at)
-    phase_movs: Vec<(
-        i64,
-        i64,
-        &'static str,
-        Option<i64>,
-        Option<String>,
-        NaiveDateTime,
-    )>,
+    phase_movs: Vec<PhaseMov>,
     // per-level sums (on_hand, reserved) from order movements of the phase
     sums: BTreeMap<i64, (i64, i64)>,
 }
@@ -459,10 +430,85 @@ pub fn lookup_title(sku: &str) -> String {
     sku.to_string()
 }
 
+type CustomerRow = (
+    i64,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    bool,
+    Option<i64>,
+    NaiveDateTime,
+);
+type CodeRow = (
+    i64,
+    String,
+    String,
+    Option<Decimal>,
+    Option<Decimal>,
+    Option<Decimal>,
+    Option<i64>,
+    NaiveDateTime,
+    Option<NaiveDateTime>,
+    NaiveDateTime,
+);
+type PhaseMov = (
+    i64,
+    i64,
+    &'static str,
+    Option<i64>,
+    Option<String>,
+    NaiveDateTime,
+);
+type AnchorCust = (
+    i64,
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    bool,
+    Option<i64>,
+);
+type AnchorProd = (
+    i64,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    Option<i64>,
+);
+type AnchorVar = (
+    i64,
+    i64,
+    &'static str,
+    &'static str,
+    i64,
+    Option<&'static str>,
+    Option<NaiveDateTime>,
+);
+type AnchorCode = (
+    i64,
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    Option<&'static str>,
+    Option<&'static str>,
+    Option<i64>,
+    NaiveDateTime,
+    Option<NaiveDateTime>,
+);
+type ShapeProd = (
+    i64,
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    Option<&'static str>,
+    &'static str,
+    Option<i64>,
+);
+
 struct Level {
     id: i64,
-    variant: i64,
-    wh: i64,
 }
 
 /// Seed `url` (a `sqlite:` URL whose schema Loco's migrations already created).
@@ -503,7 +549,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
 
     // ---- customers, addresses (anchors)
     let cust_created = |id: i64| dt(2021, 1, 1, 0, 0, 0, 0) + Duration::days(id);
-    let anchor_custs: [(i64, &str, &str, Option<&str>, bool, Option<i64>); 5] = [
+    let anchor_custs: [AnchorCust; 5] = [
         (1, "alice@shop.test", "Alice", Some("Adams"), true, Some(1)),
         (2, "bob@shop.test", "Bob", Some("Brown"), false, Some(2)),
         (3, "carol@shop.test", "Carol", Some("Cruz"), false, Some(3)),
@@ -624,7 +670,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     // ---- products / variants (anchors)
     let pub_at = dt(2023, 1, 1, 0, 0, 0, 0);
     // id, handle, title, status, vendor, price, compare
-    let prods: [(i64, &str, &str, &str, &str, &str, Option<i64>); 8] = [
+    let prods: [AnchorProd; 8] = [
         (
             1,
             "classic-tee",
@@ -727,15 +773,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         ]);
     }
     // id, product, sku, title, position, price_override, discontinued
-    let vars: [(
-        i64,
-        i64,
-        &str,
-        &str,
-        i64,
-        Option<&str>,
-        Option<NaiveDateTime>,
-    ); 11] = [
+    let vars: [AnchorVar; 11] = [
         (1, 1, "TEE-S", "Small", 1, None, None),
         (2, 1, "TEE-M", "Medium", 2, None, None),
         (3, 1, "TEE-L", "Large", 3, Some("27.00"), None),
@@ -811,17 +849,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
 
     // ---- discount codes (anchors)
     let codes_created = dt(2024, 12, 1, 0, 0, 0, 0);
-    let anchor_codes: [(
-        i64,
-        &str,
-        &str,
-        Option<&str>,
-        Option<&str>,
-        Option<&str>,
-        Option<i64>,
-        NaiveDateTime,
-        Option<NaiveDateTime>,
-    ); 6] = [
+    let anchor_codes: [AnchorCode; 6] = [
         (
             1,
             "BlackFriday",
@@ -948,7 +976,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         shipping: dec(shipping),
         pays,
         idem: None,
-        ship_addr: cust.and_then(|x| if x <= 4 { Some(x) } else { None }),
+        ship_addr: cust.filter(|&x| x <= 4),
         note: None,
         cancelled_at: None,
         mode,
@@ -1135,15 +1163,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     c.line_id = 99;
     c.pay_id = 99;
     // shape products 100-109 (json, unicode, str, int/dec shapes)
-    let shape_prods: [(
-        i64,
-        &str,
-        &str,
-        Option<&str>,
-        Option<&str>,
-        &str,
-        Option<i64>,
-    ); 10] = [
+    let shape_prods: [ShapeProd; 10] = [
         (
             100,
             "shape-json-null",
@@ -1389,14 +1409,14 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             level: None,
         }
     };
-    let mut shape_order = |c: &mut Ctx,
-                           id: i64,
-                           cust: Option<i64>,
-                           status: &'static str,
-                           placed: NaiveDateTime,
-                           lines: Vec<LineSpec>,
-                           shipping: &str,
-                           note: Option<&str>| {
+    let shape_order = |c: &mut Ctx,
+                       id: i64,
+                       cust: Option<i64>,
+                       status: &'static str,
+                       placed: NaiveDateTime,
+                       lines: Vec<LineSpec>,
+                       shipping: &str,
+                       note: Option<&str>| {
         let email = cust
             .map(|x| format!("tie-{x}@shape.test"))
             .unwrap_or_else(|| format!("guest-{id}@shape.test"));
@@ -1665,11 +1685,7 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             let n_lv = rng.range(1, 3);
             let mut lvls = vec![];
             for w in 0..n_lv {
-                lvls.push(Level {
-                    id: lvl_id,
-                    variant: var_id,
-                    wh: bulk_wh[w as usize].0,
-                });
+                lvls.push(Level { id: lvl_id });
                 c.t.levels.push((lvl_id, var_id, bulk_wh[w as usize].0));
                 lvl_id += 1;
             }

@@ -510,7 +510,7 @@ async fn autosave_association__test_should_merge_errors_on_the_associated_models
         Graph::update(ship.clone().change().name(None::<String>)),
     );
     let errors = graph.validate().unwrap_err();
-    check("L1722", &(errors.len() > 0));
+    check("L1722", &(!errors.is_empty()));
     check(
         "L1723",
         &(errors.on_assoc(Pirate::ship, Ship::name).count() > 0),
@@ -561,7 +561,7 @@ async fn autosave_association__test_should_still_raise_an_activerecordrecord_inv
 #[tokio::test]
 async fn autosave_association__test_mark_for_destruction_is_ignored_without_autosave_true() {
     let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
+    let _tx = cx.tx().await;
     // `ShipWithoutNestedAttributes` has no autosave on `parts`: a built part marked for
     // destruction is still an invalid new record.
     let graph = Graph::create(Ship::new().name("The Black Flag"))
@@ -651,7 +651,7 @@ async fn autosave_association__test_should_merge_errors_on_the_associated_model_
         Graph::update(pirate.clone().change().catchphrase(None::<String>)),
     );
     let errors = graph.validate().unwrap_err();
-    check("L1949", &(errors.len() > 0));
+    check("L1949", &(!errors.is_empty()));
     check("L1950", &(errors.on(Ship::name).count() > 0));
     check(
         "L1951",
