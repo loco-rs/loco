@@ -190,3 +190,7 @@ path = "apps/errors/src/main.rs"
 [[bin]]
 name = "sanitize"
 path = "apps/sanitize/src/main.rs"
+
+[[bin]]
+name = "dbcascade"
+path = "apps/dbcascade/src/main.rs"
