@@ -106,7 +106,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | BE | 1fa511823 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b) | D1985-D1990, D2030-D2031 |
 | HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
-| AH | b384c3c69 (stack: c01866016; D2050 pg schema rows, D2051 quoting audit + in_quoting assertion fix; SR takes BE ddl.rs on overlap) | |
+| AH | 9fdfb43d9 (stack: c01866016, b384c3c69; D2050-D2052: pg schema rows, quoting audit + in_quoting fix, pool-config audit) | |
 | QR | 67998f905 | adds tools/shard.sh |
 | CO | ae6045388, pending dup-check (D1622-D1624: char(n) statement-cache fix in driver/postgres.rs, commerce race ids masked, so_features stack overflow; social flake under investigation; base reds handed to BE) | |
 | BK | e3196a2f2 | D1457 db-error/truncate/hints/multi-db audit |
@@ -128,15 +128,15 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | AR | bd7422dda for b160. Next: database_configurations (hash_config 36, resolver 16, merge_and_resolve_default_url_config 11) | D2020-D2029 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
 | BE | 53b57e81b + 1a4f067ec + 4483c5632 + 8a9e2800b + 1fa511823 (D1985-D1990, D2030-D2031: warnings, custom (multi)range, uuid rows, range schema dump, pg schema rows + 2 ddl.rs fixes, base reds qr/py_pg_rename_table, in_quoting, proof_pg fixed; rake rows already covered) for b160. Next: fixtures_test 82, fixture_set/file_test 11 | D2060-D2079 |
-| AG | PG array rows, then adapter_test 26 | D1373+, then D2030-2039 |
+| AG | PG array rows, then adapter_test 26 | D1373+, then D2080-2089 (D2030-2031 taken by BE) |
 | HP | SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
 | SX | standing: keep api_scan at 0 after each batch | D1133+ |
 | ST | mutation passes on render/select.rs, expr.rs, driver/mod.rs SQLSTATE mapping | D1427+ |
-| BK | e3196a2f2 (D1457 audit, adapter_truncate tests) for b160. Next: finish KPI8 bk run (15/60), then adapter_test 31, adapter_prevent_writes 13, connection_pool 15 | D1458-D1469 |
+| BK | e3196a2f2 (D1457 audit, adapter_truncate tests) for b160. Next: finish KPI8 bk run (15/60), then adapter_prevent_writes 13, connection_pool 15 | D1458-D1469 |
 | IN | small PG buckets: infinity, foreign-table, network, extensions, money, serial, interval, enum-ddl, citext, bit-string, session-variables | |
 | CM | KPI12: largest gaps FS 1925, FC 921, FE ~393, SE 105, SC 89 (2-way 2414/7650) | |
 | RF | encryption.rs mutants at -j1 | |
-| AH | deferred(pool-config) 51 except connection_pool_test (BK) | D2052-D2059 |
+| AH | sqlite3 transaction_test 8 + create_folder 1 (sqlite-config); pool-config compile-fail proposals pending row ids | D2053-D2059 |
 | QR, CO | flake sweeps | |
 | CB | KPI8 | |
 | MG | on_unimplemented guide pointers | |
