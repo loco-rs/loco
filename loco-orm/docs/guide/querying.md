@@ -2276,12 +2276,34 @@ targets): `has_many(patients: Patient, through = appointments, source = patient,
 
 `Query::delete_all` is one DELETE: no hooks and no counter caches. A record's `delete` runs its `before_delete` hook, its `dependent` children and its counter caches. A foreign key update moves the counter cache from the old parent to the new one.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "topics")]
+# #[has_many(replies: Reply, foreign_key = parent_id, counter_cache = replies_count)]
+# pub struct Topic { pub id: Id<Topic>, #[column(default)] pub replies_count: i32 }
+# #[model(table = "replies")]
+# #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
+# pub struct Reply { pub id: Id<Reply>, pub parent_id: Id<Topic> }
+# #[model(table = "cars")]
+# #[has_many(funky_bulbs: FunkyBulb, foreign_key = car_id)]
+# pub struct Car { pub id: Id<Car> }
+# #[model(table = "funky_bulbs")]
+# pub struct FunkyBulb { pub id: Id<FunkyBulb>, pub car_id: Option<Id<Car>> }
+# async fn run(db: &Db) -> Result<()> {
+# let car: Car = any();
+# let reply: Reply = any();
+# let other: Topic = any();
+# let tx = db.begin().await?;
 // One DELETE, the FunkyBulb hook never runs.
 let n = car.related(Car::funky_bulbs).delete_all(&tx).await?;
 // Moving a reply moves `replies_count` from the old topic to the new one.
 reply.change().parent_id(other.id).update(&tx).await?;
 // A belongs_to without `counter_cache` leaves the parent's `*_count` column alone.
+# Ok(()) }
 ```
 
 ## 45. Unique values and validation contexts
@@ -2649,7 +2671,11 @@ over the same table that names its own kind and its descendants'. A subtype's ev
 `unscoped()` and association load included, adds `WHERE kind IN (..)`; its create writes its own
 kind. `becomes` reads a row as a sibling, and a `#[sti_enum]` family says what a base row is.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 #[db_enum]
 pub enum Kind { #[stored("Dog")] Dog, #[stored("Puppy")] Puppy, #[stored("Cat")] Cat }
 
@@ -2659,17 +2685,22 @@ pub struct Animal { pub id: Id<Animal>, pub kind: Option<Kind>, pub name: String
 #[model(table = "animals", sti(column = kind, kinds = [Kind::Dog, Kind::Puppy]))]
 pub struct Dog { pub id: Id<Dog>, pub kind: Kind, pub name: String }
 
+#[model(table = "animals", sti(column = kind, kinds = [Kind::Puppy]))]
+pub struct Puppy { pub id: Id<Puppy>, pub kind: Kind, pub name: String }
+
 #[model(table = "animals", sti(column = kind, kinds = [Kind::Cat]))]
 pub struct Cat { pub id: Id<Cat>, pub kind: Kind, pub name: String }
 
 #[sti_enum(base = Animal, kind = Kind, column = kind)]
 pub enum AnyAnimal { #[base] Animal(Animal), Dog(Dog), Puppy(Puppy), Cat(Cat) }
-
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
 let rex = Dog::new().name("Rex").create(db).await?;          // kind = 'Dog'
 let dogs = Dog::query().count(db).await?;                    // WHERE kind IN ('Dog', 'Puppy')
 let all = AnyAnimal::all(Animal::query(), db).await?;        // each row as its subtype
 let cat: Cat = rex.becomes()?;                               // keeps kind = 'Dog' (Rails becomes)
 let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
+# Ok(()) }
 ```
 
 `rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking (D445): the `Cat` still holds
@@ -2841,11 +2872,26 @@ The writers of §49 are the way to change a `has_one`, a `belongs_to` or a
 current target from the database (`firm.reload_account`), and `build` on a `belongs_to`
 is a create shape for the target that writes nothing.
 
-```rust,ignore
-let captain = team.assoc(Team::captain).create(Player::new().name("Cy"), &db).await?;
-let fresh = team.assoc(Team::captain).reload(&db).await?;          // Option<Player>
-let green = player.assoc(Player::team).build(Team::new().name("Greens")).create(&db).await?;
-let player = player.assoc(Player::team).set(&green, &db).await?;   // store the key
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "teams")]
+# #[has_one(captain: Player, foreign_key = team_id, dependent = nullify)]
+# pub struct Team { pub id: Id<Team>, pub name: String }
+# #[model(table = "players")]
+# #[belongs_to(team: Team)]
+# pub struct Player { pub id: Id<Player>, pub team_id: Option<Id<Team>>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+# let team: Team = any();
+# let player: Player = any();
+let captain = team.assoc(Team::captain).create(Player::new().name("Cy"), db).await?;
+let fresh = team.assoc(Team::captain).reload(db).await?;          // Option<Player>
+let green = player.assoc(Player::team).build(Team::new().name("Greens")).create(db).await?;
+let player = player.assoc(Player::team).set(&green, db).await?;   // store the key
+# Ok(()) }
 ```
 
 `developer.projects = [..]` and `developer.project_ids = [..]` over a
@@ -2854,9 +2900,24 @@ exactly those targets are linked. The join rows of the targets that left go in o
 `DELETE`, one `INSERT` per new target, and the target rows are not touched. A key with no
 row is `NotFound` and nothing changes.
 
-```rust,ignore
-team.assoc(Team::tags).replace(&[a, b], &db).await?;
-team.assoc(Team::tags).set_ids([a.id], &db).await?;
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "teams")]
+# #[has_and_belongs_to_many(tags: Tag, join_table = "tags_teams")]
+# pub struct Team { pub id: Id<Team>, pub name: String }
+# #[model(table = "tags")]
+# pub struct Tag { pub id: Id<Tag>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+# let team: Team = any();
+# let a: Tag = any();
+# let b: Tag = any();
+team.assoc(Team::tags).replace(&[a.clone(), b.clone()], db).await?;
+team.assoc(Team::tags).set_ids([a.id], db).await?;
+# Ok(()) }
 ```
 
 ## 59. Dirty tracking and `create_with`
@@ -2866,7 +2927,14 @@ A record never changes in place, so "dirty" lives on the changeset that would ch
 `update`. Columns are the typed constants; a setter that gives a column the value it
 already has is not a change.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let bird: Bird = any();
 let change = bird.clone().change().name("cock").legs(2);   // legs already 2
 change.is_changed();                          // true
 change.changed();                             // [name] (typed ColumnRef, `.is(Bird::name)`)
@@ -2879,7 +2947,8 @@ let saved = bird.change().name("cock").color("grey").update_saved(db).await?;
 saved.has_saved_changes();                    // true
 saved.saved_change_to(Bird::color);           // Some((None, Some("grey")))
 saved.attribute_before_last_save(Bird::name); // Some("hen")
-saved.name;                                   // the record, as stored
+saved.name.clone();                                   // the record, as stored
+# Ok(()) }
 ```
 
 `update_saved` and a create shape's `create_saved` answer a `Saved<M>`, which dereferences
@@ -2910,7 +2979,14 @@ with the owner's key and the condition's values. Run examples: `loco-orm/tests/y
 `accepts_nested_attributes_for` is a relation option plus a serde shape. Declare it where the
 relation is declared, and put `params` on the target so `#[model]` writes `<Model>Params`:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "ships", params)]
+# #[belongs_to(captain: Captain)]
+# pub struct Ship { pub id: Id<Ship>, pub name: Option<String>, pub captain_id: Option<Id<Captain>> }
 #[model(table = "captains", params)]
 #[has_many(birds: Bird, foreign_key = captain_id,
            nested(allow_destroy, limit = 10, reject_all_blank, index_errors))]
@@ -2918,7 +2994,15 @@ relation is declared, and put `params` on the target so `#[model]` writes `<Mode
 pub struct Captain { pub id: Id<Captain>, pub name: Option<String> }
 
 #[model(table = "birds", params)]
-pub struct Bird { pub id: Id<Bird>, pub name: Option<String>, pub color: String }
+pub struct Bird {
+    pub id: Id<Bird>,
+    pub name: Option<String>,
+    pub color: String,
+#   pub captain_id: Option<Id<Captain>>,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# Ok(()) }
 ```
 
 `BirdParams` is one nested record as a form or JSON body sends it: `id` (an existing record of
@@ -2927,16 +3011,31 @@ Rails), and one optional field per column. Unknown keys do not deserialize (Rail
 `UnknownAttributeError`). A collection arrives as a list, as Rails' `{"0": {..}, "1": {..}}` hash
 (read in the order written), or as one record's attributes. Apply them to a `Graph`:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "captains", params)]
+# #[has_many(birds: Bird, foreign_key = captain_id, nested(allow_destroy, limit = 10, index_errors))]
+# pub struct Captain { pub id: Id<Captain>, pub name: Option<String> }
+# #[model(table = "birds", params)]
+# pub struct Bird { pub id: Id<Bird>, pub name: Option<String>, pub color: String, pub captain_id: Option<Id<Captain>> }
+# async fn run(db: &Db) -> Result<()> {
+# let captain: Captain = any();
+# let bird: Bird = any();
+# let body: &str = "";
 #[derive(serde::Deserialize)]
 struct Form { birds: NestedMany<BirdParams> }          // what a Loco controller extracts
-let form: Form = serde_json::from_str(body)?;
+let form: Form = serde_json::from_str(body).expect("params");
 Graph::of(&captain)                                     // or Graph::update(captain.change()..)
     .nested(Captain::birds, form.birds)
-    .save(&db)                                          // one transaction
+    .save(db)                                          // one transaction
     .await?;
 BirdParams::new().name("Polly").color("green");         // the same shape built in Rust
 BirdParams::new().id(bird.id).destroy();                // an existing record, marked for destruction
+# Ok(()) }
 ```
 
 The rules are Rails' (`assign_nested_attributes_for_*`):
@@ -2967,7 +3066,28 @@ preload or a through hop reads only hounds, not just `keeper.related(Keeper::hou
 a subtype can be read as a query of its base (`widen`), which is Rails' `Post.where(..).or(SpecialPost.all)`,
 and `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[db_enum]
+# pub enum Kind { #[stored("Hound")] Hound, #[stored("Mutt")] Mutt }
+# #[model(table = "beasts", sti(column = kind))]
+# pub struct Beast { pub id: Id<Beast>, pub kind: Option<Kind>, pub name: String, pub keeper_id: Option<Id<Keeper>> }
+# #[model(table = "beasts", sti(column = kind, kinds = [Kind::Hound], within = [Beast, Loud]))]
+# #[belongs_to(keeper: Keeper)]
+# pub struct Hound { pub id: Id<Hound>, pub kind: Kind, pub name: String, pub keeper_id: Option<Id<Keeper>> }
+# #[model(table = "beasts", sti(column = kind, kinds = [Kind::Mutt], within = [Beast]))]
+# pub struct Mutt { pub id: Id<Mutt>, pub kind: Kind, pub name: String, pub keeper_id: Option<Id<Keeper>> }
+# #[model(table = "beasts", sti(column = kind))]
+# pub struct Loud { pub id: Id<Loud>, pub kind: Option<Kind>, pub name: String, pub keeper_id: Option<Id<Keeper>> }
+# #[model(table = "keepers")]
+# #[has_many(hounds: Hound, foreign_key = keeper_id)]
+# pub struct Keeper { pub id: Id<Keeper>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+# let tx = db.begin().await?;
 let keepers = Keeper::query().with(Keeper::hounds).all(db).await?;      // hounds only
 let joined = Keeper::query().join(Keeper::hounds).count(db).await?;     // ON .. AND kind = 'Hound'
 let rows = Beast::query()
@@ -2977,6 +3097,7 @@ let rows = Beast::query()
     .await?;
 Hound::query().create(Hound::new().name("Rex"), db).await?;            // kind = 'Hound'
 Mutt::insert_many([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind = 'Mutt'
+# Ok(()) }
 ```
 
 `widen` to a model over another table is `Error::Configuration` when the query runs. The tested
@@ -2995,7 +3116,19 @@ callback halts the write by returning `Err` (`Error::aborted::<Note>(Op::Create)
 returns the closure that is the after half. `Graph::save` is atomic (a savepoint inside an open
 transaction), so a child that halts takes the parent back out.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use std::time::Instant;
+# #[model(table = "notes", callbacks)]
+# pub struct Note { pub id: Id<Note>, pub title: Option<String> }
+# fn audit(_: &str) {}
+# fn audit_took(_: Id<Note>, _: Instant) {}
+# fn publish(_: Id<Note>) {}
+# async fn run(db: &Db) -> Result<()> {
 impl Callbacks for Note {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
@@ -3011,6 +3144,7 @@ impl Callbacks for Note {
             .after_commit_on(&[Op::Create], |note, _| publish(note.id));
     }
 }
+# Ok(()) }
 ```
 
 The tested version is `guide_example` in `loco-orm/tests/callbacks_chain.rs`.
@@ -3020,23 +3154,60 @@ The tested version is `guide_example` in `loco-orm/tests/callbacks_chain.rs`.
 `has_and_belongs_to_many` has no join model, so its writer proxy writes the join table by column.
 `dev.assoc(Dev::projects)` is the same proxy shape as `has_many … through`:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "devs")]
+# #[has_and_belongs_to_many(projects: Project, join_table = "devs_projects")]
+# pub struct Dev { pub id: Id<Dev>, pub name: String }
+# #[model(table = "projects")]
+# pub struct Project { pub id: Id<Project>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+# let dev: Dev = any();
+# let a: Project = any();
+# let b: Project = any();
 let projects = dev.assoc(Dev::projects);
 projects.push(&a, db).await?;                         // dev.projects << a
 projects.create(Project::new().name("c"), db).await?; // the target, then its join row
 projects.replace(&[b.clone()], db).await?;            // dev.projects = [b]
 projects.set_ids([a.id, b.id], db).await?;            // dev.project_ids = [..]
 projects.clear(db).await?;                            // join rows go, the projects stay
+# Ok(()) }
 ```
 
 A through link's scope is written on the join row (`club.assoc(Club::favorites).push(&m, db)`
 inserts `favorite = true` when `favorites` goes through `-> { where(favorite: true) }`), and
 `create_with` / `push_with` take the join row's other attributes explicitly:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "clubs")]
+# #[has_many(memberships: Membership, foreign_key = club_id)]
+# #[has_many(members: Member, through = memberships, source = member)]
+# pub struct Club { pub id: Id<Club>, pub name: String }
+# #[model(table = "members")]
+# #[has_one(membership: Membership, foreign_key = member_id)]
+# pub struct Member { pub id: Id<Member>, pub name: String }
+# #[model(table = "memberships")]
+# #[belongs_to(club: Club)]
+# #[belongs_to(member: Member)]
+# pub struct Membership {
+#     pub id: Id<Membership>, pub club_id: Id<Club>, pub member_id: Id<Member>,
+#     #[column(default)] pub note: Option<String>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let club: Club = any();
 club.assoc(Club::members)
     .create_with(Member::new().name("Cy"), Membership::new().note("founder"), db)
     .await?;
+# Ok(()) }
 ```
 
 On a `has_many … through`, `replace` links a target listed twice twice (Rails does) and adds only the missing links; on a habtm it links it once. `clear` and
@@ -3087,7 +3258,14 @@ bulk write runs once per batch without loading the rows. `load_async` starts a q
 returns a handle that is read later. Neither has an ambient connection: the executor is always
 an argument.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let rows: Vec<Post> = any();
 // One DELETE per batch; an unconstrained query batches by range (`id > 2 AND id <= 4`),
 // a constrained one by `id IN (..)`.
 let deleted = Post::filter(Post::id.gt(Id::new(2))).in_batches(1000).delete_all(db).await?;
@@ -3101,9 +3279,10 @@ Post::query().in_batches(2).order(BatchOrder::Desc).start(4).finish(2).load(true
 let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
 
 // Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
-let mut posts = Post::filter(Post::author_id.eq(1)).load_async(db);
+let mut posts = Post::filter(Post::author_id.eq(Id::new(1))).load_async(db);
 let mut count = Post::query().count_async(db);
 let (rows, count) = tokio::join!(posts.get(), count.get());
+# Ok(()) }
 ```
 
 On a pool that can run statements concurrently `load_async` spawns the query at once. A
@@ -3123,15 +3302,25 @@ The hook's first argument is an `AssociationUse`: the `model` the association is
 `association` name and the `context` (`UseContext`) that reached it. `used.message()` is Rails' report
 text, `The association Shop#old_items is deprecated, ...`.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# use std::sync::Arc;
+# #[model(table = "items")]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
 #[model(table = "shops")]
 #[has_many(items: Item)]
 #[has_many(old_items: Item, foreign_key = shop_id, deprecated)]
 pub struct Shop { pub id: Id<Shop>, pub name: String }
-
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let shop: Shop = any();
+# let id: Id<Shop> = any();
 // What a use does: `Warn` (hooks, else stderr), `Notify` (hooks only), `Raise` (an error).
 db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
-db.on_deprecated_association(|used, message| log::warn!("{message} ({:?})", used.context));
+db.on_deprecated_association(|used, message| eprintln!("{message} ({:?})", used.context));
 shop.related(Shop::old_items).all(db).await?;          // Method("old_items")
 Shop::query().join(Shop::old_items).count(db).await?;   // Join
 Shop::query().with(Shop::old_items).all(db).await?;     // Preload
@@ -3157,6 +3346,7 @@ for (sql, binds) in registry.queries() { /* EXPLAIN it */ }
 // Or send `EXPLAIN` for every collected statement (Rails `Shop.all.explain.count`):
 registry.set_collect(false);
 let plan = loco_orm::explain_collected(&registry, db).await?;
+# Ok(()) }
 ```
 
 ## 67. Bulk writes on the pool, records as rows, one upsert `set`
@@ -3221,7 +3411,17 @@ is the tested version of the first two.
 `impl Composed<Model> for Value`; `filter` takes its conditions, which are the ones Rails builds for
 `where(address: addr)`, `where(address: [a, b])` and `where(address: nil)`.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::AggregateInfo;
+# async fn run(db: &Db) -> Result<()> {
+# let home: Address = any();
+# let elm: Address = any();
+# let row: Note = any();
 struct Address { street: String, city: String }
 
 impl Composed<Note> for Address {
@@ -3232,12 +3432,17 @@ impl Composed<Note> for Address {
     fn compose(row: &Note) -> Option<Self> {            // `allow_nil: true`
         Some(Self { street: row.street.clone()?, city: row.city.clone()? })
     }
+    fn aggregate() -> AggregateInfo {
+        AggregateInfo::new::<Note, Self>("address")
+            .map(Note::street, "street").map(Note::city, "city").allow_nil()
+    }
 }
 
 Note::query().filter(home.matches()).all(db).await?;            // street = ? AND city = ?
 Note::query().filter(Cond::any_of([&home, &elm].map(Composed::matches))).all(db).await?; // (.. AND ..) OR (.. AND ..); [] matches nothing
 Note::query().filter(Address::blank()).all(db).await?; // both columns IS NULL
 let home = Address::compose(&row);                             // `note.address`
+# Ok(()) }
 ```
 
 **`implicit_order_column` is a model option.** `first`, `last`, `nth`, `nth_last` and `paginate`
@@ -3256,11 +3461,21 @@ pub struct Plain { /* .. */ }
 **`alias_attribute` is a second const.** A column is a typed const, so a second name for it is one
 more const of the same type; the SQL names the real column.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+#[model(table = "topics")]
+pub struct Topic { pub id: Id<Topic>, pub title: String }
+
 impl Topic {
     pub const heading: topic::title = topic::title;   // alias_attribute :heading, :title
 }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
 Topic::query().order_by(Topic::heading.asc());
+# Ok(()) }
 ```
 
 Also in this unit: `unscope(column)` now removes an `OR` group whose every branch tests that column
@@ -3366,7 +3581,20 @@ relation's `autosave` says (new records always; a stored record's changes with `
 `Destroy(record)` removes the join row and keeps the record, as Rails does for a habtm), then
 linked through the join table once. A collection validates by default.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "crews")]
+# #[has_and_belongs_to_many(tags: Tag, join_table = "crews_tags")]
+# pub struct Crew { pub id: Id<Crew>, pub name: Option<String> }
+# #[model(table = "tags")]
+# pub struct Tag { pub id: Id<Tag>, pub name: Option<String> }
+# async fn run(db: &Db) -> Result<()> {
+# let crew: Crew = any();
+# let tag: Tag = any();
 // crew.tags.build(name: "salty"); crew.save
 Graph::create(Crew::new().name("Hook"))
     .habtm(Crew::tags, Tag::new().name("salty"))
@@ -3374,6 +3602,7 @@ Graph::create(Crew::new().name("Hook"))
     .await?;
 // tags autosave: the stored tag's change is written, and it is linked once
 Graph::of(&crew).habtm(Crew::tags, Graph::update(tag.change().name("briny"))).save(db).await?;
+# Ok(()) }
 ```
 
 Rails' other rules this unit made typed:
@@ -3393,7 +3622,15 @@ Rails' class-level counter methods are one builder on the keys of the rows, `Mod
 (D165). A delta is `col = COALESCE(col, 0) + n`, never a read-modify-write, and a
 `#[lock_version]` moves with it. `updated_at` does not move unless `touch` says so.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let topic: Topic = any();
+# let t: chrono::DateTime<chrono::Utc> = any();
 // Topic.update_counters(id, replies_count: 2)       Topic.increment_counter(:replies_count, id)
 Topic::counters([topic.id]).add(Topic::replies_count, 2).update(db).await?;
 // Topic.decrement_counter(:replies_count, id, by: 2, touch: true)
@@ -3401,6 +3638,7 @@ Topic::counters([topic.id]).add(Topic::replies_count, -2).touch().update(db).awa
 // touch: :written_on  (updated_at too)       touch: { time: t }
 Topic::counters([topic.id]).add(Topic::replies_count, 1).touch_columns(Topic::written_on).update(db).await?;
 Topic::counters([topic.id]).add(Topic::replies_count, 1).touch_at(t).update(db).await?;
+# Ok(()) }
 ```
 
 Several keys are one `IN`; a key with no row is not an error.
@@ -3410,16 +3648,30 @@ Several keys are one `IN`; a key with no row is not an error.
 sides here); `reset` counts the related rows through the relation (a `through` relation too) and
 writes the count. One relation or a tuple of them.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "replies")]
+# #[belongs_to(topic: Topic, foreign_key = parent_id, counter_cache = replies_count)]
+# pub struct Reply { pub id: Id<Reply>, pub parent_id: Id<Topic> }
 #[model(table = "topics")]
 #[has_many(replies: Reply, foreign_key = parent_id, counter_cache = replies_count)]
-pub struct Topic { /* .. */ }
-
-// Topic.reset_counters(id, :replies, :unique_replies, touch: true)
-Topic::counters([id]).reset((Topic::replies, Topic::unique_replies)).touch().update(db).await?;
+pub struct Topic { /* .. */
+#   pub id: Id<Topic>,
+#   #[column(default)] pub replies_count: i32,
+#   #[column(default)] pub unique_replies_count: i32,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let id: Id<Topic> = any();
+// Topic.reset_counters(id, :replies, touch: true)
+Topic::counters([id]).reset(Topic::replies).touch().update(db).await?;
 
 // Topic.counter_cache_column?("replies_count")
 Topic::counter_cache_columns().contains(&"replies_count");
+# Ok(()) }
 ```
 
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
@@ -3442,9 +3694,21 @@ Bird::query().filter(Bird::name.eq("x")).annotate("from the aviary").order_by(Bi
 A relation scope may annotate. The comment is written on every statement that reads the rows
 the relation reaches (`related`, a preload, a `has_many through` read), and not on a `join`:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "birds")]
+# pub struct Bird { pub id: Id<Bird>, pub nest_id: Option<Id<Nest>>, pub name: String, pub color: Option<String> }
+#[model(table = "nests")]
 #[has_many(birds_with_note: Bird, foreign_key = nest_id, scope = |q| q.annotate("that sing"))]
+pub struct Nest { pub id: Id<Nest>, pub name: String }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let nest: Nest = any();
 nest.related(Nest::birds_with_note).all(db).await?;
+# Ok(()) }
 ```
 
 **`create_many` is `create` over a list.** `relation.create([{..}, {..}])` in Rails is
@@ -3452,11 +3716,24 @@ nest.related(Nest::birds_with_note).all(db).await?;
 equality conditions and `create_with` values (so a `related(..)` query sets the owner's key). It
 answers the rows created; the first error stops the loop, rows already inserted stay.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "nests")]
+# #[has_many(birds: Bird, foreign_key = nest_id)]
+# pub struct Nest { pub id: Id<Nest>, pub name: String }
+# #[model(table = "birds")]
+# pub struct Bird { pub id: Id<Bird>, pub nest_id: Option<Id<Nest>>, pub name: String, pub color: Option<String> }
+# async fn run(db: &Db) -> Result<()> {
+# let nest: Nest = any();
 nest.related(Nest::birds)
     .filter(Bird::color.eq("blue"))
     .create_many([Bird::new().name("first"), Bird::new().name("second")], db)
     .await?;
+# Ok(()) }
 ```
 
 ## 73. Finding several rows by key: `find_many` (Q4, D169)
@@ -3489,14 +3766,27 @@ through its own delete, callbacks included) or `dependent = delete_all` (Rails `
 from the owner to the target is already gone. `nullify` and `restrict` are not forms here: the
 owner is the one that holds the key.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "author_addresses")]
+# pub struct AuthorAddress { pub id: Id<AuthorAddress> }
 #[model(table = "authors")]
 #[belongs_to(author_address: AuthorAddress, dependent = delete)]
 #[belongs_to(author_address_extra: AuthorAddress, foreign_key = author_address_extra_id, dependent = delete_all)]
-pub struct Author { /* .. */ }
-
+pub struct Author { /* .. */
+#   pub id: Id<Author>,
+#   pub author_address_id: Option<Id<AuthorAddress>>,
+#   pub author_address_extra_id: Option<Id<AuthorAddress>>,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let author: Author = any();
 // david.destroy: the author row, then both addresses
 author.delete(db).await?;
+# Ok(()) }
 ```
 
 A preload (`.with(Post::comments)`) binds the parents' keys in an `IN (..)` list. Past 10 000
@@ -3513,12 +3803,33 @@ let citations = Citation::query().with(Citation::reference_of).all(db).await?;
 holds that column's type); on a `has_one` / `has_many` it is a field of the owner. Preloads, joins,
 the writers (`set`, `create`, `clear`), `counter_cache` and `Relation::is` all follow it.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "essays")]
+# pub struct Essay { pub id: Id<Essay>, pub name: String }
+# #[model(table = "authors")]
+# #[belongs_to(owned_essay: Essay, foreign_key = owned_essay_id)]
+# pub struct Author { pub id: Id<Author>, pub owned_essay_id: Option<Id<Essay>> }
+#[model(table = "accounts")]
 #[belongs_to(firm: Company, foreign_key = firm_name, primary_key = name, counter_cache = clients_count)]
-#[has_one(account: Account, foreign_key = firm_name, primary_key = name)]
+pub struct Account { pub id: Id<Account>, pub firm_name: String }
 
+#[model(table = "companies")]
+#[has_one(account: Account, foreign_key = firm_name, primary_key = name)]
+pub struct Company { /* .. */
+#   pub id: Id<Company>,
+#   pub name: String,
+#   #[column(default)] pub clients_count: i32,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let essay: Essay = any();
 // Author.where(owned_essay: essay)
-Author::query().filter(Author::owned_essay.is(&essay)).all(db).await?;
+Author::query().filter(Author::owned_essay.is(&essay)?).all(db).await?;
+# Ok(()) }
 ```
 
 A polymorphic preload that tolerates a target that is gone is `.with(Tagging::taggable.optional())`:
@@ -3574,7 +3885,15 @@ An aggregate over an included table is a left join: `Account::query().left_join(
 is merged into, as Rails' `merge` does with `unscope_values`; `merge` keeps `skip_query_cache` and a
 row lock (`Locked::merge`, `is_locked`). `sql::abs(expr)` is Arel's `NamedFunction("abs", [col])`.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "items")]
+# pub struct Item { pub id: Id<Item>, pub name: String, pub delta: i32 }
+# async fn run(db: &Db) -> Result<()> {
 use loco_orm::sql::{abs, count};
 
 let magnitude = Item::filter(abs(Item::delta).eq(5)).all(db).await?;      // ABS("items"."delta") = ?
@@ -3588,6 +3907,7 @@ let names = groups()
     .await?;
 let locked = Item::query().for_update().merge(Item::query().limit(2));
 assert!(locked.is_locked());
+# Ok(()) }
 ```
 
 `tests/r3_features.rs` runs this page on SQLite and Postgres (`guide_composition`).
@@ -3658,12 +3978,29 @@ value (Rails' `frozen?` has no counterpart: the record has no write path left). 
 member of the collection is skipped, and `destroy_all` reads and destroys inside one transaction.
 `replace(&[..], db)` (Rails `collection = [..]`) answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b], &tx).await?;`.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "firms")]
+# #[has_many(clients: Client, foreign_key = firm_id)]
+# pub struct Firm { pub id: Id<Firm>, pub name: String }
+# #[model(table = "clients")]
+# pub struct Client { pub id: Id<Client>, pub firm_id: Option<Id<Firm>>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
+# let firm: Firm = any();
+# let client: Client = any();
+# let a: Client = any();
+# let b: Client = any();
+# let tx = db.begin().await?;
 let clients = firm.assoc(Firm::clients);
 let gone: Vec<Client> = clients.destroy(&client, &tx).await?;   // DELETE FROM clients WHERE id = ?
-clients.destroy_many(&[a, b], &tx).await?;            // one transaction, one DELETE per row
+clients.destroy_many(&[a.clone(), b.clone()], &tx).await?;            // one transaction, one DELETE per row
 let all: Vec<Client> = clients.destroy_all(&tx).await?;
 clients.delete(&client, &tx).await?;                  // dependent: clear the key (or delete)
+# Ok(()) }
 ```
 
 A `before_delete` that returns `Error::aborted` stops the destroy: the call is an `Err`, the row stays.
@@ -3693,17 +4030,45 @@ target's `name`, not its id. A relation's own scope replaces a condition of the 
 scope on the same column (Rails `scope.merge!`), so `-> { where(skimmer: [true, false]) }` reads past
 `default_scope { where(skimmer: true) }`; a column the default scope does not test is added as before.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "writers")]
+# #[has_many(marks: Mark, foreign_key = writer_id)]
+# #[has_many(topics: Topic, through = marks, source = topic)]
+# pub struct Writer { pub id: Id<Writer>, pub name: String }
+# #[model(table = "topics")]
+# pub struct Topic { pub id: Id<Topic>, pub name: String }
+# #[model(table = "entries", default_scope = skimmers_only)]
+# pub struct Entry { pub id: Id<Entry>, pub board_id: i64, pub skimmer: bool }
+# fn skimmers_only(q: Query<Entry>) -> Query<Entry> { q.filter(Entry::skimmer.eq(true)) }
 #[model(table = "marks")]
 #[belongs_to(topic: Topic, foreign_key = topic_name, primary_key = name)]
-pub struct Mark { /* .. */ }
+pub struct Mark { /* .. */
+#   pub id: Id<Mark>,
+#   pub writer_id: Id<Writer>,
+#   pub topic_name: String,
+}
 
+#[model(table = "boards")]
+#[has_many(all_entries: Entry, foreign_key = board_id, scope = |q| q.rewhere(Entry::skimmer.in_list([true, false])))]
+pub struct Board { /* .. */
+#   pub id: Id<Board>,
+#   pub name: String,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let writer: Writer = any();
+# let topic: Topic = any();
+# let board: Board = any();
 // writer.topics.create(name: "Primary"): the mark stores topic_name = "Primary"
 writer.assoc(Writer::topics).create(Topic::new().name("Primary"), db).await?;
 writer.assoc(Writer::topics).delete(&topic, db).await?;
 
-#[has_many(all_entries: Entry, foreign_key = board_id, scope = |q| q.rewhere(Entry::skimmer.in_list([true, false])))]
 let both = board.related(Board::all_entries).all(db).await?; // default_scope skimmer = true is replaced
+# Ok(()) }
 ```
 
 `set_ids_by(Category::name, [..])` is Rails' `essay_category_ids =` over such a source: the ids are values of that
@@ -3715,13 +4080,38 @@ column, one statement finds them, `NotFound` when one has no row. `related` writ
 
 Recipes for `finder_test.rb` rows; no new API.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[db_enum]
+# pub enum WhichTopic { #[stored("Topic")] Topic, #[stored("Reply")] Reply }
+# #[model(table = "topics", sti(column = type_))]
+# pub struct Topic {
+#     pub id: Id<Topic>,
+#     pub type_: Option<WhichTopic>,
+#     pub title: String,
+#     pub author_name: Option<String>,
+#     pub approved: bool,
+#     pub parent_id: Option<Id<Topic>>,
+# }
+# #[model(table = "topics", sti(column = type_, kinds = [WhichTopic::Reply]))]
+# pub struct Reply {
+#     pub id: Id<Reply>,
+#     pub type_: WhichTopic,
+#     pub parent_id: Option<Id<Topic>>,
+#     pub approved: bool,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let mary_id: Id<Customer> = any();
 // `Topic.joins(:replies).where(replies_topics: { approved: true })`: the replies are the table
 // read a second time. A relation with an STI filter cannot `join_alias`, so join the alias on the
 // key and filter its `type` in the WHERE.
 alias!(pub RepliesTopics = Reply as "replies_topics");
 let any = Topic::query()
-    .join_as::<RepliesTopics, _, _>(Topic::id.eq(RepliesTopics::col(Reply::parent_id)))
+    .join_as::<RepliesTopics, _, _>(RepliesTopics::col(Reply::parent_id).eq(Topic::id))
     .filter(RepliesTopics::col(Reply::type_).eq(WhichTopic::Reply))
     .filter(RepliesTopics::col(Reply::approved).eq(true))
     .exists(db)
@@ -3738,7 +4128,8 @@ let (n,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM entrants WHERE id > ?")
     .await?;
 
 // `Customer.offset(1).order(:name).include?(mary)`: a page's keys are read, then searched.
-let there = Customer::query().offset(1).order_by(Customer::name.asc()).contains(mary_id, db).await?;
+let there = Customer::query().offset(1).order_by(Customer::last_name.asc()).contains(mary_id, db).await?;
+# Ok(()) }
 ```
 
 A string primary key is `#[key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
@@ -3846,9 +4237,29 @@ key, and it wins over a key a row names. `Book.create_with(format: "X").insert_a
 have an `upsert_many` twin. A has-many-through proxy has neither method, where Rails raises
 `ArgumentError`.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "authors")]
+# #[has_many(books: Book)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "books")]
+# #[belongs_to(author: Author)]
+# pub struct Book {
+#     pub id: Id<Book>,
+#     pub author_id: Option<Id<Author>>,
+#     pub name: String,
+#     pub format: Option<String>,
+#     pub status: i32,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let author: Author = any();
 author.assoc(Author::books).insert_many([Book::new().name("My little book")]).run(db).await?;
 Book::query().create_with(Book::new().format("X")).insert_many([Book::new().name("A")]).run(db).await?;
+# Ok(()) }
 ```
 
 `Model.record_timestamps = false` is `#[model(record_timestamps = false)]` (a create, a bulk write or an
@@ -3856,24 +4267,64 @@ update leaves `created_at` / `updated_at` alone); `record_timestamps: true | fal
 `.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many`, and it decides whether an
 `upsert`'s conflict moves `updated_at`:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let row = Ship::new().name("Pearl");
 Ship::upsert(row).record_timestamps(false).on_conflict(Ship::id).update_all_columns().run(db).await?;
+# Ok(()) }
 ```
 
 `on_duplicate: Arel.sql("status = MAX(books.status, 1)")` is a typed `set` with `greatest` (SQLite's
 scalar `MAX`, PostgreSQL's `GREATEST`) or `least`:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::sql::greatest;
+# #[model(table = "books")]
+# pub struct Book { pub id: Id<Book>, pub name: String, pub format: Option<String>, pub status: i32 }
+# async fn run(db: &Db) -> Result<()> {
+# let rows = [Book::new().name("A").status(1)];
 Book::upsert_many(rows).on_conflict(Book::id).set(Book::status, greatest(Book::status, 1)).run(db).await?;
+# Ok(()) }
 ```
 
 One new record assigned to two relations (`order.billing = order.shipping = Customer.new`) is
 `belongs_to_both`, saved once; a polymorphic parent is `belongs_to_morph(field, parent)`, saved first
 with the field's kind and key written:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "customers")]
+# pub struct Customer { pub id: Id<Customer>, pub name: Option<String> }
+# #[model(table = "orders")]
+# #[belongs_to(billing: Customer, foreign_key = billing_id)]
+# #[belongs_to(shipping: Customer, foreign_key = shipping_id)]
+# pub struct Order { pub id: Id<Order>, pub billing_id: Option<Id<Customer>>, pub shipping_id: Option<Id<Customer>> }
+# #[model(table = "drink_designers")]
+# pub struct DrinkDesigner { pub id: Id<DrinkDesigner>, pub name: Option<String> }
+# #[model(table = "chefs")]
+# pub struct Chef {
+#     pub id: Id<Chef>,
+#     #[morph_to(DrinkDesigner)]
+#     pub employable: ChefEmployable,
+# }
+# async fn run(db: &Db) -> Result<()> {
 Graph::create(Order::new()).belongs_to_both(Order::billing, Order::shipping, Customer::new()).save(db).await?;
 Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new()).save(db).await?;
+# Ok(()) }
 ```
 
 `tests/i3_features.rs` runs this page on SQLite and Postgres (`guide_88`, `record_timestamps`,
@@ -3917,7 +4368,11 @@ one of them again leaves it to the delete that started it. So the walk ends (als
 points at itself both ways), every hook runs once, and a row that is not there is still
 `Error::NotFound`. A cascade that fails rolls the whole delete back.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 #[model(table = "users")]
 #[has_one(room: Room, foreign_key = landlord_id, dependent = delete)]
 pub struct User { pub id: Id<User>, pub name: String }
@@ -3925,9 +4380,12 @@ pub struct User { pub id: Id<User>, pub name: String }
 #[model(table = "rooms")]
 #[belongs_to(landlord: User, foreign_key = landlord_id, dependent = delete)]
 pub struct Room { pub id: Id<Room>, pub landlord_id: Id<User> }
-
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let landlord: User = any();
 landlord.clone().delete(db).await?;   // the room and the landlord are both gone, hooks once
 landlord.delete(db).await;            // Err(NotFound { model: "User" })
+# Ok(()) }
 ```
 
 `tests/g2_features.rs` runs this page on SQLite and Postgres (`guide_cascade_page`).
@@ -3945,27 +4403,63 @@ another version is `Error::Stale`. A `#[morph_to(A, B, touch)]` field touches it
 a model with hooks gets `created_at` and `updated_at` set before `before_create` runs, so a hook
 can read them (`self.born_at = created_at`).
 
-```rust,ignore
-// `car.lock_version = 42; car.save`
-let stale = car.change().name("zyke").expect_lock_version(42).update(tx).await.unwrap_err();
-assert_eq!(stale.label(), "stale");
-
-// `belongs_to :wheelable, polymorphic: true, touch: true`
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "cars")]
+# pub struct Car {
+#     pub id: Id<Car>,
+#     pub name: String,
+#     #[lock_version]
+#     pub lock_version: i32,
+#     #[timestamp(updated)]
+#     pub updated_at: NaiveDateTime,
+# }
+# #[model(table = "toys")]
+# pub struct Toy {
+#     pub id: Id<Toy>,
+#     #[timestamp(updated)]
+#     pub updated_at: NaiveDateTime,
+# }
+# #[model(table = "people", callbacks)]
+# pub struct Person {
+#     pub id: Id<Person>,
+#     pub born_at: Option<NaiveDateTime>,
+#     #[timestamp(created)]
+#     pub created_at: NaiveDateTime,
+# }
 #[model(table = "wheels")]
 pub struct Wheel {
     pub id: Id<Wheel>,
     #[morph_to(Car, Toy, touch)]
     pub wheelable: WheelWheelable,
 }
-wheel.change().wheelable(WheelWheelable::from(toy.id)).update(tx).await?; // old car and new toy touched
 
-// `before_create { self.born_at = created_at }`
-fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
-    if let Some(created_at) = new.get(Self::created_at) {
-        new.set(Self::born_at, created_at);
+impl Callbacks for Person {
+    // `before_create { self.born_at = created_at }`
+    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
+        if let Some(created_at) = new.get(Self::created_at) {
+            new.set(Self::born_at, created_at);
+        }
+        Ok(())
     }
-    Ok(())
 }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let tx_owned = db.begin().await?;
+# let tx = &tx_owned;
+# let car: Car = any();
+# let wheel: Wheel = any();
+# let toy: Toy = any();
+// `car.lock_version = 42; car.save`
+let stale = car.change().name("zyke").expect_lock_version(42).update(tx).await.unwrap_err();
+assert_eq!(stale.label(), "stale");
+
+// `belongs_to :wheelable, polymorphic: true, touch: true`
+wheel.change().wheelable(WheelWheelable::from(toy.id)).update(tx).await?; // old car and new toy touched
+# Ok(()) }
 ```
 
 A `counter_cache` count (up or down) also moves the parent's lock version, and a parent deleted with its `dependent` children checks its own version first. `tests/lt_features.rs` runs this page on SQLite and Postgres (`guide_lt_page`).
@@ -3979,11 +4473,27 @@ its own name, so a typed filter (`Post::title.eq(..)`) names the target, and an 
 (the source, an earlier join, or a link of the chain) is read as `<table>_<n>`. `related`, `with`, `join`,
 `left_join` and `exists` all read the chain this way.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "pk_people")]
+# #[has_many(reports: Person, foreign_key = manager_id)]
+# #[has_many(posts: Post, foreign_key = person_id)]
+# #[has_many(report_posts: Post, through = reports, source = posts)]
+# #[has_many(reports_of_reports: Person, through = reports, source = reports)]
+# pub struct Person { pub id: Id<Person>, pub name: String, pub manager_id: Option<Id<Person>> }
+# #[model(table = "pk_posts")]
+# pub struct Post { pub id: Id<Post>, pub person_id: Id<Person>, pub title: String }
+# async fn run(db: &Db) -> Result<()> {
+# let boss: Person = any();
 // people -> people (reports) -> posts: `pk_people` is the source and a link of the chain
 Person::query().join(Person::report_posts).filter(Post::title.eq("mid post")).all(db).await?;
 // SELECT "pk_people".* FROM "pk_people" INNER JOIN "pk_people" AS "pk_people_1" ON ... INNER JOIN "pk_posts" ON ...
 boss.related(Person::reports_of_reports).all(db).await?;   // the target and a link are both pk_people
+# Ok(()) }
 ```
 
 The statement differs from Rails' only in the alias identifier (`member_details_members_join` there, `member_details_1` here): the conformance suite treats that as an equivalence (`join-alias-name`).
@@ -4056,7 +4566,18 @@ holds for **every** SQLite transaction, a read-only one included: transactions a
 `try_after_rollback` is returned when the transaction that holds it ends.
 `db.after_commit(f)` outside a transaction runs `f` at once.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "notes", callbacks)]
+# pub struct Note { pub id: Id<Note>, pub title: Option<String> }
+# fn check_budget(_: &Note) -> Result<()> { Ok(()) }
+# fn notify(_: &Note) -> Result<()> { Ok(()) }
+# fn cleanup(_: &Note) -> Result<()> { Ok(()) }
+# async fn run(db: &Db) -> Result<()> {
 impl Callbacks for Note {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
@@ -4065,6 +4586,7 @@ impl Callbacks for Note {
             .try_after_rollback(|note, _| cleanup(note));   // Err: the block's error
     }
 }
+# Ok(()) }
 ```
 
 ## 95. `unscope` of annotations and grouping, `HAVING` on a plain query (SC, D193)
@@ -4096,12 +4618,29 @@ that carries `kind = 1`), and `clear` removes that row only; a row of another ki
 read, retargeted or deleted. The same holds for the `has_many … through` writers (`push`,
 `delete`, `replace`) over a scoped first link.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "clubs")]
+# pub struct Club { pub id: Id<Club>, pub name: String }
+# #[model(table = "memberships")]
+# #[belongs_to(club: Club)]
+# #[belongs_to(member: Member)]
+# pub struct Membership { pub id: Id<Membership>, pub club_id: Id<Club>, pub member_id: Id<Member>, pub kind: i32 }
+#[model(table = "members")]
 #[has_one(current: Membership, foreign_key = member_id, scope = |q| q.filter(Membership::kind.eq(1)))]
 #[has_one(club: Club, through = current, source = club)]
+pub struct Member { pub id: Id<Member>, pub name: String }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let member: Member = any();
+# let b: Club = any();
 // member has a kind-0 row and a kind-1 row
-member.assoc(Member::club).set(&b, &db).await?;   // the kind-1 row now points at b
-member.assoc(Member::club).clear(&db).await?;     // the kind-1 row is gone, the kind-0 row stays
+member.assoc(Member::club).set(&b, db).await?;   // the kind-1 row now points at b
+member.assoc(Member::club).clear(db).await?;     // the kind-1 row is gone, the kind-0 row stays
+# Ok(()) }
 ```
 
 A nested child of a relation declared with `inverse_of` already has its owner when its rules
@@ -4116,7 +4655,20 @@ fails with `plain_items.owner_id can't be blank` (filed under the relation's nam
 Rails aliases the second read of a table itself (`welcome_posts_authors`, `follower_favorite_reference_jobs_friendships`) and
 drops a join it already made. Here the alias is a type when you name it, and a relation's own scope follows it:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "ij_authors")]
+# #[has_many(posts: Post, foreign_key = author_id)]
+# #[has_many(welcome_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.eq("Welcome")))]
+# #[has_many(draft_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.eq("Draft")))]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "ij_posts")]
+# pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
+# async fn run(db: &Db) -> Result<()> {
 alias!(pub Drafts = Post as "drafts");
 // Author.joins(:welcome_posts, :draft_posts): each relation's condition is in its own ON, over its own name
 Author::query().join(Author::welcome_posts).join_alias::<Drafts, _, _>(Author::draft_posts).all(db).await?;
@@ -4127,6 +4679,7 @@ Author::query().join(Author::posts).left_join(Author::posts).all(db).await?;
 
 // joins(:posts, :welcome_posts): a target an earlier join reads is read again as `posts_1`
 Author::query().join(Author::posts).join(Author::welcome_posts).all(db).await?;
+# Ok(()) }
 ```
 
 The source table cannot be aliased (typed columns name it), so a join back to it is refused. `eager_load` reuses an earlier
@@ -4146,11 +4699,25 @@ for several, `NOT (a = ? AND b = ?)` per record of a composite key, and nothing 
 (`None`, an empty list). `excluding_query` takes another query and reads its keys in a subquery.
 A loaded query is its rows: pass them to `excluding`.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "books")]
+# pub struct Book { pub id: Id<Book>, pub title: String, pub format: Option<String> }
+# #[model(table = "orders", key = (shop_id, id))]
+# pub struct Order { pub shop_id: i64, pub id: i64, pub status: String }
+# async fn run(db: &Db) -> Result<()> {
+# let first: Book = any();
+# let second: Book = any();
+# let order: Order = any();
 let rest = Book::query().excluding([&first, &second]).all(db).await?;      // id NOT IN (?, ?)
 let others = Book::query().excluding_query(Book::filter(Book::format.eq("ebook")));
 // WHERE id NOT IN (SELECT id FROM books WHERE format = ?)
 let siblings = Order::filter(Order::shop_id.eq(1)).excluding([&order]);   // composite key
+# Ok(()) }
 ```
 
 `in_order_of(column, values)` keeps the rows whose column is one of the values and orders them as
@@ -4161,10 +4728,19 @@ The column may be an expression (`arithmetic(Post::id, Arith::Mul, 2)`) or a col
 A value outside the column's integer type does not compile, so Rails' out-of-range rows have no
 counterpart.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "books")]
+# pub struct Book { pub id: Id<Book>, pub title: String, pub format: Option<String> }
+# async fn run(db: &Db) -> Result<()> {
 Book::query().in_order_of(Book::format, [Some("ebook"), None, Some("paperback")]);
 Post::query().in_order_of(Post::id, [Id::new(3), Id::new(4), Id::new(1)]);
 Post::query().in_order_of_unfiltered(Post::id, [Id::new(3)]);              // the rest follow
+# Ok(()) }
 ```
 
 `delete_all` over a model with a composite key and a join, a group or a limit selects the key row
@@ -4178,7 +4754,13 @@ value: `DELETE FROM t WHERE (a, b) IN (SELECT a, b FROM t JOIN ..)`. A grouped q
 A polymorphic `belongs_to` keeps its parents' count column too: `counter_cache = col` on the
 `#[morph_to]` field. Every target carries the column (a model without it is a compile error).
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "cars")]
+# pub struct Car { pub id: Id<Car>, pub wheels_count: Option<i32> }
 #[model(table = "wheels")]
 pub struct Wheel {
     pub id: Id<Wheel>,
@@ -4188,12 +4770,20 @@ pub struct Wheel {
 
 #[model(table = "aircraft")]
 #[has_many(wheels: Wheel, as = wheelable, counter_cache = wheels_count)]   // names the column for `reset`
-pub struct Aircraft { /* .. */ pub wheels_count: i32 }
-
+pub struct Aircraft { /* .. */
+#   pub id: Id<Aircraft>,
+    #[column(default)] pub wheels_count: i32,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let aircraft: Aircraft = any();
+# let car: Car = any();
+# let wheel: Wheel = any();
 Wheel::new().wheelable(WheelWheelable::from(aircraft.id)).create(db).await?;  // aircraft.wheels_count + 1
-wheel.change().wheelable(WheelWheelable::from(car.id)).update(db).await?;     // aircraft - 1, car + 1
+wheel.clone().change().wheelable(WheelWheelable::from(car.id)).update(db).await?;     // aircraft - 1, car + 1
 wheel.delete(db).await?;                                                      // car - 1
 Aircraft::counters([aircraft.id]).reset(Aircraft::wheels).update(db).await?;  // recount
+# Ok(()) }
 ```
 
 `Query::merge` takes the merged query's `from_query` when the left side has none (Rails
@@ -4201,13 +4791,29 @@ Aircraft::counters([aircraft.id]).reset(Aircraft::wheels).update(db).await?;  //
 
 A merged join to a table the query already reads is read under an alias, the way Rails names it:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "posts")]
+# #[belongs_to(author: Author)]
+# #[has_many(categorizations: Categorization, foreign_key = post_id)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>> }
+# #[model(table = "categorizations")]
+# #[belongs_to(author: Author)]
+# pub struct Categorization { pub id: Id<Categorization>, pub post_id: Option<Id<Post>>, pub author_id: Option<Id<Author>> }
+# async fn run(db: &Db) -> Result<()> {
 Post::query()
     .join(Post::author)
     .join(Post::categorizations)
-    .merge_joined(Categorization::query().join(Categorization::author))
+    .merge_joined(Categorization::query().join(Categorization::author));
 // ... INNER JOIN "authors" ON ..  INNER JOIN "categorizations" ON ..
 //     INNER JOIN "authors" AS "authors_categorizations" ON "authors_categorizations"."id" = "categorizations"."author_id"
+# Ok(()) }
 ```
 
 A condition the merged query brings on the aliased table (`Categorization::query().join(..).filter(Author::id.eq(1))`)
@@ -4262,7 +4868,15 @@ row that another transaction committed in between, the unique violation is answe
 row back, not an error. `Grouped::records()` reads a grouped query as whole records (Rails
 `Post.group(:id)`: `SELECT posts.* .. GROUP BY posts.id`); on PostgreSQL the grouping must cover the key.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let t = "title";
+# let id: Id<Post> = any();
 // `Bird.where(color: "green").new([{ name: "parrot" }, { name: "canary" }])`
 let birds = Bird::filter(Bird::color.eq("green"))
     .build_many([Bird::new().name("parrot"), Bird::new().name("canary")]);
@@ -4273,6 +4887,7 @@ assert!(blank.is_new());
 blank.validate().unwrap_err();
 // `Post.where(title: t).having(id: 1).group(:id)`
 let rows = Post::filter(Post::title.eq(t)).having(Post::id.eq(id)).group_by(Post::id).records().all(db).await?;
+# Ok(()) }
 ```
 
 `tests/rt_features.rs` runs this page on SQLite and, with `ORM_PG_URL`, on PostgreSQL.
@@ -4293,9 +4908,20 @@ number, so the rule fails on `NULL` only, as `ErrorKind::NotANumber { value: Non
 rule takes number types only (`i16`, `i32`, `i64`, `f32`, `f64`); on a `String` field the model does not compile. Used on a child of
 an indexed `has_many`, it files under `tuning_pegs[1].pitch`.
 
-```rust,ignore
-#[validate(numericality)]
-pub pitch: Option<f64>,
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+#[model(table = "propellers")]
+pub struct Propeller {
+#   pub id: Id<Propeller>,
+    #[validate(numericality)]
+    pub pitch: Option<f64>,
+}
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# Ok(()) }
 ```
 
 `tests/ab_features.rs` runs this page on SQLite and Postgres (`guide_through_counter_page`), with the statements as sent snapshotted.
@@ -4312,7 +4938,15 @@ which is a transaction; the typed `update` cannot prove that to the compiler, so
 updates its own model is called again for that update, so guard it the way Rails guards with
 `saved_change_to_title?`: write only while the stored row lacks the value.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "notes", callbacks)]
+# pub struct Note { pub id: Id<Note>, pub title: String, pub tag: Option<String> }
+# async fn run(db: &Db) -> Result<()> {
 let draft = Note::new().title("first");
 assert_eq!(draft.attribute(Note::title).as_deref(), Some("first"));
 assert_eq!(draft.attribute(Note::tag), None);
@@ -4325,26 +4959,41 @@ impl Callbacks for Note {
         Ok(())
     }
 }
+# Ok(()) }
 ```
 
 `tests/fc_features.rs` runs this page on SQLite and Postgres (`guide_draft_and_hook`).
 
 A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `after_write_in` instead: it receives a `Primary + Lockable` executor, so `for_update` is available inside the write's own transaction (D404).
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::{Lockable, Primary};
+# #[model(table = "frogs", callbacks)]
+# pub struct Frog { pub id: Id<Frog>, pub name: Option<String> }
+# async fn run(db: &Db) -> Result<()> {
 impl Callbacks for Frog {
     async fn after_write_in<E: Primary + Lockable>(&self, _op: Op, db: &E) -> Result<()> {
         Self::query().for_update().find(self.id, db).await?;
         Ok(())
     }
 }
+# Ok(()) }
 ```
 
 ## 104. A relation scope that removes the default scope (HM, D201)
 
 A model's default scope is part of every relation that reaches it. A relation scope can take a condition of it off with `unscope`, or replace it with `rewhere` (Rails `has_many :all_bulbs, -> { unscope(where: :name) }`):
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 fn defaulty(q: Query<Bulb>) -> Query<Bulb> { q.filter(Bulb::name.eq("defaulty")) }
 
 #[model(table = "cars")]
@@ -4358,9 +5007,12 @@ pub struct Car { pub id: Id<Car> }
 #[model(table = "bulbs", default_scope = defaulty)]
 #[belongs_to(car: Car)]
 pub struct Bulb { pub id: Id<Bulb>, pub car_id: Option<Id<Car>>, pub name: Option<String> }
-
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let car: Car = any();
 car.related(Car::all_bulbs).all(db).await?;                    // every bulb, the default scope's condition is gone
 Car::query().with(Car::all_bulbs).first(db).await?;            // the preload reads the same scope
+# Ok(()) }
 ```
 
 `unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner key stays: it is the link's `ON`); the scope's own conditions are added after. `related`, `with`, `eager_load` and `join` read the same scope. `tests/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).
@@ -4408,17 +5060,31 @@ default scope). `reorder` in a scope replaces it, as Rails' `has_one :last_post,
 reorder(title: :desc) }` over a `default_scope { order(:title) }`. `related`, a preload (`with`)
 and the other readers of the link all read the replaced order.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn by_title(q: Query<Post>) -> Query<Post> { q.order_by(Post::title) }
 #[model(table = "posts", default_scope = by_title)]   // default_scope { order(:title) }
-pub struct Post { /* .. */ }
+pub struct Post { /* .. */
+#   pub id: Id<Post>,
+#   pub author_id: Option<Id<Author>>,
+#   pub title: String,
+}
 
+#[model(table = "authors")]
 #[has_one(post: Post, foreign_key = author_id)]                        // ORDER BY title ASC
 #[has_one(last_post: Post, foreign_key = author_id,
     scope = |q| q.reorder(Post::title.desc()))]                        // ORDER BY title DESC
 #[has_one(newest_post: Post, foreign_key = author_id,
     scope = |q| q.order_by(Post::id.desc()))]                          // ORDER BY title ASC, id DESC
-
+pub struct Author { pub id: Id<Author>, pub name: String }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let david: Author = any();
 let last = david.related(Author::last_post).first(db).await?;
+# Ok(()) }
 ```
 
 `tests/eg_features.rs` runs this page on SQLite and Postgres (`guide_reorder_page`).
@@ -4442,7 +5108,14 @@ are the owner's and map onto the target's key in key order; on a `has_many` / `h
 and map onto the owner's key. The number of fields must equal the width of the key and each field must have the key
 component's type, or the model does not compile:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "receipts")]
+# #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]
+# pub struct Receipt { pub id: Id<Receipt>, pub shop_id: i32, pub order_id: i32, pub total: i32 }
 #[model(table = "orders", key = (shop_id, id))]
 #[has_many(items: Item, foreign_key = (shop_id, order_id), dependent = nullify)]
 #[has_one(receipt: Receipt, foreign_key = (shop_id, order_id))]
@@ -4451,13 +5124,18 @@ pub struct Order { pub shop_id: i32, pub id: i32, pub status: Option<String> }
 #[model(table = "items")]
 #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]   // nullable fields: an optional relation
 pub struct Item { pub id: Id<Item>, pub shop_id: Option<i32>, pub order_id: Option<i32>, pub name: String }
-
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let order: Order = any();
+# let item: Item = any();
+# let other: Order = any();
 Order::query().with(Order::items).all(db).await?;          // WHERE (shop_id = ? AND order_id = ?) OR (..): one statement
 Item::query().join(Item::order).all(db).await?;            // ON orders.shop_id = items.shop_id AND orders.id = items.order_id
 Order::query().filter(Order::items.missing()).all(db).await?;
 order.related(Order::items).all(db).await?;                // WHERE shop_id = ? AND order_id = ?
 item.assoc(Item::order).set(&other, db).await?;            // sets both columns; `.clear(db)` nulls both
 order.assoc(Order::items).create(Item::new().name("x"), db).await?;
+# Ok(()) }
 ```
 
 An item with a NULL component reaches no order. `primary_key = (a, b)` names the owner fields a `has_many` link
@@ -4472,17 +5150,30 @@ writes every column of both links (§133, §350); `query_constraints` stays the 
 
 `Query::preload` (§87) loads a query's relations for rows already in hand. `Preloader` is the same call without a query (Rails `Preloader.new(records:, associations:, available_records:).call`), and a relation can be given target rows that stand in for the statement:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
 #[model(table = "posts")]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment)]
 pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
-
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let posts: Vec<Post> = any();
+# let authors: Vec<Author> = any();
 let posts = Preloader::on(posts)                              // rows you hold
     .with(Post::author.available(authors))                    // authors you already hold: no statement for their keys
     .with(Post::comments)
     .run(db).await?;
 posts[0].author();                                            // the loaded rows come back in the order given
+# Ok(()) }
 ```
 
 `available` takes the target rows of a `belongs_to` or `has_one` (a `has_many` has no such method: a collection is always read). A parent whose key a pool row carries gets that row, and its key leaves the `IN` list; when every key is covered no statement is sent. The pool is not used when the link has a relation scope, a polymorphic type test or goes `through` another table, or when the include has a `filter` or `order_by`: the statement is sent as usual (Rails "queries when scoped"). A pool is per relation, so rows of two classes (`Essay::category` and `Essay::author`) are two `available` calls.
@@ -4499,7 +5190,15 @@ Only the first level of each preloader is grouped, and a `through` relation is n
 
 A polymorphic reference can be optional (Rails `belongs_to :target, polymorphic: true, optional: true`): declare the field `Option<..>`; both columns are then nullable together.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "books")]
+# pub struct Book { pub id: Id<Book>, pub title: String }
 #[model(table = "pins")]
 pub struct Pin {
     pub id: Id<Pin>,
@@ -4507,12 +5206,16 @@ pub struct Pin {
     pub target: Option<Subject>,
     pub note: String,
 }
-
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let post: Post = any();
+# let pin: Pin = any();
 Pin::new().note("loose").create(db).await?;                   // both columns NULL: `target` is None
 Pin::new().note("on a post").target(post.id).create(db).await?;
 pin.change().target(None).update(db).await?;                  // clears kind and key together
 Pin::filter(Pin::target.none()).all(db).await?;               // WHERE target_id IS NULL
 Pin::query().with(Pin::target).all(db).await?;                // pin.target(): Option<&SubjectRecord>; a gone target is None too
+# Ok(()) }
 ```
 
 A key without a kind, or a kind without a key, is `Error::Decode`; an empty kind with a NULL key reads as no reference (Rails reads `sponsorable_type: ""` as nil). `#[has_many(pins: Pin, as = target, dependent = nullify)]` clears both columns of the target's pins when the owner is deleted; it needs the target's field to be optional, which the compiler checks. `tests/pl_features.rs` runs this page on SQLite and Postgres (`guide_preloader_page`, `guide_optional_morph_page`).
@@ -4525,7 +5228,29 @@ save. A `has_many … through` over one plain link is attached with `Graph::thro
 (a new one is inserted, a stored one is linked as it is, or saved with its changes under a new owner or an `autosave` relation), and
 the join row that links the two is written in the same save with both keys:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "au_posts")]
+# #[has_many(readers: Reader, foreign_key = post_id)]
+# #[has_many(people: Person, through = readers, source = person)]
+# pub struct Post { pub id: Id<Post>, pub title: Option<String> }
+# #[model(table = "au_people")]
+# pub struct Person { pub id: Id<Person>, pub name: Option<String> }
+# #[model(table = "au_readers")]
+# #[belongs_to(post: Post, foreign_key = post_id)]
+# #[belongs_to(person: Person, foreign_key = person_id)]
+# pub struct Reader {
+#     pub id: Id<Reader>,
+#     pub post_id: Option<Id<Post>>,
+#     pub person_id: Option<Id<Person>>,
+#     pub skimmer: Option<bool>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let sean: Person = any();
 // post.people = [person]; post.save
 let post = Graph::create(Post::new().title("Hello"))
     .through(Post::people, Person::new().name("Sean"))
@@ -4535,6 +5260,7 @@ let post = Graph::create(Post::new().title("Hello"))
 Graph::of(&post).through(Post::people, Graph::of(&sean)).save(db).await?;   // linked once, however often it is saved
 Graph::of(&post).through_with(Post::people, Person::new().name("Bob"), Reader::new().skimmer(true)).save(db).await?;
 Graph::of(&post).through(Post::people, Destroy(sean)).save(db).await?;     // the join rows go, the person stays
+# Ok(()) }
 ```
 
 The join record's own rules count: when `Reader` (or `Categorization`) is invalid the save fails with `Error::Validation` and
@@ -4549,7 +5275,19 @@ callback is sync and has no executor, so the position is a marker: `Chain::autos
 and a `Graph` save runs that relation's attached records there. A relation with no marker is saved after the whole chain, and
 `after_save` always follows the autosave.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# #[model(table = "irises")]
+# pub struct Iris { pub id: Id<Iris>, pub eye_id: Option<Id<Eye>>, pub color: Option<String> }
+# fn trace(_: &str) {}
+#[model(table = "eyes", callbacks)]
+#[has_one(iris: Iris, foreign_key = eye_id, autosave)]
+pub struct Eye { pub id: Id<Eye>, pub name: Option<String> }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
 impl Callbacks for Eye {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
@@ -4559,6 +5297,7 @@ impl Callbacks for Eye {
     }
 }
 // create: before iris, (the iris is inserted), create: after iris
+# Ok(()) }
 ```
 
 **Association callbacks.** `before_add`, `after_add`, `before_remove` and `after_remove` of a `has_many` (and a habtm) are typed
@@ -4570,9 +5309,24 @@ an `after_add` that fails, because the write and its `after_add` are one transac
 `destroy`, `destroy_many`, `destroy_all`, `clear`, `replace`, `set_ids`, on `has_many`, through and habtm) and on a `Graph`
 (`has_many`, `through`, `habtm`; a `Destroy` under an `autosave` relation is a remove).
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# use loco_orm::{Member, Owner};
+# #[model(table = "readers")]
+# #[belongs_to(post: Post, foreign_key = post_id)]
+# pub struct Reader { pub id: Id<Reader>, pub post_id: Option<Id<Post>> }
+# fn note_after_remove(_: Owner<'_, Post>, _: Member<'_, Reader>) -> Result<()> { Ok(()) }
+#[model(table = "posts")]
 #[has_many(watchers: Reader, foreign_key = post_id, autosave, before_add = note_before_add, after_remove = note_after_remove)]
-fn note_before_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result<()> { /* Err(Error::aborted::<Post>(Op::Create)) vetoes */ }
+pub struct Post { pub id: Id<Post>, pub title: Option<String> }
+
+fn note_before_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result<()> { /* Err(Error::aborted::<Post>(Op::Create)) vetoes */ Ok(()) }
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# Ok(()) }
 ```
 
 Rails runs the add callbacks at `build`. A `Graph::create` attachment under a new owner runs both at the attach, at the start of `save`
@@ -4599,8 +5353,30 @@ joined tables into the `ON` of the scope's last join: over a `LEFT JOIN` they na
 `kinds`, not the items. A scope that joins a table the statement already reads, and a write path
 (`dependent`) over such a relation, are `Unsupported`.
 
-```rust,ignore
-loco_orm::alias!(pub ChildNodes = Node as "children_js_nodes");
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "js_nodes")]
+# #[has_many(children: Node, foreign_key = parent_id)]
+# #[belongs_to(parent: Node, foreign_key = parent_id)]
+# pub struct Node { pub id: Id<Node>, pub parent_id: Option<Id<Node>>, pub label: String }
+# #[model(table = "js_kinds")]
+# pub struct Kind { pub id: Id<Kind>, pub name: String }
+# #[model(table = "js_shops")]
+# #[has_many(items: Item, foreign_key = shop_id)]
+# #[has_many(hot_items: Item, foreign_key = shop_id,
+#     scope = |q| q.left_join(Item::kind).filter(Kind::name.eq("hot")))]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "js_items")]
+# #[belongs_to(shop: Shop)]
+# #[belongs_to(kind: Kind)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub kind_id: Option<Id<Kind>>, pub name: String }
+# loco_orm::alias!(pub ChildNodes = Node as "children_js_nodes");
+# async fn run(db: &Db) -> Result<()> {
+// loco_orm::alias!(pub ChildNodes = Node as "children_js_nodes");
 
 let nodes = Node::query()
     .eager_load_as::<ChildNodes, _, _>(Node::children)   // LEFT JOIN js_nodes AS children_js_nodes
@@ -4609,11 +5385,12 @@ let nodes = Node::query()
     .await?;
 let kids = nodes[0].children();
 
-#[has_many(hot_items: Item, foreign_key = shop_id,
-    scope = |q| q.left_join(Item::kind).filter(Kind::name.eq("hot")))]
+// #[has_many(hot_items: Item, foreign_key = shop_id,
+//     scope = |q| q.left_join(Item::kind).filter(Kind::name.eq("hot")))]
 let preloaded = Shop::query().with(Shop::hot_items).all(db).await?;         // JOIN in the preload
 let eager = Shop::query().eager_load(Shop::hot_items).all(db).await?;       // kinds.name in the ON
 let any = Shop::query().filter(Shop::hot_items.exists()).all(db).await?;
+# Ok(()) }
 ```
 
 `tests/js_features.rs` runs this page on SQLite and Postgres (`guide_js_page`) and snapshots the
@@ -4781,12 +5558,39 @@ scope one table at a time and the type of the query is the tuple of what it read
 `(T1, .., T8)`. A condition or a projection naming a table outside that tuple does not compile,
 and a ninth join does not either.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "ds_t1")]
+# pub struct T1 { pub id: Id<T1>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t2")]
+# pub struct T2 { pub id: Id<T2>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t3")]
+# pub struct T3 { pub id: Id<T3>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t4")]
+# pub struct T4 { pub id: Id<T4>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t5")]
+# pub struct T5 { pub id: Id<T5>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t6")]
+# pub struct T6 { pub id: Id<T6>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t7")]
+# pub struct T7 { pub id: Id<T7>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t8")]
+# pub struct T8 { pub id: Id<T8>, pub k: i32, pub v: i32 }
+# async fn run(db: &Db) -> Result<()> {
 let q = T1::query()
-    .join_on::<T2, _, _>(T2::id.eq(T1::id))
-    .join_on::<T3, _, _>(T3::id.eq(T2::id))
-    /* .. up to T8 */
+    .join_on::<T2, _, _>(T2::k.eq(T1::k))
+    .join_on::<T3, _, _>(T3::k.eq(T2::k))
+    .join_on::<T4, _, _>(T4::k.eq(T3::k))
+    .join_on::<T5, _, _>(T5::k.eq(T4::k))
+    .join_on::<T6, _, _>(T6::k.eq(T5::k))
+    .join_on::<T7, _, _>(T7::k.eq(T6::k))
+    .join_on::<T8, _, _>(T8::k.eq(T7::k))
     .filter(T8::v.eq(8));
+# Ok(()) }
 ```
 
 **`rewhere` and `unscope`.** `q.rewhere(cond)` is `unscope(where: columns of cond).where(cond)`:
@@ -4810,14 +5614,38 @@ by `b`.
 **`extending`.** A Rails extension is a module mixed into one relation. Here it is a trait
 implemented for the query of one model, in scope where the extension is wanted:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "ds_t1")]
+# pub struct T1 { pub id: Id<T1>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t2")]
+# pub struct T2 { pub id: Id<T2>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t3")]
+# pub struct T3 { pub id: Id<T3>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t4")]
+# pub struct T4 { pub id: Id<T4>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t5")]
+# pub struct T5 { pub id: Id<T5>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t6")]
+# pub struct T6 { pub id: Id<T6>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t7")]
+# pub struct T7 { pub id: Id<T7>, pub k: i32, pub v: i32 }
+# #[model(table = "ds_t8")]
+# pub struct T8 { pub id: Id<T8>, pub k: i32, pub v: i32 }
+# async fn run(db: &Db) -> Result<()> {
+# let db: Db = any();
 pub trait Ranked: Sized {
     fn above_one(self) -> Self;
 }
-impl<S, L> Ranked for Query<T1, S, L> {
+impl<L> Ranked for Query<T1, T1, L> {
     fn above_one(self) -> Self { self.filter(T1::v.gt(1)) }
 }
 let rows = T1::query().above_one().all(&db).await?;
+# Ok(()) }
 ```
 
 `relation.is_a?(Module)` and `extending_values` of a module made at run time have no typed form.
@@ -4835,7 +5663,33 @@ is read: `Developer::query().with(Developer::projects)`.
 Rails' `reflect_on_association(:posts)` returns an object. Here the same question is asked of the
 relation marker and answered with a plain value: `RelationInfo::describe(Author::posts)`.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "hb_authors")]
+# #[has_many(posts: Post, foreign_key = author_id)]
+# #[has_many(comments: Comment, through = posts, source = comments)]
+# #[has_one(essay: Essay, foreign_key = writer_name, primary_key = name)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "hb_posts")]
+# #[belongs_to(author: Author)]
+# #[has_many(comments: Comment)]
+# #[has_and_belongs_to_many(tags: Tag, join_table = "hb_posts_tags")]
+# pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
+# #[model(table = "hb_comments")]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Option<Id<Post>>, pub body: String }
+# #[model(table = "hb_tags")]
+# #[has_and_belongs_to_many(posts: Post, join_table = "hb_posts_tags")]
+# pub struct Tag { pub id: Id<Tag>, pub name: String }
+# #[model(table = "hb_essays")]
+# #[belongs_to(writer: Author, foreign_key = writer_name, primary_key = name)]
+# pub struct Essay { pub id: Id<Essay>, pub writer_name: Option<String> }
+# use loco_orm::load::chain_of;
+# use loco_orm::habtm_join_table;
+# async fn run(db: &Db) -> Result<()> {
 let posts = RelationInfo::describe(Author::posts);
 posts.kind;                        // "has_many"        (reflection.macro)
 posts.target;                      // "Post"            (reflection.klass)
@@ -4852,6 +5706,7 @@ chain_of(Author::comments);        // [comments, posts]  (reflection.chain)
 
 RelationInfo::describe(Post::tags).join_table;      // Some("hb_posts_tags")
 habtm_join_table("catalog_categories", "catalog_products");  // "catalog_categories_products"
+# Ok(()) }
 ```
 
 `has_and_belongs_to_many(posts: Post)` without `join_table` takes the name Rails derives from the
@@ -4868,7 +5723,33 @@ An association extension (`has_many :comments do def find_most_recent .. end`, `
 `-> { extending(Mod) }`) is a trait implemented for the proxy of that one relation. The proxy gives
 the collection as a query:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "hb_authors")]
+# #[has_many(posts: Post, foreign_key = author_id)]
+# #[has_many(comments: Comment, through = posts, source = comments)]
+# #[has_one(essay: Essay, foreign_key = writer_name, primary_key = name)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "hb_posts")]
+# #[belongs_to(author: Author)]
+# #[has_many(comments: Comment)]
+# #[has_and_belongs_to_many(tags: Tag, join_table = "hb_posts_tags")]
+# pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
+# #[model(table = "hb_comments")]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Option<Id<Post>>, pub body: String }
+# #[model(table = "hb_tags")]
+# #[has_and_belongs_to_many(posts: Post, join_table = "hb_posts_tags")]
+# pub struct Tag { pub id: Id<Tag>, pub name: String }
+# #[model(table = "hb_essays")]
+# #[belongs_to(writer: Author, foreign_key = writer_name, primary_key = name)]
+# pub struct Essay { pub id: Id<Essay>, pub writer_name: Option<String> }
+# use loco_orm::write::HasManyOf;
+# async fn run(db: &Db) -> Result<()> {
+# let post: Post = any();
 trait CommentsExtension {
     async fn find_most_recent<E: Executor>(&self, db: &E) -> Result<Option<Comment>>;
 }
@@ -4879,6 +5760,7 @@ impl CommentsExtension for HasManyOf<'_, post::comments> {
 }
 
 post.assoc(Post::comments).find_most_recent(db).await?;   // another relation's proxy has no such method
+# Ok(()) }
 ```
 
 `tests/hb_features.rs` runs this page on SQLite and Postgres (`guide_reflection_page`).
@@ -4892,11 +5774,18 @@ be read (`attribute(col)`, `Serialize`, `Debug`) and has no `change`, `delete`, 
 association writer, so Rails' `ReadOnlyRecord` is a compile error. `.writable()` is `readonly(false)`;
 `into_writable()` is Rails' `dup`, the one explicit way out.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
 let rows = Widget::query().order_by(Widget::id).readonly().all(db).await?;   // Vec<Readonly<Widget>>
 let code = rows[0].attribute(Widget::code);                                    // Option<String>
-rows[0].change();            // error: no method `change` on `Readonly<Widget>`
+// rows[0].change();         // error: no method `change` on `Readonly<Widget>`
 let plain = Widget::query().readonly().writable().first(db).await?;           // readonly(false)
+# Ok(()) }
 ```
 
 **`normalizes` is `#[column(normalize = f)]`.** `f` runs on every value a create shape or a changeset
@@ -4904,12 +5793,46 @@ writes to the column (a nullable column's `f` may return `None`); `Model::normal
 value a finder compares with. A row read from the database is not normalized, and neither are
 `update_all`, `insert_many` and `upsert`.
 
-```rust,ignore
-#[column(normalize = titlecase)] pub name: Option<String>,    // fn(String) -> Option<String>
-#[column(normalize = shout)]     pub code: String,            // fn(String) -> String
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# fn titlecase(name: String) -> Option<String> {
+#     let name = name.trim();
+#     if name.is_empty() {
+#         return None;
+#     }
+#     Some(name.split(' ').map(|word| {
+#         let mut chars = word.chars();
+#         chars.next().map_or_else(String::new, |first| {
+#             first.to_uppercase().collect::<String>() + &chars.as_str().to_lowercase()
+#         })
+#     }).collect::<Vec<_>>().join(" "))
+# }
+# fn shout(code: String) -> String { code.trim().to_uppercase() }
+# #[model(table = "rr_widgets")]
+# pub struct Widget {
+#     pub id: Id<Widget>,
+#     #[column(normalize = titlecase)]
+#     pub name: Option<String>,
+#     #[column(normalize = shout)]
+#     pub code: String,
+#     #[column(secure_token)]
+#     pub token: String,
+#     #[column(secure_token(length = 36))]
+#     pub auth_token: String,
+#     pub updated_at: Timestamp,
+#     pub created_at: Timestamp,
+# }
+# async fn run(db: &Db) -> Result<()> {
+// #[column(normalize = titlecase)] pub name: Option<String>,    // fn(String) -> Option<String>
+// #[column(normalize = shout)]     pub code: String,            // fn(String) -> String
 
 Widget::new().name("fly HIGH").code("  ab1 ").create(db).await?;   // "Fly High", "AB1"
 Widget::query().filter(Widget::code.eq(Widget::normalize_code(" ab1"))).one(db).await?;
+# Ok(()) }
 ```
 
 **`has_secure_token` is `#[column(secure_token)]`.** A `String` column gets a random base58 token on
@@ -4917,10 +5840,45 @@ create unless the caller set one; `secure_token(length = 36)` sets the length (u
 compile), `secure_token(initialize)` puts it in `Model::new()` already. `record.regenerate(Widget::token, db)`
 replaces it.
 
-```rust,ignore
-#[column(secure_token)]              pub token: String,       // 24 characters
-#[column(secure_token(length = 36))] pub auth_token: String,
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# fn titlecase(name: String) -> Option<String> {
+#     let name = name.trim();
+#     if name.is_empty() {
+#         return None;
+#     }
+#     Some(name.split(' ').map(|word| {
+#         let mut chars = word.chars();
+#         chars.next().map_or_else(String::new, |first| {
+#             first.to_uppercase().collect::<String>() + &chars.as_str().to_lowercase()
+#         })
+#     }).collect::<Vec<_>>().join(" "))
+# }
+# fn shout(code: String) -> String { code.trim().to_uppercase() }
+# #[model(table = "rr_widgets")]
+# pub struct Widget {
+#     pub id: Id<Widget>,
+#     #[column(normalize = titlecase)]
+#     pub name: Option<String>,
+#     #[column(normalize = shout)]
+#     pub code: String,
+#     #[column(secure_token)]
+#     pub token: String,
+#     #[column(secure_token(length = 36))]
+#     pub auth_token: String,
+#     pub updated_at: Timestamp,
+#     pub created_at: Timestamp,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let widget: Widget = any();
+// #[column(secure_token)]              pub token: String,       // 24 characters
+// #[column(secure_token(length = 36))] pub auth_token: String,
 let again = widget.regenerate(Widget::token, db).await?;
+# Ok(()) }
 ```
 
 **`touch(time:)` and `touch_later`.** `touch_at(time, db)` and `touch_columns_at(cols, time, db)` stamp
@@ -4966,35 +5924,90 @@ Edge::filter(Edge::source_id.gt(1)).first_in_order(Edge::sink_id.desc(), db).awa
 
 **A writer through a collection.** `has_many :comments, through: :posts` writes nothing when the source (`Post#comments`) is a `has_many` or a `has_one`: Rails raises `HasManyThroughCantAssociateThroughHasOneOrManyReflection`. The writers of a through (`push`, `push_with`, `create`, `create_with`, `delete`, `destroy`, `clear`, `replace`, `set_ids`, `set_ids_by`, `first_or_create`, `find_or_create_by`, `delete_all`, and `set` of a `has_one`) only exist when the source is a `belongs_to` (or a polymorphic `source_type`); reading the relation is unchanged. A nested through (a through whose link is itself a through) keeps its writers, which answer `Error::Unsupported`: Rails' `ThroughNestedAssociationsAreReadonly`.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "sa_owners")]
+# #[has_many(links: Link)]
+# #[has_many(tags: Tag, through = links)]
+# pub struct Owner { pub id: Id<Owner>, pub name: String }
+# #[model(table = "sa_links")]
+# #[belongs_to(owner: Owner)]
+# #[belongs_to(tag: Tag)]
+# pub struct Link { pub id: Id<Link>, pub owner_id: Id<Owner>, pub tag_id: Id<Tag> }
+# #[model(table = "sa_tags")]
+# pub struct Tag { pub id: Id<Tag>, pub label: String }
+# async fn run(db: &Db) -> Result<()> {
+# let owner: Owner = any();
+# let red: Tag = any();
 owner.assoc(Owner::tags).push(&red, db).await?;                      // tags through links, source `Link::tag` is a belongs_to
 owner.assoc(Owner::tags).delete(&red, db).await?;
 // author.assoc(Author::comments).push(&comment, db)                 // does not compile: `Post::comments` is a has_many
+# Ok(()) }
 ```
 
 **An upsert that copies and sets.** `update(cols)` is Rails' `update_only:` and `set(col, value)` is `on_duplicate:`; Rails raises `ArgumentError` for both. An upsert is in one state or the other, so `update(..).set(..)` and `set(..).update(..)` do not compile. `update` may follow `update`, `set` may follow `set` (or `update_all_columns`).
 
-```rust,ignore
-Book::upsert(row).on_conflict(Book::isbn).update(Book::name).update(Book::hits).run(db).await?;
-Book::upsert(row).on_conflict(Book::isbn).set(Book::hits, Book::hits + excluded(Book::hits)).run(db).await?;
-// Book::upsert(row).on_conflict(Book::isbn).update(Book::name).set(Book::hits, 1)   // does not compile
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "sa_books")]
+# pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
+# async fn run(db: &Db) -> Result<()> {
+Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::isbn).update(Book::name).update(Book::hits).run(db).await?;
+Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::isbn).set(Book::hits, Book::hits + excluded(Book::hits)).run(db).await?;
+// Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::isbn).update(Book::name).set(Book::hits, 1)   // does not compile
+# Ok(()) }
 ```
 
 **A foreign key the target does not have.** `#[has_one(account: Account, foreign_key = inexistent)]` raises `UnknownAttributeError` on the first write in Rails. The macro reads the key as the target's column (`Account::inexistent`), so a name the target lacks is a compile error; the default `<owner>_id` is checked the same way. A renamed column (`#[column(name = "shop_id")] pub shop_ref: ..`) is found by its database name.
 
-```rust,ignore
-#[model(table = "shops")]
-#[has_many(items: Item, foreign_key = shop_ref)]                     // Item::shop_ref, column `shop_id`
-pub struct Shop { pub id: Id<Shop>, pub name: String }
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "sa_shops")]
+# #[has_many(items: Item, foreign_key = shop_ref)]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "sa_items")]
+# pub struct Item {
+#     pub id: Id<Item>,
+#     #[column(name = "shop_id")]
+#     pub shop_ref: Id<Shop>,
+#     pub name: String,
+# }
+# async fn run(db: &Db) -> Result<()> {
+// #[model(table = "shops")]
+// #[has_many(items: Item, foreign_key = shop_ref)]                     // Item::shop_ref, column `shop_id`
+// pub struct Shop { pub id: Id<Shop>, pub name: String }
+let shop = Shop::query().with(Shop::items).one(db).await?;
+# Ok(()) }
 ```
 
 **Relation names.** A relation expands to an associated constant of the model, so it may not be named like a verb the model already has (`new`, `find`, `create`, `becomes`, `unscoped`, `touch`, `assoc`, ..): the macro says so. Rails' own examples `errors` and `save` shadow nothing here (no model or record method has either name) and are accepted.
 
 **An upsert target that is not unique.** `on_conflict(columns)` must name the primary key or a unique index or constraint (`ON CONFLICT` needs one). Rails raises `ArgumentError` ("No unique index found for ..") before it sends anything; here `run` and `returning` answer `Error::Configuration` with the same message, also before any statement. The table's key and unique indexes are read once per pool and a target that passed is remembered; one that failed is read again, so a migration that adds the index is seen. A partial index is a target only with `target_where`.
 
-```rust,ignore
-Book::upsert(row).on_conflict(Book::name).update(Book::hits).run(db).await;   // Err(Configuration("No unique index found for name"))
-Book::upsert(row).on_conflict(Book::isbn).update(Book::name).run(db).await?;   // `isbn` is UNIQUE
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "sa_books")]
+# pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
+# async fn run(db: &Db) -> Result<()> {
+Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::name).update(Book::hits).run(db).await;   // Err(Configuration("No unique index found for name"))
+Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::isbn).update(Book::name).run(db).await?;   // `isbn` is UNIQUE
+# Ok(()) }
 ```
 
 ### Messages, interpolation and human names
@@ -5004,12 +6017,22 @@ is `model_name.human`, `Topic::title.human_name()` is `human_attribute_name` (`P
 `Author name`). `loco_orm::messages::Messages` is the typed form of Rails' translation lookup: build
 overrides keyed by `ErrorKind`, model, column or relation and pass it where you render errors:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::error::{ErrorKind, ValidationErrors};
+# use loco_orm::messages::Messages;
+# async fn run(db: &Db) -> Result<()> {
+# let errors: ValidationErrors = any();
 let messages = Messages::new()
     .message(&ErrorKind::Taken, "is already used")                         // every model
     .model_message::<Topic>(&ErrorKind::Taken, "is a duplicate topic")      // one model
     .attribute_message(Topic::title, &ErrorKind::Taken, "title is taken");  // one column
 let errors = messages.translate::<Topic>(&errors);   // attribute, model, record-wide, global, built-in
+# Ok(()) }
 ```
 
 `messages_and_human_names` in `tests/va_features.rs` runs it. One `Messages` is one locale; locale
@@ -5040,15 +6063,23 @@ and `base`. It runs wherever the field rules run (create, update, `insert_many`,
 `upsert_many`, `validate()`), after them, and on every update. `validate(with = f, on = create)` limits
 it to a context.
 
-```rust,ignore
-#[model(table = "bookings", validate = ends_after_start, validate(with = not_in_the_past, on = create))]
-pub struct Booking { pub id: Id<Booking>, pub starts: i64, pub ends: i64 }
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# fn not_in_the_past(v: &Validator<Booking>) { let _ = v; }
+# #[model(table = "bookings", validate = ends_after_start, validate(with = not_in_the_past, on = create))]
+# pub struct Booking { pub id: Id<Booking>, pub starts: i64, pub ends: i64 }
+# fn ends_after_start(v: &Validator<Booking>) {
+#     if let (Some(starts), Some(ends)) = (v.get(Booking::starts), v.get(Booking::ends)) {
+#         if ends <= starts { v.error(Booking::ends, "must be after the start"); }
+#     }
+# }
+# async fn run(db: &Db) -> Result<()> {
 
-fn ends_after_start(v: &Validator<Booking>) {
-    if let (Some(starts), Some(ends)) = (v.get(Booking::starts), v.get(Booking::ends)) {
-        if ends <= starts { v.error(Booking::ends, "must be after the start"); }
-    }
-}
+# Ok(()) }
 ```
 
 `record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset checks only
@@ -5072,24 +6103,50 @@ is for a single record). A new entry inserts the target and its join row; an `id
 target among the owner's own linked ones (another owner's target is `Error::NestedNotFound`);
 `_destroy` removes the join row and leaves the target.
 
-```rust,ignore
-#[model(table = "crews", params)]
-#[has_and_belongs_to_many(members: Member, join_table = "crews_members", nested(allow_destroy, limit = 2))]
-pub struct Crew { pub id: Id<Crew>, pub name: String }
-
-// `crew.update(members_attributes: [{name: "Ann"}, {id: 3, name: "Bo"}, {id: 4, _destroy: "1"}])`
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "hcf_crews", params)]
+# #[has_and_belongs_to_many(members: Member, join_table = "hcf_crews_members", nested(allow_destroy, limit = 2))]
+# pub struct Crew { pub id: Id<Crew>, pub name: String }
+# #[model(table = "hcf_members", params)]
+# #[has_and_belongs_to_many(crews: Crew, join_table = "hcf_crews_members")]
+# pub struct Member { pub id: Id<Member>, pub name: Option<String> }
+# #[derive(serde::Deserialize)]
+# pub struct Form { pub members: NestedMany<MemberParams> }
+# async fn run(db: &Db) -> Result<()> {
+# let crew: Crew = any();
+# let form: Form = any();
 Graph::of(&crew).nested(Crew::members, form.members).save(db).await?;
+# Ok(()) }
 ```
 
 **`set_ids` with the update.** `author.update(name: .., post_ids: [..])` is one transaction in Rails;
 here it is `Graph::update(..).set_ids(..)`. The row is validated first; the collection is replaced
 inside the graph's transaction, so a missing key undoes the row update as well.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "hcf_authors")]
+# #[has_many(posts: Post, foreign_key = author_id)]
+# pub struct Author { pub id: Id<Author>, pub name: Option<String> }
+# #[model(table = "hcf_posts")]
+# pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
+# async fn run(db: &Db) -> Result<()> {
+# let author: Author = any();
+# let post: Post = any();
 Graph::update(author.change().name("Dave"))
     .set_ids(Author::posts, [post.id])   // a has_many, a through or a habtm
     .save(db)
     .await?;
+# Ok(()) }
 ```
 
 **`foreign_type` and `foreign_key` on a polymorphic reference.** A `#[morph_to]` field owns two
@@ -5098,10 +6155,28 @@ The `as` side may state them again, and a disagreement is a compile error. `fore
 and `foreign_key_of(field)` are Rails' `reflection.foreign_type` / `foreign_key` of the reference;
 `RelationInfo::type_column` is `type` of the `as` link.
 
-```rust,ignore
-#[morph_to(Doc, foreign_type = imageable_class, foreign_key = imageable_identifier)]
-pub imageable: Imageable,
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "hcf_images")]
+# pub struct Image {
+#     pub id: Id<Image>,
+#     #[morph_to(Doc, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+#     pub imageable: Imageable,
+# }
+# #[model(table = "hcf_docs")]
+# #[has_many(images: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+# pub struct Doc { pub id: Id<Doc>, pub title: String }
+# async fn run(db: &Db) -> Result<()> {
+# let doc: Doc = any();
+// #[morph_to(Doc, foreign_type = imageable_class, foreign_key = imageable_identifier)]
+// pub imageable: Imageable,
 // on Doc: has_many(images: Image, as = imageable, foreign_type = imageable_class, foreign_key = imageable_identifier)
+doc.related(Doc::images).all(db).await?;
+# Ok(()) }
 ```
 
 **Aggregates and counter caches.** `Composed::aggregate()` is the reflection of a `composed_of`
@@ -5196,7 +6271,16 @@ a pool. They are configured on the `Db`, not globally, and the tags are a closed
 tags (a `TagName` constant and one of four sources), never a string map. Tags are written in name
 order, a tag whose value is `None` is dropped, and a comment with no tag is not written.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::query_logs::{QueryContext, QueryLogs, Tag, TagFormat, TagName, TagValue};
+# const PID: TagName = TagName::new("pid");
+# async fn run(db: &Db) -> Result<()> {
+# let id: Id<Post> = any();
 const REQUEST_ID: TagName = TagName::new("request_id");
 
 db.set_query_logs(
@@ -5213,6 +6297,7 @@ db.set_query_logs(
 );
 let request = db.with_query_context(QueryContext::request("posts", "show").with(REQUEST_ID, "9f2"));
 Post::find(id, &request).await?;   // ... /*action:show,application:blog,controller:posts,request_id:9f2*/
+# Ok(()) }
 ```
 
 A Loco app's **context** is the controller and action of the request, or the job: a `QueryContext`
@@ -5249,17 +6334,33 @@ decides from `schema_cache.indexes`. The index list is read once per pool throug
 link instead of one `JOIN`. It is for a database or a sharding layout where the links live in tables that
 cannot be joined; the rows are the same.
 
-```rust,ignore
-#[model(table = "authors")]
-#[has_many(posts: Post)]
-#[has_many(comments: Comment, through = posts, source = comments)]                    // one JOIN
-#[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]
-pub struct Author { pub id: Id<Author>, pub name: String }
-
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "dj_authors")]
+# #[has_many(posts: Post)]
+# #[has_many(comments: Comment, through = posts, source = comments)]
+# #[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "dj_posts")]
+# #[belongs_to(author: Author)]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
+# #[model(table = "dj_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# async fn run(db: &Db) -> Result<()> {
+# let mary: Author = any();
+// #[has_many(comments: Comment, through = posts, source = comments)]                    // one JOIN
+// #[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]
 // SELECT posts.id FROM posts WHERE posts.author_id = ?
 // SELECT comments.* FROM comments WHERE comments.post_id IN (?, ?, ..)
 let rows = mary.related(Author::no_joins_comments).order_by(Comment::id.asc()).all(db).await?;
 let n = mary.related(Author::no_joins_comments).count(db).await?;   // the same two statements, `COUNT(*)`
+# Ok(()) }
 ```
 
 `related(..)` is still a query: `filter`, `order_by`, `limit`, `count`, `first`, `select(..)` apply to the
@@ -5355,7 +6456,16 @@ direction for every column; `orders([..])` is one per column (`order: [:asc, :de
 count is `Error::Configuration` before any statement is sent, and a direction that is not
 `BatchOrder::Asc` / `Desc` does not compile (Rails' `order: :invalid` is a runtime `ArgumentError`).
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "bx_books", key = (author_id, id))]
+# pub struct Book { pub author_id: i32, pub id: i32, pub title: Option<String> }
+# async fn run(db: &Db) -> Result<()> {
+# let db: Db = any();
 // (author_id, id) walked author ascending, id descending, two rows at a time.
 Book::query().in_batches(2).orders([BatchOrder::Asc, BatchOrder::Desc])
     .each_record(&db, async |book| { /* .. */ Ok(()) }).await?;
@@ -5363,6 +6473,7 @@ Book::query().in_batches(2).orders([BatchOrder::Asc, BatchOrder::Desc])
 // `start:` and `finish:` are keys, inclusive, in walk order.
 Book::query().in_batches(2).orders([BatchOrder::Asc, BatchOrder::Desc])
     .start((1, 2)).finish((2, 2)).load(true).all(&db).await?;
+# Ok(()) }
 ```
 
 `cursor(Post::title)` or `cursor((Post::author_id, Post::id))` walks by other columns than the key:
@@ -5468,8 +6579,17 @@ takes its tuple (`book.change().rekey((42, 42))`). Before the write `attribute_w
 the stored key and `attribute(Person::id)` the assigned one. Another row's key is `Error::UniqueViolation`.
 `delete` of the record deletes the stored row: the assignment lives in the changeset, which `delete` never reads.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let person: Person = any();
+# let db: Db = any();
 let moved = person.change().rekey(Id::new(42)).update(&db).await?;
+# Ok(()) }
 ```
 
 **A rolled-back write.** Rails' record is dirty again after `raise ActiveRecord::Rollback`. Take the
@@ -5478,14 +6598,23 @@ holding each column the write changed (the managed `updated_at` and the lock ver
 `first.and_then(second)` takes two saves of one transaction together (each column keeps the earlier `was`
 and the later `now`). A changeset and a create shape can also be cloned before the write (`Clone`).
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let topic: Topic = any();
+# let db: Db = any();
 let saved = db.transaction(async |tx| {
-    let saved = topic.clone().change().title(Some("Ruby on Rails".to_owned())).update_saved(tx).await?;
+    let saved = topic.clone().change().title("Ruby on Rails").update_saved(tx).await?;
     tx.set_rollback_only();
     Ok::<_, Error>(saved)
 }).await?;
 let dirty = saved.rolled_back(topic);                  // topic.changes["title"] == [was, now]
 let retried = dirty.update_saved(&db).await?;          // topic.save; topic.saved_changes
+# Ok(()) }
 ```
 
 **A new record's changes.** `Topic::new().title("x")` answers `changes()`, `will_save_change_to(col)` and
@@ -5538,7 +6667,17 @@ db.set_message_verifiers(MessageVerifiers::new("another secret")?);
 no `signed_id`, and a keyless model has no `find_signed`, so Rails' "Cannot get a signed_id for a new
 record" and `UnknownPrimaryKey` do not compile.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::purpose;
+# #[model(table = "sg_users")]
+# pub struct User { pub id: Id<User>, pub name: Option<String>, pub digest: Option<String>, pub active: bool }
+# async fn run(db: &Db) -> Result<()> {
+# let user: User = any();
 purpose!(pub Invite = "invite");                          // a purpose is a type
 
 let token = user.signed_id(db)?;
@@ -5548,6 +6687,7 @@ User::find_signed_or_fail(&token, db).await?;             // find_signed!: Inval
 let invite = user.signed_id_with(db, Signing::new().purpose::<Invite>().expires_in(Duration::from_secs(3600)))?;
 User::find_signed_with(&invite, Signing::new().purpose::<Invite>(), db).await?;
 User::query().filter(User::active.eq(true)).find_signed(&token, db).await?;   // the relation form
+# Ok(()) }
 ```
 
 The purpose a token carries is the model's name plus yours, so a token for one model never opens
@@ -5560,7 +6700,17 @@ the per-call callback. `MessageVerifiers::new(root).for_model::<User>(verifier)`
 **Generated tokens.** A token definition is a type declared for its model; the data its block returns
 is embedded and checked again on use, so a changed password digest ends a password-reset token.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::token_for;
+# #[model(table = "sg_users")]
+# pub struct User { pub id: Id<User>, pub name: Option<String>, pub digest: Option<String>, pub active: bool }
+# async fn run(db: &Db) -> Result<()> {
+# let user: User = any();
 token_for!(pub Login for User = "login");
 token_for!(pub PasswordReset for User = "password_reset", expires_in = Duration::from_secs(900),
     data = |user| -> Option<String> { user.digest.clone() });
@@ -5568,7 +6718,8 @@ token_for!(pub PasswordReset for User = "password_reset", expires_in = Duration:
 let token = user.generate_token_for::<PasswordReset, _>(db)?;
 User::find_by_token_for::<PasswordReset, _>(&token, db).await?;          // Option<User>
 User::find_by_token_for_or_fail::<PasswordReset, _>(&token, db).await?;  // find_by_token_for!
-User::query().filter(..).find_by_token_for::<Login, _>(&token, db).await?;
+User::query().filter(User::active.eq(true)).find_by_token_for::<Login, _>(&token, db).await?;
+# Ok(()) }
 ```
 
 An unknown purpose, or a purpose another model declared, does not compile (Rails' `KeyError`); nor
@@ -5660,14 +6811,25 @@ whole rows where one column is expected (`where(id: subquery)` on a composite mo
 Rails' `default_scope { includes(:comments) }` is a **default load list** here: the model names the
 relations every `Model::query()` loads, and the output type has the accessors.
 
-```rust,ignore
-#[model(table = "posts", default_load = [comments])]
-#[has_many(comments: Comment, foreign_key = post_id)]
-pub struct Post { pub id: Id<Post>, pub title: String }
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# #[model(table = "posts", default_load = [comments])]
+# #[has_many(comments: Comment, foreign_key = post_id)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# async fn run(db: &Db) -> Result<()> {
+# let db: Db = any();
 
 let posts = Post::query().order_by(Post::id.asc()).all(&db).await?;
 posts[0].comments();                       // already read: no statement
 let found = Post::filter(Post::title.eq("a")).first(&db).await?;   // loaded too
+# Ok(()) }
 ```
 
 `Model::query()`, `filter()` and `none()` start from the list. `Model::all`, `first`, `find_by`, `count`, `exists`,
@@ -5679,10 +6841,23 @@ reference; the names are identifiers of relations of the same model, never strin
 
 **A default scope may join.** `requery` turns the joined query back into a query of the model:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::__private::requery;
+# #[model(table = "sc_posts")]
+# #[has_many(comments: Comment, foreign_key = post_id)]
+# pub struct LivePost { pub id: Id<LivePost>, pub title: String }
+# #[model(table = "sc_comments")]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<LivePost>, pub body: String }
+# async fn run(db: &Db) -> Result<()> {
 fn approved(q: Query<LivePost>) -> Query<LivePost> {
     requery(q.join(LivePost::comments).filter(Comment::body.eq("ok")))
 }
+# Ok(()) }
 ```
 
 The join and its condition are part of every read, `count`, `update_all` and `delete_all` of
@@ -5724,10 +6899,29 @@ the query's columns and conditions still name `posts.col`. `merge` carries it, a
 different definitions of one CTE name sends both (the database refuses them, as in Rails); one definition
 twice is kept once.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "ms_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String, pub tags_count: i32, pub note: Option<String> }
+# #[model(table = "ms_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# #[model(table = "ms_tagged")]
+# pub struct Tagged { #[key] pub id: Id<Post>, pub title: String, pub tags_count: i32 }
+# fn tagged() -> Query<Tagged, Tagged, ()> {
+#     Query::<Tagged>::cte(Post::filter(Post::tags_count.gt(0)).select((Post::id, Post::title, Post::tags_count)))
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let tagged = tagged();
 let ids = Post::filter(Post::tags_count.gt(1))
     .merge(Post::query().from_cte(&tagged))
-    .select(Post::title).all(&db).await?;
+    .select(Post::title).all(db).await?;
+# Ok(()) }
 ```
 
 **A select as a table with columns of its own.** `Query::<Shape>::derived(select)` reads
@@ -5738,13 +6932,29 @@ select's row: Rails `Comment.from(relation, "grouped_comments").group("type").av
 `JOIN (<select>) AS "shape" ON ..` (Rails `posts.join(counts.as("counts")).on(..)`); `Shape`'s fields are the select's row,
 and its columns can be read in the condition and the projection (they are `Option` after a left join).
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "ms_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String, pub tags_count: i32, pub note: Option<String> }
+# #[model(table = "ms_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# use loco_orm::sql::count;
+# #[model(table = "ms_tally")]
+# pub struct Tally { #[key] pub n: i64, pub post: Id<Post> }
+# async fn run(db: &Db) -> Result<()> {
 let counts = Comment::query().group_by(Comment::post_id)
     .select((count().as_(Tally::n), Comment::post_id.as_(Tally::post)));
 let rows = Post::query()
     .join_derived::<Tally, _, _, _>(counts, Tally::post.eq(Post::id))
     .order_by(Post::id.asc())
-    .select((Post::title, Tally::n)).all(&db).await?;   // posts with comments, and their counts
+    .select((Post::title, Tally::n)).all(db).await?;   // posts with comments, and their counts
+# Ok(()) }
 ```
 
 **A loaded relation reads its rows.** `let loaded = query.load(&db).await?;` then
@@ -5761,10 +6971,24 @@ and one statement per distinct owner key, each read as `record.related(..)` read
 of it is `Error::Configuration` ("The association scope 'x' is instance dependent ... Eager loading
 instance dependent scopes is not supported."), since a join cannot see one owner at a time.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "ep_shops")]
+# #[has_many(own_items: Item, foreign_key = shop_id,
+#     scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
+# pub struct Shop { pub id: Id<Shop>, pub name: String }
+# #[model(table = "ep_items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
 let shops = Shop::query().with(Shop::own_items).order_by(Shop::id).all(db).await?;
 let first: Vec<&str> = shops[0].own_items().iter().map(|i| i.name.as_str()).collect();
 // `Shop::query().eager_load(Shop::own_items)` is a Configuration error.
+# Ok(()) }
 ```
 
 **A limit over a joined collection cuts parents, not rows.** `eager_load(Post::author)` with a
@@ -5847,10 +7071,20 @@ included) the way Rails' `MigrationContext#migrations` does; the migrations it m
 when run, so status, `up_to`, `current_version` and pending checks work over them, which is what
 copying between apps needs.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use std::path::{Path, PathBuf};
+# use loco_orm::migrate::{copy_migrations, CopyOptions, Migrations, Migrator};
+# async fn run(db: &Db) -> Result<()> {
+# let a: PathBuf = any();
+# let b: PathBuf = any();
 let migrations = Migrations::from_dir("db/migrate")?;                       // one directory
 let migrations = Migrations::from_dirs(&[a.as_path(), b.as_path()])?;      // merged by version
-Migrator::new(&db, migrations).status().await?;
+Migrator::new(db, migrations).status().await?;
 
 // ActiveRecord::Migration.copy(dest, bukkits: "engine/db/migrate")
 let copied = copy_migrations(
@@ -5858,6 +7092,7 @@ let copied = copy_migrations(
     &[("bukkits", Path::new("engine/db/migrate"))],
     CopyOptions::default().on_skip(|scope, m| println!("skipped {scope} {}", m.class_name())),
 )?;
+# Ok(()) }
 ```
 
 A copy is numbered after the last migration of the destination: at least the current UTC
@@ -5875,21 +7110,29 @@ Rails' `query_constraints :clothing_type, :color` names the columns a *row is ad
 `update`, `reload`, `delete` and `destroy`, while the primary key (`id`) stays what `find` and
 associations use. `#[model(query_constraints = (a, b))]` is that declaration:
 
-```rust,ignore
-#[model(table = "clothing_items", query_constraints = (clothing_type, color))]
-pub struct Clothing {
-    pub id: i64,
-    pub clothing_type: String,
-    pub color: String,
-    pub description: Option<String>,
-}
-
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "kq_clothing", query_constraints = (clothing_type, color))]
+# pub struct Clothing {
+#     pub id: i64,
+#     pub clothing_type: String,
+#     pub color: String,
+#     pub description: Option<String>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let shirt: Clothing = any();
+// #[model(table = "clothing_items", query_constraints = (clothing_type, color))]
 let shirt = Clothing::find(1, db).await?;                         // WHERE id = 1  (the key)
-shirt.reload(db).await?;                                          // WHERE clothing_type = ? AND color = ?
-shirt.change().description("Lovely").update(db).await?;           // UPDATE .. WHERE clothing_type = ? AND color = ?
-shirt.change().color("blue").update(db).await?;                   // SET color = 'blue' WHERE .. color = 'green'
-shirt.delete(db).await?;                                          // DELETE .. WHERE clothing_type = ? AND color = ?
+shirt.clone().reload(db).await?;                                  // WHERE clothing_type = ? AND color = ?
+shirt.clone().change().description("Lovely").update(db).await?;   // UPDATE .. WHERE clothing_type = ? AND color = ?
+shirt.clone().change().color("blue").update(db).await?;           // SET color = 'blue' WHERE .. color = 'green'
+shirt.clone().delete(db).await?;                                  // DELETE .. WHERE clothing_type = ? AND color = ?
 Clothing::query_constraints_list();                               // Some(["clothing_type", "color"])
+# Ok(()) }
 ```
 
 A write that changes a constraint column addresses the row by the value the record was read with,
@@ -5928,10 +7171,28 @@ A relation can also be read from a create shape, before anything is saved (Rails
 record's association by the key it was given, `Cpk::Book.new(id: [1, 10]).chapters`). The shape
 holds the columns the relation's first link reads; a column it does not set reaches nothing:
 
-```rust,ignore
-let held = Book::new().author_id(1).id(10).related(Book::chapters).all(db).await?;  // the chapters of book (1, 10)
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "kq_cbooks", query_constraints = (author_id, id))]
+# #[has_many(chapters: Chapter)]
+# pub struct Book { pub id: Id<Book>, pub author_id: i32 }
+# #[model(table = "kq_cchapters")]
+# pub struct Chapter { pub id: Id<Chapter>, pub author_id: i32, pub book_id: Id<Book> }
+# #[model(table = "kq_authors")]
+# #[has_many(notes: Note, foreign_key = author_id)]
+# pub struct Author { pub id: Id<Author>, pub name: Option<String> }
+# #[model(table = "kq_notes")]
+# #[belongs_to(author: Author)]
+# pub struct Note { pub id: Id<Note>, pub author_id: Id<Author>, pub body: Option<String> }
+# async fn run(db: &Db) -> Result<()> {
+let held = Book::new().author_id(1).id(Id::new(10)).related(Book::chapters).all(db).await?;  // the chapters of book (1, 10)
 let none = Book::new().author_id(1).related(Book::chapters).all(db).await?;         // no id: no rows, no statement
-let owner = Note::new().author_id(7).related(Note::author).first(db).await?;         // a belongs_to reads its foreign key
+let owner = Note::new().author_id(Id::new(7)).related(Note::author).first(db).await?;         // a belongs_to reads its foreign key
+# Ok(()) }
 ```
 
 It reads and never writes: the shape is not a stored row (SPEC §12.7).
@@ -5947,8 +7208,26 @@ the changeset, `cascade(relation)`: after the owner's `UPDATE`, in the same tran
 relation's rows get the new key (`UPDATE .. SET fk = new WHERE fk = old`). It runs only when a
 column of the link moved.
 
-```rust,ignore
-order.change().shop_id(3).cascade(CrOrder::book).update(&tx).await?;
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "kq_cr_orders", query_constraints = (shop_id, id))]
+# #[has_many(book: CrBook)]
+# pub struct CrOrder {
+#     #[key]
+#     #[column(default)]
+#     pub id: i64,
+#     pub shop_id: i32,
+# }
+# #[model(table = "kq_cr_books")]
+# pub struct CrBook { pub id: Id<CrBook>, pub shop_id: i32, pub cr_order_id: i64 }
+# async fn run(db: &Db) -> Result<()> {
+# let order: CrOrder = any();
+order.change().shop_id(3).cascade(CrOrder::book).update(db).await?;
+# Ok(()) }
 ```
 
 Only a direct `has_one` / `has_many` can be named (a `belongs_to` or a `through` has no rows to
@@ -5963,9 +7242,27 @@ A `has_one … through` may end on a `has_many` source; it reads the first row, 
 the link in the middle is itself a `has_one`, a preload keeps that link's first row per owner
 before the next hop, so it never reads the rest.
 
-```rust,ignore
-#[has_one(first_remark: Remark, through = newest_article, source = remarks)]
-let remark = writer.related(Writer::first_remark).first(&db).await?;
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "kq_writers")]
+# #[has_many(articles: Article, foreign_key = writer_id)]
+# #[has_one(newest_article: Article, foreign_key = writer_id, scope = |q| q.order_by(Article::id.desc()))]
+# #[has_one(first_remark: Remark, through = newest_article, source = remarks)]
+# pub struct Writer { pub id: Id<Writer> }
+# #[model(table = "kq_articles")]
+# #[has_many(remarks: Remark, foreign_key = article_id)]
+# pub struct Article { pub id: Id<Article>, pub writer_id: Id<Writer> }
+# #[model(table = "kq_remarks")]
+# pub struct Remark { pub id: Id<Remark>, pub article_id: Id<Article> }
+# async fn run(db: &Db) -> Result<()> {
+# let writer: Writer = any();
+// #[has_one(first_remark: Remark, through = newest_article, source = remarks)]
+let remark = writer.related(Writer::first_remark).first(db).await?;
+# Ok(()) }
 ```
 
 Covered by `guide_has_one_through_many` in `tests/kq_features.rs`.
@@ -5996,7 +7293,18 @@ with the executor the delete runs on, so a hook can look at the record's associa
 `before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
 `before_delete` and before the chain's `before_destroy` callbacks.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "au_lessons", callbacks)]
+# #[has_many(students: Student, foreign_key = lesson_id)]
+# pub struct Lesson { pub id: Id<Lesson> }
+# #[model(table = "au_students")]
+# pub struct Student { pub id: Id<Student>, pub lesson_id: Id<Lesson> }
+# async fn run(db: &Db) -> Result<()> {
 impl Callbacks for Lesson {
     async fn before_delete_in<E: Executor>(&self, db: &E) -> Result<()> {
         if self.related(Lesson::students).exists(db).await? {
@@ -6005,17 +7313,31 @@ impl Callbacks for Lesson {
         Ok(())
     }
 }
+# Ok(()) }
 ```
 
 `tests/aw_features.rs` runs this page on SQLite and Postgres (`guide_example`).
 
 ### Joining without the target's default scope
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "uc_posts")]
+# #[has_many(special_comments: SpecialComment, foreign_key = post_id)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "uc_comments")]
+# pub struct SpecialComment { pub id: Id<SpecialComment>, pub post_id: Id<Post>, pub body: String }
+# async fn run(db: &Db) -> Result<()> {
+# let post: Post = any();
 // Rails: SpecialComment.unscoped { Post.joins(:special_comments) }
 let posts = Post::query().join_unscoped(Post::special_comments).all(db).await?;
 let comments = post.related_unscoped(Post::special_comments).all(db).await?;
 let eager = Post::query().with(Post::special_comments.unscoped()).all(db).await?;
+# Ok(()) }
 ```
 
 The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is an `INNER` join and `left_join_unscoped` (D1338) a `LEFT` one; both also drop the scope's own joins (§355). `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
@@ -6044,7 +7366,24 @@ shape or any value. The column is its typed marker, never a string.
   so `select((Topic::id, val(1).eq(val(2))))` answers `is_test?` as `.predicate()` on the second field.
 - A column of another model does not compile.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "at_items")]
+# pub struct Item {
+#     pub id: Id<Item>,
+#     pub title: Option<String>,
+#     pub qty: Option<i32>,
+#     pub ratio: Option<f64>,
+#     pub active: Option<bool>,
+#     pub born: Option<Date>,
+#     pub at: Option<NaiveDateTime>,
+#     pub doc: Option<serde_json::Value>,
+# }
+# async fn run(db: &Db) -> Result<()> {
 use loco_orm::prelude::*;
 
 let shape = Item::new().title("hello there!".to_owned()).qty(0);
@@ -6054,13 +7393,32 @@ assert!(!shape.present(Item::doc));                // never set
 let spaces = Item::new().title("  ".to_owned());
 assert!(spaces.present(Item::title));              // attribute_present? does not strip
 assert!(!spaces.predicate(Item::title));           // title? does
+# Ok(()) }
 ```
 
-```rust,ignore
-let stored = Item::new().active(false).create(&db).await?;
-let found = Item::find(stored.id, &db).await?;
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "at_items")]
+# pub struct Item {
+#     pub id: Id<Item>,
+#     pub title: Option<String>,
+#     pub qty: Option<i32>,
+#     pub ratio: Option<f64>,
+#     pub active: Option<bool>,
+#     pub born: Option<Date>,
+#     pub at: Option<NaiveDateTime>,
+#     pub doc: Option<serde_json::Value>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+let stored = Item::new().active(false).create(db).await?;
+let found = Item::find(stored.id, db).await?;
 assert!(found.present(Item::active));              // false is a value
 assert!(!found.predicate(Item::active));           // and is not true
+# Ok(()) }
 ```
 
 ```rust,ignore
@@ -6094,7 +7452,57 @@ converter; here the call does not compile. `compose_none` takes no input, so no 
 (`gps_conversion_was_run` stays unset). The setters write ordinary columns: `changes()`, `attribute(col)`
 and the `UPDATE` see them, and `query.change().compose(&v).update_all(db)` writes a value object to many rows.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::{ComposedNil, ComposedWrite, Convert, ConvertNil, Part};
+# #[model(table = "at_customers")]
+# pub struct Customer {
+#     pub id: Id<Customer>,
+#     pub name: Option<String>,
+#     pub balance: Option<i32>,
+#     pub address_street: Option<String>,
+#     pub address_city: Option<String>,
+#     pub address_country: Option<String>,
+#     pub gps_location: Option<String>,
+# }
+# #[derive(Debug, Clone, PartialEq)]
+# pub struct Address { pub street: String, pub city: String, pub country: String }
+# impl Composed<Customer> for Address {
+#     fn matches(&self) -> Cond<Customer> {
+#         Cond::all_of([
+#             Customer::address_street.eq(self.street.clone()),
+#             Customer::address_city.eq(self.city.clone()),
+#             Customer::address_country.eq(self.country.clone()),
+#         ])
+#     }
+#     fn blank() -> Cond<Customer> {
+#         Cond::all_of([
+#             Customer::address_street.is_null(),
+#             Customer::address_city.is_null(),
+#             Customer::address_country.is_null(),
+#         ])
+#     }
+#     fn compose(row: &Customer) -> Option<Self> {
+#         Some(Self {
+#             street: row.address_street.clone()?,
+#             city: row.address_city.clone()?,
+#             country: row.address_country.clone()?,
+#         })
+#     }
+#     fn aggregate() -> loco_orm::AggregateInfo {
+#         loco_orm::AggregateInfo::new::<Customer, Self>("address")
+#             .map(Customer::address_street, "street")
+#             .map(Customer::address_city, "city")
+#             .map(Customer::address_country, "country")
+#     }
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let row: Customer = any();
+# let elm: Address = any();
 impl ComposedWrite<Customer> for Address {
     fn decompose(&self) -> Vec<Part<Customer>> {
         vec![
@@ -6116,8 +7524,9 @@ impl ComposedNil<Customer> for Address {
 
 let change = row.change().compose(&elm);
 assert_eq!(change.composed::<Address>(), Some(elm));   // in memory, before the write
-let saved = change.update(&db).await?;
-let cleared = saved.change().compose_none::<Address>().update(&db).await?;
+let saved = change.update(db).await?;
+let cleared = saved.change().compose_none::<Address>().update(db).await?;
+# Ok(()) }
 ```
 
 ```rust,ignore
@@ -6139,19 +7548,44 @@ Not covered: the create shape (`Customer::new().compose(..)`); `Composed`/`Compo
 `Json<Settings>`. Dirty tracking stays per column; a *key* is a typed projection of the document, declared once
 as a const next to the model. `prefix:` and `suffix:` are the const's name.
 
-```rust,ignore
-#[model(table = "users")]
-pub struct Member {
-    pub id: Id<Member>,
-    pub settings: Option<Json<Settings>>,
-    pub spouse: Option<Json<Spouse>>,
-}
-
-impl Member {
-    pub const COLOR: Key<Self, Settings, Option<String>> = Key::new(Self::settings, |s| s.color.clone());
-    pub const HOMEPAGE: Key<Self, Settings, Option<String>> = Key::new(Self::settings, |s| s.homepage.clone());
-    pub const PARTNER_NAME: Key<Self, Spouse, Option<String>> = Key::new(Self::spouse, |s| s.name.clone());
-}
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::Key;
+# use serde::{Deserialize, Serialize};
+# #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+# pub struct Settings {
+#     #[serde(default, skip_serializing_if = "Option::is_none")]
+#     pub color: Option<String>,
+#     #[serde(default, skip_serializing_if = "Option::is_none")]
+#     pub homepage: Option<String>,
+# }
+# #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+# pub struct Spouse {
+#     #[serde(default, skip_serializing_if = "Option::is_none")]
+#     pub name: Option<String>,
+# }
+# #[model(table = "at_users")]
+# pub struct Member {
+#     pub id: Id<Member>,
+#     pub name: Option<String>,
+#     pub settings: Option<Json<Settings>>,
+#     pub spouse: Option<Json<Spouse>>,
+# }
+# impl Member {
+#     pub const COLOR: Key<Self, Settings, Option<String>> = Key::new(Self::settings, |s| s.color.clone());
+#     pub const HOMEPAGE: Key<Self, Settings, Option<String>> = Key::new(Self::settings, |s| s.homepage.clone());
+#     pub const PARTNER_NAME: Key<Self, Spouse, Option<String>> = Key::new(Self::spouse, |s| s.name.clone());
+# }
+# async fn run(db: &Db) -> Result<()> {
+// #[model(table = "users")]
+// pub struct Member { id, settings: Option<Json<Settings>>, spouse: Option<Json<Spouse>> }
+// Member::COLOR, Member::HOMEPAGE and Member::PARTNER_NAME are `Key` constants over those columns.
+let _ = (Member::COLOR, Member::HOMEPAGE, Member::PARTNER_NAME);
+# Ok(()) }
 ```
 
 `Key::new` takes the column constant and a non-capturing accessor: a column that is not a `Json<T>` column of the
@@ -6167,7 +7601,40 @@ create shape) answers the six dirty methods Rails generates per accessor:
 | `saved_change_to_color` | `saved.saved_key_change(Member::COLOR)` |
 | `color_before_last_save` | `saved.key_before_last_save(Member::COLOR)` |
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::Key;
+# use serde::{Deserialize, Serialize};
+# #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+# pub struct Settings {
+#     #[serde(default, skip_serializing_if = "Option::is_none")]
+#     pub color: Option<String>,
+#     #[serde(default, skip_serializing_if = "Option::is_none")]
+#     pub homepage: Option<String>,
+# }
+# #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+# pub struct Spouse {
+#     #[serde(default, skip_serializing_if = "Option::is_none")]
+#     pub name: Option<String>,
+# }
+# #[model(table = "at_users")]
+# pub struct Member {
+#     pub id: Id<Member>,
+#     pub name: Option<String>,
+#     pub settings: Option<Json<Settings>>,
+#     pub spouse: Option<Json<Spouse>>,
+# }
+# impl Member {
+#     pub const COLOR: Key<Self, Settings, Option<String>> = Key::new(Self::settings, |s| s.color.clone());
+#     pub const HOMEPAGE: Key<Self, Settings, Option<String>> = Key::new(Self::settings, |s| s.homepage.clone());
+#     pub const PARTNER_NAME: Key<Self, Spouse, Option<String>> = Key::new(Self::spouse, |s| s.name.clone());
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let john: Member = any();
 let change = john.change().settings(Json(Settings { color: Some("red".into()), homepage: None }));
 assert!(change.will_save_change_to(Member::settings));            // the column
 assert!(change.will_save_change_to_key(Member::COLOR));           // the key
@@ -6176,6 +7643,7 @@ assert_eq!(
     change.attribute_change_key(Member::COLOR),
     Some((Some("black".to_owned()), Some("red".to_owned())))
 );
+# Ok(()) }
 ```
 
 A key is changed when the column is and the accessor reads a different value from the stored and the new
@@ -6183,11 +7651,46 @@ document: replacing the whole document with one that reads the same color change
 assigning the stored value back changes neither. A NULL document reads as `T::default()` (Rails' empty store), so
 `Member::new()` has `attribute_was_key(COLOR) == None` (the column is unchanged) and nullifying the store is `(Some("black"), None)`.
 
-```rust,ignore
-let saved = john.change().settings(Json(red)).update_saved(&db).await?;
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::Key;
+# use serde::{Deserialize, Serialize};
+# #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+# pub struct Settings {
+#     #[serde(default, skip_serializing_if = "Option::is_none")]
+#     pub color: Option<String>,
+#     #[serde(default, skip_serializing_if = "Option::is_none")]
+#     pub homepage: Option<String>,
+# }
+# #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+# pub struct Spouse {
+#     #[serde(default, skip_serializing_if = "Option::is_none")]
+#     pub name: Option<String>,
+# }
+# #[model(table = "at_users")]
+# pub struct Member {
+#     pub id: Id<Member>,
+#     pub name: Option<String>,
+#     pub settings: Option<Json<Settings>>,
+#     pub spouse: Option<Json<Spouse>>,
+# }
+# impl Member {
+#     pub const COLOR: Key<Self, Settings, Option<String>> = Key::new(Self::settings, |s| s.color.clone());
+#     pub const HOMEPAGE: Key<Self, Settings, Option<String>> = Key::new(Self::settings, |s| s.homepage.clone());
+#     pub const PARTNER_NAME: Key<Self, Spouse, Option<String>> = Key::new(Self::spouse, |s| s.name.clone());
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let john: Member = any();
+# let red = Settings { color: Some("red".into()), homepage: None };
+let saved = john.change().settings(Json(red)).update_saved(db).await?;
 assert!(saved.saved_change_to_key(Member::COLOR));
 assert_eq!(saved.saved_key_change(Member::HOMEPAGE), None);
 assert_eq!(saved.key_before_last_save(Member::COLOR), Some(Some("black".to_owned())));
+# Ok(()) }
 ```
 
 **`filter_attributes`.** A model's `Debug` is `inspect`, and `{:#?}` is `pretty_print`. A filtered, non-NULL
@@ -6196,15 +7699,28 @@ value shows as `[FILTERED]`; NULL is never filtered. The redacting `Debug` is op
 with the process-wide default (below); `filter_attributes = [..]` lists the model's own filters, which replace the
 default; `filter_attributes = []` filters nothing.
 
-```rust,ignore
-#[model(
-    table = "logins",
-    filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")]
-)]
-pub struct Login { /* id, name, password, auth_token */ }
-
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(
+#     table = "at_logins",
+#     filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")]
+# )]
+# pub struct Login {
+#     pub id: Id<Login>,
+#     pub name: Option<String>,
+#     pub password: Option<String>,
+#     pub auth_token: Option<String>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let login: Login = any();
+// #[model(table = "logins", filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")])]
 let shown = format!("{login:?}");   // Login { id: .., name: Some("David"), password: [FILTERED], auth_token: [FILTERED] }
 assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
+# Ok(()) }
 ```
 
 | Rails pattern | loco-orm |
@@ -6214,12 +7730,23 @@ assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
 | a proc | `AttrFilter::rewrite::<M>(\|column, text\| ..)`: the typed `ColumnRef<M>` and the value's `Debug` text; the result is printed as is |
 | `ActiveRecord::Base.filter_attributes = [..]` | `filter::set_default([..])`, a guard that restores the previous default when dropped (`.keep()` leaves it set) |
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::filter;
+# #[model(table = "at_plain", filter_attributes)]
+# pub struct Plain { pub id: Id<Plain>, pub name: Option<String> }
+# async fn run(db: &Db) -> Result<()> {
+# let plain: Plain = any();
 let _default = filter::set_default([AttrFilter::column(Plain::name)]);
 assert!(format!("{plain:?}").contains("name: [FILTERED]"));
 let _default = filter::set_default([AttrFilter::rewrite::<Plain>(|column, text| {
     if column.is(Plain::name) { text.chars().rev().collect() } else { text }
 })]);
+# Ok(()) }
 ```
 
 The default is one process-wide value (like Rails' `Base.filter_attributes`), so code that sets it concurrently
@@ -6236,16 +7763,25 @@ variant names its stored value with `#[stored(0.5)]` (a float literal, optionall
 or repeated value is a compile error). The column is `Option<Rating>` when it can be NULL; an unknown stored
 float is `Error::Decode`, and a value is found by exact equality as Rails' hash lookup does.
 
-```rust,ignore
-#[db_enum(float)]
-pub enum Rating {
-    #[stored(0.0)] Low,
-    #[stored(0.5)] Medium,
-    #[stored(1.0)] High,
-}
-
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::types::DbFloatEnum;
+# #[db_enum(float)]
+# pub enum Rating {
+#     #[stored(0.0)] Low,
+#     #[stored(0.5)] Medium,
+#     #[stored(1.0)] High,
+# }
+# #[model(table = "at_rated_books")]
+# pub struct Book { pub id: Id<Book>, pub rating: Option<Rating> }
+# async fn run(db: &Db) -> Result<()> {
 let book = Book::new().rating(Rating::Medium).create(db).await?;   // INSERT .. rating = 0.5
 assert_eq!(book.rating.map(|r| r.as_float()), Some(0.5));           // Rails `rating_for_database`
+# Ok(()) }
 ```
 
 An enum default (`enum :status, .., default: :published`) and `attribute :status, default: 2` are the same
@@ -6272,17 +7808,24 @@ A model declares Rails' `ActiveRecord::Integration` class attributes on `#[model
 model (there is no class-level setting to flip in a test; a second model over the same table has the other
 setting). The timestamp a key reads is the largest non-NULL `#[timestamp(updated)]` field, in UTC:
 
-```rust,ignore
-#[model(table = "notes")]                                   // "notes/1-20260108123456123456"
-pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
-
-#[model(table = "notes", cache_versioning, cache_timestamp_format = number, cache_key = "bm/notes")]
-pub struct VersionedNote { /* the same fields */ }
-
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "bm_notes")]
+# pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
+# #[model(table = "bm_notes", cache_versioning, cache_timestamp_format = number, cache_key = "bm/notes")]
+# pub struct VersionedNote { pub id: Id<VersionedNote>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
+# async fn run(db: &Db) -> Result<()> {
+# let note: Note = any();
+# let versioned: VersionedNote = any();
 note.cache_key();                  // "notes/1-20260108123456123456"
 versioned.cache_key();             // "bm/notes/1": stable
 versioned.cache_version();         // Some("20260108123456")
-versioned.cache_key_with_version() // "bm/notes/1-20260108123456"
+versioned.cache_key_with_version(); // "bm/notes/1-20260108123456"
+# Ok(()) }
 ```
 
 A query has the same three, reading the database once (`SELECT COUNT(*), MAX(updated_at) FROM ..`, over a derived
@@ -6300,12 +7843,25 @@ rows.cache_key();                                      // no statement
 `to_param` is the key as text; `#[model(to_param = name)]` appends the name, parameterized and cut at 20
 characters on a hyphen, and a composite key joins its parts with `param_delimiter`:
 
-```rust,ignore
-#[model(table = "firms", to_param = name)]
-pub struct Firm { pub id: Id<Firm>, pub name: Option<String> }
-
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "bm_firms", to_param = name)]
+# pub struct Firm { pub id: Id<Firm>, pub name: Option<String> }
+# #[model(table = "bm_orders", key = (shop_id, id))]
+# pub struct Order {
+#     pub shop_id: i64,
+#     #[column(default)]
+#     pub id: i64,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let firm: Firm = any();
 firm.to_param();                                      // "4-flamboyant-software"
 Order::query().build(Order::new().shop_id(1).id(123)).to_param();   // Some("1_123"); None until the key is set
+# Ok(()) }
 ```
 
 `#[column(secure_password)]` marks the digest column (bcrypt, cost 12; `secure_password(cost = 4)` in tests). `digest` writes it and refuses a password over 72 bytes with a `TooLong` validation error, `authenticate` is Rails'
@@ -6336,23 +7892,31 @@ Rails' `serialize :content, type: Hash` reads a NULL column as `{}`, not as `nil
 `Serialized<T>` is the document type whose NULL reads as `T::default()`. Declare the column `Option<..>` (it is
 nullable in the table); a row that is read is always `Some`.
 
-```rust,ignore
-pub type Hash = BTreeMap<String, String>;
-
-#[model(table = "topics")]
-pub struct Topic {
-    pub id: Id<Topic>,
-    pub settings: Option<Serialized<Hash>>,           // serialize :settings, type: Hash
-    pub tags: Option<Serialized<Vec<String>>>,        // serialize :tags, type: Array
-    pub blob: Option<SerializedBlob<Vec<String>>>,    // serialize :blob, type: Array, on a binary column
-    pub plain: Option<Json<Hash>>,                    // not serialized: NULL stays None
-}
-
-let topic = Topic::new().create(&db).await?;          // every column is NULL in the table
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# pub type Hash = BTreeMap<String, String>;
+# #[model(table = "at_topics")]
+# pub struct Topic {
+#     pub id: Id<Topic>,
+#     pub settings: Option<Serialized<Hash>>,
+#     pub tags: Option<Serialized<Vec<String>>>,
+#     pub blob: Option<SerializedBlob<Vec<String>>>,
+#     pub plain: Option<Json<Hash>>,
+# }
+# fn hash(pairs: &[(&str, &str)]) -> Hash {
+#     pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
+# }
+# async fn run(db: &Db) -> Result<()> {
+let topic = Topic::new().create(db).await?;          // every column is NULL in the table
 assert_eq!(topic.settings, Some(Serialized(Hash::new())));
 assert_eq!(topic.tags, Some(Serialized(Vec::new())));
 assert_eq!(topic.blob, Some(SerializedBlob(Vec::new())));
 assert_eq!(topic.plain, None);
+# Ok(()) }
 ```
 
 The JSON text `null` an old writer stored and an empty blob read the same way. Only absence defaults: a document of
@@ -6361,11 +7925,30 @@ another type is `Error::Decode`, and so is a blob that is not JSON.
 A document is written as the document, and `None` and the empty document (`{}`, `[]`) are both written as NULL, as
 in Rails, so `where(settings: nil)` finds both.
 
-```rust,ignore
-let topic = Topic::new().settings(Serialized(hash(&[("color", "blue")]))).create(&db).await?;
-let cleared = topic.change().settings(None::<Serialized<Hash>>).update(&db).await?;
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# pub type Hash = BTreeMap<String, String>;
+# #[model(table = "at_topics")]
+# pub struct Topic {
+#     pub id: Id<Topic>,
+#     pub settings: Option<Serialized<Hash>>,
+#     pub tags: Option<Serialized<Vec<String>>>,
+#     pub blob: Option<SerializedBlob<Vec<String>>>,
+#     pub plain: Option<Json<Hash>>,
+# }
+# fn hash(pairs: &[(&str, &str)]) -> Hash {
+#     pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
+# }
+# async fn run(db: &Db) -> Result<()> {
+let topic = Topic::new().settings(Serialized(hash(&[("color", "blue")]))).create(db).await?;
+let cleared = topic.change().settings(None::<Serialized<Hash>>).update(db).await?;
 assert_eq!(cleared.settings, Some(Serialized(Hash::new())));       // NULL in the table, `{}` when read
-let nulls = Topic::query().filter(Topic::settings.is_null()).all(&db).await?;
+let nulls = Topic::query().filter(Topic::settings.is_null()).all(db).await?;
+# Ok(()) }
 ```
 
 A record that reads NULL as `Some(default)` compares that value, not the NULL, so assigning `None` to it is a change;
@@ -6424,15 +8007,28 @@ value is truncated to `n` fractional digits when it is assigned, so what the dra
 stores and what a read returns. A column without it keeps what it is given. The migration side (`precision(Some(n))`)
 rejects more than six digits with Rails' message.
 
-```rust,ignore
-#[model(table = "events")]
-pub struct Event {
-    pub id: Id<Event>,
-    #[column(precision = 3)]
-    pub starts_at: Option<NaiveDateTime>,
-}
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use chrono::{NaiveDate, Timelike};
+# fn time_with_nanos(n: u32) -> NaiveDateTime {
+#     NaiveDate::from_ymd_opt(2024, 3, 5)
+#         .and_then(|d| d.and_hms_nano_opt(10, 20, 30, n))
+#         .expect("a valid time")
+# }
+# #[model(table = "vi2_events")]
+# pub struct Event {
+#     pub id: Id<Event>,
+#     #[column(precision = 3)]
+#     pub starts_at: Option<NaiveDateTime>,
+# }
+# async fn run(db: &Db) -> Result<()> {
 let event = Event::new().starts_at(time_with_nanos(123_456_789));
 assert_eq!(event.attribute(Event::starts_at).map(|t| t.nanosecond()), Some(123_000_000));
+# Ok(()) }
 ```
 
 **Attributes.** Rails' `attribute :name, :type, default:` has two halves here. The default is
@@ -6442,17 +8038,26 @@ or a clock works like Rails' proc default; `Model::column_defaults()` lists them
 a limit, `DateTimeAttr<PRECISION, LIMIT, SCALE>` carries the options Rails forwards to the type. `Attr::<T>::cast(input)`
 is the user-input cast. A `#[transient]` field takes `initial` too and is not stored.
 
-```rust,ignore
-#[model(table = "events")]
-pub struct Event {
-    pub id: Id<Event>,
-    #[column(initial = five_hundred)]
-    pub score: Option<Attr<IntegerAttr<f64>>>,
-    pub label: Option<Attr<StringAttr<5>>>,
-}
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::types::{Attr, IntegerAttr, StringAttr};
+# fn five_hundred() -> Attr<IntegerAttr<f64>> { Attr(500) }
+# #[model(table = "vi2_events")]
+# pub struct Event {
+#     pub id: Id<Event>,
+#     #[column(initial = five_hundred)]
+#     pub score: Option<Attr<IntegerAttr<f64>>>,
+#     pub label: Option<Attr<StringAttr<5>>>,
+# }
+# async fn run(db: &Db) -> Result<()> {
 assert_eq!(Event::new().attribute(Event::score).map(|s| s.0), Some(500));
-let event = Event::new().score(Attr::<IntegerAttr<f64>>::cast("1.9").unwrap());
+let event = Event::new().score(Attr::<IntegerAttr<f64>>::cast("1.9").unwrap().unwrap());
 assert_eq!(event.attribute(Event::score).map(|s| s.0), Some(1));
+# Ok(()) }
 ```
 
 `Model::attribute_names()` (on a model with `#[transient]` fields) is the column names, then the attributes no column backs (`#[transient]`), as Rails'
@@ -6531,12 +8136,27 @@ key an entry names (`{ "id": 7, .. }`, as text), `get(Column)` for the values it
 `marked_for_destruction()` for `_destroy`. A graph holds drafts and reads nothing until it is saved, so there is no
 loaded/not-loaded state (Rails `loaded?`) and no `Graph::loaded`.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "n2_pirates")]
+# #[has_many(birds: Bird, foreign_key = pirate_id, nested(allow_destroy))]
+# pub struct Pirate { pub id: Id<Pirate>, pub name: Option<String> }
+# #[model(table = "n2_birds", params)]
+# #[belongs_to(pirate: Pirate)]
+# pub struct Bird { pub id: Id<Bird>, pub pirate_id: Option<Id<Pirate>>, pub name: Option<String> }
+# async fn run(db: &Db) -> Result<()> {
+# let pirate: Pirate = any();
+# let params: NestedMany<BirdParams> = any();
 let graph = Graph::of(&pirate).nested(Pirate::birds, params);
 for bird in graph.targets(Pirate::birds) {
     if let Some(id) = bird.key_text() { /* an existing bird, `bird.get(Bird::name)` is its new name */ }
 }
 graph.save(db).await?;
+# Ok(()) }
 ```
 
 `before_add` / `after_add` of a nested relation run for each **new** entry, entry by entry, and not for an update or a
@@ -6601,11 +8221,27 @@ A statement event names its transaction: `StatementEvent::transaction()` is `Non
 A model has no `to_json`: derive `serde::Serialize` and, when a response needs fewer columns, wrap the value in
 `Serializable` and name columns and relations by their typed constants.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::{Serializable, Spec};
+# #[derive(serde::Serialize)]
+# #[model(table = "qc_s_authors")]
+# #[has_many(posts: Post, foreign_key = author_id)]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[derive(serde::Serialize)]
+# #[model(table = "qc_s_posts")]
+# pub struct Post { pub id: Id<Post>, pub author_id: Option<Id<Author>>, pub title: String }
+# async fn run(db: &Db) -> Result<()> {
+# let author: Author = any();
 let body = Serializable::new(&author)
     .only(Author::name)
     .include(Author::posts, Spec::new().only(Post::title))
     .to_json()?;
+# Ok(()) }
 ```
 
 `only` beats `except`; an STI subtype's inheritance column is left out unless you ask for it; an included
@@ -6634,12 +8270,32 @@ kept out of statement hooks and logs; a migration clears the cache.
 
 **Translated names.** `Messages` takes the I18n names Rails reads from `activerecord.attributes.*`:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::messages::Messages;
+# use loco_orm::error::ValidationErrors;
+# #[model(table = "qc_m_firms")]
+# #[has_many(companies: Company, foreign_key = firm_id)]
+# pub struct Firm { pub id: Id<Firm> }
+# #[model(table = "qc_m_companies")]
+# pub struct Company { pub id: Id<Company>, pub firm_id: Option<Id<Firm>> }
+# #[model(table = "qc_m_people")]
+# #[has_many(references: Reference, foreign_key = person_id)]
+# pub struct Person { pub id: Id<Person> }
+# #[model(table = "qc_m_references")]
+# pub struct Reference { pub id: Id<Reference>, pub person_id: Option<Id<Person>>, pub job_id: Option<i32> }
+# async fn run(db: &Db) -> Result<()> {
+# let errors: ValidationErrors = any();
 let messages = Messages::new()
     .relation_name(Firm::companies, "client companies")              // %{record} of a restrict error
     .nested_attribute_name(Person::references, "job_id", "Job")      // a nested `references.job_id`
     .relation_format(Person::references, "%{message} (%{attribute})");
 let texts = messages.full_messages_in(Person::references, &errors);
+# Ok(()) }
 ```
 
 A `restrict` refusal is `ErrorKind::Restricted { relation, many }`; its default text is unchanged ("Cannot
@@ -6648,10 +8304,20 @@ delete record because dependent companies exist"), and a registered relation nam
 **`belongs_to default`.** `#[belongs_to(developer: Developer, foreign_key = developer_id, default = first_developer)]`
 names an async fn that picks the parent when the key is NULL, before validation, on create and on update:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::Model;
+# #[model(table = "qc_developers")]
+# pub struct Developer { pub id: Id<Developer>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
 async fn first_developer<M: Model, E: Executor>(_draft: &Draft<'_, M>, db: &E) -> Result<Option<Id<Developer>>> {
     Ok(Developer::query().first(db).await?.map(|d| d.id))
 }
+# Ok(()) }
 ```
 
 A key the write sets is kept; clearing it (`developer_id(None)`) takes the default again. A single-column
@@ -6709,9 +8375,22 @@ Not supported: `has_many(.., as = ..)` over an `id_text` morph.
 
 ### `primary_key = column` per target
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# #[model(table = "qc_essays")]
+# pub struct Essay {
+#     pub id: Id<Essay>,
 #[morph_to(Author = "Author", primary_key = name)]
 pub writer: Option<EssayWriter>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# Ok(()) }
 ```
 
 The reference holds the target's `name` column (a `String` field), not its primary key: the
@@ -6747,10 +8426,23 @@ preload; a loaded middle level of a through chain is not supported.
 `build` is a pure value (a create shape), so it has no database handle to report a deprecated association to.
 `assoc(Rel).build_on(new, &db)` is `build` that first reports the use, as Rails' `build_deprecated_car` does:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_cars")]
+# pub struct Car { pub id: Id<Car> }
+# #[model(table = "qc_bulbs")]
+# #[belongs_to(deprecated_car: Car, foreign_key = car_id, deprecated)]
+# pub struct Bulb { pub id: Id<Bulb>, pub car_id: Option<Id<Car>> }
+# async fn run(db: &Db) -> Result<()> {
+# let bulb: Bulb = any();
 let uses = db.on_deprecated_association(|u, _| println!("{}#{}", u.model, u.association));
 // reports `Bulb#deprecated_car`, context `UseContext::Method(MethodKind::Build)`
-let car = bulb.assoc(Bulb::deprecated_car).build_on(Car::new(), &db)?;
+let car = bulb.assoc(Bulb::deprecated_car).build_on(Car::new(), db)?;
+# Ok(()) }
 ```
 
 No statement is sent; `db` only receives the report (and, in `Raise` mode, the error). Available on `has_one` and
@@ -6759,27 +8451,55 @@ No statement is sent; `db` only receives the report (and, in `Raise` mode, the e
 A counter column against the live related count (`related_count`, `related_count_where`, HP, D1021) is one correlated
 statement, with no application-side comparison:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::sql::cast;
+# #[model(table = "qc_users")]
+# #[has_many(followers: Follow, foreign_key = followee_id)]
+# pub struct User { pub id: Id<User>, pub followers_count: i32 }
+# #[model(table = "qc_follows")]
+# pub struct Follow { pub id: Id<Follow>, pub followee_id: Id<User>, pub status: String }
+# async fn run(db: &Db) -> Result<()> {
 // SELECT .. FROM "users" WHERE CAST("users"."followers_count" AS BIGINT) <>
 //   (SELECT COUNT(*) FROM "follows" WHERE "follows"."followee_id" = "users"."id" AND "follows"."status" = ?)
 let drifted = User::filter(
     cast::<i64, _>(User::followers_count)
         .ne(User::followers.related_count_where(Follow::status.eq("accepted"))),
 )
-.count(&db)
+.count(db)
 .await?;
+# Ok(()) }
 ```
 
 The first `n` rows of each group (`limit_per`, HP, D1022): `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table, so
 the rows are still the model's and preloads still apply:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_users")]
+# pub struct User { pub id: Id<User>, pub name: String }
+# #[model(table = "qc_posts")]
+# pub struct Post { pub id: Id<Post> }
+# #[model(table = "qc_likes")]
+# #[belongs_to(user: User)]
+# pub struct Like { pub id: Id<Like>, pub post_id: Id<Post>, pub user_id: Id<User>, pub created_at: Timestamp }
+# async fn run(db: &Db) -> Result<()> {
+# let post_ids: Vec<Id<Post>> = any();
 // the three newest likes of each of three posts, newest first, with their users
 let likes = Like::filter(Like::post_id.in_list(post_ids))
     .with(Like::user)
     .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
-    .all(&db)
+    .all(db)
     .await?;
+# Ok(()) }
 ```
 
 Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).with(AuthorFavorite::author)
@@ -6788,7 +8508,23 @@ loaded rows without a statement (`inverse-of`, D541).
 
 A through preload reads hop by hop, in the order the includes were written, as Rails' `Preloader` does:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_pirates")]
+# #[has_many(treasures: Treasure, foreign_key = pirate_id)]
+# #[has_many(treasures_with_annotation: Treasure, foreign_key = pirate_id, scope = |q| q.annotate("yarrr"))]
+# #[has_many(treasure_estimates_with_annotation: PriceEstimate, through = treasures_with_annotation, source = price_estimates)]
+# pub struct SpacePirate { pub id: Id<SpacePirate> }
+# #[model(table = "qc_treasures")]
+# #[has_many(price_estimates: PriceEstimate, foreign_key = treasure_id)]
+# pub struct Treasure { pub id: Id<Treasure>, pub pirate_id: Option<Id<SpacePirate>> }
+# #[model(table = "qc_price_estimates")]
+# pub struct PriceEstimate { pub id: Id<PriceEstimate>, pub treasure_id: Option<Id<Treasure>> }
+# async fn run(db: &Db) -> Result<()> {
 // 1. SELECT pirates.* ... LIMIT 1
 // 2. SELECT treasures.* WHERE looter_type = ? AND looter_id = ? /* yarrr */   (the through scope's `annotate`)
 // 3. SELECT treasures.* WHERE looter_type = ? AND looter_id = ?               (the plain include)
@@ -6796,8 +8532,9 @@ A through preload reads hop by hop, in the order the includes were written, as R
 let pirate = SpacePirate::query()
     .with(SpacePirate::treasure_estimates_with_annotation)
     .with(SpacePirate::treasures)
-    .first(&tx)
+    .first(db)
     .await?;
+# Ok(()) }
 ```
 
 One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type column on the table it reads, and
@@ -6855,11 +8592,25 @@ assert_eq!(handle.state(), TransactionState::RolledBack);
 
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_tags")]
+# pub struct Tag {
+#     pub id: Id<Tag>,
+#     pub name: Option<String>,
+#     #[column(default)] pub uses: i32,
+#     #[column(default)] pub label: Option<String>,
+# }
+# async fn run(db: &Db) -> Result<()> {
 let built = Tag::query().filter(Tag::name.eq("a")).build(Tag::new());
 built.read(Tag::name);   // Some("a"): the value the relation pins
 built.read(Tag::uses);   // Some(0): a NOT NULL column with a database default
 built.read(Tag::label);  // None
+# Ok(()) }
 ```
 
 `relation.build` answers a `Built`; `read` gives an attribute the way Rails reads it from the unsaved record. A
@@ -6869,7 +8620,19 @@ the row is inserted. `get` answers only what the shape set.
 
 ## 158. Nested attributes through `create_with` (`Query::create_with_nested`, CW, D495)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_crews", params)]
+# #[has_many(sailors: Sailor, foreign_key = crew_id, nested)]
+# pub struct Crew { pub id: Id<Crew>, pub name: Option<String> }
+# #[model(table = "qc_sailors", params)]
+# pub struct Sailor { pub id: Id<Sailor>, pub name: Option<String>, pub crew_id: Option<Id<Crew>> }
+# async fn run(db: &Db) -> Result<()> {
+# let params: Vec<SailorParams> = any();
 let crew = Crew::query()
     .filter(Crew::name.eq("Red"))
     .create_with_nested(Crew::sailors, vec![SailorParams::new().name("Ann")])
@@ -6879,6 +8642,7 @@ let (crew, created) = Crew::query()
     .create_with_nested(Crew::sailors, params)
     .find_or_create_by(Crew::name.eq("Blue"), Crew::new().name("Blue"), db)
     .await?;
+# Ok(()) }
 ```
 
 Rails `Parent.create_with(children_attributes: [..])` carries nested params on the relation's create shape. A
@@ -6889,11 +8653,34 @@ a hit saves nothing and returns `(row, false)`.
 
 ## 160. Association callbacks on built records, and `after_initialize` with the key (CB, D460)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::{Member, Owner};
+# fn log_add(_: Owner<'_, Post>, _m: Member<'_, Person>) -> Result<()> { Ok(()) }
+# fn log_added(_: Owner<'_, Post>, _m: Member<'_, Person>) -> Result<()> { Ok(()) }
+# fn log_remove(_: Owner<'_, Post>, _m: Member<'_, Person>) -> Result<()> { Ok(()) }
+# fn log_removed(_: Owner<'_, Post>, _m: Member<'_, Person>) -> Result<()> { Ok(()) }
+# #[model(table = "qc_people")]
+# pub struct Person { pub id: Id<Person>, pub first_name: Option<String> }
+# #[model(table = "qc_readers")]
+# #[belongs_to(person: Person)]
+# pub struct Reader { pub id: Id<Reader>, pub post_id: Id<Post>, pub person_id: Id<Person> }
+# #[model(table = "qc_cars")]
+# pub struct Car { pub id: Id<Car> }
+# #[model(table = "qc_bulbs", callbacks)]
+# pub struct Bulb { pub id: Id<Bulb>, pub car_id: Option<Id<Car>> }
+# #[model(table = "qc_posts")]
+# #[has_many(readers: Reader, foreign_key = post_id)]
 #[has_many(people: Person, through = readers, source = person,
            before_add = log_add, after_add = log_added,
            before_remove = log_remove, after_remove = log_removed)]
-
+# pub struct Post { pub id: Id<Post> }
+# async fn run(db: &Db) -> Result<()> {
+# let post: Post = any();
 let built = post.assoc(Post::people).build_added(Person::new().first_name("Ted"))?;  // callbacks, no write
 post.assoc(Post::people).discard_built(&built)?;                                     // remove callbacks
 
@@ -6902,6 +8689,7 @@ impl Callbacks for Bulb {
         chain.after_build(|values| { let car_id = values.get(Self::car_id); /* .. */ });
     }
 }
+# Ok(()) }
 ```
 
 `build_added` (`HasManyOf`, `HabtmOf`, `ThroughManyOf`) runs `before_add` / `after_add` for a record that is
@@ -7111,13 +8899,21 @@ let shops = Shop::query()
 
 ## 166. Date parts, `extract` (CW, D561)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::sql::{cast, extract, DatePart};
+# async fn run(db: &Db) -> Result<()> {
 use loco_orm::sql::{cast, extract, DatePart};
 
 let years = Event::query()
-    .select(cast::<i64, _>(extract(DatePart::Year, Event::at)))
+    .select(cast::<i64, _>(extract(DatePart::Year, Event::occurred_at)))
     .all(db)
     .await?;
+# Ok(()) }
 ```
 
 Rails' Arel `Arel::Nodes::Extract` (`attr.extract("year")`, `.as("y")`). `extract(DatePart::Year, col)` renders
@@ -7129,13 +8925,24 @@ integer.
 
 ## 170. Lateral joins, `join_lateral` (CW, D562)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_owners")]
+# pub struct Owner { pub id: Id<Owner>, pub name: String }
+# #[model(table = "qc_bar", key = none)]
+# pub struct Bar { pub id: Id<Owner> }
+# async fn run(db: &Db) -> Result<()> {
 let sub = Owner::filter(Owner::name.like("a%")).select(Owner::id);
 let names = Owner::query()
     .join_lateral::<Bar, _, _, _>(sub, Bar::id.eq(Owner::id))
     .select(Owner::name)
     .all(db)
     .await?;
+# Ok(()) }
 ```
 
 Rails' Arel `Arel::Nodes::Lateral` (`LATERAL (select) alias`). `join_lateral` is `join_derived` with the `LATERAL`
@@ -7150,16 +8957,29 @@ Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs
 `eager_load`ed targets after it, and answers each loaded record paired with the projected value of its first
 joined row. A window (`limit`, `offset`) cuts parents, not joined rows.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_sl_shops")]
+# #[has_many(items: Item)]
+# pub struct Shop { pub id: Id<Shop>, pub name: String, pub rank: i64 }
+# #[model(table = "qc_sl_items")]
+# #[belongs_to(shop: Shop)]
+# pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
+# async fn run(db: &Db) -> Result<()> {
 // Shop.select("shops.rank * 10 AS ten").eager_load(:items)
 let rows = Shop::query()
     .eager_load(Shop::items)
     .order_by(Shop::id.asc())
-    .all_with(Shop::rank * 10_i64, &db)
+    .all_with(Shop::rank * 10_i64, db)
     .await?;
 for (shop, ten) in &rows {
     println!("{} {} {}", shop.name, shop.items().len(), ten);
 }
+# Ok(()) }
 ```
 
 Rails: `Post.select("posts.id * 1.1 AS foo").eager_load(:comments)`, where each record carries the attribute `foo`.
@@ -7184,11 +9004,20 @@ only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING
 Rails' `while_preventing_writes { .. }` is a thread-local switch. Here it is a value: wrap an
 executor and a write through the wrapper is `Error::ReadOnly` before it reaches the database.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_subscribers")]
+# pub struct Subscriber { pub id: Id<Subscriber>, pub nick: String }
+# async fn run(db: &Db) -> Result<()> {
 let ro = db.preventing_writes();
 assert!(ro.is_preventing_writes());
 Subscriber::query().count(&ro).await?;                       // reads go through
 let err = Subscriber::new().nick("a").create(&ro).await;     // Err(Error::ReadOnly)
+# Ok(()) }
 ```
 
 A statement is a read when its first keyword (after whitespace, `(` and `--` / `/* */`
@@ -7300,7 +9129,16 @@ rows are `Readonly`; its terminals are `Query`'s, wrapped.
 
 ## 177. The date of a timestamp, `date` (SA, D941)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use chrono::{NaiveDate, NaiveDateTime};
+# #[model(table = "qc_issues")]
+# pub struct Issue { pub id: Id<Issue>, pub closed_at: Option<NaiveDateTime> }
+# async fn run(db: &Db) -> Result<()> {
 use loco_orm::sql::{count, date};
 
 // Issue.group("date(closed_at)").order("date(closed_at)").pluck("date(closed_at)", "count(*)")
@@ -7310,6 +9148,7 @@ let per_day: Vec<(Option<NaiveDate>, i64)> = Issue::query()
     .order_by(date(Issue::closed_at))
     .all(db)
     .await?;
+# Ok(()) }
 ```
 
 `date(expr)` is the calendar date of a timestamp or date: `date(x)` on SQLite, `CAST(x AS DATE)` on PostgreSQL. It is a
@@ -7332,24 +9171,40 @@ needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with
 
 ## 179. Left join a subquery, read its column without `Option` (SA, D942)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_variants")]
+# pub struct Variant { pub id: Id<Variant>, pub sku: String }
+# #[model(table = "qc_warehouses")]
+# pub struct Warehouse { pub id: Id<Warehouse>, pub active: bool }
+# #[model(table = "qc_levels")]
+# #[belongs_to(warehouse: Warehouse)]
+# pub struct Level { pub id: Id<Level>, pub variant_id: Id<Variant>, pub warehouse_id: Id<Warehouse>, pub on_hand: i64, pub reserved: i64 }
+# #[model(table = "qc_stock")]
+# pub struct Stock { #[key] pub variant: Id<Variant>, pub available: i64 }
+# async fn run(db: &Db) -> Result<()> {
 // Variant.joins("LEFT JOIN (SELECT variant_id, SUM(on_hand - reserved) AS available
 //                           FROM levels JOIN warehouses .. WHERE active GROUP BY variant_id) stock
 //                ON stock.variant_id = variants.id")
 //        .select("sku, COALESCE(stock.available, 0)")
-use loco_orm::sql::{coalesce_joined, sum};
+use loco_orm::sql::{coalesce, coalesce_joined, sum};
 
 let stock = Level::query()
     .join(Level::warehouse)
     .filter(Warehouse::active.eq(true))
     .group_by(Level::variant_id)
-    .select((Level::variant_id.as_(Stock::variant), sum(Level::on_hand - Level::reserved).as_(Stock::available)));
+    .select((Level::variant_id.as_(Stock::variant), coalesce(sum(Level::on_hand - Level::reserved), 0).as_(Stock::available)));
 let rows: Vec<(String, i64)> = Variant::query()
     .left_join_derived::<Stock, _, _, _>(stock, Stock::variant.eq(Variant::id))
     .order_by(Variant::id.asc())
     .select((Variant::sku, coalesce_joined(Stock::available, 0)))
     .all(db)
     .await?;
+# Ok(()) }
 ```
 
 `left_join_derived` joins a select under the shape model `Stock` with an ON condition. A column of a left-joined table
@@ -7359,7 +9214,16 @@ shape's `SUM` column as the nullable type the select gives (`Option<i64>`), or c
 
 ## 180. Cast to a decimal (SA, D943)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use rust_decimal::Decimal;
+# #[model(table = "qc_products")]
+# pub struct Product { pub id: Id<Product>, pub handle: String, pub price: Decimal, pub compare_at_price_cents: i64 }
+# async fn run(db: &Db) -> Result<()> {
 // Product.where("compare_at_price_cents > price * 100")   # integer cents against a decimal
 use loco_orm::sql::cast;
 use rust_decimal::Decimal;
@@ -7371,6 +9235,7 @@ let handles: Vec<String> = Product::filter(
 .select(Product::handle)
 .all(db)
 .await?;
+# Ok(()) }
 ```
 
 `cast::<Decimal, _>(expr)` renders `CAST(x AS NUMERIC)` on PostgreSQL and `CAST(x AS REAL)` on SQLite, and the value
@@ -7401,7 +9266,17 @@ databases), so timestamps that straddle midnight count as one day apart however 
 
 ## 189. Trees, `descendants_of` and `ancestors_of` (SR, D1964)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_groups")]
+# pub struct Group { #[key] pub code: String, pub parent: Option<String>, pub label: String }
+# #[model(table = "qc_gitems")]
+# pub struct Item { pub id: Id<Item>, pub group_code: String }
+# async fn run(db: &Db) -> Result<()> {
 let below = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE")
     .order_by(Group::code)
     .all(db)
@@ -7411,6 +9286,7 @@ let path = Query::<Group>::ancestors_of(Group::code, Group::parent, "BOLTM6").al
 let items = Item::filter(Item::group_code.in_query(
     Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE").select(Group::code),
 ));
+# Ok(()) }
 ```
 
 Rails reaches for `acts_as_tree` or `closure_tree` (`self_and_descendants`, `self_and_ancestors`), which write a
@@ -7448,7 +9324,17 @@ attribute. `find` now runs the key through a model's normalizers like the other 
 
 ## 191. A deadlock victim retried, `TxOptions::retry` (SR, D789)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_stocks")]
+# pub struct Stock { pub id: Id<Stock>, pub qty: i64 }
+# async fn run(db: &Db) -> Result<()> {
+# let from: Id<Stock> = any();
+# let to: Id<Stock> = any();
 let retry = Retry::times(3).backoff(Duration::from_millis(5), Duration::from_millis(20));
 db.transaction_with(TxOptions::new().retry(retry), async |tx| {
     Stock::filter(Stock::id.eq(from)).change().qty(Stock::qty - 1).update_all(tx).await?;
@@ -7456,6 +9342,7 @@ db.transaction_with(TxOptions::new().retry(retry), async |tx| {
     Ok::<_, Error>(())
 })
 .await?;
+# Ok(()) }
 ```
 
 Rails writes `rescue ActiveRecord::Deadlocked; retry`. Two transfers that touch the same two rows in opposite order
@@ -7467,10 +9354,17 @@ Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
 
 ## 192. Generated columns, `#[column(generated)]` (SR, D790)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# fn migrate(t: &mut loco_orm::migrate::TableBuilder) {
 // migration: price * qty is computed by the database
 t.big_integer("total").generated("price * qty");        // STORED, both dialects
 t.big_integer("total").virtual_as("price * qty"); // VIRTUAL, SQLite
+# }
 
 #[model(table = "lines")]
 pub struct Line {
@@ -7480,11 +9374,12 @@ pub struct Line {
     #[column(generated)]
     pub total: i64,
 }
-
+# async fn run(db: &Db) -> Result<()> {
 let line = Line::new().id(1).price(3).qty(4).create(db).await?;
 assert_eq!(line.total, 12);
 Line::filter(Line::id.eq(1)).change().qty(10).update_all(db).await?;
 assert_eq!(Line::find(1, db).await?.total, 30);
+# Ok(()) }
 ```
 
 A generated column is read, never written. `#[column(generated)]` gives the field no setter on the create shape
@@ -7496,7 +9391,16 @@ Test: `tests/sr_generated.rs` (`guide_generated`).
 
 ## 193. Collation inside a query, `sql::collate` (SR, D791)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::sql;
+# #[model(table = "qc_names")]
+# pub struct Name { pub id: Id<Name>, pub word: String }
+# async fn run(db: &Db) -> Result<()> {
 use loco_orm::migrate::Collation;
 
 let words = Name::query()
@@ -7507,6 +9411,7 @@ let one = Name::query()
     .filter(sql::collate(Name::word, Collation::NoCase).eq("a"))
     .count(db)
     .await?;
+# Ok(()) }
 ```
 
 `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
@@ -7762,12 +9667,21 @@ NULL out. (`extract` reads one part as an integer on both dialects; see "Portabl
 
 ## 205. Read a JSON key (SA, D945)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_events")]
+# pub struct Event { pub id: Id<Event>, pub properties: Json<serde_json::Value> }
+# async fn run(db: &Db) -> Result<()> {
 // Event.where("properties->>'plan' = ?", "pro").count
 use loco_orm::sql::json_text;
 
 let pro: i64 = Event::filter(json_text(Event::properties, "plan").eq("pro")).count(db).await?;
 let dotted: i64 = Event::filter(json_text(Event::properties, "a.b").eq("x")).count(db).await?;
+# Ok(()) }
 ```
 
 `json_text(doc, key)` is the text of one top-level key of a JSON column: `doc ->> 'key'` on PostgreSQL,
@@ -7815,15 +9729,22 @@ A column of a `CREATE DOMAIN` type reads and writes as its base type (a `text` d
 `PgInterval` is PostgreSQL's three-part `interval`: months, days and microseconds, kept apart
 because a month or a day has no fixed length (`days(1)` is not `hours(24)`).
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::pg::PgInterval;
 #[model(table = "spans")]
 pub struct Span {
     pub id: Id<Span>,
     pub len: Option<PgInterval>,           // interval
 }
-
-Span::new().len(PgInterval::new(14, 3, 5_500_000)).create(&db).await?;
-Span::query().filter(Span::len.gt(PgInterval::days(1))).all(&db).await?;
+# async fn run(db: &Db) -> Result<()> {
+Span::new().len(PgInterval::new(14, 3, 5_500_000)).create(db).await?;
+Span::query().filter(Span::len.gt(PgInterval::days(1))).all(db).await?;
+# Ok(()) }
 ```
 
 Builders: `years`, `months`, `days`, `hours`, `minutes`, `seconds`, `plus`, `From<chrono::Duration>`
@@ -7849,7 +9770,17 @@ column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_valu
 
 ## 208. Set a column from a subquery (SA, D947)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_visits")]
+# pub struct Visit { pub id: Id<Visit>, pub started_at: Timestamp, pub ended_at: Option<Timestamp>, pub duration_s: Option<i64> }
+# #[model(table = "qc_v_events")]
+# pub struct Event { pub id: Id<Event>, pub visit_id: Id<Visit>, pub occurred_at: Timestamp }
+# async fn run(db: &Db) -> Result<()> {
 // Visit.where(ended_at: nil).update_all("ended_at = (SELECT MAX(at) FROM events WHERE visit_id = visits.id),
 //                                        duration_s = <seconds between>")
 use loco_orm::sql::{max, seconds_between};
@@ -7866,6 +9797,7 @@ Visit::filter(Visit::ended_at.is_null())
     .duration_s(seconds_between(last_event(), Visit::started_at))
     .update_all(db)
     .await?;
+# Ok(()) }
 ```
 
 `Query::correlate::<Outer>()` opens a subquery that may read the outer table; `.scalar(expr)` closes it as one value,
@@ -7909,12 +9841,22 @@ A report that shows every day, including days with no rows, needs the days thems
 over a one-column shape and `add_days`, then LEFT JOIN the facts on the day. Put the fact filters in the ON clause, so a
 day with no matching row stays in the result with zero counts.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::sql::{add_days, count_distinct, count_of, date, select, val};
+# #[model(table = "ds_hits")]
+# pub struct Hit { pub id: Id<Hit>, pub visitor: i64, pub at: Timestamp }
 #[model(table = "days", key = none)]
 pub struct Day {
     pub day: Date,
 }
-
+# async fn run(db: &Db) -> Result<()> {
+# let first: Date = any();
+# let last: Date = any();
 let days = Query::<Day>::recursive_cte(select(val(first)), |days| {
     days.filter(Day::day.lt(last)).select(add_days(Day::day, 1))
 });
@@ -7925,12 +9867,17 @@ let rows: Vec<(Date, i64, i64)> = days
     .select((Day::day, count_of(Hit::id), count_distinct(Hit::visitor)))
     .all(db)
     .await?;
+# Ok(()) }
 ```
 
 `select(expr)` is a table-less `SELECT` used as the base case. `add_days(date, n)` moves a date by a whole number of days
 (negative moves back): `date(x, '+1 day')` on SQLite, `CAST(x + INTERVAL '1 day' AS DATE)` on PostgreSQL. Use
 `count_of(col)` rather than `count()` on the joined side, so an empty day counts 0. On a grouped query `order_by` comes
 before `group_by`.
+
+## Range functions and set operators (RF, D963)
+
+Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
 
 ## 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
 
@@ -7946,6 +9893,36 @@ SQLite offers only this level, as Rails' `transaction_isolation_levels` does; it
 for the transaction and resets it to 0 before the `COMMIT` or `ROLLBACK`, so the pooled connection is clean afterwards.
 Without `shared_cache(true)` the call is `Error::TransactionIsolation` ("enable shared_cache .."), and any other level
 is `Error::TransactionIsolation` too. `default_isolation` stays PostgreSQL only.
+
+## 199. Range functions and set operators (RF, D963)
+
+Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
+
+```rust,ignore
+use loco_orm::pg::{PgRange, RangeOps};
+
+// Rows whose range is empty, or starts at 5, or never ends.
+Span::query().filter(Span::r.is_empty());
+Span::query().filter(Span::r.lower_bound().eq(5));
+Span::query().filter(Span::r.upper_bound().is_null());
+
+// Set operators return a range expression you can compare or merge further.
+Span::query().filter(Span::r.union(PgRange::from(5..9)).eq(PgRange::from(1..9)));
+Span::query().filter(Span::r.intersection(PgRange::from(3..7)).eq(PgRange::from(3..5)));
+Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
+```
+
+`lower_bound` and `upper_bound` are nullable (unbounded and empty ranges give NULL). `union` and `difference` are PostgreSQL's `+` and `-`: it raises an error when the result would not be one contiguous range, so filter first. `merge` is `range_merge`, which always succeeds. All of it is PostgreSQL only; on SQLite the statement fails with `Unsupported`.
+
+## Infinity and BC dates (RF, D965)
+
+`float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
+
+`sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+(compare `lower(col)` instead), the same answer the column form gives.
+Test: `tests/sr_generated.rs` (`guide_collate`).
 
 ## 185. Geometric and network values, text forms and arrays (SR, D792, D793)
 
@@ -7986,12 +9963,26 @@ On top of BE's `BitString` and `t.bit` / `t.bit_varying` (§182, D1030): `BitStr
 
 `float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::pg::Infinitable;
+# #[model(table = "qc_things")]
+# pub struct Thing { pub id: Id<Thing>, pub name: String, pub day: Option<Infinitable<Date>> }
+# async fn run(db: &Db) -> Result<()> {
 Thing::query().filter(Thing::day.between(Infinitable::NegInfinity, Infinitable::Infinity));
-Thing::query().filter(Thing::name.eq("a")).change().day(Infinitable::Infinity).update_all(&db).await?;
+Thing::query().filter(Thing::name.eq("a")).change().day(Infinitable::Infinity).update_all(db).await?;
+# Ok(()) }
 ```
 
 Dates before the common era are written the way PostgreSQL wants them: chrono year 0 is 1 BC, year -1 is 2 BC, and the bound text carries ` BC`. PostgreSQL only.
+
+## Money sums and defaults (RF, D966)
+
+`Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
 
 ## 211. Money sums and defaults (RF, D966)
 
@@ -8004,14 +9995,26 @@ let total: Option<Money> = Price::query().sum(Price::cost, &db).await?;
 
 PostgreSQL only.
 
+## Serial and identity columns (RF, D967)
+
+`t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+
 ## 212. Serial and identity columns (RF, D967)
 
 `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let mut t: loco_orm::migrate::TableBuilder = any();
 t.integer("seq").identity();                 // GENERATED BY DEFAULT AS IDENTITY
 let col = db.schema().table("orders").await?.unwrap().columns[1].clone();
 assert!(col.identity && !col.serial);        // `serial` is true only for serial/bigserial
+# Ok(()) }
 ```
 
 PostgreSQL only; SQLite errors on a non-key identity column.
@@ -8020,7 +10023,13 @@ PostgreSQL only; SQLite errors on a non-key identity column.
 
 Three more PostgreSQL types in `loco_orm::pg`, all `Error::Unsupported` on SQLite (value and migration column alike).
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::pg::*;
 #[model(table = "things")]
 pub struct Thing {
     pub id: Id<Thing>,
@@ -8028,7 +10037,8 @@ pub struct Thing {
     pub label: Option<Citext>,          // citext (needs `CREATE EXTENSION citext`)
     pub flags: Option<BitString>,       // bit(8) / bit varying(4)
 }
-
+# async fn run(db: &Db) -> Result<()> {
+# let mut s: loco_orm::migrate::Schema = any();
 s.enable_extension("citext");
 s.create_table("things", |t| {
     t.id();
@@ -8037,9 +10047,10 @@ s.create_table("things", |t| {
     t.bit("flags", 8).default_sql("B'00000011'");   // t.bit_varying("v", 4); t.bit_unsized("b")
 });
 
-Thing::new().label(Citext::new("Cased Text")).create(&db).await?;
-Thing::query().filter(Thing::label.eq(Citext::new("cased text"))).all(&db).await?; // matches; no lower()
+Thing::new().label(Citext::new("Cased Text")).create(db).await?;
+Thing::query().filter(Thing::label.eq(Citext::new("cased text"))).all(db).await?; // matches; no lower()
 BitString::parse("0101");                                  // None unless every char is 0 or 1
+# Ok(()) }
 ```
 
 `Hstore` cycles every awkward string (quotes, commas, `=>`, backslashes, newlines, `NULL`, unicode)
@@ -8103,11 +10114,21 @@ an hstore expression, so `update_all` edits keys in place; both key tests are ty
 list is true for `has_all_keys` and false for `has_any_key`. `Hstore` also has `contains_key`, `len`,
 `is_empty`, `without`, `merge` and `FromIterator<(K, V)>`. SQLite refuses with `Unsupported`.
 
-```rust,ignore
-Store::filter(Store::attrs.has_all_keys(&["a", "b"])).all(&db).await?;
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::pg::{Hstore, HstoreEdit, HstoreOps};
+# #[model(table = "qc_stores")]
+# pub struct Store { pub id: Id<Store>, pub name: String, pub attrs: Option<Hstore> }
+# async fn run(db: &Db) -> Result<()> {
+Store::filter(Store::attrs.has_all_keys(&["a", "b"])).all(db).await?;
 Store::filter(Store::name.eq("a")).change()
     .attrs(Store::attrs.merge(Hstore::new().with("z", "9")))
-    .update_all(&db).await?;
+    .update_all(db).await?;
+# Ok(()) }
 ```
 
 ## SQLite connection settings (RF, D970)
@@ -8115,18 +10136,23 @@ Store::filter(Store::name.eq("a")).change()
 
 A foreign table (`CREATE FOREIGN TABLE`, for example over `postgres_fdw`) is a data source but not a table. `db.schema()` reports it that way, and a model over it reads and writes like any other. The wrapper, server, user mapping and the foreign table itself are DDL you run (`raw::execute`); there is no typed form for them.
 
-```rust,ignore
-let schema = db.schema();
-schema.table_exists("foreign_professors").await?;          // false
-schema.data_source_exists("foreign_professors").await?;     // true
-schema.foreign_tables().await?;                             // ["foreign_professors"]
-schema.foreign_table_exists("foreign_professors").await?;   // true
-
+```rust,no_run
+# use loco_orm::prelude::*;
 #[model(table = "foreign_professors", key = none)]          // Rails: primary_key is nil
 pub struct ForeignProfessor { pub id: i32, pub name: String }
 
 #[model(table = "foreign_professors")]                      // Rails: self.primary_key = "id"
 pub struct ForeignProfessorWithPk { #[key] pub id: i32, pub name: String }
+
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+let schema = db.schema();
+schema.table_exists("foreign_professors").await?;          // false
+schema.data_source_exists("foreign_professors").await?;     // true
+schema.foreign_tables().await?;                             // ["foreign_professors"]
+schema.foreign_table_exists("foreign_professors").await?;   // true
+# Ok(())
+# }
 ```
 
 `tables()` leaves foreign tables out; `data_sources()` lists tables, views, then foreign tables. A model with a declared key can `find`, `create` (with an explicit `id`, since the remote default is not reachable through the wrapper), `change().update` and `delete`. On SQLite `foreign_tables()` is empty and `foreign_table_exists` is `false`. Rails: `foreign_tables`, `foreign_table_exists?`, `data_source_exists?`.
@@ -8266,10 +10292,20 @@ Rails lets `Firm.new.clients` hold records before the firm exists. Here the draf
 `DbColumn::pg_kind()` reports which PostgreSQL-only type a reflected column is (`PgKind::Point`,
 `Inet`, `Int4Range`, `Hstore`, ..), with `column.array` saying whether it is an array of it:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::migrate::reflect::PgKind;
+# async fn run(db: &Db) -> Result<()> {
 for column in db.schema().columns("places").await? {
     if column.pg_kind() == Some(PgKind::Point) && column.array { /* point[] */ }
 }
+# Ok(()) }
+```
+
 ## 222. A JSON column that may hold invalid text, `LenientJson` (IN, D773)
 
 `Json<T>` fails the load when the stored text is not a `T`. `LenientJson<T>` reads the way Rails
@@ -8319,15 +10355,25 @@ db.flush_idle(1).await; // keep one
 
 PostgreSQL's `ltree` label path is a typed value, `Ltree`, with a migration column `t.ltree("path")` and two operators on `LtreeOps`:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::pg::*;
+# #[model(table = "qc_trees")]
+# pub struct Tree { pub id: Id<Tree>, pub path: Option<Ltree> }
+# async fn run(db: &Db) -> Result<()> {
 use loco_orm::pg::{Ltree, LtreeOps};
 
 // s.enable_extension("ltree"); t.ltree("path").null();
 let path = |t: &str| Ltree::parse(t).unwrap();
-Tree::new().path(path("1.2.3.4")).create(&db).await?;
+Tree::new().path(path("1.2.3.4")).create(db).await?;
 
 Tree::query().filter(Tree::path.descendant_of(path("1.2"))); // path <@ '1.2'
 Tree::query().filter(Tree::path.ancestor_of(path("1.2.3.4"))); // path @> '1.2.3.4'
+# Ok(()) }
 ```
 
 `Ltree::parse` accepts labels of `A-Z a-z 0-9 _` joined by dots (the empty path too) and returns `None` otherwise, so a bad path never reaches the database. Reading uses the binary form (a version byte, then the text). PostgreSQL only; on SQLite the statement fails with `Unsupported`.
@@ -8340,12 +10386,41 @@ The schema dump now reports a column's collation when it is not the type's defau
 
 An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The model knows which:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::{Encrypted, EncryptionConfig, Encryptor, Scheme};
+# fn keys() -> &'static Encryptor {
+#     static KEYS: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+#     KEYS.get_or_init(|| {
+#         let cfg: EncryptionConfig = serde_json::from_value(serde_json::json!({
+#             "primary_key": "p", "deterministic_key": "d", "key_derivation_salt": "s", "support_unencrypted_data": true,
+#         })).unwrap();
+#         Encryptor::new(&cfg).unwrap()
+#     })
+# }
+# pub struct Det;
+# impl Scheme for Det { const DETERMINISTIC: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
+# pub struct Rand;
+# impl Scheme for Rand { const DETERMINISTIC: bool = false; fn encryptor() -> &'static Encryptor { keys() } }
+# #[model(table = "qc_enc_people")]
+# pub struct Person {
+#     pub id: Id<Person>,
+#     pub name: String,
+#     pub email: Option<Encrypted<Det>>,
+#     pub note: Option<Encrypted<Rand>>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let person: Person = any();
 Person::encrypted_attributes();                 // ["email", "note"]
 Person::deterministic_encrypted_attributes();   // ["email"]
 person.ciphertext_for("email");                 // Some(stored text) for the current value
-person.encrypt(&db).await?;                     // Rails `encrypt`: rewrite the row's encrypted columns as ciphertext
-person.decrypt(&db).await?;                     // Rails `decrypt`: rewrite them as plaintext
+person.encrypt(db).await?;                     // Rails `encrypt`: rewrite the row's encrypted columns as ciphertext
+person.decrypt(db).await?;                     // Rails `decrypt`: rewrite them as plaintext
+# Ok(()) }
 ```
 
 `encrypt` and `decrypt` write by key with no callbacks, validation or timestamps (Rails
@@ -8474,7 +10549,18 @@ truncating, so a whole 5 s gap is 5, not 4 (negative fractions still truncate to
 Amounts are `Decimal` columns (`decimal(18,4)`), rates `decimal(18,8)`. Arithmetic stays in SQL and
 stays exact on PostgreSQL; the `payments` corpus app runs every pattern below against ActiveRecord.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# #[model(table = "qc_payments")]
+# pub struct Payment { pub id: Id<Payment>, pub reference: String, pub currency: String, pub amount: Decimal }
+# #[model(table = "qc_fx_rates")]
+# pub struct FxRate { pub id: Id<FxRate>, pub currency: String, pub as_of: Date, pub usd_per_unit: Decimal }
+# async fn run(db: &Db) -> Result<()> {
+# let day: Date = any();
 use loco_orm::expr::{round, round_mode, sum};
 use loco_orm::sql::RoundMode;
 
@@ -8485,6 +10571,7 @@ let rows: Vec<(String, Decimal, Decimal)> = Payment::query()
     .select((Payment::reference, round(usd.clone(), 2),
              round_mode(usd, 2, RoundMode::HalfEven)))
     .all(db).await?;
+# Ok(()) }
 ```
 
 `round` is half away from zero (Rails' `:half_up`). `round_mode(expr, digits, mode)` adds
@@ -8527,12 +10614,40 @@ and an `original_name` column that keeps the case. Here that is two typed fields
 `IgnoreCase<Folded, Original>`: `Folded` is a deterministic scheme with `DOWNCASE = true`
 (checked at compile time), `Original` a plain scheme.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::{Encrypted, EncryptionConfig, Encryptor, IgnoreCase, Scheme};
+# fn keys() -> &'static Encryptor {
+#     static KEYS: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
+#     KEYS.get_or_init(|| {
+#         let cfg: EncryptionConfig = serde_json::from_value(serde_json::json!({
+#             "primary_key": "p", "deterministic_key": "d", "key_derivation_salt": "salt", "support_unencrypted_data": true,
+#         })).unwrap();
+#         Encryptor::new(&cfg).unwrap()
+#     })
+# }
+# pub struct NameFolded;
+# impl Scheme for NameFolded { const DETERMINISTIC: bool = true; const DOWNCASE: bool = true; fn encryptor() -> &'static Encryptor { keys() } }
+# pub struct NameOriginal;
+# impl Scheme for NameOriginal { fn encryptor() -> &'static Encryptor { keys() } }
+# #[model(table = "qc_ic_people")]
+# pub struct Person {
+#     pub id: Id<Person>,
+#     pub name: Option<Encrypted<NameFolded>>,
+#     pub original_name: Option<Encrypted<NameOriginal>>,
+# }
+# async fn run(db: &Db) -> Result<()> {
+# let p: Person = any();
 type Name = IgnoreCase<NameFolded, NameOriginal>;
 let (name, original) = Name::pair("Alice Smith");
-Person::new().name(Some(name)).original_name(Some(original)).create(&db).await?;
-Person::filter(Person::name.eq(Name::query("ALICE SMITH"))).all(&db).await?; // finds it
+Person::new().name(Some(name)).original_name(Some(original)).create(db).await?;
+Person::filter(Person::name.eq(Name::query("ALICE SMITH"))).all(db).await?; // finds it
 Name::read(p.name.as_ref(), p.original_name.as_ref()); // Some("Alice Smith")
+# Ok(()) }
 ```
 
 `read` falls back to the folded value for a row that has no `original_name`. `Name::queries(..)`
@@ -8546,11 +10661,53 @@ typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSO
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
 
-## 480. Nested `while_preventing_writes(false)` (SR, D1650)
 ## 350. Composite `through`: `dependent = nullify` and a singular `set` (AR, D1314)
 
-Inside a `preventing_writes()` guard, Rails lets a nested `while_preventing_writes(false)` write again.
-Here the guard hands back the executor it wraps:
+§133 builds the join row of a `has_many … through` over composite links. Two writers named one column of a link and
+were `Error::Unsupported` for a link of several; both now use every component:
+
+- `dependent = nullify` sets every column of the link to the target NULL (`SET tag_shop = NULL, tag_code = NULL`).
+  A column the link to the owner also names (a sharded join row's `blog_id`) is left alone, so the row stays the
+  owner's. `delete`, `replace` and `clear` take this path.
+- `set` on a `has_one … through` updates the one join row by all the columns of the link to the target, again leaving
+  a column both links name at the owner's value (the owner's value wins, as it does on insert); with no join row it
+  inserts one. `clear` destroys it.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "memos", key = (blog_id, id))]
+#[has_many(memo_tags: MemoTag, foreign_key = (blog_id, memo_id))]
+#[has_many(tags: Tag, through = memo_tags, source = tag, dependent = nullify)]
+#[has_one(first_link: MemoTag, foreign_key = (blog_id, memo_id))]
+#[has_one(main_tag: Tag, through = first_link, source = tag)]
+pub struct Memo { pub blog_id: i32, #[column(default)] pub id: i64, pub title: String }
+
+#[model(table = "memo_tags")]
+#[belongs_to(tag: Tag, foreign_key = (tag_shop, tag_code))]
+pub struct MemoTag {
+    pub id: Id<MemoTag>,
+    pub blog_id: i32,
+    pub memo_id: i64,
+    pub tag_shop: Option<i32>,
+    pub tag_code: Option<i64>,
+}
+
+#[model(table = "memo_tag_names", key = (shop_id, code))]
+pub struct Tag { pub shop_id: i32, pub code: i64, pub name: String }
+
+# async fn run(db: &Db, memo: Memo, a: Tag, b: Tag) -> Result<()> {
+memo.assoc(Memo::tags).push(&a, db).await?;
+memo.assoc(Memo::tags).delete(&a, db).await?;   // UPDATE memo_tags SET tag_shop = ?, tag_code = ? (both NULL)
+memo.assoc(Memo::main_tag).set(&a, db).await?;  // INSERT: blog_id, memo_id, tag_shop, tag_code
+memo.assoc(Memo::main_tag).set(&b, db).await?;  // UPDATE of that row: tag_shop, tag_code
+memo.assoc(Memo::main_tag).clear(db).await?;    // DELETE of the join row
+# Ok(()) }
+```
+
+`tests/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.
+
 ## 330. A row stream over a driver cursor, `stream(db)` (CM, D927)
 
 `Query::stream(db)` is the typed cursor: one statement, rows decoded as they arrive, no `LIMIT` batching
@@ -8631,271 +10788,26 @@ current-thread runtime, a reader and a non-default PG schema. An inner join drop
 keeps it with an absent (`Option`) right side, a filter on the joined table narrows the join, and an aliased left join
 keeps the root with no coach.
 
-## 337. Validations and write helpers across contexts (CM, D1701)
 
-`presence`, `length(min, max)`, `format`, `numericality`, `custom` and `unique` validations return the same typed
-`ErrorKind` (`Blank`, `TooShort`, `TooLong`, `Invalid`, `NotANumber`, `Custom`, `Taken`) on a `Db`, a transaction, a
-savepoint and a one-connection pool, on both dialects; a duplicate is refused by `create` and `validate_with` and only one
-row is stored. Timestamps set `created_at` and `updated_at` equal on create and move only `updated_at` on update, `touch`
-moves only `updated_at`, and `counters(..).add(col, n)` increments a NULL counter without moving `updated_at` unless
-`.touch()` is chained.
-
-## 338. CTEs, set operations, windows and bulk writes across contexts (CM, D1702)
-
-`cte` and `recursive_cte` (attached with `with_cte`), `union` and `union_all`, `rank()` / `sum()` with `.over(Window)`,
-`insert_many`, `upsert` and `upsert_many`, expression selects and orderings (`score + 1`, `upper`, `case()`),
-`Query::none()`, `in_order_of` and a `Keyset` walk in pages return the same rows on a `Db`, a transaction, a savepoint, a
-one-connection pool and a PG schema. The bulk writes may send several statements, so they take a transaction (a savepoint
-inside one). There is no typed `DISTINCT ON`; `page.distinct_on` stays uncovered.
-
-## 339. Soft delete and write hooks across contexts (CM, D1703)
-
-`delete` on a soft-delete model marks the row (`find` then returns `NotFound`), `with_deleted` counts marked rows again,
-`only_deleted` returns just them, `restore` clears the marker and `force_delete` removes a live or marked row, on a `Db`,
-a transaction, a savepoint, a one-connection pool and a PG schema. `before_write` sees Create and Update and aborts with
-`Error::aborted`, leaving no row and no `after_write`; `after_write` sees Create, Update and Delete (a restore reports as
-Update); `after_commit` runs once per row for its last state after the outermost commit and never after a rollback. A model
-with callbacks writes only inside a transaction.
-`tests/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.
-
-## 351. `with_count`: a has_many count loaded with the rows (AR, D1324)
-
-`Query::with_count(Model::relation)` loads, next to each row, the number of rows a has_many (or
-`has_and_belongs_to_many`, or a `through` of one) reaches. It is one extra statement whatever the number of
-rows: the parents' key and a correlated `(SELECT COUNT(*) ..)` over the relation's own links, filtered by the
-page of keys. The result type gains `<relation>_count() -> i64`; a row with no related row counts `0`.
-
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db) -> Result<()> {
-let books = Book::query()
-    .with(Book::author)                 // a preload ...
-    .with_count(Book::reviews)          // ... and a count, in any order
-    .with_count(Book::tags)             // a `through` counts the far table
-    .all(db).await?;                    // 1 statement for the books + 1 per `with` / `with_count`
-
-for book in &books {
-    println!("{}: {} reviews, {} tags", book.title, book.reviews_count(), book.tags_count());
-}
-# Ok(()) }
-```
-
-The count follows the relation's links and its `scope`, so it is the number `related(..)` would read (it is not
-a cached counter: for that, declare `counter_cache` and read the field). `into_parts` hands the count over in the
-order of the calls (`(book, (tags, (reviews, (author, ()))))`: the last call is first), and `Serialize` writes it
-as `<relation>_count` (a model that already has a column of that name keeps its own). Asking for the count
-of a relation that was not counted is a compile error naming `with_count`. Only a has_many-shaped relation can be
-counted; a belongs_to or has_one is `with(..)`.
-
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db) -> Result<()> {
-let book = Book::query().with_count(Book::reviews).first(db).await?.expect("a book");
-let (book, (reviews, ())) = book.into_parts();
-println!("{} has {reviews} reviews", book.title);
-# Ok(()) }
-```
-
-Rails has no built-in `with_count` (it is `left_joins(:reviews).group(:id).select("COUNT(..)")`, or a counter
-cache); Laravel's `withCount` is the model. A count over a filtered subset of the children
-(`withCount(['reviews as x' => ..])`) is `with_count(rel.filter(cond))`, and a count loaded for the rows of a
-preload is `with(rel.with_count(..))` (§357). `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
-SQLite and Postgres.
-
-## 352. `limit_per_parent`: the first `n` rows of each parent in one preload (AR, D1325)
-
-`Author::books.order_by(..).limit_per_parent(n)` inside `with(..)` loads at most `n` target rows for each
-parent (Rails 7.2 `limit_per_parent`, the "latest three comments of each post" preload). It stays one
-statement for the whole page of parents: the rows are numbered
-`ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY <the include's order>)` in a derived table and the
-numbers `<= n` are kept, which is portable to SQLite 3.25+ and Postgres. The order decides which `n` are the
-first; without an `order_by` the database picks.
-
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db) -> Result<()> {
-let authors = Author::query()
-    .with(Author::books.order_by(Book::id.desc()).limit_per_parent(3)) // the newest three of each
-    .all(db).await?;                                                    // 2 statements
-
-for author in &authors {
-    println!("{}: {} recent books", author.last_name, author.books().len());
-}
-# Ok(()) }
-```
-
-It composes with the rest of the include: a `filter` is applied before the numbering, a `through` relation is
-numbered in its one joined statement (the owner key rides out of the derived table), and `.with(..)` under it
-loads the kept rows only. `with_count` beside it is not limited. A limited include is read, not joined: it is
-not available to `eager_load`.
-
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db) -> Result<()> {
-let books = Book::query()
-    .with(Book::reviews.order_by(Review::id.desc()).limit_per_parent(2).with(Review::customer))
-    .with_count(Book::reviews)          // the whole count, beside the last two reviews
-    .all(db).await?;
-# Ok(()) }
-```
-
-`Query::limit_per(partition, order, n)` (D1022) is the same window on a query of the child model itself.
-`tests/ar_limit_per_parent.rs` runs the behaviour and asserts the `ROW_NUMBER() OVER (PARTITION BY` statement on
-SQLite and Postgres.
-
-## 353. `strict_loading`: rows that refuse a lazy association query (AR, D1326)
-
-`Book::query().strict_loading()` marks every row of the query, `book.strict_loading()` marks
-one row (Rails `strict_loading!`), and `is_strict_loading()` reads the mark (Rails
-`strict_loading?`). On a strict row an explicit `related(..)`, `related_unscoped(..)` or
-`related_through(..)` returns `Error::StrictLoading` and sends no statement; an association
-preloaded with `with(..)` reads as usual.
-
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn f(db: &Db) -> Result<(), Error> {
-let books = Book::query().strict_loading().all(db).await?;
-let book = &books[0];
-assert!(book.is_strict_loading());
-match book.related(Book::author).one(db).await {
-    Err(Error::StrictLoading { .. }) => {}
-    _ => panic!("lazy access on a strict row must fail"),
-}
-# Ok(()) }
-```
-
-The mark on one row, and on one association only (Rails' `strict_loading` option on a
-preload): `with(Book::author.strict_loading())` marks the loaded authors, the books stay
-plain.
-
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn f(db: &Db, book: Book) -> Result<(), Error> {
-let book = book.strict_loading();
-assert!(book.is_strict_loading());
-let books = Book::query().with(Book::author.strict_loading()).all(db).await?;
-assert!(!books[0].is_strict_loading());
-# Ok(()) }
-```
-
-The `mode: :n_plus_one_only` form and the propagation of the query mark into nested includes are
-section 358. Not built: a declaration-level `strict_loading` option on the association (the mark is
-chosen where the rows are loaded, associations.md).
-
-### 339.1 Relations, transactions, connections and raw filters across contexts (CM, D1704)
-
-Polymorphic `has_many`, `belongs_to` (`with(..)`, `is_a::<T>()`) and `has_one`, a self-referencing relation through an alias,
-`touch` of a parent on a child write (flushed at commit inside a transaction), `column_cmp`, correlated `exists`, `in_query`,
-tuple `in_list`, `raw::condition(..).bind(..)` and JSON `text_at` / `number_at` filters agree on both dialects. A failed
-block rolls back, a nested failed block undoes only itself, a named savepoint goes through `rollback_to` and `release`,
-`transaction_with(TxOptions::isolation(..))` applies on PG and is `Error::TransactionIsolation` on SQLite, a PG
-statement timeout is `Error::StatementTimeout`, `raw::execute` returns the affected count, a `Connection` from `acquire`
-returns to the pool, and `check_schema` reports `DriftKind::MissingTable` for a model without a table. A bulk
-`delete_all` needs `.all_rows()`, and an update to the value a record already holds sends nothing, so it touches nothing.
-
+## 480. Nested `while_preventing_writes(false)` (SR, D1650)
 
 Inside a `preventing_writes()` guard, Rails lets a nested `while_preventing_writes(false)` write again.
 Here the guard hands back the executor it wraps:
 
-## 354. Named rows: `#[derive(Row)]` for raw SQL and `#[projection]` with `select_as` (AR, D1336)
-
-A tuple names nothing. `#[derive(Row)]` reads a raw statement's rows into a struct by column
-**name**, so the select list can be in any order and can return more columns than the struct
-reads. A field of type `Option<T>` reads a column that can be NULL; `#[row(rename = "..")]`
-names the column when it is not the field's name. Any type a tuple entry can be works as a
-field. `raw::query::<T>(..)` then ends in `all`, `first` (an `Option`) or `one` as ever (Rails
-`find_by_sql`, whose rows carry the extra columns as attributes).
-
-```rust
-# use loco_orm::{prelude::*, raw, guide::bookstore::*};
-#[derive(Row, Debug)]
-pub struct Bestseller {
-    pub title: String,
-    #[row(rename = "sold")]
-    pub copies: i64,
-    pub isbn: Option<String>,
-}
-
-# async fn guide_derive_row(db: &Db) -> Result<()> {
-let rows: Vec<Bestseller> = raw::query::<Bestseller>(
-    "SELECT b.title, SUM(li.quantity) AS sold, NULL AS isbn
-       FROM books b JOIN line_items li ON li.book_id = b.id
-      GROUP BY b.title ORDER BY sold DESC LIMIT ?")
-    .portable()
-    .bind(10_i64)
-    .all(db)
-    .await?;
-# let _ = rows;
-# Ok(()) }
-```
-
-A column the statement does not return is an `Error::Decode` that names the struct and the
-column; a NULL in a field that is not an `Option` is the same error.
-
-`#[projection(Book)]` is the typed counterpart: a struct whose fields are columns of `Book` of
-the same name and exactly the same type (checked when it compiles; `Option<T>` for a nullable
-column). `select_as::<BookLine>()` selects those columns, in field order, and returns
-`Vec<BookLine>`. It takes the place of `select((..))` in a chain, so filters, order, limit,
-`first` and the other terminals read as they do there.
-
-```rust
+```rust,no_run
 # use loco_orm::{prelude::*, guide::bookstore::*};
-#[projection(Book)]
-#[derive(Debug)]
-pub struct BookLine {
-    pub id: Id<Book>,
-    pub title: String,
-    pub price: Decimal,
-}
-
-# async fn guide_select_as(db: &Db) -> Result<()> {
-let lines: Vec<BookLine> = Book::query().order_by(Book::title).select_as::<BookLine>().all(db).await?;
-let cheap: Option<BookLine> = Book::filter(Book::price.lt(Decimal::from(10)))
-    .select_as::<BookLine>()
-    .first(db)
-    .await?;
-# let _ = (lines, cheap);
-# Ok(()) }
+# use loco_orm::guide::bookstore::worlds::*;
+# async fn guide_prevent_nested(db: &Db) -> Result<()> {
+let guard = db.preventing_writes();
+let _ = Note::new().title("a").archived(false).score(1).body("a").create(&guard).await; // Err(Error::ReadOnly)
+Note::new().title("b").archived(false).score(1).body("b").create(guard.allowing_writes()).await?; // lands
+# Ok(())
+# }
 ```
 
-Rails `select(:id, :title)` returns partially filled `Book`s whose other attributes raise
-when read; a projection is a different type that has only what was selected. A field that
-is not the column of its name, or is an expression, carries `#[select(..)]` with the
-expression; its type must be the expression's own (`i64` for `count()`, `Option<i64>` for
-`max` of a column). A grouped query takes `select_as` as well:
+`allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
+everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (SQLite, Postgres).
 
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# use loco_orm::sql::*;
-#[projection(Book)]
-#[derive(Debug)]
-pub struct YearStat {
-    #[select(Book::year_published)]
-    pub year: i32,
-    #[select(count())]
-    pub books: i64,
-    #[select(max(Book::views))]
-    pub most_viewed: Option<i32>,
-}
-
-# async fn guide_select_as_grouped(db: &Db) -> Result<()> {
-let stats: Vec<YearStat> = Book::query()
-    .group_by(Book::year_published)
-    .order_by(Book::year_published)
-    .select_as::<YearStat>()
-    .all(db)
-    .await?;
-# let _ = stats;
-# Ok(()) }
-```
-
-Not built: `select_as` over a column of a joined model (a projection names the columns of the
-one model it is declared for; select a tuple across a join), a `#[cte]` struct (`derive(Row)`
-does not make one), `stream` for a named row, and `#[derive(Row)]` on a tuple struct or enum.
-
-
-Inside a `preventing_writes()` guard, Rails lets a nested `while_preventing_writes(false)` write again.
-Here the guard hands back the executor it wraps:
 
 ## 232. Ordering groups, and the model-level shortcuts
 
@@ -9086,13 +10998,21 @@ typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and d
 Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here it is `Vec<Json<T>>`
 (`Option<..>` when it may be NULL), the same way `Vec<String>` is a `text[]`:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use serde_json::json;
 #[model(table = "events")]
 pub struct Event {
     pub id: Id<Event>,
     pub objects: Option<Vec<Json<serde_json::Value>>>,
 }
-Event::new().objects(Some(vec![Json(json!({"foo": "bar"}))])).create(&db).await?;
+# async fn run(db: &Db) -> Result<()> {
+Event::new().objects(Some(vec![Json(json!({"foo": "bar"}))])).create(db).await?;
+# Ok(()) }
 ```
 
 Both `json[]` and `jsonb[]` columns read and take it (PostgreSQL casts the bound `jsonb[]` on assignment).
@@ -9134,7 +11054,15 @@ Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)`
 
 ## 410. Row-value ordering, the keyset predicate (HP, D1155)
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let cursor_at: Timestamp = any();
+# let cursor_id: Id<Book> = any();
 // Book.where("(created_at, id) > (?, ?)", cursor_at, cursor_id).order(:created_at, :id).limit(25)
 let page = Book::filter((Book::created_at, Book::id).gt((cursor_at, cursor_id)))
     .order_by(Book::created_at)
@@ -9142,6 +11070,7 @@ let page = Book::filter((Book::created_at, Book::id).gt((cursor_at, cursor_id)))
     .limit(25)
     .all(db)
     .await?;
+# Ok(()) }
 ```
 
 A tuple of 2-4 columns or expressions compares as a row value. Beside `in_list` and `not_in_list` it has
@@ -9189,8 +11118,6 @@ Kid::query().filter(cond).select(Kid::b).all(db) // pluck; .first(db) is pick
 Parent::query().with(Parent::kids.order_by(Kid::id)) // preload; .eager_load(Parent::kids)
 ```
 
-`allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
-everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (SQLite, Postgres).
 
 ## 481. Pool preconnect and max_age jitter (SR, D1651)
 
@@ -9198,7 +11125,9 @@ everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (
 (Rails `preconnect: true`). `max_age_jitter` shortens `max_lifetime` by a random share, so pools
 started together do not retire all their connections at once.
 
-```rust,ignore
+```rust,no_run
+# use loco_orm::{prelude::*, ConnectOptions, pool_settings::PoolSettings};
+# async fn run(url: &str) -> Result<()> {
 let settings = PoolSettings::from_pairs(&[
     ("min_connections", Some("3")),
     ("preconnect", Some("true")),
@@ -9207,6 +11136,8 @@ let db = Db::connect_with(
     settings.apply(ConnectOptions::new(url)).max_age_jitter(0.1),
 ).await?;
 assert!(db.pool_status().size >= 3);
+# Ok(())
+# }
 ```
 
 The jitter is drawn once per pool, not per connection. Test: `loco-orm/tests/sr_pool_preconnect.rs`.
@@ -9217,9 +11148,15 @@ Rails `connected_to(role: :reading)` as a value: `db.connected_to(Role::Reading)
 that reads from the replica pool (the primary when none is configured) and refuses writes.
 `Role::Writing` is the primary. Neither is `Primary`, so typed writes go through the plain `Db`.
 
-```rust,ignore
+```rust,no_run
+# use loco_orm::{prelude::*, Role, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# async fn run(db: &Db) -> Result<()> {
 let reading = db.connected_to(Role::Reading);
 let n = Post::query().count(&reading).await?; // answered by the replica
+# let _ = n;
+# Ok(())
+# }
 ```
 
 Test: `loco-orm/tests/sr_connected_to.rs`.
@@ -9228,12 +11165,17 @@ Test: `loco-orm/tests/sr_connected_to.rs`.
 
 The replica pool can be sized separately from the primary:
 
-```rust,ignore
+```rust,no_run
+# use loco_orm::{prelude::*, ConnectOptions};
+# async fn run(primary: &str, replica: &str) -> Result<()> {
 let db = Db::connect_with(
     ConnectOptions::new(primary).max_connections(10)
         .replica_url(replica).replica_max_connections(4),
 ).await?;
 let stat = db.replica_pool_status(); // Some(PoolStatus { size, idle, .. })
+# let _ = stat;
+# Ok(())
+# }
 ```
 
 Test: `loco-orm/tests/sr_role_pool_size.rs`.
@@ -9762,10 +11704,17 @@ a write returns an empty set with `affected_rows`; a statement with `RETURNING` 
 `.read_back(table, "id")` is `insert_returning: false` (the connection's counter is read after the
 insert, so use one pinned connection), and `.id_value(n)` passes a caller-chosen id through.
 
-```rust,ignore
-let rs = raw::exec_query("SELECT id, title FROM posts WHERE 1 = 0").run(&db).await?;
-assert_eq!(rs.column_names(), ["id", "title"]);
-let id = raw::insert("INSERT INTO posts (title) VALUES ('a')").returning("id").run(&db).await?;
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+let rs = raw::exec_query("SELECT id, title FROM posts WHERE 1 = 0").run(db).await?;
+assert_eq!(rs.columns(), ["id", "title"]);
+let id = raw::insert("INSERT INTO posts (title) VALUES ('a')").returning("id").run(db).await?;
+# Ok(()) }
 ```
 
 ## 431. Lenient `UuidAttr` and `ArrayAttr<T>` casts (IN, D777)
@@ -9784,10 +11733,25 @@ added after the table with `s.add_exclusion_constraint("availabilities", "listin
 (needs `s.enable_extension("btree_gist")`; `create_table` has no `exclusion_constraint`). A clash is
 `Error::ExclusionViolation` (label `exclusion_violation`); a range that only touches the next one is accepted.
 
-```rust,ignore
-Availability::filter(Availability::period.overlaps(PgRange::from(from..to)))   // &&
-Availability::filter(Availability::period.contains_value(at))                  // @>  a point in time
-Availability::filter(Availability::period.adjacent_to(PgRange::from(a..b)))    // -|-
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::pg::{PgRange, RangeOps};
+# #[model(table = "qc_availabilities")]
+# pub struct Availability { pub id: Id<Availability>, pub period: PgRange<i32> }
+# async fn run(db: &Db) -> Result<()> {
+# let from: i32 = any();
+# let to: i32 = any();
+# let at: i32 = any();
+# let a: i32 = any();
+# let b: i32 = any();
+let _ = Availability::filter(Availability::period.overlaps(PgRange::from(from..to)));   // &&
+let _ = Availability::filter(Availability::period.contains_value(at));                  // @>  a point in time
+let _ = Availability::filter(Availability::period.adjacent_to(PgRange::from(a..b)));    // -|-
+# Ok(()) }
 ```
 
 Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(Box2D { upper_right, lower_left })`
@@ -9809,10 +11773,19 @@ is `3/4`, and `type_cast` hands SQLite a boolean as `1`/`0` and a decimal as its
 `quote_integer(n, dialect, raise_wider_than_64bit)` raises `ValueOutOfRange` for a PostgreSQL integer beyond
 64 bits unless the switch is false.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# use loco_orm::types::Bind;
+# use loco_orm::error::Dialect;
+# async fn run(db: &Db) -> Result<()> {
 use loco_orm::raw::quoting::{quote, quote_integer};
 assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
 assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
+# Ok(()) }
 ```
 
 ## 433. Timestamp, datetime and decimal arrays (D779)
@@ -9985,7 +11958,11 @@ strictness: a `String` against an integer, or a decimal against a `f64`, still d
 
 `create_enum`, `drop_enum` and `rename_enum_value` are reversible migration steps, and the type name may carry a schema. `drop_enum_if_exists` does nothing when the type is gone; plain `drop_enum` of a missing type is an error. An empty value list is allowed. On SQLite no enum type exists, so these steps send nothing.
 
-```rust,ignore
+```rust,no_run
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# async fn run(db: &Db) -> Result<()> {
+# let mut s: loco_orm::migrate::Schema = any();
 s.create_enum("color", ["blue", "green"]);
 s.create_table("enums", |t| { t.id(); t.enum_native("best_color", "color").default("blue"); });
 s.rename_enum_value("color", "blue", "red");          // reverts to "blue"
@@ -9993,6 +11970,8 @@ s.drop_enum_if_exists("color", ["blue", "green"]);    // reverts to create_enum
 s.create_enum("other.mood", ["sad", "ok"]);           // schema-qualified; so is the column type
 db.schema().enums().await?;                           // [("color", ["blue", "green"])]
 db.schema().table_exists("other.moods").await?;       // schema-qualified table names work
+# Ok(())
+# }
 ```
 
 `enums()` lists the current schema's types. Rails: `create_enum`, `drop_enum(.., if_exists:)`, `rename_enum_value`, `enum_types`, `table_exists?("schema.table")`.
@@ -10018,7 +11997,13 @@ Rails reads the locale from `I18n.locale` and swaps it with `I18n.with_locale(:e
 `Locales` holds one `Messages` catalogue per tag, and the locale is either an argument (per call) or a
 task-scoped value (per scope). Nothing is process-global.
 
-```rust,ignore
+```rust,no_run
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::error::{ErrorKind, ValidationErrors};
+# use loco_orm::messages::Messages;
+# async fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
+# let errors = ValidationErrors::default();
 use loco_orm::locale::{with_locale, Locales};
 
 let locales = Locales::new()
@@ -10029,10 +12014,13 @@ let locales = Locales::new()
     .default_locale("en");
 
 // Per call: the tag is an argument.
-let es = locales.translate_in::<Page>("es", &errors)?;
+let es = locales.translate_in::<Post>("es", &errors)?;
 
 // Per scope: `with_locale` holds across `.await` and is the task's own (a spawned task sees the default).
-let text = with_locale("es", async { locales.translate::<Page>(&errors) }).await?;
+let text = with_locale("es", async { locales.translate::<Post>(&errors) }).await?;
+# let _ = (es, text);
+# Ok(())
+# }
 ```
 
 * `Locales::in_locale(tag)` is the catalogue with its parent chain attached; use it for
@@ -10051,8 +12039,7 @@ table and a child table (with a nullable column) are seeded; each random tree is
 (comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
 Rust oracle for:
 
-```rust,ignore
-```rust
+```text
 Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
 exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
 Parent::kids.any(cond)
@@ -10243,26 +12230,6 @@ Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
 ```
 A scheme may carry its own text codec (`Scheme::codec`) and previous codecs for reading old data
 (`Scheme::previous_codecs`); `Encrypted::<S>::previous_scheme_count()` reports how many.
-## 453. A JSON, CTE, window and bulk-write workout (SX, D1116)
-
-The `stockroom` corpus app (locations tree, items with an enum kind, a decimal price and JSON attributes, moves with a JSON meta) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `json_text`, `number_at`, `bool_at` for key reads; `Query::recursive_cte` with a depth column and `join_on` for the location tree; a grouped `Query::cte` joined back to its table; `sum`, `lag`, `row_number`, `ntile` and `first_value` over partitioned windows, with `Frame::rows` for the moving sum; `insert_many(..).returning(tx)` and `upsert_many(..).set(col, excluded(col))` with `.returning(db)`; a joined `update_all` copying a column and a joined `delete_all`; nested `tx.transaction` savepoints and `tx.set_rollback_only()`; `#[db_enum(text)]` columns in filters, `in_list`, `group_by` and `change()`; `cast::<Decimal, _>`, `avg_decimal` and `round_dp_with_strategy` for money.
-
-Return types to remember: `ntile` and `first_value` are `i32`, `sum` is `Option` (a CTE column that holds it is `Option<i64>`), `avg` is `f64` while `avg_decimal` is `Decimal`, and `Decimal * i32` needs the `cast::<Decimal, _>(qty)` first. Rails' `insert_all` stamps `created_at` with the database clock, so a test that fixes the time passes the stamps itself.
-
-**`insert_many` with rows that set different columns (D1117).** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.
-
-## 454. STI, encrypted columns, counters and callbacks together (SX, D1118)
-
-The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table, sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(unique)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
-
-Three things to know when the column text must equal Rails':
-
-- `#[db_enum(text)]` stores the `snake_case` variant name. An STI column that holds `Patient` needs `#[stored("Patient")]` on the variant.
-- `after_validation` runs whether or not the rules passed, as in Rails; the validation error is still what the write returns.
-- Names ending `-sis` pluralize as `-ses` (`Diagnosis` reads `diagnoses`), as in Rails.
-
-Encrypted values compare equal as plaintext only: the stored ciphertext differs from Rails' because the keys are derived with HKDF, not PBKDF2.
-
 ## 304. Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge (ST, D1408)
 
 Rails' `sqlite_rake_test`, `postgresql_rake_test`, `postgresql/active_schema_test` and the two

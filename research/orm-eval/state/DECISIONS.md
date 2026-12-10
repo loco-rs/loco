@@ -2194,11 +2194,39 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1343 | AR | strict_loading `n_plus_one_only` mode and mark propagation into nested includes; guide §358 | decisions/D1343.md |
 | D1344 | AR | ui case: a default_scope filtering a table it has not joined (compile error); recorded alone | decisions/D1344.md |
 | D751 | MG | KPI 9 post-b153 re-measure (tip 880d04871): a fresh guide-only agent wrote 12 tasks (the 2 D750 guide-gap tasks plus 10 new): 8/12 compile first try (67%), 12/12 pass after one repair. Both D750 gaps held (`recorded()` compiled first try; the drift task failed only on an import, not on `Drift.column`). Causes of the 4 failures, fixed: `Messages::iter()` added (list-like expectation), guide §20 says `raw` is a module imported with `use loco_orm::raw;` (2 tasks), guide basics 5.4 says `delete` consumes the record, so copy `id` first. Layers ok on 880d04871. Gates: newcomer/2/3 20/20 each, guide doctests 160 passed | decision |
+| D678 | PY | KPI 16 round: new `newsroom` corpus app (17 steps, SQLite + PG, 0 differences vs ActiveRecord); 0 loco-orm defects, 5 workload mistakes; gap G1 typed full-text match/rank = deferred | decisions/D678.md |
+| D679 | PY | Typed full-text (to_tsvector/to_tsquery family, `@@`, ts_rank/ts_rank_cd, setweight, ts_headline), PG only, `Unsupported` on SQLite; closes G1; newsroom ranked search now typed | decisions/D679.md |
+| D774 | IN | json[]/jsonb[] array columns as Vec<Json<T>> (Element::Json); port postgresql json test_deserialize_with_array | decisions/D774.md |
+| D775 | IN | KPI15 faults on SQLite (held write lock, mid-tx failure, cancelled future, 16 writers, closed pool) and the sixteen-task exhausted pool on both dialects | decisions/D775.md |
 | D1460 | CW | auction corpus app (KPI16): lock_version and FOR UPDATE bids, reserve auto-close, HABTM watchers, counter caches; 3 racers x3 on SQLite and PG, 0 ORM gaps | decisions/D1460.md |
 | D1157 | HP | Numeric pairs without cast: integer-left x decimal/f64 arithmetic (ArithRhs/Common), eq/ne across integer widths, decimal vs f64 comparison; guide §412 | decisions/D1157.md |
 | D1454 | BK | school (education/LMS) corpus app L01-L15, SQLite+PG agree, no ORM gaps | decisions/D1454.md |
 | D1954 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D720.md |
 | D708 | EA | hstore rulings: ToString coercion, serde round trip, CodedHstore typed coder (4 ports), to_unsafe_h na(R14) per coordinator; point struct-literal assignment port | decisions/D708.md |
+| D1252 | AH | 2-row buckets: Oid type + t.oid, SchemaReader pk_and_sequence_for/set_pk_sequence/reset_pk_sequence, constraint-DDL invertibility test; no-trace rows stay deferred (D885); inherited rows stay deferred (D800) | decisions/D1252.md |
+| D1253 | AH | filter_attributes spliced from a typed parent trait (`[..Base::defaults("car")]`), `Model::filter_attributes()` names; inherited_test 33/37 rows left deferred (no oracle Car/Computer tables) | decisions/D1253.md |
+| D776 | IN | raw exec_query (empty-read columns, affected_rows, RETURNING) and raw insert (returning, read_back, id_value) | decisions/D776.md |
+| D777 | IN | UuidAttr lenient uuid cast, ArrayAttr<T> and PG array-literal parser | decisions/D777.md |
+| D1550 | PY | Audit-log/event-sourcing KPI 16 round: `auditlog` corpus app (14 steps, 0 differences SQLite+PG), typed `first_value`/`last_value`/`ntile`/`lag`/`lead` offset+default, SQLite `seconds_between` rounding fix; guide 401 | decisions/D1550.md |
+| D1551 | PY | Multi-currency payments KPI 16 round: `payments` corpus app (12 steps, 0 differences SQLite+PG), typed SQL `round_mode` (HalfDown/HalfEven/TowardZero/Floor/Ceiling); guide 402 | decisions/D1551.md |
+| D1552 | PY | Fixture files for model-less join tables: Fixtures::join_table / join_table_in / join_ref (SQLite+PG); last gap from D1317 | decisions/D1552.md |
+| D1553 | PY | querying guide: hidden worlds prelude + 56 ignored blocks now no_run (237 -> 181); Query::stream stays deferred(stream) | decisions/D1553.md |
+| D1311 | AR | Merge base 880d04871 with providers: helpers use providers, {} row follows D1349 | decisions/D1311.md |
+| D1312 | AR | JsonSerializer follows Rails: hash needs p, {} refused, dump always p+h (supersedes D1349 empty-load) | decisions/D1312.md |
+| D1313 | AR | Composite-key relations were already built (D206/D243, cr_features); associations.md §4.2 rewritten from "not implemented" to a compiled doctest, no code change | decisions/D1313.md |
+| D1314 | AR | Composite through: dependent=nullify and singular set over composite hops built (Joined takes column lists); guide §350 | decisions/D1314.md |
+| D1315 | AR | associations.md audit: stale planned claims corrected, relation blocks compiled; With::into_parts built | decisions/D1315.md |
+| D1316 | AR | basics.md audit: bookstore and validate blocks compiled, bookstore.rs matches (db_enum int, composite Tagging) | decisions/D1316.md |
+| D1317 | AR | fixtures.md audit: ERB/omap/binary/sequence-reset claims corrected, blocks compiled | decisions/D1317.md |
+| D1318 | AR | migrations.md audit: schema-dump claim corrected, header note fixed, data steps listed as unbuilt | decisions/D1318.md |
+| D1319 | AR | querying.md audit: only/rewhere/regroup/readonly/unscope claims corrected, blocks compiled | decisions/D1319.md |
+| D1320 | AR | querying.md audit: Compare::is(Option) and Query::scope built; eager-load/preload/explain blocks fixed; stream, projection, Row, cte, strict_loading, with_count listed | decisions/D1320.md |
+| D1321 | AR | querying.md audit: composite-key claims corrected, 5 more blocks compiled, 227 fragment blocks classified | decisions/D1321.md |
+| D1322 | AR | SPEC.md rows (preload, keyset, correlated scalar) and model.rs TODO corrected | decisions/D1322.md |
+| D1323 | AR | basics.md soft-delete pointer §70 -> §115 | decisions/D1323.md |
+| D1324 | AR | `Query::with_count(rel)`: typed per-row has_many count in one statement, `<rel>_count()` | decisions/D1324.md |
+| D1325 | AR | `Rel::limit_per_parent(n)` on `with(..)`: ROW_NUMBER() OVER (PARTITION BY owner key) windowed preload | decisions/D1325.md |
+| D699 | EA | clean-tree failures fixed at root: rebuild quotes schema-qualified tables, stale cte delete_all test, rr_features big stack, schema dump writes .collation(..) | decisions/D699.md |
 | D720 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D720.md |
 | D979 | RF | Encryption deferred bucket ported as verbatim-id per-row tests (enc_rows_*.rs); protected mode, TextCodec/ContentCodec, stored_forms unique check; impossible-by-type rows listed not marked | decisions/D979.md |
 | D980 | RF | Encryption impossible-by-type rows ported as trybuild compile_fail probes (7), coordinator ruling class A | decisions/D980.md |
