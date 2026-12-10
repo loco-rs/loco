@@ -102,7 +102,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | SX | bf4c1ee8b | |
 | SA | 52c54e497 | |
 | AG | 20f649141 | |
-| AR | 854abdabd (t.remove_reference in change_table, 61/61; includes b159 ab16408c6) for b160. Next: switch remove_check to TableBuilder::remove_check | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
+| AR | 854abdabd | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
 | BE | 125ff4aca | D1984 enum write on CW native= (merges CW 53a74a63d; supersedes 3fc555b61 and 962d6b211) |
 | HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
@@ -124,7 +124,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 
 | Unit | Assignment | D range |
 |---|---|---|
-| AR | 854abdabd (t.remove_reference in change_table, 61/61; includes b159 ab16408c6) for b160. Next: switch remove_check to TableBuilder::remove_check | D2019+, range D2010-2029 |
+| AR | 854abdabd for b160. Next: switch remove_check to TableBuilder::remove_check; gaps: SQLite remove of missing column succeeds silently, foreign_key_exists/check_constraint_exists not on TableBuilder | D2019+, range D2010-2029 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
 | BE | 53b57e81b (D1985-D1987, Db::warnings D1819) + 1a4f067ec (D1988 custom multirange, D1989 uuid rows) for b160. Next: D1820 compile-fail edits, schema-dump type_cast_for_schema for range/uuid, array of custom range | D1988-D1999 |
 | AG | PG array rows, then adapter_test 26 | D1373+, then D2030-2039 |
