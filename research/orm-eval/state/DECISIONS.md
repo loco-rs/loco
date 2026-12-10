@@ -2724,3 +2724,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2126 | XB | encryption ports group 6: extended deterministic queries (14 rows -> port); crypto.rs test updated for Errors::Encoding | decisions/D2126.md |
 | D3100 | XL: conformance fallout (keyless reload, NotDestroyed, through order, habtm validation, stale equivalences) | decisions/D3100.md |
 | D2213 | XC | Db::with_raw_connection (retry within a deadline), advisory_locks option, Transaction invalidation by rollback errors; check_completes harness check | decisions/D2213.md |
+| D2007 | XA | R17 association rows (248): inventory + proposed caller-owned `Target<R>` design (proposal only, nothing built) | see research/orm-eval/state/decisions/D2007.md |
