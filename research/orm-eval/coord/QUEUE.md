@@ -44,10 +44,11 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 32. [CLAIMED XG 15:19, D1870] Corpus app "querycache": query cache within a block/request (hit counts, invalidation on write, uncached), schema cache load/dump, ignored_columns, attr_readonly, readonly records.
 33. [CLAIMED XF 15:20, D1871] Corpus app "querylogs": QueryLogs tags (application/controller/action/job + custom), prepend vs append, SQL comment format; annotate/optimizer_hints on relations.
 34. Corpus app "polymorphic": polymorphic belongs_to (type column, preload across types, where(assoc: record), inverse_of), has_many as:, has_one as:, delegated_type queries.
-35. Corpus app "sti": STI with type column, sti_name/find_sti_class, base_class queries, subclass scopes and validations, becomes on STI, abstract_class in the hierarchy, type in insert_all.
+35. [CLAIMED XF 15:24, D1872] Corpus app "sti": STI with type column, sti_name/find_sti_class, base_class queries, subclass scopes and validations, becomes on STI, abstract_class in the hierarchy, type in insert_all.
 36. Corpus app "touch": touch on belongs_to (touch: true, touch: :column), touch_later, no_touching blocks, touch with time argument, timestamps on insert_all/upsert_all (record_timestamps), cache_key/cache_version.
 37. Corpus app "errors": ActiveModel::Errors API (add/where/import/merge!, full_messages_for, details, generate_message with i18n default keys), error class mapping for every DB constraint (NotNull, Unique, FK, Check, Value too long, Range) on SQLite and PG.
 38. Corpus app "enumsx": enum edge cases (integer/string backing, default, validate: true, instance_methods: false, scopes: false, _prefix/_suffix, enum in where with symbol/array/nil, invalid assignment raising ArgumentError vs validation).
+39. Query-log comments on COMMIT/ROLLBACK (XF D1871 QL16 XDIFF): own transaction control in driver/ (raw BEGIN/COMMIT/ROLLBACK with drop-safe rollback, or sqlx begin_with if it covers commit text) so control statements carry QueryLogs tags as Rails does. After base merge; full tx test sweep on SQLite+PG required.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
