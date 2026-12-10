@@ -1,0 +1,49 @@
+You are taking over the Loco ORM build (crate `loco-orm`) in the loco-rs/loco repository. The previous coordinator stopped all work and handed it to you.
+
+Start here:
+1. Check out the branch `claude/zen-cerf-rrf4oa`, the integration branch, and pull it.
+2. Run the `orm-resume` skill (`.claude/skills/orm-resume`). It runs `bash scripts/orm/bootstrap.sh`, which sets up the toolchain, PostgreSQL and the Rails oracle checkout, and then reads the state files in order.
+3. Read `research/orm-eval/HANDOFF.md`, starting with the section "Handoff to the next developer" and the "Final unit states" table at the end. They list what is merged, what is not, and where each piece of unfinished work lives.
+
+Where things stand:
+- Batch b159 is merged into `claude/zen-cerf-rrf4oa`.
+- Batch b160 is NOT merged. The SR unit was merging it on `claude/orm-unit-sr*`. Check SR's last push. If it isn't complete, merge the b160 tips listed in HANDOFF.md yourself:
+  - AR 1418bdaff
+  - BE eb68e4066
+  - AH 46b97ba60
+  - AG fd09ac885
+  - BK e3196a2f2
+  - CW 34aa62404
+  - CM 1b525acf1
+  - CO only after its duplicate-code check
+- After b160 lands, run verify:
+  `RUSTUP_TOOLCHAIN=1.98 ORM_PG_URL=postgres://orm:orm@localhost/orm_test CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 bash scripts/orm/verify.sh <N>`
+  Use the next unused number under `research/orm-eval/state/verify/`. Verify 118 stopped partway through; tiers V0-V2 passed.
+- Unfinished unit work is on the `claude/orm-unit-<x>` branches. A "WIP" commit message marks work that isn't finished. The "Final unit states" table says what is left for each one.
+
+Rules to keep:
+- b160 merge rulings:
+  - BE's `render/ddl.rs` and its index ui probes win over other versions.
+  - Keep `adapters.get(other)` in `DatabaseUrl::parse_with`.
+  - Run the in_quoting tests on SQLite and PostgreSQL.
+- Re-record ui (trybuild) stderr files only on rustc 1.98. They are blessed for 1.98, and the default 1.97 prints different wording, so mismatches on 1.97 are false alarms.
+- Never run two cargo jobs at once on one machine; it runs out of memory.
+- `sqlx` only in `loco-orm/src/driver/`; `sea-query` only in `render/`. Check with `python3 scripts/orm/layers.py`.
+- Quick gates before every merge:
+  - `python3 scripts/orm/manifest.py lint`
+  - `python3 scripts/orm/layers.py`
+  - `bash scripts/orm/banned.sh`
+  - `python3 scripts/orm/oracle_lint.py`
+  - `cargo fmt --check`
+- Protected files change only in their own commit, with their own decision row in `research/orm-eval/state/DECISIONS.md`:
+  - `oracle/TRACES.sha256`, `oracle/schema`, `oracle/traces`
+  - `mappings.toml`, `reasons.toml`
+  - `scripts/orm/*`
+  - `state/api-index.txt`
+- A missing feature is never "n/a": build it (D205). Build features that lack a trace anyway and leave their manifest status unchanged (D960).
+- New decisions take the number in `research/orm-eval/state/STATE.json` `next_decision`. Bump it when you use one.
+- Re-recording the oracle and recording new traces are parked until the owner gives permission.
+- Fix forward. No force-push, no rebase.
+- Don't publish crates, and don't open pull requests or issues unless the owner asks.
+
+Known stale doc: `research/orm-eval/state/deferred-audit.md`. Prevent-writes and native PostgreSQL enums are already built.
