@@ -319,6 +319,44 @@ Counters on the rows themselves (`update_counters`, `increment_counter`, `decrem
 `reset_counters` takes a `CounterReset`: a has-many relation that names its column with
 `counter_cache = col`, or a tuple of them.
 
+Rails' `update_counters`, `increment_counter` and `decrement_counter` are one builder here:
+`Model::counters(keys).add(column, by)` (negative takes away) ends in `.update(db)`, and
+`.reset(relation)` is `reset_counters`.
+
+```rust,no_run
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model]
+# #[has_many(replies: Reply, counter_cache = replies_count)]
+# pub struct Topic { pub id: Id<Topic>, #[column(default)] pub replies_count: i32 }
+# #[model]
+# #[belongs_to(topic: Topic, counter_cache = replies_count)]
+# pub struct Reply { pub id: Id<Reply>, pub topic_id: Id<Topic> }
+# #[model]
+# #[has_and_belongs_to_many(projects: Project, join_table = "dev_projects")]
+# pub struct Dev { pub id: Id<Dev>, pub name: String }
+# #[model]
+# #[has_and_belongs_to_many(devs: Dev, join_table = "dev_projects")]
+# pub struct Project { pub id: Id<Project>, pub name: String }
+# async fn demo(db: &Db, topic: Topic, dev: Dev, a: Project, b: Project, replies: Vec<Reply>) -> Result<()> {
+// `Topic.increment_counter` / `decrement_counter` / `update_counters`:
+Topic::counters([topic.id]).add(Topic::replies_count, 2).update(db).await?;
+Topic::counters([topic.id]).add(Topic::replies_count, -1).update(db).await?;
+// `Topic.reset_counters(id, :replies)`: set the column to the live row count.
+Topic::counters([topic.id]).reset(Topic::replies).update(db).await?;
+
+// `developer.projects.concat(a, b)`, then unlink both again.
+let projects = dev.assoc(Dev::projects);
+projects.push_all(&[a.clone(), b.clone()], db).await?;
+let unlinked: u64 = projects.delete_all_of(&[a, b], db).await?;
+
+// A has_many collection: take some children out, or make it exactly these.
+let owned = topic.assoc(Topic::replies);
+let removed: u64 = owned.delete_many(&replies, db).await?;
+let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new()], db).await?;
+# let _ = (unlinked, removed, now); Ok(()) }
+```
+
 A child that fails validation is reported to its owner as a `NestedError`
 (`ActiveRecord::Associations::NestedError`): `base()` is the owner and `inner_error()` is the
 child's own failure as an `InnerError` (`attribute`, `kind`, `message`).
