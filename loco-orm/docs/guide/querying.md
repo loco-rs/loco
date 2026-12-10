@@ -8039,3 +8039,10 @@ Finding through a loaded owner keeps the back-reference: `human.related(Human::i
 .with_owner(Interest::human, &human).find(id, &db)` returns a child whose `human()` is the owner with no
 read. A `through` whose source key is the join model's own `id` (`foreign_key = id, primary_key =
 category_id`) reads like any other `through`.
+
+## 451. Connection URL corners (SX, D1114)
+
+`DatabaseUrl::parse` reads an IPv6 host in brackets (`postgres://[::1]:5454/foo` gives host `::1`, port
+5454), accepts a hyphenated scheme (an unknown one such as `ibm-db://` is a configuration error naming
+`ibm_db`), and `DatabaseConfigs::resolve("test", Some("foo"))` over an existing entry treats a URL with no
+scheme as the database name; with no entry it is an invalid URL.

@@ -2029,3 +2029,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1111 | SX | unsaved-owner rows (11): create-shape reads, Graph collects, empty belongs_to read; no new API | decisions/D1111.md |
 | D1112 | SX | inverse on related find (2): related(..).with_owner(..).find/find_many | decisions/D1112.md |
 | D1113 | SX | custom-pk has_many source row; polymorphic-preload rows left to AH (dup-check) | decisions/D1113.md |
+| D1114 | SX | sqlite-config/database-url audit: both built by ST/PY/RF; IPv6 host, hyphenated scheme, bare-name DATABASE_URL added | decisions/D1114.md |
