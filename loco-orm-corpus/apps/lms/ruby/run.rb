@@ -1,6 +1,7 @@
 # LMS, ActiveRecord side (KPI16). `ruby run.rb <sqlite-path|pg-url> [L01 ..]` prints one
 # {"step","value"} line per step. Loco's migrations own the schema: this file only declares models.
 require "active_record"
+require_relative "../../stats"
 require "json"
 require "active_support/testing/time_helpers"
 include ActiveSupport::Testing::TimeHelpers
@@ -234,5 +235,5 @@ end
 STEPS.sort_by { |id, _| id }.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
 
-  puts JSON.generate({ step: id, value: f.call })
+  puts JSON.generate({ step: id, value: with_stats(id) { f.call } })
 end

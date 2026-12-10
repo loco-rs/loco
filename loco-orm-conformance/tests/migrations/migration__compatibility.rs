@@ -284,6 +284,7 @@ async fn migration__compatibility__test_polymorphic_add_reference_uses_all_colum
 
 #[tokio::test]
 async fn migration__compatibility__test_disable_extension_on_7_0() {
+    // Rails guard: migration/compatibility_test.rb:614 `if current_adapter?(:PostgreSQLAdapter)` around the test; the manifest row says `dialects = ["postgres"]`.
     if rails_skipped() {
         return;
     }

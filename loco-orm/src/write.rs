@@ -635,11 +635,13 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
         };
         chain.validate_all(draft, op, &mut errors);
     }
-    if M::VALIDATED {
-        M::__validate(draft, &mut errors);
-    }
-    if M::QUERY_RULES {
-        M::__validate_queries(draft, db, &mut errors).await?;
+    M::__validate_ordered(draft, db, &mut errors).await?;
+    // `has_many .. presence`: a new record built on its own has no children, so it is `blank` (Rails
+    // `Team.create(name: ..)` fails `validates :players, presence: true`); a graph attaches them first.
+    if draft.record().is_none() && !draft.__attached() {
+        for name in M::PRESENT_RELATIONS {
+            errors.push_named(name, crate::error::ErrorKind::Blank);
+        }
     }
     if errors.is_empty() {
         Ok(())
@@ -656,12 +658,12 @@ pub async fn unique_taken<M: Model, E: Executor>(
     draft: &Draft<'_, M>,
     db: &E,
     spec: &crate::validate::UniqueSpec<'_>,
-) -> Result<bool> {
+) -> Result<usize> {
     let Some(value) = draft.__effective(spec.column) else {
-        return Ok(false);
+        return Ok(0);
     };
     if spec.allow_null && matches!(value, Bind::Null(_)) {
-        return Ok(false);
+        return Ok(0);
     }
     // Rails (`validation_needed?`): a persisted record is left unchecked only when no
     // validated column (the attribute and its scope) changed or is `NULL`, the rule has no
@@ -679,7 +681,7 @@ pub async fn unique_taken<M: Model, E: Executor>(
             }
         }
         if settled && covered_by_unique_index::<M, E>(db, spec).await? {
-            return Ok(false);
+            return Ok(0);
         }
     }
     let same = |name: &'static str, bind: Bind, lowered: bool| {
@@ -699,45 +701,59 @@ pub async fn unique_taken<M: Model, E: Executor>(
             bind => column.binary(BinOp::Eq, Node::Bind(bind)),
         }
     };
-    let mut ast = SelectAst::new(M::TABLE, Vec::new());
     // A deterministic encrypted column also holds the value under previous schemes and, when
-    // supported, as clear text (Rails `ExtendedDeterministicUniquenessValidator`).
-    let widened = match (&value, M::COLUMNS.iter().find(|c| c.name == spec.column)) {
+    // supported, as clear text. Rails' `ExtendedDeterministicUniquenessValidator` runs the check once for
+    // the value and once per previous type, filing a `taken` for each query that finds a row, so the
+    // forms are queried one by one and the matches counted (D1863).
+    let forms = match (&value, M::COLUMNS.iter().find(|c| c.name == spec.column)) {
         (Bind::Text(stored), Some(info)) if !spec.case_insensitive => info
             .encryption
             .filter(|e| e.deterministic)
-            .and_then(|e| (e.open)(stored).map(|plain| (e.stored_forms)(&plain))),
+            .and_then(|e| (e.open)(stored).map(|plain| (e.unique_forms)(&plain))),
         _ => None,
     };
-    match widened {
-        Some(forms) if forms.len() > 1 => {
-            let column = Node::column(M::TABLE, spec.column);
-            ast.and_filter(Node::In {
-                expr: Box::new(column),
-                list: forms
-                    .into_iter()
-                    .map(|t| Node::Bind(Bind::Text(t)))
-                    .collect(),
-                negated: false,
-            });
+    let mut asts: Vec<SelectAst> = match forms {
+        Some(forms) if forms.len() > 1 => forms
+            .into_iter()
+            .map(|t| {
+                let mut ast = SelectAst::new(M::TABLE, Vec::new());
+                ast.and_filter(same(spec.column, Bind::Text(t), false));
+                ast
+            })
+            .collect(),
+        _ => {
+            let mut ast = SelectAst::new(M::TABLE, Vec::new());
+            ast.and_filter(same(spec.column, value, spec.case_insensitive));
+            vec![ast]
         }
-        _ => ast.and_filter(same(spec.column, value, spec.case_insensitive)),
-    }
-    if let Some((key, bind)) = draft.record().and_then(Model::__key_bind) {
-        ast.and_filter(
-            crate::model::key_columns_node(M::TABLE, key).binary(BinOp::Ne, Node::Bind(bind)),
-        );
+    };
+    for ast in &mut asts {
+        if let Some((key, bind)) = draft.record().and_then(Model::__key_bind) {
+            ast.and_filter(
+                crate::model::key_columns_node(M::TABLE, key).binary(BinOp::Ne, Node::Bind(bind)),
+            );
+        }
     }
     for name in spec.scope {
         let Some(value) = draft.__effective(name) else {
-            return Ok(false);
+            return Ok(0);
         };
-        ast.and_filter(same(name, value, false));
+        for ast in &mut asts {
+            ast.and_filter(same(name, value.clone(), false));
+        }
     }
     if let Some(conditions) = &spec.conditions {
-        ast.and_filter(conditions.clone());
+        for ast in &mut asts {
+            ast.and_filter(conditions.clone());
+        }
     }
-    crate::query::exists_rows::<E>(ast, false, db).await
+    let mut taken = 0;
+    for ast in asts {
+        if crate::query::exists_rows::<E>(ast, false, db).await? {
+            taken += 1;
+        }
+    }
+    Ok(taken)
 }
 
 /// `#[column(normalize = f)]` over the values a create shape holds (D219).
@@ -874,6 +890,19 @@ where
     } else {
         record.__with_binds(&kept)
     };
+    // Rails' SQLite adapter does not read a generated column back after an insert (its value is
+    // nil until the record is reloaded); PostgreSQL returns it.
+    let record =
+        if db.dialect() == crate::exec::Dialect::Sqlite && M::COLUMNS.iter().any(|c| c.generated) {
+            let nulls: Vec<(&'static str, Bind)> = M::COLUMNS
+                .iter()
+                .filter(|c| c.generated)
+                .map(|c| (c.name, Bind::Null(c.logical)))
+                .collect();
+            record.__with_binds(&nulls)
+        } else {
+            record
+        };
     if M::TOUCHES {
         record.__touch_parents(None, M::COUNTS, db).await?;
     }
@@ -2027,6 +2056,15 @@ impl<M: Model, T> Changes<M, T> {
         self.set(column, Node::Bind(bind))
     }
 
+    /// Mark `column` as stored with `was` although the record in hand holds another value (a
+    /// `becomes!` from a row whose discriminator is NULL, which the target cannot hold): the
+    /// update writes the pending value and `attribute_change` reads `(was, pending)`.
+    pub(crate) fn stored_as(mut self, column: &'static str, was: crate::types::Bind) -> Self {
+        self.forced.retain(|(name, _)| *name != column);
+        self.forced.push((column, was));
+        self
+    }
+
     /// Set the column to a bound value (`set_some`): the PATCH setter's single write
     /// path. A later call for the same column replaces the earlier one.
     #[doc(hidden)]
@@ -2230,6 +2268,53 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self.update_saved(db).await.map(Saved::into_record)
     }
 
+    /// Rails `update_columns` / `update_column`: one `UPDATE` of exactly the assigned columns, in
+    /// table order, even when a value did not change. No validation, no callbacks, no
+    /// `updated_at`, no lock-version bump and no parent touches or counter moves; the row as
+    /// stored comes back. `Error::NotFound` when the row is gone.
+    pub async fn update_columns<E>(self, db: &E) -> Result<M>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        let Self { sets, target, .. } = self;
+        let Target::Record(record) = target else {
+            return Err(Error::not_found(M::NAME));
+        };
+        if db.__suppressed(M::TABLE) {
+            return Err(Error::Suppressed { model: M::NAME });
+        }
+        let mut sets: Vec<(&'static str, Node)> = sets
+            .into_iter()
+            .filter(|(name, _)| !name.starts_with('~'))
+            .map(|(name, node)| match node {
+                Node::Bind(bind) if M::NORMALIZES => (name, Node::Bind(M::__normalize(name, bind))),
+                other => (name, other),
+            })
+            .collect();
+        if sets.is_empty() {
+            return Ok(record);
+        }
+        sets.sort_by_key(|(name, _)| {
+            M::COLUMNS
+                .iter()
+                .position(|c| c.name == *name)
+                .unwrap_or(usize::MAX)
+        });
+        let ast = UpdateAst {
+            table: M::TABLE,
+            sets,
+            filter: Some(record_filter(&record)),
+            returning: column_names::<M>(),
+        };
+        let statement = crate::render::update(&ast, db.dialect())?
+            .labelled(M::NAME, crate::ast::StatementKind::Update);
+        let rows = db.__fetch(statement).await?;
+        if rows.is_empty() {
+            return Err(Error::not_found(M::NAME));
+        }
+        decode_returned::<M>(&rows)
+    }
+
     /// Like [`update`](Self::update), and the result also says what the write changed
     /// (Rails `saved_changes`, `saved_change_to_attribute`, `attribute_before_last_save`).
     pub async fn update_saved<E>(self, db: &E) -> Result<Saved<M>>
@@ -2299,7 +2384,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 (
                     *name,
                     match node {
-                        Node::Bind(bind) => Some(bind.clone()),
+                        // Rails `normalizes` runs on assignment: an assignment that normalizes to
+                        // the stored value is not a change (D1851).
+                        Node::Bind(bind) => Some(M::__normalize(name, bind.clone())),
                         _ => None,
                     },
                 )
@@ -2307,7 +2394,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         );
         for (name, was) in &self.forced {
             if !changes.iter().any(|c| c.column().name() == *name) {
-                changes.push(AttributeChange::new(name, was.clone(), Some(was.clone())));
+                // A forced column with a different value pending was stored as `was`.
+                let now = self
+                    .sets
+                    .iter()
+                    .find(|(set, _)| set == name)
+                    .and_then(|(_, node)| match node {
+                        Node::Bind(bind) => Some(bind.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| was.clone());
+                changes.push(AttributeChange::new(name, was.clone(), Some(now)));
             }
         }
         changes
@@ -2575,13 +2672,29 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
-                    sets.push((
-                        updated_at,
-                        Node::Bind(stamp_bind::<M>(updated_at, db.now())),
-                    ));
+                    let stamp = stamp_bind::<M>(updated_at, db.now());
+                    // Rails assigns `updated_at` like any attribute: the same reading as the stored
+                    // one (a frozen clock) is not a change, so it is not in the `SET`.
+                    let held = M::COLUMNS
+                        .iter()
+                        .position(|c| c.name == updated_at)
+                        .and_then(|i| current.get(i));
+                    if held.is_some_and(|held| same_value::<M>(updated_at, held, &stamp)) {
+                        continue;
+                    }
+                    sets.push((updated_at, Node::Bind(stamp)));
                 }
             }
         }
+        // Rails writes the changed columns in the table's attribute order, not in the order they were assigned
+        // (`_update_record` over `attribute_names_for_partial_updates`).
+        sets.sort_by_key(|(name, _)| {
+            M::COLUMNS
+                .iter()
+                .position(|c| c.name == *name)
+                .unwrap_or(usize::MAX)
+        });
+        // The lock version is bumped last, as Rails appends it (`Locking::Optimistic#_update_row`).
         if let Some((column, held)) = lock_value(&record) {
             let current = lock_expected::<M>(column, held, expect_lock);
             sets.retain(|(name, _)| *name != column);
@@ -2599,6 +2712,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let stored = match rows.first() {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
             _ => decode_returned::<M>(&rows)?,
+        };
+        // A generated column is not refreshed by an update (Rails reads it again only on
+        // `reload`): the record keeps the value it was loaded with.
+        let stored = if M::COLUMNS.iter().any(|c| c.generated) {
+            let held: Vec<(&'static str, Bind)> = M::COLUMNS
+                .iter()
+                .zip(record.__binds())
+                .filter(|(c, _)| c.generated)
+                .map(|(c, bind)| (c.name, bind))
+                .collect();
+            stored.__with_binds(&held)
+        } else {
+            stored
         };
         if M::TOUCHES && !no_touch {
             stored.__touch_parents(Some(&record), false, db).await?;
@@ -2637,6 +2763,16 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
     ) && let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y))
     {
         return x == y;
+    }
+    // An `Attr<T>` column: the type decides what a change is (`changed?`).
+    if let Some(changed) = M::COLUMNS
+        .iter()
+        .find(|c| c.name == name)
+        .and_then(|c| c.changed)
+        && !matches!(a, Bind::Null(_))
+        && !matches!(b, Bind::Null(_))
+    {
+        return !(changed.0)(b, a);
     }
     same_bind(a, b)
 }
@@ -3093,6 +3229,13 @@ async fn delete_body<M: Keyed, E: Executor>(
     if M::HOOKED {
         record.__before_delete()?;
         record.__before_delete_in(&AsPrimary::over(db)).await?;
+    }
+    // Rails runs `dependent: :destroy` as a `before_destroy` callback at the place the association
+    // is declared, and the associations come first: the owner's own `before_destroy` callbacks see
+    // the dependents already gone (a halt then takes them back with the savepoint). A chain
+    // that wants its hooks first says so with `destroy_hooks_before_dependents` (D1925).
+    let hooks_first = M::__chain().is_some_and(callbacks::Chain::hooks_before_dependents);
+    if M::HOOKED && hooks_first {
         if let Some(chain) = M::__chain() {
             pending = chain.begin_destroy(record, by_association)?;
         }
@@ -3112,6 +3255,11 @@ async fn delete_body<M: Keyed, E: Executor>(
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
         Box::pin(record.__dependents(db)).await?;
+    }
+    if M::HOOKED && !hooks_first {
+        if let Some(chain) = M::__chain() {
+            pending = chain.begin_destroy(record, by_association)?;
+        }
     }
     let statement = match soft {
         // A soft delete is one lock-checked `UPDATE`: the marker and `updated_at` take the
@@ -3344,6 +3492,13 @@ where
         return touch_record_at(record, named, None, db).await;
     }
     let now = db.now();
+    // Rails ORs the attributes of repeated `touch_later`s into one `UPDATE` stamped with the latest
+    // reading: an earlier ask still waiting is taken and sent again with what this one names.
+    let key = format!("{}:{:?}", M::TABLE, record.key());
+    let mut named = named;
+    if let Some(waiting) = db.__take_later(&key) {
+        named.extend(waiting.into_iter().filter(|c| !M::UPDATED_AT.contains(c)));
+    }
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for column in M::UPDATED_AT.iter().copied().chain(named) {
         if !sets.iter().any(|(name, _)| *name == column) {
@@ -3371,11 +3526,12 @@ where
         returning: Vec::new(),
     };
     let statement = crate::render::update(&ast, db.dialect())?;
-    db.__later(
-        format!("{}:{:?}", M::TABLE, record.key()),
-        columns,
-        statement,
-    );
+    db.__later(key, columns, statement);
+    // Rails touches the parents at once, as it does not run the save callbacks (`touch_later`
+    // calls `belongs_to` touch with `:touch_later`): they are queued behind this record.
+    if M::TOUCHES {
+        record.__touch_parents(None, false, db).await?;
+    }
     Ok(record.__with_binds(&stamped))
 }
 

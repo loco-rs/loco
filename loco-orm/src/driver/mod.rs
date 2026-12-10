@@ -497,6 +497,15 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
                 let mut held = Vec::new();
+                // A connection that has just finished a statement may still be on its way back to
+                // the pool: wait a moment for it (only when the pool has one open).
+                if pool.size() > 0
+                    && let Ok(Ok(conn)) =
+                        tokio::time::timeout(std::time::Duration::from_millis(100), pool.acquire())
+                            .await
+                {
+                    held.push(conn);
+                }
                 while let Some(conn) = pool.try_acquire() {
                     held.push(conn);
                 }
@@ -507,6 +516,15 @@ impl Pool {
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, _) => {
                 let mut held = Vec::new();
+                // A connection that has just finished a statement may still be on its way back to
+                // the pool: wait a moment for it (only when the pool has one open).
+                if pool.size() > 0
+                    && let Ok(Ok(conn)) =
+                        tokio::time::timeout(std::time::Duration::from_millis(100), pool.acquire())
+                            .await
+                {
+                    held.push(conn);
+                }
                 while let Some(conn) = pool.try_acquire() {
                     held.push(conn);
                 }
@@ -1324,4 +1342,16 @@ async fn sqlite_acquire(
             started.elapsed(),
         )
     })
+}
+
+/// Whether Rails prepares and remembers this statement: a read (`SELECT`, `WITH`). Writes go through
+/// the adapter's `exec_no_cache`: parameters are sent, nothing is kept (D1901).
+pub(crate) fn is_cached_read(sql: &str) -> bool {
+    let head = sql.trim_start();
+    let word: String = head
+        .chars()
+        .take(6)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    word.starts_with("select") || word.starts_with("with")
 }

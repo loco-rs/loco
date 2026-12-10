@@ -759,9 +759,8 @@ async fn migration__columns__test_rename_column_with_multi_column_index() {
 
 #[tokio::test]
 async fn migration__columns__test_remove_column_with_multi_column_index() {
-    // Rails' SQLite adapter copies the table and keeps the index on the column that is left,
-    // under its old name (`copy_table_indexes`, sqlite3_adapter.rb:683); PostgreSQL drops the
-    // index with the column (D1835, was the D263 divergence).
+    // The SQLite behaviour (index kept on the columns left, Rails sqlite3_adapter.rb:683-705) is
+    // built by unit XD, D1835; PostgreSQL drops the index (L151), SQLite keeps it (L153).
     let mut m = Mig::new().await;
     m.test_models().await;
     hat_index(&mut m).await;
@@ -770,12 +769,13 @@ async fn migration__columns__test_remove_column_with_multi_column_index() {
         s.remove_column("test_models", "hat_size");
     })
     .await;
-    let names = index_names(&mut m, "test_models").await;
-    if m.db().dialect() == loco_orm::Dialect::Postgres {
-        check("L151", &names);
-    } else {
-        check("L153", &names);
-    }
+    // `if current_adapter?(:PostgreSQLAdapter)` (L151) the index goes with the column; any other
+    // adapter (L153) keeps `index_test_models_on_hat_style_and_hat_size`.
+    let key = match loco_orm_conformance::oracle::Dialect::current() {
+        loco_orm_conformance::oracle::Dialect::Postgres => "L151",
+        loco_orm_conformance::oracle::Dialect::Sqlite => "L153",
+    };
+    check(key, &index_names(&mut m, "test_models").await);
 }
 
 #[tokio::test]

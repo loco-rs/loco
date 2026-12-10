@@ -85,6 +85,7 @@ futures = "0.3"
 loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
 tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
 serde_json = "1.0.154"
+indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 # gen.rs seeds through raw sqlx so the generator never depends on the ORM under test.
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
@@ -182,3 +183,159 @@ path = "apps/vault/src/main.rs"
 [[bin]]
 name = "fleet"
 path = "apps/fleet/src/main.rs"
+
+[[bin]]
+name = "geodata"
+path = "apps/geodata/src/main.rs"
+
+[[bin]]
+name = "reporting"
+path = "apps/reporting/src/main.rs"
+
+[[bin]]
+name = "secrets"
+path = "apps/secrets/src/main.rs"
+
+[[bin]]
+name = "timekeeper"
+path = "apps/timekeeper/src/main.rs"
+
+[[bin]]
+name = "validations"
+path = "apps/validations/src/main.rs"
+
+[[bin]]
+name = "encrypt"
+path = "apps/encrypt/src/main.rs"
+
+[[bin]]
+name = "dirty"
+path = "apps/dirty/src/main.rs"
+
+[[bin]]
+name = "habtm"
+path = "apps/habtm/src/main.rs"
+
+[[bin]]
+name = "querylogs"
+path = "apps/querylogs/src/main.rs"
+
+[[bin]]
+name = "sti"
+path = "apps/sti/src/main.rs"
+
+[[bin]]
+name = "touch"
+path = "apps/touch/src/main.rs"
+
+[[bin]]
+name = "lifecycle"
+path = "apps/lifecycle/src/main.rs"
+
+[[bin]]
+name = "statements"
+path = "apps/statements/src/main.rs"
+
+[[bin]]
+name = "enumsx"
+path = "apps/enumsx/src/main.rs"
+
+[[bin]]
+name = "calcs"
+path = "apps/calcs/src/main.rs"
+
+[[bin]]
+name = "composedof"
+path = "apps/composedof/src/main.rs"
+
+[[bin]]
+name = "tenancy"
+path = "apps/tenancy/src/main.rs"
+
+[[bin]]
+name = "explain"
+path = "apps/explain/src/main.rs"
+
+[[bin]]
+name = "defaults"
+path = "apps/defaults/src/main.rs"
+
+[[bin]]
+name = "datetimes"
+path = "apps/datetimes/src/main.rs"
+
+[[bin]]
+name = "dupclone"
+path = "apps/dupclone/src/main.rs"
+
+[[bin]]
+name = "pagination"
+path = "apps/pagination/src/main.rs"
+
+[[bin]]
+name = "locks"
+path = "apps/locks/src/main.rs"
+
+[[bin]]
+name = "attributes"
+path = "apps/attributes/src/main.rs"
+
+[[bin]]
+name = "scopes"
+path = "apps/scopes/src/main.rs"
+
+[[bin]]
+name = "advquery"
+path = "apps/advquery/src/main.rs"
+
+[[bin]]
+name = "cpk"
+path = "apps/cpk/src/main.rs"
+
+[[bin]]
+name = "tokens"
+path = "apps/tokens/src/main.rs"
+
+[[bin]]
+name = "fixtures"
+path = "apps/fixtures/src/main.rs"
+
+[[bin]]
+name = "asyncq"
+path = "apps/asyncq/src/main.rs"
+
+[[bin]]
+name = "ordering"
+path = "apps/ordering/src/main.rs"
+
+[[bin]]
+name = "predicates"
+path = "apps/predicates/src/main.rs"
+
+[[bin]]
+name = "attrtypes"
+path = "apps/attrtypes/src/main.rs"
+
+[[bin]]
+name = "joinsx"
+path = "apps/joinsx/src/main.rs"
+
+[[bin]]
+name = "guild"
+path = "apps/guild/src/main.rs"
+
+[[bin]]
+name = "estate"
+path = "apps/estate/src/main.rs"
+
+[[bin]]
+name = "archive"
+path = "apps/archive/src/main.rs"
+
+[[bin]]
+name = "preload"
+path = "apps/preload/src/main.rs"
+
+[[bin]]
+name = "callbackscope"
+path = "apps/callbackscope/src/main.rs"

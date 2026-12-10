@@ -1,0 +1,16 @@
+error[E0277]: a query has no `update_all(db)`: say what to set
+ --> tests/ui/xa_19_update_all_without_change.rs:6:45
+  |
+6 |     let _ = Post::filter(Post::votes.gt(1)).update_all(db).await;
+  |                                             ^^^^^^^^^^ no such method
+  |
+  = help: the trait `loco_orm::model::hints::NoUpdateAll` is not implemented for `Query<Post>`
+  = note: write `Post::filter(..).change().votes(0).update_all(db).await?` (Rails `Post.where(..).update_all(votes: 0)`): `update_all` is on the changeset, after you say what to set
+note: required by a bound in `loco_orm::model::hints::QueryMethods::update_all`
+ --> src/model/hints.rs
+  |
+  |     fn update_all<A>(self, _db: A) -> Ready<Result<()>>
+  |        ---------- required by a bound in this associated function
+  |     where
+  |         Self: NoUpdateAll,
+  |               ^^^^^^^^^^^ required by this bound in `QueryMethods::update_all`

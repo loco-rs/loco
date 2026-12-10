@@ -327,10 +327,10 @@ fn snapshots() {
         r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" ORDER BY "w1_books"."year" ASC NULLS FIRST, "w1_books"."id" DESC | SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" ORDER BY "w1_books"."id" DESC"#,
     );
     snap(
-        "reverse_order of a select with no order",
+        "reverse_order of a select with no order (Rails reverses the key)",
         |d| Book::query().select(Book::title).reverse_order().to_sql(d),
-        "Unsupported: reverse_order on a query with no order and no primary key",
-        "Unsupported: reverse_order on a query with no order and no primary key",
+        r#"SELECT "w1_books"."title" FROM "w1_books" ORDER BY "w1_books"."id" DESC"#,
+        r#"SELECT "w1_books"."title" FROM "w1_books" ORDER BY "w1_books"."id" DESC"#,
     );
 }
 
@@ -559,14 +559,13 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(forward, backward);
     let by_key = Book::query().reverse_order().first(db).await?;
     assert_eq!(by_key.map(|b| b.title), Some("Fiasco".to_string()));
-    assert!(matches!(
-        Book::query()
-            .select(Book::title)
-            .reverse_order()
-            .all(db)
-            .await,
-        Err(Error::Unsupported { .. })
-    ));
+    // Rails reverses the key for a select with no order too.
+    let titles = Book::query()
+        .select(Book::title)
+        .reverse_order()
+        .all(db)
+        .await?;
+    assert_eq!(titles.first().map(String::as_str), Some("Fiasco"));
 
     // Row locks.
     let claimed = db

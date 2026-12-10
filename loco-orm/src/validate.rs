@@ -75,9 +75,13 @@ pub fn acceptance(value: Option<&bool>) -> Option<ErrorKind> {
 /// A column type `numericality` accepts: a number. A text column is refused at compile time
 /// (it would pass any text).
 #[doc(hidden)]
-pub trait Numeric {}
+pub trait Numeric {
+    /// The value as `f64` (exact for the integer widths up to 2^53), for `odd`, `even` and `only_integer`.
+    #[doc(hidden)]
+    fn as_f64(&self) -> f64;
+}
 macro_rules! numeric {
-    ($($t:ty),*) => {$(impl Numeric for $t {})*};
+    ($($t:ty),*) => {$(impl Numeric for $t { fn as_f64(&self) -> f64 { *self as f64 } })*};
 }
 numeric!(i16, i32, i64, f32, f64);
 
@@ -88,6 +92,67 @@ pub fn numericality<T: Numeric>(value: Option<&T>) -> Option<ErrorKind> {
     value
         .is_none()
         .then_some(ErrorKind::NotANumber { value: None })
+}
+
+/// One comparison of `numericality(..)`.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub enum NumCheck {
+    /// `greater_than`.
+    Gt,
+    /// `greater_than_or_equal_to`.
+    Ge,
+    /// `equal_to`.
+    Eq,
+    /// `less_than`.
+    Lt,
+    /// `less_than_or_equal_to`.
+    Le,
+    /// `other_than`.
+    Ne,
+    /// `odd`.
+    Odd,
+    /// `even`.
+    Even,
+    /// `only_integer`.
+    OnlyInteger,
+}
+
+/// One check of `numericality(..)` on a present value (Rails adds one error per failing option, in the order
+/// the options are written, so the macro calls this once per option). `bound` is unused by `Odd`, `Even`
+/// and `OnlyInteger`.
+#[doc(hidden)]
+#[must_use]
+pub fn numeric_check<T: Numeric + PartialOrd + ToString>(
+    v: &T,
+    check: NumCheck,
+    bound: Option<&T>,
+) -> Option<ErrorKind> {
+    let odd = v.as_f64().rem_euclid(2.0) == 1.0;
+    let count = || bound.map(ToString::to_string).unwrap_or_default();
+    match check {
+        NumCheck::OnlyInteger => (v.as_f64().fract() != 0.0).then_some(ErrorKind::NotAnInteger),
+        NumCheck::Odd => (!odd).then_some(ErrorKind::Odd),
+        NumCheck::Even => odd.then_some(ErrorKind::Even),
+        NumCheck::Gt => bound
+            .filter(|b| !(v > *b))
+            .map(|_| ErrorKind::GreaterThan { count: count() }),
+        NumCheck::Ge => bound
+            .filter(|b| !(v >= *b))
+            .map(|_| ErrorKind::GreaterThanOrEqualTo { count: count() }),
+        NumCheck::Eq => bound
+            .filter(|b| !(v == *b))
+            .map(|_| ErrorKind::EqualTo { count: count() }),
+        NumCheck::Lt => bound
+            .filter(|b| !(v < *b))
+            .map(|_| ErrorKind::LessThan { count: count() }),
+        NumCheck::Le => bound
+            .filter(|b| !(v <= *b))
+            .map(|_| ErrorKind::LessThanOrEqualTo { count: count() }),
+        NumCheck::Ne => bound
+            .filter(|b| *b == v)
+            .map(|_| ErrorKind::OtherThan { count: count() }),
+    }
 }
 
 /// `absence`: NULL or blank.
@@ -383,6 +448,20 @@ pub fn range_digits(
         .map(|bound| ErrorKind::LessThanOrEqualTo {
             count: bound.to_string(),
         })
+}
+
+/// Rails' `enum :x, .., validate: true`: text naming no variant is an `inclusion` error on the
+/// column instead of the `ArgumentError` an assignment raises. A NULL value (`None`) passes.
+///
+/// # Errors
+/// `ErrorKind::Inclusion` when `label` names no variant of `E`.
+pub fn enum_label<E: crate::types::EnumLabels>(
+    label: Option<&str>,
+) -> Result<Option<E>, ErrorKind> {
+    match label {
+        None => Ok(None),
+        Some(text) => E::from_label(text).map(Some).ok_or(ErrorKind::Inclusion),
+    }
 }
 
 /// `inclusion(list)`; a NULL value passes.

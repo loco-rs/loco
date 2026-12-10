@@ -1,0 +1,13 @@
+error[E0277]: column `post::id` is `Id<Post>`; it cannot be compared with `{integer}`
+ --> tests/ui/xa_03_id_integer_eq.rs:6:22
+  |
+6 |     let _ = Post::id.eq(1);
+  |                      ^^ expected `Id<Post>` or an expression of that type
+  |
+  = help: the trait `post::__id_ordered<_, _>` is not implemented for `{integer}`
+note: required by a bound in `post::id::eq`
+ --> tests/ui/support/models.rs
+  |
+  | #[model]
+  | ^^^^^^^^ required by this bound in `id::eq`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

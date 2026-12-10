@@ -325,6 +325,16 @@ impl<S: Scheme> Encrypted<S> {
         Self(plaintext.into(), PhantomData, None)
     }
 
+    /// Plaintext from bytes that may not be UTF-8: invalid sequences become `U+FFFD`, the Rust
+    /// form of Rails' `forced_encoding_for_deterministic_encryption` (`value.encode(UTF_8,
+    /// invalid: :replace, undef: :replace)`, `encryption/encryptor.rb:179-180`). Rust strings
+    /// carry no encoding tag, so the other half of that option (keeping or forcing a tag) has no
+    /// counterpart.
+    #[must_use]
+    pub fn from_utf8_lossy(bytes: &[u8]) -> Self {
+        Self::new(String::from_utf8_lossy(bytes).into_owned())
+    }
+
     fn lowered(plaintext: &str) -> String {
         // Without encryption the value is stored as given (Rails: the `Null` encryptor skips
         // the downcase along with the cipher).
@@ -444,6 +454,37 @@ impl<S: Scheme> Encrypted<S> {
             .into_iter()
             .filter_map(|c| c.2)
             .collect()
+    }
+
+    /// The forms of `plaintext` one per key, the order Rails' uniqueness validator queries them in: the
+    /// current ciphertext, each previous deterministic scheme's, then the clear text when supported. Equal
+    /// forms are kept (see `EncryptedColumn::unique_forms`).
+    pub fn unique_forms(plaintext: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Ok(t) = Self::current_ciphertext(plaintext) {
+            out.push(t);
+        }
+        for prev in S::previous().iter().filter(|p| p.deterministic) {
+            let clear = if prev.downcase {
+                plaintext.to_lowercase()
+            } else {
+                plaintext.to_owned()
+            };
+            if let Ok(t) = (prev.encryptor)().encrypt(&clear, true) {
+                // Rails runs a previous type's query under `without_encryption`, where the attribute's own
+                // `downcase` is applied to the ciphertext TEXT: on a DOWNCASE scheme it can no longer match.
+                out.push(if S::DOWNCASE { t.to_lowercase() } else { t });
+            }
+        }
+        for c in S::previous_codecs() {
+            if let Ok(t) = c.encrypt(plaintext) {
+                out.push(if S::DOWNCASE { t.to_lowercase() } else { t });
+            }
+        }
+        if Self::plain_supported() {
+            out.push(Self::lowered(plaintext));
+        }
+        out
     }
 
     /// Every value `plaintext` may be stored as: see [`Encrypted::stored_forms`], wrapped for a
@@ -575,6 +616,7 @@ impl<S: Scheme> SqlType for Encrypted<S> {
         downcase: S::DOWNCASE,
         open: |stored| Encrypted::<S>::decrypt_text(stored).ok(),
         stored_forms: |plain| Encrypted::<S>::stored_forms(plain),
+        unique_forms: |plain| Encrypted::<S>::unique_forms(plain),
     });
     fn to_bind(&self) -> Bind {
         if let Some(text) = &self.2 {
@@ -902,6 +944,7 @@ where
         downcase: false,
         open: |stored| Encrypted::<S>::decrypt_text(stored).ok(),
         stored_forms: |plain| Encrypted::<S>::stored_forms(plain),
+        unique_forms: |plain| Encrypted::<S>::unique_forms(plain),
     });
     fn to_bind(&self) -> Bind {
         match serde_json::to_string(&self.0) {

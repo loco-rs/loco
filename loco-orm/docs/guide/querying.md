@@ -3293,7 +3293,7 @@ let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
 
 // Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
 let mut posts = Post::filter(Post::author_id.eq(Id::new(1))).load_async(db);
-let mut count = Post::query().count_async(db);
+let mut count = Post::query().count_async(db)?;
 let (rows, count) = tokio::join!(posts.get(), count.get());
 # Ok(()) }
 ```
@@ -9388,6 +9388,12 @@ same walk over rows already in memory (`LoadedBatches`): no executor is taken, s
 Rails' `one? { }`, `many? { }` and `none? { }`. `Loading::is_background` says whether a query runs in the background
 rather than on first read, and `Query::exists_async` starts asking whether any row matches (`async_exists?`).
 
+**Attribute types decide changes and read expressions (D1909).** `AttributeType::changed(old, new)` is Rails' `Type#changed?`: a changeset that sets an `Attr<T>` column asks it (default `old != new`), so a case-blind type sees `"ABC"` over `"abc"` as no change. Rails reads a plucked column or select alias by the attribute named like it; here `sql::typed_as::<CentsAttr, _>(expr)` reads an expression of the stored type as the attribute, and `sql::as_db(Item::price)` is the stored value to do arithmetic on: `Item::query().select(typed_as::<CentsAttr, _>(as_db::<CentsAttr, _>(Item::price) * 2))`. Rails' `Type.register` has no Rust form: the type is the `AttributeType` type.
+
+**Ranges and lists with nil (D1905).** Rails' `where(a: range)` is `Compare::in_range(range)` with any Rust range: `2..=5` is `BETWEEN 2 AND 5`, `2..5` is `>= 2 AND < 5`, `3..` is `>= 3`, `..=3` is `<= 3`, `..3` is `< 3`, and `..` (write `in_range::<_, i32>(..)`) has no bound. `where(a: [1, nil])` is `in_list_nullable([Some(1), None])`: `IN (1) OR a IS NULL`. `!cond` is `where.not`: `!(a.is_null() & b.eq(1))` is `NOT (a IS NULL AND b = 1)`, and a NULL row is neither in a range nor out of it, so `!a.in_range(..)` leaves NULL rows out.
+
+**Async inside a transaction (D1886).** `count_async`, `sum_async`, `minimum_async`, `maximum_async`, `average_async`, `ids_async`, `exists_async` and `Select::{load,first}_async` return `Result<Loading>`. On a pool that runs statements concurrently they fail at the call with `Error::AsynchronousQueryInsideTransaction` ("Asynchronous queries are not allowed inside transactions") when the executor is a joinable transaction or savepoint, as Rails' `select(.., async: true)` raises `AsynchronousQueryInsideTransactionError` (`database_statements.rb:701`). A harness's fixture transaction (not joinable) and an in-memory SQLite pool (not async-enabled) allow them. `Query::load_async` is the exception, as in Rails (`relation.rb:1171`): in a transaction it runs in the foreground and never fails at the call.
+
 **Aliased joins.** `Query::left_join_alias` is a `LEFT JOIN` along a relation under an alias (the alias's columns become
 nullable); `left_join_alias_from` and `join_alias_from` start from a table already joined under an alias. `full_join_as` and
 `right_join_as` are `FULL JOIN <table> AS <alias> ON <condition>` and `RIGHT JOIN ..`: the unmatched rows are kept, so the
@@ -11373,10 +11379,12 @@ assert!(!books[0].is_strict_loading());
 The `mode: :n_plus_one_only` form and the propagation of the query mark into nested includes are
 section 358.
 
-Declared on the association (Rails `has_many :books, strict_loading: true`) or on the model
-(`self.strict_loading_by_default = true`), the mark needs no call site: every row read for that
-relation, by a preload or by `related`, is strict, and so is every row of a model declared
-`strict_loading_by_default` (D1345).
+Declared on the model (`self.strict_loading_by_default = true`), every row of the model is strict, however it was
+loaded. Declared on one association (Rails `has_many :books, strict_loading: true`, D1345, corrected in D1841), it
+is the association that is strict, not the rows: reading it lazily, `author.related(Author::books)`, is refused with
+`Error::StrictLoading` and sends no statement, whatever the owner says (Rails' `Association#violates_strict_loading?`
+answers `reflection.strict_loading?` when the option is given). A preload still reads it, and the rows it reads are
+not marked.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -11392,10 +11400,13 @@ pub struct Book { pub id: Id<Book>, pub author_id: Id<Author>, pub title: String
 #[model(table = "sd_doc_tags", strict_loading_by_default)]
 pub struct Tag { pub id: Id<Tag>, pub label: String }
 
-# async fn f(db: &Db) -> Result<(), Error> {
+# async fn f(db: &Db, author: Author) -> Result<(), Error> {
+assert!(matches!(
+    author.related(Author::books).all(db).await,
+    Err(Error::StrictLoading { .. })
+));
 let authors = Author::query().with(Author::books).all(db).await?;
-assert!(!authors[0].is_strict_loading());
-assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
+assert!(!authors[0].books()[0].is_strict_loading());
 let tags = Tag::query().all(db).await?;
 assert!(tags.iter().all(|t| t.is_strict_loading()));
 # Ok(()) }
@@ -14466,3 +14477,124 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 `opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
+
+## 520. Numericality options and the order of validation errors (XF, D1850)
+
+`numericality(..)` takes Rails' options: `greater_than`, `greater_than_or_equal_to`, `equal_to`, `less_than`,
+`less_than_or_equal_to`, `other_than`, `odd`, `even`, `only_integer`, `allow_nil` and `message = ".."`. Each
+failing option adds its own error, in the order written, with Rails' error type (`greater_than`, `less_than`,
+`equal_to`, `other_than`, `odd`, `even`, `not_an_integer`) and text (`Age must be greater than 17`). `allow_nil`
+skips a `None`; without it a NULL is `not_a_number`.
+
+```rust,ignore
+#[validate(numericality(greater_than = 17, less_than = 120, allow_nil))]
+pub age: Option<i32>,
+```
+
+Errors are listed in declaration order, as Rails lists them: a `unique` failure appears where its rule stands among
+the other rules of the model, not after all of them. `errors.details()` and `errors.full_messages()` therefore
+match Rails' `errors.details` and `errors.full_messages` entry for entry. A `belongs_to(.., required)` whose key is
+implicit (`owner_id`) is checked; its error type is `blank` and its text `must exist`, as Rails' `required`
+(`validates_presence_of`, `message: :required`).
+
+`loco-orm/tests/xf_validations.rs` runs this page on SQLite and Postgres.
+
+## 521. Another stored text for a variant: `#[also("..")]` (XF, D1872)
+
+Rails maps a stored `type` to a class with `find_sti_class`, so a table can hold names the class family no longer writes (`Legacy` rows that are cars).
+A `#[db_enum]` variant takes `#[also("Legacy")]` (any number of them): that text reads as the variant and is never written. A subtype's query
+still filters on the primary text only, as Rails' `type IN (sti_name, ..)` does.
+
+```rust,ignore
+#[db_enum]
+pub enum Kind {
+    #[stored("Car")]
+    #[also("Legacy")]
+    Car,
+    #[stored("Lorry")]
+    Truck,
+}
+```
+
+`loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
+
+## 515. Lossy plaintext, SQLite pragma values (XB, D1833)
+
+`Encrypted::<S>::from_utf8_lossy(bytes)` builds an encrypted value from bytes that may not be UTF-8:
+invalid sequences become `U+FFFD` before the value is encrypted, which is Rails'
+`forced_encoding_for_deterministic_encryption` (`"Hello \x93\xfa".b` reads back as `"Hello ��"`).
+Rust strings carry no encoding tag, so keeping or forcing a tag has no counterpart.
+
+```rust,ignore
+let book = Book::new()
+    .name(Some(Encrypted::<Det>::from_utf8_lossy(b"Hello \x93\xfa")))
+    .create(&db)
+    .await?;
+```
+
+`ConnectOptions::pragma` checks the values Rails' `SQLite3::Pragmas` setters refuse: `journal_mode` must be
+one of `delete`, `truncate`, `persist`, `memory`, `wal`, `off` (`unrecognized journal_mode false`),
+`synchronous` one of `off`, `normal`, `full`, `extra`, `0`..`3`, and `journal_size_limit`, `mmap_size`
+and `cache_size` an integer. Anything else is `Error::Configuration` when the pool opens.
+
+Every `#[db_enum]` also names its variants by label (Rails' enum keys): `EnumLabels::LABELS`, `State::Archived.label()` is
+`"archived"`, `State::from_label("archived")`. A text or native enum's label is its stored text; an integer or float enum's is the
+`snake_case` variant name. `validate::enum_label::<Review>(Some("bogus"))` is `validate: true`: `Err(ErrorKind::Inclusion)` for text that
+names no variant, where Rails' plain assignment raises `ArgumentError` (`from_label` returning `None`).
+
+`expr::avg_distinct_decimal(col)` is `distinct.average(:col)` of an integer or decimal column as a `Decimal` (`avg_decimal` without
+`distinct`). A SQLite `REAL` read as a `Decimal` keeps 16 significant digits, truncated, like Ruby's `Float#to_d`.
+
+`ExplainOptions` is Rails' `relation.explain(:analyze, :buffers)` / `explain("FORMAT JSON")`: `ExplainOptions::new().analyze().buffers()`, `.json()` or `.word("COSTS OFF")`.
+`Query::explain_with(db, &options)` sends `EXPLAIN (ANALYZE, BUFFERS) <sql>` on PostgreSQL and ignores the options on SQLite (Rails' SQLite adapter does too: `EXPLAIN for:`). For a read that
+sends several statements (`with(..)`, `count`, `first`), collect them on a registry and `explain_collected_with(&registry, db, &options)` writes one `EXPLAIN` entry per statement.
+
+A `#[column(generated)]` field keeps the value the record was loaded with when it is updated (Rails shows the new generated value only after `reload`), and after an insert it reads NULL on SQLite
+(Rails' SQLite adapter does not read it back); PostgreSQL returns it. `Model::find` reads the current value.
+
+On SQLite a `Time` column is stored as Rails writes it, `2000-01-01 12:34:56.789000` (no fraction when the microseconds are zero), so a database both ORMs share reads the same; a bare `12:34:56` written earlier still reads.
+
+`Model::new_from(&record).title("Copy")` changes a required column of the copy (a later setter replaces the copied value). A model with a `#[lock_version]` column starts a new record at version 0, as Rails'
+`column_defaults` does. `becomes_as_changes` also works from a base row whose discriminator is NULL (`kind_change` reads `(None, Some(kind))`).
+
+An aggregate over a limited relation follows Rails: `limit(n)` for n above zero still aggregates every row, but `limit(0)` or any `offset` leaves no row, so `sum` is zero and `maximum`, `minimum` and `average` are `None`. `count` is different: it counts the limited relation (a subquery). Keyset pages are an ordinary `filter(id.gt(last)).order_by(id).limit(n)`; `in_batches(of)` takes `.start`, `.finish` and `.order(BatchOrder::Desc)`, and a limit on the query bounds the total.
+
+## 514. A ledger of text versions (XA, D1832)
+
+`SchemaMigration` is Rails' `ActiveRecord::SchemaMigration`: the `schema_migrations` table as
+`version varchar NOT NULL PRIMARY KEY`. It is a value; every call takes the executor, so a caller can create the
+table and write a version inside its own transaction and have both roll back with it. The `Migrator` keeps its own
+numeric ledger; use this one for tools that read or write versions as text.
+
+```rust,ignore
+use loco_orm::migrate::SchemaMigration;
+
+let ledger = SchemaMigration::new();
+let tx = db.begin().await?;
+ledger.create_table(&tx).await?;
+assert_eq!(ledger.create_version(&tx, "foo").await?, "foo");
+tx.rollback().await?;                        // the table goes with it
+assert!(!ledger.table_exists(&db).await?);
+```
+
+
+## 503. Association corpus findings: guild, estate, archive (XI, D1841)
+
+Three corpus apps (`guild`, `estate`, `archive`, 53 steps in all) run ActiveRecord and Loco on the same database and agree on
+SQLite and PostgreSQL. What they added:
+
+- **A self-referential relation in `exists`, `missing`, `any`.** `Member::filter(Member::apprentices.missing())` (Rails
+  `Member.where.missing(:apprentices)`) reads the target as `members_1` in the correlated subquery, so the outer row keeps
+  the table's own name; a condition written on the target, `Person::reports.any(Person::level.eq(1))`, follows the alias
+  (`tests/xi_self_exists.rs`).
+- **`has_one` assignment of a new row.** `owner.assoc(Owner::badge).set_new(Badge::new().title("x"), db)` is
+  `owner.badge = Badge.new(..)`: the old target leaves as `dependent` says, then the new row is inserted, so a unique index
+  on the key does not refuse the swap. `create` is `create_badge` (save first). A database error from `create` comes back
+  as itself, also on PostgreSQL (`tests/xi_has_one_assign.rs`).
+- **`destroyed_by_association`.** True for the owner's own `dependent: :destroy` and a `has_one` removal; a has_many
+  collection `destroy`, `destroy_all`, `replace_with` is a plain destroy (`tests/xi_destroyed_by_assoc.rs`).
+- **`find_each` and `find_in_batches` with loaded relations.** `Document::query().with(Document::reviews).find_each(500, db,
+  async |doc| ..)` hands over the loaded value, one preload per batch, as Rails' `includes(..).find_each`
+  (`tests/xi_find_each_includes.rs`).
+- **The `strict_loading` option of an association** (section 353): refuses the lazy read of that association, marks
+  nothing (`tests/xi_strict_assoc_option.rs`).

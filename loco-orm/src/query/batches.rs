@@ -130,6 +130,12 @@ pub trait Cursor<M: Keyed>: Sized {
     }
 }
 
+/// The value a loaded row holds in column `name` (`None` for NULL or a column the row lacks).
+fn row_value<M: Keyed, T: SqlType>(row: &M, name: &str) -> Option<T> {
+    let at = M::COLUMNS.iter().position(|c| c.name == name)?;
+    T::from_bind(row.__binds().get(at)?)
+}
+
 /// The default cursor: the model's primary key.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PrimaryKey;
@@ -153,6 +159,10 @@ where
     fn columns() -> Vec<&'static str> {
         vec![C::NAME]
     }
+    // The cursor value comes from the loaded row: no extra read per batch (D1862).
+    fn of_row(row: &M) -> Option<C::Type> {
+        row_value::<M, C::Type>(row, C::NAME)
+    }
 }
 
 macro_rules! tuple_cursor {
@@ -164,6 +174,10 @@ macro_rules! tuple_cursor {
             type Key = CompositeKey<($($c::Type,)+)>;
             fn columns() -> Vec<&'static str> {
                 vec![$($c::NAME),+]
+            }
+            // The cursor value comes from the loaded row: no extra read per batch (D1862).
+            fn of_row(row: &M) -> Option<Self::Key> {
+                Some(CompositeKey(($(row_value::<M, $c::Type>(row, $c::NAME)?,)+)))
             }
         }
     )+};

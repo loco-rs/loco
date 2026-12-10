@@ -1553,12 +1553,25 @@ pub(crate) fn chain_select_in(
     outer: Option<&'static str>,
 ) -> (SelectAst, Node) {
     let table = hops.last().map_or(target, |hop| hop.to_table);
-    let mut ast = SelectAst::new(table, columns);
-    // `names[j]` is the name the table link `j - 1` reaches goes by (link `j` starts from
-    // it): the target keeps its own name, an earlier visit of one table is read under an alias.
-    let mut names: Vec<&'static str> = vec![table; hops.len() + 1];
     let mut used: Vec<&'static str> = vec![table];
     used.extend(outer);
+    // A chain that ends in the outer row's own table (`Member.where.missing(:apprentices)`,
+    // Rails `members apprentices_members`) reads its target under an alias, so the outer
+    // reference keeps the table's own name (D1841, `self-join-alias`).
+    let target_name = if outer == Some(table) {
+        let alias = fresh_alias(table, &used);
+        used.push(alias);
+        alias
+    } else {
+        table
+    };
+    let mut ast = SelectAst::new(target_name, columns);
+    if target_name != table {
+        ast.from_table = Some(table);
+    }
+    // `names[j]` is the name the table link `j - 1` reaches goes by (link `j` starts from
+    // it): the target keeps its own name, an earlier visit of one table is read under an alias.
+    let mut names: Vec<&'static str> = vec![target_name; hops.len() + 1];
     for j in (1..hops.len()).rev() {
         let t = hops[j].from_table;
         names[j] = if used.contains(&t) {
@@ -1622,11 +1635,6 @@ pub(crate) fn chain_select_in(
             Err(why) => ast.pending = Some(why),
         }
     }
-    if outer == Some(table) {
-        // The outer row and the target are one table: the target cannot be aliased, and the
-        // correlation would name the target instead of the outer row (GAPS-PP `self-join-alias`).
-        ast.pending = Some("a `through` relation that ends in its own table needs an alias");
-    }
     let first = hops
         .first()
         .map_or_else(|| Node::column(table, "id"), |hop| hop.to_node(names[1]));
@@ -1681,6 +1689,12 @@ pub trait ThroughScope: Relation {
 }
 
 /// A relation constant such as `Post::comments`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a relation",
+    label = "not a relation constant",
+    note = "name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)",
+    note = "relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`"
+)]
 pub trait Relation: Copy + Send + Sync + 'static {
     /// The model the relation is declared on.
     type Source: Model;
@@ -1745,6 +1759,10 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The upper bound of `size(..)`.
     #[doc(hidden)]
     const SIZE_MAX: Option<usize> = None;
+    /// `presence` on the declaration (Rails `validates :players, presence: true`): an empty association is
+    /// `blank` (D1850). It also sets `SIZE_MIN` to 1.
+    #[doc(hidden)]
+    const PRESENCE: bool = false;
     /// `before_add = f` on a collection (D209): runs before a record is added, `Err` aborts.
     #[doc(hidden)]
     const BEFORE_ADD: &'static [CollectionHook<Self::Source, Self::Target>] = &[];
@@ -1815,6 +1833,13 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     /// relation to name, so it answers `true` with no [`info`](Self::info) (D264).
     fn declared() -> bool {
         Self::info().is_some()
+    }
+    /// Whether a lazy read of this relation (`record.related(rel)`) is refused whatever the record
+    /// says: the relation was written `strict_loading` (Rails `has_many :x, strict_loading: true`,
+    /// `Association#violates_strict_loading?`: `reflection.strict_loading?` decides when the
+    /// option is given).
+    fn strict_lazy() -> bool {
+        false
     }
 }
 
@@ -1937,10 +1962,16 @@ where
     fn declared() -> bool {
         I::declared()
     }
+    fn strict_lazy() -> bool {
+        I::strict_lazy()
+    }
 }
 
 /// [`Declared`] for a relation written `strict_loading` (Rails `has_many :x, strict_loading:
-/// true`, D1345): the rows it reaches, by preload or by `related`, carry the [`StrictMark`].
+/// true`): a lazy read of the relation, `record.related(rel)`, is refused with
+/// `Error::StrictLoading` whatever the record says. The rows a preload reads are not marked
+/// (Rails `Association#violates_strict_loading?` answers `reflection.strict_loading?` for the
+/// association itself and leaves the loaded records alone).
 #[doc(hidden)]
 pub struct DeclaredStrict<I>(PhantomData<fn() -> I>);
 
@@ -1949,25 +1980,25 @@ where
     R: Relation,
     I: Inverse<R>,
 {
-    type Set<N: LoadSet<R::Target>> = (StrictMark, <R::Target as Model>::ByDefault<I::Set<N>>);
+    type Set<N: LoadSet<R::Target>> = <R::Target as Model>::ByDefault<I::Set<N>>;
     fn values<N: LoadSet<R::Target>>(
         owner: &R::Source,
         nested: N::Values,
     ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
-        (
-            (),
-            <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested)),
-        )
+        <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
     }
-    type Lazy<L: LoadSet<R::Target>> = (StrictMark, I::Lazy<L>);
+    type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
     fn lazy<L: LoadSet<R::Target>>(loads: L) -> Self::Lazy<L> {
-        (StrictMark, I::lazy(loads))
+        I::lazy(loads)
     }
     fn info() -> Option<RelationInfo> {
         I::info()
     }
     fn declared() -> bool {
         I::declared()
+    }
+    fn strict_lazy() -> bool {
+        true
     }
 }
 
@@ -4838,16 +4869,10 @@ where
                 .into_iter()
                 .map(|(key, target)| (target, Some(key)))
                 .collect();
-            // A through chain with a `has_one` link goes hop by hop on its own too (Rails' preloader),
-            // so that link hands one row per owner on; other chains keep their one statement.
-            let own = if fetched.is_none()
-                && !R::DISABLE_JOINS
-                && self.hop_mode()
-                && (R::hops()
-                    .split_last()
-                    .is_some_and(|(_, link)| link.iter().any(|h| h.scope.first))
-                    || self.hop_planned())
-            {
+            // A through chain of plain links goes hop by hop (Rails' preloader reads the middle rows,
+            // then the targets: `Post.includes(:tags)` is posts, taggings, tags), so a `has_one`
+            // link hands one row per owner on and the statement count is Rails' (D1860).
+            let own = if fetched.is_none() && !R::DISABLE_JOINS && self.hop_mode() {
                 let mut plan = Plan::default();
                 self.plan_hops(parents, &mut plan, false);
                 Some(plan.run(db).await?)
@@ -5338,6 +5363,18 @@ fn subquery_hops(hops: &[Hop], target: &'static str, filter: Option<Node>) -> Se
         ast.and_filter(eq_nodes(first, source));
     }
     if let Some(filter) = filter {
+        // The target of a self-referential chain is read under an alias (`chain_select_in`):
+        // a condition written against its table names the alias, not the outer row.
+        let filter = match ast.from_table {
+            Some(table) if table != ast.table => match filter.retable(table, ast.table) {
+                Some(filter) => filter,
+                None => {
+                    ast.pending = Some(ALIASED_SCOPE);
+                    filter
+                }
+            },
+            _ => filter,
+        };
         ast.and_filter(filter);
     }
     ast
