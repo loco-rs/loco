@@ -47,7 +47,9 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_select_query_has_encoding_errors"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "na(R17)"
+decision = "D1813"
+tags = ["d1813:was:deferred(prevent-writes)"]
 
 [[test]]
 id = "adapter_prevent_writes__test_doesnt_error_when_a_select_query_has_encoding_errors_2"
@@ -56,7 +58,9 @@ area = "adapters"
 ruby = "test_doesnt_error_when_a_select_query_has_encoding_errors"
 class = "ActiveRecord::AdapterPreventWritesTest"
 kind = "def"
-status = "deferred(prevent-writes)"
+status = "na(R17)"
+decision = "D1813"
+tags = ["d1813:was:deferred(prevent-writes)"]
 
 [[test]]
 id = "adapter_prevent_writes__test_doesnt_error_when_a_select_query_is_called_while_preventing_writes"
