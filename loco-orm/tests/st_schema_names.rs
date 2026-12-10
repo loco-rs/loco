@@ -33,7 +33,9 @@ impl Change for M2 {
             c.integer();
             c.default(5);
         })
-        .using_back("\"n\"::integer");
+        // PostgreSQL has no automatic text to integer cast, and Rails sends no `USING` unless one is
+        // given (D2201): the revert says how.
+        .using_back("CAST(n AS integer)");
     }
 }
 

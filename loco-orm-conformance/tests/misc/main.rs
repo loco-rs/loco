@@ -11,6 +11,7 @@
 )]
 
 mod adapter_truncate;
+mod base_r04;
 mod base_test;
 mod cache_key;
 mod connection_handlers_sharding;
@@ -39,6 +40,7 @@ mod small;
 mod sqlite_config;
 mod sqlite_rake;
 mod sqlite_transaction;
+mod xm_inspect;
 mod xm_multiple_db;
 mod xo_foxy;
 mod base_attribute_methods;

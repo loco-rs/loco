@@ -17,7 +17,9 @@ mod dy;
 mod ea;
 mod fcp;
 mod hb_gaps;
+mod insert_all_names;
 mod p3b;
+mod r04;
 mod rr;
 mod sg;
 
