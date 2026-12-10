@@ -367,3 +367,7 @@ path = "apps/preload/src/main.rs"
 [[bin]]
 name = "callbackscope"
 path = "apps/callbackscope/src/main.rs"
+
+[[bin]]
+name = "associationcache"
+path = "apps/associationcache/src/main.rs"
