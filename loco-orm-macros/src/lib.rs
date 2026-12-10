@@ -18,7 +18,7 @@ use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
 use quote::{format_ident, quote, quote_spanned, ToTokens};
 use syn::ext::IdentExt;
-use syn::parse::{Parse, ParseStream};
+use syn::parse::{Parse, ParseStream, Parser};
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{
@@ -299,6 +299,8 @@ struct ModelArgs {
     implicit_only: bool,
     /// `#[model(record_timestamps = false)]`: the managed timestamps are not set unless a write asks.
     no_record_timestamps: bool,
+    /// `#[model(timestamps)]` (D1971): injects `created_at` / `updated_at` unless listed.
+    timestamps: bool,
     /// `#[model(validate = f)]` / `validate(with = f, on = ..)` (D221): model-level validators in
     /// the order written, each with the contexts it runs in (empty: every context).
     validators: Vec<(syn::Path, Vec<Ident>)>,
@@ -526,6 +528,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         implicit: Vec::new(),
         implicit_only: false,
         no_record_timestamps: false,
+        timestamps: false,
         validators: Vec::new(),
         sti: None,
         filter: None,
@@ -675,6 +678,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     out.default_load.push(ident.clone());
                 }
             }
+            ("timestamps", Meta::Path(_)) => out.timestamps = true,
             ("record_timestamps", Meta::NameValue(pair)) => match &pair.value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(b),
@@ -912,6 +916,8 @@ struct RelationDecl {
     /// `required` (`Some(false)`) or `required = always` (`Some(true)`) on a `belongs_to` (D260):
     /// a save checks the parent exists; `always` also when the key did not change.
     required: Option<bool>,
+    /// `optional` on a `belongs_to` (D1971): the injected foreign key is `Option<Id<Parent>>`.
+    optional: bool,
     /// `default = path` on a `belongs_to` (D403, Rails `belongs_to :x, default: -> { .. }`): an
     /// async fn that names the parent when the key is NULL before validation.
     default: Option<syn::Path>,
@@ -1045,6 +1051,7 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
         autosave: None,
         validate: None,
         required: None,
+        optional: false,
         default: None,
         size: None,
         callbacks: Vec::new(),
@@ -1095,6 +1102,15 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                         other.span(),
                         "`default` names an async fn: `default = path::to::fn`",
                     ))
+                }
+            },
+            "optional" if kind == RelationKind::BelongsTo => match value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Bool(flag),
+                    ..
+                }) => decl.optional = flag.value,
+                other => {
+                    return Err(Error::new(other.span(), "`optional` is a flag: write `optional`"))
                 }
             },
             "required" if kind == RelationKind::BelongsTo => match value {
@@ -2908,6 +2924,64 @@ fn replace_self_type(ty: &mut syn::Type, name: &syn::Ident) {
     }
 }
 
+/// D1971, Rails-style: declarations imply columns. A lone `belongs_to(rel: Parent)` adds
+/// `rel_id: Id<Parent>` (`Option` when `optional`), `#[model(timestamps)]` adds
+/// `created_at` / `updated_at`, and a `has_many(.., counter_cache)` adds its `i64` count column
+/// (default 0). A field the struct lists itself always wins, so nothing already written changes.
+fn inject_implied_fields(
+    fields: &mut Punctuated<syn::Field, Token![,]>,
+    relations: &[RelationDecl],
+    timestamps: bool,
+    krate: Option<&syn::Path>,
+) {
+    let p = crate_tokens(krate);
+    let add = |fields: &mut Punctuated<syn::Field, Token![,]>,
+               name: &Ident,
+               ty: Tokens,
+               attr: Option<Tokens>| {
+        if fields.iter().any(|f| f.ident.as_ref() == Some(name)) {
+            return;
+        }
+        let parsed = syn::Field::parse_named
+            .parse2(quote!(#attr pub #name: #ty))
+            .expect("an implied field parses");
+        fields.push(parsed);
+    };
+    for relation in relations {
+        let target = &relation.target;
+        match relation.kind {
+            RelationKind::BelongsTo
+                if relation.foreign_key_rest.is_empty()
+                    && relation.primary_key.is_none()
+                    && relation.through.is_none() =>
+            {
+                let fk = relation
+                    .foreign_key
+                    .clone()
+                    .unwrap_or_else(|| format_ident!("{}_id", relation.name.unraw()));
+                let ty = if relation.optional {
+                    quote!(::core::option::Option<#p::Id<#target>>)
+                } else {
+                    quote!(#p::Id<#target>)
+                };
+                add(fields, &fk, ty, None);
+            }
+            RelationKind::HasMany if !relation.counter_inactive => {
+                if let Some(column) = &relation.counter_cache {
+                    add(fields, column, quote!(i64), Some(quote!(#[column(default)])));
+                }
+            }
+            _ => {}
+        }
+    }
+    if timestamps {
+        for name in ["created_at", "updated_at"] {
+            let ident = Ident::new(name, proc_macro2::Span::call_site());
+            add(fields, &ident, quote!(#p::Timestamp), None);
+        }
+    }
+}
+
 fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let args = parse_model_args(args)?;
     let mut item: ItemStruct = syn::parse2(input)?;
@@ -2944,6 +3018,7 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             "`#[model]` needs a struct with named fields",
         ));
     };
+    inject_implied_fields(&mut named.named, &relations, args.timestamps, args.krate.as_ref());
     let mut parsed = Vec::new();
     for field in &mut named.named {
         // `id: Id<Self>` reads as the model's own key (D756).
