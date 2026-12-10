@@ -13,3 +13,6 @@
 mod sqlite3_quoting;
 mod postgresql_enum;
 mod postgresql_postgresql_adapter;
+mod postgresql_uuid;
+mod postgresql_array;
+mod postgresql_timestamp;

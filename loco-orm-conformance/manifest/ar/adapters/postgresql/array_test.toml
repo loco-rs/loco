@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_change_column_with_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_change_column_from_non_array_to_array"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_change_column_from_non_array_to_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_change_column_cant_make_non_array_column_to_array"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_change_column_cant_make_non_array_column_to_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_change_column_default_with_array"
@@ -83,7 +83,7 @@ area = "adapters"
 ruby = "test_change_column_default_with_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_type_cast_array"
