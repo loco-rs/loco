@@ -3,18 +3,29 @@
 Maps to the Rails guide *Testing Rails Applications*, section "Fixtures" (and
 `ActiveRecord::FixtureSet`). Everything is in `loco_orm::fixtures`. The behaviour
 below is run on SQLite and PostgreSQL by `loco-orm/tests/fixtures_features.rs`; the
-blocks here are not compiled (`ignore`) because they need your own models.
+Rust blocks are compiled, over small models declared in each block, with the YAML given as
+strings where a real suite uses `include_str!` on a file.
 
 ## 1. A file per table
 
 A fixture file is YAML: a map of *label* to a map of column to value. Add each file
 for its model, in the order the rows must be written:
 
-```ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::fixtures::Fixtures;
+# fn main() {}
+# #[model(table = "authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String, pub active: bool }
+# #[model(table = "posts")]
+# #[belongs_to(author: Author)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
+# fn build() -> Result<Fixtures> {
 let fx = Fixtures::new()
-    .table::<Author>(include_str!("fixtures/authors.yml"))?   // or .table_in::<Author>("tests/fixtures")?
-    .table::<Post>(include_str!("fixtures/posts.yml"))?
+    .table::<Author>("david:\n  name: David\n  active: true\n")?   // include_str!("fixtures/authors.yml"), or .table_in::<Author>("tests/fixtures")?
+    .table::<Post>("welcome:\n  title: Welcome\n  author: david\n")?
     .refer(Post::author);
+# Ok(fx) }
 ```
 
 ```yaml
@@ -63,8 +74,10 @@ A `_fixture:` block is read like Rails': `ignore: [template]` drops those labels
 model). `table_file::<Ticket>("fixtures/blog/tickets.yml")` reads a file from any
 subdirectory.
 
-There is no ERB. A `<%` in a value is an error rather than text; compute values in
-Rust, or write them out.
+ERB is replaced by `Fixtures::with_template(hook)`: every `<%= expression %>` tag of a file
+added afterwards is replaced by what the Rust closure returns for the expression text, and
+the result is read as YAML (so a tag can expand to one value or to whole rows). There is no
+scripting: a `<% .. %>` tag without `=` is an error rather than text.
 
 `created_at` and `updated_at` (every managed timestamp column) default to the
 connection's clock; `Fixtures::at(ts)` fixes the time.
@@ -75,10 +88,18 @@ connection's clock; `Fixtures::at(ts)` fixes the time.
 count. `get::<Model>(label, db)` reads a row back by label (`Model::find(identify(label))`),
 and `labels::<Model>()` lists a table's labels.
 
-```ignore
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::fixtures::Fixtures;
+# fn main() {}
+# #[model(table = "authors")]
+# pub struct Author { pub id: Id<Author>, pub name: String }
+# async fn run(db: &Db, fx: Fixtures) -> Result<()> {
 let tx = db.begin().await?;     // dropped without commit = rolled back
 fx.load(&tx).await?;
 let david: Author = fx.get("david", &tx).await?;
+# let _ = david;
+# Ok(()) }
 ```
 
 ## 4. Rollback per test
@@ -88,12 +109,14 @@ starts from the same rows without truncating tables. `commit` keeps them (a seed
 
 ## 5. Not covered
 
-Not yet implemented, with the Rails behaviour they would match
-(deferred: fixtures):
+Not built: a fixture file for a join table with no model of its own (a file per table needs a
+`Model` to type its columns; inline lists, `habtm(Post::tags)`, are built: section 2, and a join
+table with columns of its own is a model and a file).
 
-- Join-table fixture files (inline lists are built: section 2).
-- `omap` ordering and a binary-column file loader.
-- Resetting sequences after loading explicit ids.
+Built, although an earlier version of this page listed them: `!omap` ordering and `!binary`
+(base64) values, with a file's bytes arriving through `with_template`; and resetting sequences
+after loading explicit ids (on PostgreSQL each serial sequence moves to the largest loaded id,
+Rails `reset_pk_sequence!`).
 
 A model with a composite primary key gets its ids from `composite_identify(label, width)` (a `Vec<i64>`):
 the i-th key column is `(identify(label) << i) % MAX_ID`, as in Rails.

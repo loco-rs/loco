@@ -32,13 +32,16 @@
 
 use serde::Deserialize;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use crate::ast::Node;
-use crate::crypto::{ContentEncryptor, JsonSerializer, Key, Res, TextEncryptor, Zlib};
+use crate::crypto::{ContentEncryptor, JsonSerializer, Res, TextEncryptor, Zlib};
 pub use crate::crypto::{EncryptionError, ErrorKind};
 use crate::driver::Row;
+use crate::encryption_context;
 use crate::error::{Error, Result};
 use crate::expr::{Fragment, IntoExpr, Operand, Present, Value};
+use crate::key_provider::{self, DerivedSecretKeyProvider, DeterministicKeyProvider, KeyProvider};
 use crate::types::{Bind, LogicalType, NotNull, SqlType};
 
 /// One key or several (the first encrypts, every one decrypts), as Rails' `primary_key`.
@@ -81,54 +84,96 @@ pub struct EncryptionConfig {
     pub compress: bool,
 }
 
-/// A built key set: derives 256-bit keys, encrypts and decrypts messages.
+/// A built key set: key providers for both modes, encrypts and decrypts messages.
 pub struct Encryptor {
-    primary: Vec<Key>,
-    deterministic: Vec<Key>,
+    primary: Arc<dyn KeyProvider>,
+    deterministic: Arc<dyn KeyProvider>,
     support_unencrypted: bool,
     content: ContentEncryptor<Zlib>,
 }
 
-fn derive(secret: &str, salt: &str) -> Res<Key> {
+fn check(secret: &str) -> Res<()> {
     if secret.is_empty() {
         return Err(EncryptionError::new("encryption key must not be empty"));
     }
-    Ok(Key::derive_from(secret, salt))
+    Ok(())
 }
 
 impl Encryptor {
-    /// Derive the keys from the config. An empty key is an error.
+    /// Derive the keys from the config. An empty key is an error, and so are several
+    /// deterministic keys (they cannot be rotated).
     pub fn new(config: &EncryptionConfig) -> Res<Self> {
-        let keys = |m: &OneOrMany| -> Res<Vec<Key>> {
-            m.list()
-                .into_iter()
-                .map(|k| derive(k, &config.key_derivation_salt))
-                .collect()
+        let list = |m: &OneOrMany| -> Res<Vec<String>> {
+            let keys: Vec<String> = m.list().into_iter().map(str::to_owned).collect();
+            keys.iter().try_for_each(|k| check(k))?;
+            Ok(keys)
         };
-        Ok(Self {
-            primary: keys(&config.primary_key)?,
-            deterministic: keys(&config.deterministic_key)?,
-            support_unencrypted: config.support_unencrypted_data,
-            content: ContentEncryptor::new(config.compress),
-        })
+        let primary = list(&config.primary_key)?;
+        let deterministic = list(&config.deterministic_key)?;
+        let salt = &config.key_derivation_salt;
+        Ok(Self::with_providers(
+            DerivedSecretKeyProvider::new(&primary, salt),
+            DeterministicKeyProvider::new(&deterministic, salt)?,
+            config.support_unencrypted_data,
+            config.compress,
+        ))
     }
 
-    fn keys(&self, deterministic: bool) -> &[Key] {
-        if deterministic {
-            &self.deterministic
-        } else {
-            &self.primary
+    /// Build from key providers (envelope encryption, a KMS-backed provider, ...).
+    pub fn with_providers(
+        primary: impl KeyProvider + 'static,
+        deterministic: impl KeyProvider + 'static,
+        support_unencrypted: bool,
+        compress: bool,
+    ) -> Self {
+        Self {
+            primary: Arc::new(primary),
+            deterministic: Arc::new(deterministic),
+            support_unencrypted,
+            content: ContentEncryptor::new(compress),
         }
+    }
+
+    /// The provider in force: the attribute's own, else (random attributes) the context's, else
+    /// the configured one.
+    pub(crate) fn provider<'a>(
+        &'a self,
+        deterministic: bool,
+        own: Option<&'a dyn KeyProvider>,
+        ctx: &'a encryption_context::EncryptionContext,
+    ) -> &'a dyn KeyProvider {
+        if let Some(p) = own {
+            return p;
+        }
+        if deterministic {
+            return self.deterministic.as_ref();
+        }
+        ctx.provider().map_or(self.primary.as_ref(), |p| p.as_ref())
     }
 
     /// Encrypt `plaintext`. A deterministic encryption of equal text is equal.
     pub fn encrypt(&self, plaintext: &str, deterministic: bool) -> Res<String> {
-        let key = self
-            .keys(deterministic)
-            .first()
-            .ok_or_else(|| EncryptionError::new("no key configured"))?;
-        self.content
-            .encrypt(plaintext.as_bytes(), key, deterministic)
+        self.encrypt_via(plaintext, deterministic, None)
+    }
+
+    /// [`encrypt`](Self::encrypt) with the attribute's own key provider (`encrypts :x,
+    /// key_provider: ..` or `key: ..`).
+    pub fn encrypt_via(
+        &self,
+        plaintext: &str,
+        deterministic: bool,
+        own: Option<&dyn KeyProvider>,
+    ) -> Res<String> {
+        let ctx = encryption_context::current();
+        if ctx.current_mode() == encryption_context::Mode::Null {
+            return Ok(plaintext.to_owned());
+        }
+        let provider = self.provider(deterministic, own, &ctx);
+        key_provider::encrypt_with(&self.content, provider, plaintext.as_bytes(), deterministic)
+    }
+
+    pub fn content(&self) -> &ContentEncryptor<Zlib> {
+        &self.content
     }
 
     /// Whether plain text in the column is read as is (`support_unencrypted_data`).
@@ -144,8 +189,35 @@ impl Encryptor {
     /// Decrypt a stored message, trying the current key then the retired ones. With
     /// `support_unencrypted_data`, text that is not a message is returned as is.
     pub fn decrypt(&self, stored: &str, deterministic: bool) -> Res<String> {
+        self.decrypt_via(stored, deterministic, None)
+    }
+
+    /// [`decrypt`](Self::decrypt) with the attribute's own key provider.
+    pub fn decrypt_via(
+        &self,
+        stored: &str,
+        deterministic: bool,
+        own: Option<&dyn KeyProvider>,
+    ) -> Res<String> {
+        self.decrypt_scheme(stored, deterministic, own, None)
+    }
+
+    /// [`decrypt_via`](Self::decrypt_via) with the attribute's own `support_unencrypted_data`
+    /// (`Some(b)` overrides the configured value for this attribute).
+    pub fn decrypt_scheme(
+        &self,
+        stored: &str,
+        deterministic: bool,
+        own: Option<&dyn KeyProvider>,
+        support_unencrypted: Option<bool>,
+    ) -> Res<String> {
+        let plain_ok = support_unencrypted.unwrap_or(self.support_unencrypted);
+        let ctx = encryption_context::current();
+        if ctx.current_mode() != encryption_context::Mode::Normal {
+            return Ok(stored.to_owned());
+        }
         if JsonSerializer::load(stored).is_err() {
-            return if self.support_unencrypted {
+            return if plain_ok {
                 Ok(stored.to_owned())
             } else {
                 Err(EncryptionError::of(
@@ -154,7 +226,8 @@ impl Encryptor {
                 ))
             };
         }
-        let clear = self.content.decrypt(stored, self.keys(deterministic))?;
+        let provider = self.provider(deterministic, own, &ctx);
+        let clear = key_provider::decrypt_with(&self.content, provider, stored)?;
         String::from_utf8(clear)
             .map_err(|_| EncryptionError::of(ErrorKind::Decryption, "decrypted value is not UTF-8"))
     }
@@ -184,6 +257,14 @@ pub trait Scheme: Send + Sync + 'static {
     }
     /// The key set, built once at boot from the app's config.
     fn encryptor() -> &'static Encryptor;
+    /// This attribute's own key provider (`encrypts :x, key_provider: ..` or `key: ..`); it wins
+    /// over the context's and the configured ones.
+    fn key_provider() -> Option<&'static dyn KeyProvider> {
+        None
+    }
+    /// `encrypts :name, support_unencrypted_data: true | false`: overrides the configured value
+    /// for this attribute (`None` follows the configuration).
+    const SUPPORT_UNENCRYPTED: Option<bool> = None;
 }
 
 /// A `text` column holding an encrypted string. The model field is `Option<Encrypted<S>>`; the
@@ -203,7 +284,7 @@ impl<S: Scheme> Encrypted<S> {
         } else {
             plaintext.to_owned()
         };
-        S::encryptor().encrypt(&clear, S::DETERMINISTIC)
+        S::encryptor().encrypt_via(&clear, S::DETERMINISTIC, S::key_provider())
     }
 
     /// Whether `stored` is an encrypted message (Rails `encrypted_attribute?` on the raw value).
@@ -213,7 +294,12 @@ impl<S: Scheme> Encrypted<S> {
 
     /// The plaintext of `stored`: the current scheme first, then each previous one.
     pub fn decrypt_text(stored: &str) -> Res<String> {
-        let current = S::encryptor().decrypt(stored, S::DETERMINISTIC);
+        let current = S::encryptor().decrypt_scheme(
+            stored,
+            S::DETERMINISTIC,
+            S::key_provider(),
+            S::SUPPORT_UNENCRYPTED,
+        );
         if current.is_ok() {
             return current;
         }

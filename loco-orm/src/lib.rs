@@ -32,6 +32,7 @@ pub mod crypto;
 pub mod database_url;
 pub mod encryption;
 pub mod encryption_case;
+pub mod encryption_context;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -40,9 +41,11 @@ pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
 pub mod integrity;
+pub mod key_provider;
 pub mod load;
 pub mod migrate;
 pub mod model;
+pub mod msgpack;
 pub mod password;
 mod pg_func;
 mod pg_value;
@@ -137,6 +140,7 @@ pub use query::{
     OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped,
     Select, TableAlias, Unscope,
 };
+pub use query::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term as KeysetTerm};
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
 pub use types::{
@@ -166,7 +170,7 @@ pub mod prelude {
     pub use crate::load::Nested;
     pub use crate::load::Preloader;
     pub use crate::model::{Callbacks, Draft, Op};
-    pub use crate::query::{OrNew, Page, Query, Writes};
+    pub use crate::query::{Keyset, KeysetPage, OrNew, Page, Query, Writes};
     pub use crate::serialized::{AsText, Serialized, SerializedBlob};
     pub use crate::types::{
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,

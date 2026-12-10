@@ -448,7 +448,7 @@ fn regroup(changes: ItemChanges<ManyRows>) -> ItemChanges<ManyRows> {
 
 async fn changesets_have_a_name(db: &Db) -> Result<()> {
     assert_eq!(Order::TABLE, "g1_orders");
-    let by_label: Sort<Item> = Item::label.desc();
+    let by_label: Sort<Item, _> = Item::label.desc();
     let first = Item::query().order_by(by_label).first(db).await?.unwrap();
     let changes: <Item as Model>::Changes<OneRow> = first.clone().change();
     let renamed = relabel(changes, "renamed").update(db).await?;

@@ -2,13 +2,14 @@
 
 Maps to the Rails guide *Active Record Basics*. Contract: `../../SPEC.md`.
 
-Examples are compiled against the bookstore of §3 (the attributes marked planned
-there are left out for the check). Lines starting with `#` are hidden when
+Examples are compiled against the bookstore of §3 (`src/scope/bookstore.rs` is that
+block). Lines starting with `#` are hidden when
 rendered; they import the prelude and the bookstore models and wrap the body in
 `async fn run(db: &Db) -> Result<()>`. The prelude has no type named `Order` (the
 sort term `Post::title.desc()` is `loco_orm::Sort`), so a model called `Order` needs
-no special import. A block marked
-*Not yet implemented* is the planned API and is not compiled; it uses `rust,ignore`.
+no special import. Every block is
+compiled; a fragment that cannot stand alone (it needs a live database or a file on disk)
+is marked `rust,ignore` and says why.
 
 ## 1. What Loco ORM is
 
@@ -63,8 +64,8 @@ table compiled into the macro; when it guesses wrong, say so:
   set by the ORM on create and on update. A table that names them otherwise says so
   with `#[timestamp(created)]` / `#[timestamp(updated)]` (§5.3).
 - **Optional conventions.** `<name>_type` + `<name>_id` behind a `#[morph_to]` field
-  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (planned, deferred: soft-delete) a
-  `deleted_at` marker.
+  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` a
+  `deleted_at` marker (querying.md §115).
 - **Column types.** A field's type is one of the types that implement `SqlType`:
   `bool`, `i16`, `i32`, `i64`, `f32`, `f64`, `String`, `Vec<u8>`, `Decimal`, `Uuid`,
   `Timestamp`, `NaiveDateTime`, `Date`, `Time`, `Json<T>` (a `jsonb`/`TEXT` column
@@ -78,8 +79,8 @@ table (`migrations.md` §7).
 
 The bookstore used throughout the guide:
 
-> Not yet implemented — planned (deferred: model-validate, lock-version, db-enum-int, relation-through, relation-as, composite-keys).
-```rust,ignore
+```rust
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[db_enum(text)]
@@ -403,6 +404,30 @@ let book = book.change().views(Book::views + 1).update(db).await?;
 # Ok(()) }
 ```
 
+`update_all` also sets `updated_at` (and moves a `#[lock_version]`) on every row it
+writes. **This differs from Rails**: `Relation#update_all` is a bare `UPDATE` that never
+touches `updated_at`, and loco-orm keeps the stamp because a changeset is one write
+path whether it hits one row or many. The default is unchanged; to get Rails'
+behaviour ask for it with `.no_touch()` (and `.keep_version()` for the lock column):
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+// Book.where("views < 10").update_all("views = views + 1"): updated_at stays as it was.
+let n: u64 = Book::filter(Book::views.lt(10))
+    .change()
+    .views(Book::views + 1)
+    .no_touch()
+    .update_all(db)
+    .await?;
+# let _ = n;
+# Ok(()) }
+```
+
+The same `.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Both are
+checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (the default moves the stamp,
+`.no_touch()` leaves it).
+
 A changeset has a name, so a helper can take or return one: `book.change()` is a
 `BookChanges<OneRow>` and `query.change()` a `BookChanges<ManyRows>`
 (`use loco_orm::{OneRow, ManyRows}`):
@@ -502,7 +527,9 @@ string form (`update_all("hits = hits + 1")`) does (see `tests/cm_update_all_exp
 The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
 counts as 0 and the first update leaves 1 (see `tests/w2c_locking.rs`):
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
 #[model(table = "w2c_gadgets")]
 pub struct Gadget {
     pub id: Id<Gadget>,
@@ -519,7 +546,11 @@ created, changed or deleted (Rails `belongs_to :post, touch: true`). The comment
 becomes more than one statement, so it needs a transaction or the pool, which opens one for
 it; a `Connection` is refused at compile time (see `tests/w2c_touch.rs`):
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table = "w2c_posts")]
+# pub struct Post { pub id: Id<Post>, pub title: String, pub updated_at: Timestamp }
 #[model(table = "w2c_comments")]
 #[belongs_to(post: Post, touch)]
 pub struct Comment {
@@ -528,8 +559,10 @@ pub struct Comment {
     pub body: String,
 }
 
+# async fn run(db: &Db, post: Post) -> Result<()> {
 let comment = Comment::new().post_id(post.id).body("hi").create(db).await?; // post touched
 comment.delete(db).await?;                                                  // touched again
+# Ok(()) }
 ```
 
 There is no `no_touching` block, since it would be ambient state: write the child with a
@@ -611,11 +644,11 @@ those `n` rows ([querying §29](querying.md)).
 Field rules are attributes; they run before any statement of `create`, `update`,
 `insert_many` and `upsert_many`:
 
-> Not yet implemented — planned (deferred: model-validate).
-```rust,ignore
+```rust
+# fn main() {}
 use loco_orm::prelude::*;
 
-fn is_slug(s: &String) -> bool {
+fn is_slug(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
@@ -632,7 +665,7 @@ pub struct Article {
     pub id: Id<Article>,
     #[validate(length(min = 1, max = 120))]
     pub title: String,
-    #[validate(with = is_slug, message = "must be lowercase letters, digits and dashes")]
+    #[validate(format(with = is_slug, message = "must be lowercase letters, digits and dashes"))]
     #[validate(unique)]
     pub slug: String,
     #[validate(range(min = 0))]
@@ -644,8 +677,7 @@ pub struct Article {
 
 A failed validation is `Error::Validation`:
 
-> Not yet implemented — planned (deferred: model-validate).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
 let result = Review::new()
@@ -672,7 +704,7 @@ constant, never by a string: `errors.on(Review::rating)` yields the messages for
 column, `errors.iter()` every `(name, message)` pair. Your own checks build one the
 same way: `errors.add(Review::rating, "must be 1 to 5")` for a column and
 `errors.add_base("review", "is closed")` for a rule that is not about one column.
-These four methods exist today; the attributes above are the planned part.
+The attributes above and these four methods are all built.
 
 There is no `save` / `save!` pair: one method returns `Result`, and `?` is the bang.
 `unique` is a `SELECT` and therefore racy, as in Rails; keep the unique index and
@@ -1050,7 +1082,7 @@ db.transaction(async |tx| {
 
 `release` takes the guard, so releasing the same savepoint twice does not compile.
 
-An operation that sends several statements (planned: `dependent`, counter caches,
+An operation that sends several statements (`dependent`, counter caches,
 `first_or_create`) only accepts an executor that is `InTransaction`, so calling it
 on the bare pool is a compile error that says to open a transaction.
 

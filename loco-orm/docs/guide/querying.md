@@ -28,8 +28,8 @@ an executor, and can be cloned, stored, passed to functions, or used as a subque
 | `to_sql` | `to_sql(dialect)` (§18) |
 | `none` | `Book::none()` |
 | `find_each`, `find_in_batches`, `in_batches` | `find_each`, `find_in_batches`, `in_batches` (§2.2) |
-| `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§48); `only`, `rewhere`, `regroup`: not yet implemented, today see §9 |
-| `readonly` | not yet implemented — planned (deferred: readonly-records); today see §11 |
+| `unscope` | `unscope(Clause::Where)`, `unscope(Note::archived)` (§117); `only([Clause::Where, ..])`, `rewhere(cond)`, `regroup(keys)` (§9, §117) |
+| `readonly` | `Query::readonly()`, rows come back as `Readonly<M>` (§11, §119) |
 | `extending` | an extension trait the application implements for `Query<M>` (§117); no framework API |
 | dynamic finders (`find_by_name`) | not provided (see §16) |
 
@@ -79,16 +79,9 @@ both, and for a model with a primary key `find`, `find_many` and `ids`.
 Rails `take` (any row, no order) is `.limit(1).all(db)`; Loco has no verb that
 returns an arbitrary row because the answer would differ between dialects.
 
-Composite keys are tuples:
-
-> Not yet implemented — planned (deferred: composite-keys).
-```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db, book: Id<Book>, tag: Id<Tag>) -> Result<()> {
-let tagging: Tagging = Tagging::find((book, tag), db).await?;
-# let _ = tagging;
-# Ok(()) }
-```
+Composite keys are tuples: `Tagging::find((book, tag), db)` is `WHERE book_id = .. AND
+tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key does (§89 and
+`basics.md` §20 declare a composite-key model and run `find`, `find_many` and `filter_keys`).
 
 ### 2.2 Many records in batches
 
@@ -117,7 +110,10 @@ rows at a time (Rails' methods of the same names). Between batches the connectio
 so the block can write. They answer how many batches ran. `stream(db)` is the other tool — one statement, read row
 by row, for exports that must not hold rows in memory:
 
-> Not yet implemented — planned (deferred: batches-stream).
+Not built: `stream(db)`, one statement read row by row. The driver returns a statement's
+rows whole, and a cursor-backed stream is a driver feature. The block below is the planned
+shape and is not compiled; `find_each` bounds memory today:
+
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use futures_util::TryStreamExt;
@@ -175,8 +171,7 @@ let doctors = Author::filter(Author::title.eq("Dr.")).all(db).await?;
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: nullable-eq).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, wanted: Option<String>) -> Result<()> {
 // A value that may be absent: `is` renders `= ?` or `IS NULL`.
@@ -399,7 +394,7 @@ let q = Author::query().order_by(Author::id).reverse_order();
 A fixed order of values (Rails `in_order_of`) is `Query::in_order_of(column, values)`: only
 the rows whose column is one of the values, in that order (§98).
 
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let orders = Order::query()
@@ -428,7 +423,10 @@ This is `select`, `pluck` and `pick` in one. Rails `select(:isbn)` returns `Book
 objects whose other attributes raise `MissingAttributeError` when read; Loco returns
 `Vec<String>`. For wide rows, name the shape:
 
-> Not yet implemented — planned (deferred: projection-structs).
+Not built: a named projection struct (`#[projection(Book)]` with `select_as`). The shape
+below is planned and not compiled; today select a tuple (`select((Book::id, Book::title))`)
+or a `Partial`:
+
 ```rust,ignore
 use loco_orm::prelude::*;
 use loco_orm::guide::bookstore::*;
@@ -507,21 +505,58 @@ Page 0 is page 1 and a page size of 0 is 1 (as kaminari, and as a `?page=0` from
 browser expects): `paginate` never answers an error for the numbers it is given. The
 fields are `items`, `page`, `page_size`, `total_items` and `total_pages`.
 
-> Not yet implemented — planned (deferred: keyset-pagination).
-```rust,ignore
+Keyset pagination seeks past the last row of the previous page instead of counting
+rows to skip, so it is stable under concurrent inserts and as fast at page 4000 as at
+page 1:
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-// Keyset: stable under concurrent inserts and fast at any depth.
 let newest = Keyset::by((Book::created_at.desc(), Book::id.desc()));
-let first = Book::query().keyset(&newest).limit(25).page(db).await?;
-let second = Book::query().keyset(&newest).after(first.next).limit(25).page(db).await?;
+let first = Book::query()
+    .keyset(&newest)
+    .limit(25)
+    .page(db, |book| (book.created_at, book.id))
+    .await?;
+let second = Book::query()
+    .keyset(&newest)
+    .after(first.next) // `None` on the last page
+    .limit(25)
+    .page(db, |book| (book.created_at, book.id))
+    .await?;
 # let _ = second;
 # Ok(()) }
 ```
 
-`page(db)` returns the rows with the cursor of the next page; `all(db)` returns the
-rows alone. There is no separate `fetch` verb. The cursor is a typed tuple (`(Timestamp, Id<Book>)` here); encode it for a URL with
+`Query::keyset(&keyset)` orders the query by the keyset (any other `order_by` is replaced; the
+filter stays). `after(cursor)` adds "strictly after this row in this order"; the cursor is the
+tuple of the terms' values, typed, so `(Timestamp, Id<Book>)` here, and `.after(first.next)`
+takes the `Option` as it is. `page(db, cursor_of)` returns a `KeysetPage { items, next }`: it
+reads one row more than the limit to know whether a next page exists, so `next` is `None` on
+the last page and a page that ends exactly at the end of the data is not followed by an empty
+one. `cursor_of` reads the cursor from a row, and its type is the keyset's, so a column of the
+wrong type does not compile. `all(db)` returns the rows alone. Encode a cursor for a URL with
 serde.
+
+Four rules, the same on SQLite and Postgres:
+
+- **The order is total.** The terms must include every column of the primary key
+  (`Book::id` here, last). Two rows then never tie, so the seek neither skips nor repeats a
+  row. A keyset without the key fails when the query runs (`Error::Configuration`). For a
+  unique column that is not the key (a unique index), `Keyset::by_unique((.., Book::isbn.asc()))`
+  takes the caller's word for it.
+- **Directions mix freely**: `(Book::year_published.asc(), Book::id.desc())`. One to four terms.
+- **NULLs sort last in either direction**, unless the term says `.nulls_first()`; the placement
+  is written into the `ORDER BY` as `NULLS LAST` / `NULLS FIRST`, so the dialects do not
+  disagree (Postgres' default is "NULL is the largest", SQLite's "NULL is the smallest"). The
+  cursor component of a nullable column is an `Option`: `None` stands in the group of NULL rows
+  and the next term orders inside it.
+- **The condition is the expanded form**, `a < $1 OR (a = $2 AND id < $3)`, and never the row
+  value `(a, id) < ($1, $2)`: row values cannot mix directions or place NULLs, and the
+  expanded form uses an index on `(a, id)` where the dialect can.
+
+`tests/ar_keyset.rs` snapshots the SQL for both dialects and walks pages of several sizes over
+ties and NULLs against the same list sorted in memory, on SQLite and Postgres.
 
 ## 7. Grouping
 
@@ -555,9 +590,9 @@ let per_status: Vec<(OrderStatus, i64)> = Order::query()
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: date-functions).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let per_day: Vec<(Date, i64, Option<Decimal>)> = Order::query()
     .group_by(date(Order::created_at))
@@ -587,9 +622,11 @@ let big_spenders: Vec<(Id<Customer>, Option<Decimal>)> = Order::query()
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: date-functions).
-```rust,ignore
+`date(expr)` groups by the calendar day, as above:
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
     .group_by(date(Order::created_at))
@@ -603,13 +640,14 @@ let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
 ## 9. Overriding conditions
 
 Rails offers `unscope`, `only`, `reselect`, `reorder`, `reverse_order`, `rewhere`
-and `regroup` to take a relation apart after it was built. Loco has `reorder`,
-`reverse_order` and `select` (which replaces the selection).
+and `regroup` to take a relation apart after it was built. Loco has all of them.
 
-`unscope`, `only`, `rewhere` and `regroup`: Not yet implemented — planned (deferred:
-unscope). Today's workaround: a query is a value built by functions, so build the
-query without the part instead of removing it afterwards — pass a flag or an
-`Option` to the function that builds it.
+All of them exist: `unscope(Clause::Where)` and `unscope(Book::out_of_print)` (§117),
+`only([Clause::Where, Clause::Order])` keeps the named clauses and drops the rest,
+`rewhere(cond)` replaces the conditions on the columns of `cond` (§117) and
+`regroup(keys)` replaces the grouping. A query is also a value built by functions, so
+the other way is to build it without the part, passing a flag or an `Option` to the
+function that builds it.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -618,6 +656,17 @@ fn catalogue(include_out_of_print: bool) -> Query<Book> {
         .filter((!include_out_of_print).then(|| Book::out_of_print.eq(false)))
         .order_by(Book::title)
 }
+```
+
+```rust
+# use loco_orm::{prelude::*, Clause, guide::bookstore::*};
+# fn run() {
+let q = Book::filter(Book::out_of_print.eq(true)).order_by(Book::title);
+let all = q.clone().unscope(Clause::Where);                       // no conditions
+let ordered = q.clone().only([Clause::Order]);                    // keeps the order
+let swapped = q.rewhere(Book::out_of_print.eq(false));            // replaces that condition
+# let _ = (all, ordered, swapped);
+# }
 ```
 
 ## 10. Null relation
@@ -635,14 +684,21 @@ fn visible_reviews(book: &Book, may_see: bool) -> Query<Review> {
 
 ## 11. Read-only records
 
-Not yet implemented — planned (deferred: readonly-records): a typed read-only
-record that has no `change()` or `delete()`.
-
-Today's workaround covers the same ground from the other side. A Loco model is plain
-data; changing a field of your copy changes nothing
+`Query::readonly()` (Rails `readonly`) returns `Readonly<M>` rows: they can be read and
+have no `change()`, `delete()` or association writer, so writing one is a compile error
+(§119). A Loco model is also plain data; changing a field of your copy changes nothing
 in the database, and a write is always an explicit `change()…update(db)`. To make
-writes impossible, hand the code a replica: `db.replica()` is an executor on which
-`create`, `update` and `delete` do not compile.
+writes impossible for a whole piece of code, hand it a replica: `db.replica()` is an
+executor on which `create`, `update` and `delete` do not compile.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let rows = Book::query().order_by(Book::id).readonly().all(db).await?;   // Vec<Readonly<Book>>
+let title = rows.first().map(|b| b.attribute(Book::title));
+# let _ = title;
+# Ok(()) }
+```
 
 ## 12. Locking records for update
 
@@ -651,8 +707,7 @@ writes impossible, hand the code a replica: `db.replica()` is an executor on whi
 A model with a `#[lock_version]` field (here `Customer`) checks the version on every
 update and delete:
 
-> Not yet implemented — planned (deferred: lock-version).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let c1 = Customer::find(1, db).await?;
@@ -700,7 +755,7 @@ database), so the same code runs on both; to take the write lock up front, start
 transaction with `TxOptions::immediate()`. `transaction_with`
 takes the options first and the same block as `transaction`:
 
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction_with(TxOptions::new().immediate(), async |tx| {
@@ -838,8 +893,12 @@ for book in &books {
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: eager-load-options).
-```rust,ignore
+Not built: Rails' `limit_per_parent` on an eager load (`with(R.limit_per(..))`) and a child
+count loaded with the parent (`with_count`). For the newest `n` rows of each parent in one
+statement use `Query::limit_per(partition, order, n)` on the child query; for counts use a
+counter cache (`counter_cache`).
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let books = Book::query()
@@ -847,13 +906,11 @@ let books = Book::query()
     .with(Book::reviews
         .filter(Review::state.eq(ReviewState::Published))
         .order_by(Review::created_at.desc())
-        .limit_per_parent(3)
         .with(Review::customer))
-    .with_count(Book::line_items)
     .all(db).await?;
 
 for book in &books {
-    println!("{} sold {} times", book.title, book.line_items_count());
+    println!("{}", book.title);
     for review in book.reviews() {
         println!("  {} by {}", review.rating, review.customer().email);
     }
@@ -880,20 +937,21 @@ let authors = Author::query()
 
 Rows you already hold can be loaded after the fact:
 
-> Not yet implemented — planned (deferred: preload-helpers).
-```rust,ignore
+`Query::preload(rows, db)` is Rails' `ActiveRecord::Associations::Preloader`: it loads what the
+query names onto rows already in hand (a `load_for` that answers a map is not built).
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, books: Vec<Book>) -> Result<()> {
-let reviews = Book::reviews.load_for(&books, db).await?;          // HashMap<Id<Book>, Vec<Review>>
-let loaded = Book::preload(books, Book::author, db).await?;       // Vec of loaded books
-# let _ = (reviews, loaded);
+let loaded = Book::query().with(Book::author).preload(books, db).await?;   // loaded books
+# let _ = loaded;
 # Ok(()) }
 ```
 
 Implicit lazy loading is not provided, so the N+1 that `strict_loading` guards
 against cannot be written: a relation that was not named in `with` has no accessor.
 `strict_loading` itself — refusing an explicit `related(..)` query on rows marked
-strict — is not yet implemented — planned (deferred: strict-loading). Today's
+strict — is not built: it needs a ruling on where the strict mark lives (row or query). Today's
 workaround: take the loaded type (below) in the function's signature, so the caller
 has to load.
 
@@ -943,11 +1001,12 @@ let classics = Book::filter(Book::in_print() | Book::old()).count(db).await?;
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: query-scope).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# fn in_print() -> Cond<Book> { Book::out_of_print.eq(false) }
+# fn recent(q: Query<Book>) -> Query<Book> { q.order_by(Book::created_at.desc()).limit(20) }
 # async fn run(db: &Db) -> Result<()> {
-let books = Book::filter(Book::in_print()).scope(Book::recent).all(db).await?;
+let books = Book::filter(in_print()).scope(recent).all(db).await?;
 # let _ = books;
 # Ok(()) }
 ```
@@ -1112,7 +1171,11 @@ let n = raw::execute("UPDATE books SET year_published = ? WHERE title = ?")
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: raw-typed).
+Not built: a typed row for a raw query, `#[derive(Row)]` with `raw::query::<T>(..)`
+(the driver reads columns by position and a derive needs its own decode path; the guide's
+`raw::query(..).all(db)` answers `ResultRow`s). The block below is the planned shape and is not
+compiled:
+
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 #[derive(Row)]
@@ -1259,8 +1322,7 @@ filter on it from a CTE or derived table.
 
 ## 23. Running EXPLAIN
 
-> Not yet implemented — planned (deferred: explain).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let plan: String = Customer::filter(Customer::id.eq(Id::new(1)))
@@ -1383,8 +1445,8 @@ AS (…)`.
 
 A CTE model of the wrong shape (`cte` given a select of other types) is a compile
 error. The `#[cte]` attribute of the specification, which would also forbid writes
-to such a model, is not yet implemented — planned (deferred: raw-typed); today do
-not call `create` or `delete_all` on a CTE model.
+to such a model, is not built (a CTE model that refuses writes needs a marker trait the derive would
+emit); today do not call `create` or `delete_all` on a CTE model.
 
 ## 25. CASE and concatenation
 
@@ -3314,7 +3376,7 @@ Topic::counter_cache_columns().contains(&"replies_count");
 
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
 model); a string name or a string id is not a form here. `increment_counter`/`decrement_counter`
-are `add(col, n)` with the sign of `n`. Composite-key counters wait for composite keys.
+are `add(col, n)` with the sign of `n`. Counter caches over a composite-key relation are not covered: use a single-column key for a counter.
 
 ## 72. `annotate` and `create_many`
 
@@ -3418,7 +3480,7 @@ the accessor answers `Option<&TaggableRecord>` instead of failing with `Error::N
 owned rows' `updated_at` when the owner is updated, deleted or touched; `touch` on a record also
 touches the parents of its `belongs_to(.., touch)` relations.
 
-```rust,ignore
+```rust
 #[has_one(membership: Membership, foreign_key = club_id, touch)]
 ```
 
@@ -3632,7 +3694,7 @@ let there = Customer::query().offset(1).order_by(Customer::name.asc()).contains(
 ```
 
 A string primary key is `#[key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
-composite key is not declared yet (`#[model]` takes one key). A value outside `i64` cannot be bound,
+composite key is declared with `#[model(key = (a, b))]` (§89). A value outside `i64` cannot be bound,
 so Rails' behaviour for it is guaranteed by the type.
 
 ## 84. `relations_test` remainder (R5, D181)
@@ -3713,7 +3775,7 @@ relations named with `with(..)` are loaded for rows already in hand. The query's
 are not run (only its loads are), one statement per relation reads the targets, and the rows come
 back wrapped with them, in the order given. A filter on the include is the preload's scope.
 
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, authors: Vec<Author>) -> Result<()> {
 let loaded = Author::query()
@@ -3793,9 +3855,9 @@ renamed.reload(db).await?;
 renamed.delete(db).await?;
 ```
 
-`first`, `last` and `find_each` order by every key column. A relation over a composite key
-(`has_many`, `has_one`, `belongs_to`), `reset_pk_sequence` and Rails' `query_constraints`
-declaration are not built: they are compile errors, not silent single-column queries.
+`first`, `last` and `find_each` order by every key column. Relations over a composite key
+(`has_many`, `has_one`, `belongs_to`, `through`) are built (§108) and so is `query_constraints`;
+`reset_pk_sequence` as a call is not (fixtures reset a sequence after loading).
 `tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
 
 ## 90. Dependent cascades that come back, and batches with a bound (G2, D188)
@@ -4354,8 +4416,8 @@ An item with a NULL component reaches no order. `primary_key = (a, b)` names the
 reads instead of the key (Rails `primary_key: [..]`): `#[has_many(tags: Tag, foreign_key = (note_shop, note_code),
 primary_key = (shop, code))]`. `touch` and `counter_cache` on the `belongs_to` move the parent addressed by both
 columns, and `clear` on a `belongs_to` keeps a column the owner's own key shares with the link (Rails keeps the shared
-primary-key column when the target is nil). A writer on a `through` relation over a composite link is
-`Error::Unsupported`; `query_constraints` stays the model's `key = (..)` declaration (D187).
+primary-key column when the target is nil). A writer on a `through` relation over a composite link
+writes every column of both links (§133, §350); `query_constraints` stays the model's `key = (..)` declaration (D187).
 `tests/cr_features.rs` runs this page on SQLite and Postgres (`guide_composite_relations`).
 
 ## 109. A preloader over rows you hold, and an optional polymorphic reference (PL, D207)
@@ -5492,33 +5554,56 @@ A composite key is the tuple of its columns' types, and the key's order is the o
 the order the struct declares its fields in (Rails' `self.primary_key = [:shop_id, :id]` over a table whose
 columns start with `id`):
 
-```rust,ignore
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
 #[model(table = "carts", key = (shop_id, id))]
 pub struct Cart { pub id: i64, pub shop_id: i64, pub title: Option<String> }
 
+# async fn run(db: &Db) -> Result<()> {
 Cart::query().first(db).await?;      // ORDER BY shop_id ASC, id ASC LIMIT ?
 Cart::find((2, 1), db).await?;       // WHERE shop_id = ? AND id = ? LIMIT ?
+# Ok(()) }
 ```
 
 A `has_many … through` whose hops are composite writes the join row from both links. A column both links name
 (a sharded join table's `blog_id`) is set once:
 
-```rust,ignore
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
 #[model(table = "posts", key = (blog_id, id))]
 #[has_many(post_tags: PostTag, foreign_key = (blog_id, post_id))]
 #[has_many(tags: Tag, through = post_tags, source = tag)]
 pub struct Post { pub blog_id: i32, #[column(default)] pub id: i64, pub title: String }
 
+#[model(table = "post_tags", key = (blog_id, id))]
+#[belongs_to(post: Post, foreign_key = (blog_id, post_id))]
+#[belongs_to(tag: Tag, foreign_key = (blog_id, tag_id))]
+pub struct PostTag {
+    pub blog_id: i32,
+    #[column(default)]
+    pub id: i64,
+    pub post_id: Option<i64>,
+    pub tag_id: Option<i64>,
+}
+
+#[model(table = "tags", key = (blog_id, id))]
+pub struct Tag { pub blog_id: i32, #[column(default)] pub id: i64, pub name: String }
+
+# async fn run(db: &Db, post: Post, tag: Tag, rust: Tag) -> Result<()> {
 post.assoc(Post::tags).push(&tag, db).await?;     // INSERT INTO post_tags (blog_id, post_id, tag_id) ..
 post.assoc(Post::tags).create(Tag::new().blog_id(7).name("new"), db).await?;
-post.assoc(Post::tags).replace(&[rust], db).await?;
+post.assoc(Post::tags).replace(&[rust.clone()], db).await?;
 post.assoc(Post::tags).delete(&rust, db).await?;  // deletes this post's join row only
 post.assoc(Post::tags).clear(db).await?;
+# Ok(()) }
 ```
 
-A `through` with `dependent = nullify` over a composite link, and `set` (re-pointing the one join row of a
-singular through), are `Error::Unsupported`: they would name one column of a link that has several. Misuse a
-type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64, db)`), a
+`dependent = nullify` over a composite link and `set` / `clear` of a singular `has_one … through` are built too (§350).
+Misuse a type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64, db)`), a
 `foreign_key` whose arity differs from the key's (Rails' `CompositePrimaryKeyMismatchError`), and a subquery of
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
 `tests/ck_features.rs` runs this page on SQLite and Postgres (`guide_composite_through`).
@@ -6945,7 +7030,7 @@ Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 
 ## 197. Preloading a scope that reads the owner (AH, D448)
 
-```rust,ignore
+```rust
 #[has_many(posts_mentioning_author: Post, foreign_key = author_id,
     scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
 #[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
@@ -8117,3 +8202,50 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
+
+## 350. Composite `through`: `dependent = nullify` and a singular `set` (AR, D1314)
+
+§133 builds the join row of a `has_many … through` over composite links. Two writers named one column of a link and
+were `Error::Unsupported` for a link of several; both now use every component:
+
+- `dependent = nullify` sets every column of the link to the target NULL (`SET tag_shop = NULL, tag_code = NULL`).
+  A column the link to the owner also names (a sharded join row's `blog_id`) is left alone, so the row stays the
+  owner's. `delete`, `replace` and `clear` take this path.
+- `set` on a `has_one … through` updates the one join row by all the columns of the link to the target, again leaving
+  a column both links name at the owner's value (the owner's value wins, as it does on insert); with no join row it
+  inserts one. `clear` destroys it.
+
+```rust
+# fn main() {}
+use loco_orm::prelude::*;
+
+#[model(table = "memos", key = (blog_id, id))]
+#[has_many(memo_tags: MemoTag, foreign_key = (blog_id, memo_id))]
+#[has_many(tags: Tag, through = memo_tags, source = tag, dependent = nullify)]
+#[has_one(first_link: MemoTag, foreign_key = (blog_id, memo_id))]
+#[has_one(main_tag: Tag, through = first_link, source = tag)]
+pub struct Memo { pub blog_id: i32, #[column(default)] pub id: i64, pub title: String }
+
+#[model(table = "memo_tags")]
+#[belongs_to(tag: Tag, foreign_key = (tag_shop, tag_code))]
+pub struct MemoTag {
+    pub id: Id<MemoTag>,
+    pub blog_id: i32,
+    pub memo_id: i64,
+    pub tag_shop: Option<i32>,
+    pub tag_code: Option<i64>,
+}
+
+#[model(table = "memo_tag_names", key = (shop_id, code))]
+pub struct Tag { pub shop_id: i32, pub code: i64, pub name: String }
+
+# async fn run(db: &Db, memo: Memo, a: Tag, b: Tag) -> Result<()> {
+memo.assoc(Memo::tags).push(&a, db).await?;
+memo.assoc(Memo::tags).delete(&a, db).await?;   // UPDATE memo_tags SET tag_shop = ?, tag_code = ? (both NULL)
+memo.assoc(Memo::main_tag).set(&a, db).await?;  // INSERT: blog_id, memo_id, tag_shop, tag_code
+memo.assoc(Memo::main_tag).set(&b, db).await?;  // UPDATE of that row: tag_shop, tag_code
+memo.assoc(Memo::main_tag).clear(db).await?;    // DELETE of the join row
+# Ok(()) }
+```
+
+`tests/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.
