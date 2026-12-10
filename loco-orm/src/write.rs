@@ -1130,10 +1130,10 @@ where
     for row in db.__fetch(statement).await? {
         let touched = P::__from_row(&row, 0)?;
         if P::HOOKED {
-            defer_settled::<P, E>(&touched, Op::Update, db)?;
             if let Some(chain) = P::__chain() {
                 chain.__touched(&touched)?;
             }
+            defer_settled::<P, E>(&touched, Op::Update, db)?;
         }
         if P::TOUCHES {
             touched.__touch_parents(None, false, db).await?;
@@ -1272,12 +1272,11 @@ where
 {
     let mut stamps: &[&'static str] = &[];
     let mut stamp = false;
-    let mut listening: Option<&[&'static str]> = None;
     if let Some(extra) = touch {
         let touchable = !(P::UPDATED_AT.is_empty() && extra.is_empty()) && !db.__no_touch(P::TABLE);
-        if touchable && listens_for::<P>() {
-            listening = Some(extra);
-        } else if touchable {
+        // Rails' counter update carries the stamps and the lock bump in its own `UPDATE`: nothing runs on the parent,
+        // not `after_touch`, not its commit callbacks, and its own `touch` parents are not touched (D2208).
+        if touchable {
             stamp = true;
             stamps = extra;
         }
@@ -1298,12 +1297,6 @@ where
     };
     let op = if delta < 0 { BinOp::Sub } else { BinOp::Add };
     let mut sets = vec![(column, base.binary(op, Node::Bind(amount)))];
-    // A parent with callbacks: the one `UPDATE .. RETURNING` carries the counter, the stamp and
-    // the lock bump, and the returned rows run `after_touch` (Rails fires it on the counter too).
-    if let Some(extra) = listening {
-        let counter = sets.remove(0);
-        return touch_rows_with::<P, E>(filter, extra, None, Some(counter), db).await;
-    }
     // Rails' counter updates (up and down) move the parent's lock version too. A parent being
     // deleted checks its own version before its dependents count down (`delete_in`).
     if let Some(lock) = P::LOCK_VERSION
@@ -1904,6 +1897,7 @@ pub(crate) fn plan_statements<M: Model>(
     for given in rows {
         let explicit: Vec<&'static str> = M::UPDATED_AT
             .iter()
+            .chain(M::CREATED_AT)
             .copied()
             .filter(|c| given.iter().any(|(name, _)| name == c))
             .collect();

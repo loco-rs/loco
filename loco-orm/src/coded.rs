@@ -59,9 +59,13 @@ where
 impl<C: Codec> SqlType for Coded<C> {
     const LOGICAL: LogicalType = LogicalType::Text;
     fn to_bind(&self) -> Bind {
-        match C::dump(&self.0) {
-            Some(text) => Bind::Text(text),
-            None => Bind::Null(LogicalType::Text),
+        // Rails `Type::Serialized#serialize`: a value equal to what the coder loads from NULL is
+        // written as NULL (`return if default_value?(value)`, D2118). Compared by its dump.
+        let dumped = C::dump(&self.0);
+        let default = C::load(None).ok().and_then(|v| C::dump(&v));
+        match dumped {
+            Some(text) if default.as_deref() != Some(text.as_str()) => Bind::Text(text),
+            _ => Bind::Null(LogicalType::Text),
         }
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {

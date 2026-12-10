@@ -718,6 +718,10 @@ name = "asyncx2"
 path = "apps/asyncx2/src/main.rs"
 
 [[bin]]
+name = "insertallx2"
+path = "apps/insertallx2/src/main.rs"
+
+[[bin]]
 name = "nplusonex"
 path = "apps/nplusonex/src/main.rs"
 
@@ -728,6 +732,10 @@ path = "apps/scopesx3/src/main.rs"
 [[bin]]
 name = "storex"
 path = "apps/storex/src/main.rs"
+
+[[bin]]
+name = "touchx"
+path = "apps/touchx/src/main.rs"
 
 [[bin]]
 name = "eagerx"
@@ -742,8 +750,20 @@ name = "calcx3"
 path = "apps/calcx3/src/main.rs"
 
 [[bin]]
+name = "serializex2"
+path = "apps/serializex2/src/main.rs"
+
+[[bin]]
 name = "attrtypes2"
 path = "apps/attrtypes2/src/main.rs"
+
+[[bin]]
+name = "findersx2"
+path = "apps/findersx2/src/main.rs"
+
+[[bin]]
+name = "nestedattrsx2"
+path = "apps/nestedattrsx2/src/main.rs"
 
 [[bin]]
 name = "decimalx"

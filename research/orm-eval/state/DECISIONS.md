@@ -2306,6 +2306,8 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D2002 | XA | corpus app `stinames` (duplicate of 128, kept as a second verified STI app): 14 steps vs custom inheritance column, sti_name/find_sti_class, becomes/becomes!, store_full_sti_class, association to a subtype; 0 diffs, no Loco change | decisions/D2002.md |
 | D2003 | XA | queue 136: va_features::sqlite red was a stale assertion (D1850 validates the whole merged record on update, as Rails); test updated | decisions/D2003.md |
 | D2004 | XA | queue 135: so_features stack overflow — delete_mode/delete_in/delete_body boxed per cascade level (no raised stack) | decisions/D2004.md |
+| D2005 | XA | corpus app `insertallx2` (141): 12 steps vs insert_all!/upsert_all errors, returning, partial unique_by, record_timestamps; adds `target_where_sql`, a given created_at updated on conflict | decisions/D2005.md |
+| D2006 | XA | corpus app `findersx2` (152): 14 steps vs find_by!/find([ids]) errors/find_or_*/create_or_find_by/first!/last!/take!/second..forty_two; 0 diffs, no Loco change | decisions/D2006.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |
@@ -2651,9 +2653,12 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2112 | XB | scopesx3 corpus app (4 steps, 0 diffs): merge conflicts, unscoped, has_many through scopes; no library change | decisions/D2112.md |
 | D2113 | XB | storex corpus app (6 steps, 0 diffs): empty store is NULL (AsText<Serialized<T>>), Key::text_serialized | decisions/D2113.md |
 | D2802 | XI | dirtyx2 corpus app (18 steps, 0 diffs): `clear_changes()` (Rails clear_changes_information) on a changeset | decisions/D2802.md |
+| D2208 | XC | touchx corpus app (8 steps, 0 diffs): a counter_cache + touch parent is touched in the counter UPDATE only (no after_touch, no commit callbacks, no cascade); a touched parent runs after_touch before its commit callbacks | decisions/D2208.md |
 | D2114 | XB | strict loading off switch (`strict_loading_off`) and class-level `strict_loading_mode = "n_plus_one_only"`; nplusonex N06 checked | decisions/D2114.md |
 | D2115 | XB | storex Z06 checked: `stored_attributes` registry (`#[column(stored(..))]`) and `Stored` key reads | decisions/D2115.md |
 | D2116 | XB | transactionsx3 corpus app (7 steps, 0 diffs): rollback callbacks stop at the first raising record, SQLite isolation messages as Rails | decisions/D2116.md |
 | D2117 | XB | calcx3 corpus app (6 steps, 0 diffs); built `Grouped::offset` | decisions/D2117.md |
+| D2118 | XB | serializex2 corpus app (8 steps, 0 diffs): `Coded<C>` writes NULL for the coder default | decisions/D2118.md |
 | D2803 | XI | attrtypes2 corpus app (12 steps, 0 diffs): `DecimalAttr`/`BooleanAttr`/`DateAttr`/`JsonAttr`, `cast::date` forms, an attribute default is a change of a new record | decisions/D2803.md |
+| D2209 | XC | nestedattrsx2 corpus app (8 steps, 0 diffs): has_one replace, allow_destroy on has_one, _destroy with reject_if, several index_errors, limit counts attributes, nested saves in a failing transaction; no Loco defect | decisions/D2209.md |
 | D2804 | XI | decimalx corpus app (10 steps, 0 diffs): `numericality` on a Decimal column, decimal(p,s) cast in projections | decisions/D2804.md |
