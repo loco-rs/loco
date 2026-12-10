@@ -2115,3 +2115,6 @@ Attempted a typed `PgMultirange<T>` (PgKind, binary decoder, migration DSL, ops)
 | D777 | IN | UuidAttr lenient uuid cast, ArrayAttr<T> and PG array-literal parser | decisions/D777.md |
 | D778 | IN | public quoting module: quote/quote_string/type_cast/quote_rational/quote_integer wide-int guard | decisions/D778.md |
 | D779 | IN | array element types NaiveDateTime/Timestamp/Decimal | decisions/D779.md |
+| D1154 | HP | api_scan 0 after b153: 60 unguided names documented; duplicate raw advisory helpers removed (D1153) | decisions/D1154.md |
+| D1155 | HP | KPI16 inventory corpus app (24 typed steps, 0 diffs SQLite+PG); row-value gt/ge/lt/le on RowCompare (keyset predicate), guide §410 | decisions/D1155.md |
+| D1156 | HP | Numeric promotion: decimal/f64 x integer arithmetic and integer-width ordering comparisons without cast; guide §411 | decisions/D1156.md |

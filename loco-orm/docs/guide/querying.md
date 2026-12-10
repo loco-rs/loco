@@ -8198,6 +8198,7 @@ value), insert on a miss, and answer a `unique_violation` with the winner's row.
 `check_violation`. Drift between `sum(round(x))` and `round(sum(x))` is real money: decide which
 one the ledger books, and round once.
 
+Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)` (another unit's API; D1153 only adds their test).
 ## 229. Encrypted attributes that ignore case (RF, D972)
 
 Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column
@@ -8715,3 +8716,95 @@ pub struct Price {
     pub amounts: Vec<Decimal>,
 }
 ```
+## 231. Names added by other units, as the guide now states them (HP, D1154)
+
+**Encryption** (`loco_orm::crypto`, `loco_orm::encryption`). `Cipher` is AES-256-GCM, whose `iv_length()`
+is its nonce size. A `Compressor` turns a payload into bytes with `deflate` and back with `inflate`;
+`Zlib` is the default. `Digest` names the hash of a key derivation, `Key::derive_from(password, salt)`
+derives a `Key`, and a `KeyGenerator` makes keys: `random_key(len)` bytes, `random_hex_key(len)` as hex,
+`derive_key_from(password, len)` from a password. A `ContentEncryptor` encrypts with `encrypt_message`
+and reads with `decrypt_message`; `NullEncryptor` passes data through, `EncryptingOnly` encrypts and
+returns data to decrypt as it is, and `ReadOnlyNull` returns data as it is and refuses to encrypt. A
+`TextEncryptor` is what `encrypts` calls, with `is_encrypted(stored)`. A `Message` takes headers with
+`add_header` and `add_headers`; `Header` is one header value, and `Properties` reads them back (`iv`,
+`auth_tag`, `encrypted_data_key`, `encrypted_data_key_id`, `compressed`) and merges with `add_all`.
+`EncryptionError` is the error and `Res<T>` the result of the module. In `loco_orm::encryption`, an
+`Encryptor` is a built key set, a `Scheme` says which keys a column uses (`Scheme::encryptor` builds
+its `Encryptor`), `OneOrMany` is one key or several, `Previous` is a scheme data may still be stored
+under, `Encrypted::is_encrypted` and `Encrypted::decrypt_text` read a stored value, and
+`Encryptor::supports_unencrypted` says whether plain stored values are accepted. `EncryptedColumn`
+describes how a column is encrypted (deterministic, downcased).
+
+**Connections and queries.** `ConnectOptions::schema_search_path(&["a", "b"])` sets `search_path` on
+every new connection, `Db::prepared_statements_enabled()` reads whether the pool prepares statements,
+`Connection::advisory_lock(key)` and `release_advisory_lock(key)` take and release a session advisory
+lock (PostgreSQL). `avg_interval(expr)` averages an interval column. `Query::with_owner(Inverse::rel,
+&owner)` hands the rows the record they were read through, so the inverse needs no statement.
+`IntoBind` is what `raw::query(..).bind(..)` accepts: any `SqlType`, and `&str` as text.
+`Fixtures::with_template(hook)` expands `<%= expr %>` tags in a fixture file before it is read.
+
+**Migrations.** `t.oid(name)` (`TableBuilder::oid`, `ColumnBuilder::oid`) is a PostgreSQL `oid` column.
+Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)` (drop then create),
+`create_schema_with(name, force, if_not_exists)`, `drop_schema_if_exists(name)` and
+`set_schema_search_path(&[..])`. `SchemaReader::schema_names()` lists schemas,
+`pk_and_sequence_for(table)` returns a `PkSequence` (the key column and its sequence), and
+`set_pk_sequence(table, value)` sets that sequence so the next key is `value + 1`.
+
+## 410. Row-value ordering, the keyset predicate (HP, D1155)
+
+```rust,ignore
+// Book.where("(created_at, id) > (?, ?)", cursor_at, cursor_id).order(:created_at, :id).limit(25)
+let page = Book::filter((Book::created_at, Book::id).gt((cursor_at, cursor_id)))
+    .order_by(Book::created_at)
+    .order_by(Book::id)
+    .limit(25)
+    .all(db)
+    .await?;
+```
+
+A tuple of 2-4 columns or expressions compares as a row value. Beside `in_list` and `not_in_list` it has
+`gt`, `ge`, `lt` and `le`, each taking one tuple of values typed like the columns (a `Timestamp` and an
+`Id<Book>` here, so a cursor of the wrong type does not compile). The comparison is lexicographic, as SQL
+defines it: `(day, seq) > (1, 2)` is true for `(2, 1)`, which a column-by-column `AND` would miss. It renders
+`(a, b) > (?, ?)` on SQLite (3.15 and later) and `(a, b) > ($1, $2)` on PostgreSQL. Order by the same columns,
+in the same direction, so the pages do not overlap; an index over them is what makes any page cheap. A NULL in
+either side makes the comparison NULL, so the rows it reaches are left out, as with any SQL comparison.
+`tests/d1155_row_compare.rs` runs it on both backends and pins the SQL. The `Keyset` cursor type of the note in
+§4 is still planned; this predicate is the part of it that needs the database.
+
+## 411. Numeric promotion: decimal × integer, and integers of different widths (HP, D1156)
+
+```rust,ignore
+// Product.joins(:stock_levels).sum("products.unit_cost * stock_levels.on_hand")
+let worth = Product::query()
+    .inner_join(StockLevel::product())
+    .select(sum(Product::unit_cost * StockLevel::on_hand))   // Decimal × i32, no cast
+    .first(db)
+    .await?;
+
+// StockLevel.group(:product_id).having("SUM(on_hand) < MIN(reorder_point)")
+let low = StockLevel::query()
+    .inner_join(StockLevel::product())
+    .group_by(StockLevel::product_id)
+    .having(sum(StockLevel::on_hand).lt(min(Product::reorder_point)))   // i64 sum < i32 column
+    .select(StockLevel::product_id)
+    .all(db)
+    .await?;
+```
+
+Rails lets an `integer` column meet a `decimal` one and leaves the promotion to the database. Loco's operators are typed, so
+two things used to need `cast::<Decimal, _>(..)` and no longer do:
+
+- **Arithmetic.** `+ - * / %` with a decimal or `f64` on the left accepts an integer (`i16`, `i32`, `i64`) column or
+  expression on the right. The result is typed as the decimal or `f64` side, and the SQL is the plain `a * b` Rails writes.
+  Write the decimal first: `unit_cost * on_hand` compiles, `on_hand * unit_cost` does not, because an integer-typed result
+  would lose the fraction. Use `cast::<Decimal, _>(on_hand) * unit_cost` for that order.
+- **Ordering comparisons.** `gt`, `ge`, `lt` and `le` between integer columns or expressions of different widths
+  (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` take the same promotion for
+  decimals and `f64` (an integer on the right of a decimal), but not for two integer widths: a mixed-width equality
+  stays a `cast`, as before.
+
+The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
+stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column (D81). Everything else keeps its
+strictness: a `String` against an integer, or a decimal against a `f64`, still does not compile.
+`tests/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
