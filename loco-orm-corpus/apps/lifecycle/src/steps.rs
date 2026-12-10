@@ -286,8 +286,9 @@ async fn lc13(db: &Db) -> Value {
     let here = Item::find(made.id, db).await.is_ok();
     let saved =
         json!({"new_record": !here, "persisted": here, "previously_new_record": previously_new});
+    let made_id = made.id;
     made.delete(db).await.unwrap();
-    let gone = Item::find(made.id, db).await.is_err();
+    let gone = Item::find(made_id, db).await.is_err();
     let destroyed = json!({"destroyed": gone, "frozen": gone, "persisted": !gone, "previously_persisted": true});
     let tx = db.begin().await.unwrap();
     let ghost = Item::new().title("g2").create(&tx).await.unwrap();

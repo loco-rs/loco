@@ -15,6 +15,9 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Db, Dialect};
 
+/// The tests share `LOG`: one at a time.
+static GATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 static LOG: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
 
 #[model(table = "xfl_items", callbacks)]
@@ -59,6 +62,7 @@ async fn schema(db: &Db) {
 
 #[tokio::test]
 async fn update_columns_writes_only_the_assigned_columns() {
+    let _gate = GATE.lock().await;
     for db in dbs("xf_lifecycle_columns").await {
         schema(&db).await;
         let item = Item::new().title("a").views(1).create(&db).await.unwrap();
@@ -150,6 +154,7 @@ async fn frozen(name: &str) -> Vec<Db> {
 
 #[tokio::test]
 async fn an_unchanged_updated_at_is_not_in_the_set() {
+    let _gate = GATE.lock().await;
     for db in frozen("xf_lifecycle_stamp").await {
         schema(&db).await;
         let item = Item::new().title("a").views(1).create(&db).await.unwrap();
@@ -181,6 +186,7 @@ async fn an_unchanged_updated_at_is_not_in_the_set() {
 /// then errors loses it with the `Err`; one captured by the caller names no row after the rollback.
 #[tokio::test]
 async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
+    let _gate = GATE.lock().await;
     for db in dbs("xf_lifecycle_escape").await {
         schema(&db).await;
         let mut escaped: Option<Item> = None;
@@ -216,8 +222,9 @@ async fn a_value_that_escapes_a_rolled_back_closure_names_no_row() {
             .await
             .unwrap();
         let tx = db.begin().await.unwrap();
+        let key = stays.id;
         stays.delete(&tx).await.unwrap();
         tx.rollback().await.unwrap();
-        assert!(Item::find(stays.id, &db).await.is_ok());
+        assert!(Item::find(key, &db).await.is_ok());
     }
 }
