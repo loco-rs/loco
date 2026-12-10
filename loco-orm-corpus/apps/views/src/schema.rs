@@ -4,11 +4,13 @@ use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Migrator;
 use loco_orm::prelude::*;
 
-const PUBLISHED_V1: &str = "SELECT id, author_id, title, price_cents FROM books WHERE published = TRUE";
+const PUBLISHED_V1: &str =
+    "SELECT id, author_id, title, price_cents FROM books WHERE published = TRUE";
 const PUBLISHED_V2: &str = "SELECT id, author_id, title, price_cents FROM books WHERE published = TRUE AND price_cents > 0";
 const AUTHOR_STATS: &str = "SELECT a.id AS author_id, a.name AS author_name, COUNT(DISTINCT b.id) AS books, COALESCE(SUM(s.qty), 0) AS copies \
 FROM authors a LEFT JOIN books b ON b.author_id = a.id LEFT JOIN sales s ON s.book_id = b.id GROUP BY a.id, a.name";
-const BOOK_SALES: &str = "SELECT b.id AS book_id, b.title AS title, COALESCE(SUM(s.qty), 0) AS copies \
+const BOOK_SALES: &str =
+    "SELECT b.id AS book_id, b.title AS title, COALESCE(SUM(s.qty), 0) AS copies \
 FROM books b LEFT JOIN sales s ON s.book_id = b.id GROUP BY b.id, b.title";
 
 pub struct CreateTables;
@@ -52,7 +54,8 @@ impl Change for RedefinePublished {
     }
 }
 
-const BOOK_REVENUE: &str = "SELECT b.id AS book_id, COALESCE(SUM(s.qty * b.price_cents), 0)::bigint AS revenue \
+const BOOK_REVENUE: &str =
+    "SELECT b.id AS book_id, COALESCE(SUM(s.qty * b.price_cents), 0)::bigint AS revenue \
 FROM books b LEFT JOIN sales s ON s.book_id = b.id GROUP BY b.id";
 
 /// A materialized view: PostgreSQL only (the call is left out on SQLite).

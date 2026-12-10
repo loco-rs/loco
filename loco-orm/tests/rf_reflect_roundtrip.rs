@@ -38,7 +38,7 @@ fn common(t: &mut loco_orm::migrate::TableBuilder) {
     t.decimal("c_decimal", 10, 2).null();
     t.decimal_unbounded("c_decimal_free").null();
     t.uuid("c_uuid").null();
-    t.json("c_json").null();
+    t.jsonb("c_json").null();
     t.string("c_indexed").null().index();
 }
 

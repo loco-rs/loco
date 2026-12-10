@@ -26,7 +26,9 @@ steps! {
 }
 
 fn seed_stamp() -> Timestamp {
-    chrono::NaiveDateTime::parse_from_str("2026-02-01 00:00:00", "%Y-%m-%d %H:%M:%S").unwrap().and_utc()
+    chrono::NaiveDateTime::parse_from_str("2026-02-01 00:00:00", "%Y-%m-%d %H:%M:%S")
+        .unwrap()
+        .and_utc()
 }
 
 /// The step's value plus the counters of every author and post: `[id, posts_count, bumped?, touched?]`
@@ -50,22 +52,47 @@ fn a(n: i64) -> Id<Author> {
 
 /// C01 a nullable counter column: `update_counters` counts from NULL as zero.
 async fn c01(db: &Db) -> Value {
-    let n = Post::counters([p(1)]).add(Post::likes_count, 1).update(db).await.unwrap();
-    let m = Post::counters([p(1)]).add(Post::likes_count, 2).update(db).await.unwrap();
+    let n = Post::counters([p(1)])
+        .add(Post::likes_count, 1)
+        .update(db)
+        .await
+        .unwrap();
+    let m = Post::counters([p(1)])
+        .add(Post::likes_count, 2)
+        .update(db)
+        .await
+        .unwrap();
     json!([n, m])
 }
 
 /// C02 `reset_counters(.., touch: true)`: the live count is written and `updated_at` moves.
 async fn c02(db: &Db) -> Value {
-    Post::counters([p(1)]).add(Post::comments_count, 40).update(db).await.unwrap();
-    Post::counters([p(1)]).reset(Post::comments).touch().update(db).await.unwrap();
+    Post::counters([p(1)])
+        .add(Post::comments_count, 40)
+        .update(db)
+        .await
+        .unwrap();
+    Post::counters([p(1)])
+        .reset(Post::comments)
+        .touch()
+        .update(db)
+        .await
+        .unwrap();
     json!(null)
 }
 
 /// C03 `reset_counters` without touch leaves `updated_at`.
 async fn c03(db: &Db) -> Value {
-    Post::counters([p(2)]).add(Post::comments_count, 7).update(db).await.unwrap();
-    Post::counters([p(2)]).reset(Post::comments).update(db).await.unwrap();
+    Post::counters([p(2)])
+        .add(Post::comments_count, 7)
+        .update(db)
+        .await
+        .unwrap();
+    Post::counters([p(2)])
+        .reset(Post::comments)
+        .update(db)
+        .await
+        .unwrap();
     json!(null)
 }
 
@@ -82,14 +109,27 @@ async fn c04(db: &Db) -> Value {
 
 /// C05 `reset_counters(post, :tags)`: a has_many through resets the counter of its through association.
 async fn c05(db: &Db) -> Value {
-    Post::counters([p(1)]).add(Post::post_tags_count, 9).update(db).await.unwrap();
-    Post::counters([p(1)]).reset(Post::tags).update(db).await.unwrap();
+    Post::counters([p(1)])
+        .add(Post::post_tags_count, 9)
+        .update(db)
+        .await
+        .unwrap();
+    Post::counters([p(1)])
+        .reset(Post::tags)
+        .update(db)
+        .await
+        .unwrap();
     json!(null)
 }
 
 /// C06 a post created for an author: the author counts it and `bumped_at` is the touch column.
 async fn c06(db: &Db) -> Value {
-    let post = Post::new().author_id(Some(a(2))).title("P5").create(db).await.unwrap();
+    let post = Post::new()
+        .author_id(Some(a(2)))
+        .title("P5")
+        .create(db)
+        .await
+        .unwrap();
     json!(*post.id.get())
 }
 
@@ -97,13 +137,22 @@ async fn c06(db: &Db) -> Value {
 async fn c07(db: &Db) -> Value {
     let post = Post::find(p(1), db).await.unwrap();
     let post = post.change().author_id(None).update(db).await.unwrap();
-    post.change().author_id(Some(a(2))).update(db).await.unwrap();
+    post.change()
+        .author_id(Some(a(2)))
+        .update(db)
+        .await
+        .unwrap();
     json!(null)
 }
 
 /// C08 the join model: creating and destroying `PostTag` moves `post_tags_count`.
 async fn c08(db: &Db) -> Value {
-    let made = PostTag::new().post_id(p(3)).tag_id(Id::<Tag>::new(3)).create(db).await.unwrap();
+    let made = PostTag::new()
+        .post_id(p(3))
+        .tag_id(Id::<Tag>::new(3))
+        .create(db)
+        .await
+        .unwrap();
     let mid = Post::find(p(3), db).await.unwrap().post_tags_count;
     made.delete(db).await.unwrap();
     json!(mid)
@@ -120,13 +169,26 @@ async fn c09(db: &Db) -> Value {
 /// C10 an unowned post gets an owner: the author counts it and is touched.
 async fn c10(db: &Db) -> Value {
     let post = Post::find(p(4), db).await.unwrap();
-    post.change().author_id(Some(a(1))).update(db).await.unwrap();
+    post.change()
+        .author_id(Some(a(1)))
+        .update(db)
+        .await
+        .unwrap();
     json!(null)
 }
 
 /// C11 `reset_counters` of the author's posts after a knock, with touch.
 async fn c11(db: &Db) -> Value {
-    Author::counters([a(1)]).add(Author::posts_count, 5).update(db).await.unwrap();
-    Author::counters([a(1)]).reset(Author::posts).touch().update(db).await.unwrap();
+    Author::counters([a(1)])
+        .add(Author::posts_count, 5)
+        .update(db)
+        .await
+        .unwrap();
+    Author::counters([a(1)])
+        .reset(Author::posts)
+        .touch()
+        .update(db)
+        .await
+        .unwrap();
     json!(null)
 }

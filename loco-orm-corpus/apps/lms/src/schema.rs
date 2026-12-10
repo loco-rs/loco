@@ -64,7 +64,7 @@ impl Change for CreateLms {
             t.id();
             t.big_integer("enrollment_id");
             t.big_integer("module_id");
-            t.json("answers");
+            t.jsonb("answers");
             t.integer("score");
             t.timestamp("submitted_at");
             t.foreign_key("enrollment_id", "enrollments", "id");

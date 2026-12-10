@@ -214,13 +214,16 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     take(&log);
     assert_eq!(post.assoc(Post::tags).delete(&rust, db).await?, 1);
     let sent = take(&log);
+    // Rails' `delete_all` of the join rows: one statement over the composite link, no read first.
     assert_eq!(
-        sent[1],
-        format!(
-            r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#,
+        sent,
+        [format!(
+            r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."post_id" = {} AND ("ck_post_tags"."blog_id" = {} AND "ck_post_tags"."tag_id" = {})"#,
             ph(1),
-            ph(2)
-        )
+            ph(2),
+            ph(3),
+            ph(4)
+        )]
     );
     assert_eq!(post.related(Post::tags).count(db).await?, 0);
     post.assoc(Post::tags).push(&rails, db).await?;
@@ -228,12 +231,12 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     assert_eq!(post.assoc(Post::tags).clear(db).await?, 1);
     let sent = take(&log);
     assert_eq!(
-        sent[1],
-        format!(
-            r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."id" = {}"#,
+        sent,
+        [format!(
+            r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."post_id" = {}"#,
             ph(1),
             ph(2)
-        )
+        )]
     );
     // A join insert that fails rolls the whole `replace` back: the old link stays.
     post.assoc(Post::tags).push(&rails, db).await?;

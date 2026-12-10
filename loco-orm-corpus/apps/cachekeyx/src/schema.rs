@@ -17,7 +17,7 @@ impl Change for CreateCachekeyx {
             t.big_integer("shop_id");
             t.string("title").limit(20);
             t.timestamp("created_at");
-            t.timestamp("updated_at");
+            t.timestamp("updated_at").null();
             t.timestamp("edited_at").null();
         });
     }
@@ -47,7 +47,7 @@ pub struct Note {
     pub shop_id: Id<Shop>,
     pub title: String,
     pub created_at: Timestamp,
-    pub updated_at: Timestamp,
+    pub updated_at: Option<Timestamp>,
     #[timestamp(none)]
     pub edited_at: Option<Timestamp>,
 }
@@ -58,7 +58,7 @@ pub struct VNote {
     pub shop_id: i64,
     pub title: String,
     pub created_at: Timestamp,
-    pub updated_at: Timestamp,
+    pub updated_at: Option<Timestamp>,
     #[timestamp(none)]
     pub edited_at: Option<Timestamp>,
 }
@@ -69,7 +69,7 @@ pub struct DNote {
     pub shop_id: i64,
     pub title: String,
     pub created_at: Timestamp,
-    pub updated_at: Timestamp,
+    pub updated_at: Option<Timestamp>,
     #[timestamp(none)]
     pub edited_at: Option<Timestamp>,
 }

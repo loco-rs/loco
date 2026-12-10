@@ -57,6 +57,7 @@ enum DumpType {
     Integer(Option<u32>),
     BigInt,
     Float,
+    Real,
     Double,
     Decimal(Option<(u32, u32)>),
     Varchar(Option<u32>),
@@ -72,6 +73,7 @@ enum DumpType {
     DateTime(Frac),
     Uuid,
     Json,
+    Jsonb,
     /// A PostgreSQL enum type.
     Enum(String),
     Array(Box<DumpType>),
@@ -103,6 +105,8 @@ struct DumpColumn {
     pub primary_key: bool,
     /// Filled by the database (`bigserial`, identity, `AUTOINCREMENT`).
     pub identity: bool,
+    /// With `identity` on PostgreSQL: `bigserial` (a `nextval` default), not `GENERATED .. AS IDENTITY` (D1861).
+    pub serial: bool,
     pub comment: Option<String>,
     /// A collation other than the type's default.
     pub collation: Option<String>,
@@ -278,7 +282,10 @@ impl Db {
     /// keeps the rows it was created or last refreshed with, so a model over one reads stale rows
     /// until this runs. `concurrently` keeps the view readable meanwhile and needs a unique index on
     /// it. SQLite has no materialized views: `Error::Unsupported`.
-    pub async fn refresh_materialized_view<M: crate::model::Model>(&self, concurrently: bool) -> Result<()> {
+    pub async fn refresh_materialized_view<M: crate::model::Model>(
+        &self,
+        concurrently: bool,
+    ) -> Result<()> {
         if self.dialect() != Dialect::Postgres {
             return Err(crate::error::Error::Unsupported {
                 feature: "refresh_materialized_view",
@@ -362,8 +369,8 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         "smallint" => DumpType::SmallInt,
         "integer" => DumpType::Integer(None),
         "bigint" => DumpType::BigInt,
-        "real" => DumpType::Float,
-        "double precision" => DumpType::Double,
+        "real" => DumpType::Real,
+        "double precision" => DumpType::Float,
         "numeric" => DumpType::Decimal(params(text).and_then(|p| {
             let mut it = p.split(',');
             let precision = it.next()?.trim().parse().ok()?;
@@ -376,7 +383,8 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         "bytea" => DumpType::Binary,
         "date" => DumpType::Date,
         "uuid" => DumpType::Uuid,
-        "json" | "jsonb" => DumpType::Json,
+        "json" => DumpType::Json,
+        "jsonb" => DumpType::Jsonb,
         "point" => DumpType::Pg("point"),
         "line" => DumpType::Pg("line"),
         "lseg" => DumpType::Pg("lseg"),
@@ -655,7 +663,7 @@ fn literal(text: &str, quoted: Option<String>, ty: &DumpType) -> DumpDefault {
                 DumpDefault::Sql(text.to_owned())
             }
         }
-        (DumpType::Float | DumpType::Double, quoted) => {
+        (DumpType::Float | DumpType::Real | DumpType::Double, quoted) => {
             let n = quoted.unwrap_or_else(|| text.to_owned());
             if n.parse::<f64>().is_ok() && !n.contains(['n', 'N', 'i', 'I']) {
                 let n = if n.contains(['.', 'e', 'E']) {
@@ -706,7 +714,8 @@ fn sqlite_type(text: &str) -> DumpType {
         "smallint" => DumpType::SmallInt,
         "integer" | "int" | "mediumint" | "tinyint" => DumpType::Integer(first),
         "bigint" => DumpType::BigInt,
-        "float" | "real" => DumpType::Float,
+        "float" => DumpType::Float,
+        "real" => DumpType::Real,
         "double" | "double precision" => DumpType::Double,
         "decimal" | "numeric" => {
             DumpType::Decimal(first.map(|p| (p, numbers.get(1).copied().unwrap_or(0))))
@@ -720,7 +729,8 @@ fn sqlite_type(text: &str) -> DumpType {
         "datetime" => DumpType::DateTime(Frac::of(first)),
         "timestamp" => DumpType::Timestamp(Frac::of(first)),
         "uuid" => DumpType::Uuid,
-        "json" | "jsonb" => DumpType::Json,
+        "json" => DumpType::Json,
+        "jsonb" => DumpType::Jsonb,
         _ => DumpType::Other(text.trim().to_owned()),
     }
 }
@@ -772,6 +782,7 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
         null: if pg { c.null } else { c.null && !c.primary_key },
         primary_key: c.primary_key,
         identity: c.identity,
+        serial: c.serial,
         comment: c.comment.clone(),
         collation: c.collation.clone(),
         generated,
@@ -820,12 +831,18 @@ impl DumpColumn {
             }
             DumpType::BigInt => {
                 if sole_key && self.name == "id" && self.primary_key && self.identity {
-                    "t.id()".to_owned()
+                    // `t.id()` is a `bigserial` on PostgreSQL; an identity key says so.
+                    if dialect == Dialect::Postgres && !self.serial {
+                        "t.id().identity()".to_owned()
+                    } else {
+                        "t.id()".to_owned()
+                    }
                 } else {
                     format!("t.big_integer({n})")
                 }
             }
             DumpType::Float => format!("t.float({n})"),
+            DumpType::Real => format!("t.real({n})"),
             DumpType::Double => format!("t.double({n})"),
             DumpType::Decimal(Some((p, sc))) => format!("t.decimal({n}, {p}, {sc})"),
             DumpType::Decimal(None) => format!("t.decimal_unbounded({n})"),
@@ -859,6 +876,7 @@ impl DumpColumn {
             }
             DumpType::Uuid => format!("t.uuid({n})"),
             DumpType::Json => format!("t.json({n})"),
+            DumpType::Jsonb => format!("t.jsonb({n})"),
             DumpType::Pg(method) => format!("t.{method}({n})"),
             DumpType::Bits(varying, limit) => match (varying, limit) {
                 (false, Some(l)) => format!("t.bit({n}, {l})"),
@@ -874,6 +892,7 @@ impl DumpColumn {
                     DumpType::Integer(_) => "integer",
                     DumpType::BigInt => "big_integer",
                     DumpType::Float => "float",
+                    DumpType::Real => "real",
                     DumpType::Double => "double",
                     DumpType::Decimal(_) => "decimal_unbounded",
                     DumpType::Varchar(_) => "string",
@@ -885,6 +904,7 @@ impl DumpColumn {
                     DumpType::DateTime(_) => "datetime",
                     DumpType::Uuid => "uuid",
                     DumpType::Json => "json",
+                    DumpType::Jsonb => "jsonb",
                     _ => "text",
                 };
                 format!("t.array({n}, |e| {{ e.{element}(); }})")
@@ -1088,8 +1108,17 @@ impl SchemaDump {
         }
         // Views read tables, so they come last (a materialized view is PostgreSQL's).
         for view in &self.views {
-            let method = if view.materialized { "create_materialized_view" } else { "create_view" };
-            let _ = writeln!(out, "    s.{method}({}, {});", rust_str(&view.name), rust_str(&view.sql));
+            let method = if view.materialized {
+                "create_materialized_view"
+            } else {
+                "create_view"
+            };
+            let _ = writeln!(
+                out,
+                "    s.{method}({}, {});",
+                rust_str(&view.name),
+                rust_str(&view.sql)
+            );
         }
         // D1366: no blank line before the closing brace (rustfmt strips it from committed dumps).
         while out.ends_with("\n\n") {
@@ -1126,10 +1155,7 @@ impl SchemaDump {
             let _ = writeln!(out, "        {}", render_index(index));
         }
         let check_name = |i: usize, check: &DbCheck| match &check.name {
-            Some(n) => n
-                .strip_prefix(&format!("ck_{}_", table.name))
-                .unwrap_or(n)
-                .to_owned(),
+            Some(n) => n.clone(),
             None => format!("check_{}", i + 1),
         };
         for (i, check) in table.checks.iter().enumerate().filter(|(_, c)| c.validated) {

@@ -52,7 +52,7 @@ impl Change for CreateCommerce {
             t.decimal("price", 12, 2);
             t.integer("compare_at_price_cents").null();
             t.string("tax_code").limit(20).null();
-            t.json("metadata").null();
+            t.jsonb("metadata").null();
             t.timestamp("published_at").null();
             t.integer("lock_version").default(0);
             t.timestamps();

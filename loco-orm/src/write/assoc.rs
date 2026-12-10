@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use std::marker::PhantomData;
 
 use super::{delete_record, insert_in, Changes, Dependent, NewRow, OneRow, Writable};
-use crate::ast::{BinOp, DeleteAst, Node};
+use crate::ast::{BinOp, DeleteAst, Node, SelectAst};
 use crate::error::{Error, Op, Result};
 use crate::exec::{Executor, Suits};
 use crate::load::{Hop, Relation};
@@ -38,7 +38,9 @@ pub trait PartialRow<M: Model>: Sized {
     {
         use crate::load::Cardinality;
         // No record is in hand, so there is no owner for an inverse to seed.
-        R::Card::rows(crate::query::related_query_of_values::<R>(&self.__partial()))
+        R::Card::rows(crate::query::related_query_of_values::<R>(
+            &self.__partial(),
+        ))
     }
 
     /// Point the shape at a `belongs_to` target (Rails `Cpk::Book.new(order: order)`): its foreign key
@@ -511,7 +513,8 @@ where
 /// `NotFound` when one is missing.
 async fn rows_for_ids<M: Keyed, E: Executor>(ids: Vec<M::Key>, db: &E) -> Result<Vec<M>> {
     let found = M::find_many(ids.clone(), db).await?;
-    let by_key: std::collections::HashMap<M::Key, M> = found.into_iter().map(|r| (r.key(), r)).collect();
+    let by_key: std::collections::HashMap<M::Key, M> =
+        found.into_iter().map(|r| (r.key(), r)).collect();
     Ok(ids.iter().filter_map(|k| by_key.get(k).cloned()).collect())
 }
 
@@ -1701,18 +1704,11 @@ fn refuse_scope_joins<'a, E: Executor>(
 }
 
 /// The join rows between `owner` and (when given) `target`.
-async fn join_rows<R, E>(
-    to_join: &Hop,
-    to_target: &Hop,
-    owner: &R::Key,
-    target: Option<Bind>,
-    db: &E,
-) -> Result<Vec<<R as ThroughJoin>::Join>>
+/// The join rows of `owner` (and of `target`, when given) as a query over the join model.
+fn join_query<R>(to_join: &Hop, to_target: &Hop, owner: &R::Key, target: Option<Bind>) -> SelectAst
 where
     R: ThroughJoin,
-    E: Executor,
 {
-    refuse_scope_joins([to_join, to_target], db)?;
     let mut ast = crate::query::Query::<R::Join>::new().into_ast();
     ast.and_filter(to_join.to_eq(to_join.to_table, owner.to_bind()));
     if let Some((table, column, stored)) = to_join.extra {
@@ -1738,7 +1734,48 @@ where
     if let Some(filter) = to_join.scope.filter.clone() {
         ast.and_filter(filter);
     }
-    fetch_models::<R::Join, E>(ast, db).await
+    ast
+}
+
+async fn join_rows<R, E>(
+    to_join: &Hop,
+    to_target: &Hop,
+    owner: &R::Key,
+    target: Option<Bind>,
+    db: &E,
+) -> Result<Vec<<R as ThroughJoin>::Join>>
+where
+    R: ThroughJoin,
+    E: Executor,
+{
+    refuse_scope_joins([to_join, to_target], db)?;
+    fetch_models::<R::Join, E>(join_query::<R>(to_join, to_target, owner, target), db).await
+}
+
+/// Rails' `delete_all` of the join rows (`collection.delete` / `clear` of a `through` with no
+/// `dependent: :destroy`): one `DELETE`, no read of the rows first. Answers how many went.
+async fn delete_join_rows<R, E>(
+    to_join: &Hop,
+    to_target: &Hop,
+    owner: &R::Key,
+    target: Option<Bind>,
+    db: &E,
+) -> Result<u64>
+where
+    R: ThroughJoin,
+    E: Executor,
+{
+    refuse_scope_joins([to_join, to_target], db)?;
+    let ast = join_query::<R>(to_join, to_target, owner, target);
+    let statement = crate::render::delete(
+        &DeleteAst {
+            table: <R::Join as Model>::TABLE,
+            filter: ast.filter,
+        },
+        db.dialect(),
+    )?
+    .labelled(<R::Join as Model>::NAME, crate::ast::StatementKind::Destroy);
+    db.__execute(statement).await
 }
 
 /// The owner's own counter of a `through` (`counter_cache = col`): Rails moves it when the join
@@ -1915,7 +1952,13 @@ where
         }
         let hops = (to_join, to_target);
         let key = self.key();
-        let values = new.__values();
+        let mut values = new.__values();
+        // The equalities of the through relation's scope fill what `new` leaves out
+        // (`has_many :vips, -> { where(vip: true) }, through: ..` builds a vip), as `build` does.
+        crate::write::apply_scope::<R::Target>(
+            &mut values,
+            &related_query::<R>(&key).scope_for_create().into_values(),
+        );
         in_tx!(db, run::<R, _>; self.owner, &hops, &key, values)
     }
 
@@ -2106,6 +2149,19 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
+            // `delete_all` of join rows nothing watches: one statement, no read (Rails `delete_records`).
+            if matches!(how, None | Some(Dependent::DeleteAll))
+                && !<R::Join as Model>::COUNTS
+                && R::BEFORE_REMOVE.is_empty()
+                && R::AFTER_REMOVE.is_empty()
+            {
+                let n = Box::pin(delete_join_rows::<R, E>(
+                    &hops.0, &hops.1, owner, target, db,
+                ))
+                .await?;
+                Box::pin(move_counter::<R, E>(counted, n as usize, how, db)).await?;
+                return Ok(n);
+            }
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, target, db).await?;
             // `clear` is Rails' `delete_all`: it fires no remove callbacks.
             let leaving = if named {

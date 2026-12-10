@@ -43,10 +43,12 @@ const POSTGRES_DDL: [&str; 6] = [
 ];
 
 async fn join_rows(db: &Db) -> Result<i64> {
-    Ok(raw::query::<(i64,)>("SELECT COUNT(*) FROM xj_issues_labels")
-        .all(db)
-        .await?[0]
-        .0)
+    Ok(
+        raw::query::<(i64,)>("SELECT COUNT(*) FROM xj_issues_labels")
+            .all(db)
+            .await?[0]
+            .0,
+    )
 }
 
 /// Delete keeps the join rows, restore returns the labels, force delete takes them.
@@ -134,7 +136,10 @@ async fn guide_apply_to_nil(db: &Db) -> Result<()> {
     assert_eq!(nil.nick.as_deref(), Some("anon"));
     let spaced = Profile::new().nick("  x ").create(db).await?;
     assert_eq!(spaced.nick.as_deref(), Some("x"));
-    assert_eq!(Profile::normalize_nick(None::<String>).as_deref(), Some("anon"));
+    assert_eq!(
+        Profile::normalize_nick(None::<String>).as_deref(),
+        Some("anon")
+    );
     let found = Profile::filter(Profile::nick.eq("  ")).ids(db).await?;
     assert_eq!(found, vec![nil.id]);
     Ok(())
@@ -152,10 +157,20 @@ pub struct Page {
 /// on the create shape and the changeset; the SQL names the real column.
 async fn guide_alias_attribute(db: &Db) -> Result<()> {
     let page = Page::new().heading("Hi").reads(2).create(db).await?;
-    let page = page.change().heading("Bye").reads(Page::reads + 1).update(db).await?;
+    let page = page
+        .change()
+        .heading("Bye")
+        .reads(Page::reads + 1)
+        .update(db)
+        .await?;
     assert_eq!((page.title.as_str(), page.hits), ("Bye", 3));
-    let sql = Page::filter(Page::heading.eq("Bye")).order_by(Page::reads).to_sql(db.dialect())?;
-    assert!(sql.contains("\"xj_pages\".\"title\" = ") && sql.contains("ORDER BY \"xj_pages\".\"hits\""), "{sql}");
+    let sql = Page::filter(Page::heading.eq("Bye"))
+        .order_by(Page::reads)
+        .to_sql(db.dialect())?;
+    assert!(
+        sql.contains("\"xj_pages\".\"title\" = ") && sql.contains("ORDER BY \"xj_pages\".\"hits\""),
+        "{sql}"
+    );
     assert_eq!(Page::filter(Page::heading.eq("Bye")).count(db).await?, 1);
     Ok(())
 }
@@ -173,11 +188,17 @@ async fn guide_stale_action(db: &Db) -> Result<()> {
     let one = Locked::new().n(1).create(db).await?;
     let two = Locked::find(one.id, db).await?;
     one.change().n(2).update(db).await?;
-    let Err(Error::Stale { action, model, .. }) = two.change().n(3).update(db).await else { panic!("update") };
+    let Err(Error::Stale { action, model, .. }) = two.change().n(3).update(db).await else {
+        panic!("update")
+    };
     assert_eq!((action, model), ("update", "Locked"));
-    let Err(Error::Stale { action, .. }) = two.touch(db).await else { panic!("touch") };
+    let Err(Error::Stale { action, .. }) = two.touch(db).await else {
+        panic!("touch")
+    };
     assert_eq!(action, "touch");
-    let Err(Error::Stale { action, .. }) = two.delete(db).await else { panic!("destroy") };
+    let Err(Error::Stale { action, .. }) = two.delete(db).await else {
+        panic!("destroy")
+    };
     assert_eq!(action, "destroy");
     Ok(())
 }
@@ -223,14 +244,24 @@ async fn guide_strict_log(db: &Db) -> Result<()> {
     Thing::new().owner_id(owner.id).create(db).await?;
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let sink = seen.clone();
-    db.on_strict_loading_violation(move |e| sink.lock().unwrap().push((e.owner().to_owned(), e.association().to_owned())));
+    db.on_strict_loading_violation(move |e| {
+        sink.lock()
+            .unwrap()
+            .push((e.owner().to_owned(), e.association().to_owned()))
+    });
     let owners = Owner::query().strict_loading().all(db).await?;
-    assert!(matches!(owners[0].related(Owner::things).all(db).await, Err(Error::StrictLoading { .. })));
+    assert!(matches!(
+        owners[0].related(Owner::things).all(db).await,
+        Err(Error::StrictLoading { .. })
+    ));
     db.set_action_on_strict_loading_violation(loco_orm::StrictLoadingAction::Log);
     assert_eq!(owners[0].related(Owner::things).all(db).await?.len(), 1);
     db.set_action_on_strict_loading_violation(loco_orm::StrictLoadingAction::Raise);
     assert!(owners[0].related(Owner::things).all(db).await.is_err());
-    assert_eq!(*seen.lock().unwrap(), vec![("Owner".to_owned(), "things".to_owned())]);
+    assert_eq!(
+        *seen.lock().unwrap(),
+        vec![("Owner".to_owned(), "things".to_owned())]
+    );
     Ok(())
 }
 
@@ -243,7 +274,9 @@ async fn sqlite() -> Result<()> {
     raw::execute("CREATE TABLE xj_stickers (id INTEGER PRIMARY KEY AUTOINCREMENT, subject_type TEXT NOT NULL, subject_id INTEGER NOT NULL)")
         .run(&db)
         .await?;
-    raw::execute("CREATE TABLE xj_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, nick TEXT)").run(&db).await?;
+    raw::execute("CREATE TABLE xj_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, nick TEXT)")
+        .run(&db)
+        .await?;
     guide_soft_delete_keeps_join_rows(&db).await?;
     guide_morph_optional(&db).await?;
     raw::execute("CREATE TABLE xj_pages (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0)").run(&db).await?;
@@ -251,11 +284,20 @@ async fn sqlite() -> Result<()> {
     guide_alias_attribute(&db).await?;
     raw::execute("CREATE TABLE xj_locked (id INTEGER PRIMARY KEY AUTOINCREMENT, n INTEGER NOT NULL, v INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run(&db).await?;
     guide_stale_action(&db).await?;
-    raw::execute("CREATE TABLE xj_owners (id INTEGER PRIMARY KEY AUTOINCREMENT)").run(&db).await?;
-    raw::execute("CREATE TABLE xj_things (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER NOT NULL)").run(&db).await?;
+    raw::execute("CREATE TABLE xj_owners (id INTEGER PRIMARY KEY AUTOINCREMENT)")
+        .run(&db)
+        .await?;
+    raw::execute(
+        "CREATE TABLE xj_things (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER NOT NULL)",
+    )
+    .run(&db)
+    .await?;
     guide_strict_log(&db).await?;
     let conn = db.acquire().await?;
-    assert!(matches!(conn.advisory_lock_wait(1).await, Err(Error::Unsupported { .. })));
+    assert!(matches!(
+        conn.advisory_lock_wait(1).await,
+        Err(Error::Unsupported { .. })
+    ));
     Ok(())
 }
 
@@ -269,28 +311,56 @@ async fn postgres() -> Result<()> {
     for statement in POSTGRES_DDL {
         raw::execute(statement).run(&db).await?;
     }
-    raw::execute("DROP TABLE IF EXISTS xj_stickers").run(&db).await?;
+    raw::execute("DROP TABLE IF EXISTS xj_stickers")
+        .run(&db)
+        .await?;
     raw::execute("CREATE TABLE xj_stickers (id bigserial PRIMARY KEY, subject_type text NOT NULL, subject_id bigint NOT NULL)")
         .run(&db)
         .await?;
     guide_soft_delete_keeps_join_rows(&db).await?;
-    raw::execute("DROP TABLE IF EXISTS xj_profiles").run(&db).await?;
-    raw::execute("CREATE TABLE xj_profiles (id bigserial PRIMARY KEY, nick text)").run(&db).await?;
+    raw::execute("DROP TABLE IF EXISTS xj_profiles")
+        .run(&db)
+        .await?;
+    raw::execute("CREATE TABLE xj_profiles (id bigserial PRIMARY KEY, nick text)")
+        .run(&db)
+        .await?;
     guide_morph_optional(&db).await?;
     guide_apply_to_nil(&db).await?;
-    raw::execute("DROP TABLE IF EXISTS xj_pages").run(&db).await?;
+    raw::execute("DROP TABLE IF EXISTS xj_pages")
+        .run(&db)
+        .await?;
     raw::execute("CREATE TABLE xj_pages (id bigserial PRIMARY KEY, title text NOT NULL, hits integer NOT NULL DEFAULT 0)").run(&db).await?;
     guide_alias_attribute(&db).await?;
-    raw::execute("DROP TABLE IF EXISTS xj_locked").run(&db).await?;
+    raw::execute("DROP TABLE IF EXISTS xj_locked")
+        .run(&db)
+        .await?;
     raw::execute("CREATE TABLE xj_locked (id bigserial PRIMARY KEY, n integer NOT NULL, v integer NOT NULL DEFAULT 0, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL)").run(&db).await?;
     guide_stale_action(&db).await?;
     guide_advisory_wait(&db).await?;
-    raw::execute("DROP TABLE IF EXISTS xj_things").run(&db).await?;
-    raw::execute("DROP TABLE IF EXISTS xj_owners").run(&db).await?;
-    raw::execute("CREATE TABLE xj_owners (id bigserial PRIMARY KEY)").run(&db).await?;
-    raw::execute("CREATE TABLE xj_things (id bigserial PRIMARY KEY, owner_id bigint NOT NULL)").run(&db).await?;
+    raw::execute("DROP TABLE IF EXISTS xj_things")
+        .run(&db)
+        .await?;
+    raw::execute("DROP TABLE IF EXISTS xj_owners")
+        .run(&db)
+        .await?;
+    raw::execute("CREATE TABLE xj_owners (id bigserial PRIMARY KEY)")
+        .run(&db)
+        .await?;
+    raw::execute("CREATE TABLE xj_things (id bigserial PRIMARY KEY, owner_id bigint NOT NULL)")
+        .run(&db)
+        .await?;
     guide_strict_log(&db).await?;
-    for statement in ["DROP TABLE xj_things", "DROP TABLE xj_owners", "DROP TABLE xj_locked", "DROP TABLE xj_pages", "DROP TABLE xj_profiles", "DROP TABLE xj_stickers", "DROP TABLE xj_issues_labels", "DROP TABLE xj_issues", "DROP TABLE xj_labels"] {
+    for statement in [
+        "DROP TABLE xj_things",
+        "DROP TABLE xj_owners",
+        "DROP TABLE xj_locked",
+        "DROP TABLE xj_pages",
+        "DROP TABLE xj_profiles",
+        "DROP TABLE xj_stickers",
+        "DROP TABLE xj_issues_labels",
+        "DROP TABLE xj_issues",
+        "DROP TABLE xj_labels",
+    ] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

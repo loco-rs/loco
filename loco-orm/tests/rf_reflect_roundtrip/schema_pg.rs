@@ -12,7 +12,7 @@ pub fn schema(s: &mut Schema) {
         t.integer("c_int").default(7);
         t.big_integer("c_big").null();
         t.float("c_float").null();
-        t.double("c_double").null();
+        t.float("c_double").null();
         t.string("c_string").limit(40).default("anon");
         t.string("c_string_free").null();
         t.text("c_text").null();
@@ -24,7 +24,7 @@ pub fn schema(s: &mut Schema) {
         t.decimal("c_decimal", 10, 2).null();
         t.decimal_unbounded("c_decimal_free").null();
         t.uuid("c_uuid").null();
-        t.json("c_json").null();
+        t.jsonb("c_json").null();
         t.string("c_indexed").null();
         t.xml("p_xml").null();
         t.int4range("p_int4range").null();

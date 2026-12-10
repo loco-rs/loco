@@ -26,7 +26,9 @@ pub const ALL: &[(&str, Step)] = &[
 /// `{error: stale, model, action}`: what Rails' `StaleObjectError` carries (`record`, `attempted_action`).
 fn detail(e: &Error) -> Value {
     match e {
-        Error::Stale { model, action, .. } => json!({"error": "stale", "model": model, "action": action}),
+        Error::Stale { model, action, .. } => {
+            json!({"error": "stale", "model": model, "action": action})
+        }
         other => json!({"error": format!("{other}")}),
     }
 }
@@ -44,7 +46,13 @@ async fn c01(db: &Db) -> Value {
     let one = Account::find(Id::new(1), db).await.unwrap();
     let two = Account::find(Id::new(1), db).await.unwrap();
     one.change().balance(101).update(db).await.unwrap();
-    let upd = two.change().balance(102).update(db).await.map(|_| ()).unwrap_err();
+    let upd = two
+        .change()
+        .balance(102)
+        .update(db)
+        .await
+        .map(|_| ())
+        .unwrap_err();
     let touch = two.touch(db).await.map(|_| ()).unwrap_err();
     json!({"update": detail(&upd), "touch": detail(&touch), "version": version(db, 1).await, "balance": Account::find(Id::new(1), db).await.unwrap().balance})
 }
@@ -55,10 +63,16 @@ async fn c02(db: &Db) -> Value {
     let two = Account::find(Id::new(6), db).await.unwrap();
     one.change().balance(1).update(db).await.unwrap();
     let del = two.delete(db).await.unwrap_err();
-    let still = Account::find_by(Account::id.eq(Id::new(6)), db).await.unwrap().is_some();
+    let still = Account::find_by(Account::id.eq(Id::new(6)), db)
+        .await
+        .unwrap()
+        .is_some();
     let fresh = Account::find(Id::new(6), db).await.unwrap();
     fresh.delete(db).await.unwrap();
-    let gone = Account::find_by(Account::id.eq(Id::new(6)), db).await.unwrap().is_none();
+    let gone = Account::find_by(Account::id.eq(Id::new(6)), db)
+        .await
+        .unwrap()
+        .is_none();
     json!({"destroy": detail(&del), "row_still_there": still, "then_gone": gone})
 }
 
@@ -70,7 +84,12 @@ async fn c03(db: &Db) -> Value {
         let rec = Account::find(Id::new(2), db).await.unwrap();
         if attempts == 1 {
             let rival = Account::find(Id::new(2), db).await.unwrap();
-            rival.change().balance(rival.balance + 10).update(db).await.unwrap();
+            rival
+                .change()
+                .balance(rival.balance + 10)
+                .update(db)
+                .await
+                .unwrap();
         }
         match rec.change().balance(rec.balance + 5).update(db).await {
             Ok(done) => break done,
@@ -86,16 +105,40 @@ async fn c04(db: &Db) -> Value {
     let id = Id::<Account>::new(3);
     let mut seen = vec![];
     // `update_columns`: no callbacks, no version
-    Account::filter(Account::id.eq(id)).change().balance(5).keep_version().no_touch().update_all(db).await.unwrap();
+    Account::filter(Account::id.eq(id))
+        .change()
+        .balance(5)
+        .keep_version()
+        .no_touch()
+        .update_all(db)
+        .await
+        .unwrap();
     seen.push(("update_columns", version(db, 3).await));
     let rec = Account::find(id, db).await.unwrap();
     rec.touch(db).await.unwrap();
     seen.push(("touch", version(db, 3).await));
-    Account::counters([id]).add(Account::hits, 1).update(db).await.unwrap();
+    Account::counters([id])
+        .add(Account::hits, 1)
+        .update(db)
+        .await
+        .unwrap();
     seen.push(("increment", version(db, 3).await));
-    Account::filter(Account::id.eq(id)).change().balance(9).no_touch().update_all(db).await.unwrap();
+    Account::filter(Account::id.eq(id))
+        .change()
+        .balance(9)
+        .no_touch()
+        .update_all(db)
+        .await
+        .unwrap();
     seen.push(("update_all_hash", version(db, 3).await));
-    Account::filter(Account::id.eq(id)).change().balance(Account::balance + 1).keep_version().no_touch().update_all(db).await.unwrap();
+    Account::filter(Account::id.eq(id))
+        .change()
+        .balance(Account::balance + 1)
+        .keep_version()
+        .no_touch()
+        .update_all(db)
+        .await
+        .unwrap();
     seen.push(("update_all_sql", version(db, 3).await));
     let fresh = Account::find(id, db).await.unwrap();
     fresh.change().balance(11).update(db).await.unwrap();
@@ -106,9 +149,22 @@ async fn c04(db: &Db) -> Value {
 /// C05 a record that says which version the row must hold.
 async fn c05(db: &Db) -> Value {
     let rec = Account::find(Id::new(4), db).await.unwrap();
-    let wrong = rec.change().balance(1).expect_lock_version(99).update(db).await.map(|_| ()).unwrap_err();
+    let wrong = rec
+        .change()
+        .balance(1)
+        .expect_lock_version(99)
+        .update(db)
+        .await
+        .map(|_| ())
+        .unwrap_err();
     let after_wrong = version(db, 4).await;
-    let ok = rec.change().balance(2).expect_lock_version(i64::from(rec.lock_version)).update(db).await.unwrap();
+    let ok = rec
+        .change()
+        .balance(2)
+        .expect_lock_version(i64::from(rec.lock_version))
+        .update(db)
+        .await
+        .unwrap();
     json!({"wrong": detail(&wrong), "version_after_wrong": after_wrong, "ok_balance": ok.balance, "ok_version": ok.lock_version})
 }
 
@@ -127,8 +183,15 @@ async fn c06(db: &Db) -> Value {
         }
     }
     tokio::join!(task(db), task(db));
-    let rows = Setting::query().order_by(Setting::name).all(db).await.unwrap();
-    json!(rows.iter().map(|s| json!([s.name, s.hits])).collect::<Vec<_>>())
+    let rows = Setting::query()
+        .order_by(Setting::name)
+        .all(db)
+        .await
+        .unwrap();
+    json!(rows
+        .iter()
+        .map(|s| json!([s.name, s.hits]))
+        .collect::<Vec<_>>())
 }
 
 /// C07 `with_lock` re-reads the row under the lock: the in-memory copy was stale.
@@ -138,7 +201,11 @@ async fn c07(db: &Db) -> Value {
     other.change().balance(77).update(db).await.unwrap();
     let seen: Result<(i32, i32)> = db
         .with_lock(&mem, immediate(), async |tx, locked: Account| {
-            let updated = locked.change().balance(locked.balance + 1).update(tx).await?;
+            let updated = locked
+                .change()
+                .balance(locked.balance + 1)
+                .update(tx)
+                .await?;
             Ok((locked.balance, updated.balance))
         })
         .await;
@@ -152,10 +219,18 @@ async fn c08(db: &Db) -> Value {
         for _ in 0..10 {
             let row = Account::find(Id::new(5), db).await.unwrap();
             let r: Result<()> = db
-                .with_lock(&row, TxOptions::new().immediate(), async |tx, locked: Account| {
-                    locked.change().balance(locked.balance + 1).update(tx).await?;
-                    Ok(())
-                })
+                .with_lock(
+                    &row,
+                    TxOptions::new().immediate(),
+                    async |tx, locked: Account| {
+                        locked
+                            .change()
+                            .balance(locked.balance + 1)
+                            .update(tx)
+                            .await?;
+                        Ok(())
+                    },
+                )
                 .await;
             r.unwrap();
         }

@@ -213,7 +213,8 @@ impl<M: Model> Query<M, M, ()> {
             let rows = fetch_models_in::<M, E>(&ast, db).await?;
             StreamSource::Models(shape.arrange(rows).into_iter())
         } else {
-            let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+            let statement =
+                crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
             StreamSource::Rows(db.__stream(statement).await?)
         };
         Ok(RowStream {
@@ -852,7 +853,12 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// the owner a relation's inverse would have seeded.
     #[must_use]
     pub fn unloaded(self) -> Query<M, S, ()> {
-        Query { ast: self.ast, loads: (), create_with: self.create_with, _marker: PhantomData }
+        Query {
+            ast: self.ast,
+            loads: (),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
     }
 
     pub(crate) fn into_ast(self) -> SelectAst {
@@ -879,7 +885,18 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         C: IntoCond<S, I>,
     {
-        self.ast.and_filter(condition.into_cond_node());
+        let (node, lifts) = condition.into_cond_parts();
+        for lift in lifts {
+            // Rails `where.associated` / `where.missing`: join the association, test the joined table (D1891).
+            let alias = (lift.push)(&mut self.ast, lift.missing);
+            let column = Node::column(alias, lift.column);
+            self.ast.and_filter(if lift.missing {
+                Node::IsNull(Box::new(column))
+            } else {
+                Node::IsNotNull(Box::new(column))
+            });
+        }
+        self.ast.and_filter(node);
         self
     }
 
@@ -1627,7 +1644,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         columns.push(Node::CountStar);
         ast.columns = columns;
-        let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+        let statement =
+            crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut groups: Vec<(Bind, i64)> = Vec::new();
         for row in &rows {
@@ -1758,7 +1776,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         db: &E,
         options: &crate::exec::ExplainOptions,
     ) -> Result<String> {
-        let statement = crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
+        let statement =
+            crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
         let mut binds = Vec::with_capacity(statement.binds.len());
         for (i, bind) in statement.binds.iter().enumerate() {
             let value = bind.to_value().ok_or(Error::Unsupported {
@@ -1920,7 +1939,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         columns.extend(extra);
         self.ast.columns = columns;
         self.ast.kind = crate::ast::StatementKind::EagerLoad;
-        let statement = crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
+        let statement =
+            crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
         db.__instantiated(M::NAME, rows.len());
         let mut parents: Vec<M> = Vec::new();
@@ -2217,7 +2237,8 @@ impl<M: Model, S, L> Query<M, S, L> {
             ast.distinct = false;
             ast.order.clear();
             ast.kind = crate::ast::StatementKind::Count;
-            let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+            let statement =
+                crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
             let rows = db.__fetch(statement).await?;
             return match rows.first() {
                 Some(row) => <i64 as SqlType>::decode(row, 0)?
@@ -2660,7 +2681,8 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let dedupe = self.loads.eager_many();
         ast.columns = crate::model::key_select_columns::<M>();
         ast.kind = crate::ast::StatementKind::Pluck;
-        let statement = crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
+        let statement =
+            crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
@@ -3309,7 +3331,17 @@ impl<S, T> Select<S, T> {
     where
         C: IntoCond<S, I>,
     {
-        self.ast.and_filter(condition.into_cond_node());
+        let (node, lifts) = condition.into_cond_parts();
+        for lift in lifts {
+            let alias = (lift.push)(&mut self.ast, lift.missing);
+            let column = Node::column(alias, lift.column);
+            self.ast.and_filter(if lift.missing {
+                Node::IsNull(Box::new(column))
+            } else {
+                Node::IsNotNull(Box::new(column))
+            });
+        }
+        self.ast.and_filter(node);
         self
     }
 
@@ -3357,7 +3389,8 @@ impl<S, T> Select<S, T> {
             } else {
                 crate::ast::StatementKind::Pluck
             };
-        let statement = crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
+        let statement =
+            crate::render::select(&crate::exec::strict_checked(&self.ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in &rows {
@@ -3393,6 +3426,13 @@ impl<S, T> Select<S, T> {
     pub async fn many<E: Executor>(mut self, db: &E) -> Result<bool> {
         self.ast.cap(2);
         Ok(count_rows::<E>(self.ast, db).await? > 1)
+    }
+
+    /// Whether this select returns exactly one row (Rails `select(..).one?`): counts at most
+    /// two.
+    pub async fn exactly_one<E: Executor>(mut self, db: &E) -> Result<bool> {
+        self.ast.cap(2);
+        Ok(count_rows::<E>(self.ast, db).await? == 1)
     }
 
     /// Whether this select returns a row (Rails `select(..).group(..).exists?`): the
@@ -3832,7 +3872,10 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// [`Query::find_or_create_by`] is not. The insert runs in a savepoint when the
     /// executor is a transaction, so the failed insert leaves it usable. The read back is
     /// `rewhere(condition)` and `take` (no implicit order); it takes no row lock, where Rails'
-    /// `take!` locks the row inside a transaction. A missing row is `Error::NotFound`.
+    /// `take!` locks the row inside a transaction. A missing row is `Error::NotFound`. A failed
+    /// validation (a `unique` rule included) is the insert's own error and is returned as it
+    /// is: Rails' `create` hands back the invalid record without raising, so no row is read
+    /// back (D1893).
     pub async fn create_or_find_by<E, N, C, I>(
         self,
         condition: C,
@@ -3880,7 +3923,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         };
         match outcome {
             Ok(made) => Ok((made, true)),
-            Err(error) if error.is_unique_violation() || taken(&error) => {
+            Err(error) if error.is_unique_violation() => {
                 // `take!`: no implicit order, and no row lock is taken (Rails locks the row when
                 // a transaction is open).
                 match reread.take(db).await? {
@@ -3891,15 +3934,6 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
             Err(error) => Err(error),
         }
     }
-}
-
-/// Whether a validation error is a failed `unique` rule.
-fn taken(error: &Error) -> bool {
-    error.validation().is_some_and(|errors| {
-        errors
-            .details()
-            .any(|(_, kind, _)| *kind == crate::error::ErrorKind::Taken)
-    })
 }
 
 /// An executor that may run a write of `M`: the pool (which opens a transaction when

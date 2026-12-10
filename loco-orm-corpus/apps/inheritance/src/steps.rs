@@ -4,8 +4,8 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::prelude::*;
-use loco_orm::sql::*;
 use loco_orm::raw;
+use loco_orm::sql::*;
 use serde_json::{json, Value};
 
 use crate::schema::*;
@@ -72,7 +72,9 @@ fn id_of(a: &AnyAsset) -> i64 {
 
 /// I01 every asset read as its own class. Order: total by id.
 async fn i01(db: &Db) -> Value {
-    let all = AnyAsset::all(Asset::query().order_by(Asset::id), db).await.unwrap();
+    let all = AnyAsset::all(Asset::query().order_by(Asset::id), db)
+        .await
+        .unwrap();
     Value::Array(all.iter().map(|a| json!([id_of(a), class_of(a)])).collect())
 }
 
@@ -86,7 +88,12 @@ async fn i02(db: &Db) -> Value {
 /// I03 create through a subtype writes its own kind; the base writes none.
 async fn i03(db: &Db) -> Value {
     let img = Image::new().name("new.png").create(db).await.unwrap();
-    let clip = Clip::new().name("new.mp4").size(10).create(db).await.unwrap();
+    let clip = Clip::new()
+        .name("new.mp4")
+        .size(10)
+        .create(db)
+        .await
+        .unwrap();
     let vid = Video::new().name("plain.mp4").create(db).await.unwrap();
     let base = Asset::new().name("untyped").create(db).await.unwrap();
     let doc = Document::new().name("new.pdf").create(db).await.unwrap();
@@ -101,9 +108,15 @@ async fn i04(db: &Db) -> Value {
         let a = AnyAsset::find(Id::new(i), db).await.unwrap();
         by_base.push(json!([i, class_of(&a)]));
     }
-    let wrong_image = Image::find(Id::new(6), db).await.map(|_| ()).map_err(|e| label(&e));
+    let wrong_image = Image::find(Id::new(6), db)
+        .await
+        .map(|_| ())
+        .map_err(|e| label(&e));
     let clip_as_video = Video::find(Id::new(4), db).await.map(|v| v.kind.as_db());
-    let video_as_clip = Clip::find(Id::new(3), db).await.map(|_| ()).map_err(|e| label(&e));
+    let video_as_clip = Clip::find(Id::new(3), db)
+        .await
+        .map(|_| ())
+        .map_err(|e| label(&e));
     json!({"by_base": by_base, "image_for_doc": wrong_image.err(), "clip_as_video": clip_as_video.ok(),
            "video_as_clip": video_as_clip.err()})
 }
@@ -113,10 +126,20 @@ async fn i05(db: &Db) -> Value {
     let img = Image::find(Id::new(1), db).await.unwrap();
     let doc: Document = img.becomes().unwrap();
     let kept = doc.kind.as_db();
-    let saved_kept = Asset::find(Id::new(1), db).await.unwrap().kind.map(|k| k.as_db());
+    let saved_kept = Asset::find(Id::new(1), db)
+        .await
+        .unwrap()
+        .kind
+        .map(|k| k.as_db());
     let banner = Image::find(Id::new(2), db).await.unwrap();
     let flipped = banner.becomes_as::<Document>().unwrap().kind.as_db();
-    banner.becomes_as_changes::<Document>().unwrap().name("banner.pdf").update(db).await.unwrap();
+    banner
+        .becomes_as_changes::<Document>()
+        .unwrap()
+        .name("banner.pdf")
+        .update(db)
+        .await
+        .unwrap();
     let after = Asset::find(Id::new(2), db).await.unwrap();
     json!({"becomes_kind": kept, "db_after_becomes": saved_kept, "becomes_bang_kind": flipped,
            "db_after_bang_save": [kname(after.kind), after.name]})
@@ -124,8 +147,18 @@ async fn i05(db: &Db) -> Value {
 
 /// I06 bulk writes through a subtype touch only its kinds.
 async fn i06(db: &Db) -> Value {
-    let n = Video::filter(Video::size.gt(1000)).change().size(Video::size + 1).update_all(db).await.unwrap();
-    let sizes: Vec<(Id<Asset>, i32)> = Asset::query().order_by(Asset::id).select((Asset::id, Asset::size)).all(db).await.unwrap();
+    let n = Video::filter(Video::size.gt(1000))
+        .change()
+        .size(Video::size + 1)
+        .update_all(db)
+        .await
+        .unwrap();
+    let sizes: Vec<(Id<Asset>, i32)> = Asset::query()
+        .order_by(Asset::id)
+        .select((Asset::id, Asset::size))
+        .all(db)
+        .await
+        .unwrap();
     json!({"n": n, "sizes": sizes.iter().map(|(i, s)| json!([i.get(), s])).collect::<Vec<_>>()})
 }
 
@@ -133,22 +166,40 @@ async fn i06(db: &Db) -> Value {
 async fn i07(db: &Db) -> Value {
     raw::execute("INSERT INTO assets (id, kind, name, size, created_at, updated_at) VALUES (99, 'Bogus', 'bogus', 0, '2026-03-01 12:00:00.000000', '2026-03-01 12:00:00.000000')")
         .run(db).await.unwrap();
-    let all = AnyAsset::all(Asset::query(), db).await.map(|_| ()).map_err(|e| label(&e));
+    let all = AnyAsset::all(Asset::query(), db)
+        .await
+        .map(|_| ())
+        .map_err(|e| label(&e));
     let images = Image::query().count(db).await.unwrap();
-    raw::execute("DELETE FROM assets WHERE id = 99").run(db).await.unwrap();
+    raw::execute("DELETE FROM assets WHERE id = 99")
+        .run(db)
+        .await
+        .unwrap();
     json!({"all": all.err(), "images_ok": images})
 }
 
 /// I08 delete_all through a subtype keeps the siblings.
 async fn i08(db: &Db) -> Value {
-    let n = Clip::filter(Clip::size.lt(2000)).delete_all(db).await.unwrap();
-    let left = Asset::filter(Asset::kind.eq(Kind::Clip)).ids(db).await.unwrap();
+    let n = Clip::filter(Clip::size.lt(2000))
+        .delete_all(db)
+        .await
+        .unwrap();
+    let left = Asset::filter(Asset::kind.eq(Kind::Clip))
+        .ids(db)
+        .await
+        .unwrap();
     json!({"deleted": n, "clips_left": ids(&left), "videos": Video::query().count(db).await.unwrap()})
 }
 
 /// I09 an association to a subtype reads the subtype's kinds only.
 async fn i09(db: &Db) -> Value {
-    let folders = Folder::query().with(Folder::videos).with(Folder::assets).order_by(Folder::id).all(db).await.unwrap();
+    let folders = Folder::query()
+        .with(Folder::videos)
+        .with(Folder::assets)
+        .order_by(Folder::id)
+        .all(db)
+        .await
+        .unwrap();
     Value::Array(
         folders
             .iter()
@@ -181,7 +232,9 @@ impl Content for Essay {
 
 /// I10 STI under an abstract class: the base_class is Article, Content has no table.
 async fn i10(db: &Db) -> Value {
-    let all = AnyArticle::all(Article::query().order_by(Article::id), db).await.unwrap();
+    let all = AnyArticle::all(Article::query().order_by(Article::id), db)
+        .await
+        .unwrap();
     Value::Array(
         all.iter()
             .map(|a| match a {
@@ -219,8 +272,17 @@ async fn i12(db: &Db) -> Value {
 
 /// I13 polymorphic over STI: what is stored, and what loads. Order: total by note id.
 async fn i13(db: &Db) -> Value {
-    let notes = Note::query().with(Note::subject).order_by(Note::id).all(db).await.unwrap();
-    let stored: Vec<(i64, String)> = raw::query::<(i64, String)>("SELECT id, subject_type FROM notes ORDER BY id").all(db).await.unwrap();
+    let notes = Note::query()
+        .with(Note::subject)
+        .order_by(Note::id)
+        .all(db)
+        .await
+        .unwrap();
+    let stored: Vec<(i64, String)> =
+        raw::query::<(i64, String)>("SELECT id, subject_type FROM notes ORDER BY id")
+            .all(db)
+            .await
+            .unwrap();
     json!({"stored": stored, "loaded": notes.iter().map(|n| match n.subject() {
         NoteSubjectRecord::Asset(a) => json!(["Asset", a.id.get(), kname(a.kind)]),
         NoteSubjectRecord::Article(a) => json!(["Article", a.id.get(), a.title]),
@@ -230,22 +292,51 @@ async fn i13(db: &Db) -> Value {
 /// I14 a note written for a subtype stores the base class name.
 async fn i14(db: &Db) -> Value {
     let clip = Clip::find(Id::new(5), db).await.unwrap();
-    let n = Note::new().subject(Id::<Asset>::new(*clip.id.get())).body("on a clip").create(db).await.unwrap();
-    let stored: Vec<(String,)> = raw::query::<(String,)>("SELECT subject_type FROM notes WHERE body = 'on a clip'").all(db).await.unwrap();
-    let on_assets = Note::filter(Note::subject.is_a::<Asset>()).count(db).await.unwrap();
+    let n = Note::new()
+        .subject(Id::<Asset>::new(*clip.id.get()))
+        .body("on a clip")
+        .create(db)
+        .await
+        .unwrap();
+    let stored: Vec<(String,)> =
+        raw::query::<(String,)>("SELECT subject_type FROM notes WHERE body = 'on a clip'")
+            .all(db)
+            .await
+            .unwrap();
+    let on_assets = Note::filter(Note::subject.is_a::<Asset>())
+        .count(db)
+        .await
+        .unwrap();
     json!({"stored": stored[0].0, "id": n.id.get(), "on_assets": on_assets})
 }
 
 /// I15 two subtypes in one query (`or`). Order: total by id.
 async fn i15(db: &Db) -> Value {
-    let rows = Image::query().widen::<Asset>().or(Document::query().widen::<Asset>()).order_by(Asset::id).all(db).await.unwrap();
-    json!(rows.iter().map(|a| json!([a.id.get(), kname(a.kind)])).collect::<Vec<_>>())
+    let rows = Image::query()
+        .widen::<Asset>()
+        .or(Document::query().widen::<Asset>())
+        .order_by(Asset::id)
+        .all(db)
+        .await
+        .unwrap();
+    json!(rows
+        .iter()
+        .map(|a| json!([a.id.get(), kname(a.kind)]))
+        .collect::<Vec<_>>())
 }
 
 /// I16 rows per kind (NULL included). Order: total by kind, NULL first.
 async fn i16(db: &Db) -> Value {
-    let g: Vec<(Option<Kind>, i64)> = Asset::query().group_by(Asset::kind).select((Asset::kind, count())).all(db).await.unwrap();
-    let mut g: Vec<(Option<&str>, i64)> = g.into_iter().map(|(k, n)| (k.map(|k| k.as_db()), n)).collect();
+    let g: Vec<(Option<Kind>, i64)> = Asset::query()
+        .group_by(Asset::kind)
+        .select((Asset::kind, count()))
+        .all(db)
+        .await
+        .unwrap();
+    let mut g: Vec<(Option<&str>, i64)> = g
+        .into_iter()
+        .map(|(k, n)| (k.map(|k| k.as_db()), n))
+        .collect();
     g.sort();
     json!(g)
 }
@@ -261,10 +352,25 @@ async fn i17(db: &Db) -> Value {
 /// I18 a polymorphic reference whose target row is gone: `optional()` loads it as nil (Rails' default).
 async fn i18(db: &Db) -> Value {
     let doc = Document::find(Id::new(7), db).await.unwrap();
-    Note::new().subject(Id::<Asset>::new(*doc.id.get())).body("on readme").create(db).await.unwrap();
+    Note::new()
+        .subject(Id::<Asset>::new(*doc.id.get()))
+        .body("on readme")
+        .create(db)
+        .await
+        .unwrap();
     doc.delete(db).await.unwrap();
-    let strict = Note::query().with(Note::subject).all(db).await.map(|_| ()).map_err(|e| label(&e));
-    let notes = Note::query().with(Note::subject.optional()).order_by(Note::id).all(db).await.unwrap();
+    let strict = Note::query()
+        .with(Note::subject)
+        .all(db)
+        .await
+        .map(|_| ())
+        .map_err(|e| label(&e));
+    let notes = Note::query()
+        .with(Note::subject.optional())
+        .order_by(Note::id)
+        .all(db)
+        .await
+        .unwrap();
     json!({"strict": strict.err(), "loaded": notes.iter().map(|n| match n.subject() {
         Some(NoteSubjectRecord::Asset(a)) => json!(["Asset", a.id.get()]),
         Some(NoteSubjectRecord::Article(a)) => json!(["Article", a.id.get()]),

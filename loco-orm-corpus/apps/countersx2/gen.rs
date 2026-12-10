@@ -7,7 +7,9 @@ const SEED: &str = "2026-02-01 00:00:00.000000";
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, name, posts) in [(1i64, "Ann", 2i32), (2, "Bo", 1)] {
         sqlx::query("INSERT INTO authors (id, name, posts_count, created_at, updated_at) VALUES (?,?,?,?,?)")
@@ -24,13 +26,27 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
             .bind(id).bind(author).bind(title).bind(comments).bind(tags).bind(SEED).bind(SEED).execute(&mut *tx).await?;
     }
     for (id, post, body) in [(1i64, 1i64, "c1"), (2, 1, "c2"), (3, 2, "c3")] {
-        sqlx::query("INSERT INTO comments (id, post_id, body) VALUES (?,?,?)").bind(id).bind(post).bind(body).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO comments (id, post_id, body) VALUES (?,?,?)")
+            .bind(id)
+            .bind(post)
+            .bind(body)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, label) in [(1i64, "t1"), (2, "t2"), (3, "t3")] {
-        sqlx::query("INSERT INTO tags (id, label) VALUES (?,?)").bind(id).bind(label).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO tags (id, label) VALUES (?,?)")
+            .bind(id)
+            .bind(label)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, post, tag) in [(1i64, 1i64, 1i64), (2, 1, 2), (3, 2, 1)] {
-        sqlx::query("INSERT INTO post_tags (id, post_id, tag_id) VALUES (?,?,?)").bind(id).bind(post).bind(tag).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO post_tags (id, post_id, tag_id) VALUES (?,?,?)")
+            .bind(id)
+            .bind(post)
+            .bind(tag)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await
 }

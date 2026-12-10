@@ -29,7 +29,7 @@ impl Change for CreateFleet {
             t.integer("seats");
             t.big_integer("daily_cents");
             t.string("status").limit(16);
-            t.json("specs");
+            t.jsonb("specs");
             t.timestamp("created_at");
             t.unique("plate");
             t.check(
@@ -86,7 +86,7 @@ impl Change for CreateFleetPg {
                 e.string();
             });
             t.composite("km_band", "floatrange");
-            t.json("attrs");
+            t.jsonb("attrs");
             t.primary_key(["vehicle_id"]);
             t.foreign_key("vehicle_id", "vehicles", "id");
         });

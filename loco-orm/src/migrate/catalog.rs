@@ -399,14 +399,6 @@ impl Catalog {
                     for fk in &mut table.def.foreign_keys {
                         to.clone_into(&mut fk.table);
                     }
-                    // A derived check name (`ck_<table>_<name>`) follows the table too,
-                    // as the derived index names do.
-                    let old = format!("ck_{from}_");
-                    for check in &mut table.def.checks {
-                        if let Some(rest) = check.name.strip_prefix(&old) {
-                            check.name = crate::render::ddl::short_name(&format!("ck_{to}_{rest}"));
-                        }
-                    }
                     self.tables.insert(to.clone(), table);
                 }
                 for table in self.tables.values_mut() {
@@ -730,6 +722,32 @@ impl Catalog {
         }
         let Some(op) = self.checked(op)? else {
             return Ok(Vec::new());
+        };
+        // Rails' SQLite `change_column` redefines the column from the given options alone
+        // (`sqlite3/schema_definitions.rb`: `@columns_hash[name] = nil; column(name, type, **options)`): without
+        // `null:` it is nullable, without `default:` it has none. PostgreSQL leaves both alone.
+        let op = match op {
+            DdlOp::ChangeColumn {
+                table,
+                column,
+                using,
+            } if dialect == Dialect::Sqlite && (column.keep_null || column.keep_default) => {
+                let mut column = column.clone();
+                if column.keep_null {
+                    column.null = true;
+                }
+                if column.keep_default {
+                    column.default = None;
+                }
+                column.keep_null = false;
+                column.keep_default = false;
+                DdlOp::ChangeColumn {
+                    table: table.clone(),
+                    column,
+                    using: using.clone(),
+                }
+            }
+            other => other.clone(),
         };
         let op = &op;
         let renamed = match op {

@@ -25,13 +25,42 @@ def canon(v):
                       default=lambda b: {"blob": b.hex()} if isinstance(b, (bytes, bytearray)) else str(b))
 
 
+_CTX = {"app": None, "dialect": "sqlite"}
+
+
+# D1854 (cosmetic, SQLite only): the `migrations` app reads every table's CREATE TABLE text. Loco writes `( "id" integer NOT NULL PRIMARY KEY
+# AUTOINCREMENT, .. NULL )`, Rails `("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, ..)`: the same table, spelled differently, and moving it
+# means re-blessing every SQLite DDL snapshot. The text is reduced to its CHECK constraints (the column list, indexes and foreign keys, which
+# carry the schema, are compared as they are). D1861 items 1-3 are done, so nothing else is removed from either side.
+_CHECK = re.compile(r"(?:constraint (\w+) )?check \(((?:[^()]|\([^()]*\))*)\)")
+
+
+def expected_diff(app, dialect, value):
+    if app != "migrations" or dialect != "sqlite":
+        return value
+
+    def walk(v):
+        if isinstance(v, dict):
+            out = {}
+            for k, x in v.items():
+                if k == "sql" and isinstance(x, list):
+                    checks = [f"{n or '~'}|{e}" for sql in x for n, e in _CHECK.findall(sql)]
+                    out["checks"] = sorted(checks)
+                else:
+                    out[k] = walk(x)
+            return out
+        return v
+
+    return walk(value)
+
+
 def lines(cmd, **kw):
     p = subprocess.run(cmd, capture_output=True, text=True, **kw)
     out = {}
     for ln in p.stdout.splitlines():
         if ln.startswith("{"):
             d = json.loads(ln)
-            out[d["step"]] = canon(d["value"])
+            out[d["step"]] = canon(expected_diff(_CTX["app"], _CTX["dialect"], d["value"]))
     return out, p.returncode, p.stderr
 
 
@@ -78,6 +107,7 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         "encrypt": ({f"EN{i:02}" for i in range(1, 16)}, {"people": ["bio", "note", "original_email"]}),
         "tokens": ({f"T{i:02}" for i in range(1, 19)}, {"users": ["token", "auth_token", "password_digest", "recovery_password_digest"]}),  # D1868: random tokens and bcrypt salts differ on every run
         "tokensx2": ({f"X{i:02}" for i in range(1, 10)}, {"users": ["token", "init_token"]}),  # D2100: random secure tokens differ on every run
+        "securepass2": ({f"P{i:02}" for i in range(1, 8)}, {"users": ["password_digest", "recovery_password_digest", "pin_digest"]}),  # D2107: bcrypt salts differ on every run
         "vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id", "id"]}),
@@ -355,6 +385,7 @@ def main():
     ap.add_argument("--pg", default=None, help="admin postgres:// URL: run the PG tier (D646)")
     ap.add_argument("--unordered", default="", help="comma list of tables compared without their surrogate pk (concurrent steps)")
     a = ap.parse_args()
+    _CTX.update(app=a.app, dialect="postgres" if a.pg else "sqlite")
     steps = [s for s in a.steps.split(",") if s]
     if a.app in ISOLATE and not steps:
         base_wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")

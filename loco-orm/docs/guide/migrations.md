@@ -1173,4 +1173,4 @@ names its columns with Rails' `singularize` (`people` is `person_id`).
 `add_reference`, `t.references` and `t.morph` make a `bigint` column on PostgreSQL and an `integer` one on SQLite (Rails' own
 `references` types; the key type is not inferred from the target). `change_column` changes the type and, like Rails'
 PostgreSQL adapter, leaves nullability and the default alone unless the builder says them: `null()`, `not_null()`, `default(..)`.
-On SQLite Rails rebuilds the column from the given options only (a bare call drops NOT NULL and the default); Loco keeps both.
+On SQLite Rails rebuilds the column from the given options only (a bare call drops NOT NULL and the default); Loco follows Rails there too.

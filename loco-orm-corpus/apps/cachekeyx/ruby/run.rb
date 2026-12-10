@@ -61,7 +61,10 @@ STEPS["CK02"] = lambda do
   n3.update!(title: "gamma2")
   v4 = VNote.find(4)
   v4.touch(time: whenx)
-  { touched: keys(n2), before: before, updated: keys(n3), versioned_touched: keys(v4) }
+  blank_before = keys(Note.find(5))
+  n5 = Note.find(5)
+  n5.update!(title: "epsilon2")
+  { touched: keys(n2), before: before, updated: keys(n3), versioned_touched: keys(v4), blank_before: blank_before, blank_updated: keys(n5) }
 end
 
 STEPS["CK03"] = lambda do
@@ -86,7 +89,7 @@ STEPS["CK06"] = lambda do
 end
 
 STEPS["CK07"] = lambda do
-  Note.order(:id).map { |n| [n.id, n.title, n.updated_at.utc.strftime("%Y-%m-%dT%H:%M:%S.%6NZ")] }
+  Note.order(:id).map { |n| [n.id, n.title, n.updated_at&.utc&.strftime("%Y-%m-%dT%H:%M:%S.%6NZ")] }
 end
 
 STEPS.sort_by { |id, _| id }.each do |id, f|

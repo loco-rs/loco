@@ -292,8 +292,8 @@ fn snapshots() {
                     .select(Photo::url)
                     .to_sql(d)
             }),
-            r#"SELECT "a1_photos"."url" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id" AND "a1_comments"."commentable_type" = ?"#,
-            r#"SELECT "a1_photos"."url" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id" AND "a1_comments"."commentable_type" = $1"#,
+            r#"SELECT "a1_photos"."url" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id""#,
+            r#"SELECT "a1_photos"."url" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id""#,
         ),
         (
             "as join",
@@ -315,8 +315,8 @@ fn snapshots() {
         (
             "as missing",
             Box::new(|d| Post::filter(Post::comments.missing()).to_sql(d)),
-            r#"SELECT "a1_posts"."id", "a1_posts"."author_id", "a1_posts"."title" FROM "a1_posts" WHERE NOT EXISTS(SELECT 1 FROM "a1_comments" WHERE "a1_comments"."commentable_type" = ? AND "a1_comments"."commentable_id" = "a1_posts"."id")"#,
-            r#"SELECT "a1_posts"."id", "a1_posts"."author_id", "a1_posts"."title" FROM "a1_posts" WHERE NOT EXISTS(SELECT 1 FROM "a1_comments" WHERE "a1_comments"."commentable_type" = $1 AND "a1_comments"."commentable_id" = "a1_posts"."id")"#,
+            r#"SELECT "a1_posts"."id", "a1_posts"."author_id", "a1_posts"."title" FROM "a1_posts" LEFT OUTER JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."commentable_id" = "a1_posts"."id" WHERE "a1_comments"."commentable_id" IS NULL"#,
+            r#"SELECT "a1_posts"."id", "a1_posts"."author_id", "a1_posts"."title" FROM "a1_posts" LEFT OUTER JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."commentable_id" = "a1_posts"."id" WHERE "a1_comments"."commentable_id" IS NULL"#,
         ),
         (
             "related count",
@@ -339,8 +339,8 @@ fn snapshots() {
         (
             "source_type exists",
             Box::new(|d| Author::filter(Author::commented_photos.exists()).to_sql(d)),
-            r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" WHERE EXISTS(SELECT 1 FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_photos"."id" = "a1_comments"."commentable_id" WHERE "a1_comments"."commentable_type" = ? AND "a1_comments"."author_id" = "a1_authors"."id")"#,
-            r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" WHERE EXISTS(SELECT 1 FROM "a1_photos" INNER JOIN "a1_comments" ON "a1_photos"."id" = "a1_comments"."commentable_id" WHERE "a1_comments"."commentable_type" = $1 AND "a1_comments"."author_id" = "a1_authors"."id")"#,
+            r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id" WHERE "a1_photos"."id" IS NOT NULL"#,
+            r#"SELECT "a1_authors"."id", "a1_authors"."name", "a1_authors"."posts_count" FROM "a1_authors" INNER JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."author_id" = "a1_authors"."id" INNER JOIN "a1_photos" ON "a1_photos"."id" = "a1_comments"."commentable_id" WHERE "a1_photos"."id" IS NOT NULL"#,
         ),
         (
             "group by a joined column",
@@ -550,13 +550,22 @@ async fn through_scopes(db: &Db) -> Result<()> {
             .await?),
         ["ann"]
     );
-    assert_eq!(who(by(Author::tags.exists()).all(db).await?), ["ann"]);
     assert_eq!(
-        who(by(Author::commented_photos.exists()).all(db).await?),
+        who(by(Author::tags.exists()).distinct().all(db).await?),
         ["ann"]
     );
     assert_eq!(
-        who(by(Author::commented_posts.exists()).all(db).await?),
+        who(by(Author::commented_photos.exists())
+            .distinct()
+            .all(db)
+            .await?),
+        ["ann"]
+    );
+    assert_eq!(
+        who(by(Author::commented_posts.exists())
+            .distinct()
+            .all(db)
+            .await?),
         ["ann", "bob"]
     );
     assert_eq!(who(by(Author::badge.missing()).all(db).await?), ["bob"]);

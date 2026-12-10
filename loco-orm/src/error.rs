@@ -265,6 +265,9 @@ pub struct ValidationErrors {
     explicit: Vec<usize>,
     /// The attempted value of some entries (Rails `errors.details[:email]` `value:`), by index.
     values: Vec<(usize, serde_json::Value)>,
+    /// The attempted value as text, by entry index: what a message's `%{value}` reads (Rails
+    /// `generate_message` passes `value:` for every rule).
+    shown: Vec<(usize, String)>,
 }
 
 impl ValidationErrors {
@@ -294,6 +297,23 @@ impl ValidationErrors {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Record the attempted value of every entry added since the set held `from` entries.
+    #[doc(hidden)]
+    pub fn stamp_shown(&mut self, from: usize, text: &str) {
+        for at in from..self.errors.len() {
+            self.shown.push((at, text.to_owned()));
+        }
+    }
+
+    /// The attempted value of entry `index` as text, where the rule recorded one.
+    #[must_use]
+    pub fn shown_at(&self, index: usize) -> Option<&str> {
+        self.shown
+            .iter()
+            .find(|(at, _)| *at == index)
+            .map(|(_, t)| t.as_str())
     }
 
     /// Record a failure for a column: `errors.add(Review::rating, "must be 1 to 5")`.
@@ -397,6 +417,7 @@ impl ValidationErrors {
     pub(crate) fn forgive(&mut self, name: &str, kind: &ErrorKind) {
         let mut kept = 0;
         let mut explicit = Vec::new();
+        let mut shown = Vec::new();
         let mut errors = Vec::new();
         for (at, entry) in std::mem::take(&mut self.errors).into_iter().enumerate() {
             if entry.0 == name && &entry.1 == kind {
@@ -405,11 +426,15 @@ impl ValidationErrors {
             if self.explicit.contains(&at) {
                 explicit.push(kept);
             }
+            if let Some(t) = self.shown_at(at) {
+                shown.push((kept, t.to_owned()));
+            }
             errors.push(entry);
             kept += 1;
         }
         self.errors = errors;
         self.explicit = explicit;
+        self.shown = shown;
     }
 
     /// File a failure as is.
@@ -434,6 +459,7 @@ impl ValidationErrors {
         let mut gone = Vec::new();
         let mut kept = 0;
         let mut explicit = Vec::new();
+        let mut shown = Vec::new();
         let mut errors = Vec::new();
         for (at, entry) in std::mem::take(&mut self.errors).into_iter().enumerate() {
             if matches(&entry.0, &entry.1) {
@@ -443,11 +469,15 @@ impl ValidationErrors {
             if self.explicit.contains(&at) {
                 explicit.push(kept);
             }
+            if let Some(t) = self.shown_at(at) {
+                shown.push((kept, t.to_owned()));
+            }
             errors.push(entry);
             kept += 1;
         }
         self.errors = errors;
         self.explicit = explicit;
+        self.shown = shown;
         gone
     }
 
@@ -496,6 +526,9 @@ impl ValidationErrors {
         if other.explicit.contains(&index) {
             self.explicit.push(at);
         }
+        if let Some(t) = other.shown_at(index) {
+            self.shown.push((at, t.to_owned()));
+        }
         true
     }
 
@@ -535,6 +568,8 @@ impl ValidationErrors {
         let base = self.errors.len();
         self.explicit
             .extend(other.explicit.iter().map(|i| i + base));
+        self.shown
+            .extend(other.shown.iter().map(|(i, t)| (i + base, t.clone())));
         self.errors.append(&mut other.errors);
     }
 
@@ -804,7 +839,11 @@ pub enum Error {
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
     /// Optimistic lock failure. `action` is Rails' `attempted_action`: `update`, `destroy` or `touch`.
-    Stale { model: &'static str, key: String, action: &'static str },
+    Stale {
+        model: &'static str,
+        key: String,
+        action: &'static str,
+    },
     /// A `before_*` hook stopped the write (Rails `throw :abort`: `save` answers false,
     /// `save!` raises `RecordNotSaved`). No statement was sent.
     Aborted { model: &'static str, operation: Op },
@@ -1235,7 +1274,7 @@ impl fmt::Display for Error {
             Self::ReadOnly { sql } => write!(f, "Write query attempted while in readonly mode: {sql}"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
             Self::MissingAttribute { model, column } => {
-                write!(f, "{model}: missing attribute '{column}'")
+                write!(f, "missing attribute '{column}' for {model}")
             }
             Self::TransactionIsolation(reason) => write!(f, "transaction isolation: {reason}"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),

@@ -298,6 +298,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     assert_eq!(left, 4);
     let with_items = Purchase::query()
         .filter(Purchase::items.exists())
+        .distinct()
         .order_by(Purchase::shop_id.asc())
         .order_by(Purchase::id.asc())
         .all(db)

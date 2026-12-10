@@ -55,9 +55,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     Person::new().name("Ed").level(1).create(db).await?;
 
-    // Rails `Person.where.associated(:reports)`.
+    // Rails `Person.where.associated(:reports)` joins: a boss with two reports is two rows, `.distinct` makes it one (D1891).
     assert_eq!(
         names(Person::filter(Person::reports.exists()), db).await,
+        ["Ann", "Ann", "Bob"]
+    );
+    assert_eq!(
+        names(Person::filter(Person::reports.exists()).distinct(), db).await,
         ["Ann", "Bob"]
     );
     // Rails `Person.where.missing(:reports)`.
@@ -90,7 +94,9 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     // Combined with a filter on the outer row, which must stay the outer row.
     assert_eq!(
         names(
-            Person::filter(Person::reports.exists()).filter(Person::level.eq(3)),
+            Person::filter(Person::reports.exists())
+                .filter(Person::level.eq(3))
+                .distinct(),
             db
         )
         .await,

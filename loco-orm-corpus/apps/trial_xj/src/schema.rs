@@ -32,7 +32,8 @@ impl Change for CreateTracker {
             t.references("assignee_id", "users").null();
             t.string("title").limit(120);
             t.text("body").null();
-            t.enum_text("state", ["open", "in_progress", "resolved", "closed"]).default("open");
+            t.enum_text("state", ["open", "in_progress", "resolved", "closed"])
+                .default("open");
             t.integer("priority").default(2);
             t.integer("comments_count").default(0);
             t.timestamp("deleted_at").null();

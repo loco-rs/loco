@@ -1,0 +1,209 @@
+//! `has_many :through` as Rails (unit XE, D1929): `create` through a scoped relation fills the new target from the scope
+//! (`has_many :vips, -> { where(vip: true) }, through: ..` builds a vip), `delete` / `clear` of join rows nothing watches is one
+//! `DELETE` and no read of the rows first (`delete_all`), and the `source_type` test sits in the `ON` of the join to the through
+//! table, so `where.missing` over it does not see the other types' rows (`LEFT JOIN taggings ON taggings.taggable_type = 'Video'
+//! AND ..`). Corpus `throughx` diffs 14 steps against ActiveRecord. SQLite always, Postgres when `ORM_PG_URL` is set.
+
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+use std::sync::Mutex;
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+static VERBS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+#[model(table = "xe_th_doctors")]
+#[has_many(appointments: Appointment)]
+#[has_many(vips: Patient, through = appointments, source = patient, scope = |q| q.filter(Patient::vip.eq(true)))]
+#[has_many(patients: Patient, through = appointments, source = patient)]
+pub struct Doctor {
+    pub id: Id<Doctor>,
+    pub name: String,
+}
+
+#[model(table = "xe_th_patients")]
+pub struct Patient {
+    pub id: Id<Patient>,
+    pub name: String,
+    #[column(default, initial = no)]
+    pub vip: bool,
+}
+
+fn no() -> bool {
+    false
+}
+
+#[model(table = "xe_th_appointments")]
+#[belongs_to(doctor: Doctor)]
+#[belongs_to(patient: Patient)]
+pub struct Appointment {
+    pub id: Id<Appointment>,
+    pub doctor_id: Id<Doctor>,
+    pub patient_id: Id<Patient>,
+}
+
+#[model(table = "xe_th_tags")]
+#[has_many(taggings: Tagging)]
+#[has_many(videos: Video, through = taggings, source = taggable, source_type = Video)]
+pub struct Tag {
+    pub id: Id<Tag>,
+    pub name: String,
+}
+
+#[model(table = "xe_th_videos")]
+pub struct Video {
+    pub id: Id<Video>,
+    pub title: String,
+}
+
+#[model(table = "xe_th_posts")]
+pub struct Post {
+    pub id: Id<Post>,
+    pub title: String,
+}
+
+#[model(table = "xe_th_taggings")]
+#[belongs_to(tag: Tag)]
+pub struct Tagging {
+    pub id: Id<Tagging>,
+    pub tag_id: Id<Tag>,
+    #[morph_to(Post, Video)]
+    pub taggable: TaggingTaggable,
+}
+
+const SQLITE_DDL: [&str; 7] = [
+    "CREATE TABLE xe_th_doctors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE xe_th_patients (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, vip INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE xe_th_appointments (id INTEGER PRIMARY KEY AUTOINCREMENT, doctor_id INTEGER NOT NULL, patient_id INTEGER NOT NULL)",
+    "CREATE TABLE xe_th_tags (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    "CREATE TABLE xe_th_videos (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)",
+    "CREATE TABLE xe_th_posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL)",
+    "CREATE TABLE xe_th_taggings (id INTEGER PRIMARY KEY AUTOINCREMENT, tag_id INTEGER NOT NULL, taggable_type TEXT NOT NULL, taggable_id INTEGER NOT NULL)",
+];
+const POSTGRES_DDL: [&str; 14] = [
+    "DROP TABLE IF EXISTS xe_th_doctors",
+    "DROP TABLE IF EXISTS xe_th_patients",
+    "DROP TABLE IF EXISTS xe_th_appointments",
+    "DROP TABLE IF EXISTS xe_th_tags",
+    "DROP TABLE IF EXISTS xe_th_videos",
+    "DROP TABLE IF EXISTS xe_th_posts",
+    "DROP TABLE IF EXISTS xe_th_taggings",
+    "CREATE TABLE xe_th_doctors (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE xe_th_patients (id bigserial PRIMARY KEY, name text NOT NULL, vip boolean NOT NULL DEFAULT false)",
+    "CREATE TABLE xe_th_appointments (id bigserial PRIMARY KEY, doctor_id bigint NOT NULL, patient_id bigint NOT NULL)",
+    "CREATE TABLE xe_th_tags (id bigserial PRIMARY KEY, name text NOT NULL)",
+    "CREATE TABLE xe_th_videos (id bigserial PRIMARY KEY, title text NOT NULL)",
+    "CREATE TABLE xe_th_posts (id bigserial PRIMARY KEY, title text NOT NULL)",
+    "CREATE TABLE xe_th_taggings (id bigserial PRIMARY KEY, tag_id bigint NOT NULL, taggable_type text NOT NULL, taggable_id bigint NOT NULL)",
+];
+
+fn take() -> Vec<String> {
+    std::mem::take(&mut *VERBS.lock().unwrap())
+}
+
+async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
+    for statement in ddl {
+        raw::execute(statement).run(db).await?;
+    }
+    db.on_statement(|event| {
+        let verb = event
+            .sql()
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .to_uppercase();
+        if matches!(verb.as_str(), "SELECT" | "INSERT" | "UPDATE" | "DELETE") {
+            VERBS.lock().unwrap().push(verb);
+        }
+    });
+    let house = Doctor::new().name("House").create(db).await?;
+    let ann = Patient::new().name("Ann").vip(true).create(db).await?;
+    let bob = Patient::new().name("Bob").create(db).await?;
+
+    // `create` through a scoped relation: the scope's equality fills the new target (`vip` is still its default).
+    let hal = house
+        .assoc(Doctor::vips)
+        .create(Patient::new().name("Hal"), db)
+        .await?;
+    assert!(hal.vip);
+    let plain = house
+        .assoc(Doctor::patients)
+        .create(Patient::new().name("Ivy"), db)
+        .await?;
+    assert!(!plain.vip);
+
+    // `delete` and `clear` of join rows nothing watches are one DELETE, with no read of them first.
+    house.assoc(Doctor::patients).push(&ann, db).await?;
+    house.assoc(Doctor::patients).push(&ann, db).await?;
+    house.assoc(Doctor::patients).push(&bob, db).await?;
+    take();
+    house.assoc(Doctor::patients).delete(&ann, db).await?;
+    assert_eq!(take(), ["DELETE"]);
+    assert_eq!(
+        Appointment::filter(Appointment::patient_id.eq(ann.id))
+            .count(db)
+            .await?,
+        0
+    );
+    take();
+    house.assoc(Doctor::patients).clear(db).await?;
+    assert_eq!(take(), ["DELETE"]);
+    assert_eq!(Appointment::query().count(db).await?, 0);
+
+    // `source_type`: the type test is in the join to the through table, so a tag with only post taggings is missing videos,
+    // and one with a video tagging is not.
+    let rust = Tag::new().name("rust").create(db).await?;
+    let sql = Tag::new().name("sql").create(db).await?;
+    let post = Post::new().title("p").create(db).await?;
+    let clip = Video::new().title("v").create(db).await?;
+    Tagging::new()
+        .tag_id(rust.id)
+        .taggable(TaggingTaggable::from(post.id))
+        .create(db)
+        .await?;
+    Tagging::new()
+        .tag_id(rust.id)
+        .taggable(TaggingTaggable::from(clip.id))
+        .create(db)
+        .await?;
+    Tagging::new()
+        .tag_id(sql.id)
+        .taggable(TaggingTaggable::from(post.id))
+        .create(db)
+        .await?;
+    let missing: Vec<String> = Tag::filter(Tag::videos.missing())
+        .order_by(Tag::id)
+        .select(Tag::name)
+        .all(db)
+        .await?;
+    // Rails: LEFT JOIN taggings ON taggable_type = 'Video' ..: only `sql` has no video tagging at all.
+    assert_eq!(missing, ["sql"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn through_writes_and_source_type() -> Result<()> {
+    let db = Db::connect("sqlite::memory:").await?;
+    run(&db, &SQLITE_DDL).await?;
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("xe_through: ORM_PG_URL is not set; the Postgres run is skipped");
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    run(&db, &POSTGRES_DDL).await?;
+    for t in [
+        "doctors",
+        "patients",
+        "appointments",
+        "tags",
+        "videos",
+        "posts",
+        "taggings",
+    ] {
+        raw::execute(&format!("DROP TABLE xe_th_{t}"))
+            .run(&db)
+            .await?;
+    }
+    Ok(())
+}

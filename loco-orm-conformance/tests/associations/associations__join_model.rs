@@ -1219,7 +1219,12 @@ async fn associations__join_model__test_polymorphic_belongs_to() {
         .await
         .unwrap()
         .unwrap();
-    no_queries!("L667", post.taggings().first().map(|t| t.taggable::<loco_orm::__private::Here, _>()));
+    no_queries!(
+        "L667",
+        post.taggings()
+            .first()
+            .map(|t| t.taggable::<loco_orm::__private::Here, _>())
+    );
 }
 
 // `Tagging.all.merge!(includes: :taggable, where: ["taggable_type != ?", "FakeModel"])`: the
