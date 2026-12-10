@@ -291,3 +291,58 @@ async fn adapter__test_foreign_key_violations_on_delete_are_translated_to_specif
     check_err("L414", &r);
     check("L418", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
 }
+
+/// The two `select_all_insert_update_delete` rows: insert, update, select, delete, select with one bound id.
+async fn insert_update_select_delete(db: &loco_orm::Db, keys: [&str; 5]) {
+    let id = raw::insert("INSERT INTO events(id) VALUES (?)")
+        .bind(1_i64)
+        .returning("id")
+        .run(db)
+        .await
+        .unwrap();
+    check(keys[0], &id.unwrap());
+    let updated = raw::execute("UPDATE events SET title = 'foo' WHERE id = ?")
+        .bind(1_i64)
+        .run(db)
+        .await
+        .unwrap();
+    check(keys[1], &i64::try_from(updated).unwrap());
+    let result = raw::select_all("SELECT * FROM events WHERE id = ?")
+        .bind(1_i64)
+        .run(db)
+        .await
+        .unwrap();
+    let first = result.first().map(|r| {
+        let int = |c: Option<&Cast>| match c {
+            Some(Cast::Int(n)) => json!(n),
+            Some(Cast::Text(t)) => json!(t),
+            _ => Value::Null,
+        };
+        json!({ "id": int(r.get("id")), "title": int(r.get("title")) })
+    });
+    check(keys[2], &first.unwrap());
+    let deleted = raw::execute("DELETE FROM events WHERE id = ?")
+        .bind(1_i64)
+        .run(db)
+        .await
+        .unwrap();
+    check(keys[3], &i64::try_from(deleted).unwrap());
+    let result = raw::select_all("SELECT * FROM events WHERE id = ?")
+        .bind(1_i64)
+        .run(db)
+        .await
+        .unwrap();
+    check(keys[4], &result.first().map(|_| 1_i64));
+}
+
+#[tokio::test]
+async fn adapter__test_select_all_insert_update_delete_with_casted_binds() {
+    let cx = Cx::new(&[]).await;
+    insert_update_select_delete(cx.db(), ["L307", "L310", "L313", "L316", "L319"]).await;
+}
+
+#[tokio::test]
+async fn adapter__test_select_all_insert_update_delete_with_binds() {
+    let cx = Cx::new(&[]).await;
+    insert_update_select_delete(cx.db(), ["L327", "L330", "L333", "L336", "L339"]).await;
+}
