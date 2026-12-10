@@ -305,6 +305,7 @@ pub mod __private {
         ChildCheck, ContextName, ModelValidator, Valid, ValidationContext, Validator, CONTEXT,
     };
     pub use crate::write::callbacks::Chain;
+    pub use crate::write::delete_target;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::normalize_binds;
     pub use crate::write::touch_parent_cols;

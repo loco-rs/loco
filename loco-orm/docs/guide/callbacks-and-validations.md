@@ -506,8 +506,8 @@ it to a context.
 # Ok(()) }
 ```
 
-`record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset checks only
-the columns it sets). `errors.associated(Owner::items, results)` files one `is invalid` under the
+`record.valid()` is `valid?` on a loaded record: every rule over every column (a changeset does too since
+D1850: Rails validates the whole record on every save). `errors.associated(Owner::items, results)` files one `is invalid` under the
 relation when any of the associated records' own `validate()` / `valid()` failed (Rails
 `validates_associated`); `associated_with(.., "message")` is `message:`. A `Uuid` key the application
 generates is `#[key] #[column(generate = Uuid::new_v4)] pub id: Uuid`.

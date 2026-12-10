@@ -1076,10 +1076,11 @@ fn change_column(
     }
     // The old default goes first: PostgreSQL casts it with the column, and refuses when it
     // has no automatic cast (`'3'::varchar` to `integer`). The new one is set below.
-    let mut out = vec![
-        format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"),
-        ty_clause,
-    ];
+    let mut out = Vec::new();
+    if !column.keep_default {
+        out.push(format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"));
+    }
+    out.push(ty_clause);
     // Rails changes the nullability only when `null:` is given (`change_column_null_for_alter`).
     if !column.keep_null {
         out.push(format!(
@@ -1091,13 +1092,16 @@ fn change_column(
             }
         ));
     }
-    out.push(match &column.default {
-        Some(default) => format!(
-            "ALTER TABLE {t} ALTER COLUMN {c} SET DEFAULT {}",
-            default_sql(default, dialect)?
-        ),
-        None => format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"),
-    });
+    // Likewise the default (Rails: `if options.key?(:default)`).
+    if !column.keep_default {
+        out.push(match &column.default {
+            Some(default) => format!(
+                "ALTER TABLE {t} ALTER COLUMN {c} SET DEFAULT {}",
+                default_sql(default, dialect)?
+            ),
+            None => format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"),
+        });
+    }
     out.extend(comments(table, std::slice::from_ref(column), dialect));
     Ok(out)
 }

@@ -3203,6 +3203,17 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
     Ok(())
 }
 
+/// A `#[morph_to(.., dependent = delete)]` target: found by its key and deleted through its own delete, not as a
+/// `destroyed_by_association` (Rails `belongs_to polymorphic dependent: :destroy`). A target already gone is skipped.
+#[doc(hidden)]
+pub async fn delete_target<M: Keyed, E: Executor>(key: M::Key, db: &E) -> Result<()> {
+    match M::find(key, db).await {
+        Ok(row) => delete_mode::<M, E>(&row, db, false, Some(false)).await,
+        Err(Error::NotFound { .. }) => Ok(()),
+        Err(other) => Err(other),
+    }
+}
+
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
     delete_mode::<M, E>(record, db, false, None).await
 }
