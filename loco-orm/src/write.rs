@@ -1263,6 +1263,9 @@ pub enum Dependent {
     /// `Error::DeleteRestricted` when a row depends on the record (Rails `restrict_with_exception`,
     /// `ActiveRecord::DeleteRestrictionError`); the delete does not happen.
     RestrictWithException,
+    /// The children are destroyed after the owner's transaction commits, by a job the pool's
+    /// `AsyncDestroyer` takes (Rails `dependent: :destroy_async`).
+    DestroyAsync,
 }
 
 /// Run one `dependent` option of the relation `R` for `source` (SPEC §6.6).
@@ -1313,6 +1316,18 @@ where
                 }));
             }
             Ok(())
+        }
+        Dependent::DestroyAsync => {
+            let children = query.all(db).await?;
+            if children.is_empty() {
+                return Ok(());
+            }
+            let keys = children.iter().map(Keyed::key).collect();
+            crate::async_destroy::enqueue_after_commit(
+                crate::async_destroy::DestroyJob::of::<R::Target>(keys),
+                db,
+            )
+            .await
         }
         Dependent::RestrictWithException => {
             if query.exists(db).await? {
@@ -1444,7 +1459,10 @@ where
     };
     if matches!(
         how,
-        Dependent::Restrict | Dependent::RestrictWithError | Dependent::RestrictWithException
+        Dependent::Restrict
+            | Dependent::RestrictWithError
+            | Dependent::RestrictWithException
+            | Dependent::DestroyAsync
     ) {
         return run_dependent::<R, E>(how, source, db).await;
     }

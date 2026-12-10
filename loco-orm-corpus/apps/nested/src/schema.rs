@@ -49,7 +49,7 @@ impl Change for CreateNested {
             t.id();
             t.string("name").limit(30);
         });
-        for table in ["sheds", "bins", "tags", "locks", "docks"] {
+        for table in ["sheds", "bins", "tags", "locks", "docks", "pegs"] {
             s.create_table(table, |t| {
                 t.id();
                 t.string("name").limit(30);
@@ -142,6 +142,7 @@ pub struct Ship {
 #[has_many(tags: Tag, foreign_key = yard_id, dependent = nullify)]
 #[has_many(locks: Lock, foreign_key = yard_id, dependent = restrict_with_error)]
 #[has_many(docks: Dock, foreign_key = yard_id, dependent = restrict_with_exception)]
+#[has_many(pegs: Peg, foreign_key = yard_id, dependent = destroy_async)]
 pub struct Yard {
     pub id: Id<Yard>,
     pub name: String,
@@ -157,7 +158,7 @@ macro_rules! child {
         }
     )+};
 }
-child!(Shed => "sheds", Bin => "bins", Tag => "tags", Lock => "locks", Dock => "docks");
+child!(Shed => "sheds", Bin => "bins", Tag => "tags", Lock => "locks", Dock => "docks", Peg => "pegs");
 
 #[model(table = "charms", params)]
 pub struct Charm {

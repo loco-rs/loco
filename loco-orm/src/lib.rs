@@ -95,6 +95,8 @@ pub mod types;
 pub mod upsert;
 pub mod validate;
 pub mod write;
+pub mod async_destroy;
+pub use async_destroy::{AsyncDestroyer, DestroyJob};
 
 pub use loco_orm_macros::{cte, db_enum, migrations, model, projection, sti_enum, Row};
 

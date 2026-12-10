@@ -167,6 +167,7 @@ pub struct ConnectOptions {
     copy_threshold: Option<Option<usize>>,
     client_timeout: Option<Duration>,
     replica_url: Option<String>,
+    async_destroyer: Option<Arc<dyn crate::async_destroy::AsyncDestroyer>>,
     replica_max_connections: Option<u32>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
@@ -203,6 +204,7 @@ impl ConnectOptions {
             copy_threshold: None,
             client_timeout: None,
             replica_url: None,
+            async_destroyer: None,
             replica_max_connections: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
@@ -528,6 +530,17 @@ impl ConnectOptions {
     #[must_use]
     pub fn message_verifiers(mut self, verifiers: MessageVerifiers) -> Self {
         self.verifiers = verifiers;
+        self
+    }
+
+    /// Where `dependent: :destroy_async` jobs go once the owner's transaction commits (Rails' Active
+    /// Job queue adapter). Without one the job runs at once, in process, after the commit.
+    #[must_use]
+    pub fn async_destroyer(
+        mut self,
+        destroyer: Arc<dyn crate::async_destroy::AsyncDestroyer>,
+    ) -> Self {
+        self.async_destroyer = Some(destroyer);
         self
     }
 
@@ -1010,6 +1023,8 @@ struct DbInner {
     pool: driver::Pool,
     /// The pool `Replica` reads from; `None` reads the primary.
     replica: Option<driver::Pool>,
+    /// Where `destroy_async` jobs go; `None` runs them in process after the commit.
+    async_destroyer: Option<Arc<dyn crate::async_destroy::AsyncDestroyer>>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     hooks: Arc<Hooks>,
@@ -1436,6 +1451,7 @@ impl Db {
             inner: Arc::new(DbInner {
                 pool,
                 replica,
+                async_destroyer: options.async_destroyer,
                 clock: options.clock,
                 dialect,
                 hooks,
@@ -1601,6 +1617,12 @@ impl Db {
     /// connection and transaction of this pool sees them.
     pub fn set_message_verifiers(&self, verifiers: MessageVerifiers) {
         self.inner.hooks.set_verifiers(verifiers);
+    }
+
+    /// The registered [`AsyncDestroyer`](crate::AsyncDestroyer), if any.
+    #[must_use]
+    pub fn async_destroyer(&self) -> Option<Arc<dyn crate::async_destroy::AsyncDestroyer>> {
+        self.inner.async_destroyer.clone()
     }
 
     /// A read-only executor: the replica pool when `replica_url` was given, the

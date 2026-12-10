@@ -978,3 +978,11 @@ dependent locks exist"): `delete` returns it as `Error::Validation`, and `try_de
 Rails' `destroy` returns false. `dependent = restrict_with_exception` is `Error::DeleteRestricted`
 (label `delete_restricted`, "Cannot delete record because of dependent docks"), Rails' `DeleteRestrictionError`;
 `try_delete` does not swallow it. `dependent = restrict` keeps answering a foreign-key violation.
+
+### 8.4 `dependent = destroy_async` (XC, D1859)
+
+Rails' `dependent: :destroy_async`: destroying the owner does not destroy its children in the same transaction.
+Once that transaction commits, a `DestroyJob` (the children's model, table and keys; `job.run(&db)` destroys them,
+each through its own `delete`) goes to the pool's `AsyncDestroyer`. An app registers one with
+`ConnectOptions::async_destroyer(Arc<dyn AsyncDestroyer>)` and puts the job on its background queue; with none, the job
+runs at once, in process, after the commit (Rails with the `:inline` adapter). A rolled back owner enqueues nothing.

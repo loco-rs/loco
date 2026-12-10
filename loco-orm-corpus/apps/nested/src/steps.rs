@@ -9,7 +9,7 @@ use loco_orm::Graph;
 use serde_json::{json, Value};
 
 use crate::schema::{
-    Bird, BirdParams, Bin, Captain, CaptainParams, Part, PartParams, Amulet, AmuletParams, Charm, CharmParams, Dock, Lock, Shed, Ship, ShipParams, Tag, Toy, ToyParams, Yard,
+    Bird, BirdParams, Bin, Captain, CaptainParams, Part, PartParams, Amulet, AmuletParams, Charm, CharmParams, Peg, Dock, Lock, Shed, Ship, ShipParams, Tag, Toy, ToyParams, Yard,
 };
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
@@ -26,7 +26,7 @@ macro_rules! steps {
 steps! {
     "N01" => n01, "N02" => n02, "N03" => n03, "N04" => n04, "N05" => n05, "N06" => n06,
     "N07" => n07, "N08" => n08, "N09" => n09, "N10" => n10, "N11" => n11, "N12" => n12,
-    "N13" => n13, "N14" => n14, "N15" => n15, "N16" => n16, "N17" => n17, "N18" => n18, "N19" => n19, "N20" => n20, "N21" => n21, "N22" => n22, "N23" => n23, "N24" => n24,
+    "N13" => n13, "N14" => n14, "N15" => n15, "N16" => n16, "N17" => n17, "N18" => n18, "N19" => n19, "N20" => n20, "N21" => n21, "N22" => n22, "N23" => n23, "N24" => n24, "N25" => n25, "N26" => n26,
 }
 
 async fn birds(db: &Db, captain: Id<Captain>) -> Value {
@@ -358,4 +358,31 @@ async fn n24(db: &Db) -> Value {
     let b = Graph::of(&c).nested(Captain::amulets, two).save(db).await;
     json!({"three": a.err().map(|e| label(&e)), "two": b.err().map(|e| label(&e)),
            "amulets": Amulet::query().count(db).await.unwrap()})
+}
+
+/// N25 `dependent: :destroy_async` (Rails with the `:inline` queue): the children are destroyed once the
+/// owner's transaction has committed.
+async fn n25(db: &Db) -> Value {
+    let y = Yard::new().name("async").create(db).await.unwrap();
+    Peg::new().name("a1").yard_id(y.id).create(db).await.unwrap();
+    Peg::new().name("a2").yard_id(y.id).create(db).await.unwrap();
+    let before = Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap();
+    y.delete(db).await.unwrap();
+    json!({"pegs_before": before, "pegs_after": Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap(),
+           "yard": Yard::filter(Yard::name.eq("async")).exists(db).await.unwrap()})
+}
+
+/// N26 an owner whose destroy is rolled back enqueues nothing: its children stay.
+async fn n26(db: &Db) -> Value {
+    let y = Yard::new().name("rolled").create(db).await.unwrap();
+    Peg::new().name("keep-1").yard_id(y.id).create(db).await.unwrap();
+    Peg::new().name("keep-2").yard_id(y.id).create(db).await.unwrap();
+    let r: Result<()> = db
+        .transaction(async |tx| {
+            y.delete(tx).await?;
+            Err(Error::Configuration("rollback".into()))
+        })
+        .await;
+    json!({"failed": r.is_err(), "pegs": Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap(),
+           "yard": Yard::filter(Yard::name.eq("rolled")).exists(db).await.unwrap()})
 }

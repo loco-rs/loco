@@ -1,6 +1,7 @@
 # Nested, ActiveRecord side. `ruby run.rb <sqlite-path|postgres-url> [N01 ..]` prints one
 # {"step","value"} line per step. Loco's migrations own the schema: this file only declares models.
 require "active_record"
+require "active_job"
 require "json"
 
 path, *wanted = ARGV
@@ -49,14 +50,19 @@ class Ship < ActiveRecord::Base
   accepts_nested_attributes_for :captain
 end
 
+ActiveJob::Base.queue_adapter = :inline
+ActiveRecord::Base.destroy_association_async_job = ActiveRecord::DestroyAssociationAsyncJob
+ActiveRecord.queues = { destroy: "default" }
+
 class Yard < ActiveRecord::Base
+  has_many :pegs, dependent: :destroy_async
   has_many :sheds, dependent: :destroy
   has_many :bins, dependent: :delete_all
   has_many :tags, dependent: :nullify
   has_many :locks, dependent: :restrict_with_error
   has_many :docks, dependent: :restrict_with_exception
 end
-%w[Shed Bin Tag Lock Dock].each { |n| Object.const_set(n, Class.new(ActiveRecord::Base) { self.table_name = "#{n.downcase}s" }) }
+%w[Shed Bin Tag Lock Dock Peg].each { |n| Object.const_set(n, Class.new(ActiveRecord::Base) { self.table_name = "#{n.downcase}s" }) }
 
 def label(e)
   case e
@@ -267,6 +273,31 @@ STEPS["N24"] = lambda do
   a = begin; c.update!(amulets_attributes: (0..2).map { |n| { name: "m#{n}" } }); nil; rescue StandardError => e; label(e); end
   b = begin; c.update!(amulets_attributes: (0..1).map { |n| { name: "k#{n}" } }); nil; rescue StandardError => e; label(e); end
   { "three" => a, "two" => b, "amulets" => Amulet.count }
+end
+
+STEPS["N25"] = lambda do
+  y = Yard.create!(name: "async")
+  Peg.create!(name: "a1", yard_id: y.id)
+  Peg.create!(name: "a2", yard_id: y.id)
+  before = Peg.where(yard_id: y.id).count
+  y.destroy
+  { "pegs_before" => before, "pegs_after" => Peg.where(yard_id: y.id).count, "yard" => Yard.exists?(name: "async") }
+end
+
+STEPS["N26"] = lambda do
+  y = Yard.create!(name: "rolled")
+  Peg.create!(name: "keep-1", yard_id: y.id)
+  Peg.create!(name: "keep-2", yard_id: y.id)
+  failed = begin
+    Yard.transaction do
+      y.destroy
+      raise "rollback"
+    end
+    false
+  rescue RuntimeError
+    true
+  end
+  { "failed" => failed, "pegs" => Peg.where(yard_id: y.id).count, "yard" => Yard.exists?(name: "rolled") }
 end
 
 (wanted.empty? ? STEPS.keys : wanted).each do |id|

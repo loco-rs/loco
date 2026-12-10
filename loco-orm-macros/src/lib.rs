@@ -519,6 +519,9 @@ fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Token
         Some("restrict_with_exception") if restrict_word == "Restrict" => {
             quote!(::core::option::Option::Some(#p::Dependent::RestrictWithException))
         }
+        Some("destroy_async") if restrict_word == "Restrict" => {
+            quote!(::core::option::Option::Some(#p::Dependent::DestroyAsync))
+        }
         Some(_) => quote!(::core::option::Option::Some(#p::Dependent::#other)),
         None => quote!(::core::option::Option::None),
     }
@@ -1362,13 +1365,13 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                         "a `belongs_to` `dependent` is `delete` (through the target's own delete) or `delete_all` (one DELETE), run after the owner's DELETE",
                     ));
                 }
-                if !["delete", "delete_all", "nullify", "restrict", "restrict_with_error", "restrict_with_exception"]
+                if !["delete", "delete_all", "nullify", "restrict", "restrict_with_error", "restrict_with_exception", "destroy_async"]
                     .contains(&how.to_string().as_str())
                 {
                     return Err(Error::new(
                         how.span(),
                         "`dependent` is `delete` (each row through its own delete), `delete_all` \
-                         (one DELETE), `nullify`, `restrict`, `restrict_with_error` or `restrict_with_exception`",
+                         (one DELETE), `nullify`, `restrict`, `restrict_with_error`, `restrict_with_exception` or `destroy_async`",
                     ));
                 }
                 decl.dependent = Some(how);
@@ -4689,6 +4692,7 @@ impl<'a> Generator<'a> {
                     "nullify" => quote!(Nullify),
                     "restrict_with_error" => quote!(RestrictWithError),
                     "restrict_with_exception" => quote!(RestrictWithException),
+                    "destroy_async" => quote!(DestroyAsync),
                     _ => quote!(Restrict),
                 };
                 let module = &self.module;
