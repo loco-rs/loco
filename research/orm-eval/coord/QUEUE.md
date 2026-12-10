@@ -79,11 +79,15 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 67. [CLAIMED XG 15:55, D1902] Corpus app "selfref": self-referential associations (parent/children trees, has_many through self join, counter_cache on self, recursive CTE traversal, dependent destroy down a tree, aliasing of the same table twice in joins).
 68. [CLAIMED XH 16:00, D1903] Corpus app "stiassoc": associations declared on STI subclasses and on the base, preload across subclasses, polymorphic to an STI base (stored base_class name), has_many through an STI model.
 69. [CLAIMED XB 16:00, D1904] Corpus app "defaults": DB defaults vs attribute defaults (attribute :x, default: / proc), defaults on new vs create, default functions (now(), gen_random_uuid()) reflected after create (RETURNING), virtual/generated columns read after write.
-70. Corpus app "largedata": text/blob sizes, binary round trip with NUL bytes, very long strings, unicode (4-byte emoji, combining marks) in where/like/order/length per adapter, collation-sensitive ordering.
+70. [CLAIMED XH 16:03, D1908] Corpus app "largedata": text/blob sizes, binary round trip with NUL bytes, very long strings, unicode (4-byte emoji, combining marks) in where/like/order/length per adapter, collation-sensitive ordering.
 71. (post-merge) Write LEFT OUTER JOIN as Rails does (XB D1899 flagged: loco writes LEFT JOIN); re-record the affected SQL snapshots in one commit; drop the explain app's normalisation.
 72. [CLAIMED XA 16:00, D1905] Corpus app "predicates": where with ranges (endless/beginless, exclusive), where.not with NULLs (NOT IN containing NULL, where.not(a: nil, b: 1) NAND semantics), or/and/not combinations and their parenthesisation, where with arrays containing nil, matches/LIKE escaping per adapter.
 73. [CLAIMED XG 16:01, D1906] Corpus app "schemacache": columns_hash/column_names after a migration in-process, reset_column_information, schema cache dump/load, ignored_columns (excluded from select * and errors on write), attribute_names on new vs loaded.
 74. [CLAIMED XJ 16:02, D1907] Corpus app "nplusone": strict_loading_by_default, strict_loading mode :n_plus_one_only, strict_loading on associations (has_many strict_loading: true), action_on_strict_loading_violation log vs raise, preload clearing the violation.
+75. Corpus app "attrtypes": custom attribute types via the attribute API (cast/serialize/deserialize, changed_in_place?), registered types, attribute overriding a DB column type, type of virtual attributes in where/pluck.
+76. Corpus app "datetimes": datetime precision (usec round trip, truncation per adapter), time_zone_aware_attributes, date vs datetime vs time columns, time-only column reads, where with Time/Date/ranges across DST, Date + 1 arithmetic in queries.
+77. Corpus app "bulkwrites": update_all/delete_all with joins, limit, order (subquery forms per adapter), update_counters, update_all with SQL fragments and hashes, touch_all, returned row counts.
+78. Corpus app "txcallbacks": after_commit/after_rollback in nested transactions and savepoints (requires_new), callbacks on records saved twice in one tx, after_commit on destroy, transaction-local state rollback (id/new_record? restored), raise in after_commit.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
