@@ -993,7 +993,7 @@ impl fmt::Display for Error {
                 "Failed to replace {association} because one or more of the new records could not be saved."
             ),
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
-            Self::Validation(errors) => write!(f, "validation failed: {errors}"),
+            Self::Validation(errors) => write!(f, "Validation failed: {}", errors.full_messages().join(", ")),
             Self::Decode {
                 model,
                 column,

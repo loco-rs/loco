@@ -202,3 +202,7 @@ path = "apps/dupclone/src/main.rs"
 [[bin]]
 name = "pagination"
 path = "apps/pagination/src/main.rs"
+
+[[bin]]
+name = "persistx"
+path = "apps/persistx/src/main.rs"

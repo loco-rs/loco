@@ -3632,3 +3632,4 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - D1910 (XB): SQLite stores and reads a `Time` column as Rails does (`2000-01-01 HH:MM:SS[.ffffff]`, bare time still read); guide §515.
 - D1916 (XB): a required column of a `new_from` copy takes a new value; a `#[lock_version]` model starts at 0 in `new()`/`column_defaults()`; `becomes_as_changes` from a NULL discriminator; guide §515.
 - D1921 (XB): `sum`/`minimum`/`maximum`/`average` over a relation with `limit(0)` or an offset above 0 find no row (Rails keeps both on the statement, where they bound the one aggregate row); a limit above 0 still aggregates every row; guide §515.
+- D1932 (XB): `Error::Validation` displays as `RecordInvalid#message`: "Validation failed: " plus the full messages joined with ", " (was "validation failed: title can't be blank; ..."); guide §515.
