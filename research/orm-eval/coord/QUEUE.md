@@ -1,0 +1,26 @@
+# Work queue for the fixed unit pool (third coordinator, from 2026-12-10)
+
+Pool policy (owner, 2026-12-10): a FIXED set of ten Sonnet cloud sessions, XA..XJ (UNITS.md, wave 3).
+Do not create new sessions; when a unit reports done, send it the top unclaimed item below
+(warm build cache, bootstrap already done). Re-use the unit's own branch; give it the next
+free decision number (STATE.json next_decision) per new item. Keep all ten busy at all times.
+
+## Always first after "base pushed" (each unit)
+- merge `claude/zen-cerf-rrf4oa`, rerun own tests, report.
+
+## Unclaimed (top = next)
+1. PG triage, associations rows not run on PG since v104 (after verify 122 records PG results: rows with code r/s in associations).
+2. PG triage, querying + arel rows (same).
+3. PG triage, adapters + persistence + misc rows (same).
+4. Corpus app "marketplace": decimal/money precision, rounding, sums, currency columns; SQLite vs PG numeric behaviour as Rails.
+5. Corpus app "timekeeper": time zones, timestamp precision (6 vs 0), date/time/datetime columns, travel, touch, updated_at on no-op saves.
+6. Corpus app "bulkops": insert_all/upsert_all (unique_by, returning, on_duplicate), update_all/delete_all with joins/limit/order, update_counters, in_batches.update_all.
+7. Corpus app "locks": with_lock, lock!, pessimistic locking SQL, optimistic retries, advisory locks (PG), transaction isolation levels.
+8. Guide claims audit: every "Things that look wrong" / "Unlike Rails" sentence in the guide checked against Rails source; fix code or text.
+9. Compile-error quality: for the 20 most common newcomer mistakes (newcomer-trial-xj.md, KPI5 probes) make the first rustc error name the fix (diagnostic::on_unimplemented, #[deprecated] hints); ui stderr re-recorded on 1.98.
+10. Benchmark: loco-orm-bench vs ActiveRecord on 3 corpus apps (wall time, queries issued); report N+1 or extra-statement regressions as findings with tests.
+
+## Coordinator-only (not for units)
+- bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
+- merge CO 19b555acd after verify 122 (drop duplicate D1954 row).
+- republish status page from verify 122.

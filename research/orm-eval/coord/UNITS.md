@@ -21,6 +21,12 @@ UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column 
 | XE | D1836 / — | xe | session_01GMTETip1hcYfiP6SsQxAaT | corpus differential sweep, apps analytics..messaging (SQLite + PG) |
 | XF | D1837 / — | xf | session_01GMTETijY5BJv3P9mZfESDb | corpus differential sweep, apps museum..warehouse (SQLite + PG) |
 | XG | D1838 / — | xg | session_01GMTETfY5Qb7xy4MWMk6Pd8 | Rails-parity audit of D800-D1699 |
+| XH | D1840 / — | xh | session_01GMTETiyxyhLkXPVv1Kc94G | guide quality: duplicate sections, runnable fences, split querying.md |
+| XI | D1841 / — | xi | session_01GMTETffg4wjdB18wzibMA6 | new corpus apps guild/estate/archive (associations) |
+| XJ | D1842 / 517 | xj | session_01GMTETfq47mEscLphc3u93r | newcomer trial app from the guide only |
+
+Reassigned 14:27: XE -> new corpus apps franchise/catalog/workflow; XF -> geodata/reporting/secrets; XC -> Rails-parity audit D1-D799 (D1839).
+FIXED POOL: these ten sessions only; feed them from coord/QUEUE.md as they finish.
 
 Each must merge claude/zen-cerf-rrf4oa once the coordinator sends "base pushed" (after verify 122).
 
