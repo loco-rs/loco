@@ -19,7 +19,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 8. Guide claims audit: every "Things that look wrong" / "Unlike Rails" sentence in the guide checked against Rails source; fix code or text.
 9. [CLAIMED XA 14:42, D1847] Compile-error quality: for the 20 most common newcomer mistakes (newcomer-trial-xj.md, KPI5 probes) make the first rustc error name the fix (diagnostic::on_unimplemented, #[deprecated] hints); ui stderr re-recorded on 1.98.
 10. Benchmark: loco-orm-bench vs ActiveRecord on 3 corpus apps (wall time, queries issued); report N+1 or extra-statement regressions as findings with tests.
-11. Corpus app "callbacks": full callback order across save/create/update/destroy/touch/commit/rollback, halting with throw(:abort), conditional (if/unless) callbacks, after_*_commit across several records in one transaction, around callbacks.
+11. [CLAIMED XC 14:42, D1848] Corpus app "callbacks": full callback order across save/create/update/destroy/touch/commit/rollback, halting with throw(:abort), conditional (if/unless) callbacks, after_*_commit across several records in one transaction, around callbacks.
 12. Corpus app "validations": uniqueness (scope, case_sensitive, conditions), presence of associations, numericality/length/format/inclusion, custom validators, validate on: contexts, errors.details/full_messages.
 13. Corpus app "attributes": attribute API custom types, normalizes, serialize/store/store_accessor, enum (prefix/suffix/scopes/validate), readonly attributes, attr changes (saved_changes, previous_changes, will_save_change_to).
 14. Corpus app "inheritance": delegated_type, STI with custom inheritance_column, abstract classes, becomes/becomes!, type casting of STI on find, polymorphic over STI.
