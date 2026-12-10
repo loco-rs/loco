@@ -123,7 +123,7 @@ async fn schema_ddl_rows() {
         s.create_table("be_music.songs", |t| {
             t.id();
             t.string("name");
-            t.references("album", "be_music.albums");
+            t.references("album", "be_music.albums").foreign_key(true);
         });
         s.add_index("be_music.songs", "name").name("be_songs_name");
     })
@@ -248,11 +248,11 @@ async fn qualified_index_fk_and_search_path_rows() {
     up(&db, 3, |s| {
         s.create_table("be_q1.posts", |t| {
             t.id();
-            t.references("thing", "be_q1.things");
+            t.references("thing", "be_q1.things").foreign_key(true);
         });
         s.create_table("be_q2.posts", |t| {
             t.id();
-            t.references("thing", "be_q1.things");
+            t.references("thing", "be_q1.things").foreign_key(true);
         });
     })
     .await

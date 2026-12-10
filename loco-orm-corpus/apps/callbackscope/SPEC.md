@@ -7,5 +7,5 @@ ran, in order. Steps C01..C17: `find`, `where`, `pluck`/`ids`/`count`/`exists`/`
 without the filters, update with no change / a qty change / a name change, `valid?` in each context, destroy with a halt and with a
 `dependent: :destroy` child (the child goes first), `save(validate: false)`, `update_columns` and `update_all`, `first_or_create` /
 `first_or_initialize`, `reload`, a partial `select`, counter updates. Conditions are plain Rust inside the closures (Loco has no
-`if:` option). Not covered: `skip_callback` and callbacks inherited by a subclass (see D1925.md).
+`if:` option). `Gadget < Widget` inherits the parent's callbacks and skips one by name; C18 reads saved changes in after callbacks.
 Run: `python3 loco-orm-corpus/scripts/corpus_diff.py callbackscope [--pg ADMIN_URL]`.

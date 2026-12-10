@@ -7,7 +7,7 @@ use std::pin::Pin;
 use loco_orm::prelude::*;
 use serde_json::{json, Value};
 
-use crate::schema::{take_history, Part, Widget};
+use crate::schema::{take_history, Gadget, Part, Widget, WidgetKind};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -29,6 +29,10 @@ pub const ALL: &[(&str, Step)] = &[
     ("C15", |db| Box::pin(logged(c15(db)))),
     ("C16", |db| Box::pin(logged(c16(db)))),
     ("C17", |db| Box::pin(logged(c17(db)))),
+    ("C18", |db| Box::pin(logged(c18(db)))),
+    ("C19", |db| Box::pin(logged(c19(db)))),
+    ("C20", |db| Box::pin(logged(c20(db)))),
+    ("C21", |db| Box::pin(logged(c21(db)))),
 ];
 
 async fn logged(step: impl Future<Output = Value>) -> Value {
@@ -299,4 +303,89 @@ async fn c17(db: &Db) -> Value {
         .unwrap();
     let l2 = take_history();
     json!({"increment": l1, "counters": l2, "qty": widget(1, db).await.qty})
+}
+
+/// C18 saved_changes in after callbacks: a create, an update of qty, an update of name only, a no-op save.
+async fn c18(db: &Db) -> Value {
+    let keep = |v: Vec<String>| -> Vec<String> {
+        v.into_iter()
+            .filter(|e| e.starts_with("as:") || e.starts_with("au:"))
+            .collect()
+    };
+    let w = Widget::new()
+        .name("sc")
+        .qty(2)
+        .status("open")
+        .create(db)
+        .await
+        .unwrap();
+    let l1 = keep(take_history());
+    let w = w.change().qty(3).update(db).await.unwrap();
+    let l2 = keep(take_history());
+    let w = w.change().name("sc2").update(db).await.unwrap();
+    let l3 = keep(take_history());
+    w.change().qty(3).update(db).await.unwrap();
+    let l4 = keep(take_history());
+    json!({"create": l1, "qty": l2, "name": l3, "noop": l4})
+}
+
+/// C19 a subclass takes the callbacks of its parent and skips one by name: create, update, no-op.
+async fn c19(db: &Db) -> Value {
+    let g = Gadget::new()
+        .name(" gad  get ")
+        .qty(2)
+        .status("open")
+        .create(db)
+        .await
+        .unwrap();
+    let l1 = take_history();
+    let g = g.change().qty(3).update(db).await.unwrap();
+    let l2 = take_history();
+    let g = g.change().name("gadget").update(db).await.unwrap();
+    let l3 = take_history();
+    json!({"kind": "Gadget", "name": g.name, "create": l1, "qty": l2, "name_only": l3})
+}
+
+/// C20 loading a subclass row: the parent's find callbacks, then its own; a plain Widget is unaffected.
+async fn c20(db: &Db) -> Value {
+    let _g = Gadget::filter(Gadget::name.eq("gadget"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let l1 = take_history();
+    let gs: Vec<String> = Gadget::filter(Gadget::status.eq("open"))
+        .order_by(Gadget::id)
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|g| g.name)
+        .collect();
+    let l2 = take_history();
+    Widget::new()
+        .name("plain")
+        .qty(1)
+        .status("open")
+        .create(db)
+        .await
+        .unwrap();
+    let l3: Vec<String> = take_history()
+        .into_iter()
+        .filter(|e| e.starts_with("bs") || e.starts_with("gadget"))
+        .collect();
+    json!({"find": l1, "where": [gs, l2], "widget_save": l3})
+}
+
+/// C21 destroying a subclass row runs the parent's destroy callbacks.
+async fn c21(db: &Db) -> Value {
+    let g = Gadget::filter(Gadget::name.eq("gadget"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    take_history();
+    g.delete(db).await.unwrap();
+    let l = take_history();
+    json!({"destroy": l, "gone": !Widget::filter(Widget::name.eq("gadget")).exists(db).await.unwrap()})
 }

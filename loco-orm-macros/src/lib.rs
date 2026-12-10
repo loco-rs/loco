@@ -1630,6 +1630,9 @@ struct MorphInfo {
     /// `touch`: the target row's `updated_at` moves when this record is written (Rails
     /// `belongs_to :x, polymorphic: true, touch: true`).
     touch: bool,
+    /// `dependent = delete`: the target row is deleted, callbacks and dependents with it, after this record
+    /// (Rails `belongs_to :x, polymorphic: true, dependent: :destroy`, `delegated_type .., dependent: :destroy`).
+    dependent: bool,
     /// `touch = col`: the target column that moves with `updated_at` (Rails
     /// `belongs_to :x, polymorphic: true, touch: :wheels_owned_at`, D235).
     touch_columns: Vec<Ident>,
@@ -1814,6 +1817,9 @@ struct FieldInfo {
     /// Marked `#[key]` (not only named `id`).
     key_attr: bool,
     has_default: bool,
+    /// `#[column(default_function)]`: the database fills the column with a function or a sequence
+    /// (a nil assigned to it is no change and is left out of the `INSERT`).
+    default_function: bool,
     managed: bool,
     /// The managed timestamp this field is, when it is one.
     stamp: Option<Stamp>,
@@ -1844,6 +1850,9 @@ struct FieldInfo {
     /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`, D255):
     /// the digest column; the cost is the bcrypt cost.
     secure_password: Option<u32>,
+    /// `secure_password(reset_token(expires_in = secs))`: the password-reset token's life; `None` for
+    /// `reset_token = false` (Rails `has_secure_password reset_token: ..`, default 15 minutes).
+    secure_reset_expires: Option<u64>,
     /// `secure_token(initialize)` (Rails `has_secure_token on: :initialize`): `new()` already holds it.
     secure_initialize: bool,
     /// `#[column(initial = path)]` (D266, Rails `attribute :x, default: -> { .. }`): `Model::new()`
@@ -2558,6 +2567,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut foreign_key = None;
     let mut id_columns: Vec<String> = Vec::new();
     let mut required = None;
+    let mut dependent = false;
     let mut id_text = false;
     for meta in metas {
         let (path, stored) = match &meta {
@@ -2624,6 +2634,19 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
                     .unwrap_or_else(|| Ident::new("touch", pair.path.span()));
                 touch = true;
                 touch_columns.push(option_ident(&key, pair.value.clone())?);
+                continue;
+            }
+            // `dependent = delete`: the target is destroyed with this record.
+            Meta::NameValue(pair) if pair.path.is_ident("dependent") => {
+                match &pair.value {
+                    Expr::Path(value) if value.path.is_ident("delete") => dependent = true,
+                    other => {
+                        return Err(Error::new(
+                            other.span(),
+                            "a `#[morph_to]` `dependent` is `delete` (through the target's own delete)",
+                        ));
+                    }
+                }
                 continue;
             }
             // `foreign_type = imageable_class`, `foreign_key = imageable_identifier`: the two
@@ -2767,6 +2790,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         record_enum,
         targets,
         touch,
+        dependent,
         touch_columns,
         no_from,
         scope,
@@ -2796,12 +2820,16 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut column = name.clone();
     let mut key_attr = false;
     let mut has_default = false;
+    let mut default_function = false;
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
     let mut normalize_nil = false;
     let mut precision: Option<u32> = None;
+    // `#[column(decimal(p, s))]`: the scale Rails rounds an assigned decimal to (D2503).
+    let mut decimal_scale: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
     let mut secure_password: Option<u32> = None;
+    let mut secure_reset_expires: Option<u64> = Some(900);
     let mut secure_initialize = false;
     let mut initial: Option<syn::Path> = None;
     let mut transient = false;
@@ -2827,6 +2855,10 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     .unwrap_or_default();
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
+                    ("default_function", Meta::Path(_)) => {
+                        has_default = true;
+                        default_function = true;
+                    }
                     ("readonly", Meta::Path(_)) => readonly = true,
                     ("generated", Meta::Path(_)) => gen_col = true,
                     ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
@@ -2875,10 +2907,52 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                                         ));
                                     }
                                 }
+                                Meta::NameValue(pair) if pair.path.is_ident("reset_token") => {
+                                    let Expr::Lit(syn::ExprLit {
+                                        lit: syn::Lit::Bool(flag),
+                                        ..
+                                    }) = &pair.value
+                                    else {
+                                        return Err(Error::new(
+                                            pair.value.span(),
+                                            "`reset_token = false` turns the reset token off; `reset_token(expires_in = secs)` sets its life",
+                                        ));
+                                    };
+                                    if !flag.value {
+                                        secure_reset_expires = None;
+                                    }
+                                }
+                                Meta::List(reset) if reset.path.is_ident("reset_token") => {
+                                    for part in reset.parse_args_with(
+                                        Punctuated::<Meta, Token![,]>::parse_terminated,
+                                    )? {
+                                        match &part {
+                                            Meta::NameValue(pair) if pair.path.is_ident("expires_in") => {
+                                                let Expr::Lit(syn::ExprLit {
+                                                    lit: syn::Lit::Int(n),
+                                                    ..
+                                                }) = &pair.value
+                                                else {
+                                                    return Err(Error::new(
+                                                        pair.value.span(),
+                                                        "`expires_in` is a number of seconds",
+                                                    ));
+                                                };
+                                                secure_reset_expires = Some(n.base10_parse()?);
+                                            }
+                                            _ => {
+                                                return Err(Error::new(
+                                                    part.span(),
+                                                    "`reset_token` takes `expires_in = secs`",
+                                                ))
+                                            }
+                                        }
+                                    }
+                                }
                                 _ => {
                                     return Err(Error::new(
                                         inner.span(),
-                                        "`secure_password` takes `cost = n`",
+                                        "`secure_password` takes `cost = n`, `reset_token = false` and `reset_token(expires_in = secs)`",
                                     ))
                                 }
                             }
@@ -2979,7 +3053,24 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                         }
                         char_len = Some(width);
                     }
-                    ("char" | "decimal", Meta::List(_)) | ("max_len", Meta::NameValue(_)) => {}
+                    ("decimal", Meta::List(list)) => {
+                        let nums = list.parse_args_with(
+                            syn::punctuated::Punctuated::<syn::LitInt, syn::Token![,]>::parse_terminated,
+                        )?;
+                        let mut it = nums.iter();
+                        match (it.next(), it.next(), it.next()) {
+                            (Some(_), Some(scale), None) => {
+                                decimal_scale = Some(scale.base10_parse()?)
+                            }
+                            _ => {
+                                return Err(Error::new(
+                                    list.span(),
+                                    "`decimal` takes the precision and the scale, `decimal(12, 2)`",
+                                ))
+                            }
+                        }
+                    }
+                    ("char", Meta::List(_)) | ("max_len", Meta::NameValue(_)) => {}
                     _ => {
                         return Err(Error::new(meta.span(), "unknown `#[column]` option"));
                     }
@@ -3089,8 +3180,8 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         ));
     }
     let timestamp_name = name == "created_at" || name == "updated_at";
-    let implicit =
-        !unmanaged && declared.is_none() && timestamp_name && !nullable && is_timestamp(&ty);
+    // `created_at` / `updated_at` are managed whether the column is NOT NULL or nullable (Rails allows a NULL stamp: D2505).
+    let implicit = !unmanaged && declared.is_none() && timestamp_name && is_timestamp(&ty);
     let stamp = declared.or_else(|| {
         implicit.then(|| {
             if name == "created_at" {
@@ -3174,6 +3265,21 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         let text = format!("::loco_orm::types::{helper}::<{digits}, _>");
         normalize = Some(syn::parse_str::<syn::Path>(&text)?);
     }
+    if let Some(scale) = decimal_scale {
+        if normalize.is_some() {
+            return Err(Error::new(
+                field.span(),
+                "`decimal(p, s)` is a normalizer of its own; it does not go with `normalize = ..` or `precision`",
+            ));
+        }
+        let helper = if nullable {
+            "round_decimal_opt"
+        } else {
+            "round_decimal"
+        };
+        let text = format!("::loco_orm::types::{helper}::<{scale}>");
+        normalize = Some(syn::parse_str::<syn::Path>(&text)?);
+    }
     if let Some(width) = char_len {
         if normalize.is_some() {
             return Err(Error::new(
@@ -3204,6 +3310,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         key: key_attr || name == "id",
         key_attr,
         has_default: has_default || lock_version || gen_col,
+        default_function,
         managed,
         stamp,
         lock_version,
@@ -3217,6 +3324,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         normalize_nil,
         secure_token,
         secure_password,
+        secure_reset_expires,
         secure_initialize,
         initial,
         transient,
@@ -4965,6 +5073,26 @@ impl<'a> Generator<'a> {
                     #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
                 })
             })
+            .chain(self.fields.iter().filter_map(|field| {
+                // `#[morph_to(.., dependent = delete)]`: delete the target row of whichever class the key names.
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                if !morph.dependent {
+                    return None;
+                }
+                let (ident, key_enum) = (&field.ident, &morph.key_enum);
+                let arms = morph.targets.iter().map(|t| {
+                    let (v, ty) = (&t.variant, &t.ty);
+                    quote! { #key_enum::#v(__id) => #p::delete_target::<#ty, E>(::core::clone::Clone::clone(__id), db).await? }
+                });
+                let body = if field.nullable {
+                    quote! { if let ::core::option::Option::Some(__key) = &self.#ident { match __key { #(#arms,)* } } }
+                } else {
+                    quote! { match &self.#ident { #(#arms,)* } }
+                };
+                Some(body)
+            }))
             .collect::<Vec<_>>();
         let depends_after = (!dependents_after.is_empty()).then(|| {
             quote! {
@@ -8935,10 +9063,22 @@ impl<'a> Generator<'a> {
         tokens.extend(self.fields.iter().filter_map(|f| {
             let cost = f.secure_password?;
             let ident = &f.ident;
+            let attribute = ident.unraw().to_string();
+            let attribute = attribute.strip_suffix("_digest").unwrap_or(&attribute);
+            let name = format!("{attribute}_reset");
+            let reset = f.secure_reset_expires.map(|secs| {
+                quote! {
+                    impl #p::ResetsPassword for #module::#ident {
+                        const RESET_NAME: &'static str = #name;
+                        const RESET_EXPIRES_IN: u64 = #secs;
+                    }
+                }
+            });
             Some(quote! {
                 impl #p::SecurePassword for #module::#ident {
                     const COST: u32 = #cost;
                 }
+                #reset
             })
         }));
         let normalize_cmp: Vec<Tokens> = self
@@ -9472,7 +9612,19 @@ impl<'a> Generator<'a> {
                 }
             })
         });
-        let generated: Vec<Tokens> = generated.chain(tokens).collect();
+        // Rails' partial inserts: a `#[column(default_function)]` column holds nil until it is given a
+        // value, so assigning nil is no change and the column is left out of the `INSERT` (the
+        // database's function or sequence fills it, `RETURNING` reads it back).
+        let nil_left_out = self.fields.iter().filter_map(|f| {
+            if !(f.default_function && f.nullable && matches!(f.kind, FieldKind::Plain)) {
+                return None;
+            }
+            let column = &f.column;
+            Some(quote! {
+                values.retain(|(__n, __b)| !(*__n == #column && ::core::matches!(__b, #p::Bind::Null(_))));
+            })
+        });
+        let generated: Vec<Tokens> = generated.chain(tokens).chain(nil_left_out).collect();
         let normalizes = self.fields.iter().any(|f| f.normalize.is_some());
         let normalized_values =
             normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });

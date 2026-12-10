@@ -505,10 +505,13 @@ impl Catalog {
                 if let Some(t) = self.table_mut(table)
                     && let Some(old) = t.def.columns.iter_mut().find(|c| c.name == column.name)
                 {
-                    let kept = old.null;
+                    let (kept, kept_default) = (old.null, old.default.clone());
                     *old = column.clone();
                     if column.keep_null {
                         old.null = kept;
+                    }
+                    if column.keep_default {
+                        old.default = kept_default;
                     }
                 }
             }

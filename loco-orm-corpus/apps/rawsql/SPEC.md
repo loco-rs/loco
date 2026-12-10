@@ -1,4 +1,4 @@
-# rawsql (D1942)
+# rawsql (D2602)
 
 Raw SQL entry points: `find_by_sql` with binds, `select_all` / `select_rows` / `select_value(s)`,
 `exec_query` (columns of an empty result), `sanitize_sql_array` / `sanitize_sql_like`, `connection.quote`

@@ -907,6 +907,7 @@ async fn s32(db: &Db) -> Value {
                     .assignee_id(None)
                     .updated_at(now())
                     .bump_lock_version()
+                    .updated_at(now())
                     .update_all(tx)
                     .await?;
             let unled = Project::filter(
