@@ -103,12 +103,12 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | SA | 52c54e497 | |
 | AG | 20f649141 | |
 | AR | bd7422dda (incl. 854abdabd, 3dadb2885; D2019 SQLite missing-column error, TableBuilder fk/check exists) | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
-| BE | 53b57e81b + 1a4f067ec + 4483c5632 (D1985-D1990: warnings, custom multirange, uuid rows, array of custom range, range schema dump) for b160. D1820 compile-fail rows applied on zen-cerf; their probes come with b160. Next: free | D1984 enum write on CW native= (merges CW 53a74a63d; supersedes 3fc555b61 and 962d6b211) |
+| BE | 53b57e81b + 1a4f067ec + 4483c5632 + 8a9e2800b (D1985-D1990, D2030: warnings, custom (multi)range, uuid rows, range schema dump, pg schema rows + 2 ddl.rs fixes) for b160. D1820 compile-fail rows applied on zen-cerf. Next: base reds (qr/py_pg_rename_table uuid-ossp, in_quoting, proof_pg), then pg/sqlite rake_test | D1984 enum write on CW native= (merges CW 53a74a63d; supersedes 3fc555b61 and 962d6b211) |
 | HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
 | AH | c81b37f04 | |
 | QR | 67998f905 | adds tools/shard.sh |
-| CO | ae6045388, pending dup-check (D1622-D1624: char(n) statement-cache fix in driver/postgres.rs, commerce race ids masked, so_features stack overflow; social flake under investigation) | |
+| CO | ae6045388, pending dup-check (D1622-D1624: char(n) statement-cache fix in driver/postgres.rs, commerce race ids masked, so_features stack overflow; social flake under investigation; base reds handed to BE) | |
 | MG | latest | |
 | CW | 8e367b74d (b159); 34aa62404 D1510 kpi15 settle fix for b160 | |
 | CM | f5001847a (b159); 2ba0fae04 KPI12 2-way 2414/7650, 3-way 356/4140, M40 mask fix, for b160 | |
@@ -126,7 +126,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 |---|---|---|
 | AR | bd7422dda for b160. Next: database_configurations (hash_config 36, resolver 16, merge_and_resolve_default_url_config 11) | D2020-D2029 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
-| BE | 53b57e81b + 1a4f067ec + 4483c5632 (D1985-D1990: warnings, custom multirange, uuid rows, array of custom range, range schema dump) for b160. D1820 compile-fail rows applied on zen-cerf; their probes come with b160. Next: free | D1988-D1999 |
+| BE | 53b57e81b + 1a4f067ec + 4483c5632 + 8a9e2800b (D1985-D1990, D2030: warnings, custom (multi)range, uuid rows, range schema dump, pg schema rows + 2 ddl.rs fixes) for b160. D1820 compile-fail rows applied on zen-cerf. Next: base reds (qr/py_pg_rename_table uuid-ossp, in_quoting, proof_pg), then pg/sqlite rake_test | D1988-D1999 |
 | AG | PG array rows, then adapter_test 26 | D1373+, then D2030-2039 |
 | HP | SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
 | SX | standing: keep api_scan at 0 after each batch | D1133+ |
