@@ -102,7 +102,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | SX | bf4c1ee8b | |
 | SA | 52c54e497 | |
 | AG | fd09ac885 | D1373-D1374 adapter_test audit (supersedes 3f00a8221) |
-| AR | 17ebeed63 (KPI12 FC 1154/1701), 0cac6be71, 0bf420227 (stack: 854abdabd, 3dadb2885, bd7422dda, 58c9d4757, 6adaa7b10, 6bb5422a3, d6fedcfac; D2019-D2024) | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
+| AR | 1418bdaff (KPI12 FC 1200/1701), 17ebeed63, 0cac6be71, 0bf420227 (stack: 854abdabd, 3dadb2885, bd7422dda, 58c9d4757, 6adaa7b10, 6bb5422a3, d6fedcfac; D2019-D2024) | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
 | BE | eb68e4066 (D2063-D2067), 9b4801528, c25bc53e5, 8e9c09c7e, e48194f87 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b, 1fa511823, 21f547310, a239624d3; includes HP 526fecaf3) | D1985-D1990, D2030-D2031, D2060-D2062 |
 | HP | 526fecaf3 (now inside BE a239624d3) | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
@@ -112,7 +112,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | BK | e3196a2f2 | D1457 db-error/truncate/hints/multi-db audit |
 | MG | latest | |
 | CW | 8e367b74d (b159); 34aa62404 D1510 kpi15 settle fix for b160 | |
-| CM | f5001847a (b159); 2ba0fae04 KPI12 2-way 2414/7650, 3-way 356/4140, M40 mask fix, for b160 | |
+| CM | f5001847a (b159); 1b525acf1 (s_ddl_populated fixed), 2ba0fae04 KPI12 2-way 2414/7650, 3-way 356/4140, M40 mask fix, for b160 | |
 | IN | 920988866 | |
 | EA | 9a432594c | encryption bucket mapped: 196 have tests by name, 15 inexpressible; running enc_* suites |
 | IN | 945b39f4b | D789-D792 pg-infinity FromStr, Money::cast, network dirty, long-name serial, PG index opclass (supersedes c9c41a06a) |
@@ -125,7 +125,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 
 | Unit | Assignment | D range |
 |---|---|---|
-| AR | bd7422dda for b160. Next: database_configurations (hash_config 36, resolver 16, merge_and_resolve_default_url_config 11) | D2020-D2029 |
+| AR | 1418bdaff for b160. Next: KPI12 FC tail (D2028, if cheap), then FS pairs | D2020-D2029, D2090-D2109 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
 | BE | 9b4801528 (D2063-D2066). Next: TZ-aware attributes (SPEC-CAPS 9.1, ~11 rows), guard.rs cursor reads, in-place array mutation (if AG lacks it), ui probes for 2 prevent-writes encoding rows | D2060-D2079 |
 | AG | PG array rows, then adapter_test 26 | D1373+, then D2080-2089 (D2030-2031 taken by BE) |
@@ -134,7 +134,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | ST | mutation passes on render/select.rs, expr.rs, driver/mod.rs SQLSTATE mapping | D1427+ |
 | BK | e3196a2f2 (D1457 audit, adapter_truncate tests) for b160. Next: finish KPI8 bk run (15/60), then connection_pool 15 incl pool-config allow_preconnect + jitter | D1458-D1469 |
 | IN | idle; buckets moved to AR. Was: small PG buckets: infinity, foreign-table, network, extensions, money, serial, interval, enum-ddl, citext, bit-string, session-variables | |
-| CM | KPI12: largest gaps FS 1925, FC 921, FE ~393, SE 105, SC 89 (2-way 2414/7650) | |
+| CM | SQLite live rebuild: replay triggers/indexes/views (UPSTREAM gap). Then KPI12: largest gaps FS 1925, FC 921, FE ~393, SE 105, SC 89 (2-way 2414/7650) | |
 | RF | encryption.rs mutants at -j1 | |
 | AH | free (ddl.rs clippy moved to BE) | D2056-D2059 |
 | QR, CO | flake sweeps | |
@@ -456,3 +456,28 @@ Start from `claude/zen-cerf-rrf4oa`. Your session develops on its own `claude/..
 - 09:35 Verify 102 GREEN: IN D417/D417a, D426, SR D420, AG D416, D428 (V3 fails on an aborted perturbation binary). KPI1 met; KPI2 sqlite 4803/5000 (96.1%), pg 4971/5163 (96.3%); KPI4 0 of 5051; KPI5 299/299. Next: verify 103 with AG 4ecbecf0, AH D415 893ffc81, IN D425 e7a0d17df, D433 (pre-merged wt94).
 - 11:40 Verify 104 GREEN (103 failed V3 on a D415 guide doctest, fixed with rust,ignore): AH D432 N1/D436, AG D434/D440/D438b, QR D422/D439, SR D429(1,2), BE D411, D443. KPI1 met; KPI2 sqlite 4821/4999 (96.4%), pg 4988/5162 (96.6%); KPI4 0 of 5050; KPI5 303/303. Owner ruling D452: push after targeted verify, full verify every ~3 h.
 - state/deferred-audit.md is stale: prevent-writes and native PG enum are built (BE check, 06:31).
+
+## Handoff to the next developer (2026-12-10 ~06:45 UTC)
+
+The coordinator stopped all unit sessions at the owner's request. There are no open assignments.
+- Integration branch: claude/zen-cerf-rrf4oa. b159 is merged (3335f9a9d). b160 is NOT merged.
+- b160: SR was merging the tips in the queue table above. Check origin/claude/orm-unit-sr* for SR's last push (WIP or GREEN). Tips accepted for b160: AR 1418bdaff, BE eb68e4066, AH 46b97ba60, AG fd09ac885, BK e3196a2f2, CW 34aa62404, CM 1b525acf1. CO ae6045388 still needs its duplicate-code check.
+- b160 merge rulings: BE's ddl.rs and index probes win; keep `adapters.get(other)` in DatabaseUrl::parse_with; run in_quoting on SQLite and PG; re-bless ui stderr on rustc 1.98 ONLY (the stderr files match 1.98; 1.97 prints different wording).
+- Verify 118 was stopped partway through V3 (V0-V2 passed). Log: state/verify/118-partial/verify.log. Re-run verify after b160 lands.
+- Each unit pushed its last state to claude/orm-unit-<x>. A "WIP" commit message marks unfinished work. The "Next" column in the unit table is what each one was doing.
+- Parked, waiting for owner permission: re-recording the oracle and recording new traces. EN is blocked on push permission to claude/orm-unit-en2.
+- state/deferred-audit.md is stale. Prevent-writes and native PG enum are built.
+
+### Final unit states (stop replies, 06:39 UTC)
+| Unit | Branch @ hash | State | Unfinished |
+|---|---|---|---|
+| AH | orm-unit-ah @ 46b97ba60 | GREEN | none |
+| AG | orm-unit-ag @ fd09ac885 | GREEN | PG array_test rows not audited (fixtures insert, datetime tz/precision, delimiters, non-array/empty-string assignment, column/default) |
+| BE | orm-unit-be @ eb68e4066 | GREEN | D2067 items not started: TZ-aware attributes, in-place array mutation, non-UTF-8 ui probes (2 prevent-writes rows) |
+| EA | orm-unit-ea @ 9a432594c | GREEN | none |
+| RF | orm-unit-rf @ 611fafa49 | GREEN | encryption.rs mutation pass 148/213; 2 survivors (encryption.rs:197 Encryptor::content, :299 Scheme::previous_codecs) need killer tests + D988; encryption_case.rs, encryption_context.rs not run |
+| SA | orm-unit-sa @ e022b52e1 | WIP | select.rs re-run tail (29/55), expr.rs + reflect.rs mutation rounds, D959 update, KPI17 saas round; select.rs:298 is an equivalent mutant |
+| CO | orm-unit-co @ 19b555acd | WIP | dup-check not run; social flake 16/16 clean of 30 runs (not reproduced), GAPS-PP note |
+| BK | orm-unit-bk @ b29ada1d9 | WIP | KPI8 bk 18/60 (partial rows state/kpi8/rows-bk-partial.jsonl), 1 survivor without killer test, D1453 unwritten; connection_pool audit (incl. pool-config allow_preconnect/jitter) not started |
+| ST | orm-unit-st @ a1ac132a7 | WIP | D1427 after-run mutation counts (before: 253 mutants, 62 missed), D1427 decision/row/SPEC line, base merge + gates, driver/mod.rs SQLSTATE pass (D1428+) |
+| CW | orm-unit-cw @ 34aa62404 | GREEN | none |
