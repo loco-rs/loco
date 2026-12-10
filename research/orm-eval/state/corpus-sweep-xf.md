@@ -247,3 +247,9 @@ on its SQLite connections like its Ruby twin does around its `like` steps; 0 dif
 harness order: the Loco step wrote its JSON literal with `meta` first and its nested keys sorted, the Ruby twin `q1..q3` then
 `meta` with `secs` before `flags`; the text of a `json` column keeps the written order on both sides, so the Loco literal now
 matches the Ruby one. 14 steps, 0 diffs on SQLite and PG. No library change.
+
+## Queue 138: decimal rounding (D2503)
+
+`shapes`, SQLite table `nums` row 14: AR rounds an assigned decimal to the column scale (`0.0000005` to `0.000001`), Loco stored `5e-07`.
+`#[column(decimal(p, s))]` was parsed and ignored; it is now a normalizer (`types::round_decimal`) rounding half away from zero on create,
+update and `insert_many`; shapes declares `decimal(18, 6)` / `decimal(28, 10)`. 14 steps, 0 diffs on SQLite and PG; `xf_decimal_scale.rs`.

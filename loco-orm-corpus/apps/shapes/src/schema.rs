@@ -61,7 +61,9 @@ pub struct Num {
     pub tiny: i16,
     pub mid: Option<i32>,
     pub big: Option<i64>,
+    #[column(decimal(18, 6))]
     pub amt: Option<Decimal>,
+    #[column(decimal(28, 10))]
     pub wide: Option<Decimal>,
     pub d: Option<f64>,
     pub r: Option<f32>,
