@@ -1,0 +1,1024 @@
+{
+  "file": "test/cases/adapters/postgresql/infinity_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/infinity_test.rb::PostgresqlInfinityTest#test_assigning_'infinity'_on_a_datetime_column_with_TZ_aware_attributes",
+      "class": "PostgresqlInfinityTest",
+      "name": "test_assigning_'infinity'_on_a_datetime_column_with_TZ_aware_attributes",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 74,
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_infinities\" (\"id\" bigserial primary key, \"float\" float, \"datetime\" timestamp(6), \"date\" date)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" (\"datetime\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
+              "binds": [
+                {
+                  "__float": "Infinity"
+                }
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 74,
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE \"postgresql_infinities\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 74,
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" (\"datetime\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
+              "binds": [
+                {
+                  "__float": "Infinity"
+                }
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 74,
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE \"postgresql_infinities\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 74,
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__decimal": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" (\"datetime\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
+              "binds": [
+                "Infinity"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 74,
+          "expected": {
+            "__decimal": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE \"postgresql_infinities\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/infinity_test.rb::PostgresqlInfinityTest#test_type_casting_infinity_on_a_date_column",
+      "class": "PostgresqlInfinityTest",
+      "name": "test_type_casting_infinity_on_a_date_column",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_infinities\" (\"id\" bigserial primary key, \"float\" float, \"datetime\" timestamp(6), \"date\" date)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" (\"date\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
+              "binds": [
+                {
+                  "__float": "Infinity"
+                }
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE \"postgresql_infinities\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" (\"date\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
+              "binds": [
+                {
+                  "__float": "Infinity"
+                }
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE \"postgresql_infinities\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/infinity_test.rb::PostgresqlInfinityTest#test_type_casting_infinity_on_a_datetime_column",
+      "class": "PostgresqlInfinityTest",
+      "name": "test_type_casting_infinity_on_a_datetime_column",
+      "line": 46,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_infinities\" (\"id\" bigserial primary key, \"float\" float, \"datetime\" timestamp(6), \"date\" date)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" (\"datetime\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
+              "binds": [
+                {
+                  "__float": "Infinity"
+                }
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE \"postgresql_infinities\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" (\"datetime\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
+              "binds": [
+                {
+                  "__float": "Infinity"
+                }
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE \"postgresql_infinities\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/infinity_test.rb::PostgresqlInfinityTest#test_type_casting_infinity_on_a_float_column",
+      "class": "PostgresqlInfinityTest",
+      "name": "test_type_casting_infinity_on_a_float_column",
+      "line": 24,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_infinities\" (\"id\" bigserial primary key, \"float\" float, \"datetime\" timestamp(6), \"date\" date)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" (\"float\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
+              "binds": [
+                {
+                  "__float": "Infinity"
+                }
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE \"postgresql_infinities\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/infinity_test.rb::PostgresqlInfinityTest#test_type_casting_string_on_a_float_column",
+      "class": "PostgresqlInfinityTest",
+      "name": "test_type_casting_string_on_a_float_column",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_infinities\" (\"id\" bigserial primary key, \"float\" float, \"datetime\" timestamp(6), \"date\" date)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "-Infinity"
+          },
+          "value": {
+            "__float": "-Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "nan?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/infinity_test.rb::PostgresqlInfinityTest#test_update_all_with_infinity_on_a_datetime_column",
+      "class": "PostgresqlInfinityTest",
+      "name": "test_update_all_with_infinity_on_a_datetime_column",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_infinities\" (\"id\" bigserial primary key, \"float\" float, \"datetime\" timestamp(6), \"date\" date)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_infinities\" SET \"datetime\" = $1",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Update All",
+              "binds": [
+                {
+                  "__float": "Infinity"
+                }
+              ]
+            },
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE \"postgresql_infinities\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/infinity_test.rb::PostgresqlInfinityTest#test_update_all_with_infinity_on_a_float_column",
+      "class": "PostgresqlInfinityTest",
+      "name": "test_update_all_with_infinity_on_a_float_column",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_infinities\" (\"id\" bigserial primary key, \"float\" float, \"datetime\" timestamp(6), \"date\" date)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"postgresql_infinities\" SET \"float\" = $1",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Update All",
+              "binds": [
+                {
+                  "__float": "Infinity"
+                }
+              ]
+            },
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE \"postgresql_infinities\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/infinity_test.rb::PostgresqlInfinityTest#test_where_clause_with_infinite_range_on_a_date_column",
+      "class": "PostgresqlInfinityTest",
+      "name": "test_where_clause_with_infinite_range_on_a_date_column",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "PostgresqlInfinityTest::PostgresqlInfinity",
+            "attributes": {
+              "id": 1,
+              "float": null,
+              "datetime": null,
+              "date": "2026-12-10"
+            }
+          },
+          "value": {
+            "__record": "PostgresqlInfinityTest::PostgresqlInfinity",
+            "attributes": {
+              "id": 1,
+              "float": null,
+              "datetime": null,
+              "date": "2026-12-10"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_infinities\" (\"id\" bigserial primary key, \"float\" float, \"datetime\" timestamp(6), \"date\" date)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" (\"date\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
+              "binds": [
+                "2026-12-10"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE 1=1 LIMIT $1",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "PostgresqlInfinityTest::PostgresqlInfinity",
+            "attributes": {
+              "id": 1,
+              "float": null,
+              "datetime": null,
+              "date": "2026-12-10"
+            }
+          },
+          "value": {
+            "__record": "PostgresqlInfinityTest::PostgresqlInfinity",
+            "attributes": {
+              "id": 1,
+              "float": null,
+              "datetime": null,
+              "date": "2026-12-10"
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE 1=1 LIMIT $1",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE 1=1",
+          "value": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE 1=1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/infinity_test.rb::PostgresqlInfinityTest#test_where_clause_with_infinite_range_on_a_datetime_column",
+      "class": "PostgresqlInfinityTest",
+      "name": "test_where_clause_with_infinite_range_on_a_datetime_column",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "PostgresqlInfinityTest::PostgresqlInfinity",
+            "attributes": {
+              "id": 1,
+              "float": null,
+              "datetime": "2026-12-10T21:16:36.327342Z",
+              "date": null
+            }
+          },
+          "value": {
+            "__record": "PostgresqlInfinityTest::PostgresqlInfinity",
+            "attributes": {
+              "id": 1,
+              "float": null,
+              "datetime": "2026-12-10T21:16:36.327342Z",
+              "date": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_infinities\" (\"id\" bigserial primary key, \"float\" float, \"datetime\" timestamp(6), \"date\" date)",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"postgresql_infinities\" (\"datetime\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Create",
+              "binds": [
+                "2026-12-10 21:16:36.327342"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE 1=1 LIMIT $1",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.datetime",
+            "value.attributes.datetime"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__record": "PostgresqlInfinityTest::PostgresqlInfinity",
+            "attributes": {
+              "id": 1,
+              "float": null,
+              "datetime": "2026-12-10T21:16:36.327342Z",
+              "date": null
+            }
+          },
+          "value": {
+            "__record": "PostgresqlInfinityTest::PostgresqlInfinity",
+            "attributes": {
+              "id": 1,
+              "float": null,
+              "datetime": "2026-12-10T21:16:36.327342Z",
+              "date": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE 1=1 LIMIT $1",
+              "name": "PostgresqlInfinityTest::PostgresqlInfinity Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.attributes.datetime",
+            "value.attributes.datetime"
+          ]
+        },
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE 1=1",
+          "value": "SELECT \"postgresql_infinities\".* FROM \"postgresql_infinities\" WHERE 1=1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

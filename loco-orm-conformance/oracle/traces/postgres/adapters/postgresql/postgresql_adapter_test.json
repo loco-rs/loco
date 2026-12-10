@@ -627,9 +627,23 @@
       "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest",
       "name": "test_database_exists_returns_false_when_the_database_does_not_exist",
       "line": 177,
-      "outcome": "error",
-      "message": "ActiveRecord::ConnectionNotEstablished: connection to server on socket \"/var/run/postgresql/.s.PGSQL.5432\" failed: FATAL:  role \"root\" does not exist\n\n    /opt/rbenv/versions/3.3.6/lib/ruby/gems/3.3.0/gems/activerecord-8.1.4.1/lib/active_record/connection_adapters/postgresql_adapter.rb:69:in `rescue in new_client'\n",
-      "assertions": [],
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
       "trailing_statements": 0,
       "schema_queries": 0
     },
@@ -3833,7 +3847,7 @@
               "name": null
             },
             {
-              "sql": "SELECT pg_terminate_backend(8449)",
+              "sql": "SELECT pg_terminate_backend(17480)",
               "name": null
             },
             {
@@ -3925,7 +3939,7 @@
             },
             {
               "sql": "INSERT INTO \"ex\" DEFAULT VALUES RETURNING \"id\"",
-              "name": "#<Class:0x00007ff280565b60> Create"
+              "name": "#<Class:0x00007efd616d8340> Create"
             },
             {
               "sql": "COMMIT",
