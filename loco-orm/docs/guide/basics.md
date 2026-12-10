@@ -569,7 +569,8 @@ Book::upsert(new_book())
 Book::upsert(new_book()).on_conflict(Book::isbn).ignore().run(db).await?;
 
 // Many rows on the pool (a list that needs several statements opens its own
-// transaction); equal isbns collapse into the last row.
+// transaction); equal isbns collapse into the last row, which takes the
+// position of its last occurrence (insert order, and new ids, follow it).
 Book::upsert_many([new_book(), new_book()])
     .on_conflict(Book::isbn)
     .update(Book::title)
@@ -599,6 +600,10 @@ let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_
 `delete` consumes the value: a deleted `Book` cannot be used afterwards. Rails has
 `destroy` (callbacks) and `delete` (none); Loco has `delete` on a record (hooks run)
 and `delete_all` on a query (one statement, no hooks).
+
+`update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().x(..).update_all(db)`.
+A foreign key column is an `Id<Target>`, so `Copy::book_id.eq(..)` takes an `Id<Book>` (`Id::new(7)`),
+not an `i64`; to match by key across tables use `.join(Copy::book)`.
 
 `update_all` and `delete_all` on a query with no filter are refused with
 `Error::UnfilteredWrite`; say that every row is meant with `.all_rows()`:

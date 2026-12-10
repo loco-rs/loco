@@ -1171,6 +1171,9 @@ let mean: Option<f64> = Order::query().average(Order::total, db).await?;
 # Ok(()) }
 ```
 
+`average` returns an `f64` (Rails returns a `BigDecimal` for a decimal column); for the exact
+value use `avg_decimal` (§37).
+
 `count` is a terminal because it is so common; every other aggregate is an
 expression in `select`, so several can share one round trip. An aggregate takes
 `.filter(cond)` to count or sum only some of the rows (`FILTER (WHERE …)`), and

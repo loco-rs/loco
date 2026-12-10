@@ -9531,6 +9531,12 @@ impl<'a> Generator<'a> {
                 }
             }
 
+            impl<L: #p::LoadSet<#model>> ::core::borrow::Borrow<#model> for #loaded<L> {
+                fn borrow(&self) -> &#model {
+                    &self.model
+                }
+            }
+
             const _: () = {
                 use #p::serde::ser::SerializeMap as _;
 
