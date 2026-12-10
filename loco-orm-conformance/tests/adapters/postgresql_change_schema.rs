@@ -91,7 +91,13 @@ async fn adapters__postgresql__change_schema__test_change_string_to_date() {
     }
     let mut m = strings().await;
 
-    change(&mut m, ColumnBuilder::timestamp_naive, Some("CAST(\"somedate\" AS timestamp)"), false).await;
+    change(
+        &mut m,
+        ColumnBuilder::timestamp_naive,
+        Some("CAST(\"somedate\" AS timestamp)"),
+        false,
+    )
+    .await;
     let c = somedate(&m).await;
     check("L24", &rails_type(&c, false));
 }
@@ -133,7 +139,8 @@ async fn adapters__postgresql__change_schema__test_change_type_with_symbol_using
 }
 
 #[tokio::test]
-async fn adapters__postgresql__change_schema__test_change_type_with_symbol_using_timestamp_with_timestamptz_as_default() {
+async fn adapters__postgresql__change_schema__test_change_type_with_symbol_using_timestamp_with_timestamptz_as_default(
+) {
     if rails_skipped() {
         return;
     }
@@ -145,7 +152,8 @@ async fn adapters__postgresql__change_schema__test_change_type_with_symbol_using
 }
 
 #[tokio::test]
-async fn adapters__postgresql__change_schema__test_change_type_with_symbol_with_timestamptz_as_default() {
+async fn adapters__postgresql__change_schema__test_change_type_with_symbol_with_timestamptz_as_default(
+) {
     if rails_skipped() {
         return;
     }
@@ -157,7 +165,8 @@ async fn adapters__postgresql__change_schema__test_change_type_with_symbol_with_
 }
 
 #[tokio::test]
-async fn adapters__postgresql__change_schema__test_change_type_with_symbol_using_datetime_with_timestamptz_as_default() {
+async fn adapters__postgresql__change_schema__test_change_type_with_symbol_using_datetime_with_timestamptz_as_default(
+) {
     if rails_skipped() {
         return;
     }
@@ -180,4 +189,3 @@ async fn adapters__postgresql__change_schema__test_change_type_with_array() {
     check("L66", &rails_type(&c, false));
     check("L67", &c.array);
 }
-

@@ -13,8 +13,12 @@ async fn with_table() -> Mig {
     m.apply(|s| {
         s.create_table("postgresql_collations", |t| {
             t.id();
-            t.string("string_c").null().collation(Collation::Named("C".into()));
-            t.text("text_posix").null().collation(Collation::Named("POSIX".into()));
+            t.string("string_c")
+                .null()
+                .collation(Collation::Named("C".into()));
+            t.text("text_posix")
+                .null()
+                .collation(Collation::Named("POSIX".into()));
         });
     })
     .await

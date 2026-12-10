@@ -99,7 +99,11 @@ async fn adapters__postgresql__foreign_table__test_table_exists() {
     let (m, _) = setup().await;
     check(
         "L55",
-        &m.db().schema().table_exists("foreign_professors").await.unwrap(),
+        &m.db()
+            .schema()
+            .table_exists("foreign_professors")
+            .await
+            .unwrap(),
     );
     teardown(&m).await;
 }
@@ -140,16 +144,25 @@ async fn adapters__postgresql__foreign_table__test_foreign_table_exists() {
     let schema = m.db().schema();
     check(
         "L68",
-        &schema.foreign_table_exists("foreign_professors").await.unwrap(),
+        &schema
+            .foreign_table_exists("foreign_professors")
+            .await
+            .unwrap(),
     );
     // `:foreign_professors`: a symbol is the same name.
     check(
         "L69",
-        &schema.foreign_table_exists("foreign_professors").await.unwrap(),
+        &schema
+            .foreign_table_exists("foreign_professors")
+            .await
+            .unwrap(),
     );
     check(
         "L70",
-        &schema.foreign_table_exists("nonexistingtable").await.unwrap(),
+        &schema
+            .foreign_table_exists("nonexistingtable")
+            .await
+            .unwrap(),
     );
     check("L71", &schema.foreign_table_exists("'").await.unwrap());
     // `foreign_table_exists?(nil)`: a Rust name cannot be nil, so the nil name is an absent
@@ -234,7 +247,12 @@ async fn adapters__postgresql__foreign_table__test_update_record() {
     }
     let (m, id) = setup().await;
     let professor = ForeignProfessorWithPk::find(id, m.db()).await.unwrap();
-    let saved = professor.change().name("Albert").update(m.db()).await.unwrap();
+    let saved = professor
+        .change()
+        .name("Albert")
+        .update(m.db())
+        .await
+        .unwrap();
     check("L101", &saved.reload(m.db()).await.unwrap().name);
     teardown(&m).await;
 }
@@ -252,6 +270,9 @@ async fn adapters__postgresql__foreign_table__test_delete_record() {
     // `assert_difference("ForeignProfessor.count", -1)`: the difference (volatile in the trace).
     // The first inner assertion: the count changed at all.
     check("L106/0:assert", &(after != before));
-    check("L106/1:assert_equal", &(i64::try_from(after).unwrap() - i64::try_from(before).unwrap()));
+    check(
+        "L106/1:assert_equal",
+        &(i64::try_from(after).unwrap() - i64::try_from(before).unwrap()),
+    );
     teardown(&m).await;
 }

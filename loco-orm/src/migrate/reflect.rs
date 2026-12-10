@@ -808,7 +808,10 @@ impl<E: Executor> SchemaReader<'_, E> {
             .into_iter()
             .map(|(_, c)| c)
             .collect();
-        if columns.is_empty() && !self.table_exists(table).await? && !self.view_exists(table).await? {
+        if columns.is_empty()
+            && !self.table_exists(table).await?
+            && !self.view_exists(table).await?
+        {
             let (code, message) = if self.postgres() {
                 (
                     Some("42P01".to_owned()),

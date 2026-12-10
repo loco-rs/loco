@@ -69,7 +69,10 @@ async fn adapters__postgresql__schema__test_create_schema() {
     m.apply(|s| s.create_schema("test_schema3"))
         .await
         .unwrap_or_else(|e| panic!("create_schema: {e}"));
-    check("L125", &schema_names(&m).await.contains(&"test_schema3".to_owned()));
+    check(
+        "L125",
+        &schema_names(&m).await.contains(&"test_schema3".to_owned()),
+    );
     drop_all(&m, S3).await;
 }
 
@@ -102,8 +105,14 @@ async fn adapters__postgresql__schema__test_force_create_schema() {
     m.apply(|s| s.create_schema_force("test_schema3"))
         .await
         .unwrap_or_else(|e| panic!("create_schema force: {e}"));
-    check("L141", &matched(&seen, "DROP SCHEMA IF EXISTS \"test_schema3\""));
-    check("L144", &schema_names(&m).await.contains(&"test_schema3".to_owned()));
+    check(
+        "L141",
+        &matched(&seen, "DROP SCHEMA IF EXISTS \"test_schema3\""),
+    );
+    check(
+        "L144",
+        &schema_names(&m).await.contains(&"test_schema3".to_owned()),
+    );
     drop_all(&m, S3).await;
 }
 
@@ -121,8 +130,14 @@ async fn adapters__postgresql__schema__test_create_schema_if_not_exists() {
     m.apply(|s| s.create_schema_if_not_exists("test_schema3"))
         .await
         .unwrap_or_else(|e| panic!("create_schema if_not_exists: {e}"));
-    check("L151", &matched(&seen, "CREATE SCHEMA IF NOT EXISTS \"test_schema3\""));
-    check("L154", &schema_names(&m).await.contains(&"test_schema3".to_owned()));
+    check(
+        "L151",
+        &matched(&seen, "CREATE SCHEMA IF NOT EXISTS \"test_schema3\""),
+    );
+    check(
+        "L154",
+        &schema_names(&m).await.contains(&"test_schema3".to_owned()),
+    );
     drop_all(&m, S3).await;
 }
 
@@ -342,7 +357,8 @@ async fn with_path(path: &[&str]) -> Db {
 }
 
 fn is_columns(got: &Result<Vec<String>>) -> bool {
-    got.as_ref().is_ok_and(|g| g.iter().map(String::as_str).eq(COLUMNS))
+    got.as_ref()
+        .is_ok_and(|g| g.iter().map(String::as_str).eq(COLUMNS))
 }
 
 #[tokio::test]
@@ -351,7 +367,10 @@ async fn adapters__postgresql__schema__test_with_schema_prefixed_table_name() {
         return;
     }
     let m = setup().await;
-    check_holds("L299", is_columns(&columns(m.db(), "test_schema.things").await));
+    check_holds(
+        "L299",
+        is_columns(&columns(m.db(), "test_schema.things").await),
+    );
     teardown(&m).await;
 }
 
@@ -361,7 +380,10 @@ async fn adapters__postgresql__schema__test_with_schema_prefixed_capitalized_tab
         return;
     }
     let m = setup().await;
-    check_holds("L305", is_columns(&columns(m.db(), "test_schema.Things").await));
+    check_holds(
+        "L305",
+        is_columns(&columns(m.db(), "test_schema.Things").await),
+    );
     teardown(&m).await;
 }
 

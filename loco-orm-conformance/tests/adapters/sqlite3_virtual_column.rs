@@ -130,7 +130,10 @@ async fn adapters__sqlite3__virtual_column__test_implicit_virtual_column() {
     let c = column(&m, "virtual_columns", "octet_name").await;
     check("L57", &is_virtual(&c));
     check("L58", &!is_stored(&c));
-    check("L59", &take(&m, "octet_name").await.parse::<i32>().unwrap_or(-1));
+    check(
+        "L59",
+        &take(&m, "octet_name").await.parse::<i32>().unwrap_or(-1),
+    );
 }
 
 #[tokio::test]
@@ -163,7 +166,10 @@ async fn adapters__sqlite3__virtual_column__test_change_table_with_stored_genera
     let c = column(&m, "virtual_columns", "decr_column1").await;
     check("L76", &is_virtual(&c));
     check("L77", &is_stored(&c));
-    check("L78", &take(&m, "decr_column1").await.parse::<i32>().unwrap_or(-1));
+    check(
+        "L78",
+        &take(&m, "decr_column1").await.parse::<i32>().unwrap_or(-1),
+    );
 }
 
 #[tokio::test]
@@ -183,7 +189,10 @@ async fn adapters__sqlite3__virtual_column__test_change_table_with_explicit_virt
     let c = column(&m, "virtual_columns", "incr_column1").await;
     check("L87", &is_virtual(&c));
     check("L88", &!is_stored(&c));
-    check("L89", &take(&m, "incr_column1").await.parse::<i32>().unwrap_or(-1));
+    check(
+        "L89",
+        &take(&m, "incr_column1").await.parse::<i32>().unwrap_or(-1),
+    );
 }
 
 #[tokio::test]
@@ -196,7 +205,9 @@ async fn adapters__sqlite3__virtual_column__test_change_table_with_implicit_virt
     m.apply(|s| {
         s.change_table("virtual_columns", |t| {
             // Rails: `pow(column1, 2)`; the bundled SQLite is built without math functions.
-            t.integer("sqr_column1").null().virtual_as("column1 * column1");
+            t.integer("sqr_column1")
+                .null()
+                .virtual_as("column1 * column1");
         });
     })
     .await
@@ -204,7 +215,14 @@ async fn adapters__sqlite3__virtual_column__test_change_table_with_implicit_virt
     let c = column(&m, "virtual_columns", "sqr_column1").await;
     check("L98", &is_virtual(&c));
     check("L99", &!is_stored(&c));
-    check("L100", &take(&m, "sqr_column1").await.parse::<f64>().map(|v| v as i32).unwrap_or(-1));
+    check(
+        "L100",
+        &take(&m, "sqr_column1")
+            .await
+            .parse::<f64>()
+            .map(|v| v as i32)
+            .unwrap_or(-1),
+    );
 }
 
 #[tokio::test]

@@ -40,7 +40,11 @@ async fn setup() -> (Mig, Db) {
         .await
         .unwrap_or_else(|e| panic!("pool: {e}"));
     for t in ["samples", "bits"] {
-        run(&db, &format!("CREATE TABLE {t} (id serial PRIMARY KEY, value integer)")).await;
+        run(
+            &db,
+            &format!("CREATE TABLE {t} (id serial PRIMARY KEY, value integer)"),
+        )
+        .await;
     }
     (m, db)
 }
@@ -123,7 +127,12 @@ async fn serialization(db: &Db, nested: bool) -> Result<()> {
     let before = Arc::new(Barrier::new(2));
     let after = Arc::new(Barrier::new(2));
     let (a, b) = local(async {
-        let a = tokio::task::spawn_local(write_skew(db.clone(), before.clone(), after.clone(), nested));
+        let a = tokio::task::spawn_local(write_skew(
+            db.clone(),
+            before.clone(),
+            after.clone(),
+            nested,
+        ));
         let b = tokio::task::spawn_local(write_skew(db.clone(), before, after, nested));
         (a.await.unwrap_or(Ok(())), b.await.unwrap_or(Ok(())))
     })
@@ -153,8 +162,16 @@ async fn adapters__postgresql__transaction_nested__test_unserializable_transacti
 
 // ---- deadlock -------------------------------------------------------------------------
 
-async fn cross(tx: &(impl Primary + Lockable), lock: i32, then: i32, barrier: &Barrier) -> Result<()> {
-    Sample::filter(Sample::id.eq(lock)).for_update().one(tx).await?;
+async fn cross(
+    tx: &(impl Primary + Lockable),
+    lock: i32,
+    then: i32,
+    barrier: &Barrier,
+) -> Result<()> {
+    Sample::filter(Sample::id.eq(lock))
+        .for_update()
+        .one(tx)
+        .await?;
     barrier.wait().await;
     Sample::filter(Sample::id.eq(then))
         .change()
@@ -203,7 +220,8 @@ async fn alive(db: &Db) -> bool {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn adapters__postgresql__transaction__test_raises_deadlocked_when_a_deadlock_is_encountered() {
+async fn adapters__postgresql__transaction__test_raises_deadlocked_when_a_deadlock_is_encountered()
+{
     if rails_skipped() {
         return;
     }
@@ -399,7 +417,10 @@ async fn adapters__postgresql__transaction__test_raises_lockwaittimeout_when_loc
         return;
     }
     let (_m, db) = setup().await;
-    check_err("L101", &blocked(&db, Some("SET LOCAL lock_timeout = 1"), false).await);
+    check_err(
+        "L101",
+        &blocked(&db, Some("SET LOCAL lock_timeout = 1"), false).await,
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

@@ -95,7 +95,13 @@ async fn adapters__postgresql__virtual_column__test_virtual_column() {
         return;
     }
     let m = setup().await;
-    check("L48", &column(&m, "virtual_columns", "upper_name").await.generated.is_some());
+    check(
+        "L48",
+        &column(&m, "virtual_columns", "upper_name")
+            .await
+            .generated
+            .is_some(),
+    );
     check("L49", &take(&m, "upper_name").await);
 }
 
@@ -105,9 +111,18 @@ async fn adapters__postgresql__virtual_column__test_stored_column() {
         return;
     }
     let m = setup().await;
-    check("L54", &column(&m, "virtual_columns", "name_length").await.generated.is_some());
+    check(
+        "L54",
+        &column(&m, "virtual_columns", "name_length")
+            .await
+            .generated
+            .is_some(),
+    );
     // `virtual_stored?` is asserted only on PostgreSQL 18 or later.
-    check("L56", &take(&m, "name_length").await.parse::<i32>().unwrap_or(-1));
+    check(
+        "L56",
+        &take(&m, "name_length").await.parse::<i32>().unwrap_or(-1),
+    );
 }
 
 #[tokio::test]
@@ -123,7 +138,13 @@ async fn adapters__postgresql__virtual_column__test_change_table() {
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    check("L65", &column(&m, "virtual_columns", "lower_name").await.generated.is_some());
+    check(
+        "L65",
+        &column(&m, "virtual_columns", "lower_name")
+            .await
+            .generated
+            .is_some(),
+    );
     check("L67", &take(&m, "lower_name").await);
 }
 
@@ -137,7 +158,9 @@ async fn adapters__postgresql__virtual_column__test_non_persisted_column() {
     let r = m
         .apply(|s| {
             s.change_table("virtual_columns", |t| {
-                t.string("invalid_definition").null().virtual_as("LOWER(name)");
+                t.string("invalid_definition")
+                    .null()
+                    .virtual_as("LOWER(name)");
             });
         })
         .await;

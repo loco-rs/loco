@@ -70,9 +70,7 @@ async fn adapters__postgresql__invertible_migration__test_migrate_revert_drop_en
     let mut m = Mig::new().await;
     check("L97", &enum_types(&m).await);
     // `DropEnumMigration`: `drop_enum :color, ["blue", "green"], if_exists: true`
-    let up = m
-        .apply(|s| s.drop_enum_if_exists("color", COLOR))
-        .await;
+    let up = m.apply(|s| s.drop_enum_if_exists("color", COLOR)).await;
     check_holds("L99", up.is_ok());
     check("L100", &enum_types(&m).await);
     m.revert_last()

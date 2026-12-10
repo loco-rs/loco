@@ -20,7 +20,10 @@ async fn serials(big: bool) -> Mig {
     let mut m = Mig::new().await;
     m.apply(move |s| {
         let (table, seq) = if big {
-            ("postgresql_big_serials", "nextval('postgresql_big_serials_id_seq')")
+            (
+                "postgresql_big_serials",
+                "nextval('postgresql_big_serials_id_seq')",
+            )
         } else {
             ("postgresql_serials", "nextval('postgresql_serials_id_seq')")
         };

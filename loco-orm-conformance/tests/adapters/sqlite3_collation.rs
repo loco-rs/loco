@@ -13,10 +13,16 @@ async fn with_table() -> Mig {
     m.apply(|s| {
         s.create_table("collation_table_sqlite3", |t| {
             t.id();
-            t.string("string_nocase").null().collation(Collation::Named("NOCASE".into()));
-            t.text("text_rtrim").null().collation(Collation::Named("RTRIM".into()));
+            t.string("string_nocase")
+                .null()
+                .collation(Collation::Named("NOCASE".into()));
+            t.text("text_rtrim")
+                .null()
+                .collation(Collation::Named("RTRIM".into()));
             t.decimal("decimal_col", 6, 2).null();
-            t.string("string_after_decimal_nocase").null().collation(Collation::Named("NOCASE".into()));
+            t.string("string_after_decimal_nocase")
+                .null()
+                .collation(Collation::Named("NOCASE".into()));
         });
     })
     .await
@@ -67,7 +73,9 @@ async fn adapters__sqlite3__collation__test_add_column_with_collation() {
     let mut m = with_table().await;
     m.apply(|s| {
         s.add_column("collation_table_sqlite3", "title", |c| {
-            c.string().null().collation(Collation::Named("RTRIM".into()));
+            c.string()
+                .null()
+                .collation(Collation::Named("RTRIM".into()));
         });
     })
     .await
