@@ -7314,7 +7314,7 @@ digits, and decimal columns are stored the same way. Arithmetic is float arithme
 PostgreSQL can differ in the last bit: `1999 > 19.99 * 100` is true on SQLite (`19.99 * 100` is `1998.9999999999998`)
 and false on PostgreSQL. Compare in integer cents (cast the decimal side down, or round) where equality matters.
 
-## 188. Days between two dates, `days_between` (SR, D786)
+## 188. Days between two dates, `days_between` (SR, D1963)
 
 ```rust,ignore
 use loco_orm::sql::days_between;

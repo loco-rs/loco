@@ -1,4 +1,4 @@
-//! `loco_orm::sql::days_between` (unit SR, D786): whole days between two date columns, the same
+//! `loco_orm::sql::days_between` (unit SR, D1963): whole days between two date columns, the same
 //! number on SQLite (`julianday`) and PostgreSQL (`date - date`). SQLite always; Postgres when
 //! `ORM_PG_URL` is set. `docs/guide/querying.md` is `guide_days_between`.
 

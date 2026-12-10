@@ -1844,8 +1844,8 @@ IN queue slug 7 `association-target-memory`, design and first group (coordinator
 | D844 | AH | na(R12) re-triage: schema_definitions 5 rows ported via Schema::recorded | decisions/D844.md |
 | D623 | HP | relation/structural_compatibility_test: 4 rows ported by asking `Query::or` (D118) the compatibility question; no new API | decisions/D623.md |
 | D624 | HP | transactions_test test_transaction_per_thread ported: three tokio tasks, one transaction each, isolated db; no new API | decisions/D624.md |
-| D783 | SR | KPI 3 audit, seed 20261209: 244 sampled, 5 disagree (2.0%), 12 code-only mismatches; no rows flipped | decisions/D783.md |
-| D784 | SR | KPI 3 follow-up: 3 rows ported, persistence _3 stays na(R15) (MySQL-only; corrected 4/244 = 1.6%), polymorphic exists open, 11 reason codes fixed | decisions/D784.md |
+| D1960 | SR | KPI 3 audit, seed 20261209: 244 sampled, 5 disagree (2.0%), 12 code-only mismatches; no rows flipped | decisions/D1960.md |
+| D1961 | SR | KPI 3 follow-up: 3 rows ported, persistence _3 stays na(R15) (MySQL-only; corrected 4/244 = 1.6%), polymorphic exists open, 11 reason codes fixed | decisions/D1961.md |
 | D845 | AH | na(R12) re-triage: default_scoping L688 ported; L486/named L443/where_chain L218 proposed na | decisions/D845.md |
 D861: nested_attributes R09 re-triage; ported L142 foreign-key row, rest proposed n/a
 | D625 | HP | D575 re-triage of na(R13)/na(R07) approved by the coordinator: 7 groups stay na with their codes (schema_dumper datetime-type rows move to na(R15)), s* R09 leftovers stay na(R09); per_thread and structural_compatibility ported (D623/D624) | decisions/D625.md |
@@ -1911,8 +1911,8 @@ KPI 13 saas: corpus_diff.py normalises the schedule-dependent `Concurrent <k>` t
 D869: ledger G20-G24 typed posting steps agree (23/24, G13 deferred); SPEC G20 USD leg 54.1250 -> 54.1200 (precision rule, spec ambiguity)
 D870: ledger G25-G29 typed close_period/holds agree (28/29, G13 deferred)
 | D691 | EA | na(R03) n–z re-triage: 7 relations_test rows ported with typed columns; raw-SQL-subject rows stay | decisions/D691.md |
-| D785 | SR | KPI 13 legacy corpus: 43/43 steps agree; rtrim added; gaps G-TREE, G2, G-CHAR; L43 deadlock n/a on SQLite | decisions/D785.md |
-| D786 | SR | sql::days_between (typed date difference, SQLite+PG): closes G2; legacy L26 on the typed API | decisions/D786.md |
+| D1962 | SR | KPI 13 legacy corpus: 43/43 steps agree; rtrim added; gaps G-TREE, G2, G-CHAR; L43 deadlock n/a on SQLite | decisions/D1962.md |
+| D1963 | SR | sql::days_between (typed date difference, SQLite+PG): closes G2; legacy L26 on the typed API | decisions/D1963.md |
 | D787 | SR | Query::descendants_of/ancestors_of (typed recursive CTE tree walk, SQLite+PG): closes G-TREE; legacy L13-L15 on the typed API | decisions/D787.md |
 | D788 | SR | #[column(char = N)] blank-padded text columns (pad on write/compare, trim on read; find normalizes keys): closes G-CHAR | decisions/D788.md |
 | D789 | SR | L43 stock_transfer_race: real PostgreSQL deadlock with TxOptions::retry (tests/sr_deadlock.rs), SQLite dialect skip | decisions/D789.md |
@@ -2199,7 +2199,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1156 | HP | Numeric promotion: decimal/f64 x integer arithmetic and integer-width ordering comparisons without cast; guide §411 | decisions/D1156.md |
 | D1157 | HP | Numeric pairs without cast: integer-left x decimal/f64 arithmetic (ArithRhs/Common), eq/ne across integer widths, decimal vs f64 comparison; guide §412 | decisions/D1157.md |
 | D1454 | BK | school (education/LMS) corpus app L01-L15, SQLite+PG agree, no ORM gaps | decisions/D1454.md |
-| D700 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D700.md |
+| D1954 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D720.md |
 | D708 | EA | hstore rulings: ToString coercion, serde round trip, CodedHstore typed coder (4 ports), to_unsafe_h na(R14) per coordinator; point struct-literal assignment port | decisions/D708.md |
 | D1252 | AH | 2-row buckets: Oid type + t.oid, SchemaReader pk_and_sequence_for/set_pk_sequence/reset_pk_sequence, constraint-DDL invertibility test; no-trace rows stay deferred (D885); inherited rows stay deferred (D800) | decisions/D1252.md |
 | D1253 | AH | filter_attributes spliced from a typed parent trait (`[..Base::defaults("car")]`), `Model::filter_attributes()` names; inherited_test 33/37 rows left deferred (no oracle Car/Computer tables) | decisions/D1253.md |

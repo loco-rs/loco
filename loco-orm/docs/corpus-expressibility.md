@@ -397,7 +397,7 @@ Classes:
 | L23 | `customer_prices` | A | typed reads of list price and discount; rounding in application with `Decimal` |
 | L24 | `distinct_states` | A | `select(state).distinct().order_by(state)` |
 | L25 | `items_by_group_nulls_first` | A | `group_by(group).order_by(group.asc().nulls_first())` |
-| L26 | `late_shipments_2025` | A | `days_between(Order::ship_date, Order::order_date).gt(14)` in the filter (D786) |
+| L26 | `late_shipments_2025` | A | `days_between(Order::ship_date, Order::order_date).gt(14)` in the filter (D1963) |
 | L27 | `rep_sales_ytd` | A | `Rep` left join customers, `sum(sls01 + sls02)`, `coalesce(.., 0)` |
 | L28 | `create_order_with_counter` | A | `transaction`: `NextNum::all().for_update().find("ORDER")`, `change().value(v + 1).update`, `Order::new()..create` |
 | L29 | `add_line_next_number` | A | `select(max(line_no)).scalar` in a transaction, `create`, order total `update` |
