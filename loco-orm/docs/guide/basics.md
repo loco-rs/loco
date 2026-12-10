@@ -84,8 +84,6 @@ table (`migrations.md` §7).
 
 The bookstore used throughout the guide:
 
-```rust
-# fn main() {}
 > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
 ```rust,ignore
 use loco_orm::prelude::*;
@@ -671,8 +669,6 @@ those `n` rows ([querying §29](querying.md)).
 Field rules are attributes; they run before any statement of `create`, `update`,
 `insert_many` and `upsert_many`:
 
-```rust
-# fn main() {}
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
 ```rust,ignore
 use loco_orm::prelude::*;
@@ -706,7 +702,6 @@ pub struct Article {
 
 A failed validation is `Error::Validation`:
 
-```rust
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1990,7 +1985,7 @@ chain already in hand, so it skips the stages up to it.
 Each block below is compiled by `cargo test --doc --features guide`. They are the details a
 first program most often trips on; each states what the compiler would otherwise say.
 
-**Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_db` return an
+**Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_int` return an
 `Option` (no row is not an error); `find` returns `Err(Error::NotFound { .. })`.
 
 ```rust
@@ -1998,7 +1993,7 @@ first program most often trips on; each states what the compiler would otherwise
 # async fn run(db: &Db) -> Result<()> {
 let maybe: Option<Book> = Book::find_by(Book::isbn.eq("978-0"), db).await?;
 let title = maybe.map(|b| b.title).unwrap_or_default();     // not `maybe.title`
-let state: Option<ReviewState> = ReviewState::from_db("hidden");
+let state: Option<ReviewState> = ReviewState::from_int(2);
 let state = state.ok_or(Error::not_found("ReviewState"))?;   // `?` on an Option needs this
 # let _ = (title, state);
 # Ok(()) }
@@ -2051,8 +2046,8 @@ let renamed = books[0].clone().change().title("New").update(db).await?;  // a Ve
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
-let stored: &str = ReviewState::Hidden.as_db();
-assert_eq!(ReviewState::from_db(stored), Some(ReviewState::Hidden));
+let stored: i32 = ReviewState::Hidden.as_int();
+assert_eq!(ReviewState::from_int(stored), Some(ReviewState::Hidden));
 assert!(ReviewState::Hidden == ReviewState::Hidden && format!("{:?}", ReviewState::Hidden) == "Hidden");
 ```
 

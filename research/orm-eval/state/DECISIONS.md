@@ -2280,6 +2280,7 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D1117 | SX | insert_many with mixed keys stays lenient: unset column is DEFAULT per row, test on SQLite and PG | decisions/D1117.md |
 | D1118 | SX | KPI17 medrecords app 0 diffs SQLite+PG; fixes: -sis plurals (diagnoses), after_validation runs on failed rules | decisions/D1118.md |
 | D1119 | SX | inflector is a faithful port of ActiveSupport pluralize/singularize with the ActiveSupport table test; supersedes ad-hoc -sis and courses fixes | decisions/D1119.md |
+| D1120 | SX | guide doctests: stray fences/spliced STI block/int-enum API fixed; only querying.md (PY) still fails | decisions/D1120.md |
 
 ## D753 (MG) soft delete already built; guide made it findable, gotchas compiled
 git grep over origin/claude/orm-unit-* and HEAD: `#[soft_delete]`, default exclusion, `with_deleted`/`only_deleted`, `restore`, `force_delete` exist (D215, tests/so_features.rs). t10 failed on a timestamp-precision assert, not a missing feature; the guide misled by calling it "planned" in basics §2 and associations. Fixed those, and added basics §460 with 6 compiled examples (Option finders, NotFound struct variant, kinds_on iterator, by-value delete/change, db_enum derives, group_by/having/select order). Nothing rebuilt.
