@@ -632,7 +632,7 @@ area = "adapters"
 ruby = "test_can_reconnect_and_retry_queries_under_limit_when_retry_deadline_is_set"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapter__test_does_not_reconnect_and_retry_queries_when_retries_are_disabled"
@@ -641,7 +641,7 @@ area = "adapters"
 ruby = "test_does_not_reconnect_and_retry_queries_when_retries_are_disabled"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapter__test_does_not_reconnect_and_retry_queries_that_exceed_retry_deadline"
@@ -650,7 +650,7 @@ area = "adapters"
 ruby = "test_does_not_reconnect_and_retry_queries_that_exceed_retry_deadline"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "na(R07)"
+status = "deferred(retry-deadline)"
 
 [[test]]
 id = "adapter__test_execute_is_retryable"

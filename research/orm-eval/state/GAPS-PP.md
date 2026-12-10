@@ -888,3 +888,4 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | native-enum-write | EA | deferred (D1954): reads of a native PG enum column work via `#[db_enum]`; writes of a text bind into an enum column fail (42804) until text binds carry an unknown OID/cast; `#[db_enum(native=..)]` TODO | D1954 |
 | adapter-retry-reconnect | EA | deferred (D1954): ar/adapter_test retry/deadline/transaction-invalidation rows and `table_alias_for`/relation-select have no typed form (sqlx owns reconnect) | D1954 |
 | native-enum-write | EA | BUILT by CW (D1955): `#[db_enum(native = "..")]` casts writes; EA untyped-bind approach dropped (breaks tsvector casts / function args) | D1955 |
+| retry-deadline | EA | deferred (D1957): `Retry` has times+backoff but no total time budget (Rails `retry_deadline`); adapter_test.rb:886 | D1957 |
