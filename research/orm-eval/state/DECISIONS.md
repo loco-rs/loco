@@ -2120,3 +2120,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1253 | AH | filter_attributes spliced from a typed parent trait (`[..Base::defaults("car")]`), `Model::filter_attributes()` names; inherited_test 33/37 rows left deferred (no oracle Car/Computer tables) | decisions/D1253.md |
 | D776 | IN | raw exec_query (empty-read columns, affected_rows, RETURNING) and raw insert (returning, read_back, id_value) | decisions/D776.md |
 | D777 | IN | UuidAttr lenient uuid cast, ArrayAttr<T> and PG array-literal parser | decisions/D777.md |
+| D1550 | PY | Audit-log/event-sourcing KPI 16 round: `auditlog` corpus app (14 steps, 0 differences SQLite+PG), typed `first_value`/`last_value`/`ntile`/`lag`/`lead` offset+default, SQLite `seconds_between` rounding fix; guide 401 | decisions/D1550.md |

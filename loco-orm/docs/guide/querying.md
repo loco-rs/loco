@@ -8077,6 +8077,43 @@ Query builders: `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery`, `websearch_
 marks matches in a text. Every one is `Unsupported` on SQLite; use `ilike` there. A query value has no readable
 form, so use it in a condition or a rank, not as a selected column.
 
+## 401. Event-sourced projections: windows, causation chains, buckets (PY, D1550)
+
+An append-only `events` table (`stream_id`, `seq`, `payload` json, `caused_by` self-reference) is
+read four ways, all typed; the `auditlog` corpus app runs each against ActiveRecord.
+
+```rust,ignore
+use loco_orm::expr::{Window, first_value, last_value, lag_by, lag_or, lead_or, ntile, row_number};
+
+// every window helper takes a Window; build one per use with a macro (Window is generic)
+macro_rules! per_stream { () => { Window::partition_by(Event::stream_id).order_by(Event::seq.asc()) } }
+
+let n   = row_number().over(per_stream!());          // 1, 2, 3 .. per stream
+let prv = lag_by(Event::kind, 2).over(per_stream!()); // Nullable: NULL for the first two rows
+let nxt = lead_or(Event::seq, 1, -1).over(per_stream!()); // NotNull: -1 past the last row
+let q   = ntile(4).over(Window::order_by(Event::id.asc())); // quartile 1..4
+```
+
+`lag_by`/`lead_by` take an offset and return a nullable column; `lag_or`/`lead_or` add a default and
+return a not-null one. `first_value`/`last_value` need an explicit frame, because the default
+frame ends at the current row and `last_value` would just echo it:
+`.frame(Frame::rows(Bound::UnboundedPreceding, Bound::UnboundedFollowing))`.
+
+**Projection rebuild.** "Newest event per stream" is a derived table over `row_number` (a window
+cannot sit in `WHERE`): `Query::<Ranked>::derived(select)` with `.as_(Ranked::rn)`, then filter
+`rn = 1`. Fold the sums with `group_by`, upsert into `snapshots`, and rerun: the rebuild is idempotent.
+
+**Causation chains.** `Query::<Chain>::recursive_cte(base, |q| q.join_on::<Event, _, _>(..).select(..))`
+walks `caused_by` upward (ancestors of one event) or downward (descendants per root, then
+`group_by(root).having(count > 1)`). Carry a `depth` column so the result is orderable.
+
+**Time buckets.** `date_trunc(TruncUnit::Day, Event::occurred_at)` (unit first) with `FILTER`
+sums; the same code renders `date_trunc` on PostgreSQL and a `strftime` form on SQLite.
+
+**Append-only.** A trigger refusing UPDATE/DELETE surfaces through `Error`; match on the message
+or label, not on a driver code. `seconds_between` on SQLite rounds to the millisecond before
+truncating, so a whole 5 s gap is 5, not 4 (negative fractions still truncate toward zero, PG floors).
+
 ## 229. Encrypted attributes that ignore case (RF, D972)
 
 Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column

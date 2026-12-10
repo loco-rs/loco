@@ -79,6 +79,16 @@ pub enum Func {
     DenseRank,
     Lag,
     Lead,
+    /// `LAG(expr, offset [, default])`.
+    LagBy,
+    /// `LEAD(expr, offset [, default])`.
+    LeadBy,
+    /// `FIRST_VALUE(expr)` over a window.
+    FirstValue,
+    /// `LAST_VALUE(expr)` over a window.
+    LastValue,
+    /// `NTILE(n)`: the bucket 1..=n a row falls in, over a window.
+    Ntile,
     /// `EXTRACT(<part> FROM expr)`.
     Extract(DatePart),
     /// `later - earlier` in whole days (two arguments).
