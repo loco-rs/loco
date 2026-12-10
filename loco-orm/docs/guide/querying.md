@@ -8865,6 +8865,23 @@ memo.assoc(Memo::main_tag).clear(db).await?;    // DELETE of the join row
 ```
 
 `tests/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.
+## SQLite connection settings (RF, D970)
+
+`ConnectOptions` carries the SQLite settings Rails' `database.yml` has: `shared_cache`, `read_only`,
+`journal_mode`, `synchronous`, `pragma`, `lock_timeout` (SQLite `busy_timeout`) and `strict_strings`
+(sections 183 to 185 above). The pool always uses UTF-8. `Isolation::ReadUncommitted` runs only on a
+shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
+
+
+## Reflection round trip (RF, D978)
+
+A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/rf_reflect_roundtrip.rs`
+builds `rf_all_types`, one column of every type a dialect has, reads it with `db.dump_schema(&DumpOptions::new().only(&["rf_all_types"]))`,
+checks `dump.render()` is the committed `tests/rf_reflect_roundtrip/schema_<dialect>.rs`, then runs that file's `schema` as a
+migration on a second database and compares the two `SchemaDump`s and their text. `xml`, `tsvector`, `oid` and `citext` columns now
+dump as `t.xml(..)`, `t.tsvector(..)`, `t.oid(..)` and `t.citext(..)` instead of a raw `ALTER TABLE`. `BLESS_RF_DUMP=1` rewrites the
+committed files.
+
 ## 320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D1600-D1602)
 
 The `listings` corpus app (`loco-orm-corpus/apps/listings`) is the worked example. A booking window is a
@@ -9167,13 +9184,17 @@ points becomes `{a,b,c}`. A column default is `.default_sql("'(12.2,13.3)'")` an
 the type and the default. `tests/ea_pg_geometric.rs` runs this on PostgreSQL.
 ## SQLite connection settings (RF, D970)
 
-`ConnectOptions` carries the SQLite settings Rails' `database.yml` has: `shared_cache`, `read_only`,
-`journal_mode`, `synchronous`, `pragma`, `lock_timeout` (SQLite `busy_timeout`) and `strict_strings`
-(sections 183 to 185 above). The pool always uses UTF-8. `Isolation::ReadUncommitted` runs only on a
-shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
+## §311 Encryption rows, protected mode and custom codecs
 
+Every Rails encryption test has a same-named test under `tests/enc_rows_*.rs`. Protected mode
+refuses writes to encrypted columns:
 
-## Reflection round trip (RF, D978)
+```rust,ignore
+protecting_encrypted_data(|| async {
+    // setting an encrypted column here fails with a validation error
+    Post::query().filter(Post::id.eq(1)).update(Post::secret.set("x")).await
+}).await;
+```
 
 A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/rf_reflect_roundtrip.rs`
 builds `rf_all_types`, one column of every type a dialect has, reads it with `db.dump_schema(&DumpOptions::new().only(&["rf_all_types"]))`,
@@ -9610,3 +9631,5 @@ Span::new().tzs(vec![PgRange::from(a..b), PgRange::from(c..d)]).create(&db).awai
 Span::query().filter(Span::r4.in_list([PgRange::from(2..6), PgRange::from(5..)]));
 Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
 ```
+A scheme may carry its own text codec (`Scheme::codec`) and previous codecs for reading old data
+(`Scheme::previous_codecs`); `Encrypted::<S>::previous_scheme_count()` reports how many.

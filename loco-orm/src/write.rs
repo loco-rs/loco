@@ -493,14 +493,33 @@ pub async fn validate_new_with<M: Model, E: Executor>(
     validation_phase::<M, E>(&mut Draft::creating(&mut values).in_contexts(contexts), db).await
 }
 
+/// Rails `validate_encryption_allowed`: in protected mode a write may not set an encrypted
+/// attribute (`protecting_encrypted_data`).
+fn protected_encryption_rule<M: Model>(
+    draft: &Draft<'_, M>,
+    errors: &mut crate::error::ValidationErrors,
+) {
+    if M::COLUMNS.iter().all(|c| c.encryption.is_none())
+        || crate::encryption_context::ensure_writable().is_ok()
+    {
+        return;
+    }
+    for c in M::COLUMNS {
+        if c.encryption.is_some() && draft.__sets(c.name) {
+            errors.add_base(c.field, "can't be modified because it is encrypted");
+        }
+    }
+}
+
 /// Run a model's `#[validate]` rules (and its chain's `validate` callbacks) over what a write
 /// sets: those that need no query.
 fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     let chain = if M::HOOKED { M::__chain() } else { None };
-    if !M::VALIDATED && chain.is_none() {
+    let mut errors = crate::error::ValidationErrors::new();
+    protected_encryption_rule::<M>(draft, &mut errors);
+    if errors.is_empty() && !M::VALIDATED && chain.is_none() {
         return Ok(());
     }
-    let mut errors = crate::error::ValidationErrors::new();
     if M::VALIDATED {
         M::__validate(draft, &mut errors);
     }
@@ -568,10 +587,11 @@ async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &
 /// Every rule, the `unique` ones on `db` (the write's own executor, so inside its transaction).
 async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Result<()> {
     let chain = if M::HOOKED { M::__chain() } else { None };
-    if !M::VALIDATED && !M::QUERY_RULES && chain.is_none() {
+    let mut errors = crate::error::ValidationErrors::new();
+    protected_encryption_rule::<M>(draft, &mut errors);
+    if errors.is_empty() && !M::VALIDATED && !M::QUERY_RULES && chain.is_none() {
         return Ok(());
     }
-    let mut errors = crate::error::ValidationErrors::new();
     if let Some(chain) = chain {
         let op = if draft.record().is_none() {
             Op::Create
@@ -639,7 +659,29 @@ pub async fn unique_taken<M: Model, E: Executor>(
         }
     };
     let mut ast = SelectAst::new(M::TABLE, Vec::new());
-    ast.and_filter(same(spec.column, value, spec.case_insensitive));
+    // A deterministic encrypted column also holds the value under previous schemes and, when
+    // supported, as clear text (Rails `ExtendedDeterministicUniquenessValidator`).
+    let widened = match (&value, M::COLUMNS.iter().find(|c| c.name == spec.column)) {
+        (Bind::Text(stored), Some(info)) if !spec.case_insensitive => info
+            .encryption
+            .filter(|e| e.deterministic)
+            .and_then(|e| (e.open)(stored).map(|plain| (e.stored_forms)(&plain))),
+        _ => None,
+    };
+    match widened {
+        Some(forms) if forms.len() > 1 => {
+            let column = Node::column(M::TABLE, spec.column);
+            ast.and_filter(Node::In {
+                expr: Box::new(column),
+                list: forms
+                    .into_iter()
+                    .map(|t| Node::Bind(Bind::Text(t)))
+                    .collect(),
+                negated: false,
+            });
+        }
+        _ => ast.and_filter(same(spec.column, value, spec.case_insensitive)),
+    }
     if let Some((key, bind)) = draft.record().and_then(Model::__key_bind) {
         ast.and_filter(
             crate::model::key_columns_node(M::TABLE, key).binary(BinOp::Ne, Node::Bind(bind)),
@@ -3130,6 +3172,8 @@ where
     M: Keyed + Writable,
     E: Executor + Suits<M::Write>,
 {
+    crate::encryption_context::ensure_writable()
+        .map_err(|e| Error::Configuration(e.to_string()))?;
     let mut sets: Vec<(&'static str, Node)> = Vec::new();
     for (at, bind) in record.__binds().into_iter().enumerate() {
         let Some(info) = M::COLUMNS.get(at) else {

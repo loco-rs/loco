@@ -3585,3 +3585,7 @@ PostgreSQL type reflection (RF, D971): `DbColumn::pg_kind() -> Option<PgKind>` n
 tsvector, domains and advisory locks (HP, D1151–D1153, guide §183): `Tsvector` (`t.tsvector`, text form, positions/weights kept), `create_domain`/`drop_domain` migration ops (PG only), tests for the existing `Connection::advisory_lock`/`release_advisory_lock`; loco-orm-level tests `d1151_tsvector`, `d1152_pg_domain`, `d1153_advisory_lock`; Rails manifest rows untouched (D960).
 Encrypted ignore_case (RF, D972): `IgnoreCase<Folded, Original>::{pair, query, queries, read}` ties the downcased queryable column to its `original_*` sibling.
 Encryption row tests (RF, D973): `tests/crypto_messages.rs` (16) and `tests/d973_unencrypted.rs` (2) cover message, properties, serializer and `support_unencrypted_data` rows.
+Protected mode (RF, D979): `protecting_encrypted_data` refuses writes that set an encrypted column (Validation) and `encrypt`/`decrypt` (Configuration).
+Encrypted unique (RF, D979): unique validation on a deterministic encrypted column matches current, previous-scheme and clear-text stored forms (`IN` over `EncryptedColumn::stored_forms`).
+Custom codecs (RF, D979): `TextCodec` (`Scheme::codec`, `previous_codecs`, `FIXED`) and `ContentCodec` replace the content encryptor; `Encrypted::previous_scheme_count`.
+Encryption row ports (RF, D979): `tests/enc_rows_*.rs` name one test per manifest id; impossible-by-type rows are in `tests/enc_rows_*.impossible.txt`.

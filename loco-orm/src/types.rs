@@ -293,6 +293,10 @@ pub struct EncryptedColumn {
     /// Reads the plaintext of a stored value (the current scheme, then each previous one).
     #[doc(hidden)]
     pub open: fn(&str) -> Option<String>,
+    /// Every text the plaintext may be stored as (current and previous schemes, clear text when
+    /// supported): what a uniqueness check compares against.
+    #[doc(hidden)]
+    pub stored_forms: fn(&str) -> Vec<String>,
 }
 
 impl PartialEq for EncryptedColumn {
