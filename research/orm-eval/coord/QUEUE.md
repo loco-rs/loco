@@ -14,7 +14,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 3. PG triage, adapters + persistence + misc rows (same).
 4. [CLAIMED XC 14:31, D1843] Corpus app "marketplace": decimal/money precision, rounding, sums, currency columns; SQLite vs PG numeric behaviour as Rails.
 5. [CLAIMED XF 14:36, D1844] Corpus app "timekeeper": time zones, timestamp precision (6 vs 0), date/time/datetime columns, travel, touch, updated_at on no-op saves.
-6. Corpus app "bulkops": insert_all/upsert_all (unique_by, returning, on_duplicate), update_all/delete_all with joins/limit/order, update_counters, in_batches.update_all.
+6. [CLAIMED XC 14:37, D1845] Corpus app "bulkops": insert_all/upsert_all (unique_by, returning, on_duplicate), update_all/delete_all with joins/limit/order, update_counters, in_batches.update_all.
 7. Corpus app "locks": with_lock, lock!, pessimistic locking SQL, optimistic retries, advisory locks (PG), transaction isolation levels.
 8. Guide claims audit: every "Things that look wrong" / "Unlike Rails" sentence in the guide checked against Rails source; fix code or text.
 9. Compile-error quality: for the 20 most common newcomer mistakes (newcomer-trial-xj.md, KPI5 probes) make the first rustc error name the fix (diagnostic::on_unimplemented, #[deprecated] hints); ui stderr re-recorded on 1.98.
