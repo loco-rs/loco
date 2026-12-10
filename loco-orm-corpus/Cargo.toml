@@ -190,3 +190,7 @@ path = "apps/cpk/src/main.rs"
 [[bin]]
 name = "tokens"
 path = "apps/tokens/src/main.rs"
+
+[[bin]]
+name = "fixtures"
+path = "apps/fixtures/src/main.rs"

@@ -2,11 +2,13 @@
 //!
 //! ```yaml
 //! # authors.yml
-//! DEFAULTS:
+//! DEFAULTS: &DEFAULTS
 //!   active: true
 //! david:
+//!   <<: *DEFAULTS
 //!   name: David
 //! mary:
+//!   <<: *DEFAULTS
 //!   name: Mary
 //!   active: false
 //!
@@ -32,7 +34,7 @@
 //!   none, so two fixture files can name each other without knowing a number;
 //! * `refer(Post::author)` makes the key `author` a *label reference*: its value is a label and
 //!   the loader writes `author_id = identify(label)`;
-//! * `DEFAULTS` is merged under every row; `$LABEL` in a string is the row's label. ERB is
+//! * `DEFAULTS` is ignored as a row (a YAML anchor: rows merge it with `<<: *DEFAULTS`, as in Rails); `$LABEL` in a string is the row's label. ERB is
 //!   replaced by [`Fixtures::with_template`] (`<%= expression %>` tags answered by a Rust
 //!   closure); any other `<% %>` is an error, not text;
 //! * a column the row leaves out takes the database's `DEFAULT`; `!binary` values are base64;
@@ -611,11 +613,7 @@ impl Fixtures {
     /// Write every row, table by table in the order added, and return how many.
     pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
         let now = self.now.unwrap_or_else(|| db.now());
-        if db.dialect() == Dialect::Postgres {
-            // Inside a transaction, a deferrable key may be violated until the check below
-            // (Rails turns referential integrity off while loading); a no-op outside one.
-            db.__execute(plain("SET CONSTRAINTS ALL DEFERRED")).await?;
-        }
+        disable_referential_integrity(db).await?;
         let mut inserts = Vec::new();
         for set in &self.tables {
             set.check_columns()?;
@@ -654,6 +652,7 @@ impl Fixtures {
         for statement in statements {
             db.__execute(statement).await?;
         }
+        restore_referential_integrity(db).await?;
         self.check_foreign_keys(db).await?;
         if db.dialect() == Dialect::Postgres {
             // Rows were written with explicit ids, so each serial sequence is moved to the
@@ -689,9 +688,7 @@ impl Fixtures {
     /// Delete every row of the fixture tables and their habtm join tables (Rails clears a
     /// table before writing its fixtures). Children go first: tables in reverse order.
     pub async fn clear<E: Primary>(&self, db: &E) -> Result<()> {
-        if db.dialect() == Dialect::Postgres {
-            db.__execute(plain("SET CONSTRAINTS ALL DEFERRED")).await?;
-        }
+        disable_referential_integrity(db).await?;
         let mut joins: Vec<&str> = Vec::new();
         for set in &self.tables {
             for (_, join, ..) in &set.habtm {
@@ -712,6 +709,7 @@ impl Fixtures {
             db.__execute(plain(&format!("DELETE FROM \"{}\"", set.table)))
                 .await?;
         }
+        restore_referential_integrity(db).await?;
         Ok(())
     }
 
@@ -1138,7 +1136,6 @@ fn parse(
             )));
         }
     }
-    let mut defaults = BTreeMap::new();
     let mut rows = Vec::new();
     let mut model_class = None;
     let mut ignore: Vec<String> = Vec::new();
@@ -1165,28 +1162,23 @@ fn parse(
                             })?);
                     }
                     "ignore" => {
-                        let list = value.as_sequence().ok_or_else(|| {
-                            bad("`_fixture: ignore` must be a list of labels".into())
-                        })?;
-                        ignore.extend(list.iter().filter_map(scalar_text));
+                        // Rails: `ignore: base` or `ignore: [base, other]`.
+                        match &value {
+                            Yaml::Sequence(list) => ignore.extend(list.iter().filter_map(scalar_text)),
+                            one => ignore.extend(scalar_text(one)),
+                        }
                     }
                     other => return Err(bad(format!("`_fixture: {other}` is not known"))),
                 }
             }
         } else if label == "DEFAULTS" {
-            defaults = values;
+            // Rails: "any fixture labeled DEFAULTS is safely ignored". It is a YAML anchor to merge
+            // with `<<: *DEFAULTS`, which `apply_merge` above resolves; it is not merged by itself.
         } else {
             rows.push(Row { label, values });
         }
     }
     rows.retain(|row| !ignore.contains(&row.label));
-    for row in &mut rows {
-        for (key, value) in &defaults {
-            row.values
-                .entry(key.clone())
-                .or_insert_with(|| value.clone());
-        }
-    }
     Ok((rows, model_class))
 }
 
@@ -1828,4 +1820,38 @@ mod tests {
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
         assert_eq!(identify("david"), i64::from(crc32(b"david") % MAX_ID));
     }
+}
+
+/// Rails' `disable_referential_integrity` for the length of a load (D1878), so a fixture file may
+/// come before the rows it references: SQLite defers every foreign key to the commit
+/// (`PRAGMA defer_foreign_keys`, which a transaction resets by itself); PostgreSQL turns the
+/// constraint triggers off for the transaction (`session_replication_role = replica`, a superuser
+/// setting, as Rails' `ALTER TABLE .. DISABLE TRIGGER ALL` is) and defers what it can otherwise.
+/// Inside a transaction only; outside one each statement is its own and the keys are checked.
+async fn disable_referential_integrity<E: Primary>(db: &E) -> Result<()> {
+    match db.dialect() {
+        Dialect::Sqlite => {
+            db.__execute(plain("PRAGMA defer_foreign_keys = ON")).await?;
+        }
+        Dialect::Postgres => {
+            db.__execute(plain("SET CONSTRAINTS ALL DEFERRED")).await?;
+            if superuser(db).await? {
+                db.__execute(plain("SET LOCAL session_replication_role = replica")).await?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The foreign-key triggers back on once the rows are written.
+async fn restore_referential_integrity<E: Primary>(db: &E) -> Result<()> {
+    if db.dialect() == Dialect::Postgres && superuser(db).await? {
+        db.__execute(plain("SET LOCAL session_replication_role = DEFAULT")).await?;
+    }
+    Ok(())
+}
+
+async fn superuser<E: Primary>(db: &E) -> Result<bool> {
+    let rows = crate::raw::query::<(String,)>("SHOW is_superuser").all(db).await?;
+    Ok(rows.first().is_some_and(|r| r.0 == "on"))
 }
