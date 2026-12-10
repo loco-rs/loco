@@ -1,0 +1,697 @@
+{
+  "file": "test/cases/adapters/sqlite3/quoting_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_quote_column_name",
+      "class": "SQLite3QuotingTest",
+      "name": "test_quote_column_name",
+      "line": 17,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 18,
+          "expected": "\"foo\"",
+          "value": "\"foo\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 18,
+          "expected": "\"hel\"\"lo\"",
+          "value": "\"hel\"\"lo\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 19,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 18,
+          "expected": "\"foo\"",
+          "value": "\"foo\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 20,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 18,
+          "expected": "\"hel\"\"lo\"",
+          "value": "\"hel\"\"lo\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_quote_float_nan",
+      "class": "SQLite3QuotingTest",
+      "name": "test_quote_float_nan",
+      "line": 106,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'NaN'",
+          "value": "'NaN'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'NaN'",
+          "value": "'NaN'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_quote_numeric_infinity",
+      "class": "SQLite3QuotingTest",
+      "name": "test_quote_numeric_infinity",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'Infinity'",
+          "value": "'Infinity'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'-Infinity'",
+          "value": "'-Infinity'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'Infinity'",
+          "value": "'Infinity'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'-Infinity'",
+          "value": "'-Infinity'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_quote_string",
+      "class": "SQLite3QuotingTest",
+      "name": "test_quote_string",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "''",
+          "value": "''",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_quote_table_name",
+      "class": "SQLite3QuotingTest",
+      "name": "test_quote_table_name",
+      "line": 24,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 25,
+          "expected": "\"foo\"",
+          "value": "\"foo\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 25,
+          "expected": "\"foo\".\"bar\"",
+          "value": "\"foo\".\"bar\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 25,
+          "expected": "\"hel\"\"lo.wol\\d\"",
+          "value": "\"hel\"\"lo.wol\\d\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 26,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 25,
+          "expected": "\"foo\"",
+          "value": "\"foo\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 27,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 25,
+          "expected": "\"foo\".\"bar\"",
+          "value": "\"foo\".\"bar\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 25,
+          "expected": "\"hel\"\"lo.wol\\d\"",
+          "value": "\"hel\"\"lo.wol\\d\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_quoted_time_dst_local",
+      "class": "SQLite3QuotingTest",
+      "name": "test_quoted_time_dst_local",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 87,
+          "expected": "2000-01-01 14:30:00",
+          "value": "2000-01-01 14:30:00",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_quoted_time_dst_utc",
+      "class": "SQLite3QuotingTest",
+      "name": "test_quoted_time_dst_utc",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 74,
+          "expected": "2000-01-01 19:30:00",
+          "value": "2000-01-01 19:30:00",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_quoted_time_normalizes_date_qualified_time",
+      "class": "SQLite3QuotingTest",
+      "name": "test_quoted_time_normalizes_date_qualified_time",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'2000-01-01 12:30:00.999999'",
+          "value": "'2000-01-01 12:30:00.999999'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_quoted_time_returns_date_qualified_time",
+      "class": "SQLite3QuotingTest",
+      "name": "test_quoted_time_returns_date_qualified_time",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'2000-01-01 12:30:00.999999'",
+          "value": "'2000-01-01 12:30:00.999999'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_quoting_binary_strings",
+      "class": "SQLite3QuotingTest",
+      "name": "test_quoting_binary_strings",
+      "line": 52,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "'hello'",
+          "value": "'hello'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_type_cast_bigdecimal",
+      "class": "SQLite3QuotingTest",
+      "name": "test_type_cast_bigdecimal",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10.0,
+          "value": 10.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_type_cast_binary_encoding_without_logger",
+      "class": "SQLite3QuotingTest",
+      "name": "test_type_cast_binary_encoding_without_logger",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "188e035910fdc0e683f80ebc61a82bb6",
+          "value": "188e035910fdc0e683f80ebc61a82bb6",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_type_cast_false",
+      "class": "SQLite3QuotingTest",
+      "name": "test_type_cast_false",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/quoting_test.rb::SQLite3QuotingTest#test_type_cast_true",
+      "class": "SQLite3QuotingTest",
+      "name": "test_type_cast_true",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

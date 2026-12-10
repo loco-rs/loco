@@ -3218,6 +3218,13 @@ impl<S, M> Grouped<S, M> {
         self
     }
 
+    /// Skip the first `n` groups (Rails `group(..).offset(n)`, D2117).
+    #[must_use]
+    pub const fn offset(mut self, n: u64) -> Self {
+        self.ast.offset = Some(n);
+        self
+    }
+
     /// `HAVING`: a condition over the groups.
     pub fn having<C, I>(mut self, condition: C) -> Self
     where

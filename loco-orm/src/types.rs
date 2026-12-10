@@ -1,5 +1,6 @@
 //! Value types: what a column can hold and how it is bound and decoded (SPEC §2.4, §9).
 
+pub mod cast;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;

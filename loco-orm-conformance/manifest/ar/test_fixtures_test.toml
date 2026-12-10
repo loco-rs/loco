@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/test_fixtures_test.rb"
 area = "fixtures"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "test_fixtures__test_use_transactional_tests_defaults_to_true"
