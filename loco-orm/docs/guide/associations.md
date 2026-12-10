@@ -323,9 +323,9 @@ Rails' `update_counters`, `increment_counter` and `decrement_counter` are one bu
 `Model::counters(keys).add(column, by)` (negative takes away) ends in `.update(db)`, and
 `.reset(relation)` is `reset_counters`.
 
-```rust,no_run
-# fn main() {}
+```rust
 # use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
 # #[model]
 # #[has_many(replies: Reply, counter_cache = replies_count)]
 # pub struct Topic { pub id: Id<Topic>, #[column(default)] pub replies_count: i32 }
@@ -338,7 +338,19 @@ Rails' `update_counters`, `increment_counter` and `decrement_counter` are one bu
 # #[model]
 # #[has_and_belongs_to_many(devs: Dev, join_table = "dev_projects")]
 # pub struct Project { pub id: Id<Project>, pub name: String }
-# async fn demo(db: &Db, topic: Topic, dev: Dev, a: Project, b: Project, replies: Vec<Reply>) -> Result<()> {
+# #[tokio::main]
+# async fn main() -> Result<()> {
+# let db = &memory_db().await;
+# create_table::<Topic>(db).await?;
+# create_table::<Reply>(db).await?;
+# create_table::<Dev>(db).await?;
+# create_table::<Project>(db).await?;
+# loco_orm::raw::execute("CREATE TABLE dev_projects (dev_id INTEGER NOT NULL, project_id INTEGER NOT NULL)").run(db).await?;
+# let topic = Topic::new().create(db).await?;
+# let dev = Dev::new().name("d").create(db).await?;
+# let a = Project::new().name("a").create(db).await?;
+# let b = Project::new().name("b").create(db).await?;
+# let replies = vec![Reply::new().topic_id(topic.id).create(db).await?];
 // `Topic.increment_counter` / `decrement_counter` / `update_counters`:
 Topic::counters([topic.id]).add(Topic::replies_count, 2).update(db).await?;
 Topic::counters([topic.id]).add(Topic::replies_count, -1).update(db).await?;

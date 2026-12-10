@@ -221,7 +221,13 @@ pub async fn create_table<M: crate::model::Model>(db: &Db) -> Result<()> {
             let mut s = format!("\"{}\" {ty}", c.name);
             if c.primary_key {
                 s.push_str(if ty == "INTEGER" { " PRIMARY KEY" } else { " NOT NULL PRIMARY KEY" });
-            } else if !c.nullable && !c.has_default {
+            } else if c.has_default {
+                s.push_str(match ty {
+                    "INTEGER" => " NOT NULL DEFAULT 0",
+                    "REAL" => " NOT NULL DEFAULT 0",
+                    _ => " NOT NULL DEFAULT ''",
+                });
+            } else if !c.nullable {
                 s.push_str(" NOT NULL");
             }
             s
