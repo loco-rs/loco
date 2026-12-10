@@ -544,13 +544,6 @@ query adds `WHERE kind IN (..)` and its create writes its own kind. A `#[sti_enu
 base row is.
 
 ```rust
-One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
-`inheritance_column` is a `#[db_enum]` whose `#[stored("..")]` names are the class names. The base model
-declares `sti(column = kind)` and holds every column; each subtype is its own model over the same table with
-`sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
-condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
-
-```rust,no_run
 # fn main() {}
 use loco_orm::prelude::*;
 
@@ -583,55 +576,8 @@ pub enum AnyVehicle { #[base] Vehicle(Vehicle), Car(Car), Motorcycle(Motorcycle)
 
 pub async fn cars(db: &Db) -> Result<i64> {
     Car::query().count(db).await                     // WHERE kind IN ('Car')
-pub enum Kind {
-    #[stored("Painting")]
-    Painting,
-    #[stored("Sculpture")]
-    Sculpture,
 }
-
-#[model(table = "artworks", sti(column = kind))]
-pub struct Artwork {
-    pub id: Id<Artwork>,
-    pub title: String,
-    pub kind: Option<Kind>, // NULL is a base row
-}
-
-#[model(table = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
-pub struct Painting {
-    pub id: Id<Painting>,
-    pub title: String,
-    pub kind: Kind,
-}
-
-#[model(table = "artworks", sti(column = kind, kinds = [Kind::Sculpture]))]
-pub struct Sculpture {
-    pub id: Id<Sculpture>,
-    pub title: String,
-    pub kind: Kind,
-}
-
-#[sti_enum(base = Artwork, kind = Kind, column = kind)]
-pub enum AnyArtwork {
-    #[base]
-    Artwork(Artwork),
-    Painting(Painting),
-    Sculpture(Sculpture),
-}
-
-# async fn demo(db: &Db) -> Result<()> {
-let made = Sculpture::new().title("Kinetic").create(db).await?; // kind = Sculpture
-let paintings = Painting::query().count(db).await?; // WHERE kind = 'Painting'
-let all = AnyArtwork::all(Artwork::query().order_by(Artwork::id.asc()), db).await?;
-let one = AnyArtwork::find(Id::<Artwork>::new(made.id.into_inner()), db).await?;
-let first = Artwork::find(1, db).await?;
-let same_attrs: Sculpture = first.becomes()?; // Rails `becomes`: attributes kept, kind kept
-let rewritten: Sculpture = first.becomes_as()?; // Rails `becomes!`: kind set to Sculpture
-# let _ = (paintings, all, one, same_attrs, rewritten); Ok(()) }
 ```
-
-`Sculpture::find(id, db)` of a painting's id is `RecordNotFound`. A subtype declares its own associations and
-`#[lock_version]`; a family variant is matched exhaustively.
 
 ## 6. Delegated types
 
