@@ -19,3 +19,5 @@ Fixes (D758)
 
 After one repair per failing file (01, 04, 08, 11 edited; 02 needed none): 12/12 pass.
 Guide doctests: 215 pass, 16 fail (the same base-owned unfenced blocks).
+
+Follow-up (D759, COORD asked for API fixes): `change`/`delete` now borrow (class A), `Operand` diagnostic note (C), `<parent>_id` alias const on a lone `belongs_to` (D), SX inflector merged (B). Trial 12 follows on fresh tasks.

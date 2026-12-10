@@ -244,9 +244,10 @@ pub struct Tagging {
 ```
 
 A `has_many` finds the child's key by the owner's name (`User` has `documents` ⇒ `Document::user_id`).
-When the child's `belongs_to` is named differently (`#[belongs_to(owner: User)]` stores `owner_id`),
-say so on the parent: `#[has_many(documents: Document, foreign_key = owner_id)]`, as `Employee`
-does above. Without it the macro reports a missing `Document::user_id` (E0599).
+When the child's one `belongs_to` to that owner is named differently (`#[belongs_to(owner: User)]`
+stores `owner_id`), `Document::user_id` is an alias of that column, so the plain
+`#[has_many(documents: Document)]` works. With two `belongs_to` to the same parent the owner must
+say which: `#[has_many(documents: Document, foreign_key = owner_id)]`, as `Employee` does above.
 
 A model is ordinary data. It can be built with a struct literal in a unit test,
 cloned, compared and pattern-matched; it carries no connection and no hidden state.
@@ -438,9 +439,9 @@ The same `.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Bot
 checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (the default moves the stamp,
 `.no_touch()` leaves it).
 
-`change()` takes the record by value, and `update` returns the new one. Read any field of
-the old record you still need (a `created_at` to compare against, say) before calling it, or
-`clone()` the record first.
+`change()` borrows the record (the changeset keeps its own copy), so the old values stay
+readable in the same expression, `book.change().year_published(book.year_published + 1)`, and
+`update` returns the new record.
 
 Prelude names such as `Page`, `Query`, `Cond` and `Expr` are loco-orm types. A model of your
 own with one of those names collides with the prelude (E0659 "ambiguous"): import yours
@@ -642,8 +643,8 @@ not given a body (`on_conflict(..).run(db)`) does not compile.
 
 ### 5.4 Delete
 
-`delete` takes the record by value, so it is gone afterwards. Copy `record.id` (an `Id` is
-`Copy`) first when you still need it, for example to check that `find` now answers not-found.
+`delete` borrows the record, so `record.id` is still readable afterwards, for example to
+check that `find` now answers not-found.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -2035,33 +2036,17 @@ if let Error::Validation(errors) = err {
 # }
 ```
 
-**`delete` and `change` take the record by value.** Copy what you still need first.
-
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db, book: Book, books: Vec<Book>) -> Result<()> {
-let (id, created) = (book.id, book.created_at);   // `Id` and `Timestamp` are `Copy`
-book.delete(db).await?;
-let again = Book::find_by(Book::id.eq(id), db).await?;
-let renamed = books[0].clone().change().title("New").update(db).await?;  // a Vec element: clone it
-# let _ = (again, renamed, created);
-# Ok(()) }
-```
-
-The same move bites inside one expression, because the receiver is evaluated first:
-`account.change().balance(account.balance - amount)` fails with E0382 (`account` was moved by
-`change()` before the argument reads it). Compute the new value on the line before, and keep
-what you print or assert afterwards from the record `update` returns.
+**`delete` and `change` borrow the record.** Its fields stay readable afterwards, and
+`account.change().balance(account.balance - amount)` is one expression.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Book, other: Book) -> Result<()> {
-let next = book.year_published + 1;                 // read first ...
-let book = book.change().year_published(next).update(db).await?;   // ... then move
-assert_eq!(book.year_published, next);              // the returned record is the new one
-let gone = other.id;                                 // `delete` moves too: copy the id first
-other.delete(db).await?;
-# let _ = gone;
+let book = book.change().year_published(book.year_published + 1).update(db).await?;
+let gone = other.id;
+other.delete(db).await?;                         // `other` is still readable here
+let again = Book::find_by(Book::id.eq(gone), db).await?;
+# let _ = (book, again);
 # Ok(()) }
 ```
 
