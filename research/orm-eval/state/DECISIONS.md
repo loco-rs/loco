@@ -2509,3 +2509,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1508 | CW | in_native_enum: the array test gets its own PG type (in_mood_set) so the two tests no longer race | decisions/D1508.md |
 | D1509 | CW | pg_parallel.sh 3 full run: 7 red binaries, cw_pg_partials fixed, 5 owned, kpi15_faults2 load flake reported | decisions/D1509.md |
 | D1834 | XC | deferred-audit part 2 (PostgreSQL families + prevent-writes): stale audit mostly built; fixed weak deferred-constraints test, schema-qualified rows, `t.serial`/`t.ltree` + dump, schema-qualified `remove_index` name | decisions/D1834.md |
+| D1839 | XC | Rails-parity audit of D1-D799: habtm `replace` repeated target linked per occurrence (Rails has_many through); 30 s/5 s default PG timeouts reported (owner ruling) | decisions/D1839.md |
