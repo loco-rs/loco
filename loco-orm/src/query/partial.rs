@@ -209,7 +209,7 @@ fn decode_partial<M: Model, P: PartialColumns<M>>(
     })
 }
 
-impl<M: Model, S, L> Query<M, S, L> {
+impl<M: Model, S> Query<M, S, ()> {
     /// Rails `select(:id, :body)` read as records: a [`Partial`] per row, carrying only the
     /// named columns of `M`. A column of another model, an expression or a name does not
     /// compile; use [`select`](Self::select) for a typed tuple.

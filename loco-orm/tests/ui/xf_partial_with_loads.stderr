@@ -1,0 +1,13 @@
+error[E0599]: no method named `select_partial` found for struct `Query<Book, Book, (Include<book::author>, ())>` in the current scope
+  --> tests/ui/xf_partial_with_loads.rs:23:46
+   |
+23 |     let _ = Book::query().with(Book::author).select_partial((Book::title, Book::author_id));
+   |             -------------                    ^^^^^^^^^^^^^^
+   |             |
+   |             method `select_partial` is available on `Query<Book>`
+   |
+help: there is a method `select_as` with a similar name, but with different arguments
+  --> src/query.rs
+   |
+   |     pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

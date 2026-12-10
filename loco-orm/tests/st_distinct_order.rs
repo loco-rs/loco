@@ -1,4 +1,6 @@
-//! `postgresql_adapter_test#test_columns_for_distinct_*` (unit ST, D1416).
+//! `SELECT DISTINCT` with an `ORDER BY` outside the select list. Rails sends the statement as written, so PostgreSQL rejects it
+//! (`ORDER BY expressions must appear in select list`) and SQLite answers (D1947, queue 197; was a PG rewrite, D1416).
+//! The limited-ids select of an eager load keeps the `alias_N` columns (`render::mut_tests`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;
@@ -49,12 +51,16 @@ async fn run(url: &str) {
             .await
             .unwrap();
     }
-    let titles: Vec<String> = DPost::query()
+    let titles = DPost::query()
         .distinct()
         .order_by(DPost::updater_id.desc())
         .select(DPost::title)
         .all(&db)
-        .await
-        .unwrap();
-    assert_eq!(titles, ["b", "c", "a"]);
+        .await;
+    if url.starts_with("sqlite") {
+        assert_eq!(titles.unwrap(), ["b", "c", "a"]);
+    } else {
+        let err = titles.unwrap_err().to_string();
+        assert!(err.contains("ORDER BY expressions must appear in select list"), "{err}");
+    }
 }
