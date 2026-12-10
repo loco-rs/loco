@@ -1867,6 +1867,73 @@ pub fn lead<X: IntoExpr>(expr: X) -> WindowFn<X::Scope, X::Type, Nullable> {
     WindowFn::new(Func::Lead, vec![expr.into_node()])
 }
 
+/// `LAG(expr, offset)`: the value `offset` rows back in the window; NULL before the first.
+pub fn lag_by<X: IntoExpr>(expr: X, offset: i32) -> WindowFn<X::Scope, X::Type, Nullable> {
+    WindowFn::new(Func::LagBy, vec![expr.into_node(), val(offset).into_node()])
+}
+
+/// `LAG(expr, offset, default)`: like [`lag_by`], with `default` instead of NULL.
+pub fn lag_or<X: IntoExpr>(
+    expr: X,
+    offset: i32,
+    default: X::Type,
+) -> WindowFn<X::Scope, X::Type, NotNull>
+where
+    X::Type: SqlType,
+{
+    WindowFn::new(
+        Func::LagBy,
+        vec![
+            expr.into_node(),
+            val(offset).into_node(),
+            val(default).into_node(),
+        ],
+    )
+}
+
+/// `LEAD(expr, offset)`: the value `offset` rows ahead in the window; NULL after the last.
+pub fn lead_by<X: IntoExpr>(expr: X, offset: i32) -> WindowFn<X::Scope, X::Type, Nullable> {
+    WindowFn::new(
+        Func::LeadBy,
+        vec![expr.into_node(), val(offset).into_node()],
+    )
+}
+
+/// `LEAD(expr, offset, default)`: like [`lead_by`], with `default` instead of NULL.
+pub fn lead_or<X: IntoExpr>(
+    expr: X,
+    offset: i32,
+    default: X::Type,
+) -> WindowFn<X::Scope, X::Type, NotNull>
+where
+    X::Type: SqlType,
+{
+    WindowFn::new(
+        Func::LeadBy,
+        vec![
+            expr.into_node(),
+            val(offset).into_node(),
+            val(default).into_node(),
+        ],
+    )
+}
+
+/// `FIRST_VALUE(expr)`: `expr` in the first row of the window frame.
+pub fn first_value<X: IntoExpr>(expr: X) -> WindowFn<X::Scope, X::Type, X::Null> {
+    WindowFn::new(Func::FirstValue, vec![expr.into_node()])
+}
+
+/// `LAST_VALUE(expr)`: `expr` in the last row of the window frame. With the default frame
+/// that is the current row; give the window a frame that runs to `UNBOUNDED FOLLOWING`.
+pub fn last_value<X: IntoExpr>(expr: X) -> WindowFn<X::Scope, X::Type, X::Null> {
+    WindowFn::new(Func::LastValue, vec![expr.into_node()])
+}
+
+/// `NTILE(n)`: splits the window's rows into `n` ordered buckets, numbered from 1.
+pub fn ntile(buckets: i32) -> WindowFn<(), i32, NotNull> {
+    WindowFn::new(Func::Ntile, vec![val(buckets).into_node()])
+}
+
 impl<A, T, N> Expr<Agg<A>, T, N> {
     /// The aggregate as a window function: `agg OVER (window)`, one value per row
     /// instead of one per group.
@@ -2220,6 +2287,21 @@ pub fn round<X: IntoExpr>(expr: X, digits: i32) -> Expr<X::Scope, X::Type, X::Nu
     Expr::from_node(Node::Func(
         Func::Round,
         vec![expr.into_node(), Node::Bind(Bind::I32(digits))],
+    ))
+}
+
+/// `expr` rounded to `digits` places by `mode` (D1551): the modes `round` (half away from zero)
+/// does not cover, as one expression both dialects render. The type and nullability are the
+/// argument's. Exact on PostgreSQL `numeric`; on SQLite a double, so a tie that is not exact in
+/// binary is not a tie.
+pub fn round_mode<X: IntoExpr>(
+    expr: X,
+    digits: i32,
+    mode: crate::ast::RoundMode,
+) -> Expr<X::Scope, X::Type, X::Null> {
+    Expr::from_node(Node::Func(
+        Func::RoundMode(mode, digits),
+        vec![expr.into_node()],
     ))
 }
 

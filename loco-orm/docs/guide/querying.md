@@ -7957,6 +7957,18 @@ back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` on a 
 column seals the current value afresh; it does not return the ciphertext already stored.
 `EncryptedRecord` is in the prelude.
 
+**Binary columns.** `Option<EncryptedBytes<S>>` on a `bytea`/`blob` column encrypts raw bytes (the
+stored value is the JSON message as bytes, as in Rails). `Option<EncryptedJson<T, S>>` encrypts a
+serialized value (`serialize :logo, coder: JSON` + `encrypts :logo`): `T` is written as JSON and the
+JSON is encrypted. Both honour `previous` schemes and `support_unencrypted_data`; neither appears in
+`encrypted_attributes()` or `encrypt`/`decrypt` (those read text columns).
+
+**Defaults.** `#[column(default)]` is the database's default, so it is stored as plain text and read
+back through `support_unencrypted_data`. For Rails' app-side default (the default is encrypted on
+insert) use `#[column(generate = untitled)]` with `fn untitled() -> Encrypted<Det>`.
+
+**Changes.** Dirty tracking compares encrypted columns by plaintext: writing the value a column
+already holds is no change (`saved_change_to_attribute` is false), though a fresh seal of it differs.
 
 ## 226. Typed JSON reads, trimming, pinned values, raw conditions
 
@@ -7996,6 +8008,103 @@ Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
 whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
 when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
 one session, and are `Unsupported` on SQLite.
+## 400. Typed full-text search (PY, D679)
+
+`loco_orm::pg` has the PostgreSQL full-text functions as typed expressions. The first argument of each is the
+text-search configuration (a name such as `"english"`).
+
+```text
+use loco_orm::pg::{to_tsvector, websearch_to_tsquery, TsvectorOps, Weight};
+
+let doc = to_tsvector("english", Article::title).set_weight(Weight::A)
+    .concat_vector(to_tsvector("english", Article::body).set_weight(Weight::B));
+let query = websearch_to_tsquery("english", "rust -java");
+let hits: Vec<(Id<Article>, f64)> = Article::query()
+    .filter(Article::status.eq("published") & doc.clone().matches(query.clone()))   // doc @@ query
+    .select((Article::id, doc.clone().rank(query.clone())))                         // ts_rank
+    .order_by(doc.rank(query).desc())
+    .order_by(Article::id)
+    .all(&db).await?;
+```
+
+Query builders: `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery`, `websearch_to_tsquery`. On a document:
+`matches`, `rank`, `rank_cd` (both `f64`), `set_weight`, `concat_vector`; `ts_headline(config, text, query, options)`
+marks matches in a text. Every one is `Unsupported` on SQLite; use `ilike` there. A query value has no readable
+form, so use it in a condition or a rank, not as a selected column.
+
+## 401. Event-sourced projections: windows, causation chains, buckets (PY, D1550)
+
+An append-only `events` table (`stream_id`, `seq`, `payload` json, `caused_by` self-reference) is
+read four ways, all typed; the `auditlog` corpus app runs each against ActiveRecord.
+
+```rust,ignore
+use loco_orm::expr::{Window, first_value, last_value, lag_by, lag_or, lead_or, ntile, row_number};
+
+// every window helper takes a Window; build one per use with a macro (Window is generic)
+macro_rules! per_stream { () => { Window::partition_by(Event::stream_id).order_by(Event::seq.asc()) } }
+
+let n   = row_number().over(per_stream!());          // 1, 2, 3 .. per stream
+let prv = lag_by(Event::kind, 2).over(per_stream!()); // Nullable: NULL for the first two rows
+let nxt = lead_or(Event::seq, 1, -1).over(per_stream!()); // NotNull: -1 past the last row
+let q   = ntile(4).over(Window::order_by(Event::id.asc())); // quartile 1..4
+```
+
+`lag_by`/`lead_by` take an offset and return a nullable column; `lag_or`/`lead_or` add a default and
+return a not-null one. `first_value`/`last_value` need an explicit frame, because the default
+frame ends at the current row and `last_value` would just echo it:
+`.frame(Frame::rows(Bound::UnboundedPreceding, Bound::UnboundedFollowing))`.
+
+**Projection rebuild.** "Newest event per stream" is a derived table over `row_number` (a window
+cannot sit in `WHERE`): `Query::<Ranked>::derived(select)` with `.as_(Ranked::rn)`, then filter
+`rn = 1`. Fold the sums with `group_by`, upsert into `snapshots`, and rerun: the rebuild is idempotent.
+
+**Causation chains.** `Query::<Chain>::recursive_cte(base, |q| q.join_on::<Event, _, _>(..).select(..))`
+walks `caused_by` upward (ancestors of one event) or downward (descendants per root, then
+`group_by(root).having(count > 1)`). Carry a `depth` column so the result is orderable.
+
+**Time buckets.** `date_trunc(TruncUnit::Day, Event::occurred_at)` (unit first) with `FILTER`
+sums; the same code renders `date_trunc` on PostgreSQL and a `strftime` form on SQLite.
+
+**Append-only.** A trigger refusing UPDATE/DELETE surfaces through `Error`; match on the message
+or label, not on a driver code. `seconds_between` on SQLite rounds to the millisecond before
+truncating, so a whole 5 s gap is 5, not 4 (negative fractions still truncate toward zero, PG floors).
+
+## 402. Money: Decimal columns, rounding modes, FX tables (PY, D1551)
+
+Amounts are `Decimal` columns (`decimal(18,4)`), rates `decimal(18,8)`. Arithmetic stays in SQL and
+stays exact on PostgreSQL; the `payments` corpus app runs every pattern below against ActiveRecord.
+
+```rust,ignore
+use loco_orm::expr::{round, round_mode, sum};
+use loco_orm::sql::RoundMode;
+
+// a join on the currency and one rate date, then Payment::amount * FxRate::usd_per_unit
+let usd = Payment::amount * FxRate::usd_per_unit;
+let rows: Vec<(String, Decimal, Decimal)> = Payment::query()
+    .join_on::<FxRate, _, _>(FxRate::currency.eq(Payment::currency) & FxRate::as_of.eq(day))
+    .select((Payment::reference, round(usd.clone(), 2),
+             round_mode(usd, 2, RoundMode::HalfEven)))
+    .all(db).await?;
+```
+
+`round` is half away from zero (Rails' `:half_up`). `round_mode(expr, digits, mode)` adds
+`HalfDown`, `HalfEven` (banker's), `TowardZero`, `Floor` and `Ceiling`, built in `render/` for both
+dialects and checked against `rust_decimal`'s strategies on SQLite and PostgreSQL. On SQLite a
+decimal is a double, so a tie that is not exact in binary (12.345) is not seen as a tie: keep
+rates and test amounts binary-exact there, or compare on PostgreSQL.
+
+**Rate at a date with gaps.** "The newest rate on or before the day" is `row_number()` over
+`(partition by currency order by as_of desc)` in a derived table, filtered to `rn = 1`; a weekend
+gets Friday's rate and a day before any rate gets nothing. A currency with no rate at all is a
+`left_join_on` whose conversion is NULL (`Option<Decimal>`), never zero.
+
+**Idempotent capture.** Look up the `idem_key` first (a failed INSERT burns a PostgreSQL sequence
+value), insert on a miss, and answer a `unique_violation` with the winner's row. Rebuild
+`payments.captured` from `sum(captures.amount)` in the same transaction; a CHECK
+(`captured <= amount`) refuses an over-capture, the transaction rolls back whole, and the label is
+`check_violation`. Drift between `sum(round(x))` and `round(sum(x))` is real money: decide which
+one the ledger books, and round once.
+
 ## 229. Encrypted attributes that ignore case (RF, D972)
 
 Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column
@@ -8037,3 +8146,100 @@ checks `dump.render()` is the committed `tests/rf_reflect_roundtrip/schema_<dial
 migration on a second database and compares the two `SchemaDump`s and their text. `xml`, `tsvector`, `oid` and `citext` columns now
 dump as `t.xml(..)`, `t.tsvector(..)`, `t.oid(..)` and `t.citext(..)` instead of a raw `ALTER TABLE`. `BLESS_RF_DUMP=1` rewrites the
 committed files.
+
+## 320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D1600-D1602)
+
+The `listings` corpus app (`loco-orm-corpus/apps/listings`) is the worked example. A booking window is a
+`PgRange<Timestamp>` (`tstzrange`); the "no two bookings of a listing overlap" rule is an exclusion constraint,
+added after the table with `s.add_exclusion_constraint("availabilities", "listing_id WITH =, period WITH &&").using("gist")`
+(needs `s.enable_extension("btree_gist")`; `create_table` has no `exclusion_constraint`). A clash is
+`Error::ExclusionViolation` (label `exclusion_violation`); a range that only touches the next one is accepted.
+
+```rust,ignore
+Availability::filter(Availability::period.overlaps(PgRange::from(from..to)))   // &&
+Availability::filter(Availability::period.contains_value(at))                  // @>  a point in time
+Availability::filter(Availability::period.adjacent_to(PgRange::from(a..b)))    // -|-
+```
+
+Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(Box2D { upper_right, lower_left })`
+(`point <@ box`, new in D1600), a `box` column with `area.contains_point(p)` and `area.overlaps(b)`, and nearest-first is
+`order_by(loc.distance(Point::new(x, y)))` (`<->`). Prices are plain `i64` cents; price drops are
+`lag(price_cents).over(Window::new().partition_by(listing_id).order_by(changed_at))`.
+
+A saved search is a `Json<serde_json::Value>` column (jsonb on PostgreSQL). `criteria.text_at(&["city"])` and
+`number_at(&["max_price"])` work on both dialects; `criteria.contains(Json(doc))` (`@>`) is PostgreSQL only and
+`Error::Unsupported` on SQLite. The range, exclusion and geometry steps are PostgreSQL only: SQLite has no such types.
+
+## 321. Full-text extras: tsquery columns and operators (CO, D1603)
+
+The typed full-text API (`to_tsvector`, the `*_tsquery` builders, `@@`, `ts_rank`, `setweight`) is
+PY's, in §400. This section adds what it lacks: a `tsquery` column (`t.tsquery`) that reads back
+in the server's text form (binary decode), `TsQueryOps` (`and` as `&&`, `or` as `||`, `negate` as
+`!!`, `contains` as `@>`) and `TsvectorMore` (`strip`, `lexeme_count`). PostgreSQL only; SQLite
+returns `Unsupported`.
+
+```rust,ignore
+Article::query().filter(Article::doc.matches(Article::saved.and(to_tsquery("english", "cat"))));
+```
+
+## 322. Network addresses: `inet`, `cidr`, `macaddr` (CO, D1604)
+
+`Inet`, `Cidr` and `MacAddr` read, write and migrate as typed values (`t.inet`, `t.cidr`,
+`t.macaddr`). The predicates and functions are PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Host::query().filter(Host::ip.within(cidr("10.0.0.0/8")));        // <<=  (a cidr works on an inet column)
+Host::query().filter(Host::net.strictly_within(cidr("10.0.0.0/8"))); // <<
+Host::query().filter(Host::ip.family().eq(6i32));
+Host::query().select((Host::ip.network(), Host::ip.broadcast(), Host::ip.set_masklen(24i32)));
+Host::query().filter(Host::ip.plus(1i64).eq(next));               // address arithmetic
+Host::query().filter(Host::mac.trunc().eq(vendor_prefix));        // macaddr
+```
+
+Integer arguments are typed, so write `1i64` and `24i32`.
+
+## 323. Interval arithmetic (CO, D1605)
+
+`PgInterval` keeps months, days and microseconds apart (§ earlier). Arithmetic and functions are
+PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Span::query().select((Span::len.plus(PgInterval::days(2)), Span::len.times(2.0f64)));
+Span::query().filter(Span::len.justify().gt(PgInterval::days(30)));
+Span::query().select((Span::len.epoch_seconds(),));          // f64
+Span::query().select((Span::at.shifted_by(PgInterval::months(1)),)); // timestamptz + interval
+```
+
+## 324. Money arithmetic (CO, D1607)
+
+`Money` columns get `MoneyOps` (PostgreSQL only; SQLite returns `Unsupported`). Comparison,
+ordering and `SUM` work as for any column.
+
+```rust,ignore
+Price::query().select((Price::cost.plus(Money::from("1.00")), Price::cost.times(1.5f64)));
+Price::query().select((Price::cost.ratio(Money::from("2.50")),));   // money / money -> f64
+Price::query().select((Price::cost.cash_words(),));                 // "Two dollars and ..."
+```
+
+## 325. Bit-string operators (CO, D1608)
+
+`BitString` columns (`bit(n)`, `bit varying(n)`) get `BitOps` (PostgreSQL only; SQLite returns
+`Unsupported`). `bit_and`, `bit_or` and `bit_xor` need operands of equal length, as PostgreSQL does.
+
+```rust,ignore
+Flag::query().filter(Flag::mask.bit_and(BitString::parse("0011").unwrap()).ne(zero));
+Flag::query().filter(Flag::mask.get_bit(2i32).eq(1i32));
+Flag::query().select((Flag::mask.shift_left(1i32), Flag::mask.bit_count(), Flag::mask.bit_length()));
+```
+
+## 326. Geometry functions and relations (CO, D1609)
+
+Shapes beyond `point`/`box` (`lseg`, `path`, `polygon`, `circle`, `line`) keep their typed values
+and DDL; the functions exist only on the shapes PostgreSQL defines them for, so `radius()` on a
+`polygon` does not compile. PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Shape::query().select((Shape::disc.area(), Shape::disc.center(), Shape::seg.shape_length()));
+Shape::query().filter(Shape::trail.is_open()).filter(Shape::seg.intersects(other_seg));
+Shape::query().filter(Shape::axis.parallel(Line { a: 1.0, b: 0.0, c: 0.0 }));
+```

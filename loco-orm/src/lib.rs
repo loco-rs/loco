@@ -32,6 +32,7 @@ pub mod crypto;
 pub mod database_url;
 pub mod encryption;
 pub mod encryption_case;
+pub mod encryption_context;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -40,9 +41,11 @@ pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
 pub mod integrity;
+pub mod key_provider;
 pub mod load;
 pub mod migrate;
 pub mod model;
+pub mod msgpack;
 pub mod password;
 mod pg_func;
 mod pg_value;
@@ -94,7 +97,10 @@ pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
-pub use encryption::{Encrypted, EncryptionConfig, EncryptionError, Encryptor, Previous, Scheme};
+pub use encryption::{
+    Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
+    Previous, Scheme,
+};
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::{
@@ -191,7 +197,10 @@ pub mod prelude {
     };
     pub use crate::password::{password, SecurePassword as _};
     pub use crate::pg::{
-        GeometricOps as _, HstoreEdit as _, HstoreOps as _, NetOps as _, RangeOps as _,
+        AreaOps as _, BitOps as _, BoxOps as _, CenterOps as _, CircleOps as _, GeometricOps as _,
+        HstoreEdit as _, HstoreOps as _, LengthOps as _, LineRelations as _, MacOps as _,
+        MoneyOps as _, NetFuncs as _, NetOps as _, PathOps as _, RangeOps as _,
+        ShapeRelations as _, TsQueryOps as _, TsvectorMore as _, TsvectorOps as _, VertexOps as _,
     };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
@@ -202,7 +211,7 @@ pub mod prelude {
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
-    pub use crate::ast::{DatePart, TruncUnit};
+    pub use crate::ast::{DatePart, RoundMode, TruncUnit};
     pub use crate::expr::{
         abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast,
         coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of,
