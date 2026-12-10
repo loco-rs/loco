@@ -2183,6 +2183,29 @@ pub fn val<T: SqlType>(value: T) -> Expr<(), T, NotNull> {
     Expr::from_node(Node::Bind(value.to_bind()))
 }
 
+/// A raw SQL fragment as a select-list expression (Rails `select("title AS custom_title")`): the text is written as given,
+/// and `T` is the Rust type the caller says the column reads as. Not checked, and a read that carries it is not retryable.
+#[must_use]
+pub fn raw_expr<T: SqlType>(text: &str) -> Expr<(), T, Nullable> {
+    Expr::from_node(Node::Fragment {
+        text: text.to_owned(),
+        binds: Vec::new(),
+        retryable: false,
+    })
+}
+
+/// A column named by a bare symbol that the model does not declare (Rails `Author.select(:status).joins(:books)`
+/// when `status` is a column of a joined table): written as the name alone, so the database resolves it. A read
+/// that carries it stays retryable, as Rails' `Arel.sql(quoted_name, retryable: true)`.
+#[must_use]
+pub fn unqualified_column<T: SqlType>(name: &str) -> Expr<(), T, Nullable> {
+    Expr::from_node(Node::Fragment {
+        text: name.to_owned(),
+        binds: Vec::new(),
+        retryable: true,
+    })
+}
+
 /// A typed SQL `NULL` as an expression: `null::<i64>()` is a nullable `i64`, written as the
 /// literal `NULL` (a bind of no value).
 #[must_use]
