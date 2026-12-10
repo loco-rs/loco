@@ -69,14 +69,12 @@ where
     F: Fn(Dialect) -> Result<String>,
 {
     let number = |t: &str| {
-        let mut n = 0;
         let mut out = String::new();
-        for part in t.split('?') {
+        for (n, part) in t.split('?').enumerate() {
             if n > 0 {
                 out.push_str(&format!("${n}"));
             }
             out.push_str(part);
-            n += 1;
         }
         out
     };

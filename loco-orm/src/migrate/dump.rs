@@ -107,11 +107,14 @@ struct DumpColumn {
     pub generated_virtual: bool,
 }
 
+/// A test on a table or constraint name.
+type NamePredicate = Box<dyn Fn(&str) -> bool + Send + Sync>;
+
 /// What to leave out of, or strip from, a dump.
 #[derive(Default)]
 pub struct DumpOptions {
-    ignore: Vec<Box<dyn Fn(&str) -> bool + Send + Sync>>,
-    fk_unnamed: Option<Box<dyn Fn(&str) -> bool + Send + Sync>>,
+    ignore: Vec<NamePredicate>,
+    fk_unnamed: Option<NamePredicate>,
     no_foreign_keys: bool,
     prefix: String,
     suffix: String,
@@ -248,11 +251,10 @@ impl Db {
                 e.table = options.strip(&e.table).to_owned();
             }
             for fk in &mut table.foreign_keys {
-                if let (Some(name), Some(unnamed)) = (&fk.name, &options.fk_unnamed) {
-                    if unnamed(name) {
+                if let (Some(name), Some(unnamed)) = (&fk.name, &options.fk_unnamed)
+                    && unnamed(name) {
                         fk.name = None;
                     }
-                }
                 fk.from_table = options.strip(&fk.from_table).to_owned();
                 fk.to_table = options.strip(&fk.to_table).to_owned();
             }

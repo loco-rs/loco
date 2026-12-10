@@ -144,6 +144,10 @@ where
         ))
     }
     /// `isempty(self)`: the range holds no point.
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "consumes the expression like every operator here"
+    )]
     fn is_empty(self) -> Cond<Self::Scope> {
         Cond::from_node(Node::Func(Func::Pg("isempty"), vec![self.into_node()]))
     }

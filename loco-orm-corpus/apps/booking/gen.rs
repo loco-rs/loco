@@ -477,8 +477,7 @@ pub async fn seed_with(
         })
         .collect();
     let gen_svc_locs = [1, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6];
-    let mut sid = 100;
-    for k in 0..(11 * scale) as usize {
+    for (k, sid) in (0..(11 * scale) as usize).zip(100..) {
         let loc = gen_svc_locs[k % 11];
         let dur = 15 * rng.range(1, 12) as i32;
         let buf = if rng.pct(30) { 15 } else { 0 };
@@ -495,7 +494,6 @@ pub async fn seed_with(
             buf,
             price,
         });
-        sid += 1;
     }
     for s in &services {
         sqlx::query("INSERT INTO services (id, location_id, name, duration_minutes, buffer_minutes, price, active) VALUES (?,?,?,?,?,?,1)")
@@ -612,20 +610,21 @@ pub async fn seed_with(
 
     // ---- series (anchors first)
     let wd_ny = 1i16;
-    let series_rows: Vec<(
+    type SeriesRow<'a> = (
         i64,
-        &str,
+        &'a str,
         i64,
         i64,
         i64,
-        &str,
+        &'a str,
         i16,
         Option<i16>,
         Option<i16>,
         NaiveTime,
         NaiveDate,
         NaiveDate,
-    )> = vec![
+    );
+    let series_rows: Vec<SeriesRow> = vec![
         (
             1,
             "anchor-weekly-ny",

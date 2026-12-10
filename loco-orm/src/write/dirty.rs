@@ -11,6 +11,9 @@ use std::marker::PhantomData;
 use std::ops::Deref;
 use std::sync::Arc;
 
+/// The stored value and the one to write for a changed column.
+pub(crate) type Change<T> = Option<(Option<T>, Option<T>)>;
+
 use crate::model::{Column, Model};
 use crate::types::{Bind, SqlType};
 
@@ -229,7 +232,7 @@ pub(crate) fn diff<M: Model>(
 /// save share them.
 pub(crate) fn change_to<M: Model, C: Column<Model = M>>(
     changes: &[AttributeChange<M>],
-) -> Option<(Option<C::Type>, Option<C::Type>)> {
+) -> Change<C::Type> {
     changes.iter().find(|c| c.column.name == C::NAME).map(|c| {
         (
             C::Type::from_bind(&c.was),
@@ -308,10 +311,7 @@ impl<M: Model> Saved<M> {
     /// The old and new value the write gave the column (Rails `saved_change_to_attribute`):
     /// `None` when it did not change it.
     #[must_use]
-    pub fn saved_change_to<C: Column<Model = M>>(
-        &self,
-        _column: C,
-    ) -> Option<(Option<C::Type>, Option<C::Type>)> {
+    pub fn saved_change_to<C: Column<Model = M>>(&self, _column: C) -> Change<C::Type> {
         change_to::<M, C>(&self.changes)
     }
 
@@ -448,6 +448,6 @@ pub fn new_record_changes<M: Model>(values: &[(&'static str, Bind)]) -> Vec<Attr
 #[must_use]
 pub fn new_record_change_to<M: Model, C: Column<Model = M>>(
     values: &[(&'static str, Bind)],
-) -> Option<(Option<C::Type>, Option<C::Type>)> {
+) -> Change<C::Type> {
     change_to::<M, C>(&new_record_changes::<M>(values))
 }

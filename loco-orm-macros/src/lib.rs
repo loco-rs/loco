@@ -5135,10 +5135,13 @@ impl<'a> Generator<'a> {
         let (default_loads_ty, default_loads_val) = {
             let module = &self.module;
             let mut ty = quote!(());
-            let mut val = quote!(());
-            for name in self.default_load.iter().rev() {
+            // Empty list: an empty body already evaluates to `()`, and a literal
+            // `()` tail expression trips `clippy::unused_unit` in every model.
+            let mut val = quote!();
+            for (i, name) in self.default_load.iter().rev().enumerate() {
+                let rest = if i == 0 { quote!(()) } else { val };
                 ty = quote!((#p::Include<#module::#name, ()>, #ty));
-                val = quote!((#p::Include::<#module::#name, ()>::new(), #val));
+                val = quote!((#p::Include::<#module::#name, ()>::new(), #rest));
             }
             (ty, val)
         };
@@ -9636,6 +9639,7 @@ impl<'a> Generator<'a> {
                     #(#record_variants,)*
                 }
 
+                #[allow(unused_imports, reason = "a re-export for the caller: a binary that never names the nested or loaded form leaves it unused")]
                 #vis use #module::{#nested_name, #loaded_name};
 
                 #(#conversions)*

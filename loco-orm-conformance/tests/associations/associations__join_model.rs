@@ -16,7 +16,7 @@
 //! a counter cache over a polymorphic belongs_to (`counter-cache-morph`), raw `joins`/`select`
 //! strings (`raw-sql-fragment`, `partial-select`), `size` over a counter cache
 //! (`collection-proxy`).
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::f1::{Edge, Vertex};
 use loco_orm_conformance::ar::assoc::j1::*;
 use loco_orm_conformance::ar::cr::CrPost;

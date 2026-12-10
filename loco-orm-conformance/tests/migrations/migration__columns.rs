@@ -7,7 +7,7 @@ use loco_orm::migrate::{DefaultValue, Schema};
 use loco_orm::raw;
 use loco_orm_conformance::catalog::{Catalog, Column};
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
+use loco_orm_conformance::oracle::known_gap;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]

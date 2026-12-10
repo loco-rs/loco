@@ -153,8 +153,8 @@ fn model_settings_are_consts() {
         <VersionedNote as Model>::CACHE_KEY_NAME,
         "bm/versioned_notes"
     );
-    assert!(<VersionedNote as Model>::CACHE_VERSIONING);
-    assert!(!<Note as Model>::CACHE_VERSIONING);
+    const { assert!(<VersionedNote as Model>::CACHE_VERSIONING) };
+    const { assert!(!<Note as Model>::CACHE_VERSIONING) };
     assert_eq!(<CommaOrder as Model>::PARAM_DELIMITER, ",");
     assert_eq!(<Order as Model>::PARAM_DELIMITER, "_");
 }

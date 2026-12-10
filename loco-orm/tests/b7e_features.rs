@@ -190,6 +190,10 @@ async fn add_tag(db: &impl Writes<Tag>, name: &str, qty: i64) -> Result<Tag> {
 
 #[derive(Debug)]
 enum AppError {
+    #[expect(
+        dead_code,
+        reason = "carried so `?` can convert an ORM error; the test only matches `Deliberate`"
+    )]
     Orm(loco_orm::Error),
     Deliberate,
 }

@@ -1,12 +1,6 @@
 //! Rows D212 (unit UP) re-triaged from `compile-fail` to `port`: each stops at a known gap.
 #![allow(non_snake_case)]
 
-use loco_orm_conformance::oracle::{known_gap, Dialect};
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
-
 // ---- upsert target (D220) ------------------------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::t1::Speedometer;

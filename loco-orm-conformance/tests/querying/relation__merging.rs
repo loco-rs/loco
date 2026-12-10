@@ -10,7 +10,6 @@ use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
 use loco_orm_conformance::ar::assoc::{Author, Comment, Developer, Post};
 use loco_orm_conformance::ar::ms::MsPopularPosts;
 use loco_orm_conformance::ar::rq::{RqPost, RqPostsWithComments, RqPostsWithTags};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -23,11 +22,6 @@ const FIXTURES: &[&str] = &[
     "author_addresses",
     "posts",
 ];
-
-/// A gap on both dialects.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 /// A relation as the oracle records it: its class and the rows it loads.
 struct Rel<'a, M>(&'a str, &'a [M]);

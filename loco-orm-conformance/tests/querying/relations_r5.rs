@@ -12,7 +12,6 @@ use loco_orm_conformance::ar::assoc::{Account, Company};
 use loco_orm_conformance::ar::ms::{MsComment, MsGroupedComment};
 use loco_orm_conformance::ar::Minivan;
 use loco_orm_conformance::models::{Author, Bird, Post, Topic};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, ... :cars, :minivans, :cpk_orders` (`relations_test.rb:36`).

@@ -126,11 +126,7 @@ impl<S> Cond<S> {
                 negated: false,
             });
         }
-        Self::from_node(
-            conditions
-                .into_iter()
-                .fold(Node::Const(false), |acc, c| acc.or(c.node)),
-        )
+        Self::from_node(conditions.fold(Node::Const(false), |acc, c| acc.or(c.node)))
     }
 }
 
@@ -2053,9 +2049,16 @@ where
     ))
 }
 
+/// The expression `coalesce_of(X, Y)` builds.
+pub type Coalesced<X, Y> = Expr<
+    (<X as IntoExpr>::Scope, <Y as IntoExpr>::Scope),
+    <X as IntoExpr>::Type,
+    <Y as IntoExpr>::Null,
+>;
+
 /// `COALESCE(a, b)` of two expressions: `a` unless it is NULL, else `b` (the fallback is an
 /// expression, possibly of another table).
-pub fn coalesce_of<X, Y>(first: X, fallback: Y) -> Expr<(X::Scope, Y::Scope), X::Type, Y::Null>
+pub fn coalesce_of<X, Y>(first: X, fallback: Y) -> Coalesced<X, Y>
 where
     X: IntoExpr,
     Y: IntoExpr<Type = X::Type>,
@@ -2148,7 +2151,7 @@ pub fn add_days<X: IntoExpr<Type = Date>>(expr: X, days: i32) -> Expr<X::Scope, 
 }
 
 /// Whole seconds from `earlier` to `later` (D947): `CAST((julianday(later) - julianday(earlier))
-/// * 86400 AS INTEGER)` on SQLite (floating, truncating toward zero), `CAST(FLOOR(EXTRACT(EPOCH
+/// times 86400 AS INTEGER)` on SQLite (floating, truncating toward zero), `CAST(FLOOR(EXTRACT(EPOCH
 /// FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
 pub fn seconds_between<A, B>(later: A, earlier: B) -> Expr<(A::Scope, B::Scope), i64, Nullable>
 where

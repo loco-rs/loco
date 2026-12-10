@@ -3,7 +3,7 @@
 //! `firm.clients_of_firm.destroy(..)` is `firm.assoc(CFirm::dependent_clients_of_firm).destroy(..)`:
 //! the collection's destroy deletes the row through its own delete whatever `dependent` says.
 //! A loaded target is the explicit `Collection` value (`load`, `reload`, `size`).
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::c1::*;
 use loco_orm_conformance::ar::assoc::f1::{Author, Category, Post};
 use loco_orm_conformance::ar::assoc::h4::*;
@@ -73,7 +73,7 @@ async fn associations__has_many_associations__test_destroying() {
     let firm = first_firm(&tx).await;
     let clients = firm.assoc(CFirm::dependent_clients_of_firm);
     let loaded = clients.load(&tx).await.unwrap();
-    check("L1807", &(loaded.len() > 0));
+    check("L1807", &(!loaded.is_empty()));
     let before = client_count(&tx).await;
     clients.destroy(loaded.first().unwrap(), &tx).await.unwrap();
     check("L1809", &(client_count(&tx).await - before));
@@ -89,7 +89,7 @@ async fn associations__has_many_associations__test_destroying_by_integer_id() {
     let firm = first_firm(&tx).await;
     let clients = firm.assoc(CFirm::dependent_clients_of_firm);
     let loaded = clients.load(&tx).await.unwrap();
-    check("L1820", &(loaded.len() > 0));
+    check("L1820", &(!loaded.is_empty()));
     let id = loaded.first().unwrap().id;
     let before = client_count(&tx).await;
     let found = firm
@@ -111,7 +111,7 @@ async fn associations__has_many_associations__test_destroying_a_collection() {
     let firm = first_firm(&tx).await;
     let clients = firm.assoc(CFirm::dependent_clients_of_firm);
     let mut loaded = clients.load(&tx).await.unwrap();
-    check("L1846", &(loaded.len() > 0));
+    check("L1846", &(!loaded.is_empty()));
     clients
         .create(CClient::new().type_("Client").name("Another Client"), &tx)
         .await
@@ -134,7 +134,7 @@ async fn associations__has_many_associations__test_destroy_all() {
     let firm = first_firm(&tx).await;
     let clients = firm.assoc(CFirm::dependent_clients_of_firm);
     let loaded = clients.load(&tx).await.unwrap();
-    check("L1862", &(loaded.len() > 0));
+    check("L1862", &(!loaded.is_empty()));
     check("L1865", &loaded.is_empty());
     let destroyed = clients.destroy_all(&tx).await.unwrap();
     let mut got: Vec<AsRails<'_, CClient>> = destroyed.iter().map(AsRails).collect();

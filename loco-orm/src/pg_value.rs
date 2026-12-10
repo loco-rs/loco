@@ -173,10 +173,7 @@ fn bind(kind: PgKind, text: String, value: impl Send + Sync + 'static) -> Bind {
     Bind::Pg(kind, Held::by_text(text, value))
 }
 
-fn typed<T: 'static>(bind: &Bind, want: PgKind) -> Option<T>
-where
-    T: Clone,
-{
+fn typed<T: 'static + Clone>(bind: &Bind, want: PgKind) -> Option<T> {
     match bind {
         Bind::Pg(kind, held) if *kind == want => held.get::<T>().cloned(),
         _ => None,

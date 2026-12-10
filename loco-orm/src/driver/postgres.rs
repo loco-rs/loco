@@ -242,7 +242,7 @@ where
 /// Column names and types per table, read for `COPY` (D767).
 #[derive(Default, Debug)]
 pub struct TypeCache(
-    std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<Vec<(String, String)>>>>,
+    std::sync::Mutex<std::collections::HashMap<String, ColumnTypes>>,
 );
 
 impl TypeCache {
@@ -321,8 +321,8 @@ pub(super) async fn copy_or_run(
             .find(|(name, _)| name == column)
             .is_some_and(|(_, ty)| super::copy::accepts(bind, ty))
     });
-    if matches {
-        if let Some(data) = super::copy::encode(&statement.binds, plan.width) {
+    if matches
+        && let Some(data) = super::copy::encode(&statement.binds, plan.width) {
             let mut copy = conn.copy_in_raw(&plan.command).await.map_err(fail)?;
             let sent = match copy.send(data).await {
                 Ok(_) => copy.finish().await,
@@ -334,7 +334,6 @@ pub(super) async fn copy_or_run(
             }
             return sent.map_err(fail);
         }
-    }
     let done = prepare(statement)?
         .execute(&mut *conn)
         .await
@@ -483,3 +482,6 @@ pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
         },
     }
 }
+
+/// A table's `(column, type)` pairs.
+type ColumnTypes = std::sync::Arc<Vec<(String, String)>>;

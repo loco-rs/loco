@@ -72,14 +72,13 @@ async fn join_timestamp_columns<E: Primary>(db: &E, table: &str) -> Result<Vec<S
     };
     let mut found = Vec::new();
     for row in &db.__fetch(plain(&sql)).await? {
-        if let Some(name) = row.get_string(0)? {
-            if matches!(
+        if let Some(name) = row.get_string(0)?
+            && matches!(
                 name.as_str(),
                 "created_at" | "updated_at" | "created_on" | "updated_on"
             ) {
                 found.push(name);
             }
-        }
     }
     Ok(found)
 }

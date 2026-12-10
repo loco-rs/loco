@@ -427,7 +427,7 @@ async fn thread(db: &Db, root: i64, v: i64) -> Option<(Value, i64, i64)> {
         .collect();
     // Replies whose parent is gone (SET NULL) hang off the root.
     for r in rows.iter_mut() {
-        if r.id != root && r.parent.map_or(true, |p| !ids.contains(&p)) {
+        if r.id != root && r.parent.is_none_or(|p| !ids.contains(&p)) {
             r.parent = Some(root);
         }
     }

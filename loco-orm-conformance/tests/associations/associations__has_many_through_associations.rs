@@ -9,7 +9,7 @@
 //! `association-scope`. Rails' `setup` creates a dummy `Person` and `Reader` to force column
 //! loads; loco-orm has no column cache, so a port creates them only where a recorded new id
 //! depends on them.
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::c2::{
     CClub, CCompany, CMember, CMembership, CPerson, CPersonNullify, CPost, CReference,
 };
@@ -24,9 +24,7 @@ use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
 use loco_orm_conformance::ar::assoc::t1::hmt::{
     Author, AuthorFavorite, Book, Categorization, Category, Owner, Person, Post,
 };
-use loco_orm_conformance::ar::assoc::t4::Category as T4Category;
 use loco_orm_conformance::ar::assoc::w1::*;
-use loco_orm_conformance::ar::cr::CrAuthor2;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -1166,7 +1164,7 @@ async fn associations__has_many_through_associations__test_replace_association_w
     let person = WPerson::find(2, &tx).await.unwrap();
     let before = post.related(WPost::people).count(&tx).await.unwrap();
     post.assoc(WPost::people)
-        .replace(&[person.clone()], &tx)
+        .replace(std::slice::from_ref(&person), &tx)
         .await
         .unwrap();
     post.assoc(WPost::people)
@@ -1224,7 +1222,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
 }
 // ---- STI rows (unit T3, D126) --------------------------------------------------------------------
 mod sti {
-    use crate::common::gap;
+
     use loco_orm_conformance::ar::assoc::t3::Developer;
     use loco_orm_conformance::prelude::*;
 

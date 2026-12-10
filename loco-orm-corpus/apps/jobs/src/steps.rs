@@ -746,8 +746,8 @@ async fn terminal<E: Primary>(db: &E, batch_id: Option<i64>, status: &str) {
         .update(db)
         .await
         .unwrap();
-    if pending == 0 {
-        if let Some(c) = class {
+    if pending == 0
+        && let Some(c) = class {
             enqueue(
                 db,
                 "default",
@@ -759,7 +759,6 @@ async fn terminal<E: Primary>(db: &E, batch_id: Option<i64>, status: &str) {
             )
             .await;
         }
-    }
 }
 
 /// Finish the running execution of `job` with `outcome` (and error), return it.

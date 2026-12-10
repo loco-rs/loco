@@ -16,7 +16,6 @@ use loco_orm_conformance::models::{
     AutoIdTest, ChatMessage, ChatMessagesCustomPk, Company, CpkBook, Default, Developer,
     Minimalistic, Topic,
 };
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :companies, :developers, :accounts, ...` (`persistence_test.rb:33`).
@@ -369,12 +368,6 @@ fn plain(c: &str) -> String {
                 .to_owned()
         },
     )
-}
-
-/// A row whose Rails test runs on an engine feature loco-orm lacks: the port stops on
-/// both dialects and the report records the gap (`GAPS-PP.md`).
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
 /// `defaults` as SQLite fills it: `random_number integer` holds `random()`, a 64-bit value,
@@ -1005,7 +998,7 @@ const SECOND_BOOK: (i32, i32) = (550_090_038, 385_957_113);
 
 /// `Cpk::Book.count`.
 async fn books(tx: &impl Executor) -> loco_orm::Result<i64> {
-    Ok(i64::try_from(CpkBook::query().count(tx).await?).unwrap())
+    CpkBook::query().count(tx).await
 }
 
 #[tokio::test]
@@ -1456,10 +1449,7 @@ async fn persistence__test_delete_isnt_affected_by_scoping() {
     let before = Topic::query().count(&tx).await.unwrap();
     topic.delete(&tx).await.unwrap();
     let after = Topic::query().count(&tx).await.unwrap();
-    check(
-        "L930",
-        &(i64::try_from(after).unwrap() - i64::try_from(before).unwrap()),
-    );
+    check("L930", &(after - before));
 }
 
 // ---- unit D2 (D163): aliases, callbacks that write, default scopes ---------------------------

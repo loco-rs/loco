@@ -525,11 +525,10 @@ fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::V
         Op::Update
     };
     let chain = if M::HOOKED { M::__chain() } else { None };
-    if let Some(chain) = chain {
-        if chain.run_before_validation(draft, op).is_err() {
+    if let Some(chain) = chain
+        && chain.run_before_validation(draft, op).is_err() {
             return Err(crate::error::ValidationErrors::new());
         }
-    }
     let outcome = match check_rules::<M>(draft) {
         Err(Error::Validation(errors)) => Err(errors),
         _ => Ok(()),
@@ -1473,11 +1472,10 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
     // write undone with the transaction and `after_rollback` reports it.
     defer_settled::<M, E>(record, op, db)?;
     // Committed on its own: `after_commit_in` has nothing to wait for (D395).
-    if !db.__in_transaction() {
-        if let Some(pool) = db.__pool() {
+    if !db.__in_transaction()
+        && let Some(pool) = db.__pool() {
             record.__after_commit_in(op, pool).await?;
         }
-    }
     if let Some(chain) = M::__chain() {
         match op {
             Op::Delete => chain.finish_destroy(record, pending)?,
@@ -1668,7 +1666,7 @@ pub(crate) fn plan_statements<M: Model>(
     limit: usize,
     returning: &[&'static str],
     record: bool,
-    conflict: &dyn Fn(&[&'static str], &[&'static str]) -> Option<crate::ast::ConflictAst>,
+    conflict: &ConflictFn<'_>,
 ) -> Vec<InsertAst> {
     let mut out: Vec<(InsertAst, Vec<&'static str>)> = Vec::new();
     for given in rows {
@@ -2179,9 +2177,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Sync,
     {
-        let write: std::pin::Pin<
-            Box<dyn std::future::Future<Output = Result<(M, Vec<AttributeChange<M>>)>> + Send + '_>,
-        > = Box::pin(self.update_in(db));
+        let write: UpdateFuture<'_, M> = Box::pin(self.update_in(db));
         write.await.map(|(record, _)| record)
     }
 
@@ -2237,7 +2233,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     pub fn attribute_change<C: Column<Model = M>>(
         &self,
         _column: C,
-    ) -> Option<(Option<C::Type>, Option<C::Type>)> {
+    ) -> dirty::Change<C::Type> {
         dirty::change_to::<M, C>(&self.changes())
     }
 
@@ -2311,12 +2307,11 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     #[must_use]
     pub fn clear_change<C: Column<Model = M>>(mut self, _column: C) -> Self {
         self.forced.retain(|(name, _)| *name != C::NAME);
-        if let Some(at) = self.sets.iter().position(|(name, _)| *name == C::NAME) {
-            if let (_, Node::Bind(bind)) = self.sets.remove(at) {
+        if let Some(at) = self.sets.iter().position(|(name, _)| *name == C::NAME)
+            && let (_, Node::Bind(bind)) = self.sets.remove(at) {
                 self.accepted.retain(|(name, _)| *name != C::NAME);
                 self.accepted.push((C::NAME, bind));
             }
-        }
         self
     }
 
@@ -3342,3 +3337,10 @@ where
     }
     Ok(stored)
 }
+
+/// Picks the `ON CONFLICT` clause from the insert's columns and the returned ones.
+type ConflictFn<'a> = dyn Fn(&[&'static str], &[&'static str]) -> Option<crate::ast::ConflictAst> + 'a;
+
+/// An in-flight `update_in`: the record and what it changed.
+type UpdateFuture<'a, M> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<(M, Vec<AttributeChange<M>>)>> + Send + 'a>>;

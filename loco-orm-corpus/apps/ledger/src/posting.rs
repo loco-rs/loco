@@ -58,8 +58,8 @@ pub async fn post(
     legs: &[(&str, Decimal)],
     reverses: Option<i64>,
 ) -> std::result::Result<Posted, PostError> {
-    if let Some(r) = external_ref {
-        if let Some(j) = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(r))
+    if let Some(r) = external_ref
+        && let Some(j) = Journal::filter(Journal::book_id.eq(book) & Journal::external_ref.eq(r))
             .first(tx)
             .await?
         {
@@ -68,7 +68,6 @@ pub async fn post(
                 created: false,
             });
         }
-    }
     let mut accts: BTreeMap<String, Account> = BTreeMap::new();
     for (code, _) in legs {
         if !accts.contains_key(*code) {

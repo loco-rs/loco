@@ -1608,7 +1608,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
 
 /// The bytes of a hex string, read as text (a binary default is a string in Rails too).
 fn hex_text(h: &str) -> Option<String> {
-    if h.is_empty() || h.len() % 2 != 0 || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if h.is_empty() || !h.len().is_multiple_of(2) || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     let bytes: Vec<u8> = (0..h.len())
@@ -1631,12 +1631,11 @@ fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
         s = inner.trim();
     }
     let mut cast_free = s;
-    if let Some(at) = s.rfind("::") {
-        if !s[at..].contains('\'') && s.starts_with('\'') {
-            cast_free = &s[..at];
-        } else if !s[at..].contains('\'') && !s.contains('(') {
-            cast_free = &s[..at];
-        }
+    if let Some(at) = s.rfind("::")
+        && !s[at..].contains('\'')
+        && (s.starts_with('\'') || !s.contains('('))
+    {
+        cast_free = &s[..at];
     }
     let s = cast_free.trim();
     if s.eq_ignore_ascii_case("null") {

@@ -193,7 +193,7 @@ impl<M: Model> Active<M> {
             .collect();
         if filters
             .iter()
-            .any(|f| columns.iter().any(|c| f.masks(model, *c)))
+            .any(|f| columns.iter().any(|c| f.masks(model, c)))
         {
             return Some(MASK.to_owned());
         }
@@ -204,7 +204,7 @@ impl<M: Model> Active<M> {
                 && let Some(column) = columns.first()
             {
                 let current = text.take().unwrap_or_else(|| format!("{value:?}"));
-                text = Some(with(*column, current));
+                text = Some(with(column, current));
             }
         }
         text

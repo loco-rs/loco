@@ -832,10 +832,10 @@ fn mask_later_rows(v: &mut Value, path: &str) {
         return;
     };
     for row in rows {
-        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after)) {
-            if cell.is_string() {
-                *cell = json!({ "__masked": true });
-            }
+        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after))
+            && cell.is_string()
+        {
+            *cell = json!({ "__masked": true });
         }
     }
 }
@@ -869,10 +869,10 @@ fn mask_timestamps_like_expected(v: &mut Value, path: &str) {
         return;
     };
     for row in rows {
-        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after)) {
-            if cell.is_string() {
-                *cell = json!({ "__masked": true });
-            }
+        if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after))
+            && cell.is_string()
+        {
+            *cell = json!({ "__masked": true });
         }
     }
 }
@@ -889,7 +889,7 @@ fn mask_date_sibling(v: &mut Value, path: &str) {
     let Some(name) = at.strip_suffix("_at") else {
         return;
     };
-    let ptr = head.replace('.', "/").replace('[', "/").replace(']', "");
+    let ptr = head.replace(['.', '['], "/").replace(']', "");
     let Some(row) = v.pointer_mut(&ptr).and_then(Value::as_object_mut) else {
         return;
     };
@@ -899,10 +899,10 @@ fn mask_date_sibling(v: &mut Value, path: &str) {
         .and_then(|t| t.get(..10))
         .map(str::to_owned);
     let on = format!("{name}_on");
-    if let (Some(day), Some(cell)) = (day, row.get_mut(&on)) {
-        if cell.as_str() == Some(day.as_str()) {
-            *cell = json!({ "__masked": true });
-        }
+    if let (Some(day), Some(cell)) = (day, row.get_mut(&on))
+        && cell.as_str() == Some(day.as_str())
+    {
+        *cell = json!({ "__masked": true });
     }
 }
 
