@@ -178,3 +178,7 @@ path = "apps/attributes/src/main.rs"
 [[bin]]
 name = "scopes"
 path = "apps/scopes/src/main.rs"
+
+[[bin]]
+name = "advquery"
+path = "apps/advquery/src/main.rs"
