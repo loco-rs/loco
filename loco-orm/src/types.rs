@@ -275,11 +275,34 @@ pub fn truncate_micros(t: Timestamp) -> Timestamp {
     t.with_nanosecond(truncated).unwrap_or(t)
 }
 
+/// How an `Encrypted<S>` column is encrypted, read off its scheme.
+#[derive(Clone, Copy, Debug)]
+pub struct EncryptedColumn {
+    /// `deterministic: true`: equal plaintexts store equal ciphertexts, so the column is queryable.
+    pub deterministic: bool,
+    /// `downcase: true`: the plaintext is lower-cased before it is sealed.
+    pub downcase: bool,
+    /// Reads the plaintext of a stored value (the current scheme, then each previous one).
+    #[doc(hidden)]
+    pub open: fn(&str) -> Option<String>,
+}
+
+impl PartialEq for EncryptedColumn {
+    fn eq(&self, other: &Self) -> bool {
+        self.deterministic == other.deterministic && self.downcase == other.downcase
+    }
+}
+
+impl Eq for EncryptedColumn {}
+
 /// A Rust type that maps to one SQL type.
 pub trait SqlType: Clone + Send + Sync + 'static {
     /// The SQL type.
     #[doc(hidden)]
     const LOGICAL: LogicalType;
+    /// Set by `Encrypted<S>`: how the column is encrypted (Rails `encrypts`).
+    #[doc(hidden)]
+    const ENCRYPTION: Option<EncryptedColumn> = None;
     /// The bind for this value.
     #[doc(hidden)]
     fn to_bind(&self) -> Bind;
@@ -289,6 +312,25 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// The value a bind of this type carries; `None` for NULL or another type.
     #[doc(hidden)]
     fn from_bind(bind: &Bind) -> Option<Self>;
+}
+
+/// A value `raw::query(..).bind(..)` accepts: any [`SqlType`], and `&str` as text.
+pub trait IntoBind {
+    /// The bind for this value.
+    #[doc(hidden)]
+    fn into_bind(self) -> Bind;
+}
+
+impl<T: SqlType> IntoBind for T {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
+impl IntoBind for &str {
+    fn into_bind(self) -> Bind {
+        Bind::Text(self.to_owned())
+    }
 }
 
 macro_rules! simple_sql_type {
@@ -720,6 +762,67 @@ where
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
             Bind::Json(value) => serde_json::from_value(value.clone()).ok().map(Self),
+            _ => None,
+        }
+    }
+}
+
+/// A JSON column read the way Rails reads one: stored text that is not valid JSON (or not the
+/// shape `T`) is `value: None`, and the text stays in `raw` (`payload` is `nil`,
+/// `payload_before_type_cast` is the text), where [`Json`] fails the load. Writing it back
+/// replaces the text (`update(payload: ..)`).
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct LenientJson<T> {
+    /// The document, or `None` when the stored text did not decode.
+    pub value: Option<T>,
+    /// The stored text, as read.
+    pub raw: String,
+}
+
+impl<T: Serialize> LenientJson<T> {
+    /// A document to store.
+    pub fn new(value: T) -> Self {
+        let raw = serde_json::to_string(&value).unwrap_or_default();
+        Self {
+            value: Some(value),
+            raw,
+        }
+    }
+}
+
+impl<T> SqlType for LenientJson<T>
+where
+    T: Serialize + DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    const LOGICAL: LogicalType = LogicalType::Json;
+    fn to_bind(&self) -> Bind {
+        match &self.value {
+            Some(v) => match serde_json::to_value(v) {
+                Ok(value) => Bind::Json(value),
+                Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+            },
+            None => Bind::Null(LogicalType::Json),
+        }
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        // The text first (SQLite stores JSON as text, so invalid text can be there); a typed
+        // `json` / `jsonb` column cannot hold invalid JSON and reads through the JSON decoder.
+        let raw = match row.get_string(index) {
+            Ok(None) => return Ok(None),
+            Ok(Some(text)) => text,
+            Err(_) => match row.get_json(index)? {
+                None => return Ok(None),
+                Some(doc) => doc.to_string(),
+            },
+        };
+        let value = serde_json::from_str(&raw).ok();
+        Ok(Some(Self { value, raw }))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Json(value) => serde_json::from_value(value.clone())
+                .ok()
+                .map(|v: T| Self::new(v)),
             _ => None,
         }
     }

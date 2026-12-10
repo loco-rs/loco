@@ -54,7 +54,7 @@ written `label (Type)`: `commentable: welcome (Post)` writes `commentable_id` as
 `identify("welcome")` and `commentable_type` as `Post`, the text as written. A value
 without the parenthesised type is an error.
 
-Integer enums: `enum_names("tickets", "status", &[("draft", Status::Draft), ("live",
+Integer enums: `enum_names(Ticket::status, &[("draft", Status::Draft), ("live",
 Status::Live)])` lets a row say `status: live`; an unknown name lists the valid ones. A
 string enum needs nothing, since its stored text is the YAML value.
 
@@ -94,3 +94,23 @@ Not yet implemented, with the Rails behaviour they would match
 - Join-table fixture files (inline lists are built: section 2).
 - `omap` ordering and a binary-column file loader.
 - Resetting sequences after loading explicit ids.
+
+A model with a composite primary key gets its ids from `composite_identify(label, width)` (a `Vec<i64>`):
+the i-th key column is `(identify(label) << i) % MAX_ID`, as in Rails.
+
+## Loading in one transaction, chunking, caching, several databases
+
+`load_atomic(&db)` loads every table inside one transaction and fires the `after_commit` hooks once;
+a failed load rolls back everything. `load_in(&tx)` does the same inside your transaction, and the
+hooks run when it commits. `load_each(&[("main", &db_a), ("shard", &db_b)])` loads one set into
+several handles, atomic per database, and returns `(name, statements)` per handle. `FixtureSets`
+holds one `Fixtures` per named database: `FixtureSets::new().on("primary", fixtures)`.
+
+By default each row is its own `INSERT`. `chunk_rows(n)` and `chunk_bytes(n)` set a `Chunking`
+(`max_rows`, `max_bytes`): consecutive rows of one table that fill the same columns share a
+multi-row `INSERT` that stops growing at the first limit reached.
+
+`fingerprint()` hashes everything a load writes. A `FixtureCache` uses it to skip a set that is
+already loaded and unchanged; `invalidate()` makes the next load write again. `get_all::<Model, _>(&["david", "steve"], &db)`
+returns several labelled rows in the order given, and `identify_uuid(label)` is Rails' uuid for a
+fixture label on a uuid primary key.

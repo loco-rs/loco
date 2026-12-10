@@ -1131,6 +1131,33 @@ async fn adapters__sqlite3__json__test_default_before_type_cast() {
 }
 
 #[tokio::test]
+async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let m = table().await;
+    let model = BmcLenientJsonData::new().create(m.db()).await.unwrap();
+    m.execute("UPDATE json_data_type SET payload = '---'")
+        .await
+        .unwrap_or_else(|e| panic!("update: {e}"));
+    let model = BmcLenientJsonData::find(model.id, m.db()).await.unwrap();
+    let payload = model.payload.clone().unwrap();
+    // `payload_before_type_cast`.
+    check("L35", &payload.raw);
+    // `assert_error_reported(JSON::ParserError) { assert_nil model.payload }`: the load does not
+    // fail, the document is `None`, and there is no error reporter, so the report is the
+    // `None` itself.
+    check("L36", &payload.value.is_none());
+    let model = model
+        .change()
+        .payload(LenientJson::new(serde_json::json!("no longer invalid")))
+        .update(m.db())
+        .await
+        .unwrap();
+    check("L41", &model.payload.unwrap().value.unwrap());
+}
+
+#[tokio::test]
 async fn adapters__postgresql__json__test_noname_columns_of_different_types() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;

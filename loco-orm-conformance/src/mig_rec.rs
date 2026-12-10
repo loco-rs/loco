@@ -297,10 +297,29 @@ impl Rec {
                 }
                 three("disable_extension", args, Value::Null)
             }
-            RecordedOp::CreateSchema { name } => {
-                three("create_schema", vec![json!(name)], Value::Null)
+            RecordedOp::CreateSchema {
+                name,
+                if_not_exists,
+                force,
+            } => {
+                let mut args = vec![json!(name)];
+                if *force {
+                    args.push(json!({ ":force": true }));
+                } else if *if_not_exists {
+                    args.push(json!({ ":if_not_exists": true }));
+                }
+                three("create_schema", args, Value::Null)
             }
-            RecordedOp::DropSchema { name } => three("drop_schema", vec![json!(name)], Value::Null),
+            RecordedOp::DropSchema { name, if_exists } => {
+                let mut args = vec![json!(name)];
+                if *if_exists {
+                    args.push(json!({ ":if_exists": true }));
+                }
+                three("drop_schema", args, Value::Null)
+            }
+            RecordedOp::RenameSchema { from, to } => {
+                three("rename_schema", vec![json!(from), json!(to)], Value::Null)
+            }
             RecordedOp::RenameIndex { table, from, to } => two(
                 "rename_index",
                 vec![self.n(table), self.n(from), self.n(to)],
