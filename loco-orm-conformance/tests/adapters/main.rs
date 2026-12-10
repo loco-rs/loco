@@ -24,3 +24,4 @@ mod postgresql_uuid;
 mod postgresql_array;
 mod postgresql_timestamp;
 mod postgresql_serial;
+mod postgresql_foreign_table;
