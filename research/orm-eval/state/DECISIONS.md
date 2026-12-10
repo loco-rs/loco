@@ -6,6 +6,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 |---|---|---|
 | D3201 | XM | adapter truncate / truncate_tables / reset_pk_sequence / disable_referential_integrity rows ported against traces (5 rows) | decisions/D3201.md |
 | D3202 | XM | inherited_test filter_attributes rows ported (2 rows); gaps_be stubs removed | decisions/D3202.md |
+| D1952 | coord | XC's 5 adapter_test.rb ports set to port; SQLite3::ConstraintException maps to the constraint variants | decisions/D1952.md |
+| D1951 | coord | StandardError maps to Error::Database or Error::NotFound; every unit may record the Rails files in its own scope (extends D1948) | decisions/D1951.md |
 | D1950 | coord | set XC's 23 sqlite3_adapter_test.rb ports to port (sqlite); id_value becomes generic for the 24th | decisions/D1950.md |
 | D1949 | coord | map Rails encryption errors (Decryption, Encryption, EncryptedContentIntegrity, Configuration) in mappings.toml for XB's encryption ports | decisions/D1949.md |
 | D2701 | XH | corpus app `jsonx2` (queue 158): `as_json` keys in `only` / column / `include` order as Rails; 7 steps, 0 diffs SQLite and PG (X01 registered: struct order is a Loco model's column order) | decisions/D2701.md |
@@ -2681,3 +2683,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2804 | XI | decimalx corpus app (10 steps, 0 diffs): `numericality` on a Decimal column, decimal(p,s) cast in projections | decisions/D2804.md |
 | D2909 | XJ | conformance: adapters test binary wired for adapter/postgresql/sqlite3 ports | decisions/D2909.md |
 | D2805 | XI | validatesx3 corpus app (11 steps, 0 diffs): `allow_nil`/`allow_blank`/`strict` beside the rules of a field | decisions/D2805.md |
+| D2121 | XB | encryption ports group 2 (serializers; 12 rows -> port); `ErrorKind::Encoding` | decisions/D2121.md |

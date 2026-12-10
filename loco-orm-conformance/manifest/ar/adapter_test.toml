@@ -137,7 +137,8 @@ area = "adapters"
 ruby = "test_#exec_query_queries_with_no_result_set_return_an_empty_ActiveRecord::Result"
 class = "ActiveRecord::AdapterTest"
 kind = "test"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_exec_query_queries_with_an_empty_result_set_still_return_the_columns"
@@ -146,7 +147,8 @@ area = "adapters"
 ruby = "test_#exec_query_queries_with_an_empty_result_set_still_return_the_columns"
 class = "ActiveRecord::AdapterTest"
 kind = "test"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_exec_query_queries_return_an_activerecord_result_with_affected_rows"
@@ -155,7 +157,8 @@ area = "adapters"
 ruby = "test_#exec_query_queries_return_an_ActiveRecord::Result_with_affected_rows"
 class = "ActiveRecord::AdapterTest"
 kind = "test"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_charset"
@@ -263,7 +266,8 @@ area = "adapters"
 ruby = "test_database_related_exceptions_are_translated_to_statement_invalid"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_select_all_always_return_activerecord_result"
@@ -272,7 +276,8 @@ area = "adapters"
 ruby = "test_select_all_always_return_activerecord_result"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1952"
 
 [[test]]
 id = "adapter__test_select_all_insert_update_delete_with_casted_binds"

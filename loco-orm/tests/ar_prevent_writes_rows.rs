@@ -240,7 +240,8 @@ async fn adapters__sqlite3__sqlite3_adapter__test_writes_are_not_permitted_to_re
         "DELETE FROM ar_pw",
     ] {
         let out = raw::execute(sql).run(&db).await;
-        assert!(matches!(out, Err(Error::ReadOnly { .. })), "{sql}: {out:?}");
+        // Rails: `StatementInvalid` ("SQLite3::ReadOnlyException"), not `ReadOnlyError`.
+        assert!(matches!(out, Err(Error::Database(_))), "{sql}: {out:?}");
     }
     let _ = std::fs::remove_dir_all(dir);
 }
