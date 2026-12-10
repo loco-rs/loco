@@ -100,7 +100,8 @@ async fn adapters__postgresql__invertible_migration__test_migrate_revert_rename_
 // ---- constraints and expression indexes (`pg-constraint-ddl`, `pg-expression-index`) ------
 
 #[tokio::test]
-async fn adapters__postgresql__invertible_migration__test_migrate_revert_add_index_with_expression() {
+async fn adapters__postgresql__invertible_migration__test_migrate_revert_add_index_with_expression()
+{
     if rails_skipped() {
         return;
     }
@@ -168,11 +169,17 @@ async fn adapters__postgresql__invertible_migration__test_migrate_revert_add_and
     })
     .await
     .unwrap_or_else(|e| panic!("AddAndValidateCheckConstraint: {e}"));
-    check("L123", &check_constraint_exists(&m, "settings", "positive_value").await);
+    check(
+        "L123",
+        &check_constraint_exists(&m, "settings", "positive_value").await,
+    );
     m.revert_last()
         .await
         .unwrap_or_else(|e| panic!("revert: {e}"));
-    check("L125", &check_constraint_exists(&m, "settings", "positive_value").await);
+    check(
+        "L125",
+        &check_constraint_exists(&m, "settings", "positive_value").await,
+    );
 }
 
 #[tokio::test]
