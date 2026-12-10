@@ -1441,6 +1441,18 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Switch strict loading off for the rows (Rails `relation.strict_loading(false)`, D2114): each
+    /// row comes back not strict, even for a model that is strict by default or after
+    /// `.strict_loading()`. What the query preloads keeps the marks it has.
+    pub fn strict_loading_off(self) -> Query<M, S, (crate::load::LooseMark, L)> {
+        Query {
+            ast: self.ast,
+            loads: (crate::load::LooseMark, self.loads),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     /// The query refuses to run: a strict record read an association it did not preload.
     pub(crate) fn strict_violation(
         mut self,
@@ -3203,6 +3215,13 @@ impl<S, M> Grouped<S, M> {
     #[must_use]
     pub const fn limit(mut self, n: u64) -> Self {
         self.ast.limit = Some(n);
+        self
+    }
+
+    /// Skip the first `n` groups (Rails `group(..).offset(n)`, D2117).
+    #[must_use]
+    pub const fn offset(mut self, n: u64) -> Self {
+        self.ast.offset = Some(n);
         self
     }
 

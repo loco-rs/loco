@@ -3,9 +3,9 @@
 //! SQLite always, Postgres when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use loco_orm::cast::{BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::cast::{BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
 use loco_orm::types::{Attr, AttributeInput};
 use rust_decimal::Decimal;
 use serde_json::json;

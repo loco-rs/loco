@@ -1,0 +1,238 @@
+{
+  "file": "test/cases/encryption/envelope_encryption_key_provider_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/envelope_encryption_key_provider_test.rb::ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest#test_decryption_key_for_returns_the_decryption_key_for_a_message_that_was_encrypted_with_a_generated_encryption_key",
+      "class": "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest",
+      "name": "test_decryption_key_for_returns_the_decryption_key_for_a_message_that_was_encrypted_with_a_generated_encryption_key",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "/siM3WQbc8Waq3IavI3G5SuJl+PydjdbCEarJmDAD9k="
+          },
+          "value": {
+            "__binary": "/siM3WQbc8Waq3IavI3G5SuJl+PydjdbCEarJmDAD9k="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.__binary",
+            "value.__binary"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/envelope_encryption_key_provider_test.rb::ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest#test_encryption_key_returns_random_encryption_keys",
+      "class": "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest",
+      "name": "test_encryption_key_returns_random_encryption_keys",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/envelope_encryption_key_provider_test.rb::ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest#test_generate_random_encryption_key_generates_keys_of_32_bytes",
+      "class": "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest",
+      "name": "test_generate_random_encryption_key_generates_keys_of_32_bytes",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 32,
+          "value": 32,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/envelope_encryption_key_provider_test.rb::ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest#test_generated_random_keys_carry_their_secret_encrypted_with_the_primary_key",
+      "class": "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest",
+      "name": "test_generated_random_keys_carry_their_secret_encrypted_with_the_primary_key",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "G4q0oXWEWI9jMHDHLR2GfbVQZDYlN0vpt103//NAo8U="
+          },
+          "value": {
+            "__binary": "G4q0oXWEWI9jMHDHLR2GfbVQZDYlN0vpt103//NAo8U="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.__binary",
+            "value.__binary"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/envelope_encryption_key_provider_test.rb::ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest#test_work_with_multiple_keys_when_config.store_key_references_is_false",
+      "class": "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest",
+      "name": "test_work_with_multiple_keys_when_config.store_key_references_is_false",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "some text",
+          "value": "some text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/envelope_encryption_key_provider_test.rb::ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest#test_work_with_multiple_keys_when_config.store_key_references_is_true",
+      "class": "ActiveRecord::Encryption::EnvelopeEncryptionKeyProviderTest",
+      "name": "test_work_with_multiple_keys_when_config.store_key_references_is_true",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "some text",
+          "value": "some text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

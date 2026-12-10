@@ -438,10 +438,19 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Every condition of the query negated as one: `NOT (a AND b)` (Rails `invert_where`).
-    /// A query with no condition stays as it is.
+    /// A query with no condition is Rails' `WHERE NOT ()`, which every database refuses
+    /// (`StatementInvalid`): reading it is an error here, not the whole table.
     #[must_use]
     pub fn invert_where(mut self) -> Self {
-        self.ast.filter = self.ast.filter.take().map(Node::negate);
+        match self.ast.filter.take() {
+            Some(filter) => self.ast.filter = Some(filter.negate()),
+            // A `none` relation stays `none` (Rails `NullRelation`).
+            None if self.ast.is_empty_set() => {}
+            None => {
+                self.ast.pending =
+                    Some("`invert_where` of a query with no condition is `WHERE NOT ()`");
+            }
+        }
         self
     }
 

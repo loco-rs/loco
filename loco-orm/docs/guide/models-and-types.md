@@ -1802,7 +1802,11 @@ An integer enum's key is the snake_case variant name, as before. Rails' generate
 
 Rails' `store :settings, coder: JSON` dumps an empty store as NULL. A typed store is `Option<AsText<Serialized<Settings>>>` (a text column) or `Option<Json<Options>>` (a json column, `store_accessor`): `Serialized<T>` writes `T::default()` as NULL and reads NULL as `T::default()`. A key is `Key::text_serialized(Account::settings, |s| s.color.clone())` (text) or `Key::new(Account::options, |o| ..)` (json), and its dirty forms (`will_save_change_to_key`, `attribute_change_key`, `saved_key_change`, ..) are `color_changed?`, `color_change`, `saved_change_to_color`. `Key::text_json` is the key of an `AsText<Json<T>>` column, which keeps `{}`. A store with arbitrary keys is `AsText<Serialized<Map>>`. `loco-orm-corpus/apps/storex` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 560. `DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names (XI, D2803)
+## 561. `stored_attributes` and reading a store by key (XB, D2115)
+
+`#[column(stored(color, size))]` on a store column names its keys (Rails `store :settings, accessors: [:color, :size]` / `store_accessor :options, :language`); `Account::stored_attributes()` answers the list, `[("settings", ["color", "size"]), ..]`, in declaration order, like Rails' `stored_attributes`. The `Stored` trait (in the prelude) reads a store by key name, the counterpart of `record.settings[:color]` (a typed store has one spelling of a key, so symbol/string indifference is the `&str`): `account.settings.stored("color")` is the JSON value or `None` (absent, null, or a NULL store), and `stored_keys()` lists the keys the document holds. It works on `Serialized<T>`, `AsText<..>`, `Json<T>` and an `Option` of them. `loco-orm-corpus/apps/storex` (Z06) matches ActiveRecord on SQLite and PostgreSQL.
+
+## 564. `DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names (XI, D2803)
 
 `attribute :price, :decimal, precision: 5, scale: 2`, `:boolean`, `:date` and `:json` over a column are `Attr<T>` fields of these types:
 

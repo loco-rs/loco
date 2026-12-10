@@ -2084,6 +2084,13 @@ pub trait Record: Keyed {
         Self::__loaded::<(crate::load::StrictMark, ())>(self, ((), ()))
     }
 
+    /// This record with strict loading switched off (Rails `strict_loading!(false)`, D2114): it comes
+    /// back as the loaded form carrying [`crate::load::LooseMark`], whose `related(..)` reads like a plain
+    /// record's, even for a model that is strict by default.
+    fn strict_loading_off(self) -> Self::Loaded<(crate::load::LooseMark, ())> {
+        Self::__loaded::<(crate::load::LooseMark, ())>(self, ((), ()))
+    }
+
     /// This record in `strict_loading!(mode: :n_plus_one_only)` (D1907): see [`NPlusOneRecord`].
     fn strict_loading_n_plus_one(self) -> NPlusOneRecord<Self::Loaded<()>> {
         NPlusOneRecord(Self::__loaded::<()>(self, ()))

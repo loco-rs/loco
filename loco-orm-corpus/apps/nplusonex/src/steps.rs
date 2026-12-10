@@ -175,11 +175,40 @@ async fn n05(db: &Db) -> Value {
            "books": titles, "lazy_reviews": outcome(first.books()[0].related(Book::reviews).all(db).await)})
 }
 
-/// N06 `strict_loading!(false)` and the class-level mode.
-async fn n06(_db: &Db) -> Value {
-    json!({"tag_off": na("strictness is a type here: a plain record of a strict-by-default model has no off switch"),
-           "book_off": na("a strict record is a different type from a plain one; a plain read is the model's own `find`"),
-           "relation_off": na("`strict_loading(false)` is the relation without `.strict_loading()`"),
+/// N06 `strict_loading!(false)` on a record, `strict_loading(false)` on a relation, and the class-level mode.
+async fn n06(db: &Db) -> Value {
+    let tag = Tag::query().first(db).await.unwrap().unwrap();
+    let tag_before = tag.is_strict_loading();
+    let tag = tag.strict_loading_off();
+    let book = Book::query()
+        .strict_loading()
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let book_before = book.is_strict_loading();
+    let book = book.strict_loading_off();
+    let rel = Book::query()
+        .strict_loading_off()
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let marked_then_off = Book::query()
+        .strict_loading()
+        .strict_loading_off()
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let mentor = Mentor::find(Id::new(1), db).await.unwrap();
+    let books = mentor.related(Mentor::books).all(db).await.unwrap();
+    json!({"tag_off": [tag_before, tag.is_strict_loading()],
+           "book_off": [book_before, book.is_strict_loading(), outcome(book.related(Book::author).one(db).await)],
+           "relation_off": [rel.is_strict_loading(), outcome(rel.related(Book::author).one(db).await)],
+           "marked_then_off": [marked_then_off.is_strict_loading(), outcome(marked_then_off.related(Book::reviews).all(db).await)],
            "rails_claims": true,
-           "mode_class": na("`self.strict_loading_mode = :n_plus_one_only` on a model has no counterpart: the mode is `record.strict_loading_n_plus_one()`")})
+           "mode_class": {"strict": mentor.is_strict_loading(), "books": books.len(),
+                          "rows_strict": books.iter().map(|b| b.is_strict_loading()).collect::<Vec<_>>(),
+                          "nested": outcome(books[0].related(Book::reviews).all(db).await)}})
 }
