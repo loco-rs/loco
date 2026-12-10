@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2709 | XH | the five connection_swapping_nested rows ported through the typed Registry (names read back from the routed role and shard) | decisions/D2709.md |
 | D2708 | XH | `Cx::with_second` (arunit2); five sharding rows ported through the typed Registry | decisions/D2708.md |
 | D2707 | XH | R07 narrowed: pool and reaper rows deferred to XO, 38 typed-multidb rows deferred for a port, 39 ambient rows stay na | decisions/D2707.md |
 | D2706 | XH | test_fixtures_test.rb (14 rows) stays na(R14): the Minitest TestFixtures mixin's class settings | decisions/D2706.md |
