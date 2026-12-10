@@ -10,6 +10,10 @@
     clippy::needless_pass_by_value
 )]
 
+mod inflector;
+#[cfg(test)]
+mod inflector_cases;
+
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
 use quote::{format_ident, quote, quote_spanned, ToTokens};
@@ -114,75 +118,16 @@ fn rel_hash(name: &str) -> u64 {
     })
 }
 
-/// The fixed inflector of SPEC §2.1, applied to the last word: the name a `has_many … through`
-/// looks for on the join model when `source` is not written, the relation's name, singular
-/// (`tags` reads `tag`).
+/// Active Support's `singularize` (D1119), whole-string as Rails applies it: the name a
+/// `has_many … through` looks for on the join model when `source` is not written, the
+/// relation's name, singular (`tags` reads `tag`).
 fn singular(name: &str) -> String {
-    // Rails' singularize: `x`, `ch`, `ss`, `sh` take `es` (`boxes`, `addresses`); `alias`, `status`
-    // and `bus` do too; `ies` is `y` (`categories`); any other `s` just goes (`courses` reads
-    // `course`, `houses` reads `house`, not `cours`).
-    if let Some(stem) = name.strip_suffix("ies") {
-        format!("{stem}y")
-    } else if [
-        "xes", "ches", "sses", "shes", "aliases", "statuses", "buses",
-    ]
-    .iter()
-    .any(|suffix| name.ends_with(suffix))
-    {
-        name.strip_suffix("es").unwrap_or(name).to_owned()
-    } else if let Some(stem) = name.strip_suffix('s') {
-        stem.to_owned()
-    } else {
-        name.to_owned()
-    }
+    inflector::singularize(name)
 }
 
+/// Active Support's `pluralize` (D1119): the table of a model (`Diagnosis` is `diagnoses`).
 fn pluralize(snake: &str) -> String {
-    let (head, last) = snake
-        .rfind('_')
-        .map_or(("", snake), |at| (&snake[..=at], &snake[at + 1..]));
-    let irregular = [
-        ("person", "people"),
-        ("man", "men"),
-        ("woman", "women"),
-        ("child", "children"),
-        ("mouse", "mice"),
-        ("sheep", "sheep"),
-        ("fish", "fish"),
-        ("series", "series"),
-        ("species", "species"),
-    ];
-    for (singular, plural) in irregular {
-        if last == singular {
-            return format!("{head}{plural}");
-        }
-    }
-    let vowel = |c: char| matches!(c, 'a' | 'e' | 'i' | 'o' | 'u');
-    let chars: Vec<char> = last.chars().collect();
-    let n = chars.len();
-    // Rails' inflector: `ss`, `alias`, `status`, `bus` take `es`; any other word already ending in
-    // `s` is left alone (`Smarts` -> `smarts`).
-    let already_plural = last.ends_with('s')
-        && !(last.ends_with("ss")
-            || last.ends_with("alias")
-            || last.ends_with("status")
-            || last == "bus"
-            || last.ends_with("_bus"));
-    let plural = if already_plural {
-        last.to_owned()
-    } else if last.ends_with('s')
-        || last.ends_with('x')
-        || last.ends_with('z')
-        || last.ends_with("ch")
-        || last.ends_with("sh")
-    {
-        format!("{last}es")
-    } else if n >= 2 && chars[n - 1] == 'y' && !vowel(chars[n - 2]) {
-        format!("{}ies", &last[..last.len() - 1])
-    } else {
-        format!("{last}s")
-    };
-    format!("{head}{plural}")
+    inflector::pluralize(snake)
 }
 
 fn type_text(ty: &Type) -> String {
@@ -5463,8 +5408,8 @@ impl<'a> Generator<'a> {
                             format!("expected `{}` or an expression of that type", type_text(ty));
                         let ordered = format_ident!("__{}_ordered", ident.unraw());
                         let methods = [
-                            ("eq", "Eq", "=", false),
-                            ("ne", "Ne", "<>", false),
+                            ("eq", "Eq", "=", true),
+                            ("ne", "Ne", "<>", true),
                             ("gt", "Gt", ">", true),
                             ("ge", "Ge", ">=", true),
                             ("lt", "Lt", "<", true),
@@ -5539,10 +5484,10 @@ impl<'a> Generator<'a> {
                             (quote!(Rem), quote!(rem), quote!(Mod)),
                         ] {
                             items.push(quote! {
-                                impl<R: #p::Operand<#ident, #ty>> ::core::ops::#op_trait<R> for #ident {
+                                impl<R: #p::ArithRhs<#ident>> ::core::ops::#op_trait<R> for #ident {
                                     type Output = #p::Expr<
                                         R::Out,
-                                        #ty,
+                                        R::Ty,
                                         <#null as #p::Nullability>::Or<R::Null>,
                                     >;
                                     fn #method(self, __rhs: R) -> Self::Output {

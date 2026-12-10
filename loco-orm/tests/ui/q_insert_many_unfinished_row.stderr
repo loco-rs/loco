@@ -7,11 +7,18 @@ error[E0277]: cannot create `User`: required column `user::name` (`String`) is n
   |             required by a bound introduced by this call
   |
   = help: the trait `__name_is_set` is not implemented for `loco_orm::write::Unset`
-help: the trait `NewRow<User>` is implemented for `NewUser<(S0, S1)>`
+help: the trait `NewRow<User>` is conditionally implemented for `NewUser<(S0, S1)>`
  --> tests/ui/support/models.rs
   |
-  | #[model]
-  | ^^^^^^^^
+  |   #[model]
+  |   ^^^^^^^^
+  |   #[has_many(posts: Post)]
+  |   pub struct User {
+  |  ____________-
+  | |     pub id: Id<User>,
+  | |     pub email: String,
+  | |     pub name: String,
+  | |____________- unsatisfied requirement introduced here: `loco_orm::write::Unset: __name_is_set`
 note: required for `NewUser<(loco_orm::write::Set, loco_orm::write::Unset)>` to implement `NewRow<User>`
  --> tests/ui/support/models.rs
   |

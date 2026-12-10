@@ -86,6 +86,8 @@ The bookstore used throughout the guide:
 
 ```rust
 # fn main() {}
+> Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
+```rust,ignore
 use loco_orm::prelude::*;
 
 #[db_enum(text)]
@@ -672,6 +674,8 @@ Field rules are attributes; they run before any statement of `create`, `update`,
 
 ```rust
 # fn main() {}
+> Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
+```rust,ignore
 use loco_orm::prelude::*;
 
 fn is_slug(s: &str) -> bool {
@@ -704,6 +708,8 @@ pub struct Article {
 A failed validation is `Error::Validation`:
 
 ```rust
+> Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
+```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
 let result = Review::new()
@@ -1985,7 +1991,7 @@ chain already in hand, so it skips the stages up to it.
 Each block below is compiled by `cargo test --doc --features guide`. They are the details a
 first program most often trips on; each states what the compiler would otherwise say.
 
-**Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_db` return an
+**Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_int` return an
 `Option` (no row is not an error); `find` returns `Err(Error::NotFound { .. })`.
 
 ```rust
@@ -1995,6 +2001,8 @@ let maybe: Option<Book> = Book::find_by(Book::isbn.eq("978-0"), db).await?;
 let title = maybe.map(|b| b.title).unwrap_or_default();     // not `maybe.title`
 let state: Option<OrderStatus> = OrderStatus::from_db("shipped");
 let state = state.ok_or(Error::not_found("OrderStatus"))?;   // `?` on an Option needs this
+let state: Option<ReviewState> = ReviewState::from_int(2);
+let state = state.ok_or(Error::not_found("ReviewState"))?;   // `?` on an Option needs this
 # let _ = (title, state);
 # Ok(()) }
 ```
@@ -2049,6 +2057,9 @@ let renamed = books[0].clone().change().title("New").update(db).await?;  // a Ve
 let stored: &str = OrderStatus::Shipped.as_db();
 assert_eq!(OrderStatus::from_db(stored), Some(OrderStatus::Shipped));
 assert!(OrderStatus::Shipped == OrderStatus::Shipped && format!("{:?}", OrderStatus::Shipped) == "Shipped");
+let stored: i32 = ReviewState::Hidden.as_int();
+assert_eq!(ReviewState::from_int(stored), Some(ReviewState::Hidden));
+assert!(ReviewState::Hidden == ReviewState::Hidden && format!("{:?}", ReviewState::Hidden) == "Hidden");
 ```
 
 **`group_by` → `having` → `select`, in that order.**

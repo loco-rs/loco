@@ -61,9 +61,13 @@ const PG_COLUMNS: &str = "SELECT c.column_name::text, c.data_type::text, \
      WHERE c.table_schema = current_schema() AND c.table_name = $1 \
      ORDER BY c.ordinal_position";
 
-const SQLITE_COLUMNS: &str =
-    "SELECT name, lower(type), CASE WHEN \"notnull\" = 0 THEN 1 ELSE 0 END, \
-     CASE WHEN dflt_value IS NOT NULL THEN 1 ELSE 0 END, pk FROM pragma_table_info(?)";
+// A single-column `INTEGER PRIMARY KEY` is the rowid alias and never holds NULL, though
+// `table_info` reports `notnull = 0` for it unless the DDL spells NOT NULL out (D1712).
+const SQLITE_COLUMNS: &str = "WITH t AS (SELECT * FROM pragma_table_info(?)) \
+     SELECT name, lower(type), \
+     CASE WHEN \"notnull\" = 0 AND NOT (pk > 0 AND lower(type) = 'integer' \
+          AND (SELECT count(*) FROM t WHERE pk > 0) = 1) THEN 1 ELSE 0 END, \
+     CASE WHEN dflt_value IS NOT NULL THEN 1 ELSE 0 END, pk FROM t";
 
 impl Db {
     /// Compare `M::COLUMNS` with the live table (§7.7). An empty list means the

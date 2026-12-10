@@ -11,11 +11,13 @@ help: the trait `loco_orm::scope::Within<(Shop, loco_orm::scope::Opt<Item>, loco
    |
 28 | pub struct Note {
    | ^^^^^^^^^^^^^^^
-help: the trait `loco_orm::expr::IntoCond<S, I>` is implemented for `Cond<T>`
+help: the trait `loco_orm::expr::IntoCond<S, I>` is conditionally implemented for `Cond<T>`
   --> src/expr.rs
    |
    | impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | ^^^^^^^^^^^^^^------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |               |
+   |               unsatisfied requirement introduced here: `Note: loco_orm::scope::Within<(Shop, loco_orm::scope::Opt<Item>, loco_orm::scope::Opt<Tag>), _>`
    = note: required for `Cond<Note>` to implement `loco_orm::expr::IntoCond<(Shop, loco_orm::scope::Opt<Item>, loco_orm::scope::Opt<Tag>), _>`
 note: required by a bound in `Query::<M, S, L>::filter`
   --> src/query.rs

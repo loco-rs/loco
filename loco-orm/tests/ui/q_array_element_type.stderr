@@ -21,7 +21,7 @@ help: the following other types implement trait `loco_orm::types::ArrayItem`
   | |     i16, SmallInt, get_array_i16;
   | |     i32, Integer, get_array_i32;
 ... |
-  | |     Uuid, Uuid, get_array_uuid;
+  | |     Decimal, Decimal, get_array_decimal;
   | | }
   | |_- in this macro invocation
   = note: required for `Vec<f32>` to implement `SqlType`
@@ -55,7 +55,7 @@ help: the following other types implement trait `loco_orm::types::ArrayItem`
   | |     i16, SmallInt, get_array_i16;
   | |     i32, Integer, get_array_i32;
 ... |
-  | |     Uuid, Uuid, get_array_uuid;
+  | |     Decimal, Decimal, get_array_decimal;
   | | }
   | |_- in this macro invocation
   = note: required for `Vec<f32>` to implement `SqlType`
@@ -84,7 +84,7 @@ help: the following other types implement trait `loco_orm::types::ArrayItem`
   | |     i16, SmallInt, get_array_i16;
   | |     i32, Integer, get_array_i32;
 ... |
-  | |     Uuid, Uuid, get_array_uuid;
+  | |     Decimal, Decimal, get_array_decimal;
   | | }
   | |_- in this macro invocation
   = note: required for `Vec<f32>` to implement `SqlType`
@@ -118,7 +118,7 @@ help: the following other types implement trait `loco_orm::types::ArrayItem`
   | |     i16, SmallInt, get_array_i16;
   | |     i32, Integer, get_array_i32;
 ... |
-  | |     Uuid, Uuid, get_array_uuid;
+  | |     Decimal, Decimal, get_array_decimal;
   | | }
   | |_- in this macro invocation
   = note: required for `Vec<f32>` to implement `SqlType`

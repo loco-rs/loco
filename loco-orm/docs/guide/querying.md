@@ -8561,6 +8561,15 @@ off, a plain stored value is refused; on, it is read as is and encrypted on the 
 Inside a `preventing_writes()` guard, Rails lets a nested `while_preventing_writes(false)` write again.
 Here the guard hands back the executor it wraps:
 
+```rust,ignore
+let guard = db.preventing_writes();
+Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
+Note::new().body("b").create(guard.allowing_writes()).await?; // lands
+```
+
+`allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
+everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (SQLite, Postgres).
+
 ## 232. Ordering groups, and the model-level shortcuts
 
 A grouped query orders its groups by a grouped column or by an aggregate, with the same
@@ -8757,22 +8766,6 @@ one Loco defect (this one), one Ruby-side artifact (ActiveRecord `upsert_all` st
 unless it is set explicitly), no spec ambiguity. Friction, not bugs: a foreign-key column is a plain `i64` while a
 primary key is `Id<Model>`, so `in_query`/`not_in_query` and joins compare against `Model::id.raw()`; and
 `Model::find(key, db)` answers `NotFound` as an error, so use `Model::filter(..).first(db)` when absence is expected.
-
-## 300. Relation-chain differential generator (ST, D1402)
-
-`loco-orm/tests/qgen_kpi14b.rs` extends the KPI 14 random-query rounds to relations. A parent
-table and a child table (with a nullable column) are seeded; each random tree is a kid predicate
-(comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
-Rust oracle for:
-
-```rust
-let guard = db.preventing_writes();
-Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
-Note::new().body("b").create(guard.allowing_writes()).await?; // lands
-```
-
-`allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
-everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (SQLite, Postgres).
 
 ## 481. Pool preconnect and max_age jitter (SR, D1651)
 
@@ -9334,28 +9327,6 @@ Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)`
 `pk_and_sequence_for(table)` returns a `PkSequence` (the key column and its sequence), and
 `set_pk_sequence(table, value)` sets that sequence so the next key is `value + 1`.
 
-## 410. Row-value ordering, the keyset predicate (HP, D1155)
-
-```rust,ignore
-// Book.where("(created_at, id) > (?, ?)", cursor_at, cursor_id).order(:created_at, :id).limit(25)
-let page = Book::filter((Book::created_at, Book::id).gt((cursor_at, cursor_id)))
-    .order_by(Book::created_at)
-    .order_by(Book::id)
-    .limit(25)
-    .all(db)
-    .await?;
-```
-
-A tuple of 2-4 columns or expressions compares as a row value. Beside `in_list` and `not_in_list` it has
-`gt`, `ge`, `lt` and `le`, each taking one tuple of values typed like the columns (a `Timestamp` and an
-`Id<Book>` here, so a cursor of the wrong type does not compile). The comparison is lexicographic, as SQL
-defines it: `(day, seq) > (1, 2)` is true for `(2, 1)`, which a column-by-column `AND` would miss. It renders
-`(a, b) > (?, ?)` on SQLite (3.15 and later) and `(a, b) > ($1, $2)` on PostgreSQL. Order by the same columns,
-in the same direction, so the pages do not overlap; an index over them is what makes any page cheap. A NULL in
-either side makes the comparison NULL, so the rows it reaches are left out, as with any SQL comparison.
-`tests/d1155_row_compare.rs` runs it on both backends and pins the SQL. The `Keyset` cursor type of the note in
-§4 is still planned; this predicate is the part of it that needs the database.
-
 ## 411. Numeric promotion: decimal × integer, and integers of different widths (HP, D1156)
 
 ```rust,ignore
@@ -9381,17 +9352,65 @@ two things used to need `cast::<Decimal, _>(..)` and no longer do:
 
 - **Arithmetic.** `+ - * / %` with a decimal or `f64` on the left accepts an integer (`i16`, `i32`, `i64`) column or
   expression on the right. The result is typed as the decimal or `f64` side, and the SQL is the plain `a * b` Rails writes.
-  Write the decimal first: `unit_cost * on_hand` compiles, `on_hand * unit_cost` does not, because an integer-typed result
-  would lose the fraction. Use `cast::<Decimal, _>(on_hand) * unit_cost` for that order.
+  The integer-first order, `on_hand * unit_cost`, is guide §412.
 - **Ordering comparisons.** `gt`, `ge`, `lt` and `le` between integer columns or expressions of different widths
-  (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` take the same promotion for
-  decimals and `f64` (an integer on the right of a decimal), but not for two integer widths: a mixed-width equality
-  stays a `cast`, as before.
+  (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` across widths are guide §412.
 
 The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
 stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column (D81). Everything else keeps its
-strictness: a `String` against an integer, or a decimal against a `f64`, still does not compile.
+strictness: a `String` against an integer still does not compile.
 `tests/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
+
+## 412. The three limits closed: integer × decimal, `eq`/`ne` across widths, decimal against `f64` (HP, D1157)
+
+```rust,ignore
+// Item.where("qty * price > 30")                      integer first, decimal second
+let worth = Item::filter((Item::qty * Item::price).gt(Decimal::from(30))).all(db).await?;
+// Item.where("qty = big")                             i32 column against an i64 column
+let same = Item::filter(Item::qty.eq(Item::big)).all(db).await?;
+// Item.where("price > ratio")                         decimal column against a f64 column
+let above = Item::filter(Item::price.gt(Item::ratio)).all(db).await?;
+// StockLevel.where.not("on_hand = (SELECT SUM(qty) ...)")   a counter against a ledger sum (i64)
+let drift = StockLevel::filter(StockLevel::on_hand.ne(ledger)).all(db).await?;
+```
+
+§411 left three `cast`s behind. They are gone, on SQLite and PostgreSQL alike, and the SQL is the bare operator:
+
+- **Integer on the left of a decimal or `f64`.** `qty * price` is a decimal and `qty * ratio` a `f64`, whichever side the
+  integer is on. The result type follows one table: equal types stay as they are, an integer meets a decimal as a
+  decimal, an integer meets a `f64` as a `f64`, a decimal meets a `f64` as a `f64`. `price * ratio` is therefore a `f64`.
+  It nests (`sum(qty * price)` is a decimal sum) and keeps nullability (a nullable side makes the result nullable).
+- **`eq` and `ne` take the same widenings as `gt`/`lt`.** An `i32` column equals an `i64` column or an `i64` sum, in
+  either direction, and `ne` does the same.
+- **Decimal against `f64`.** `gt`, `ge`, `lt`, `le`, `eq` and `ne` between a decimal and a `f64` expression or column,
+  either way round, and an integer against a decimal (`qty.gt(price)`).
+
+What still took a `cast` here (two integer widths in arithmetic, a decimal or `f64` literal) is guide §413.
+A `String` against a number does not compile.
+
+`tests/d1157_numeric_pairs.rs` runs all of it on SQLite and PostgreSQL and pins the SQL; the `inventory` corpus app's
+ledger step is now cast-free.
+
+## 413. Mixed integer widths in arithmetic, decimal and `f64` literals (HP, D1158)
+
+```rust,ignore
+// Item.where("qty + big > 10")                  i32 column plus i64 column
+let wide = Item::filter((Item::qty + Item::big).gt(10_i64)).all(db).await?;
+// Item.where("price > 5.0")                     decimal column against a f64 literal
+let priced = Item::filter(Item::price.gt(5.0_f64)).all(db).await?;
+// Item.where("ratio < 5.00")                    f64 column against a decimal literal
+let low = Item::filter(Item::ratio.lt(Decimal::new(500, 2))).all(db).await?;
+```
+
+- **Two integer widths in arithmetic** (`+ - * / %`, either order) give the wider one: `i16` with `i32` is an `i32`, and
+  anything with an `i64` is an `i64`. `sum(big * qty)` is therefore an `i64` sum. Integer *literals* still take their
+  column's own type, so `qty * 2` infers as before.
+- **A decimal or `f64` value** compares with a column of the other numeric type: `price.gt(5.0_f64)`,
+  `ratio.ge(Decimal::new(700, 2))`, and likewise `eq`, `ne`, `lt`, `le`. A decimal value also meets an integer column.
+  The SQL is the bare operator with one bound parameter, no `CAST`.
+
+`tests/d1158_mixed_widths.rs` runs it on SQLite and PostgreSQL and pins the SQL.
+
 ## PostgreSQL enum type DDL (SA, D955)
 
 `create_enum`, `drop_enum` and `rename_enum_value` are reversible migration steps, and the type name may carry a schema. `drop_enum_if_exists` does nothing when the type is gone; plain `drop_enum` of a missing type is an error. An empty value list is allowed. On SQLite no enum type exists, so these steps send nothing.
@@ -9462,7 +9481,7 @@ table and a child table (with a nullable column) are seeded; each random tree is
 (comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
 Rust oracle for:
 
-```rust
+```rust,ignore
 Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
 exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
 Parent::kids.any(cond)
@@ -9606,6 +9625,26 @@ takes `ignore_tables` (named or prefix), `schemas` (empty is all), `extra_flags`
 the other SSL variables); `StructureLoad` takes `extra_flags` and `env`. A failing `pg_dump` or `psql`
 reports `failed to dump the structure` / `failed to load the structure` with the tool's stderr, and paths
 with spaces work. Connection details travel in the URL, so no `PGHOST`/`PGUSER` variables are set.
+
+## 453. A JSON, CTE, window and bulk-write workout (SX, D1116)
+
+The `stockroom` corpus app (locations tree, items with an enum kind, a decimal price and JSON attributes, moves with a JSON meta) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `json_text`, `number_at`, `bool_at` for key reads; `Query::recursive_cte` with a depth column and `join_on` for the location tree; a grouped `Query::cte` joined back to its table; `sum`, `lag`, `row_number`, `ntile` and `first_value` over partitioned windows, with `Frame::rows` for the moving sum; `insert_many(..).returning(tx)` and `upsert_many(..).set(col, excluded(col))` with `.returning(db)`; a joined `update_all` copying a column and a joined `delete_all`; nested `tx.transaction` savepoints and `tx.set_rollback_only()`; `#[db_enum(text)]` columns in filters, `in_list`, `group_by` and `change()`; `cast::<Decimal, _>`, `avg_decimal` and `round_dp_with_strategy` for money.
+
+Return types to remember: `ntile` and `first_value` are `i32`, `sum` is `Option` (a CTE column that holds it is `Option<i64>`), `avg` is `f64` while `avg_decimal` is `Decimal`, and `Decimal * i32` needs the `cast::<Decimal, _>(qty)` first. Rails' `insert_all` stamps `created_at` with the database clock, so a test that fixes the time passes the stamps itself.
+
+**`insert_many` with rows that set different columns (D1117).** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.
+
+## 454. STI, encrypted columns, counters and callbacks together (SX, D1118)
+
+The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table, sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(unique)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
+
+Three things to know when the column text must equal Rails':
+
+- `#[db_enum(text)]` stores the `snake_case` variant name. An STI column that holds `Patient` needs `#[stored("Patient")]` on the variant.
+- `after_validation` runs whether or not the rules passed, as in Rails; the validation error is still what the write returns.
+- Table names and `through` source names use a port of Active Support's inflector (D1119): `Diagnosis` reads `diagnoses`, `courses` reads `course`, `person` is `people`, `equipment` and `series` stay as they are. The rules are Rails' own, in Rails' order, tested against its `inflector_test_cases`; a name Rails would inflect differently is a bug.
+
+Encrypted values compare equal as plaintext only: the stored ciphertext differs from Rails' because the keys are derived with HKDF, not PBKDF2.
 
 ## 332. Nested, filtered and counted preloads across contexts (CM, D929)
 
@@ -9789,3 +9828,215 @@ let change = x.change().tags(tags);
 assert!(change.is_changed());
 let x = change.update(&db).await?;
 ```
+
+## 414. Typed operator traits in the prelude (HP, D1160)
+
+Every operator trait below is re-exported from `loco_orm::prelude::*`; import the prelude and call the method on a typed column. Each is a plain trait method, so a column of the wrong type does not compile.
+
+- Geometry shapes: `BoxOps` (`height`), `CircleOps` (`diameter`), `CenterOps`, `AreaOps`, `LengthOps`, `PathOps` (`is_closed`), `VertexOps` (`npoints`), `LineRelations` (`perpendicular`), `ShapeRelations` (`same_as`, `translated_by`).
+- Network: `NetFuncs` (`abbrev`, `diff`, `host_text`, `hostmask`, `masklen`, `netmask`, `strictly_holds`) and `MacOps`.
+- Bit strings: `BitOps` (`concat_bits`, `set_bit`).
+- Ranges: `MultirangeOps` (`contains_range`, `overlaps_range`).
+- Money: `MoneyOps` (`divided_by`).
+- XML: `XmlOps` and `XmlText`.
+
+```rust,ignore
+use loco_orm::prelude::*;
+
+// the same shape for every trait: import the prelude, call on a typed column
+let wide = Shape::Dims.height().gt(10.0);
+let bits = Flags::Mask.set_bit(3, 1).concat_bits(Flags::Mask);
+```
+
+## 333. Migrations and the runner across contexts (CM, D930)
+
+A `Migrations` set of reversible steps (create/drop table, add/rename/remove column, add/remove index and reference,
+enum create/drop, `execute_with_down`) runs the same way on SQLite and PG: `up`, `up_to`, `down`, `down_to`, `redo`
+and `reset` return the steps they applied, `status()` shows each step Pending or Applied, and `down_to(0)` leaves no
+table behind. `Migrations::check_reversible()` fails before anything runs when a step cannot invert; plain
+`remove_column`, `drop_table` and `execute` are irreversible, the `_with` forms are not. A failing step stops the run,
+leaves the version where it was and applies nothing of itself. A NOT NULL column without a default over rows, a
+unique index over duplicates and a drop of a referenced table all fail with a typed error and a schema unchanged.
+Two runners started together apply every step once between them; on PG a runner that cannot take the advisory lock
+within `lock_timeout` returns `Error::MigrationLocked`.
+
+## 334. Filters, ordering and paging across contexts (CM, D931)
+
+The comparison filters (`eq`, `ne`, `gt`, `ge`, `lt`, `le`, `between`), the set filters (`in_list`, `not_in_list`, with
+an empty list matching nothing and everything), `is_null` / `is_not_null`, the pattern filters (`like`, `not_like`,
+`ilike`, `starts_with`, `ends_with`, `contains`) and the boolean operators `&`, `|`, `!` return the same rows on a `Db`,
+a transaction, any savepoint depth, a one-connection pool, a current-thread runtime, a reader, in-memory and WAL SQLite
+and a non-default PG schema. A comparison never matches a NULL column, and `starts_with("%")` matches a literal percent
+sign, not a wildcard. Ordering by `asc()` / `desc()` with `nulls_first()` / `nulls_last()`, `reverse_order()`, `limit`,
+`offset`, `paginate(page, size, ex)` (a page past the end is empty and keeps the total) and `select(..).distinct()`
+agree on both dialects.
+
+## 335. Column types across contexts (CM, D932)
+
+A row of every scalar type (`i16`, `i32`, `i64`, `f32`, `f64`, `bool`, `String` in `varchar` and in `text`, `Vec<u8>`,
+`Date`, `Time`, `Timestamp`, `Decimal`, `Uuid`, `serde_json::Value`, a `#[db_enum]`, `Option<_>` of each, and the `Id<M>`
+key) is written and read back equal on a `Db`, a transaction, a savepoint and a one-connection pool, on SQLite and PG:
+integer extremes, a leap day, a time with microseconds, a timestamp with microseconds, a decimal with six places that
+never goes through a float, quotes, backslashes and non-ASCII text, bytes containing 0 and 255, nested JSON, and an
+absent optional. An equality filter on a uuid, decimal, timestamp, enum or date column finds the row. A `#[db_enum]`
+binds as text, so on PG the column is `text` with a `CHECK`; a native PG enum type is not bound by the model yet.
+
+## 336. Joins across contexts (CM, D1700)
+
+`join` and `left_join` along a declared `belongs_to` or `has_many`, and `join_alias` / `left_join_alias` for a self-join
+(a player and their coach), return the same rows on a `Db`, a transaction, a savepoint, a one-connection pool, a
+current-thread runtime, a reader and a non-default PG schema. An inner join drops a parent with no children, a left join
+keeps it with an absent (`Option`) right side, a filter on the joined table narrows the join, and an aliased left join
+keeps the root with no coach.
+
+## 337. Validations and write helpers across contexts (CM, D1701)
+
+`presence`, `length(min, max)`, `format`, `numericality`, `custom` and `unique` validations return the same typed
+`ErrorKind` (`Blank`, `TooShort`, `TooLong`, `Invalid`, `NotANumber`, `Custom`, `Taken`) on a `Db`, a transaction, a
+savepoint and a one-connection pool, on both dialects; a duplicate is refused by `create` and `validate_with` and only one
+row is stored. Timestamps set `created_at` and `updated_at` equal on create and move only `updated_at` on update, `touch`
+moves only `updated_at`, and `counters(..).add(col, n)` increments a NULL counter without moving `updated_at` unless
+`.touch()` is chained.
+
+## 338. CTEs, set operations, windows and bulk writes across contexts (CM, D1702)
+
+`cte` and `recursive_cte` (attached with `with_cte`), `union` and `union_all`, `rank()` / `sum()` with `.over(Window)`,
+`insert_many`, `upsert` and `upsert_many`, expression selects and orderings (`score + 1`, `upper`, `case()`),
+`Query::none()`, `in_order_of` and a `Keyset` walk in pages return the same rows on a `Db`, a transaction, a savepoint, a
+one-connection pool and a PG schema. The bulk writes may send several statements, so they take a transaction (a savepoint
+inside one). There is no typed `DISTINCT ON`; `page.distinct_on` stays uncovered.
+
+## 339. Soft delete and write hooks across contexts (CM, D1703)
+
+`delete` on a soft-delete model marks the row (`find` then returns `NotFound`), `with_deleted` counts marked rows again,
+`only_deleted` returns just them, `restore` clears the marker and `force_delete` removes a live or marked row, on a `Db`,
+a transaction, a savepoint, a one-connection pool and a PG schema. `before_write` sees Create and Update and aborts with
+`Error::aborted`, leaving no row and no `after_write`; `after_write` sees Create, Update and Delete (a restore reports as
+Update); `after_commit` runs once per row for its last state after the outermost commit and never after a rollback. A model
+with callbacks writes only inside a transaction.
+
+### 339.1 Relations, transactions, connections and raw filters across contexts (CM, D1704)
+
+Polymorphic `has_many`, `belongs_to` (`with(..)`, `is_a::<T>()`) and `has_one`, a self-referencing relation through an alias,
+`touch` of a parent on a child write (flushed at commit inside a transaction), `column_cmp`, correlated `exists`, `in_query`,
+tuple `in_list`, `raw::condition(..).bind(..)` and JSON `text_at` / `number_at` filters agree on both dialects. A failed
+block rolls back, a nested failed block undoes only itself, a named savepoint goes through `rollback_to` and `release`,
+`transaction_with(TxOptions::isolation(..))` applies on PG and is `Error::TransactionIsolation` on SQLite, a PG
+statement timeout is `Error::StatementTimeout`, `raw::execute` returns the affected count, a `Connection` from `acquire`
+returns to the pool, and `check_schema` reports `DriftKind::MissingTable` for a model without a table. A bulk
+`delete_all` needs `.all_rows()`, and an update to the value a record already holds sends nothing, so it touches nothing.
+
+
+### 339.2 Typed faults, lock errors and native enums across contexts (CM, D1705-D1708)
+
+The error a caller sees is a typed `Error` variant, never a message to match on. Measured on
+PostgreSQL and SQLite (tests `kpi12_elock`, `kpi12_efault`): a deadlock is `Deadlock`, a failed
+serialisable transaction `SerializationFailure` (both retryable), a lock wait over the limit
+`LockTimeout`, a statement over `statement_timeout` `StatementTimeout` (not retryable), an
+exhausted pool `PoolTimeout`, a closed pool `PoolClosed`, a write on a read-only session
+`ReadOnly`, and a cut connection `ConnectionLost { phase }` where `BeforeSend` and `InTransaction`
+are safe to retry and `AutocommitWrite` and `Commit` leave the outcome unknown. SQLite maps both
+`SQLITE_BUSY` and `SQLITE_BUSY_SNAPSHOT` to `LockTimeout`; only the first is helped by a longer
+`busy_timeout`. `#[db_enum(native = "type")]` and `Vec<T>` columns round-trip on PostgreSQL
+(`kpi12_types`), and `distinct_on` is `Unsupported` on SQLite (`kpi12_distinct`).
+
+## 434. Arrays with NULL elements (D780)
+
+`Vec<Option<T>>` is a PostgreSQL array whose elements may be NULL, for every array element type.
+It binds, reads back, renders as `{1,NULL,3}` and takes the same values as `Vec<T>`.
+
+```rust,ignore
+#[model(table = "holes")]
+pub struct Hole {
+    pub id: Id<Hole>,
+    pub ints: Vec<Option<i32>>,
+}
+Hole::new().ints(vec![Some(1), None, Some(3)]).create(&db).await?;
+```
+
+## 435. Two-dimensional arrays (D781)
+
+`Vec<Vec<T>>` is a PostgreSQL `integer[][]` (or `text[][]`, `boolean[][]`, ...) for the element types
+that PostgreSQL's binary format decodes directly: `i16`, `i32`, `i64`, `f64`, `bool`, `String`,
+`Uuid`. Rows must have equal length, as PostgreSQL requires; an empty vector is an empty array.
+NULL elements in a grid are not supported. SQLite answers `Error::Unsupported`.
+
+```rust,ignore
+#[model(table = "grids")]
+pub struct Grid {
+    pub id: Id<Grid>,
+    pub cells: Vec<Vec<i32>>,
+}
+Grid::new().cells(vec![vec![1, 2], vec![3, 4]]).create(&db).await?;
+```
+
+## 436. Native PostgreSQL enums (D782, D783)
+
+`#[db_enum(native = "mood")]` maps the enum onto a PostgreSQL `CREATE TYPE mood AS ENUM (...)`
+column. Writes cast to the type (`$1::mood`), so INSERT, UPDATE and `eq`/`in_list` filters work;
+reads decode the label. On SQLite the same model stores text. `Vec<Mood>` and `Vec<Option<Mood>>`
+are `mood[]` columns. Create the type in a migration: the ORM does not issue `CREATE TYPE`.
+
+```rust,ignore
+#[db_enum(native = "mood")]
+pub enum Mood { Happy, Sad }
+
+#[model(table = "people")]
+pub struct Person { pub id: Id<Person>, pub mood: Mood, pub past: Vec<Mood> }
+Person::filter(Person::mood.eq(Mood::Sad)).all(&db).await?;
+```
+
+## 437. `columns_for_distinct` (D785)
+
+PostgreSQL requires every `ORDER BY` expression of a `SELECT DISTINCT` to be in the select list.
+`raw::quoting::columns_for_distinct(columns, orders)` is Rails' helper for it: each order expression,
+stripped of `ASC`/`DESC` and `NULLS FIRST`/`NULLS LAST` and skipping blanks, becomes `expr AS alias_N`
+ahead of `columns`.
+
+```rust,ignore
+columns_for_distinct("posts.id", &["posts.created_at desc nulls last"]);
+// "posts.created_at AS alias_0, posts.id"
+```
+
+## 438. `distinct_on` (D786)
+
+`Query::distinct_on(cols)` writes PostgreSQL `SELECT DISTINCT ON (cols)`: the first row of each group.
+PostgreSQL requires the `ORDER BY` to start with those expressions, so when the ordering does not,
+they are prepended ascending (Rails' `columns_for_distinct` behaviour). SQLite answers
+`Error::Unsupported`.
+
+```rust,ignore
+// the highest-scoring post of each author
+Post::query().distinct_on(Post::author).order_by(Post::score.desc()).all(&db).await?;
+```
+
+### 339.3 Value shapes across dialects (CM, D1709)
+
+`kpi12_sval` runs 33 value-shape cells on SQLite and PostgreSQL: integer bounds and overflow, NaN and
+infinity, decimal precision, booleans, empty and padded strings, `LIKE` metacharacters, quoting, 1 MB
+strings, astral and bidi Unicode, blobs, JSON null versus SQL NULL, time precision, range and offsets,
+odd and reserved identifiers, NULL-heavy rows, `IN` with empty, single and NULL members, NULL ordering,
+tie-stable paging, duplicate values, arrays and database defaults. Known differences: PostgreSQL raises
+`ValueOutOfRange` on `i64` overflow in `update_all` and `sum`, SQLite clamps both; SQLite does not
+enforce `varchar(n)` (`#[validate(length(max = n))]` works on both); SQLite refuses NaN as a NOT NULL
+violation; a U+0000 character is rejected on PostgreSQL only; default NULL ordering differs, so use
+`nulls_first` / `nulls_last` to be portable.
+
+### 339.4 Sizes and structures across dialects (CM, D1710)
+
+`kpi12_sshape` runs 27 tests on SQLite and PostgreSQL: empty, single, 1e5 and 1e6 rows (streamed), bulk
+sizes and duplicates in a batch, `IN` lists past the bind limit (single keys chunk; composite keys do
+not yet), integer, string, uuid, composite and keyless tables, page boundaries, preload fan-out, an
+unknown polymorphic type, a 50-deep self-referencing tree (recursive CTE and preload agree), eager
+depth (statements are 1 + relations x depths, not one per node), soft-deleted rows under aggregates,
+paging, joins and unique indexes, a 119-column model, schema drift under `check_schema`, and DDL on
+populated tables. The SQLite migrator refuses to rebuild a table that a raw `execute()` changed
+(`Error::Unsupported`), so order raw triggers after column rebuilds.
+
+### 339.5 Fixes from the size cells (CM, D1711, D1712)
+
+`Model::find_many` with a composite key sends the list in chunks of `30000 / key width`, so a list past
+the driver's variable limit no longer fails (`Query::filter_keys` is one statement in your query, so a
+list past the limit there is still the driver's error: use `find_many`). `check_schema` on SQLite no
+longer reports `NullabilityMismatch` for a single-column `INTEGER PRIMARY KEY [AUTOINCREMENT]`, which is
+the rowid alias and never holds NULL even when the DDL leaves out `NOT NULL`.

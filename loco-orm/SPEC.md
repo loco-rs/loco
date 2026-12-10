@@ -647,7 +647,9 @@ constant true. A list longer than the dialect's bind limit is sent as **one** bi
 
 Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`. One tuple renders as `a = ? AND b = ?` (`NOT (..)` for `not_in_list`), as Rails does; two or more stay `(a, b) IN (..)` (D394). `gt`, `ge`, `lt` and `le` compare a tuple with one tuple of values as a row value, `(a, b) > (?, ?)`: the keyset predicate (D1155, guide §410).
 
-Numeric promotion (D1156, guide §411): `+ - * / %` with a decimal or `f64` on the left accepts an integer column or expression on the right, typed as the decimal/`f64` side and rendered as the plain operator; an integer expression is an `Operand` where a decimal or `f64` is expected (lossless, never the reverse). `gt`/`ge`/`lt`/`le` also compare integer columns or expressions of different widths (`i16`/`i32`/`i64`) in either direction. Equality between two integer widths and integer-left × decimal-right still take `cast`.
+Numeric promotion (D1156, guide §411): `+ - * / %` with a decimal or `f64` on the left accepts an integer column or expression on the right, typed as the decimal/`f64` side and rendered as the plain operator; an integer expression is an `Operand` where a decimal or `f64` is expected (lossless, never the reverse). `gt`/`ge`/`lt`/`le` also compare integer columns or expressions of different widths (`i16`/`i32`/`i64`) in either direction. 
+
+Numeric pairs (D1157, guide §412): integer-left × decimal/`f64`, decimal × `f64` arithmetic (`ArithRhs`/`Common`: equal types stay, int→decimal→`f64`), `eq`/`ne` across integer widths, and decimal vs `f64` comparisons need no `cast`; the SQL is the bare operator. Mixed integer widths in arithmetic (`Common`: the wider width, D1158) and decimal/`f64` value literals against the other numeric type (`Comparand<_, Numeric>` for values, D1158, guide §413) need no `cast` either.
 
 ### 3.3 Conditions
 
@@ -2712,6 +2714,8 @@ impl Change for Migration {
 }
 ```
 
+A `binary` column accepts `limit(n)` and ignores it (`bytea` has no length); `n` above 1 GB - 1 byte is refused (Rails `type_to_sql(:binary, limit:)`, D1170).
+
 ```rust
 pub trait Change: Send + Sync + 'static {
     fn change(&self, s: &mut Schema) {}                    // reversible description
@@ -2994,19 +2998,22 @@ while the old table is dropped), only for a migration that contains a rebuild, a
 `PRAGMA foreign_key_check` runs before `COMMIT`: any violation is
 `Error::ForeignKeyViolation` and the migration rolls back (D72.5). The new definition
 comes from **replaying the recorded operations of all earlier migrations**
-(operations are data), not from parsing `sqlite_master`. Reverting a migration
+(operations are data). A table that replay does not know (created by raw SQL outside
+the migrations, or changed by `execute`) is **reflected live** when the migration runs
+(D1178, as Rails does): `table_xinfo`, `index_list`, `foreign_key_list` and the table's
+`sqlite_master` SQL for `CHECK`s. `Migrator::plan` has no database and stays offline,
+so it still reports the unknown table. Reverting a migration
 records only its `down` (Rails never runs `up` to go down): the state its `up` left
 is the catalog before it plus the inverse of each `down` operation, applied in
 reverse order. Only a hand-written `down` with an operation that has no inverse
 (`execute`, `drop_table`) falls back to recording `up` for the catalog. PostgreSQL
 needs no catalog, and neither does a migration without statements, so nothing else is
-recorded there. A table whose shape was
-changed by `execute(sql)` (an `ALTER`, `CREATE` or `DROP` naming it) cannot be
-rebuilt this way: the operation fails with `Error::Unsupported { feature: "rebuilding
-a SQLite table changed by execute()", .. }` before any statement; `feature` is a
-`&'static str`, so the migration is named by the `MigrationStarted` event, not by the
-error (D72.5). The fix is to write that step as operations or to do the rebuild in
-`execute`. Adding a value to an enum used by an `enum_native` column rebuilds those
+recorded there. A reflected column keeps its declared
+type as `ColType::Raw`, so the rebuild adds no `loco_range_*`/`loco_len_*` check that
+existing rows could break; an anonymous foreign key or check gets a generated name, and
+a multi-column `UNIQUE` constraint becomes a unique index. A generated column, or an
+index mixing columns and expressions, fails with `Error::Unsupported` before any
+statement (D1178, replacing the D72.5 refusal of tables changed by `execute`). Adding a value to an enum used by an `enum_native` column rebuilds those
 tables, since the `CHECK` lists the values. The range (`loco_range_*`) and length
 (`loco_len_*`) checks SQLite gets for `small_integer`/`integer` and limited
 `string`/`char` columns map to `Error::ValueOutOfRange` / `Error::ValueTooLong`
@@ -3504,7 +3511,7 @@ What Rails refuses, loco-orm refuses (SA, D220, guide §120): `first`, `last`, `
 
 ### 4.12.1 The result object (D250; follows §4.12)
 
-`raw::select_all(sql).bind(v).run(db)` returns a `ResultSet`: `columns()`, `rows()` (`Vec<Vec<Cast>>`, `Cast` = `Null | Int | Float | Text`, read as integer, then float, then text), `len()`. `ResultSet::new(columns, rows, types)` builds one by hand. `CastType` (`Integer`, `Float`, `Identity`) casts a column: `cast_values()`, `cast_values_with(&[(column, type)])`, `cast_column()` (the flat form of a one-column result, `None` for another width), `column_type(name)` (`Identity` for a column without a type). A statement that returns no row has no column names.
+`raw::select_all(sql).bind(v).run(db)` returns a `ResultSet`: `columns()`, `rows()` (`Vec<Vec<Cast>>`, `Cast` = `Null | Int | Float | Text`, read by the value's storage class on SQLite (NULL, integer, real, text), else as integer, then float, then text), `len()`. `ResultSet::new(columns, rows, types)` builds one by hand. `CastType` (`Integer`, `Float`, `Identity`) casts a column: `cast_values()`, `cast_values_with(&[(column, type)])`, `cast_column()` (the flat form of a one-column result, `None` for another width), `column_type(name)` (`Identity` for a column without a type). A statement that returns no row has no column names.
 `ResultSet` also reads as Rails' `ActiveRecord::Result` (D680): `includes_column(name)`, `to_a()` / `first()` / `first_n(n)` / `last()` / `last_n(n)` / `iter()` (an `ExactSizeIterator`) over `ResultRow`s (column name to `Cast`, in column order; a repeated column name keeps its first place and its last value), `column_indexes()` (a repeated name keeps its last position), `column_types()` (only columns given a type), and `with_affected_rows(n)` / `affected_rows()`. `Clone` is `dup`.
 
 ### 10.14 The schema cache file (D250)

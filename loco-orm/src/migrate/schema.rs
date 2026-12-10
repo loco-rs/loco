@@ -357,6 +357,9 @@ column_types! {
     macaddr => ColType::Pg(PgKind::MacAddr);
 }
 
+/// The largest `limit` a `binary` column accepts (1 GB - 1 byte, as in Rails).
+const BINARY_MAX_LIMIT: u32 = 1_073_741_823;
+
 impl ColumnBuilder {
     fn new(name: &str, ty: ColType) -> Self {
         Self {
@@ -444,12 +447,20 @@ impl ColumnBuilder {
         self
     }
 
-    /// The length of a `string` or `char` column.
+    /// The length of a `string` or `char` column. A `binary` column takes a limit but has
+    /// none (`bytea` is limitless): the limit is accepted up to 1 GB - 1 byte, and a larger one
+    /// is refused as Rails does.
     pub fn limit(&mut self, length: u32) -> &mut Self {
         match self.def.ty {
             ColType::String(_) => self.def.ty = ColType::String(Some(length)),
             ColType::Char(_) => self.def.ty = ColType::Char(length),
-            ColType::Text | ColType::Binary => self.def.limit = Some(length),
+            ColType::Text => self.def.limit = Some(length),
+            ColType::Binary if length > BINARY_MAX_LIMIT => self.errors.push(format!(
+                "column {}: no binary type has byte size {length}; the limit on binary is at \
+                 most 1GB - 1 byte",
+                self.def.name
+            )),
+            ColType::Binary => self.def.limit = Some(length),
             _ => self.errors.push(format!(
                 "column {}: limit() applies to string, char, text and binary columns",
                 self.def.name

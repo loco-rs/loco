@@ -543,39 +543,36 @@ One table mapped to several models, chosen by the discriminator column, is built
 query adds `WHERE kind IN (..)` and its create writes its own kind. A `#[sti_enum]` says what a
 base row is.
 
-```rust
+One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
+`inheritance_column` is a `#[db_enum]` whose `#[stored("..")]` names are the class names. The base model
+declares `sti(column = kind)` and holds every column; each subtype is its own model over the same table with
+`sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
+condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
+
+```rust,no_run
 # fn main() {}
 use loco_orm::prelude::*;
 
 #[db_enum]
-pub enum Kind { #[stored("Car")] Car, #[stored("Motorcycle")] Motorcycle }
-
-#[model(table = "vehicles", sti(column = kind))]
-pub struct Vehicle {
-    pub id: Id<Vehicle>,
-    pub kind: Option<Kind>,
-    pub color: String,
+pub enum Kind {
+    #[stored("Painting")]
+    Painting,
+    #[stored("Sculpture")]
+    Sculpture,
 }
 
-#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Car]))]
-pub struct Car {
-    pub id: Id<Car>,
+#[model(table = "artworks", sti(column = kind))]
+pub struct Artwork {
+    pub id: Id<Artwork>,
+    pub title: String,
+    pub kind: Option<Kind>, // NULL is a base row
+}
+
+#[model(table = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
+pub struct Painting {
+    pub id: Id<Painting>,
+    pub title: String,
     pub kind: Kind,
-    pub color: String,
-}
-
-#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Motorcycle]))]
-pub struct Motorcycle {
-    pub id: Id<Motorcycle>,
-    pub kind: Kind,
-    pub color: String,
-}
-
-#[sti_enum(base = Vehicle, kind = Kind, column = kind)]
-pub enum AnyVehicle { #[base] Vehicle(Vehicle), Car(Car), Motorcycle(Motorcycle) }
-
-pub async fn cars(db: &Db) -> Result<i64> {
-    Car::query().count(db).await                     // WHERE kind IN ('Car')
 }
 ```
 

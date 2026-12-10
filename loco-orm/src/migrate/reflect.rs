@@ -1841,6 +1841,8 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         }
         "interval" => (DbColumnType::Other, None, args.first().copied(), None),
         "uuid" => (DbColumnType::Guid, None, None, None),
+        // PG `money` is fixed-point with two fractional digits (Rails reports scale 2)
+        "money" => (DbColumnType::Other, None, None, Some(2)),
         "json" => (DbColumnType::JsonPlain, None, None, None),
         "jsonb" => (DbColumnType::JsonBinary, None, None, None),
         _ => (DbColumnType::Other, None, None, None),

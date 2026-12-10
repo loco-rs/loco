@@ -49,6 +49,10 @@ pub enum ColType {
         varying: bool,
         length: Option<u32>,
     },
+    /// A declared type kept as the database spelled it. A table no migration created
+    /// is read from the live database for a SQLite rebuild (§10.6), and a column
+    /// keeps its own type text and none of the checks Loco derives from a type.
+    Raw(String),
 }
 
 /// Fractional-second digits of a `timestamp` / `datetime` / `time` column.

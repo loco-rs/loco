@@ -78,6 +78,8 @@ impl ColumnType {
                 varying: *varying,
                 length: *length,
             },
+            // Only a live-reflected SQLite table has one; no migration records it.
+            ColType::Raw(_) => Self::Text,
         }
     }
 }

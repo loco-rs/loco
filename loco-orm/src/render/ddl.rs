@@ -54,6 +54,10 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
                 chars.next();
                 parts.last_mut().map(|p| p.push('"'));
             }
+            // A quote inside an unquoted part is part of the name (`hel"lo`), not a delimiter.
+            '"' if !quoted && parts.last().is_some_and(|p| !p.is_empty()) => {
+                parts.last_mut().map(|p| p.push('"'));
+            }
             '"' => quoted = !quoted,
             '.' if !quoted => parts.push(String::new()),
             _ => {
@@ -338,6 +342,7 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
             format!("{}[]", type_sql(element, Precision::Default, dialect)?)
         }
         ColType::Array(_) => return Err(unsupported("array columns", dialect)),
+        ColType::Raw(declared) => declared.clone(),
     })
 }
 
