@@ -13,7 +13,10 @@ pub enum ColType {
     /// A join table's key (`create_join_table`): `bigint`, which SQLite spells `integer` as
     /// Rails does (D441).
     JoinKey,
+    /// `float` as Rails spells it: `double precision` on PostgreSQL, `float` on SQLite.
     Float,
+    /// `real` (4 bytes): a Rust `f32` column.
+    Real,
     Double,
     /// `numeric(p, s)`; `None` is unconstrained.
     Decimal(Option<(u32, u32)>),
@@ -29,7 +32,10 @@ pub enum ColType {
     /// Without time zone.
     DateTime,
     Uuid,
+    /// `json` (Rails `t.json`).
     Json,
+    /// `jsonb` on PostgreSQL (Rails `t.jsonb`); `json` on SQLite.
+    Jsonb,
     /// PostgreSQL `xml` (`Error::Unsupported` on SQLite).
     Xml,
     EnumText(Vec<String>),

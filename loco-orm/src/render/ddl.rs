@@ -338,7 +338,9 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::BigInt => "bigint".to_owned(),
         ColType::JoinKey if pg => "bigint".to_owned(),
         ColType::JoinKey => "integer".to_owned(),
-        ColType::Float => "real".to_owned(),
+        ColType::Float if pg => "double precision".to_owned(),
+        ColType::Float => "float".to_owned(),
+        ColType::Real => "real".to_owned(),
         ColType::Double if pg => "double precision".to_owned(),
         ColType::Double => "double".to_owned(),
         ColType::Decimal(Some((p, s))) if pg => format!("numeric({p}, {s})"),
@@ -382,8 +384,8 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         }
         ColType::Xml if pg => "xml".to_owned(),
         ColType::Xml => return Err(unsupported("xml columns", dialect)),
-        ColType::Json if pg => "jsonb".to_owned(),
-        ColType::Json => "json".to_owned(),
+        ColType::Jsonb if pg => "jsonb".to_owned(),
+        ColType::Json | ColType::Jsonb => "json".to_owned(),
         ColType::EnumNative { type_name, .. } if pg => quote_table(type_name),
         ColType::String(None) | ColType::EnumText(_) | ColType::EnumNative { .. } => {
             "varchar".to_owned()
@@ -487,7 +489,17 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
     }
     parts.push(if column.null { "NULL" } else { "NOT NULL" }.to_owned());
     if let Some(default) = &column.default {
-        parts.push(format!("DEFAULT {}", default_sql(default, dialect)?));
+        let mut text = default_sql(default, dialect)?;
+        // Rails writes a whole number given as the default of a float or decimal column as `0.0`.
+        if matches!(
+            column.ty,
+            ColType::Float | ColType::Real | ColType::Double | ColType::Decimal(_)
+        ) && !text.is_empty()
+            && text.trim_start_matches('-').bytes().all(|b| b.is_ascii_digit())
+        {
+            text.push_str(".0");
+        }
+        parts.push(format!("DEFAULT {text}"));
     }
     if let Some(generated) = &column.generated {
         let kind = if column.generated_virtual {

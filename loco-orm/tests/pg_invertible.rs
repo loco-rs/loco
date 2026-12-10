@@ -27,7 +27,7 @@ async fn test_migrate_revert_add_index_with_expression() {
     };
     let m = migrate(&db, |s| {
         s.create_table("settings", |t| {
-            t.json("data");
+            t.jsonb("data");
         });
         s.add_index("settings", Vec::<&str>::new())
             .expression("(data->'foo')")

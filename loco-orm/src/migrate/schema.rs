@@ -290,6 +290,7 @@ column_types! {
     big_integer => ColType::BigInt;
     /// `real` (`f32`).
     float => ColType::Float;
+    real => ColType::Real;
     /// `double precision` (`f64`).
     double => ColType::Double;
     /// `varchar`; `limit(n)` bounds it.
@@ -311,6 +312,7 @@ column_types! {
     uuid => ColType::Uuid;
     /// `jsonb` / `json`.
     json => ColType::Json;
+    jsonb => ColType::Jsonb;
     /// PostgreSQL `xml` (`Error::Unsupported` on SQLite).
     xml => ColType::Xml;
     /// PostgreSQL `int4range` (`PgRange<i32>`).

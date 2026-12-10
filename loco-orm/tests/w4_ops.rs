@@ -75,7 +75,7 @@ inversion!(create_table, |s| {
         t.char("code", 3).null();
         t.boolean("ok").default(true);
         t.uuid("token").null();
-        t.json("meta").null();
+        t.jsonb("meta").null();
         t.binary("data").null();
         t.date("day").null();
         t.time("at").null();
