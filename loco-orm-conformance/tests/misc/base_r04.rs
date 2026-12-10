@@ -3,8 +3,8 @@
 //! assigned or found by; here the cast (`loco_orm::types::cast`, Ruby's `String#to_i` rule) is the
 //! step before the typed call.
 use loco_orm::types::cast;
+use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::fixtures::topics;
-use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics"];
