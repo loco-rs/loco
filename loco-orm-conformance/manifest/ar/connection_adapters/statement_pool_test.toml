@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/connection_adapters/statement_pool_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "connection_adapters__statement_pool__test_delete_doesn_t_call_dealloc_if_the_statement_didn_t_exist"

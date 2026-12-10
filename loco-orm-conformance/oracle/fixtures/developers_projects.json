@@ -9,9 +9,7 @@
       "table": {
         "__sym": "developers_projects"
       },
-      "primary_key": [
-
-      ],
+      "primary_key": [],
       "columns": [
         {
           "name": "developer_id",
@@ -37,13 +35,13 @@
       "rows": [
         {
           "developer_id": 1,
-          "project_id": 1,
+          "project_id": 2,
           "joined_on": "2004-10-10",
           "access_level": 1
         },
         {
           "developer_id": 1,
-          "project_id": 2,
+          "project_id": 1,
           "joined_on": "2004-10-10",
           "access_level": 1
         },
@@ -60,9 +58,7 @@
           "access_level": 1
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

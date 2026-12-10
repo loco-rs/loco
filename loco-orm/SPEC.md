@@ -3692,6 +3692,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2106 (XB): the guide no longer says a record an `all_queries` scope hides is NotFound to write "as in Rails": Rails writes nothing and answers true; here the write returns the record, so it is NotFound.
 - D2903 (XJ): corpus app `uuidx2` (uuid keys: batches, polymorphic with `no_from`, through, implicit order ties). No library change.
 - D2107 (XB): `#[column(secure_password(.., reset_token(expires_in = secs)))]` gives a column the Rails 8 password reset token: `ResetsPassword::{reset_token, find_by_reset_token, find_by_reset_token_or_fail}` and `ResetToken<C>`; `reset_token = false` has none; guide §545.
+- D2904 (XJ): corpus app `cpkx2` (composite keys: three columns, through, batches, belongs_to assignment). No library change.
 - D2108 (XB): `after_commit` / `after_rollback` callbacks of one event run in the order written by default (`run_after_transaction_callbacks_in_order_defined`, true in a new Rails 8.1 app); `ConnectOptions` / `Db` setting and `Chain::commit_in_reverse_order()` give the reverse; guide §553.
 - D2206 (XC): in migration DDL a boolean default and a `change_null` backfill are `TRUE` / `FALSE` on SQLite (Rails `quoted_true`), and `change_column_comment` / `change_table_comment` raise there (Rails `NotImplementedError`); a `create_table` or column `comment:` is ignored on SQLite. Corpus `migrationsx2`.
 - D2207 (XC): `Chain::around_{save,create,update,destroy}_or_skip` return `Yield::{Run, Skip}`; a `Skip` leaves the rest of the chain and the statement out, is not a halt (D1944): an update or destroy runs the after halves and `after_*` on the stored row, writes nothing (`around_update` skip is a success, `around_save` skip and a destroy fail); a create has no record yet, so it runs the after halves and ends as a halt (X01-X03 expected diff). A `belongs_to .. touch` runs after the model's own `after_create|update|destroy|touch` callbacks and not for a parent being destroyed. Corpus `callbacksx3`.
@@ -3710,4 +3711,6 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 
 - D2117 (XB): `Grouped::offset`; calcx3 corpus app (calculations through associations, joins, eager_load, grouped order/limit/offset, empty sets, left-join NULL counts); guide §563.
 
-- D2118 (XB): `Coded<C>` binds NULL for a value equal to what the coder loads from NULL (Rails `default_value?`); serializex2 corpus app; guide §564.
+- D2118 (XB): `Coded<C>` binds NULL for a value equal to what the coder loads from NULL (Rails `default_value?`); serializex2 corpus app; guide §565.
+- D2904 (XJ): the strict-row `reload` (D2111) is emitted only for a model with a key; a `key = none` model broke the conformance and stockroom builds.
+- `DecimalAttr<P, S>`, `BooleanAttr`, `DateAttr`, `JsonAttr` attribute types; `cast::date` reads `DD/MM/YYYY` and `YYYYMMDD`; an `initial` that the database does not supply is a change of a new record (D2803, guide §560).

@@ -698,6 +698,10 @@ name = "i18nerr2"
 path = "apps/i18nerr2/src/main.rs"
 
 [[bin]]
+name = "cpkx2"
+path = "apps/cpkx2/src/main.rs"
+
+[[bin]]
 name = "enumprefix"
 path = "apps/enumprefix/src/main.rs"
 
@@ -740,3 +744,7 @@ path = "apps/calcx3/src/main.rs"
 [[bin]]
 name = "serializex2"
 path = "apps/serializex2/src/main.rs"
+
+[[bin]]
+name = "attrtypes2"
+path = "apps/attrtypes2/src/main.rs"

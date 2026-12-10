@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/adapters/sqlite3/sqlite3_adapter_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_database_should_get_created_when_missing_parent_directories_for_database_path"
@@ -103,8 +103,8 @@ class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "compile-fail"
 decision = "D1824"
-
 tags = ["d1824:was:deferred(sqlite-config)", "ui:be_sqlite_no_db"]
+
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_bad_timeout"
 src = "adapters/sqlite3/sqlite3_adapter_test.rb:134"
@@ -114,8 +114,8 @@ class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "compile-fail"
 decision = "D1824"
-
 tags = ["d1824:was:deferred(sqlite-config)", "ui:be_sqlite_bad_timeout"]
+
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_nil_timeout"
 src = "adapters/sqlite3/sqlite3_adapter_test.rb:147"

@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/adapters/abstract_mysql_adapter/count_deleted_rows_with_lock_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__count_deleted_rows_with_lock__test_delete_and_create_in_different_threads_synchronize_correctly"

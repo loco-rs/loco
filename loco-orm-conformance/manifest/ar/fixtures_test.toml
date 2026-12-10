@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/fixtures_test.rb"
 area = "fixtures"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "fixtures__test_clean_fixtures"
@@ -184,8 +184,8 @@ class = "FixturesTest"
 kind = "def"
 status = "compile-fail"
 decision = "D1823"
-
 tags = ["d1823:was:deferred(fixtures)", "ui:be_fixture_nil_label"]
+
 [[test]]
 id = "fixtures__test_inserts"
 src = "fixtures_test.rb:407"

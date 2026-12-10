@@ -56,7 +56,7 @@ pub mod pg {
     pub use crate::pg_func::*;
     pub use crate::pg_value::*;
 }
-pub mod cast;
+pub use types::cast;
 pub mod pool_settings;
 pub mod present;
 pub mod query;
