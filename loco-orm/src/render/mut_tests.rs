@@ -274,3 +274,100 @@ fn insert_select_checks_the_width() {
         assert!(insert_select("t", &["x", "y"], &source(false, false), d).is_ok());
     }
 }
+
+// ---- select.rs (D959 continued) ----
+
+#[test]
+fn comment_text_strips_only_whitespace_after_the_markers() {
+    use crate::render::select::comment_text;
+    assert_eq!(comment_text("/*x*/"), "x");
+    assert_eq!(comment_text("/*+x*/"), "x");
+    assert_eq!(comment_text("/*ab*/"), "ab");
+    assert_eq!(comment_text("/* a */"), "a");
+    assert_eq!(comment_text("/*+ a */"), "a");
+    assert_eq!(comment_text("/*  a  */"), " a ");
+    assert_eq!(comment_text("a*/"), "a");
+    assert_eq!(comment_text("a /*b*/ c"), "a / *b* / c");
+}
+
+fn wrapped(outer_table: &'static str, arm_cols: Vec<Node>) -> SelectAst {
+    let cols = vec![col("t", "id")];
+    let mut a = SelectAst::new("t", cols.clone());
+    let mut b = SelectAst::new("t", arm_cols);
+    b.table = "t";
+    a.set_ops.push((crate::ast::SetOp::Union, b));
+    let mut outer = SelectAst::new(outer_table, cols);
+    outer.from = Some(Box::new(a));
+    outer
+}
+
+#[test]
+fn redundant_wrapper_needs_same_table_and_same_arm_columns() {
+    use crate::render::select::redundant_wrapper_with;
+    assert!(redundant_wrapper_with(&wrapped("t", vec![col("t", "id")]), false).is_some());
+    assert!(redundant_wrapper_with(&wrapped("other", vec![col("t", "id")]), false).is_none());
+    assert!(redundant_wrapper_with(&wrapped("t", vec![col("t", "name")]), false).is_none());
+}
+
+#[test]
+fn select_hints_are_space_separated_and_distinct_blocks_bare() {
+    let mut ast = SelectAst::new("posts", vec![col("posts", "id")]);
+    ast.optimizer_hints = vec!["A", "B"];
+    for d in [Dialect::Postgres, Dialect::Sqlite] {
+        assert_eq!(
+            text(select(&ast, d).unwrap()),
+            r#"SELECT /*+ A B */ "posts"."id" FROM "posts""#
+        );
+    }
+    let mut bare = SelectAst::new("posts", vec![]);
+    bare.bare = true;
+    assert!(text(select(&bare, Dialect::Postgres).unwrap()).starts_with("SELECT FROM"));
+    bare.distinct = true;
+    assert!(text(select(&bare, Dialect::Postgres).unwrap()).starts_with("SELECT DISTINCT "));
+}
+
+#[test]
+fn select_from_sources_by_dialect() {
+    let mut cte = SelectAst::new("posts", vec![col("posts", "id")]);
+    cte.from_table = Some("recent");
+    assert_eq!(
+        text(select(&cte, Dialect::Postgres).unwrap()),
+        r#"SELECT "posts"."id" FROM "recent" "posts""#
+    );
+    assert_eq!(
+        text(select(&cte, Dialect::Sqlite).unwrap()),
+        r#"SELECT "posts"."id" FROM "recent" AS "posts""#
+    );
+    let mut raw = SelectAst::new("posts", vec![col("posts", "id")]);
+    raw.from_raw = Some("edges /*! USE INDEX(i) */");
+    for d in [Dialect::Postgres, Dialect::Sqlite] {
+        assert_eq!(
+            text(select(&raw, d).unwrap()),
+            r#"SELECT "posts"."id" FROM edges /*! USE INDEX(i) */"#
+        );
+    }
+}
+
+fn select_limit<D: SqlDialect>(dialect: Dialect) {
+    let list = |n: usize| {
+        let mut s = SelectAst::new("posts", vec![col("posts", "id")]);
+        s.filter = Some(Node::In {
+            expr: Box::new(col("posts", "id")),
+            list: (0..n as i64).map(int).collect(),
+            negated: false,
+        });
+        s
+    };
+    assert_eq!(select(&list(D::BIND_LIMIT), dialect).unwrap().binds.len(), D::BIND_LIMIT);
+    assert!(select(&list(D::BIND_LIMIT + 1), dialect).unwrap().binds.is_empty());
+}
+
+#[test]
+fn select_bind_limit_boundary_sqlite() {
+    select_limit::<Sqlite>(Dialect::Sqlite);
+}
+
+#[test]
+fn select_bind_limit_boundary_postgres() {
+    select_limit::<Postgres>(Dialect::Postgres);
+}
