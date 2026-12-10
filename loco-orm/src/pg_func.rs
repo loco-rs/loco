@@ -36,7 +36,7 @@ column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
     [] Vec<Point>; [] Vec<Line>; [] Vec<LSeg>; [] Vec<Box2D>; [] Vec<Path>; [] Vec<Polygon>;
     [] Vec<Circle>; [] Vec<PgInterval>; [] Vec<Inet>; [] Vec<Cidr>; [] Vec<MacAddr>;
-    [] Money; [] Oid; [] PgInterval; [] IntervalText; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree; [] HstoreArray; [] IntervalArray; [] Citext; [] Tsvector;
+    [] Money; [] Oid; [] PgInterval; [] IntervalText; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree; [] HstoreArray; [] IntervalArray; [] Citext; [] Tsvector; [] Tsquery;
     [] BitString; [] Xml;
     [T: RangeBound] PgRange<T>;
     [C: CompositeType] Composite<C>;
@@ -345,3 +345,171 @@ where
     }
 }
 impl<X: IntoExpr> LtreeOps for X where X::Type: LtreeType {}
+
+// ----- full-text search ------------------------------------------------------------------
+
+#[doc(hidden)]
+pub trait TsvectorType: SqlType {}
+impl TsvectorType for Tsvector {}
+
+#[doc(hidden)]
+pub trait TsqueryType: SqlType {}
+impl TsqueryType for Tsquery {}
+
+fn regconfig(config: &str) -> Node {
+    Node::Bind(Bind::Pg(
+        PgKind::Regconfig,
+        crate::types::Held::by_text(config.to_owned(), ()),
+    ))
+}
+
+/// `to_tsvector(config, text)`: the document of a text value under a text search configuration
+/// (`"english"`), words stemmed and stop words dropped. PostgreSQL only.
+pub fn to_tsvector<X>(config: &str, text: X) -> Expr<X::Scope, Tsvector, X::Null>
+where
+    X: IntoExpr<Type = String>,
+{
+    Expr::from_node(Node::Func(
+        Func::Pg("to_tsvector"),
+        vec![regconfig(config), text.into_node()],
+    ))
+}
+
+macro_rules! tsquery_builders {
+    ($($(#[$doc:meta])* $name:ident => $sql:literal;)+) => {$(
+        $(#[$doc])*
+        #[must_use]
+        pub fn $name(config: &str, text: &str) -> Expr<(), Tsquery, crate::types::NotNull> {
+            Expr::from_node(Node::Func(
+                Func::Pg($sql),
+                vec![regconfig(config), Node::Bind(Bind::Text(text.to_owned()))],
+            ))
+        }
+    )+};
+}
+
+tsquery_builders! {
+    /// `to_tsquery(config, text)`: a query from words joined by `&`, `|`, `!` and `<->`
+    /// (`"cat & dog"`); malformed query text is a database error. PostgreSQL only.
+    to_tsquery => "to_tsquery";
+    /// `plainto_tsquery(config, text)`: every word of the text, `&`-joined; punctuation is ignored.
+    plainto_tsquery => "plainto_tsquery";
+    /// `phraseto_tsquery(config, text)`: the words in order, `<->`-joined.
+    phraseto_tsquery => "phraseto_tsquery";
+    /// `websearch_to_tsquery(config, text)`: search-box syntax (`"quoted phrase"`, `or`, `-not`);
+    /// never fails on user input.
+    websearch_to_tsquery => "websearch_to_tsquery";
+}
+
+/// A weight label of a lexeme, for [`TsvectorOps::set_weight`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TsWeight {
+    /// The highest weight.
+    A,
+    /// The second weight.
+    B,
+    /// The third weight.
+    C,
+    /// The default weight.
+    D,
+}
+
+impl TsWeight {
+    const fn letter(self) -> &'static str {
+        match self {
+            Self::A => "A",
+            Self::B => "B",
+            Self::C => "C",
+            Self::D => "D",
+        }
+    }
+}
+
+/// Operators and functions of a `tsvector` column. PostgreSQL only.
+pub trait TsvectorOps: IntoExpr
+where
+    Self::Type: TsvectorType,
+{
+    /// `self @@ query`: the document matches the query.
+    fn matches<V>(self, query: V) -> Cond<V::Out>
+    where
+        V: Operand<Expr<Self::Scope, Tsquery, Self::Null>, Tsquery>,
+    {
+        Cond::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("@@"), query.operand_node().0),
+        )
+    }
+    /// `ts_rank(self, query)`: how well the document matches, for `order_by_desc`.
+    fn rank<V>(self, query: V) -> Expr<V::Out, f32, Self::Null>
+    where
+        V: Operand<Expr<Self::Scope, Tsquery, Self::Null>, Tsquery>,
+    {
+        Expr::from_node(Node::Func(
+            Func::Pg("ts_rank"),
+            vec![self.into_node(), query.operand_node().0],
+        ))
+    }
+    /// `setweight(self, label)`: every lexeme gets the weight.
+    fn set_weight(self, weight: TsWeight) -> Expr<Self::Scope, Tsvector, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("setweight"),
+            vec![
+                self.into_node(),
+                Node::Bind(Bind::Pg(
+                    PgKind::Char1,
+                    crate::types::Held::by_text(weight.letter().to_owned(), ()),
+                )),
+            ],
+        ))
+    }
+    /// `self || other`: the two documents joined (positions of the second shift).
+    fn concat<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("||"), other.operand_node().0),
+        )
+    }
+    /// `strip(self)`: the lexemes without positions or weights.
+    fn strip(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("strip"), vec![self.into_node()]))
+    }
+    /// `length(self)`: the number of lexemes.
+    fn lexeme_count(self) -> Expr<Self::Scope, i32, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("length"), vec![self.into_node()]))
+    }
+}
+impl<X: IntoExpr> TsvectorOps for X where X::Type: TsvectorType {}
+
+/// Operators of a `tsquery` expression. PostgreSQL only.
+pub trait TsqueryOps: IntoExpr
+where
+    Self::Type: TsqueryType,
+{
+    /// `self && other`: both queries must match.
+    fn and<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("&&"), other.operand_node().0),
+        )
+    }
+    /// `self || other`: either query may match.
+    fn or<V: Operand<Self, Self::Type>>(self, other: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("||"), other.operand_node().0),
+        )
+    }
+    /// `!! self`: the query must not match.
+    fn negate(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("!!"), vec![self.into_node()]))
+    }
+    /// `self @> other`: every document `other` matches, this query matches too.
+    fn contains<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "@>", other)
+    }
+}
+impl<X: IntoExpr> TsqueryOps for X where X::Type: TsqueryType {}

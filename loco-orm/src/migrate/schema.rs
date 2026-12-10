@@ -303,6 +303,8 @@ column_types! {
     citext => ColType::Pg(PgKind::Citext);
     /// PostgreSQL `tsvector`, a full-text search document.
     tsvector => ColType::Pg(PgKind::Tsvector);
+    /// PostgreSQL `tsquery`, a full-text search query.
+    tsquery => ColType::Pg(PgKind::Tsquery);
     /// PostgreSQL `bit` with no length (one bit).
     bit_unsized => ColType::Bits { varying: false, length: None };
     /// PostgreSQL `bit varying` with no length limit.

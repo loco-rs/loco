@@ -8055,3 +8055,28 @@ Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(
 A saved search is a `Json<serde_json::Value>` column (jsonb on PostgreSQL). `criteria.text_at(&["city"])` and
 `number_at(&["max_price"])` work on both dialects; `criteria.contains(Json(doc))` (`@>`) is PostgreSQL only and
 `Error::Unsupported` on SQLite. The range, exclusion and geometry steps are PostgreSQL only: SQLite has no such types.
+
+## 321. Full-text search: `tsvector`, `tsquery`, `@@` and `ts_rank` (CO, D1603)
+
+Search a text column with a document built on the fly, or keep a `Tsvector` column and search that.
+Everything here is PostgreSQL only; on SQLite the query is `Error::Unsupported` and a `tsvector` or
+`tsquery` column cannot be migrated.
+
+```rust
+use loco_orm::pg::{plainto_tsquery, to_tsquery, to_tsvector, TsWeight, TsvectorOps, TsqueryOps};
+
+// Stemmed match over an expression: "cats" finds "cat".
+Article::filter(to_tsvector("english", Article::body).matches(to_tsquery("english", "cats & dog")))
+    .order_by(to_tsvector("english", Article::body).rank(to_tsquery("english", "dog")).desc())
+    .all(db).await?;
+
+// A stored `Option<Tsvector>` column, weighted, and a user-typed search box.
+Article::filter(Article::doc.matches(websearch_to_tsquery("english", "cat -mat")))
+Article::doc.set_weight(TsWeight::A)   // 'bird':1A
+```
+
+`to_tsquery` takes query syntax (`&`, `|`, `!`, `<->`, `:*`) and the database rejects malformed text;
+`plainto_tsquery`, `phraseto_tsquery` and `websearch_to_tsquery` take free text, the last never fails.
+Queries combine with `.and(..)`, `.or(..)`, `.negate()`; a `Tsquery` value is parsed as is, with no
+stemming, and a `Tsquery` column reads back in the server's own text form (`'a' & 'b'`). Document
+helpers: `concat`, `strip`, `lexeme_count`. The configuration name is a bound `regconfig`.

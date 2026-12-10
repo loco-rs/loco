@@ -34,6 +34,11 @@ pub enum PgKind {
     IntervalArray,
     Citext,
     Tsvector,
+    Tsquery,
+    /// A text search configuration name (`'english'`), only ever a function argument.
+    Regconfig,
+    /// The one-letter `"char"` type, only ever a function argument (a weight label).
+    Char1,
     Bits,
     Point,
     Line,
@@ -76,6 +81,9 @@ impl PgKind {
             Self::IntervalArray => "interval[]",
             Self::Citext => "citext",
             Self::Tsvector => "tsvector",
+            Self::Tsquery => "tsquery",
+            Self::Regconfig => "regconfig",
+            Self::Char1 => "\"char\"",
             // A bit string binds as `varbit`; the column decides `bit(n)` or `bit varying(n)`.
             Self::Bits => "varbit",
             Self::Point => "point",
@@ -129,7 +137,9 @@ impl PgKind {
             | Self::TstzRange => "range columns",
             Self::Hstore | Self::HstoreArray => "hstore columns",
             Self::Citext => "citext columns",
-            Self::Tsvector => "tsvector columns",
+            Self::Tsvector | Self::Tsquery | Self::Regconfig | Self::Char1 => {
+                "full text search columns"
+            }
             Self::Bits => "bit string columns",
             Self::Point
             | Self::Line
@@ -1236,6 +1246,124 @@ pg_type!(
     |v| v.0.clone(),
     |c| { read_tsvector(&mut c) }
 );
+
+// ----- tsquery ---------------------------------------------------------------------------
+
+/// A `tsquery` value (a full-text search query), held in PostgreSQL's text form: `'cat' & 'dog'`,
+/// `!'a' | 'b':*`, `'a' <-> 'b'`. A value written as text is parsed by the server as is, with no
+/// stemming; [`to_tsquery`](crate::pg::to_tsquery) and its siblings build a query from words
+/// under a text search configuration.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct Tsquery(pub String);
+
+impl Tsquery {
+    /// A value from tsquery text, such as `'a' & 'b'`.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+    /// The text form.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<&str> for Tsquery {
+    fn from(text: &str) -> Self {
+        Self(text.to_owned())
+    }
+}
+
+/// How tightly an operator binds: `!` over `<->` over `&` over `|`.
+fn ts_priority(op: u8) -> u8 {
+    match op {
+        1 => 4,
+        4 => 3,
+        2 => 2,
+        _ => 1,
+    }
+}
+
+/// One node of a decoded `tsquery`: its text and the operator at its root (0 for a word).
+fn read_tsquery_node(cur: &mut Cur<'_>) -> Result<(String, u8)> {
+    match cur.u8()? {
+        1 => {
+            let weight = cur.u8()?;
+            let prefix = cur.u8()?;
+            let mut word = Vec::new();
+            loop {
+                match cur.u8()? {
+                    0 => break,
+                    b => word.push(b),
+                }
+            }
+            let word = String::from_utf8(word).map_err(|_| bad(cur.index, cur.what))?;
+            let mut out = format!("'{}'", word.replace('\\', "\\\\").replace('\'', "''"));
+            if weight != 0 || prefix != 0 {
+                out.push(':');
+                if prefix != 0 {
+                    out.push('*');
+                }
+                for (bit, letter) in [(8u8, 'A'), (4, 'B'), (2, 'C'), (1, 'D')] {
+                    if weight & bit != 0 {
+                        out.push(letter);
+                    }
+                }
+            }
+            Ok((out, 0))
+        }
+        2 => {
+            let op = cur.u8()?;
+            if op == 1 {
+                let (inner, inner_op) = read_tsquery_node(cur)?;
+                let inner = if inner_op == 0 {
+                    inner
+                } else {
+                    format!("( {inner} )")
+                };
+                return Ok((format!("!{inner}"), 1));
+            }
+            let distance = if op == 4 { cur.u16()? } else { 0 };
+            // Stored as operator, right operand, left operand.
+            let (right, right_op) = read_tsquery_node(cur)?;
+            let (left, left_op) = read_tsquery_node(cur)?;
+            let wrap = |text: String, child: u8| {
+                if child != 0 && ts_priority(child) < ts_priority(op) {
+                    format!("( {text} )")
+                } else {
+                    text
+                }
+            };
+            let symbol = match op {
+                2 => "&".to_owned(),
+                3 => "|".to_owned(),
+                4 if distance == 1 => "<->".to_owned(),
+                4 => format!("<{distance}>"),
+                _ => return Err(bad(cur.index, cur.what)),
+            };
+            Ok((
+                format!("{} {symbol} {}", wrap(left, left_op), wrap(right, right_op)),
+                op,
+            ))
+        }
+        _ => Err(bad(cur.index, cur.what)),
+    }
+}
+
+/// Decode the binary form: an int32 item count, then the items in prefix order.
+fn read_tsquery(cur: &mut Cur<'_>) -> Result<Tsquery> {
+    let count = cur.i32()?;
+    if count == 0 {
+        return Ok(Tsquery(String::new()));
+    }
+    let (text, _) = read_tsquery_node(cur)?;
+    Ok(Tsquery(text))
+}
+
+pg_type!(Tsquery, PgKind::Tsquery, "tsquery", |v| v.0.clone(), |c| {
+    read_tsquery(&mut c)
+});
 
 // ----- bit strings -----------------------------------------------------------------------
 
