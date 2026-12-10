@@ -3,6 +3,10 @@
 Start with [basics](basics.md), then [querying](querying.md). Every page is a doctest (`cargo test -p loco-orm --features guide --doc`).
 Sections of the topic pages keep the numbers they were first written under; the SPEC and the decision log cite them as `§N`, and the table below finds the page.
 
+## Where a new section goes
+
+Pick the page by topic (the table above), never `querying.md` by default: reading and expressions go to `querying.md`; association declarations and loading to `associations-loading.md`; creating, updating and deleting to `writes.md`; callbacks and validations to `callbacks-and-validations.md`; STI, keys, enums, numeric and serialized types to `models-and-types.md`; PostgreSQL-only types and operators to `pg-types.md`; connections, pools, schema, dump, tasks and the SQL log to `connections-and-schema.md`; encryption to `encryption.md`; cross-context workloads to `differential-tests.md`. Number the section with the next free number: the highest `§N` in the table below, plus one (check `index.md` right before you push; if two units pick the same number the later merge renumbers its own). Append it at the end of the page, as `## N. Title (UNIT, Dnnn)`, and add its row to this table.
+
 ## Pages
 
 | Page | What it covers |
@@ -353,3 +357,5 @@ Sections of the topic pages keep the numbers they were first written under; the 
 | 515 | [`tsvector` and domain columns (AH, D1250)](pg-types.md#515-tsvector-and-domain-columns-ah-d1250) | pg-types |
 | 516 | [SQLite connection settings (RF, D970)](connections-and-schema.md#516-sqlite-connection-settings-rf-d970) | connections-and-schema |
 | 519 | [Reflection round trip (RF, D978)](connections-and-schema.md#519-reflection-round-trip-rf-d978) | connections-and-schema |
+| 520 | [Numericality options and the order of validation errors (XF, D1850)](callbacks-and-validations.md#520-numericality-options-and-the-order-of-validation-errors-xf-d1850) | callbacks-and-validations |
+| 521 | [Another stored text for a variant: `#[also("..")]` (XF, D1872)](models-and-types.md#521-another-stored-text-for-a-variant-also-xf-d1872) | models-and-types |
