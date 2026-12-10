@@ -15,6 +15,7 @@ mod base_test;
 mod cache_key;
 mod connection_handlers_sharding;
 mod connection_swapping_nested;
+mod database_selector;
 mod database_url;
 mod fixture_set_file;
 mod fixtures_files;

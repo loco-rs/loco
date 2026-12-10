@@ -249,14 +249,49 @@ impl Ser for Language {
     }
 }
 
+macro_rules! name_enum {
+    ($(#[$m:meta])* $name:ident { $($v:ident = $n:tt => $text:literal),+ $(,)? }) => {
+        $(#[$m])*
+        #[db_enum(int)]
+        pub enum $name { $($v = $n),+ }
+
+        impl Ser for $name {
+            fn ser(&self) -> Value {
+                json!(match self { $(Self::$v => $text),+ })
+            }
+        }
+    };
+}
+
+name_enum!(
+    /// `Book.author_visibility` / `illustrator_visibility` (`enum :x, [:visible, :invisible]`).
+    Visibility { Visible = 0 => "visible", Invisible = 1 => "invisible" }
+);
+name_enum!(
+    /// `Book.font_size` (`enum :font_size, [:small, :medium, :large]`).
+    FontSize { Small = 0 => "small", Medium = 1 => "medium", Large = 2 => "large" }
+);
+name_enum!(
+    /// `Book.difficulty` (`enum :difficulty, [:easy, :medium, :hard]`).
+    Difficulty { Easy = 0 => "easy", Medium = 1 => "medium", Hard = 2 => "hard" }
+);
+
 /// The `books` table with the enums `other_books.yml` and `books.yml` name.
 #[model(table = "books")]
 pub struct Book {
     pub id: Id<Book>,
+    pub author_id: Option<i64>,
     pub name: Option<String>,
     pub format: Option<String>,
     pub status: Option<crate::int_enums::BookStatus>,
+    pub last_read: Option<crate::int_enums::LastRead>,
     pub language: Option<Language>,
+    pub author_visibility: Option<Visibility>,
+    pub illustrator_visibility: Option<Visibility>,
+    pub font_size: Option<FontSize>,
+    pub difficulty: Option<Difficulty>,
+    pub boolean_status: Option<bool>,
+    pub cover: Option<String>,
 }
 crate::ser_model!(Book);
 
