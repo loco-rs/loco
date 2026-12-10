@@ -30,3 +30,5 @@ mod postgresql_collation;
 mod sqlite3_collation;
 mod postgresql_virtual_column;
 mod sqlite3_virtual_column;
+mod postgresql_invertible_migration;
+mod postgresql_extension_migration;
