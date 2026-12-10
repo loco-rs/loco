@@ -103,7 +103,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | SA | 52c54e497 | |
 | AG | 20f649141 | |
 | AR | bd7422dda (incl. 854abdabd, 3dadb2885; D2019 SQLite missing-column error, TableBuilder fk/check exists) | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
-| BE | 53b57e81b + 1a4f067ec + 4483c5632 + 8a9e2800b + 1fa511823 (D1985-D1990, D2030-D2031: warnings, custom (multi)range, uuid rows, range schema dump, pg schema rows + 2 ddl.rs fixes, base reds qr/py_pg_rename_table, in_quoting, proof_pg fixed; rake rows already covered) for b160. Next: fixtures_test 82, fixture_set/file_test 11 | D2060-D2079 |
+| BE | 1fa511823 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b) | D1985-D1990, D2030-D2031 |
 | HP | 526fecaf3 | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
 | AH | c01866016 (pg schema rows, ah_pg_schema.rs; SR takes BE ddl.rs on overlap; AH D1990 renumbered to D2050) | |
