@@ -8028,3 +8028,12 @@ off, a plain stored value is refused; on, it is read as is and encrypted on the 
 (sections 183 to 185 above). The pool always uses UTF-8. `Isolation::ReadUncommitted` runs only on a
 shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
 
+
+## Reflection round trip (RF, D978)
+
+A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/rf_reflect_roundtrip.rs`
+builds `rf_all_types`, one column of every type a dialect has, reads it with `db.dump_schema(&DumpOptions::new().only(&["rf_all_types"]))`,
+checks `dump.render()` is the committed `tests/rf_reflect_roundtrip/schema_<dialect>.rs`, then runs that file's `schema` as a
+migration on a second database and compares the two `SchemaDump`s and their text. `xml`, `tsvector`, `oid` and `citext` columns now
+dump as `t.xml(..)`, `t.tsvector(..)`, `t.oid(..)` and `t.citext(..)` instead of a raw `ALTER TABLE`. `BLESS_RF_DUMP=1` rewrites the
+committed files.

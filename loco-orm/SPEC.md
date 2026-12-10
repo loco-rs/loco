@@ -3027,6 +3027,8 @@ in `render/reflect.rs`, one statement per kind that takes an optional table filt
 never dropped: it is added after its table by `s.execute("ALTER TABLE .. ADD COLUMN ..")`, as
 unique and exclusion constraints are. `structure.sql` is not produced.
 
+Round trip (RF, D978, guide §310): the dump of a table holding every column type, loaded into an empty database, dumps to the same text on SQLite and PostgreSQL (`tests/rf_reflect_roundtrip.rs`); `xml`, `tsvector`, `oid`, `citext` dump as typed columns.
+
 ### 10.10 Database tasks
 
 `DatabaseTasks::new(db_dir)` holds what Rails' `db:*` tasks do, with `ENV` as arguments and the

@@ -368,6 +368,10 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         "tsrange" => DumpType::Pg("tsrange"),
         "tstzrange" => DumpType::Pg("tstzrange"),
         "hstore" => DumpType::Pg("hstore"),
+        "xml" => DumpType::Pg("xml"),
+        "tsvector" => DumpType::Pg("tsvector"),
+        "oid" => DumpType::Pg("oid"),
+        "citext" => DumpType::Pg("citext"),
         "bit" => DumpType::Bits(false, digits),
         "bit varying" => DumpType::Bits(true, digits),
         t if t.starts_with("timestamp") => {
