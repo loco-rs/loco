@@ -228,7 +228,8 @@ async fn guide_page(db: &Db) -> Result<()> {
     );
 
     // A rule limited to updates does not run on create (`good!` set no note), and does on
-    // update, which checks the columns it sets: clearing the note fails.
+    // update, which validates the whole merged record (D1850): clearing the note fails, and so
+    // does changing another column while the stored note is blank.
     let cleared = first
         .clone()
         .change()
@@ -237,9 +238,17 @@ async fn guide_page(db: &Db) -> Result<()> {
         .await
         .unwrap_err();
     assert_eq!(kinds(&cleared, Event::note), [ErrorKind::Blank]);
-    let reseated = first.clone().change().seats(41).update(db).await?;
+    let reseated = first.clone().change().seats(41).update(db).await.unwrap_err();
+    assert_eq!(kinds(&reseated, Event::note), [ErrorKind::Blank]);
+    let reseated = first
+        .clone()
+        .change()
+        .seats(41)
+        .note("room A")
+        .update(db)
+        .await?;
     assert_eq!(reseated.seats, 41);
-    let noted = first
+    let noted = reseated
         .clone()
         .change()
         .note("moved to room B")
