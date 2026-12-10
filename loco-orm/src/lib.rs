@@ -262,6 +262,7 @@ pub mod __private {
     };
     pub use crate::model::{secure_token, SecureToken};
     pub use crate::password::SecurePassword;
+    pub use crate::pg_value::{named_pg_bind, named_pg_value};
     pub use crate::query::Lockable;
     pub use crate::query::Readonly;
     pub use crate::query::ValuesOf;
