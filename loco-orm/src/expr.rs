@@ -1516,6 +1516,7 @@ macro_rules! array_values {
 // element type, and for text the same of `&str`.
 array_values! {
     [T: ArrayItem] Vec<T> => T, |v| v;
+    [T: ArrayItem] Vec<Option<T>> => Option<T>, |v| v;
     [T: ArrayItem] &[T] => T, |v| v.to_vec();
     [T: ArrayItem, const N: usize] [T; N] => T, |v| v.to_vec();
     [] Vec<&str> => String, |v| v.into_iter().map(String::from).collect();

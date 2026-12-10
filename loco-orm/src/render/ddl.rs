@@ -173,6 +173,7 @@ fn array_literal(items: &[Bind]) -> Result<String> {
         }
         // Writing to a `String` cannot fail.
         let _ = match item {
+            Bind::Null(_) => write!(out, "NULL"),
             Bind::Bool(v) => write!(out, "{}", if *v { 't' } else { 'f' }),
             Bind::I16(v) => write!(out, "{v}"),
             Bind::I32(v) => write!(out, "{v}"),

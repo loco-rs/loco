@@ -481,15 +481,24 @@ pub trait ArrayItem: SqlType {
     /// Read a whole array at a column position.
     #[doc(hidden)]
     fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>>;
+    /// Read a whole array whose elements may be NULL (`Vec<Option<Self>>`).
+    #[doc(hidden)]
+    fn decode_array_nullable(row: &Row, index: usize) -> Result<Option<Vec<Option<Self>>>>;
 }
 
 macro_rules! array_item {
-    ($($t:ty, $element:ident, $getter:ident;)+) => {
+    ($($t:ty, $element:ident, $getter:ident, $nullable:ident;)+) => {
         $(
             impl ArrayItem for $t {
                 const ELEMENT: Element = Element::$element;
                 fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>> {
                     row.$getter(index)
+                }
+                fn decode_array_nullable(
+                    row: &Row,
+                    index: usize,
+                ) -> Result<Option<Vec<Option<Self>>>> {
+                    row.$nullable(index)
                 }
             }
         )+
@@ -512,19 +521,30 @@ where
                 .map_err(|e| Error::decode(index, e.to_string())),
         }
     }
+    fn decode_array_nullable(row: &Row, index: usize) -> Result<Option<Vec<Option<Self>>>> {
+        match row.get_array_opt_json(index)? {
+            None => Ok(None),
+            Some(values) => values
+                .into_iter()
+                .map(|v| v.map(|v| serde_json::from_value(v).map(Self)).transpose())
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map(Some)
+                .map_err(|e| Error::decode(index, e.to_string())),
+        }
+    }
 }
 
 array_item! {
-    bool, Bool, get_array_bool;
-    i16, SmallInt, get_array_i16;
-    i32, Integer, get_array_i32;
-    i64, BigInt, get_array_i64;
-    f64, Double, get_array_f64;
-    String, Text, get_array_string;
-    Uuid, Uuid, get_array_uuid;
-    NaiveDateTime, NaiveDateTime, get_array_naive_datetime;
-    Timestamp, Timestamp, get_array_timestamp;
-    Decimal, Decimal, get_array_decimal;
+    bool, Bool, get_array_bool, get_array_opt_bool;
+    i16, SmallInt, get_array_i16, get_array_opt_i16;
+    i32, Integer, get_array_i32, get_array_opt_i32;
+    i64, BigInt, get_array_i64, get_array_opt_i64;
+    f64, Double, get_array_f64, get_array_opt_f64;
+    String, Text, get_array_string, get_array_opt_string;
+    Uuid, Uuid, get_array_uuid, get_array_opt_uuid;
+    NaiveDateTime, NaiveDateTime, get_array_naive_datetime, get_array_opt_naive_datetime;
+    Timestamp, Timestamp, get_array_timestamp, get_array_opt_timestamp;
+    Decimal, Decimal, get_array_decimal, get_array_opt_decimal;
 }
 
 /// A PostgreSQL array column. SQLite has no arrays: a statement that binds one, and
@@ -540,6 +560,37 @@ impl<T: ArrayItem> SqlType for Vec<T> {
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
             Bind::Array(_, items) => items.iter().map(T::from_bind).collect(),
+            _ => None,
+        }
+    }
+}
+
+/// A PostgreSQL array whose elements may be NULL (Rails `test_contains_nils`).
+impl<T: ArrayItem> SqlType for Vec<Option<T>> {
+    const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
+    fn to_bind(&self) -> Bind {
+        Bind::Array(
+            T::ELEMENT,
+            self.iter()
+                .map(|item| match item {
+                    Some(v) => v.to_bind(),
+                    None => Bind::Null(T::LOGICAL),
+                })
+                .collect(),
+        )
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        T::decode_array_nullable(row, index)
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Array(_, items) => items
+                .iter()
+                .map(|b| match b {
+                    Bind::Null(_) => Some(None),
+                    other => T::from_bind(other).map(Some),
+                })
+                .collect(),
             _ => None,
         }
     }

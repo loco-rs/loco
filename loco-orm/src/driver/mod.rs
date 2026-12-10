@@ -1102,6 +1102,17 @@ getters! {
     get_array_timestamp -> Vec<Timestamp>;
     get_array_decimal -> Vec<Decimal>;
     get_array_json -> Vec<serde_json::Value>;
+    get_array_opt_bool -> Vec<Option<bool>>;
+    get_array_opt_i16 -> Vec<Option<i16>>;
+    get_array_opt_i32 -> Vec<Option<i32>>;
+    get_array_opt_i64 -> Vec<Option<i64>>;
+    get_array_opt_f64 -> Vec<Option<f64>>;
+    get_array_opt_string -> Vec<Option<String>>;
+    get_array_opt_uuid -> Vec<Option<Uuid>>;
+    get_array_opt_naive_datetime -> Vec<Option<NaiveDateTime>>;
+    get_array_opt_timestamp -> Vec<Option<Timestamp>>;
+    get_array_opt_decimal -> Vec<Option<Decimal>>;
+    get_array_opt_json -> Vec<Option<serde_json::Value>>;
 }
 
 impl Row {
