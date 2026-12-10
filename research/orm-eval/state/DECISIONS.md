@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2311 | XD | Codec::NULL_FOR_DEFAULT: NULL for the coder default is the serialize rule only; plain attribute types opt out (rr update_all type casting) | decisions/D2311.md |
 | D2310 | XD | compile-fail goal: all 336 rows have a probe that ran green; stale p4_required_set_twice removed (D1916), ab_numericality_text re-blessed, 3 pg-range rows tagged | decisions/D2310.md |
 | D2703 | XH | PG `db_warnings_action` rows ported (6 of postgresql_adapter_test); 3 more wait for a `SQLWarning` mapping in the protected mappings.toml | decisions/D2703.md |
 | D2309 | XD | verify 127 red slice: arel equivalence entries follow D2303/D1943, guide examples, migration ports follow D1934/D2201/D2202, whole decimals exact on SQLite (D1883 regression) | decisions/D2309.md |
