@@ -127,12 +127,12 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 |---|---|---|
 | AR | bd7422dda for b160. Next: database_configurations (hash_config 36, resolver 16, merge_and_resolve_default_url_config 11) | D2020-D2029 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
-| BE | 9b4801528 (D2063-D2066). Next: deferred(prevent-writes) 41 rows incl adapter_prevent_writes, then deferred(sqlite-config) 33 | D2060-D2079 |
+| BE | 9b4801528 (D2063-D2066). Next: TZ-aware attributes (SPEC-CAPS 9.1, ~11 rows), guard.rs cursor reads, in-place array mutation (if AG lacks it), ui probes for 2 prevent-writes encoding rows | D2060-D2079 |
 | AG | PG array rows, then adapter_test 26 | D1373+, then D2080-2089 (D2030-2031 taken by BE) |
 | HP | idle; sqlite3_adapter_test moved to BE. Was: SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
 | SX | standing: keep api_scan at 0 after each batch | D1133+ |
 | ST | mutation passes on render/select.rs, expr.rs, driver/mod.rs SQLSTATE mapping | D1427+ |
-| BK | e3196a2f2 (D1457 audit, adapter_truncate tests) for b160. Next: finish KPI8 bk run (15/60), then connection_pool 15 (prevent_writes moved to BE) | D1458-D1469 |
+| BK | e3196a2f2 (D1457 audit, adapter_truncate tests) for b160. Next: finish KPI8 bk run (15/60), then connection_pool 15 incl pool-config allow_preconnect + jitter | D1458-D1469 |
 | IN | idle; buckets moved to AR. Was: small PG buckets: infinity, foreign-table, network, extensions, money, serial, interval, enum-ddl, citext, bit-string, session-variables | |
 | CM | KPI12: largest gaps FS 1925, FC 921, FE ~393, SE 105, SC 89 (2-way 2414/7650) | |
 | RF | encryption.rs mutants at -j1 | |
@@ -455,3 +455,4 @@ Start from `claude/zen-cerf-rrf4oa`. Your session develops on its own `claude/..
 - 08:50 Verify 101 GREEN: SR 318d2a505 (D408 + protected-env ports), QR D419 549c81159. KPI1 met; KPI2 sqlite 4796/5001 (95.9%), pg 4964/5164 (96.1%); KPI4 0 of 5052; KPI5 298/298. Next: verify 102 with IN D417/D417a, D426, SR D420, AG D416, D428 (pre-merged wt94).
 - 09:35 Verify 102 GREEN: IN D417/D417a, D426, SR D420, AG D416, D428 (V3 fails on an aborted perturbation binary). KPI1 met; KPI2 sqlite 4803/5000 (96.1%), pg 4971/5163 (96.3%); KPI4 0 of 5051; KPI5 299/299. Next: verify 103 with AG 4ecbecf0, AH D415 893ffc81, IN D425 e7a0d17df, D433 (pre-merged wt94).
 - 11:40 Verify 104 GREEN (103 failed V3 on a D415 guide doctest, fixed with rust,ignore): AH D432 N1/D436, AG D434/D440/D438b, QR D422/D439, SR D429(1,2), BE D411, D443. KPI1 met; KPI2 sqlite 4821/4999 (96.4%), pg 4988/5162 (96.6%); KPI4 0 of 5050; KPI5 303/303. Owner ruling D452: push after targeted verify, full verify every ~3 h.
+- state/deferred-audit.md is stale: prevent-writes and native PG enum are built (BE check, 06:31).
