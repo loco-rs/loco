@@ -42,36 +42,7 @@ impl Part {
 /// The parts of one attribute by position (1-based); a blank value is `None`.
 pub type Parts = BTreeMap<u32, Option<Part>>;
 
-/// An error assigning one multiparameter attribute (Rails `AttributeAssignmentError`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AssignmentError {
-    /// The attribute the parts were for.
-    pub attribute: String,
-    /// What went wrong.
-    pub message: String,
-}
-
-/// The errors of one assignment (Rails `MultiparameterAssignmentErrors`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Errors(pub Vec<AssignmentError>);
-
-impl fmt::Display for Errors {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let described: Vec<String> = self
-            .0
-            .iter()
-            .map(|e| format!("error on assignment to {} ({})", e.attribute, e.message))
-            .collect();
-        write!(
-            f,
-            "{} error(s) on assignment of multiparameter attributes [{}]",
-            self.0.len(),
-            described.join(",")
-        )
-    }
-}
-
-impl std::error::Error for Errors {}
+pub use crate::error::{AssignmentError, MultiparameterErrors as Errors};
 
 /// Group the `name(Ni)` pairs by attribute. An attribute with no part set is `None` (Rails assigns `nil`).
 ///
@@ -298,7 +269,7 @@ pub fn positional(
         .collect())
 }
 
-impl From<Errors> for crate::Error {
+impl From<Errors> for crate::error::Error {
     fn from(errors: Errors) -> Self {
         Self::MultiparameterAssignment(errors)
     }
