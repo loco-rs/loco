@@ -531,3 +531,40 @@ pub fn advisory_unlock<X: IntoExpr<Type = i64>>(
         vec![key.into_node()],
     ))
 }
+
+impl crate::exec::Connection {
+    /// Try to take the session-level advisory lock `key` without waiting; `false` when another
+    /// session holds it (Rails `get_advisory_lock`). PostgreSQL only: `Error::Unsupported`
+    /// elsewhere. The lock belongs to this connection: [`Self::release_advisory_lock`] or closing
+    /// it frees it. Runs [`try_advisory_lock`] through `select`.
+    pub async fn advisory_lock(&self, key: i64) -> crate::error::Result<bool> {
+        self.advisory_call(false, key).await
+    }
+
+    /// Release a session-level advisory lock taken on this connection; `false` when this
+    /// connection did not hold it (Rails `release_advisory_lock`). PostgreSQL only.
+    pub async fn release_advisory_lock(&self, key: i64) -> crate::error::Result<bool> {
+        self.advisory_call(true, key).await
+    }
+
+    async fn advisory_call(&self, unlock: bool, key: i64) -> crate::error::Result<bool> {
+        use crate::exec::Executor;
+        use crate::expr::val;
+        if self.dialect() != crate::error::Dialect::Postgres {
+            return Err(crate::error::Error::Unsupported {
+                feature: "advisory_lock",
+                dialect: self.dialect(),
+            });
+        }
+        let (held,) = if unlock {
+            crate::query::select((advisory_unlock(val(key)),))
+                .one(self)
+                .await?
+        } else {
+            crate::query::select((try_advisory_lock(val(key)),))
+                .one(self)
+                .await?
+        };
+        Ok(held)
+    }
+}
