@@ -997,6 +997,9 @@ fn perturb(v: &Value) -> Value {
                 o.insert("__binary".into(), json!(format!("{b}AAAA")));
             } else if let Some(Value::String(d)) = o.get("__decimal") {
                 o.insert("__decimal".into(), json!(format!("{d}1")));
+            } else if let Some(Value::String(b)) = o.get("__binary") {
+                // The bytes themselves change: a mark beside them would not.
+                o.insert("__binary".into(), json!(format!("{b}AAAA")));
             } else if let Some(attrs) = o
                 .get("attributes")
                 .cloned()
