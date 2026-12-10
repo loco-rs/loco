@@ -17,6 +17,13 @@ def row(e)
   [e.title, e.hits, ts.(e.created_at), ts.(e.updated_at), e.created_on&.to_s, e.updated_on&.to_s]
 end
 
+# See steps.rs: insert_all / upsert_all stamp with the database clock, so a bulk-written value is "stamped".
+def bulk_row(e, stamped)
+  v = row(e)
+  stamped.each { |i| v[2 + i] = "stamped" unless v[2 + i].nil? }
+  v << (!e.created_at.nil? && e.created_at == e.updated_at)
+end
+
 def by_title(t) = Entry.find_by!(title: t)
 
 STEPS = {}
@@ -54,7 +61,7 @@ STEPS["S05"] = lambda do
   travel_to(NOW + 6000 * 60) do
     Entry.insert_all([{ title: "a", hits: 1 }, { title: "b", hits: 2 }])
     Entry.insert_all([{ title: "c", hits: 3 }, { title: "d", hits: 4 }], record_timestamps: false)
-    %w[a b c d].map { |t| row(by_title(t)) }
+    %w[a b c d].map { |t| bulk_row(by_title(t), [0, 1, 2, 3]) }
   end
 end
 
@@ -62,12 +69,18 @@ STEPS["S06"] = lambda do
   travel_to(NOW + 7500 * 60) do
     Entry.upsert_all([{ title: "first", hits: 9 }, { title: "second", hits: 0 }, { title: "fifth", hits: 1 }],
                      unique_by: :title)
-    %w[first second fifth].map { |t| row(by_title(t)) }
+    [["first", [1, 3]], ["second", []], ["fifth", [0, 1, 2, 3]]].map { |t, st| bulk_row(by_title(t), st) }
   end
 end
 
 STEPS["S07"] = lambda do
-  Entry.order(:id).map { |e| row(e) }
+  Entry.order(:id).map do |e|
+    case e.title
+    when "a", "b", "fifth" then bulk_row(e, [0, 1, 2, 3])
+    when "first" then bulk_row(e, [1, 3])
+    else bulk_row(e, [])
+    end
+  end
 end
 
 STEPS.each do |id, f|

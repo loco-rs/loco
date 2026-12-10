@@ -85,6 +85,7 @@ futures = "0.3"
 loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
 tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
 serde_json = "1.0.154"
+serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 # gen.rs seeds through raw sqlx so the generator never depends on the ORM under test.
@@ -199,6 +200,10 @@ path = "apps/uniqueness/src/main.rs"
 [[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
+
+[[bin]]
+name = "upsertx"
+path = "apps/upsertx/src/main.rs"
 
 [[bin]]
 name = "timestampsx"
@@ -465,9 +470,29 @@ name = "rawsql"
 path = "apps/rawsql/src/main.rs"
 
 [[bin]]
+name = "tokensx2"
+path = "apps/tokensx2/src/main.rs"
+
+[[bin]]
 name = "attrapi2"
 path = "apps/attrapi2/src/main.rs"
 
 [[bin]]
 name = "multidb"
 path = "apps/multidb/src/main.rs"
+
+[[bin]]
+name = "lockingx"
+path = "apps/lockingx/src/main.rs"
+
+[[bin]]
+name = "callbackhalt"
+path = "apps/callbackhalt/src/main.rs"
+
+[[bin]]
+name = "serialize"
+path = "apps/serialize/src/main.rs"
+
+[[bin]]
+name = "migrationsx"
+path = "apps/migrationsx/src/main.rs"

@@ -52,7 +52,12 @@ where
         }
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
-        Json::<T>::from_bind(bind).map(|j| Self(j.0))
+        match bind {
+            // A stored NULL (or JSON `null`) is the class' empty value, as it is when a row is read:
+            // `attribute_was` of a NULL `serialize :prefs, type: Hash` is `{}`.
+            Bind::Null(_) | Bind::Json(serde_json::Value::Null) => Some(Self(T::default())),
+            other => Json::<T>::from_bind(other).map(|j| Self(j.0)),
+        }
     }
 }
 
