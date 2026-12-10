@@ -132,3 +132,47 @@ pub struct IcBook {
 }
 
 pub type IcName = loco_orm::IgnoreCase<DetDown, Plain>;
+
+static STRICT: OnceLock<Encryptor> = OnceLock::new();
+/// `support_unencrypted_data = false`.
+pub fn strict() -> &'static Encryptor {
+    STRICT.get_or_init(|| Encryptor::new(&config(false)).unwrap())
+}
+
+/// `encrypts :name, deterministic: true, support_unencrypted_data: false` while the configuration allows it.
+pub struct OptOut;
+impl Scheme for OptOut {
+    const DETERMINISTIC: bool = true;
+    const SUPPORT_UNENCRYPTED: Option<bool> = Some(false);
+    fn encryptor() -> &'static Encryptor {
+        lenient()
+    }
+}
+
+/// `encrypts :name, deterministic: true, support_unencrypted_data: true` (the configuration may refuse it).
+pub struct OptIn;
+impl Scheme for OptIn {
+    const DETERMINISTIC: bool = true;
+    const SUPPORT_UNENCRYPTED: Option<bool> = Some(true);
+    fn encryptor() -> &'static Encryptor {
+        strict()
+    }
+}
+
+#[model(table = "encrypted_books")]
+pub struct DowncaseBook {
+    pub id: Id<DowncaseBook, i32>,
+    pub name: Option<Encrypted<DetDown>>,
+}
+
+#[model(table = "encrypted_books")]
+pub struct OptOutBook {
+    pub id: Id<OptOutBook, i32>,
+    pub name: Option<Encrypted<OptOut>>,
+}
+
+#[model(table = "encrypted_books")]
+pub struct OptInBook {
+    pub id: Id<OptInBook, i32>,
+    pub name: Option<Encrypted<OptIn>>,
+}

@@ -2711,3 +2711,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2124 | XB | encryption ports group 4: contexts (9 rows -> port) | decisions/D2124.md |
 | D2212 | XC | allow_retry follows the query: a raw SQL fragment or a non-aggregate function is not retryable (Rails payload[:allow_retry]); raw::condition(..).retryable() | decisions/D2212.md |
 | D2125 | XB | encryption ports group 5: encryptable_record_api (19 rows -> port) | decisions/D2125.md |
+| D2126 | XB | encryption ports group 6: extended deterministic queries (14 rows -> port); crypto.rs test updated for Errors::Encoding | decisions/D2126.md |

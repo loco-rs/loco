@@ -3735,3 +3735,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2212 (XC): `StatementEvent::allow_retry` is false for a read that carries a raw SQL fragment or a non-aggregate SQL function (Rails `payload[:allow_retry]`); `raw::condition(..).retryable()` is `Arel.sql(.., retryable: true)`.
 
 - D2125 (XB): encryption ports group 5 (encryptable_record_api, 19 rows -> port).
+
+- D2126 (XB): encryption ports group 6 (extended deterministic queries, 14 rows -> port); crypto.rs serializer test follows Rails (Encoding); contexts port without assert!.

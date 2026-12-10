@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_Finds_records_when_data_is_unencrypted"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_finds_records_when_data_is_encrypted"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_Finds_records_when_data_is_encrypted"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_works_well_with_downcased_attributes"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_Works_well_with_downcased_attributes"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_works_well_with_string_attribute_names"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_Works_well_with_string_attribute_names"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "na(R17)"
+status = "port"
 decision = "D1815"
 tags = ["d1815:was:deferred(encryption)"]
 
@@ -49,7 +49,7 @@ area = "encryption"
 ruby = "test_find_or_create_by_works"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_does_not_mutate_arguments"
@@ -58,7 +58,7 @@ area = "encryption"
 ruby = "test_does_not_mutate_arguments"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_where_first_or_create_works"
@@ -67,7 +67,7 @@ area = "encryption"
 ruby = "test_where(...).first_or_create_works"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_exists_works"
@@ -76,7 +76,7 @@ area = "encryption"
 ruby = "test_exists?(...)_works"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_out_at_the_attribute_level_cannot_find_unencrypted_data"
@@ -85,7 +85,7 @@ area = "encryption"
 ruby = "test_If_support_unencrypted_data_is_opted_out_at_the_attribute_level,_cannot_find_unencrypted_data"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_out_at_the_attribute_level_can_find_encrypted_data"
@@ -94,7 +94,7 @@ area = "encryption"
 ruby = "test_If_support_unencrypted_data_is_opted_out_at_the_attribute_level,_can_find_encrypted_data"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_in_at_the_attribute_level_can_find_unencrypted_data"
@@ -103,7 +103,7 @@ area = "encryption"
 ruby = "test_If_support_unencrypted_data_is_opted_in_at_the_attribute_level,_can_find_unencrypted_data"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_in_at_the_attribute_level_can_find_encrypted_data"
@@ -112,7 +112,7 @@ area = "encryption"
 ruby = "test_If_support_unencrypted_data_is_opted_in_at_the_attribute_level,_can_find_encrypted_data"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_if_support_unencrypted_data_config_is_disabled_but_support_unencrypted_data_is_opted_in_at_an_attribute_level_can_find_unencrypted_data"
@@ -121,7 +121,7 @@ area = "encryption"
 ruby = "test_if_support_unencrypted_data_config_is_disabled,_but_support_unencrypted_data_is_opted_in_at_an_attribute_level,_can_find_unencrypted_data"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__extended_deterministic_queries__test_if_support_unencrypted_data_config_is_disabled_but_support_unencrypted_data_is_opted_in_at_an_attribute_level_can_find_encrypted_data"
@@ -130,4 +130,4 @@ area = "encryption"
 ruby = "test_if_support_unencrypted_data_config_is_disabled,_but_support_unencrypted_data_is_opted_in_at_an_attribute_level,_can_find_encrypted_data"
 class = "ActiveRecord::Encryption::ExtendedDeterministicQueriesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"

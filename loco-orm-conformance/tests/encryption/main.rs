@@ -17,4 +17,5 @@ mod contexts;
 mod keys;
 mod models;
 mod providers;
+mod queries;
 mod serializers;
