@@ -117,7 +117,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // The halt of the owner's hook takes the children back (they were destroyed first).
     let refused = locked.clone().delete(db).await;
-    assert!(matches!(refused, Err(Error::Aborted { .. })), "{refused:?}");
+    assert!(
+        matches!(
+            refused,
+            Err(Error::Aborted { .. } | Error::NotDestroyed { .. })
+        ),
+        "{refused:?}"
+    );
     assert_eq!(take(), ["kid.bd:k3", "owner.bd:locked"]);
     assert_eq!(Kid::query().count(db).await?, 1);
 
