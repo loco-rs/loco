@@ -26,6 +26,11 @@ pub trait IntoExpr: Sized {
     type Null: Nullability;
     #[doc(hidden)]
     fn into_node(self) -> Node;
+    /// What a projection does to a value read at this expression ([`Column::post`] for a column).
+    #[doc(hidden)]
+    fn post(value: Self::Type) -> Self::Type {
+        value
+    }
 }
 
 impl<C: Column> IntoExpr for C {
@@ -37,6 +42,9 @@ impl<C: Column> IntoExpr for C {
             table: <C::Model as Model>::TABLE,
             column: C::NAME,
         }
+    }
+    fn post(value: Self::Type) -> Self::Type {
+        C::post(value)
     }
 }
 

@@ -84,6 +84,12 @@ macro_rules! numeric {
     ($($t:ty),*) => {$(impl Numeric for $t { fn as_f64(&self) -> f64 { *self as f64 } })*};
 }
 numeric!(i16, i32, i64, f32, f64);
+// A decimal column is a number: `numericality(greater_than = Decimal::ZERO)`. The bound is written as a `Decimal`.
+impl Numeric for rust_decimal::Decimal {
+    fn as_f64(&self) -> f64 {
+        rust_decimal::prelude::ToPrimitive::to_f64(self).unwrap_or(f64::NAN)
+    }
+}
 
 /// `numericality`: the column holds a number. A typed number column cannot hold anything
 /// else, so only NULL fails (Rails' `not_a_number` with a `nil` value).

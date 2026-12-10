@@ -6223,6 +6223,14 @@ impl<'a> Generator<'a> {
                     } else {
                         quote!(#p::NotNull)
                     };
+                    // A `#[column(decimal(p, s))]` column casts what a projection reads to its scale.
+                    let post_read = field.decimal_pq.map(|(precision, scale)| {
+                        quote! {
+                            fn post(value: Self::Type) -> Self::Type {
+                                #krate::types::cast_decimal::<#precision, #scale>(value)
+                            }
+                        }
+                    });
                     items.push(quote! {
                         #[derive(Clone, Copy, Debug)]
                         pub struct #ident;
@@ -6231,6 +6239,7 @@ impl<'a> Generator<'a> {
                             type Type = #ty;
                             type Null = #null;
                             const NAME: &'static str = #column;
+                            #post_read
                         }
                     });
                     {
@@ -11036,23 +11045,6 @@ impl<'a> Generator<'a> {
         let loaded = &self.loaded;
         let loaded_name = loaded.to_string();
         let mut accessors = Vec::new();
-        // `reload` reads by key: a keyless model has none (Rails: no primary key, no reload).
-        let reload_impl = self.has_key().then(|| {
-            quote! {
-            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
-                /// Rails `reload`: the row read again. The strict-loading mark stays and what was
-                /// preloaded goes (Rails clears the association cache), so the record comes back
-                /// strict with nothing loaded.
-                pub async fn reload<E: #p::Executor>(
-                    &self,
-                    db: &E,
-                ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
-                    let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
-                    ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
-                }
-            }
-            }
-        });
 
         for relation in self.relations {
             let name = &relation.name;
