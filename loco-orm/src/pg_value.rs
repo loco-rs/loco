@@ -539,6 +539,62 @@ pg_type!(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Money(pub Decimal);
 
+impl Money {
+    /// Rails' `OID::Money#cast` over a string: `$`, `,` or `.` thousands separators, either decimal
+    /// mark, a leading `-` or surrounding parentheses for a negative amount. Anything else casts
+    /// to zero, as `BigDecimal#to_d` does. Linear in the input (no regular expression).
+    #[must_use]
+    pub fn cast(input: &str) -> Self {
+        let t = input.trim();
+        let (neg_paren, t) = match t.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
+            Some(inner) => (true, inner),
+            None => (false, t),
+        };
+        let (neg_sign, rest) = t.strip_prefix('-').map_or((false, t), |r| (true, r));
+        let neg = neg_paren || neg_sign;
+        // `\D*[\d<group>]+<mark>\d{2}` with the group and mark characters swapped between forms.
+        let shaped = |group: char, mark: char| -> bool {
+            let b = rest.as_bytes();
+            let n = b.len();
+            if n < 3
+                || b[n - 3] != mark as u8
+                || !b[n - 2].is_ascii_digit()
+                || !b[n - 1].is_ascii_digit()
+            {
+                return false;
+            }
+            let head = &rest[..n - 3];
+            let body = head.trim_start_matches(|c: char| !c.is_ascii_digit() && c != group);
+            !body.is_empty() && body.chars().all(|c| c.is_ascii_digit() || c == group)
+        };
+        let digits = if shaped(',', '.') {
+            rest.chars()
+                .filter(|c| c.is_ascii_digit() || *c == '.')
+                .collect::<String>()
+        } else if shaped('.', ',') {
+            let mut seen = false;
+            rest.chars()
+                .filter(|c| c.is_ascii_digit() || *c == ',')
+                .map(|c| {
+                    if c == ',' && !seen {
+                        seen = true;
+                        '.'
+                    } else {
+                        c
+                    }
+                })
+                .collect()
+        } else {
+            rest.to_owned()
+        };
+        let mut amount = digits.parse::<Decimal>().unwrap_or(Decimal::ZERO);
+        if neg {
+            amount = -amount;
+        }
+        Self(amount)
+    }
+}
+
 pg_type!(Money, PgKind::Money, "money", |v| v.0.to_string(), |c| {
     let b = c.take(8)?;
     let cents = i64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);

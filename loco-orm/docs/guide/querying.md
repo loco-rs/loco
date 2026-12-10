@@ -8586,3 +8586,10 @@ db.on_statement(|e| println!("{} retry={}", e.sql(), e.allow_retry()));
 anything else parses as `T`, which is Rails' string cast on a date or datetime column. Floats take
 `"Infinity"`, `"-Infinity"` and `"NaN"` through `str::parse::<f64>()`. `timestamp` and `timestamptz` columns
 (`Infinitable<NaiveDateTime>`, `Infinitable<Timestamp>`) round trip, filter and `update_all` like dates.
+
+## 502. Money casts, network dirty tracking (D790, D791)
+
+`Money::cast("$12.345.678,12")` is Rails' money string cast: either decimal mark, `$`, a leading `-` or
+parentheses for a negative amount, and zero for anything else. It runs in linear time, so a hostile
+`"$,,,,,.11!"` costs nothing. `Cidr`/`Inet`/`MacAddr` parse once, so re-assigning the same address in another
+spelling or case is not a change, while a changed prefix is.
