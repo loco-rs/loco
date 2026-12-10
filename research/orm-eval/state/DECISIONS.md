@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2701 | XH | corpus app `jsonx2` (queue 158): `as_json` keys in `only` / column / `include` order as Rails; 7 steps, 0 diffs SQLite and PG (X01 registered: struct order is a Loco model's column order) | decisions/D2701.md |
 | D3300 | XN | fixtures + pool-config audit: machinery already built; 160 rows wait only for Rails traces (5 test files not in oracle/inscope.tsv; XK to record) | decisions/D3300.md |
 | D2700 | XH | corpus app `errorsapi` (queue 96): `value:` in details for inclusion/exclusion/format/numericality, `%{value}` for every kind, rule messages interpolated, delete keeps values aligned; 7 steps, 0 diffs SQLite and PG | decisions/D2700.md |
 | D2304 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2304.md |
@@ -2670,3 +2671,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2210 | XC | dependentx2 corpus app (8 steps, 0 diffs): a has_one dependent delete/nullify writes only when a row exists | decisions/D2210.md |
 | D2804 | XI | decimalx corpus app (10 steps, 0 diffs): `numericality` on a Decimal column, decimal(p,s) cast in projections | decisions/D2804.md |
 | D2805 | XI | validatesx3 corpus app (11 steps, 0 diffs): `allow_nil`/`allow_blank`/`strict` beside the rules of a field | decisions/D2805.md |
+| D2909 | XJ | conformance: adapters test binary wired for adapter/postgresql/sqlite3 ports | decisions/D2909.md |
