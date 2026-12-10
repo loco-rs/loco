@@ -34,7 +34,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 22. [CLAIMED XC 14:54, D1859] Corpus app "nested": accepts_nested_attributes_for (allow_destroy, reject_if, limit, update_only), autosave on has_many/has_one/belongs_to, dependent: destroy/delete_all/nullify/restrict_with_error/restrict_with_exception/destroy_async.
 23. [CLAIMED XI 14:55, D1860] Corpus app "preload": includes/preload/eager_load choice, strict_loading (model, association, n_plus_one_only), preload of polymorphic + through, query counts asserted per step.
 24. [CLAIMED XA 14:59, D1862] Corpus app "advquery": with/with_recursive CTEs, subqueries in where/from, group/having/count by multiple columns, pluck/pick/ids, find_each/find_in_batches order + cursor, explain output shape.
-25. Corpus app "txn": nested transactions (requires_new, joinable: false), after_commit/after_rollback ordering across nesting, rollback via raise ActiveRecord::Rollback, isolation levels, transaction callbacks on touch.
+25. [CLAIMED XG 15:06, D1864] Corpus app "txn": nested transactions (requires_new, joinable: false), after_commit/after_rollback ordering across nesting, rollback via raise ActiveRecord::Rollback, isolation levels, transaction callbacks on touch.
 26. [CLAIMED XF 15:02, D1863] Corpus app "encrypt": encrypts (non-deterministic/deterministic, ignore_case, downcase), key rotation (previous keys), querying encrypted columns, unencrypted-data support; coordinate with XF EXPECTED_DIFF SC15.
 
 ## Coordinator-only (not for units)
