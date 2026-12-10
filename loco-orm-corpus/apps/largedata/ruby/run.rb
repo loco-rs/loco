@@ -69,13 +69,21 @@ end
 
 STEPS["D06"] = lambda do
   ["alpha", "ALPHA", "%lPh%", "STRASSE", "straSSe"].map do |n|
-    { needle: n, like: Doc.where("title LIKE ? ESCAPE '\\'", "%#{n}%").order(:id).pluck(:id) }
+    { needle: n,
+      like: Doc.where(Doc.arel_table[:title].matches("%#{n}%", "\\", true)).order(:id).pluck(:id) }
   end
 end
 
 STEPS["D07"] = lambda do
   ["alpha", "ALPHA", "lPh", "STRASSE", "straSSe", "é", "É", "ä", "Ä"].map do |n|
     { needle: n, ilike: Doc.where(Doc.arel_table[:title].matches("%#{Doc.sanitize_sql_like(n)}%", "\\")).order(:id).pluck(:id) }
+  end
+end
+
+# The hand-written LIKE string: adapter-defined (case-insensitive for ASCII on SQLite).
+STEPS["D08"] = lambda do
+  ["alpha", "ALPHA", "%lPh%", "STRASSE", "straSSe", "é", "É"].map do |n|
+    { needle: n, like: Doc.where("title LIKE ?", "%#{n}%").order(:id).pluck(:id) }
   end
 end
 

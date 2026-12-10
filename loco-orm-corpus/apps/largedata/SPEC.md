@@ -13,9 +13,12 @@ Digests as CONVENTIONS section 3 (`{"chars", "sha256"}` for text, `{"bytes", "sh
 | D06 | `like` on patterns differing only in ASCII case |
 | D07 | the case-insensitive match (Rails `matches`): `ilike` |
 
-## Proposed EXPECTED_DIFF (SQLite, D06 only)
+## Open on SQLite: D06 and D08 (D49)
 
-Loco's `like` is case-sensitive on both dialects (D49). Rails' hand-written `LIKE` is case-insensitive on SQLite
-(ASCII only) and case-sensitive on PostgreSQL, so `D06` differs on SQLite and matches on PostgreSQL. The
-case-insensitive form, `ilike` against Arel's `matches`, matches on both dialects (D07). Ordering is the
-adapter's collation on both sides, so D05 matches.
+`D06` is Rails' `arel_table[:title].matches(pattern, nil, true)` (case-sensitive); `D08` is a hand-written
+`WHERE title LIKE ?`. Rails 8.1 renders both as a plain `LIKE` on SQLite (`arel/visitors/to_sql.rb:475`; there
+is no `GLOB` anywhere in `activerecord/lib`), which SQLite evaluates ASCII-case-insensitively, so Rails answers
+`[1, 2]` for `alpha`. Loco opens every SQLite connection with `PRAGMA case_sensitive_like = ON`
+(`driver/sqlite.rs:40`, the D49 mechanism), so both its `like` helper and a raw `LIKE` string are
+case-sensitive: `[1]`. PostgreSQL has no difference (`LIKE` is case-sensitive on both; D06 and D08 are 0 diffs).
+`D07` (`ilike` against `matches`) is 0 diffs on both.

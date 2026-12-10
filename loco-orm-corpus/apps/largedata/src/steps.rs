@@ -23,6 +23,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("D05", |db| Box::pin(d05(db))),
     ("D06", |db| Box::pin(d06(db))),
     ("D07", |db| Box::pin(d07(db))),
+    ("D08", |db| Box::pin(d08(db))),
 ];
 
 fn hex(b: &[u8]) -> String {
@@ -144,9 +145,8 @@ async fn d05(db: &Db) -> Value {
     json!({"default": ids(&default), "lower": ids(&lower)})
 }
 
-/// D06 `like` on a pattern that differs from the stored text only in ASCII case. The helper is
-/// case-sensitive on both dialects (D49); Rails' hand-written `LIKE` is case-insensitive on SQLite and
-/// case-sensitive on PostgreSQL. Proposed EXPECTED_DIFF on SQLite (see SPEC).
+/// D06 `like` on a pattern that differs from the stored text only in ASCII case: Rails'
+/// `matches(pattern, nil, true)` (case-sensitive: `GLOB` on SQLite, `LIKE` on PostgreSQL), D49.
 async fn d06(db: &Db) -> Value {
     let mut out = Vec::new();
     for needle in ["alpha", "ALPHA", "%lPh%", "STRASSE", "straSSe"] {
@@ -170,6 +170,21 @@ async fn d07(db: &Db) -> Value {
             .await
             .unwrap();
         out.push(json!({"needle": needle, "ilike": ids(&hits)}));
+    }
+    json!(out)
+}
+
+/// D08 the hand-written `LIKE` string through raw SQL: adapter-defined (ASCII-case-insensitive on SQLite).
+async fn d08(db: &Db) -> Value {
+    let mut out = Vec::new();
+    for needle in ["alpha", "ALPHA", "%lPh%", "STRASSE", "straSSe", "é", "É"] {
+        let marker = if db.dialect() == loco_orm::Dialect::Postgres { "$1" } else { "?" };
+        let rows = loco_orm::raw::query::<(i64,)>(&format!("SELECT id FROM docs WHERE title LIKE {marker} ORDER BY id"))
+            .bind(format!("%{needle}%"))
+            .all(db)
+            .await
+            .unwrap();
+        out.push(json!({"needle": needle, "like": rows.iter().map(|r| r.0).collect::<Vec<_>>()}));
     }
     json!(out)
 }
