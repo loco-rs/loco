@@ -9,9 +9,25 @@ use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm_conformance::models::Bird;
 use loco_orm_conformance::prelude::*;
 
+/// The tests share one PostgreSQL database and the `subscribers` / `birds` tables in it (Rails runs
+/// each in a transaction it rolls back): one at a time.
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 const SUBSCRIBER: &str = "INSERT INTO subscribers(nick) VALUES ('138853948594')";
 
+/// The database persists between tests on PostgreSQL (Rails runs each in a transaction it rolls
+/// back): start from an empty table.
+async fn clean(db: &Db) {
+    for t in ["subscribers", "birds"] {
+        raw::execute(&format!("DELETE FROM {t}"))
+            .run(db)
+            .await
+            .unwrap();
+    }
+}
+
 async fn seed(db: &Db) {
+    clean(db).await;
     raw::execute(SUBSCRIBER).run(db).await.unwrap();
 }
 
@@ -31,6 +47,7 @@ async fn adapter_prevent_writes__test_preventing_writes_predicate() {
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     let db = cx.db();
     // `refute_predicate` records whether the assertion held.
     check("L17", &!db.is_preventing_writes());
@@ -47,6 +64,7 @@ async fn adapter_prevent_writes__test_errors_when_an_insert_query_is_called_whil
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     refused("L28", cx.db(), SUBSCRIBER).await;
 }
 
@@ -57,6 +75,7 @@ async fn adapter_prevent_writes__test_errors_when_an_update_query_is_called_whil
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
     refused(
         "L38",
@@ -73,6 +92,7 @@ async fn adapter_prevent_writes__test_errors_when_a_delete_query_is_called_while
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
     refused(
         "L48",
@@ -89,6 +109,7 @@ async fn adapter_prevent_writes__test_doesnt_error_when_a_select_query_is_called
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
     let n = rows_through_guard(
         cx.db(),
@@ -105,6 +126,7 @@ async fn adapter_prevent_writes__test_doesnt_error_when_a_read_query_with_a_cte_
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
     let n = rows_through_guard(
         cx.db(),
@@ -121,6 +143,7 @@ async fn adapter_prevent_writes__test_doesnt_error_when_a_select_query_starting_
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
     let n = rows_through_guard(
         cx.db(),
@@ -137,6 +160,7 @@ async fn adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     refused("L109", cx.db(), &format!("/* some comment */ {SUBSCRIBER}")).await;
 }
 
@@ -147,6 +171,7 @@ async fn adapter_prevent_writes__test_doesnt_error_when_a_select_query_starting_
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
     let n = rows_through_guard(cx.db(), "-- some comment\n-- comment about INSERT\nSELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'").await;
     check("L120", &n);
@@ -159,6 +184,7 @@ async fn adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     refused("L126", cx.db(), &format!("-- some comment\n{SUBSCRIBER}")).await;
 }
 
@@ -169,6 +195,7 @@ async fn adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     // Rails wraps this in `Timeout.timeout(0.1)`: classifying the statement must not be a slow parse.
     refused(
         "L134",
@@ -185,6 +212,7 @@ async fn adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     refused("L144", cx.db(), &format!("/* SELECT */ {SUBSCRIBER}")).await;
 }
 
@@ -195,6 +223,7 @@ async fn adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     refused("L152", cx.db(), &format!("-- SELECT\n{SUBSCRIBER}")).await;
 }
 
@@ -207,6 +236,7 @@ async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_an_
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     refused(
         "L20",
         cx.db(),
@@ -222,6 +252,7 @@ async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_an_
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
     refused(
         "L32",
@@ -238,6 +269,7 @@ async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_a_d
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
     refused(
         "L44",
@@ -254,6 +286,7 @@ async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_errors_when_a_r
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     refused(
         "L56",
         cx.db(),
@@ -269,6 +302,7 @@ async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_doesnt_error_wh
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
     let n = rows_through_guard(
         cx.db(),
@@ -285,6 +319,7 @@ async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_doesnt_error_wh
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
     let n = rows_through_guard(cx.db(), "\t\r\n /*action:index*/\n SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'").await;
     check("L78", &n);
@@ -298,6 +333,7 @@ async fn base_prevent_writes__test_creating_a_record_raises_if_preventing_writes
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     let g = cx.db().preventing_writes();
     let out = Bird::new().name("Bluejay").create(&g).await;
     // L14 matches the message's SQL: Rails' `RETURNING "id"` is every column here, so only the
@@ -311,6 +347,8 @@ async fn base_prevent_writes__test_updating_a_record_raises_if_preventing_writes
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    clean(cx.db()).await;
     let bird = Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
     let g = cx.db().preventing_writes();
     let out = bird.change().name("Robin").update(&g).await;
@@ -324,6 +362,8 @@ async fn base_prevent_writes__test_deleting_a_record_raises_if_preventing_writes
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    clean(cx.db()).await;
     let bird = Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
     let g = cx.db().preventing_writes();
     let out = bird.delete(&g).await;
@@ -337,7 +377,13 @@ async fn base_prevent_writes__test_selecting_a_record_does_not_raise_if_preventi
         return;
     }
     let cx = Cx::new(&[]).await;
-    Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
+    let _serial = SERIAL.lock().await;
+    clean(cx.db()).await;
+    // `Bird.create! name: "Bluejay"`, with the key Rails' fresh sequence gave it.
+    raw::execute("INSERT INTO birds (id, name) VALUES (1, 'Bluejay')")
+        .run(cx.db())
+        .await
+        .unwrap();
     let g = cx.db().preventing_writes();
     let found = Bird::query()
         .filter(Bird::name.eq("Bluejay"))
@@ -352,6 +398,7 @@ async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     let g = cx.db().preventing_writes();
     let first = Bird::new().name("Bluejay").create(&g).await;
     // L76 / L86 match the INSERT text, whose `RETURNING` list differs (see above).
@@ -369,6 +416,7 @@ async fn base_prevent_writes__test_current_preventing_writes() {
         return;
     }
     let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
     let g = cx.db().preventing_writes();
     check("L92", &g.is_preventing_writes());
 }
@@ -449,4 +497,48 @@ async fn connection_adapters__connection_swapping_nested__test_application_recor
             &app.on(&[PRIMARY]).role_preventing(Role::Writing, true),
         ),
     );
+}
+
+// ---- the two `assert_queries_count(2)` rows -------------------------------------------------
+
+#[tokio::test]
+async fn base_prevent_writes__test_an_explain_query_does_not_raise_if_preventing_writes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    clean(cx.db()).await;
+    Bird::new().name("Bluejay").create(cx.db()).await.unwrap();
+    let g = cx.db().preventing_writes();
+    let (out, queries) = loco_orm::query_assertions::capture_queries(cx.db(), async {
+        Bird::query()
+            .filter(Bird::name.eq("Bluejay"))
+            .explain(&g)
+            .await
+    })
+    .await;
+    out.unwrap();
+    check("L54", &(queries.queries.len() as i64));
+}
+
+#[tokio::test]
+async fn base_prevent_writes__test_an_empty_transaction_does_not_raise_if_preventing_writes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let _serial = SERIAL.lock().await;
+    let (out, queries) = loco_orm::query_assertions::capture_queries(cx.db(), async {
+        cx.db()
+            .transaction(async |tx| {
+                let _g = tx.preventing_writes();
+                tx.materialize().await?;
+                Ok::<_, loco_orm::Error>(())
+            })
+            .await
+    })
+    .await;
+    out.unwrap();
+    check("L60", &(queries.all.len() as i64));
 }

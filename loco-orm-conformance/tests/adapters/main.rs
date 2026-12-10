@@ -15,8 +15,6 @@ mod database_statements;
 mod pg_adapter_warnings;
 mod pg_array;
 mod pg_bytea;
-mod pg_connection;
-mod pg_datatype;
 mod pg_enum;
 mod pg_numbers;
 mod pg_quoting;
@@ -41,4 +39,13 @@ mod sqlite3_adapter;
 mod sqlite3_adapter_reflect;
 mod sqlite3_collation;
 mod sqlite3_quoting;
+
+// unit XM (D3203..)
 mod sqlite3_virtual_column;
+mod xm_pg_bit_string;
+mod xm_pg_connection;
+mod xm_pg_datatype;
+mod xm_pg_deferred;
+mod xm_pg_integrity;
+mod xm_pg_support;
+mod xm_pg_types;

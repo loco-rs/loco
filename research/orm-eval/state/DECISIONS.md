@@ -4,6 +4,9 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1966 | coord | mappings: ActiveRecord::ConnectionNotDefined = Error::Configuration (XH sharding rows) | decisions/D1966.md |
+| D2311 | XD | Codec::NULL_FOR_DEFAULT: NULL for the coder default is the serialize rule only; plain attribute types opt out (rr update_all type casting) | decisions/D2311.md |
+| D2708 | XH | `Cx::with_second` (arunit2); five sharding rows ported through the typed Registry | decisions/D2708.md |
 | D2707 | XH | R07 narrowed: pool and reaper rows deferred to XO, 38 typed-multidb rows deferred for a port, 39 ambient rows stay na | decisions/D2707.md |
 | D2706 | XH | test_fixtures_test.rb (14 rows) stays na(R14): the Minitest TestFixtures mixin's class settings | decisions/D2706.md |
 | D2705 | XH | the 12 query_assertions rows ported (`oracle::check_failed`, label `failed`) | decisions/D2705.md |
@@ -26,6 +29,10 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2702 | XH | item 205 split with XF; `loco_orm::query_assertions` (assert_queries_count / no_queries / queries_match, `Db::subscribed`), R13 rows stay na until the file is recorded (D960); audit of R05/R06/R01/R08/R18/R19 | decisions/D2702.md |
 | D2701 | XH | corpus app `jsonx2` (queue 158): `as_json` keys in `only` / column / `include` order as Rails; 7 steps, 0 diffs SQLite and PG (X01 registered: struct order is a Loco model's column order) | decisions/D2701.md |
 | D3203 | XM | PG connection session variables, advisory lock, oid, quote_rational rows ported against traces (10 rows) | decisions/D3203.md |
+| D3204 | XM | referential_integrity_test rows ported (5): non-superuser role for the failing DISABLE TRIGGER; the warning is Rails' text via tracing (Rails wins: warns on any FK violation in the block, names the cause) | decisions/D3204.md |
+| D3205 | XM | bit_string_test + quote_bit_string ported (6); typed BitString: text that is not bits cannot be sent, the invalid-text rows use the raw escape hatch | decisions/D3205.md |
+| D3206 | XM | domain, ltree and full_text (tsvector) rows ported (7) | decisions/D3206.md |
+| D3207 | XM | deferred_constraints_test rows ported (4) on the Rails schema's own foreign keys | decisions/D3207.md |
 | D3300 | XN | fixtures + pool-config audit: machinery already built; 160 rows wait only for Rails traces (5 test files not in oracle/inscope.tsv; XK to record) | decisions/D3300.md |
 | D2700 | XH | corpus app `errorsapi` (queue 96): `value:` in details for inclusion/exclusion/format/numericality, `%{value}` for every kind, rule messages interpolated, delete keeps values aligned; 7 steps, 0 diffs SQLite and PG | decisions/D2700.md |
 | D2304 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2304.md |
@@ -2712,3 +2719,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2212 | XC | allow_retry follows the query: a raw SQL fragment or a non-aggregate function is not retryable (Rails payload[:allow_retry]); raw::condition(..).retryable() | decisions/D2212.md |
 | D2125 | XB | encryption ports group 5: encryptable_record_api (19 rows -> port) | decisions/D2125.md |
 | D2126 | XB | encryption ports group 6: extended deterministic queries (14 rows -> port); crypto.rs test updated for Errors::Encoding | decisions/D2126.md |
+| D3100 | XL: conformance fallout (keyless reload, NotDestroyed, through order, habtm validation, stale equivalences) | decisions/D3100.md |
