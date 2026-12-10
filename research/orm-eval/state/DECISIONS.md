@@ -2238,6 +2238,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1819 | coord | build PG db_warnings_action family (12 rows) via per-call tracing capture of sqlx notices in driver/; not n/a (D205), built traceless (D960); unrecognized OID typed error pinned | decisions/D1819.md |
 | D1820 | coord | BE range/uuid audit: range rows stay deferred (D960); schema-dump/type_cast_for_schema not na(R10): build (D129, D205); 4 ui probes → compile-fail | decisions/D1820.md |
 | D1821 | coord | resolver test_pool_config_with_invalid_type → compile-fail (ui:ar_resolver_invalid_type, AR) | decisions/D1821.md |
+| D1822 | coord | encryptor decrypt-non-string and encrypt-custom-class → compile-fail (AH probes); string attribute names: build, not n/a | decisions/D1822.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.
