@@ -746,6 +746,74 @@ impl<T: BinaryElement> SqlType for Vec<Vec<T>> {
     }
 }
 
+/// A three-dimensional PostgreSQL array: `Vec<Vec<Vec<T>>>` is `integer[][][]` and the like
+/// (`array_test.rb`'s `[[["1"], ["2"]], [["2"], ["3"]]]`). Every plane and row has the same
+/// length, as PostgreSQL requires; an empty array is `[]`.
+impl<T: BinaryElement> SqlType for Vec<Vec<Vec<T>>> {
+    const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
+    fn to_bind(&self) -> Bind {
+        Bind::Array(
+            T::ELEMENT,
+            self.iter()
+                .map(|plane| {
+                    Bind::Array(
+                        T::ELEMENT,
+                        plane
+                            .iter()
+                            .map(|row| {
+                                Bind::Array(T::ELEMENT, row.iter().map(SqlType::to_bind).collect())
+                            })
+                            .collect(),
+                    )
+                })
+                .collect(),
+        )
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = row.get_raw(index)? else {
+            return Ok(None);
+        };
+        let bad = || Error::decode(index, "malformed multi-dimensional array".to_owned());
+        let (dims, items) = parse_pg_binary_array(&bytes).ok_or_else(bad)?;
+        let (rows, width) = match dims.as_slice() {
+            [] => return Ok(Some(Vec::new())),
+            [_, rows, width] => (*rows, *width),
+            _ => return Err(bad()),
+        };
+        let mut out = Vec::with_capacity(dims[0]);
+        for plane in items.chunks((rows * width).max(1)) {
+            let mut lines = Vec::with_capacity(rows);
+            for chunk in plane.chunks(width.max(1)) {
+                let mut line = Vec::with_capacity(width);
+                for item in chunk {
+                    line.push(T::from_pg_binary((*item).ok_or_else(bad)?).ok_or_else(bad)?);
+                }
+                lines.push(line);
+            }
+            out.push(lines);
+        }
+        Ok(Some(out))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Array(_, planes) => planes
+                .iter()
+                .map(|plane| match plane {
+                    Bind::Array(_, rows) => rows
+                        .iter()
+                        .map(|r| match r {
+                            Bind::Array(_, items) => items.iter().map(T::from_bind).collect(),
+                            _ => None,
+                        })
+                        .collect(),
+                    _ => None,
+                })
+                .collect(),
+            _ => None,
+        }
+    }
+}
+
 /// A PostgreSQL array whose elements may be NULL: `Vec<Option<T>>` (D780).
 impl<T: ArrayItem> SqlType for Vec<Option<T>> {
     const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
