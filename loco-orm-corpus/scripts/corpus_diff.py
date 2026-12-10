@@ -50,12 +50,17 @@ def norm(v):
 
 # D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
-SCHED_IDS = {("cms", "cms.37"): ["taggings"]}
+SCHED_IDS = {("cms", "cms.37"): ["taggings"],
+             # social.32: 32 tasks race to like one post; which user gets which id (and notification id) is scheduling.
+             ("social", "32"): ["likes", "notifications"]}
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
 RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
-                                              "messages": ["seq"], "reactions": ["user_id"]})}
+                                              "messages": ["seq"], "reactions": ["user_id"]}),
+        # D672: commerce.21/.23 race guest checkouts for the last unit / one single-use code; which racer's
+        # order lands on the winning row (email, idempotency_key) is scheduling, the set of orders is not.
+        "commerce": ({"21", "23"}, {"orders": ["email", "idempotency_key"]})}
 
 
 def dump(path, unordered=(), mask=None):
@@ -194,7 +199,7 @@ def main_pg(a, app_dir, exe, steps, wd):
         lurl, aurl = pg_url(a.pg, names["loco"]), pg_url(a.pg, names["ar"])
         loco, rc1, e1 = lines([exe, "run", lurl, *steps])
         ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), aurl, *steps],
-                            env={**os.environ, "BUNDLE_GEMFILE": os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
+                            env={**os.environ, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
         un = [t for (app, st), ts in SCHED_IDS.items() if app == a.app and (not steps or st in steps) for t in ts]
         racy, mask = RACY.get(a.app, (set(), {}))
         mask = mask if racy & set(steps or [s for s in loco]) else {}
@@ -254,7 +259,7 @@ def main():
         dst_c.close()
     loco, rc1, e1 = lines([exe, "run", loco_db, *steps])
     ar, rc2, e2 = lines(["ruby", os.path.join(app_dir, "ruby", "run.rb"), ar_db, *steps],
-                        env={**os.environ, "BUNDLE_GEMFILE": os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
+                        env={**os.environ, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
     bad = 0
     for s in sorted(set(loco) | set(ar)):
         if loco.get(s) != ar.get(s):

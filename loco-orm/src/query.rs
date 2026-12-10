@@ -4,6 +4,8 @@
 mod alias;
 mod batches;
 mod compose;
+mod keyset;
+pub use keyset::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term};
 pub(crate) mod disabled;
 mod load_async;
 mod loaded;
@@ -1389,6 +1391,14 @@ impl<M: Model, S, L> Query<M, S, L> {
             }
         }
         Ok(out)
+    }
+
+    /// Apply a query scope, a function from a query to a query (Rails `relation.scope_name`):
+    /// `Book::filter(..).scope(Book::recent)` is `Book::recent(Book::filter(..))`, read left to
+    /// right.
+    #[must_use]
+    pub fn scope(self, scope: impl FnOnce(Self) -> Self) -> Self {
+        scope(self)
     }
 
     /// At most `n` rows for each value of `partition`, the first `n` in `order` (Rails

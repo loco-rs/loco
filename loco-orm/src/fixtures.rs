@@ -53,7 +53,10 @@ use crate::error::{Error, Result};
 use crate::exec::{Dialect, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
-use crate::types::{Bind, DbIntEnum, Element, Id, LogicalType, Timestamp};
+use crate::types::{Bind, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
+
+/// Encrypts one fixture value into the bind the column stores.
+type EncryptFn = fn(&str) -> Bind;
 
 /// Rails' `ActiveRecord::FixtureSet::MAX_ID`.
 const MAX_ID: u32 = (1 << 30) - 1;
@@ -132,6 +135,8 @@ impl std::fmt::Debug for CommitHook {
 #[derive(Clone, Debug, Default)]
 pub struct Fixtures {
     tables: Vec<TableSet>,
+    /// Model-less join tables ([`join_table`](Self::join_table)), written after `tables`.
+    joins: Vec<JoinSet>,
     now: Option<Timestamp>,
     chunking: Chunking,
     commit_hooks: Vec<CommitHook>,
@@ -146,6 +151,15 @@ impl std::fmt::Debug for TemplateHook {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("TemplateHook")
     }
+}
+
+/// A fixture file for a join table that has no model.
+#[derive(Clone, Debug)]
+struct JoinSet {
+    table: &'static str,
+    /// `(key in the YAML, column it fills)`: the key's value is a label.
+    refs: Vec<(&'static str, &'static str)>,
+    rows: Vec<Row>,
 }
 
 #[derive(Clone, Debug)]
@@ -165,6 +179,8 @@ struct TableSet {
     morphs: Vec<(&'static str, &'static str, &'static str)>,
     /// Integer enum names: `(column, [(name, stored)])`.
     enums: Vec<(&'static str, Vec<(&'static str, i32)>)>,
+    /// `encrypted::<S>(table, column)`: the column's value is encrypted before it is written.
+    encrypted: Vec<(&'static str, EncryptFn)>,
     rows: Vec<Row>,
 }
 
@@ -285,9 +301,67 @@ impl Fixtures {
             habtm: Vec::new(),
             morphs: Vec::new(),
             enums: Vec::new(),
+            encrypted: Vec::new(),
             rows,
         });
         Ok(self)
+    }
+
+    /// Add the fixture file of a join table that has no model (Rails' `categories_posts.yml`):
+    /// a map of label to a map of column to value. Columns are not checked against a model, so a
+    /// scalar is written as its YAML type (integer, float, boolean, string, null); a key made a
+    /// label with [`join_ref`](Self::join_ref) is written as [`identify`]. `created_at` /
+    /// `updated_at` / `created_on` / `updated_on` columns the table has are filled with the load
+    /// time unless the row gives them. The rows are written after every model table, and
+    /// [`clear`](Self::clear) empties the table before the model tables.
+    pub fn join_table(mut self, table: &'static str, yaml: &str) -> Result<Self> {
+        let expanded;
+        let yaml = match &self.template {
+            Some(hook) => {
+                expanded = expand_template(table, yaml, &*hook.0)?;
+                expanded.as_str()
+            }
+            None => yaml,
+        };
+        let (rows, _) = parse(table, yaml)?;
+        self.joins.push(JoinSet {
+            table,
+            refs: Vec::new(),
+            rows,
+        });
+        Ok(self)
+    }
+
+    /// [`join_table`](Self::join_table), reading `<dir>/<table>.yml`.
+    pub fn join_table_in(
+        self,
+        table: &'static str,
+        dir: impl AsRef<std::path::Path>,
+    ) -> Result<Self> {
+        let path = dir.as_ref().join(format!("{table}.yml"));
+        let text = std::fs::read_to_string(&path).map_err(|e| {
+            Error::Configuration(format!("fixtures: cannot read {}: {e}", path.display()))
+        })?;
+        self.join_table(table, &text)
+    }
+
+    /// In the join table `table`, make the YAML key `key` a label: `post: welcome` writes
+    /// `column` as [`identify`]`("welcome")`, which is the id the model fixture of that label got.
+    #[must_use]
+    pub fn join_ref(
+        mut self,
+        table: &'static str,
+        key: &'static str,
+        column: &'static str,
+    ) -> Self {
+        let set = self
+            .joins
+            .iter_mut()
+            .rev()
+            .find(|j| j.table == table)
+            .unwrap_or_else(|| panic!("fixtures: `join_ref({table}.{key})` before `join_table`"));
+        set.refs.push((key, column));
+        self
     }
 
     /// [`table`](Self::table), reading `<dir>/<table>.yml`.
@@ -331,6 +405,28 @@ impl Fixtures {
             column,
             names.iter().map(|(n, v)| (*n, v.as_int())).collect(),
         ));
+        self
+    }
+
+    /// Encrypt `table.column` on load, as Rails does for an attribute declared `encrypts`: the
+    /// YAML holds the plaintext (a scalar, or a mapping/list for a JSON value, written as JSON)
+    /// and the row gets what `Encrypted<S>` would store, so the model reads the plaintext back
+    /// and a deterministic `S` answers equality filters.
+    #[must_use]
+    pub fn encrypted<S: crate::encryption::Scheme>(
+        mut self,
+        table: &'static str,
+        column: &'static str,
+    ) -> Self {
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == table)
+            .unwrap_or_else(|| panic!("fixtures: `encrypted({table}.{column})` before its table"));
+        set.encrypted.push((column, |text| {
+            crate::encryption::Encrypted::<S>::new(text).to_bind()
+        }));
         self
     }
 
@@ -464,6 +560,12 @@ impl Fixtures {
                 statements.extend(set.joins(row, db.dialect(), now, &stamps)?);
             }
         }
+        for set in &self.joins {
+            let extra = join_timestamp_columns(db, set.table).await?;
+            for row in &set.rows {
+                statements.push(set.insert(row, db.dialect(), now, &extra)?);
+            }
+        }
         let count = statements.len();
         for statement in statements {
             db.__execute(statement).await?;
@@ -513,6 +615,10 @@ impl Fixtures {
                     joins.push(join);
                 }
             }
+        }
+        for set in self.joins.iter().rev() {
+            db.__execute(plain(&format!("DELETE FROM \"{}\"", set.table)))
+                .await?;
         }
         for join in joins {
             db.__execute(plain(&format!("DELETE FROM \"{join}\"")))
@@ -673,7 +779,7 @@ impl Fixtures {
     pub fn fingerprint(&self) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        format!("{:?}|{:?}", self.tables, self.now).hash(&mut hasher);
+        format!("{:?}|{:?}|{:?}", self.tables, self.joins, self.now).hash(&mut hasher);
         hasher.finish()
     }
 }
@@ -972,6 +1078,73 @@ fn scalar_text(value: &Yaml) -> Option<String> {
     }
 }
 
+impl JoinSet {
+    /// One `INSERT` for the row; `stamps` are the timestamp columns the table has.
+    fn insert(
+        &self,
+        row: &Row,
+        dialect: Dialect,
+        now: Timestamp,
+        stamps: &[String],
+    ) -> Result<Statement> {
+        let at = |detail: String| {
+            Error::Configuration(format!("fixtures {} `{}`: {detail}", self.table, row.label))
+        };
+        let mut names: Vec<String> = Vec::new();
+        let mut binds: Vec<Bind> = Vec::new();
+        for (key, value) in &row.values {
+            if let Some((_, column)) = self.refs.iter().find(|(name, _)| name == key) {
+                let label =
+                    scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
+                names.push((*column).to_string());
+                binds.push(Bind::I64(identify(&label)));
+                continue;
+            }
+            let bind = match value {
+                Yaml::Null => Bind::Null(LogicalType::Text),
+                Yaml::Bool(b) => Bind::Bool(*b),
+                Yaml::Number(n) => match (n.as_i64(), n.as_f64()) {
+                    (Some(i), _) => Bind::I64(i),
+                    (None, Some(f)) => Bind::F64(f),
+                    _ => return Err(at(format!("`{key}`: unreadable number"))),
+                },
+                Yaml::String(s) => Bind::Text(s.clone()),
+                _ => return Err(at(format!("`{key}` must be a scalar"))),
+            };
+            names.push(key.clone());
+            binds.push(bind);
+        }
+        for column in stamps {
+            if !names.contains(column) {
+                names.push(column.clone());
+                binds.push(Bind::Timestamp(now));
+            }
+        }
+        let cols = names
+            .iter()
+            .map(|n| format!("\"{n}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let marks = (1..=binds.len())
+            .map(|n| match dialect {
+                Dialect::Postgres => format!("${n}"),
+                _ => "?".to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!("INSERT INTO \"{}\" ({cols}) VALUES ({marks})", self.table);
+        Ok(Statement {
+            reports: Vec::new(),
+            skip_cache: false,
+            asynchronous: false,
+            internal: false,
+            label: None,
+            sql: sql.into(),
+            binds,
+        })
+    }
+}
+
 impl TableSet {
     /// The key a label stands for in `column`: `identify(label)`, or its uuid for a uuid column.
     fn id_bind(&self, column: &str, label: &str) -> Bind {
@@ -1105,8 +1278,22 @@ impl TableSet {
                     value = Yaml::Number(i64::from(stored.1).into());
                 }
             }
-            let bind =
-                bind_of(column, &value).map_err(|e| at(format!("`{}`: {e}", column.name)))?;
+            let bind = if let Some((_, encrypt)) =
+                self.encrypted.iter().find(|(c, _)| *c == column.name)
+            {
+                match &value {
+                    Yaml::Null => Bind::Null(LogicalType::Text),
+                    Yaml::Mapping(_) | Yaml::Sequence(_) => encrypt(
+                        &serde_json::to_string(&value)
+                            .map_err(|e| at(format!("`{}`: {e}", column.name)))?,
+                    ),
+                    other => encrypt(&scalar_text(other).ok_or_else(|| {
+                        at(format!("`{}`: expected a value to encrypt", column.name))
+                    })?),
+                }
+            } else {
+                bind_of(column, &value).map_err(|e| at(format!("`{}`: {e}", column.name)))?
+            };
             given.insert(column.name, bind);
         }
         let pk_width = self.columns.iter().filter(|c| c.primary_key).count();

@@ -34,6 +34,7 @@ pub enum PgKind {
     IntervalArray,
     Citext,
     Tsvector,
+    Tsquery,
     Bits,
     Point,
     Line,
@@ -76,6 +77,7 @@ impl PgKind {
             Self::IntervalArray => "interval[]",
             Self::Citext => "citext",
             Self::Tsvector => "tsvector",
+            Self::Tsquery => "tsquery",
             // A bit string binds as `varbit`; the column decides `bit(n)` or `bit varying(n)`.
             Self::Bits => "varbit",
             Self::Point => "point",
@@ -130,6 +132,7 @@ impl PgKind {
             Self::Hstore | Self::HstoreArray => "hstore columns",
             Self::Citext => "citext columns",
             Self::Tsvector => "tsvector columns",
+            Self::Tsquery => "tsquery values",
             Self::Bits => "bit string columns",
             Self::Point
             | Self::Line
@@ -1233,6 +1236,19 @@ pg_type!(
     |v| v.0.clone(),
     |c| { read_tsvector(&mut c) }
 );
+
+/// A `tsquery` (full-text search query), held in PostgreSQL's text form. It is the type of
+/// `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery` and `websearch_to_tsquery`, which build
+/// one in the database; reading a `tsquery` column back is not supported.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct TsQuery(pub String);
+
+pg_type!(TsQuery, PgKind::Tsquery, "tsquery", |v| v.0.clone(), |c| {
+    Err::<TsQuery, _>(bad(
+        c.index,
+        "tsquery (not readable; use it in a condition)",
+    ))
+});
 
 // ----- bit strings -----------------------------------------------------------------------
 
