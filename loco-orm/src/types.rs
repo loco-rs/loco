@@ -1270,6 +1270,56 @@ impl AttributeType for FloatAttr {
     }
 }
 
+/// Rails' `OID::Uuid#cast` for a string: optional braces, eight groups of four hex digits each
+/// followed by an optional hyphen (`ACCEPTABLE_UUID`); anything else is not a UUID (nil).
+#[must_use]
+pub fn parse_uuid_lenient(text: &str) -> Option<Uuid> {
+    let bytes = text.as_bytes();
+    let body = match (bytes.first(), bytes.last()) {
+        (Some(b'{'), Some(b'}')) if bytes.len() >= 2 => &bytes[1..bytes.len() - 1],
+        (Some(b'{'), _) | (_, Some(b'}')) => return None,
+        _ => bytes,
+    };
+    let mut hex = String::with_capacity(32);
+    let mut i = 0;
+    for _ in 0..8 {
+        let group = body.get(i..i + 4)?;
+        if !group.iter().all(u8::is_ascii_hexdigit) {
+            return None;
+        }
+        hex.extend(group.iter().map(|b| char::from(*b)));
+        i += 4;
+        if body.get(i) == Some(&b'-') {
+            i += 1;
+        }
+    }
+    if i != body.len() {
+        return None;
+    }
+    Uuid::parse_str(&hex).ok()
+}
+
+/// `attribute :x, :uuid` over a `uuid` column: a string is cast leniently
+/// ([`parse_uuid_lenient`]); anything that is not a UUID becomes nil.
+pub struct UuidAttr;
+
+impl AttributeType for UuidAttr {
+    type Value = Uuid;
+    type Db = Uuid;
+    fn cast(input: AttributeInput) -> Result<Option<Uuid>> {
+        Ok(match input {
+            AttributeInput::Text(t) => parse_uuid_lenient(&t),
+            _ => None,
+        })
+    }
+    fn deserialize(db: Uuid) -> Uuid {
+        db
+    }
+    fn serialize(value: &Uuid) -> Uuid {
+        *value
+    }
+}
+
 /// `attribute :x, :string, limit: LIMIT`.
 pub struct StringAttr<const LIMIT: usize>;
 
