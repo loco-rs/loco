@@ -1,0 +1,95 @@
+//! Statement names of the bulk writes (XK, D3021): `insert` is `Book Insert`, `insert_all`
+//! `Book Bulk Insert`, `upsert` `Book Upsert`, `upsert_all` `Book Bulk Upsert`, as Rails'
+//! `payload[:name]`. Runs on SQLite always and PostgreSQL when `ORM_PG_URL` is set.
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+use std::sync::{Arc, Mutex};
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[model(table = "xk_names_books")]
+pub struct Book {
+    pub id: Id<Book>,
+    pub name: String,
+}
+
+fn seen(db: &Db) -> Arc<Mutex<Vec<String>>> {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = seen.clone();
+    db.on_statement(move |e| {
+        if let Some(name) = e.name() {
+            log.lock().unwrap().push(name);
+        }
+    });
+    seen
+}
+
+async fn names(db: &Db) {
+    let seen = seen(db);
+    db.transaction(async |tx| {
+        Book::insert_many([Book::new().name("a")])
+            .single()
+            .run(tx)
+            .await?;
+        Book::insert_many([Book::new().name("b"), Book::new().name("c")])
+            .run(tx)
+            .await?;
+        Book::upsert(Book::new().id(Id::new(1)).name("d"))
+            .on_conflict(Book::id)
+            .update_all_columns()
+            .run(tx)
+            .await?;
+        Book::upsert_many([
+            Book::new().id(Id::new(2)).name("e"),
+            Book::new().id(Id::new(3)).name("f"),
+        ])
+        .on_conflict(Book::id)
+        .update_all_columns()
+        .run(tx)
+        .await?;
+        Ok::<_, Error>(())
+    })
+    .await
+    .unwrap();
+    let got: Vec<String> = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|n| n.starts_with("Book "))
+        .cloned()
+        .collect();
+    assert_eq!(
+        got,
+        [
+            "Book Insert",
+            "Book Bulk Insert",
+            "Book Upsert",
+            "Book Bulk Upsert"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn bulk_write_statement_names() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    raw::execute(
+        "CREATE TABLE xk_names_books (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    )
+    .run(&db)
+    .await
+    .unwrap();
+    names(&db).await;
+    if let Ok(url) = std::env::var("ORM_PG_URL") {
+        let db = Db::connect(&url).await.unwrap();
+        raw::execute("DROP TABLE IF EXISTS xk_names_books")
+            .run(&db)
+            .await
+            .unwrap();
+        raw::execute("CREATE TABLE xk_names_books (id bigserial PRIMARY KEY, name text NOT NULL)")
+            .run(&db)
+            .await
+            .unwrap();
+        names(&db).await;
+    }
+}

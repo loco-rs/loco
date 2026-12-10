@@ -122,7 +122,7 @@ ruby = "test_non_existent_columns_return_null_object"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D151"
+decision = "D3020"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(null-column-object)"]
 
 [[test]]
@@ -133,7 +133,7 @@ ruby = "test_non_existent_types_are_identity_types"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D151"
+decision = "D3020"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(null-column-object)"]
 
 [[test]]
@@ -144,7 +144,7 @@ ruby = "test_reflection_klass_for_nested_class_name"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -155,7 +155,7 @@ ruby = "test_irregular_reflection_class_name"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -199,7 +199,7 @@ ruby = "test_reflection_klass_with_same_demodularized_name"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -210,7 +210,7 @@ ruby = "test_reflection_klass_with_same_demodularized_different_modularized_name
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -221,7 +221,7 @@ ruby = "test_reflection_klass_with_same_modularized_name"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -232,7 +232,7 @@ ruby = "test_reflection_klass_for_nested_association_with_top_level_module"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -298,7 +298,7 @@ ruby = "test_association_reflection_in_modules"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -309,7 +309,7 @@ ruby = "test_reflection_should_not_raise_error_when_compared_to_other_object"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:reflection-is-a-value"]
 
 [[test]]
@@ -320,7 +320,7 @@ ruby = "test_reflections_should_return_keys_as_strings"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:relation-marker"]
 
 [[test]]
@@ -569,7 +569,7 @@ ruby = "test_class_for_class_name"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -580,7 +580,7 @@ ruby = "test_class_for_source_type"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -665,7 +665,7 @@ ruby = "test_reflect_on_association_accepts_strings"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:relation-marker"]
 
 [[test]]
@@ -676,7 +676,7 @@ ruby = "test_reflect_on_missing_source_association"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:through-source-checked"]
 
 [[test]]
@@ -709,7 +709,7 @@ ruby = "test_automatic_inverse_suppresses_name_error_for_association"
 class = "ReflectionTest"
 kind = "def"
 status = "na(R17)"
-decision = "D205"
+decision = "D3020"
 tags = ["was:na(R10)", "d212:was:compile-fail", "spec:type-guaranteed:relation-target-resolved-at-compile-time"]
 
 [[test]]

@@ -52,7 +52,7 @@ area = "persistence"
 ruby = "test_read_attribute_with_custom_primary_key_does_not_return_it_when_reading_the_id_attribute"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "na(R11)"
+status = "port"
 decision = "D212"
 tags = ["was:na(R11)", "t1e:was:port", "d212:was:compile-fail"]
 

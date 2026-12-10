@@ -111,7 +111,7 @@ area = "misc"
 ruby = "test_limit_without_comma"
 class = "BasicsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -458,7 +458,7 @@ area = "misc"
 ruby = "test_utc_as_time_zone"
 class = "BasicsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -498,7 +498,7 @@ area = "misc"
 ruby = "test_find_by_slug"
 class = "BasicsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -508,7 +508,7 @@ area = "misc"
 ruby = "test_out_of_range_slugs"
 class = "BasicsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -518,7 +518,7 @@ area = "misc"
 ruby = "test_find_by_slug_with_array"
 class = "BasicsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -782,7 +782,7 @@ area = "misc"
 ruby = "test_attributes_on_dummy_time_with_invalid_time"
 class = "BasicsTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1682,7 +1682,7 @@ area = "misc"
 ruby = "test_ignored_columns_have_no_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1692,7 +1692,7 @@ area = "misc"
 ruby = "test_ignored_columns_don't_prevent_explicit_declaration_of_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1702,7 +1702,7 @@ area = "misc"
 ruby = "test_permitted_columns_have_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]
@@ -1712,7 +1712,7 @@ area = "misc"
 ruby = "test_not_permitted_columns_have_not_attribute_methods"
 class = "BasicsTest"
 kind = "test"
-status = "na(R11)"
+status = "port"
 decision = "D255"
 
 [[test]]

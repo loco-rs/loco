@@ -954,7 +954,14 @@ impl<'a> Migrator<'a> {
                 header.push_str(" (outside a transaction)");
             }
             out.push(header);
-            for planned in plan_entry(entry, &ops, &mut catalog, dialect)? {
+            let before = if direction == Direction::Down {
+                self.migrations
+                    .catalog_before(entry.version, false, dialect)
+                    .ok()
+            } else {
+                None
+            };
+            for planned in plan_entry(entry, &ops, &mut catalog, before.as_ref(), dialect)? {
                 let total = planned.statements.len();
                 let steps = |at: usize, last: bool| {
                     planned
@@ -1098,7 +1105,14 @@ impl<'a> Migrator<'a> {
                 }
             }
         }
-        let planned = plan_entry(entry, &ops, &mut catalog, dialect)?;
+        let before = if direction == Direction::Down {
+            self.migrations
+                .catalog_before(entry.version, false, dialect)
+                .ok()
+        } else {
+            None
+        };
+        let planned = plan_entry(entry, &ops, &mut catalog, before.as_ref(), dialect)?;
         let fk_off = dialect == Dialect::Sqlite && planned.iter().any(|p| p.rebuild);
         let started = Instant::now();
         self.emit(&Event::MigrationStarted {

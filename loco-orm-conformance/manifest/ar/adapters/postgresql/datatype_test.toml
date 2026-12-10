@@ -29,7 +29,8 @@ area = "adapters"
 ruby = "test_time_values"
 class = "PostgresqlDataTypeTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2913"
 
 [[test]]
 id = "adapters__postgresql__datatype__test_update_large_time_in_seconds"
@@ -38,7 +39,8 @@ area = "adapters"
 ruby = "test_update_large_time_in_seconds"
 class = "PostgresqlDataTypeTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2913"
 
 [[test]]
 id = "adapters__postgresql__datatype__test_oid_values"
@@ -67,7 +69,8 @@ area = "adapters"
 ruby = "test_text_columns_are_limitless_the_upper_limit_is_one_GB"
 class = "PostgresqlDataTypeTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2913"
 
 [[test]]
 id = "adapters__postgresql__datatype__test_name_column_type"
