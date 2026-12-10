@@ -97,6 +97,20 @@ pub(super) async fn connect(
         always_verify: config.test_before_acquire,
     };
     let pool = super::slots::SlotPool::new(settings, connect, super::slots::monotonic());
+    // The first connection opens now, so a bad URL or a refused login fails here.
+    match pool.checkout().await {
+        Ok(first) => drop(first),
+        Err(e) => {
+            return Err(super::with_wait(
+                e,
+                config.acquire_timeout,
+                started.elapsed(),
+            ));
+        }
+    }
+    // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
+    pool.prepopulate().await.ok();
+    // The release check starts after the probe above, which went back untested.
     // With a client deadline a connection returned mid-statement may be on a dead path; one that
     // cannot answer a ping in time is closed, not pooled.
     if let Some(d) = config.client_timeout {
@@ -114,15 +128,6 @@ pub(super) async fn connect(
             })
         }));
     }
-    // The first connection opens now, so a bad URL or a refused login fails here.
-    match pool.checkout().await {
-        Ok(first) => drop(first),
-        Err(e) => {
-            return Err(super::with_wait(e, config.acquire_timeout, started.elapsed()));
-        }
-    }
-    // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).
-    pool.prepopulate().await.ok();
     Ok(pool)
 }
 

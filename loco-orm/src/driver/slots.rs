@@ -26,6 +26,58 @@ use crate::error::{Error, Result};
 /// A boxed future.
 pub(crate) type Fut<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
+/// A slot a checkout holds before it is a [`Lease`].
+struct Held<'a, C: SlotConn> {
+    pool: &'a SlotPool<C>,
+    id: u64,
+    armed: bool,
+}
+
+impl<C: SlotConn> Drop for Held<'_, C> {
+    fn drop(&mut self) {
+        if self.armed {
+            self.pool.remove(self.id);
+        }
+    }
+}
+
+/// A caller queued for a slot. If it is dropped after a slot was sent to it, the slot is not lost.
+struct Queued<'a, C: SlotConn> {
+    pool: &'a SlotPool<C>,
+    rx: oneshot::Receiver<Grant<C>>,
+}
+
+impl<C: SlotConn> Drop for Queued<'_, C> {
+    fn drop(&mut self) {
+        self.rx.close();
+        match self.rx.try_recv() {
+            Ok(Grant::Room(id)) => self.pool.remove(id),
+            Ok(Grant::Slot(id, raw)) => self.pool.checkin(id, raw),
+            Err(_) => {}
+        }
+    }
+}
+
+/// How long a checkout may take, and since when.
+#[derive(Clone, Copy)]
+struct Wait {
+    timeout: Duration,
+    started: Instant,
+}
+
+impl Wait {
+    fn left(self) -> Duration {
+        self.timeout.saturating_sub(self.started.elapsed())
+    }
+
+    fn timeout_error(self) -> Error {
+        Error::PoolTimeout {
+            timeout: self.timeout,
+            waited: self.started.elapsed(),
+        }
+    }
+}
+
 /// What the pool needs from a connection.
 pub(crate) trait SlotConn: Send + 'static {
     /// Whether the connection still answers (Rails `active?`).
@@ -312,7 +364,8 @@ impl<C: SlotConn> SlotPool<C> {
     pub(crate) async fn maintain_once(&self) {
         let settings = self.inner.settings();
         self.reap();
-        self.flush(settings.idle_timeout.map(|d| d.as_secs_f64())).await;
+        self.flush(settings.idle_timeout.map(|d| d.as_secs_f64()))
+            .await;
         self.retire_old_connections(settings.max_age).await;
         let _ = self.prepopulate().await;
         self.preconnect().await;
@@ -432,10 +485,22 @@ impl<C: SlotConn> SlotPool<C> {
     pub(crate) async fn checkout_within(&self, timeout: Duration) -> Result<Lease<C>> {
         let started = Instant::now();
         let grant = self.acquire(timeout, started).await?;
-        match grant {
-            Grant::Slot(id, raw) => self.verify(id, raw).await,
-            Grant::Room(id) => self.verify(id, None).await,
-        }
+        let wait = Wait { timeout, started };
+        // A checkout dropped before it has its lease (its caller timed out or gave up) takes the
+        // slot it was given out of the pool again: nothing else would ever return it.
+        let mut held = Held {
+            pool: self,
+            id: match &grant {
+                Grant::Slot(id, _) | Grant::Room(id) => *id,
+            },
+            armed: true,
+        };
+        let out = match grant {
+            Grant::Slot(id, raw) => self.verify(id, raw, wait).await,
+            Grant::Room(id) => self.verify(id, None, wait).await,
+        };
+        held.armed = false;
+        out
     }
 
     fn timeout_error(timeout: Duration, started: Instant) -> Error {
@@ -451,9 +516,7 @@ impl<C: SlotConn> SlotPool<C> {
             let settings = self.inner.settings();
             let mut state = lock(&self.inner.state);
             if self.is_closed() {
-                return Err(Error::Configuration(
-                    "the connection pool is closed".to_owned(),
-                ));
+                return Err(Error::PoolClosed);
             }
             state.activated = true;
             if let Some(id) = state.available.pop() {
@@ -473,11 +536,10 @@ impl<C: SlotConn> SlotPool<C> {
             state.waiters.push_back((waiter, tx));
             (waiter, rx)
         };
-        match tokio::time::timeout(timeout, rx).await {
+        let mut queued = Queued { pool: self, rx };
+        match tokio::time::timeout(timeout, &mut queued.rx).await {
             Ok(Ok(grant)) => Ok(grant),
-            Ok(Err(_)) => Err(Error::Configuration(
-                "the connection pool was closed while waiting".to_owned(),
-            )),
+            Ok(Err(_)) => Err(Error::PoolClosed),
             Err(_) => {
                 lock(&self.inner.state)
                     .waiters
@@ -496,9 +558,37 @@ impl<C: SlotConn> SlotPool<C> {
             .map(|b| *b)
     }
 
+    /// Connect, retrying a connection that fails until the checkout's time is up (sqlx's pool
+    /// did the same): a server that is down or a path that is dead ends in `PoolTimeout`, a login
+    /// or configuration error ends at once.
+    async fn connect_until(&self, wait: Wait) -> Result<C> {
+        let mut pause = Duration::from_millis(50);
+        loop {
+            let left = wait.left();
+            if left.is_zero() {
+                return Err(wait.timeout_error());
+            }
+            match tokio::time::timeout(left, (self.inner.connect)()).await {
+                Err(_) => return Err(wait.timeout_error()),
+                Ok(Ok(conn)) => return Ok(conn),
+                Ok(Err(e @ Error::ConnectionLost { .. })) => {
+                    if wait.left() <= pause {
+                        // Out of time: the last failure says why.
+                        let _ = e;
+                        tokio::time::sleep(wait.left()).await;
+                        return Err(wait.timeout_error());
+                    }
+                    tokio::time::sleep(pause).await;
+                    pause = (pause * 2).min(Duration::from_secs(1));
+                }
+                Ok(Err(e)) => return Err(e),
+            }
+        }
+    }
+
     /// Rails `checkout_and_verify`: a connected slot is pinged when it was idle a while, an
     /// unconnected one connects.
-    async fn verify(&self, id: u64, raw: Option<C>) -> Result<Lease<C>> {
+    async fn verify(&self, id: u64, raw: Option<C>, wait: Wait) -> Result<Lease<C>> {
         let mut raw = raw;
         let (idle_for, too_old) = {
             let max_age = self.inner.settings().max_age.map(|d| d.as_secs_f64());
@@ -523,7 +613,10 @@ impl<C: SlotConn> SlotPool<C> {
         if let Some(conn) = raw.as_mut() {
             if (self.inner.settings().always_verify
                 || idle_for >= super::VERIFY_AFTER_IDLE.as_secs_f64())
-                && !conn.ping().await
+                && !matches!(
+                    tokio::time::timeout(wait.left(), conn.ping()).await,
+                    Ok(true)
+                )
             {
                 if let Some(dead) = raw.take() {
                     dead.close().await;
@@ -531,7 +624,7 @@ impl<C: SlotConn> SlotPool<C> {
             }
         }
         if raw.is_none() {
-            match (self.inner.connect)().await {
+            match self.connect_until(wait).await {
                 Ok(conn) => {
                     raw = Some(conn);
                     let now = self.inner.now();

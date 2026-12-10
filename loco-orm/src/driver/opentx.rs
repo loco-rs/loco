@@ -117,5 +117,10 @@ macro_rules! open_tx {
     };
 }
 
-open_tx!("sqlite", SqliteTx, super::SqliteLease, sqlx::SqliteConnection);
+open_tx!(
+    "sqlite",
+    SqliteTx,
+    super::SqliteLease,
+    sqlx::SqliteConnection
+);
 open_tx!("postgres", PgTx, super::PgLease, sqlx::PgConnection);

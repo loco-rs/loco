@@ -256,7 +256,11 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<super::SqlitePool> {
     match pool.checkout().await {
         Ok(first) => drop(first),
         Err(e) => {
-            return Err(super::with_wait(e, config.acquire_timeout, started.elapsed()));
+            return Err(super::with_wait(
+                e,
+                config.acquire_timeout,
+                started.elapsed(),
+            ));
         }
     }
     // The pool is wanted now: it makes `min_connections` slots (Rails `prepopulate`).

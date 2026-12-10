@@ -328,10 +328,7 @@ async fn bounded<T>(
 /// a blackhole is `ConnectionLost` too (D631). Otherwise the wait is `acquire_timeout`: a
 /// saturated pool is waiting for a free connection, not for the network.
 #[cfg(feature = "postgres")]
-async fn pg_acquire(
-    pool: &PgPool,
-    opts: &PgOpts,
-) -> Result<PgLease> {
+async fn pg_acquire(pool: &PgPool, opts: &PgOpts) -> Result<PgLease> {
     use std::sync::atomic::Ordering;
     let work = async {
         // Nothing has been sent yet, so a connection that fails here is `BeforeSend`.
