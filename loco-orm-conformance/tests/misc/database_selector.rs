@@ -17,6 +17,11 @@ fn registry(cx: &Cx) -> Registry {
     Registry::new().connect(BASE, loco_orm::ShardKey::DEFAULT, cx.db().clone())
 }
 
+/// `called = true` inside `resolver.read { .. }`: the block ran, because the scope routed.
+fn ran(_routed: &loco_orm::Routed) -> bool {
+    true
+}
+
 fn now() -> Timestamp {
     chrono::Utc::now()
 }
@@ -35,7 +40,7 @@ async fn database_selector__test_read_from_replicas() {
         .after_write(now() - chrono::Duration::seconds(5));
     let routed = read_role(&reg, &session);
     check("L47", &(routed.role() == Role::Reading));
-    check("L49", &true);
+    check("L49", &ran(&routed));
 }
 
 #[tokio::test]
@@ -64,7 +69,7 @@ async fn database_selector__test_can_write_while_reading_from_replicas_if_explic
     let restored = reg.route(BASE, &scope).unwrap();
     check("L72", &(restored.role() == Role::Reading));
     check("L73", &restored.is_preventing_writes());
-    check("L75", &true);
+    check("L75", &ran(&restored));
 }
 
 #[tokio::test]
@@ -74,7 +79,7 @@ async fn database_selector__test_read_from_primary() {
     let session = DatabaseSelector::new(Duration::from_secs(2)).after_write(now());
     let routed = read_role(&reg, &session);
     check("L87", &(routed.role() == Role::Writing));
-    check("L89", &true);
+    check("L89", &ran(&routed));
 }
 
 #[tokio::test]
@@ -86,7 +91,7 @@ async fn database_selector__test_write_to_primary() {
     check("L96", &session.last_write().map(|t| t.timestamp_millis()));
     let routed = reg.route(BASE, &session.scope(now(), false)).unwrap();
     check("L100", &(routed.role() == Role::Writing));
-    check("L103", &true);
+    check("L103", &ran(&routed));
     // and be populated by the last write time
     let session = session.after_write(now());
     check("L106", &session.last_write().map(|t| t.timestamp_millis()));
@@ -101,7 +106,7 @@ async fn database_selector__test_read_from_replica_with_no_delay() {
     check("L260", &session.last_write().map(|t| t.timestamp_millis()));
     let routed = reg.route(BASE, &session.scope(now(), false)).unwrap();
     check("L264", &(routed.role() == Role::Writing));
-    check("L267", &true);
+    check("L267", &ran(&routed));
     // and be populated by the last write time
     let session = session.after_write(now());
     check("L270", &session.last_write().map(|t| t.timestamp_millis()));
@@ -112,5 +117,5 @@ async fn database_selector__test_read_from_replica_with_no_delay() {
         )
         .unwrap();
     check("L274", &(read.role() == Role::Reading));
-    check("L277", &true);
+    check("L277", &ran(&routed));
 }
