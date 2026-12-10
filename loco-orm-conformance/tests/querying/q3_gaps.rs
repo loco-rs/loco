@@ -6,8 +6,6 @@ use loco_orm_conformance::ar::inc::{
     InReader, PostWithIncludesDefaultScope, PostWithPreloadDefaultScope,
 };
 use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
-use loco_orm_conformance::oracle::known_gap;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]

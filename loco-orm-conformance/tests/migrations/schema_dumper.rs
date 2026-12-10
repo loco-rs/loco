@@ -471,7 +471,7 @@ async fn schema_dumper__test_schema_dump_includes_decimal_options() {
     let cx = Cx::new(&[]).await;
     let out = dump_all(
         &cx,
-        DumpOptions::new().ignore_where(|n| n.starts_with('n') == false),
+        DumpOptions::new().ignore_where(|n| !n.starts_with('n')),
     )
     .await;
     check_match(

@@ -1085,7 +1085,7 @@ impl Error {
 pub trait Ordered: Model {}
 
 /// A model with a single-column primary key.
-// TODO(spec §2.2): composite keys (`#[model(key = (a, b))]`) and `key = none`.
+// A composite key (`#[model(key = (a, b))]`) or `key = none` model is `Ordered` but not `Keyed`.
 pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;

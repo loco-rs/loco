@@ -312,7 +312,7 @@ impl Cx {
         let fixtures: Vec<Fixture> = fixtures.iter().filter_map(|s| load_fixture(s)).collect();
         let mut private = None;
         let db = match dialect {
-            Dialect::Sqlite => sqlite(arel, &fixtures, &clock, file.then(|| id.as_str())).await,
+            Dialect::Sqlite => sqlite(arel, &fixtures, &clock, file.then_some(id.as_str())).await,
             Dialect::Postgres if isolated => {
                 let (db, name) = postgres_private(&id).await;
                 private = Some(name);

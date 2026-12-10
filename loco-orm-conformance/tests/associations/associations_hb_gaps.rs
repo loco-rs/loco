@@ -1,7 +1,6 @@
 //! Rows of unit HB (D218) that need something loco-orm does not build: the port stops on both
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
-use crate::common::gap;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -66,7 +65,8 @@ async fn associations__callbacks__test_has_and_belongs_to_many_after_add_called_
         .unwrap();
     check("L153", &take_log().last().cloned());
     // `.build(name: "charlie")`: nothing is written, `after_add` sees a new record.
-    ar.assoc(CbProject::developers_with_callbacks)
+    let _ = ar
+        .assoc(CbProject::developers_with_callbacks)
         .build_added(CbDeveloper::new().name("charlie"))
         .unwrap();
     check("L156", &take_log().last().cloned());

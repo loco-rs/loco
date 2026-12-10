@@ -46,7 +46,7 @@ pub struct LivePost {
 
 /// `APPLIED` is process-wide and tests run in parallel threads: every test that reads it holds
 /// this lock for its whole body.
-static COUNTER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static COUNTER_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 static APPLIED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -105,7 +105,7 @@ fn a_default_scope_that_joins_renders_the_join_and_its_condition() {
 #[test]
 fn a_default_scope_is_applied_once_per_read_and_comes_before_the_owner_key() {
     use std::sync::atomic::Ordering;
-    let _guard = COUNTER_LOCK.lock().unwrap();
+    let _guard = COUNTER_LOCK.blocking_lock();
     APPLIED.store(0, Ordering::SeqCst);
     let owner = NotedPost {
         id: Id::new(7),
@@ -127,9 +127,10 @@ fn a_default_scope_is_applied_once_per_read_and_comes_before_the_owner_key() {
 /// The same rule for a read from a create shape and for a preload, which build their statements
 /// by other paths than `related(&record)` (D246).
 #[tokio::test]
+#[allow(clippy::await_holding_lock)]
 async fn a_default_scope_is_applied_once_for_a_create_shape_and_a_preload() -> Result<()> {
     use std::sync::atomic::Ordering;
-    let _guard = COUNTER_LOCK.lock().unwrap();
+    let _guard = COUNTER_LOCK.lock().await;
     let db = Db::connect("sqlite::memory:").await?;
     for statement in SQLITE_DDL {
         raw::execute(statement).run(&db).await?;

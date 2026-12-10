@@ -50,9 +50,11 @@ def norm(v):
 
 # D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
-# social 32: 32 threads each insert a like (and its notification); which user gets which id is the
-# scheduler's choice, the set of rows is not.
-SCHED_IDS = {("cms", "cms.37"): ["taggings"], ("social", "32"): ["likes", "notifications"],
+SCHED_IDS = {("cms", "cms.37"): ["taggings"],
+             # social.32: 32 tasks race to like one post; which user gets which id (and notification id) is scheduling.
+             ("social", "32"): ["likes", "notifications"],
+             # D976: which of the 32 racing tasks gets which surrogate id depends on scheduling.
+             ("social", "social.32"): ["likes", "notifications"],
              # PG: two concurrent backfills split the visits between them; ids follow the split.
              ("analytics", "A39"): ["goal_conversions"]}
 

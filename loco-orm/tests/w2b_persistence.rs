@@ -9,8 +9,7 @@
     clippy::expect_used,
     clippy::too_many_lines,
     clippy::missing_const_for_fn,
-    clippy::use_self,
-    clippy::unused_async_trait_impl
+    clippy::use_self
 )]
 
 use std::sync::{Arc, Mutex};
