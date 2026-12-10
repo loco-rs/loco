@@ -157,7 +157,10 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
                     EXISTS (SELECT 1 FROM generate_series(0, ix.indnkeyatts - 1) k \
                             WHERE ix.indkey[k] = 0)::int::int8, \
                     array(SELECT pg_get_indexdef(ix.indexrelid, k + 1, true)::text \
-                          FROM generate_series(ix.indnkeyatts, ix.indnatts - 1) k ORDER BY k) \
+                          FROM generate_series(ix.indnkeyatts, ix.indnatts - 1) k ORDER BY k), \
+                    array(SELECT CASE WHEN oc.opcdefault THEN '' ELSE oc.opcname::text END \
+                          FROM generate_series(0, ix.indnkeyatts - 1) k \
+                          JOIN pg_opclass oc ON oc.oid = ix.indclass[k] ORDER BY k) \
              FROM pg_index ix \
              JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \

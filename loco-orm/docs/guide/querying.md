@@ -8593,3 +8593,14 @@ anything else parses as `T`, which is Rails' string cast on a date or datetime c
 parentheses for a negative amount, and zero for anything else. It runs in linear time, so a hostile
 `"$,,,,,.11!"` costs nothing. `Cidr`/`Inet`/`MacAddr` parse once, so re-assigning the same address in another
 spelling or case is not a change, while a changed prefix is.
+
+## §503 PostgreSQL index operator classes
+
+```rust,ignore
+s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
+// CREATE INDEX ... ON "things" ("name" text_pattern_ops)
+```
+
+`opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
+reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
+`.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.

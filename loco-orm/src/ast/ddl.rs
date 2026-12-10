@@ -150,6 +150,8 @@ pub struct IndexDef {
     pub include: Vec<String>,
     /// Columns sorted `DESC` in the index (the rest are `ASC`).
     pub desc: Vec<String>,
+    /// Per-column operator classes (`text_pattern_ops`; PostgreSQL).
+    pub opclass: Vec<(String, String)>,
     /// Per-column prefix lengths. Recorded only: MySQL is the one database that
     /// uses them, and Rails ignores them on PostgreSQL and SQLite (D76.4).
     pub lengths: Vec<(String, u32)>,

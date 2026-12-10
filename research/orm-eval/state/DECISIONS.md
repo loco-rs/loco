@@ -2131,3 +2131,4 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D788 | IN | text/binary limit check, table_alias_for, NaN dirty | decisions/D788.md |
 | D789 | IN | pg-infinity audit: Infinitable FromStr, datetime/timestamptz tests | decisions/D789.md |
 | D790 | IN | pg-money/network/serial audit: Money::cast, network dirty, serial long names | decisions/D790.md |
+| D792 | IN | PG index opclass: builder, render, reflect, dump | decisions/D792.md |
