@@ -470,6 +470,16 @@ fn inline_literal(node: &Node) -> Option<String> {
     }
 }
 
+/// The text of an integer bound as an operand of arithmetic.
+fn arith_literal(node: &Node) -> Option<String> {
+    match node {
+        Node::Bind(Bind::I16(n)) => Some(n.to_string()),
+        Node::Bind(Bind::I32(n)) => Some(n.to_string()),
+        Node::Bind(Bind::I64(n)) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
 fn bind_atom<S: Sink>(out: &mut S, bind: &Bind) -> R {
     if let Bind::Row(items) = bind {
         // A composite key's value: `(?, ?)`.
@@ -779,6 +789,28 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             binary(
                 out,
                 Op::Or,
+                (prec::<D>(left), |o: &mut S| side(left, o)),
+                (prec::<D>(right), |o: &mut S| side(right, o)),
+            )
+        }
+        // In a grouped statement an integer operand of arithmetic is written into the SQL, as Arel
+        // does (`year / 10`): the select list, `GROUP BY` and `ORDER BY` then carry the same
+        // expression, which PostgreSQL needs (`$1` and `$2` are different expressions).
+        Node::Binary(left, op, right)
+            if out.arith_inline()
+                && matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod)
+                && (arith_literal(left).is_some() || arith_literal(right).is_some()) =>
+        {
+            let side = |node: &Node, o: &mut S| match arith_literal(node) {
+                Some(n) => {
+                    o.push(&n);
+                    Ok(())
+                }
+                None => expr::<D, S>(node, o),
+            };
+            binary(
+                out,
+                bin_op(*op),
                 (prec::<D>(left), |o: &mut S| side(left, o)),
                 (prec::<D>(right), |o: &mut S| side(right, o)),
             )
