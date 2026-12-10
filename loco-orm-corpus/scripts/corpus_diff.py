@@ -301,8 +301,8 @@ def main_pg(a, app_dir, exe, steps, wd):
 EXPECTED_DIFF = {("normalizesx", "table:users"): "D1118: HKDF vs PBKDF2 key derivation, the stored ssn ciphertext differs by design; the steps compare the plain values",
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
                  ("timestampsx", "table:entries"): "D1943 (accepted, ctx.clock): insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
-                 ("pgtypes", "T10"): "D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
-                 ("pgtypes", "table:inet_masks"): "D1881: the table T10 writes"}
+                 ("pgtypes", "T10"): "pg: D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
+                 ("pgtypes", "table:inet_masks"): "pg: D1881: the table T10 writes"}
 PG_RUN = False
 
 

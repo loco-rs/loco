@@ -2644,3 +2644,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2112 | XB | scopesx3 corpus app (4 steps, 0 diffs): merge conflicts, unscoped, has_many through scopes; no library change | decisions/D2112.md |
 | D2113 | XB | storex corpus app (6 steps, 0 diffs): empty store is NULL (AsText<Serialized<T>>), Key::text_serialized | decisions/D2113.md |
 | D2802 | XI | dirtyx2 corpus app (18 steps, 0 diffs): `clear_changes()` (Rails clear_changes_information) on a changeset | decisions/D2802.md |
+| D2114 | XB | strict loading off switch (`strict_loading_off`) and class-level `strict_loading_mode = "n_plus_one_only"`; nplusonex N06 checked | decisions/D2114.md |
