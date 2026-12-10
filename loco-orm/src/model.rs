@@ -144,6 +144,32 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         crate::filter::attribute_for_inspect(self, column)
     }
 
+    /// Rails' `inspect`: `#<Topic id: 1, title: "The First Topic", important: nil>`, every column
+    /// in table order, values as Ruby writes them (see [`crate::inspect`]); a column a
+    /// `filter_attributes` entry matches reads `[FILTERED]`.
+    #[must_use]
+    fn inspect(&self) -> String {
+        crate::inspect::record::<Self>(&self.__binds())
+    }
+
+    /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
+    #[must_use]
+    fn full_inspect(&self) -> String {
+        self.inspect()
+    }
+
+    /// Rails' `attribute_for_inspect(:name)`: the column's value as `inspect` writes it (a string
+    /// over 50 characters is cut and ends in `...`, a NULL is `nil`, a filtered column
+    /// `[FILTERED]`).
+    #[must_use]
+    fn attribute_inspect<C: Column<Model = Self>>(&self, _column: C) -> String {
+        let at = Self::COLUMNS.iter().position(|c| c.name == C::NAME);
+        match (at, self.__binds().get(at.unwrap_or(usize::MAX))) {
+            (Some(i), Some(b)) => crate::inspect::attribute::<Self>(Self::COLUMNS[i].field, b),
+            _ => "nil".to_owned(),
+        }
+    }
+
     /// `#[model(cache_versioning)]` (Rails `cache_versioning`, D255): `cache_key` carries no
     /// timestamp, `cache_version` does.
     #[doc(hidden)]
