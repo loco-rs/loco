@@ -2849,3 +2849,44 @@ pub fn grouping_sets<D: Dimensions>(dimensions: D) -> GroupingElement<D::Scope> 
 /// Witness: a [`GroupingElement`] given to `group_by`.
 #[doc(hidden)]
 pub struct ByGrouping<I>(PhantomData<fn() -> I>);
+
+/// A column found by its string attribute name at run time (Rails `find_by("name" => ..)`): the
+/// name is resolved against the model's own column list, so an unknown name is an error and
+/// never reaches SQL. Behind [`Model::where_attribute`].
+pub(crate) fn where_attribute<M: Model>(
+    name: &str,
+    value: &str,
+) -> std::result::Result<Cond<M>, crate::error::Error> {
+    use crate::error::Error;
+    use crate::types::{Bind, LogicalType};
+    let attribute = M::ALIASES
+        .iter()
+        .find(|(alias, _)| *alias == name)
+        .map_or(name, |(_, attribute)| *attribute);
+    let column = M::COLUMNS
+        .iter()
+        .find(|c| c.name == attribute || c.field == attribute)
+        .ok_or_else(|| Error::UnknownAttribute {
+            model: M::NAME,
+            name: name.to_owned(),
+        })?;
+    if column.logical != LogicalType::Text {
+        return Err(Error::Configuration(format!(
+            "{}.{}: a string attribute lookup needs a text column",
+            M::NAME,
+            column.name
+        )));
+    }
+    let forms = column.encryption.as_ref().map_or_else(
+        || vec![value.to_owned()],
+        |encryption| (encryption.stored_forms)(value),
+    );
+    Ok(Cond::from_node(Node::In {
+        expr: Box::new(Node::column(M::TABLE, column.name)),
+        list: forms
+            .into_iter()
+            .map(|text| Node::Bind(Bind::Text(text)))
+            .collect(),
+        negated: false,
+    }))
+}
