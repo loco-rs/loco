@@ -2579,3 +2579,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1941 | XB | own transaction control in driver/opentx.rs (no sqlx Transaction): COMMIT/ROLLBACK carry the query-log comment; drop-safe rollback on a task; QL16 equal, EXPECTED_DIFF removed | decisions/D1941.md |
 | D2100 | XB | tokensx2 corpus app (9 steps, 0 diffs): blank secure_token value is generated on create (Rails) | decisions/D2100.md |
 | D2101 | XB | nested transaction blocks box their body: savepoint_d5 runs on the default 2 MB debug stack (queue 123) | decisions/D2101.md |
+| D1942 | coord | mappings.toml: ActiveRecord::IrreversibleOrderError = Error::IrreversibleOrder (D1892 raises the real variant; XA report) | decisions/D1942.md |
