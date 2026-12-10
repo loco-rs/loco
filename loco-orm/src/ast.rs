@@ -808,7 +808,7 @@ pub struct SelectAst {
     /// The query is a lazy association read of a strict-loading record (Rails
     /// `StrictLoadingViolationError`): the model and the association; rendering reports
     /// `Error::StrictLoading` and no statement is sent.
-    pub strict_violation: Option<(&'static str, &'static str)>,
+    pub strict_violation: Option<(&'static str, &'static str, &'static str)>,
     /// An explicit `join` / `left_join` followed a collection relation (EP, D248): an eager load under
     /// a limit windows the parents' keys then, as Rails' `limited_ids_for`.
     pub joins_collection: bool,

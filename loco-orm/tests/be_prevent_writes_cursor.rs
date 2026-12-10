@@ -50,7 +50,7 @@ async fn postgres_cursor_reads_pass_the_guard() {
             let w = raw::execute("INSERT INTO be_pw_cursor(name) VALUES ('z')")
                 .run(&g)
                 .await;
-            assert!(matches!(w, Err(Error::ReadOnly)), "{w:?}");
+            assert!(matches!(w, Err(Error::ReadOnly { .. })), "{w:?}");
             Ok(())
         })
         .await;

@@ -31,6 +31,7 @@ mod recorder;
 pub mod reflect;
 mod runner;
 mod schema;
+mod schema_cache;
 mod schema_migration;
 mod tasks;
 

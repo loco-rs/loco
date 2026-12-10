@@ -19,7 +19,7 @@ fn quote(name: &str) -> String {
 /// superuser. Without one the switch is skipped with a warning and the block still runs,
 /// so a transaction is never broken by the attempt (Rails
 /// `test_does_not_break_transactions`); a [`Error::ForeignKeyViolation`] from the block is
-/// re-raised after the warning. SQLite flips `PRAGMA foreign_keys`. Errors that are not database errors bubble up untouched.
+/// re-raised after the warning. SQLite flips `PRAGMA foreign_keys`, which belongs to one connection: on a pool use [`disable_referential_integrity_pinned`] (or pass a pinned `Connection` from `db.acquire()` and run the block on it), or the block's statements may use a connection that still enforces the keys. Errors that are not database errors bubble up untouched.
 pub async fn disable_referential_integrity<E, T, Er, F>(db: &E, f: F) -> core::result::Result<T, Er>
 where
     E: Primary,
@@ -78,8 +78,27 @@ where
     outcome
 }
 
-/// Fail with [`Error::ForeignKeyViolation`] if any row of any table breaks a foreign key
-/// (Rails `check_all_foreign_keys_valid!`). PostgreSQL validates every foreign-key
+/// [`disable_referential_integrity`] on one connection taken from `db`: the block gets that
+/// connection and runs every statement on it, so SQLite's per-connection `PRAGMA foreign_keys`
+/// switch covers them (Rails' `disable_referential_integrity` is a method of one connection).
+///
+/// # Errors
+/// The block's, or `Error::PoolTimeout` when no connection is free.
+pub async fn disable_referential_integrity_pinned<T, Er, F>(
+    db: &crate::exec::Db,
+    f: F,
+) -> core::result::Result<T, Er>
+where
+    F: AsyncFnOnce(&crate::exec::Connection) -> core::result::Result<T, Er>,
+    Er: From<Error> + AsDbError,
+{
+    let conn = db.acquire().await?;
+    disable_referential_integrity::<_, _, Er, _>(&conn, async || f(&conn).await).await
+}
+
+/// Fail if any row of any table breaks a foreign key
+/// (Rails `check_all_foreign_keys_valid!`): `Error::ForeignKeyViolation` on PostgreSQL, a
+/// `Database` error (Rails `StatementInvalid`) on SQLite. PostgreSQL validates every foreign-key
 /// constraint of every schema but the system ones, partitions excluded: a partitioned
 /// table's constraint is validated through its parent.
 pub async fn check_all_foreign_keys_valid<E: Primary>(db: &E) -> Result<()> {
@@ -96,12 +115,23 @@ pub async fn check_all_foreign_keys_valid<E: Primary>(db: &E) -> Result<()> {
             )
             .all(db)
             .await?;
+            // Rails' statement: mark the constraint not validated, then validate it, so a constraint
+            // that PostgreSQL already holds valid is checked against the rows anyway. One `DO`
+            // block is atomic: a failing validation leaves the flag as it was.
+            let lit = |text: &str| format!("'{}'", text.replace('\'', "''"));
             for (schema, table, name) in constraints {
                 raw::execute(&format!(
-                    "ALTER TABLE {}.{} VALIDATE CONSTRAINT {}",
-                    quote(&schema),
-                    quote(&table),
-                    quote(&name)
+                    "DO $$ BEGIN \
+                     UPDATE pg_catalog.pg_constraint SET convalidated = false \
+                     WHERE conname = {name_lit} AND connamespace = {schema_lit}::regnamespace \
+                     AND conrelid = {rel_lit}::regclass; \
+                     ALTER TABLE {schema}.{table} VALIDATE CONSTRAINT {name}; END $$",
+                    name_lit = lit(&name),
+                    schema_lit = lit(&schema),
+                    rel_lit = lit(&format!("{}.{}", quote(&schema), quote(&table))),
+                    schema = quote(&schema),
+                    table = quote(&table),
+                    name = quote(&name),
                 ))
                 .run(db)
                 .await?;
@@ -109,18 +139,21 @@ pub async fn check_all_foreign_keys_valid<E: Primary>(db: &E) -> Result<()> {
             Ok(())
         }
         Dialect::Sqlite => {
+            // Rails raises `StatementInvalid` ("Foreign key violations found: a, b", a table once per
+            // violating row), not `InvalidForeignKey`.
             let bad = raw::query::<(String,)>("SELECT \"table\" FROM pragma_foreign_key_check()")
-                .first(db)
+                .all(db)
                 .await?;
-            match bad {
-                None => Ok(()),
-                Some((table,)) => Err(Error::ForeignKeyViolation(crate::error::Violation {
-                    constraint: None,
-                    message: format!("rows of `{table}` reference missing rows"),
-                    table: Some(table),
-                    column: None,
-                })),
+            if bad.is_empty() {
+                return Ok(());
             }
+            let tables: Vec<String> = bad.into_iter().map(|(t,)| t).collect();
+            Err(Error::Database(crate::error::DatabaseError {
+                code: None,
+                message: format!("Foreign key violations found: {}", tables.join(", ")),
+                dialect: Dialect::Sqlite,
+                statement: Some("PRAGMA foreign_key_check".into()),
+            }))
         }
     }
 }

@@ -2341,14 +2341,14 @@ advisory lock or open transaction leaks to the next user of a connection.
 | Setting | PostgreSQL | SQLite | Error |
 |---|---|---|---|
 | `statement_timeout` | `statement_timeout` (server) | none on the server side | `StatementTimeout` |
-| `lock_timeout` | `lock_timeout` | `busy_timeout` | `LockTimeout` |
+| `lock_timeout` | `lock_timeout` | `busy_timeout` (a wait that runs out is `StatementTimeout`, D1838) | `LockTimeout` (PostgreSQL) |
 | client deadline | every statement: `statement_timeout` + 1 s | every statement: `statement_timeout` | `StatementTimeout { by: Client }` |
 
 Every statement has a client-side deadline; when it fires the statement future is
 dropped under §7.4 rules. Per-transaction values are set with `SET LOCAL` on
 PostgreSQL (`TxOptions::lock_timeout` / `statement_timeout`; SQLite: `Error::Unsupported`, D216); `Query::timeout`
 sets the deadline for one statement. After any timeout the pool remains usable.
-SQLite `SQLITE_BUSY`/`SQLITE_LOCKED` is `LockTimeout` (D22), not `StatementTimeout`.
+SQLite `SQLITE_BUSY` (and its subcodes) is `StatementTimeout { by: Server }`, as Rails maps `SQLite3::BusyException` (`sqlite3_adapter.rb:739-740`; D1838, was `LockTimeout` under D22); `SQLITE_LOCKED` stays `LockTimeout` (Rails has no mapping). `StatementTimeout` is not retryable: a caller that retries a busy SQLite write says so.
 The PostgreSQL server-side `lock_timeout` and `statement_timeout` are applied (D216); the client-side deadline
 is `ConnectOptions::client_timeout(Duration)` (D629, PostgreSQL; default off, SQLite `Unsupported`): it bounds each
 statement round-trip, commit and rollback, and on expiry returns `ConnectionLost { phase }` (the phase says whether the
@@ -2575,8 +2575,8 @@ operation has a second error type; no method has a panicking twin (Rails `save` 
 | `ValueTooLong` | 22001 | 275 on a `loco_len_*` constraint; client check | no |
 | `Deadlock` | 40P01 | — | yes |
 | `SerializationFailure` | 40001 | — | yes |
-| `LockTimeout` | 55P03 | 5 (BUSY), 6 (LOCKED), 261, 517 | yes |
-| `StatementTimeout` | 57014 | client deadline; 9 (INTERRUPT) | no |
+| `LockTimeout` | 55P03 | 6 (LOCKED), 262, 518 | yes |
+| `StatementTimeout` | 57014 | 5 (BUSY), 261, 517, 773 (D1838, Rails `sqlite3_adapter.rb:739`); client deadline; 9 (INTERRUPT) | no |
 | `TransactionAborted` | 25P02 | — | no (roll back, then the cause decides) |
 | `ReadOnly` | 25006 | 8 (READONLY) | no |
 | `ConnectionLost` | 08xxx, 57P01–03, I/O errors | I/O errors on the file | `BeforeSend`, `InTransaction`: yes; `AutocommitWrite`, `Commit`: no |
@@ -3332,7 +3332,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 23 | columns nullable by default in migrations | NOT NULL by default | matches `T` vs `Option<T>` |
 | 24 | `schema.rb` | none | one source of truth per concern: struct for code, migrations for history |
 | 25 | migrations refer to symbols, run imperatively | recorded operations | reversible by construction, plannable without a database |
-| 26 | SQLite busy reported as a statement timeout | `LockTimeout` | classified by cause (D22) |
+| 26 | (removed, D1838) | SQLite busy is `StatementTimeout`, as Rails | none |
 | 27 | STI discriminator is any class name | a closed `#[db_enum]` of kinds, `sti(column = .., kinds = [..])` per model, `#[sti_enum]` for the family | exhaustive `match`; an unknown discriminator is `Error::Decode` (D126, D131) |
 | 28 | operator names `where("votes >= ?")` | `ge`, `le` | Rust's `PartialOrd` names |
 | 29 | regex validations (`format:`) | `with = fn` | no regex engine inside the ORM |
@@ -3638,3 +3638,11 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 Association corpus findings (XI, D1841, guide §503): `exists` / `missing` / `any` over a relation whose target is the owner's own table read the target under `<table>_1` (Rails `where.missing(:apprentices)`); `HasOneOf::set_new(new, db)` is `owner.badge = Badge.new(..)` (old target leaves as `dependent` says, then the insert); a has_many collection `destroy` / `destroy_all` / `replace_with` is not `destroyed_by_association`; `Query::find_each` / `find_in_batches` hand over the loaded value of the query's `with` / `eager_load`; `#[has_many(.., strict_loading)]` refuses the lazy `related(..)` of that relation and marks no row.
 
 Callback order and reads (XI, D1925): `dependent: :destroy` children are destroyed before the owner's own `before_destroy` callbacks (`Chain::destroy_hooks_before_dependents()` restores hooks-first); `Draft::current(col)` is the value after the write (set, else stored); `Query::first_or_initialize_with(|| shape, db)` builds the shape only when no row matched.
+- XH D1857: `Spec::method` puts a computed key on an included level; `Json<T>` is `serde::Serialize`/`Deserialize` (the document itself); `serializable::{timestamp, timestamp_opt, decimal, decimal_opt}` write a time/decimal as Rails `as_json` does; `Serializable` omits an included relation that is nil (activemodel serialization.rb:194).
+- XH D1889: the SQL log shows binds as Rails' `type_casted_binds` (quoted dates/times, decimal `1.5`, bool `1`/`0` on SQLite, array `{a,"b c"}`); `StatementEvent::type_casted_binds()`; `Model::find` keeps its statement label.
+- XH D1898: `Error::ReadOnly { sql }` reads `Write query attempted while in readonly mode: <sql>`; `Error::StrictLoading` has Rails' message (names the target model); `Readonly<T>` has `related`/`related_unscoped` (reads are allowed on a readonly row).
+- XH D1903: `#[has_many(.., as = field)]` on an STI subtype (`within = [Base, ..]`) reads the polymorphic reference by the base class name (`load::morph_hop_base`), as Rails' `polymorphic_name`.
+- XH D1914: `NotFound` / `MultipleRows` read as Rails (`Couldn't find Book with [WHERE ..]`, `Wanted only one Book`); `Query::{first_required, last_required, take_required}` are `first!`/`last!`/`take!`; `Model::find_many` returns a repeated key once.
+- XH D1914: `Query::sole` / `Query::find_sole_by` (Rails names); `one` is the deprecated name for `sole`.
+- XH D1918: `ValidationErrors::details_valued()` / `with_last_value`: `#[validate(unique)]` records the refused value (Rails `errors.details[:email]` `value:`).
+- D1932 (XB): `Error::Validation` displays as `RecordInvalid#message`: "Validation failed: " plus the full messages joined with ", " (was "validation failed: title can't be blank; ..."); guide §515.

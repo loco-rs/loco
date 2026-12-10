@@ -69,7 +69,7 @@ async fn cursor_reads_under_preventing_writes() {
         let w = raw::execute("CREATE TABLE cw_cur_nope (i int)")
             .run(&g)
             .await;
-        assert!(matches!(w, Err(Error::ReadOnly)), "{w:?}");
+        assert!(matches!(w, Err(Error::ReadOnly { .. })), "{w:?}");
         Ok::<_, Error>(())
     })
     .await

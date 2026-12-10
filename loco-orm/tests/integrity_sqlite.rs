@@ -52,6 +52,10 @@ async fn all_foreign_keys_valid_reports_orphans() {
     })
     .await
     .unwrap();
+    // Rails: `StatementInvalid`, "Foreign key violations found: ri_kids" (sqlite3_adapter.rb:297-305).
     let err = check_all_foreign_keys_valid(&db).await.unwrap_err();
-    assert!(matches!(err, Error::ForeignKeyViolation(_)), "{err:?}");
+    match err {
+        Error::Database(e) => assert_eq!(e.message, "Foreign key violations found: ri_kids"),
+        other => panic!("{other:?}"),
+    }
 }

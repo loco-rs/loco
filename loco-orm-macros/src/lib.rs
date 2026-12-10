@@ -2048,6 +2048,13 @@ fn parse_validate(
                     }
                     None => quote! { __e.add_kind(#col, #p::error::ErrorKind::Taken); },
                 };
+                // Rails' `errors.details` carries the refused value (`{error: :taken, value: ..}`).
+                let add = quote! {
+                    #add
+                    if let ::core::option::Option::Some(__v) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                        __e.with_last_value(__v);
+                    }
+                };
                 quote! {
                     let __spec = #p::validate::UniqueSpec {
                         column: #p::validate::column_name(#col),
@@ -6050,7 +6057,21 @@ impl<'a> Generator<'a> {
                     if !field.nullable {
                         let has = format_ident!("__has_{}", ident.unraw());
                         let optional_ident = format_ident!("{}_optional", ident.unraw());
+                        let seeded_ident = format_ident!("{}_seeded", ident.unraw());
                         let record = &morph.record_enum;
+                        items.push(quote! {
+                            impl<T> #has<#p::Here> for (#seeded_ident, T)
+                            where
+                                T: #p::LoadSet<#model>,
+                            {
+                                type Item = #record;
+                                fn __get(
+                                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
+                                    &__values.0
+                                }
+                            }
+                        });
                         items.push(quote! {
                             impl<T> #has<#p::Here> for (#optional_ident, T)
                             where
@@ -6604,10 +6625,18 @@ impl<'a> Generator<'a> {
                                 .as_ref()
                                 .is_some_and(|d| d == "nullify")
                                 .then(|| quote!(#p::require_optional_morph(<#target>::#field);));
+                            // An STI subtype reads the reference by the base class name, as Rails'
+                            // `polymorphic_name` does (`Dog.toys` asks `owner_type = 'Animal'`).
+                            let hop = match self.sti_within.first() {
+                                Some(base) => {
+                                    quote!(#p::morph_hop_base::<#model, #base, _>(<#target>::#field))
+                                }
+                                None => quote!(#p::morph_hop::<#model, _>(<#target>::#field)),
+                            };
                             quote! {
                                 {
                                     #nullifies
-                                    ::std::vec![#p::morph_hop::<#model, _>(<#target>::#field)]
+                                    ::std::vec![#hop]
                                 }
                             }
                         } else {
@@ -7649,10 +7678,49 @@ impl<'a> Generator<'a> {
                 }
             }
         };
+        let seeded_ident = format_ident!("{}_seeded", ident.unraw());
         let optional_items = if nullable {
             quote!()
         } else {
             quote! {
+            /// The reference answered from a record in hand (Rails `inverse_of` on a polymorphic
+            /// `has_many as:`): `Query::with_seeded(Comment::subject.seeded(record))` hands every
+            /// row that record as its reference, with no statement (D1838).
+            #[derive(Clone, Debug)]
+            pub struct #seeded_ident(#record_enum);
+
+            impl #ident {
+                /// The reference of every row of a `related` read is `record`.
+                #[must_use]
+                pub const fn seeded(self, record: #record_enum) -> #seeded_ident {
+                    #seeded_ident(record)
+                }
+            }
+
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #seeded_ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #seeded_ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
+
+            impl #p::Load<#model> for #seeded_ident {
+                type Value = #record_enum;
+
+                fn load<E: #p::Executor>(
+                    &self,
+                    __parents: &[#model],
+                    __db: &E,
+                ) -> impl #p::Future<Output = #p::Result<::std::vec::Vec<#record_enum>>> + ::core::marker::Send
+                {
+                    let __value = self.0.clone();
+                    let __count = __parents.len();
+                    async move { ::core::result::Result::Ok(::std::vec![__value; __count]) }
+                }
+            }
+
             /// The preload of the same reference that tolerates a target that is gone:
             /// the accessor answers `None` for it (D170).
             #[derive(Clone, Copy, Debug)]
@@ -10317,6 +10385,16 @@ impl<'a> Generator<'a> {
             impl<L: #p::LoadSet<#model>> ::core::borrow::Borrow<#model> for #loaded<L> {
                 fn borrow(&self) -> &#model {
                     &self.model
+                }
+            }
+
+            impl<L: #p::LoadSet<#model>> #p::LazyReads for #loaded<L> {
+                type Model = #model;
+                fn __model(&self) -> &#model {
+                    &self.model
+                }
+                fn __strict(&self) -> bool {
+                    <L as #p::LoadSet<#model>>::strict_in(&self.values)
                 }
             }
 

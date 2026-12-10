@@ -51,7 +51,8 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
             refused,
             Err(Error::StrictLoading {
                 model: "Author",
-                association: "books"
+                association: "books",
+                ..
             })
         ),
         "{refused:?}"

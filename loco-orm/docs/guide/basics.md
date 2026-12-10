@@ -2064,7 +2064,7 @@ chain already in hand, so it skips the stages up to it.
   # let db = Db::connect("sqlite::memory:").await?;
   # raw::execute("CREATE TABLE pw_notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)").run(&db).await?;
   let guard = db.preventing_writes();
-  assert!(matches!(Note::new().body("a").create(&guard).await, Err(Error::ReadOnly)));
+  assert!(matches!(Note::new().body("a").create(&guard).await, Err(Error::ReadOnly { .. })));
   // `while_preventing_writes(false)` nested inside: writes through the inner executor land.
   Note::new().body("b").create(guard.allowing_writes()).await?;
   assert_eq!(Note::query().count(&guard).await?, 1);

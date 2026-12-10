@@ -654,6 +654,23 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
 /// neither the column nor a scope column is not checked (unless the value is `NULL`), and
 /// the record is left out.
 #[doc(hidden)]
+pub fn unique_value<M: Model>(
+    draft: &Draft<'_, M>,
+    column: &'static str,
+) -> Option<serde_json::Value> {
+    Some(match draft.__effective(column)? {
+        Bind::Text(t) => serde_json::Value::String(t),
+        Bind::I16(n) => n.into(),
+        Bind::I32(n) => n.into(),
+        Bind::I64(n) => n.into(),
+        Bind::Bool(b) => b.into(),
+        Bind::Null(_) => serde_json::Value::Null,
+        other => serde_json::Value::String(format!("{other:?}")),
+    })
+}
+
+/// [`unique_taken`], the failing check of `#[validate(unique)]`.
+#[doc(hidden)]
 pub async fn unique_taken<M: Model, E: Executor>(
     draft: &Draft<'_, M>,
     db: &E,
@@ -816,8 +833,22 @@ async fn covered_by_unique_index<M: Model, E: Executor>(
 /// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
 /// rules that need no query, like `insert_many` did for `NOT NULL`).
 pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
+    let mut first: Option<std::collections::BTreeSet<&'static str>> = None;
     for row in rows {
         let (skip, contexts) = take_marks(row);
+        // Rails `InsertAll#verify_attributes` (insert_all.rb:206-210): every row names the
+        // same columns as the first (D1838; supersedes D1117's per-row DEFAULT).
+        let keys: std::collections::BTreeSet<&'static str> =
+            row.iter().map(|(name, _)| *name).collect();
+        match &first {
+            None => first = Some(keys),
+            Some(expected) if *expected != keys => {
+                return Err(Error::Configuration(
+                    "All objects being inserted must have the same keys".to_owned(),
+                ));
+            }
+            Some(_) => {}
+        }
         if !skip {
             check_rules::<M>(&Draft::creating(row).in_contexts(contexts))?;
         }
