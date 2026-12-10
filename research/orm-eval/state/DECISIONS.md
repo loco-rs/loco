@@ -2240,6 +2240,13 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1816 | coord | verify V4 Postgres conformance shards the long binaries through QR's tools/shard.sh (ORM_VERIFY_PG_SHARDS default associations:3 querying:2 migrations:2), each shard its own pg_isolate database, jsonl and `Running <bin> (shard K/N)` chunk, queued first; dormant while shard.sh is absent | decisions/D1816.md |
 | D2010 | AR | change_table block: `remove_timestamps()` and `remove_reference(..)` (reversible, SQLite+PG); the 18 deferred(change-table) rows already had passing named tests but no oracle trace (adapters/), statuses unchanged (D960) | decisions/D2010.md |
 | D1817 | coord | compile-fail for typed rejections: pg active_schema test_remove_index_with_wrong_option and deferred_constraints test_set_constraints_requires_valid_value (was na(R17)), pinned by BE ui cases | decisions/D1817.md |
+| D1818 | coord | compile-fail for pg enum_test test_invalid_enum_update: a string into a typed #[db_enum] column is E0277, pinned by BE ui case be_enum_invalid_value | decisions/D1818.md |
+| D1819 | coord | build PG db_warnings_action family (12 rows) via per-call tracing capture of sqlx notices in driver/; not n/a (D205), built traceless (D960); unrecognized OID typed error pinned | decisions/D1819.md |
+| D1820 | coord | BE range/uuid audit: range rows stay deferred (D960); schema-dump/type_cast_for_schema not na(R10): build (D129, D205); 4 ui probes → compile-fail | decisions/D1820.md |
+| D1821 | coord | resolver test_pool_config_with_invalid_type → compile-fail (ui:ar_resolver_invalid_type, AR) | decisions/D1821.md |
+| D1822 | coord | encryptor decrypt-non-string and encrypt-custom-class → compile-fail (AH probes); string attribute names: build, not n/a | decisions/D1822.md |
+| D1823 | coord | fixtures test_nil_raises → compile-fail (be_fixture_nil_label); composite fixture accessor: build, drop probe | decisions/D1823.md |
+| D1824 | coord | sqlite3 test_connection_no_db, test_bad_timeout → compile-fail (BE probes) | decisions/D1824.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |

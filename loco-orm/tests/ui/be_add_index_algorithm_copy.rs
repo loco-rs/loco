@@ -6,3 +6,4 @@ fn up(s: &mut Schema) {
     s.add_index("people", "last_name").concurrently("copy");
 }
 fn main() {}
+// probe-expects: E0599

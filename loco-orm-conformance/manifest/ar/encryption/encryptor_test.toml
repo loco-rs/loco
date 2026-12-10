@@ -20,9 +20,9 @@ area = "encryption"
 ruby = "test_trying_to_decrypt_something_else_than_a_string_will_raise_a_Decryption_error"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "na(R17)"
-decision = "D1815"
-tags = ["d1815:was:deferred(encryption)"]
+status = "compile-fail"
+decision = "D1822"
+tags = ["d1822:was:na(R17)", "ui:ah_enc_decrypt_non_string", "d1815:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__encryptor__test_decrypt_an_invalid_string_will_raise_a_decryption_error"
@@ -76,9 +76,9 @@ area = "encryption"
 ruby = "test_trying_to_encrypt_custom_classes_raises_a_ForbiddenClass_exception"
 class = "ActiveRecord::Encryption::EncryptorTest"
 kind = "test"
-status = "na(R17)"
-decision = "D1815"
-tags = ["d1815:was:deferred(encryption)"]
+status = "compile-fail"
+decision = "D1822"
+tags = ["d1822:was:na(R17)", "ui:ah_enc_encrypt_custom_class", "d1815:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__encryptor__test_store_custom_metadata_with_the_encrypted_data_accessible_by_the_key_provider"

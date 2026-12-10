@@ -6,3 +6,4 @@ fn up(s: &mut Schema) {
     s.remove_index("people", "last_name").if_exists("last_name");
 }
 fn main() {}
+// probe-expects: E0599
