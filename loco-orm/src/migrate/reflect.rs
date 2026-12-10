@@ -157,9 +157,6 @@ pub struct DbColumn {
     pub serial: bool,
     /// The catalog's own text of the default, before it is read into `default`.
     pub default_sql: Option<String>,
-    /// The column's own collation (`"C"`, `NOCASE`), `None` for the type's default
-    /// (Rails `column.collation`).
-    pub collation: Option<String>,
 }
 
 impl DbColumn {
@@ -724,9 +721,6 @@ impl<E: Executor> SchemaReader<'_, E> {
                     c.generated = Some(sqlite_generated_expr(&sql, &c.name).unwrap_or_default());
                     c.generated_virtual = hidden == 2;
                 }
-                c.collation = r
-                    .get_string(8)?
-                    .and_then(|sql| sqlite_collation(&sql, &c.name));
                 out.push((table, c));
             }
         }
@@ -1689,7 +1683,6 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         identity: false,
         serial: false,
         default_sql: None,
-        collation: None,
     }
 }
 
