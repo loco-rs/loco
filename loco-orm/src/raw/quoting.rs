@@ -85,3 +85,74 @@ pub fn type_cast(value: Bind, dialect: Dialect) -> Bind {
         other => other,
     }
 }
+
+/// Rails' PostgreSQL `columns_for_distinct(columns, orders)`: each non-blank order expression with
+/// its `ASC`/`DESC` and `NULLS FIRST`/`NULLS LAST` modifiers removed, as `expr AS alias_N`, ahead of
+/// `columns`. PostgreSQL requires every `ORDER BY` expression of a `SELECT DISTINCT` in its list.
+#[must_use]
+pub fn columns_for_distinct(columns: &str, orders: &[&str]) -> String {
+    let mut parts: Vec<String> = orders
+        .iter()
+        .map(|order| strip_order_modifiers(order))
+        .filter(|order| !order.trim().is_empty())
+        .enumerate()
+        .map(|(i, order)| format!("{order} AS alias_{i}"))
+        .collect();
+    parts.push(columns.to_string());
+    parts.join(", ")
+}
+
+/// `gsub(/\s+(?:ASC|DESC)\b/i, "").gsub(/\s+NULLS\s+(?:FIRST|LAST)\b/i, "")`.
+fn strip_order_modifiers(order: &str) -> String {
+    let without_direction = remove_keyword(order, &["ASC", "DESC"], false);
+    remove_keyword(&without_direction, &["FIRST", "LAST"], true)
+}
+
+/// Remove every `\s+WORD\b` (or, with `nulls`, `\s+NULLS\s+WORD\b`) match, ASCII case-insensitive.
+fn remove_keyword(text: &str, words: &[&str], nulls: bool) -> String {
+    let bytes = text.as_bytes();
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_whitespace() {
+            let mut j = i;
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            let mut k = j;
+            let mut ok = true;
+            if nulls {
+                ok = text[k..].len() >= 5 && text[k..k + 5].eq_ignore_ascii_case("NULLS");
+                if ok {
+                    k += 5;
+                    let ws = k;
+                    while k < bytes.len() && bytes[k].is_ascii_whitespace() {
+                        k += 1;
+                    }
+                    ok = k > ws;
+                }
+            }
+            if ok {
+                for w in words {
+                    let end = k + w.len();
+                    if end <= bytes.len()
+                        && text.is_char_boundary(end)
+                        && text[k..end].eq_ignore_ascii_case(w)
+                        && bytes.get(end).is_none_or(|b| !is_word(*b))
+                    {
+                        i = end;
+                        break;
+                    }
+                }
+                if i >= k {
+                    continue;
+                }
+            }
+        }
+        let ch = text[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}

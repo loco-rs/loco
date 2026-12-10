@@ -152,7 +152,17 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         }
         out.push(" */ ");
     }
-    if ast.distinct {
+    if !ast.distinct_on.is_empty() {
+        if D::DIALECT != Dialect::Postgres {
+            return Err(Error::Unsupported {
+                feature: "DISTINCT ON",
+                dialect: D::DIALECT,
+            });
+        }
+        out.push("DISTINCT ON (");
+        list_w(out, &ast.distinct_on, |o, n| expr::<D, S>(n, o))?;
+        out.push(") ");
+    } else if ast.distinct {
         out.push("DISTINCT ");
     }
     if bare {
@@ -247,9 +257,26 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
             out.push(" */");
         }
     }
-    if !ast.order.is_empty() {
+    let on = &ast.distinct_on;
+    let led = ast.order.len() >= on.len() && ast.order.iter().zip(on).all(|(o, n)| &o.expr == n);
+    let order: std::borrow::Cow<'_, [crate::ast::OrderAst]> = if on.is_empty() || led {
+        std::borrow::Cow::Borrowed(&ast.order[..])
+    } else {
+        // `DISTINCT ON` must lead the ORDER BY: put its expressions first.
+        let mut all: Vec<crate::ast::OrderAst> = on
+            .iter()
+            .map(|n| crate::ast::OrderAst {
+                expr: n.clone(),
+                desc: false,
+                nulls: None,
+            })
+            .collect();
+        all.extend(ast.order.iter().cloned());
+        std::borrow::Cow::Owned(all)
+    };
+    if !order.is_empty() {
         out.push(" ORDER BY ");
-        list_w(out, &ast.order, |o, order| {
+        list_w(out, &order, |o, order| {
             expr::<D, S>(&order.expr, o)?;
             o.push(if order.desc { " DESC" } else { " ASC" });
             match order.nulls {

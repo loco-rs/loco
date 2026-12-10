@@ -8655,3 +8655,27 @@ pub enum Mood { Happy, Sad }
 pub struct Person { pub id: Id<Person>, pub mood: Mood, pub past: Vec<Mood> }
 Person::filter(Person::mood.eq(Mood::Sad)).all(&db).await?;
 ```
+
+## 437. `columns_for_distinct` (D785)
+
+PostgreSQL requires every `ORDER BY` expression of a `SELECT DISTINCT` to be in the select list.
+`raw::quoting::columns_for_distinct(columns, orders)` is Rails' helper for it: each order expression,
+stripped of `ASC`/`DESC` and `NULLS FIRST`/`NULLS LAST` and skipping blanks, becomes `expr AS alias_N`
+ahead of `columns`.
+
+```rust,ignore
+columns_for_distinct("posts.id", &["posts.created_at desc nulls last"]);
+// "posts.created_at AS alias_0, posts.id"
+```
+
+## 438. `distinct_on` (D786)
+
+`Query::distinct_on(cols)` writes PostgreSQL `SELECT DISTINCT ON (cols)`: the first row of each group.
+PostgreSQL requires the `ORDER BY` to start with those expressions, so when the ordering does not,
+they are prepended ascending (Rails' `columns_for_distinct` behaviour). SQLite answers
+`Error::Unsupported`.
+
+```rust,ignore
+// the highest-scoring post of each author
+Post::query().distinct_on(Post::author).order_by(Post::score.desc()).all(&db).await?;
+```
