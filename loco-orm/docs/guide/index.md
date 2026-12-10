@@ -402,4 +402,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 553 | [Commit callback order: `run_after_transaction_callbacks_in_order_defined` (XB, D2108)](callbacks-and-validations.md#553-commit-callback-order-run_after_transaction_callbacks_in_order_defined-xb-d2108) | callbacks-and-validations |
 | 554 | [A text enum whose key is not its stored text: `#[label]` (XI, D2801)](models-and-types.md#554-a-text-enum-whose-key-is-not-its-stored-text-label-xi-d2801) | models-and-types |
 
-| 554 | [Promises chained with `then` (XB, D2110)](querying.md#554-promises-chained-with-then-xb-d2110) | querying |
+| 555 | [Promises chained with `then` (XB, D2110)](querying.md#555-promises-chained-with-then-xb-d2110) | querying |
