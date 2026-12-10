@@ -272,9 +272,6 @@ pub fn boolean(text: &str) -> Option<bool> {
 }
 
 fn ymd(year: i32, mon: u32, day: u32) -> Option<NaiveDate> {
-    if year == 0 {
-        return None;
-    }
     NaiveDate::from_ymd_opt(year, mon, day)
 }
 
@@ -294,6 +291,14 @@ pub fn date(text: &str) -> Option<NaiveDate> {
         return ymd(p[0].parse().ok()?, p[1].parse().ok()?, p[2].parse().ok()?);
     }
     let t = text.trim();
+    // `Date._parse` takes the date out of a longer text and accepts one-digit parts: `2020-1-2`,
+    // `2020-01-02 10:00`.
+    let head = t.split([' ', 'T']).next().unwrap_or(t);
+    if head.matches('-').count() == 2 && head.bytes().all(|b| b.is_ascii_digit() || b == b'-') {
+        if let Ok(d) = NaiveDate::parse_from_str(head, "%Y-%m-%d") {
+            return ymd(d.year(), d.month(), d.day());
+        }
+    }
     for format in ["%Y/%m/%d", "%Y.%m.%d", "%d %b %Y", "%b %d %Y", "%b %d, %Y", "%B %d %Y", "%B %d, %Y", "%d %B %Y"] {
         if let Ok(d) = NaiveDate::parse_from_str(t, format) {
             return ymd(d.year(), d.month(), d.day());

@@ -343,7 +343,9 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::Double => "double".to_owned(),
         ColType::Decimal(Some((p, s))) if pg => format!("numeric({p}, {s})"),
         ColType::Decimal(None) if pg => "numeric".to_owned(),
-        ColType::Decimal(Some((p, s))) => format!("decimal({p}, {s})"),
+        // Rails writes `decimal(10,2)` on SQLite, and its reader finds the scale in that spelling only
+        // (`extract_scale` does not skip a space): a Rails model over `decimal(10, 2)` has no scale.
+        ColType::Decimal(Some((p, s))) => format!("decimal({p},{s})"),
         ColType::Decimal(None) => "decimal".to_owned(),
         ColType::String(Some(n)) => format!("varchar({n})"),
         ColType::Char(n) => format!("char({n})"),
