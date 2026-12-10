@@ -58,7 +58,7 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 #[model]
 #[has_many(posts: Post)]
 #[has_many(comments: Comment)]
@@ -73,7 +73,7 @@ pub struct Author {
     pub created_at: Timestamp,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 #[model]
 #[belongs_to(author: Author)]
 #[has_many(comments: Comment)]
@@ -90,7 +90,7 @@ pub struct Post {
     pub created_at: Timestamp,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 #[model]
 #[belongs_to(post: Post)]
 #[belongs_to(author: Author)]

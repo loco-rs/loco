@@ -18,5 +18,6 @@ decimal, a boolean, a timestamp and a `json` column (`posts.meta`). PostgreSQL a
 | J09 | a list with includes |
 | J10 | `except:` on every level of an include |
 | J11 | PG jsonb document write/read/serialize (`{"skipped":"postgres-only"}` on SQLite) |
+| J12 | `methods:` inside an `include:` entry (has_many and belongs_to) |
 
 Loco side: `Serializable` / `Spec` / `to_json_list` (`loco-orm/src/serializable.rs`).

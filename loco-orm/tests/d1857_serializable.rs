@@ -65,3 +65,39 @@ fn nil_included_relation_has_no_key() {
         .unwrap();
     assert_eq!(json, r#"{"id":1}"#);
 }
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[model(table = "d1857_m_authors")]
+pub struct MAuthor {
+    pub id: Id<MAuthor>,
+    pub name: String,
+}
+
+#[derive(serde::Serialize)]
+#[model(table = "d1857_m_posts")]
+#[belongs_to(author: MAuthor)]
+pub struct MPost {
+    pub id: Id<MPost>,
+    pub author_id: Id<MAuthor>,
+}
+
+#[test]
+fn methods_inside_an_include() {
+    #[derive(serde::Serialize)]
+    struct Loaded<'a> {
+        id: i64,
+        author: &'a MAuthor,
+        authors: Vec<&'a MAuthor>,
+    }
+    let a = MAuthor { id: Id::new(2), name: "bo".into() };
+    let loaded = Loaded { id: 1, author: &a, authors: vec![&a, &a] };
+    let spec = Spec::<MAuthor>::new()
+        .only(MAuthor::name)
+        .method("shout", |a: &MAuthor| a.name.to_uppercase());
+    let json = Serializable::<_, MPost>::of(&loaded)
+        .only(MPost::id)
+        .include(MPost::author, spec)
+        .to_json()
+        .unwrap();
+    assert_eq!(json, r#"{"id":1,"author":{"name":"bo","shout":"BO"}}"#);
+}

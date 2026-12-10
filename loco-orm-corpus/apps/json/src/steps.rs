@@ -27,6 +27,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("J09", |db| Box::pin(j09(db))),
     ("J10", |db| Box::pin(j10(db))),
     ("J11", |db| Box::pin(j11(db))),
+    ("J12", |db| Box::pin(j12(db))),
 ];
 
 fn pg() -> bool {
@@ -234,4 +235,30 @@ async fn j11(db: &Db) -> Value {
         .unwrap();
     let back = PostDoc::find(Id::new(1), db).await.unwrap();
     json!({"in": doc, "out": val(Serializable::new(&back).to_json())})
+}
+
+/// J12 `methods:` inside an `include:` entry, on a has_many and a belongs_to, with `only`.
+async fn j12(db: &Db) -> Value {
+    let post = Post::query()
+        .with(Post::author)
+        .with(Post::comments)
+        .find(Id::new(1), db)
+        .await
+        .unwrap();
+    let s = Serializable::<_, Post>::of(&post)
+        .only(Post::id)
+        .include(
+            Post::author,
+            Spec::new().only(Author::name).method("display_name", |a: &Author| {
+                format!("{} <{}>", a.name, a.email.as_deref().unwrap_or("-"))
+            }),
+        )
+        .include(
+            Post::comments,
+            Spec::new()
+                .only(Comment::id)
+                .method("loud", |c: &Comment| c.body.to_uppercase())
+                .method("score_or_zero", |c: &Comment| c.score.unwrap_or(0)),
+        );
+    val(s.to_json())
 }

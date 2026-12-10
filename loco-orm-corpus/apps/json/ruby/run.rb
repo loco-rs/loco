@@ -14,6 +14,8 @@ IS_PG = DIALECT == :postgres
 class Author < ActiveRecord::Base
   has_many :posts
   has_many :comments
+
+  def display_name = "#{name} <#{email || '-'}>"
 end
 
 class Post < ActiveRecord::Base
@@ -27,6 +29,9 @@ end
 class Comment < ActiveRecord::Base
   belongs_to :post
   belongs_to :author, optional: true
+
+  def loud = body.upcase
+  def score_or_zero = score || 0
 end
 
 class PostDoc < ActiveRecord::Base
@@ -120,6 +125,13 @@ STEPS["J11"] = lambda do
   doc = { "a" => 1, "b" => [true, nil, { "c" => "d" }], "z" => { "y" => { "x" => 0.5 } } }
   PostDoc.create!(post_id: 1, doc: doc)
   { in: doc, out: js(PostDoc.find(1)) }
+end
+
+STEPS["J12"] = lambda do
+  js(Post.includes(:author, :comments).find(1),
+     only: [:id],
+     include: { author: { only: [:name], methods: [:display_name] },
+                comments: { only: [:id], methods: %i[loud score_or_zero] } })
 end
 
 STEPS.each do |id, f|
