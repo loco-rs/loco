@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/primary_class_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "primary_class__test_application_record_is_used_if_no_primary_class_is_set"

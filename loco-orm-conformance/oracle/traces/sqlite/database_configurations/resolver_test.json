@@ -1,0 +1,692 @@
+{
+  "file": "test/cases/database_configurations/resolver_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_encoded_password",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_encoded_password",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "am@z1ng_p@ssw0rd#!",
+          "value": "am@z1ng_p@ssw0rd#!",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_pool_config_with_invalid_type",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_pool_config_with_invalid_type",
+      "line": 146,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "TypeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "TypeError",
+            "message": "Invalid type for configuration. Expected Symbol, String, or Hash. Got #<Object:0x00007fa08238ff70>"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_absolute_path_for_sqlite3",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_absolute_path_for_sqlite3",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "/foo_test",
+          "value": "/foo_test",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_from_environment",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_from_environment",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":host": "foo",
+            ":encoding": "utf8"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":host": "foo",
+            ":encoding": "utf8"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_host_db",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_host_db",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":database": "bar",
+            ":host": "foo",
+            ":encoding": "utf8"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":database": "bar",
+            ":host": "foo",
+            ":encoding": "utf8"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_host_no_db",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_host_no_db",
+      "line": 69,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":host": "foo",
+            ":encoding": "utf8"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":host": "foo",
+            ":encoding": "utf8"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_invalid_adapter",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_invalid_adapter",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::AdapterNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::AdapterNotFound",
+            "message": "Database configuration specifies nonexistent 'ridiculous' adapter. Available adapters are: abstract, fake, mysql2, postgresql, sqlite3, trilogy. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": "Database configuration specifies nonexistent 'ridiculous' adapter. Available adapters are: abstract, fake, mysql2, postgresql, sqlite3, trilogy. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters.",
+          "value": "Database configuration specifies nonexistent 'ridiculous' adapter. Available adapters are: abstract, fake, mysql2, postgresql, sqlite3, trilogy. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_memory_db_for_sqlite3",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_memory_db_for_sqlite3",
+      "line": 131,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": ":memory:",
+          "value": ":memory:",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_missing_scheme",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_missing_scheme",
+      "line": 78,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::DatabaseConfigurations::InvalidConfigurationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::DatabaseConfigurations::InvalidConfigurationError",
+            "message": "'{ default_env => foo }' is not a valid configuration. Expected 'foo' to be a URL string or a Hash."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_port",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_port",
+      "line": 94,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":port": 123,
+            ":host": "foo",
+            ":encoding": "utf8"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":port": 123,
+            ":host": "foo",
+            ":encoding": "utf8"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_relative_path_for_sqlite3",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_relative_path_for_sqlite3",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "foo_test",
+          "value": "foo_test",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_sub_key",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_sub_key",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":host": "foo",
+            ":encoding": "utf8"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":host": "foo",
+            ":encoding": "utf8"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_sub_key_for_sqlite3",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_sub_key_for_sqlite3",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "sqlite3",
+            ":database": "foo",
+            ":encoding": "utf8"
+          },
+          "value": {
+            ":encoding": "utf8",
+            ":adapter": "sqlite3",
+            ":database": "foo"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_sub_key_merges_correctly",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_sub_key_merges_correctly",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":host": "foo",
+            ":encoding": "utf8",
+            ":max_connections": "3"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":host": "foo",
+            ":max_connections": "3",
+            ":encoding": "utf8"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_sub_key_merges_correctly_when_query_param",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_sub_key_merges_correctly_when_query_param",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":user": "user",
+            ":password": "passwd",
+            ":dbname": "app"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":password": "passwd",
+            ":user": "user",
+            ":dbname": "app"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/resolver_test.rb::ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest#test_url_with_authority_for_sqlite3",
+      "class": "ActiveRecord::ConnectionAdapters::PoolConfig::ResolverTest",
+      "name": "test_url_with_authority_for_sqlite3",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "/foo_test",
+          "value": "/foo_test",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

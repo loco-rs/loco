@@ -23,8 +23,10 @@ pub struct DatabaseUrl {
     pub password: Option<String>,
     /// Database name (Postgres) or file path (SQLite; `:memory:` for in-memory).
     pub database: Option<String>,
-    /// Query parameters, in order, percent-decoded. `user`, `password` and `dbname` set the
-    /// matching field instead of being listed here.
+    /// Query parameters, in order, percent-decoded. `user` and `password` set the matching field
+    /// instead of being listed here. `dbname` stays a parameter, as Rails keeps it under its own
+    /// key (`resolver_test#test_url_sub_key_merges_correctly_when_query_param`); read it with
+    /// [`DatabaseUrl::database_name`].
     pub params: Vec<(String, String)>,
     /// A URL with a scheme this crate does not interpret (`jdbc:`, `http(s)://`), kept exactly
     /// as given, as Rails keeps it under the `url` key. Every other part is then empty.
@@ -104,7 +106,7 @@ impl DatabaseUrl {
                     // Rails maps a hyphenated scheme to its underscored adapter (`ibm-db` -> `ibm_db`).
                     let other = other.replace('-', "_");
                     return Err(bad(format!(
-                        "database configuration specifies nonexistent '{other}' adapter; available adapters are: postgresql, sqlite3"
+                        "Database configuration specifies nonexistent '{other}' adapter. Available adapters are: postgresql, sqlite3. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters."
                     )));
                 }
             }
@@ -166,7 +168,6 @@ impl DatabaseUrl {
             match key.as_str() {
                 "user" => out.user = Some(value),
                 "password" => out.password = Some(value),
-                "dbname" => out.database = Some(value),
                 _ => out.params.push((key, value)),
             }
         }
@@ -207,6 +208,12 @@ impl DatabaseUrl {
                     .map_err(|_| bad(format!("`{key}` must be a valid value, got `{v}`")))
             })
             .transpose()
+    }
+
+    /// The database to connect to: the path (`database`), else the `dbname` parameter.
+    #[must_use]
+    pub fn database_name(&self) -> Option<&str> {
+        self.database.as_deref().or_else(|| self.param("dbname"))
     }
 
     /// The value of query parameter `key`.

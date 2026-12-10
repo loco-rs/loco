@@ -168,3 +168,60 @@ where
     }
 }
 impl<X, U> Present<X, AsText<U>> for AsText<U> {}
+
+/// Read a store by key name (Rails `record.settings[:color]`, which is the same as `["color"]`, D2115):
+/// a typed store has one spelling of a key, a `&str`. An absent or null key is `None`; the NULL store
+/// of an `Option` is `None` for every key. `stored_keys` lists the keys the document holds.
+pub trait Stored {
+    /// The value under `key`, as JSON.
+    fn stored(&self, key: &str) -> Option<serde_json::Value>;
+    /// The keys the document holds, in document order.
+    fn stored_keys(&self) -> Vec<String>;
+}
+
+fn document<T: serde::Serialize>(value: &T) -> Option<serde_json::Map<String, serde_json::Value>> {
+    match serde_json::to_value(value) {
+        Ok(serde_json::Value::Object(map)) => Some(map),
+        _ => None,
+    }
+}
+
+impl<T: serde::Serialize> Stored for Serialized<T> {
+    fn stored(&self, key: &str) -> Option<serde_json::Value> {
+        document(&self.0)?.remove(key).filter(|v| !v.is_null())
+    }
+    fn stored_keys(&self) -> Vec<String> {
+        document(&self.0)
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_default()
+    }
+}
+
+impl<T: serde::Serialize> Stored for Json<T> {
+    fn stored(&self, key: &str) -> Option<serde_json::Value> {
+        document(&self.0)?.remove(key).filter(|v| !v.is_null())
+    }
+    fn stored_keys(&self) -> Vec<String> {
+        document(&self.0)
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_default()
+    }
+}
+
+impl<S: Stored> Stored for AsText<S> {
+    fn stored(&self, key: &str) -> Option<serde_json::Value> {
+        self.0.stored(key)
+    }
+    fn stored_keys(&self) -> Vec<String> {
+        self.0.stored_keys()
+    }
+}
+
+impl<S: Stored> Stored for Option<S> {
+    fn stored(&self, key: &str) -> Option<serde_json::Value> {
+        self.as_ref()?.stored(key)
+    }
+    fn stored_keys(&self) -> Vec<String> {
+        self.as_ref().map(Stored::stored_keys).unwrap_or_default()
+    }
+}

@@ -3014,7 +3014,7 @@ where
         } else {
             <X::Type as SqlType>::decode(row, at)?
         };
-        <Nullish<X, S, I> as Nullability>::wrap(value)
+        <Nullish<X, S, I> as Nullability>::wrap(value.map(X::post))
             .ok_or_else(|| Error::decode(at, "NULL in an expression typed NOT NULL"))
     }
 }
@@ -3208,6 +3208,13 @@ impl<S, M> Grouped<S, M> {
     #[must_use]
     pub const fn limit(mut self, n: u64) -> Self {
         self.ast.limit = Some(n);
+        self
+    }
+
+    /// Skip the first `n` groups (Rails `group(..).offset(n)`, D2117).
+    #[must_use]
+    pub const fn offset(mut self, n: u64) -> Self {
+        self.ast.offset = Some(n);
         self
     }
 

@@ -51,13 +51,35 @@ pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error>
         .execute(&mut *tx)
         .await?;
     }
-    for (region, shop, id, status, qty) in [(1i64, 1i64, 1i64, "open", 1i64), (1, 1, 2, "open", 2), (1, 2, 1, "done", 3), (2, 1, 1, "open", 4), (2, 2, 5, "done", 5)] {
+    for (region, shop, id, status, qty) in [
+        (1i64, 1i64, 1i64, "open", 1i64),
+        (1, 1, 2, "open", 2),
+        (1, 2, 1, "done", 3),
+        (2, 1, 1, "open", 4),
+        (2, 2, 5, "done", 5),
+    ] {
         sqlx::query("INSERT INTO tickets (region_id, shop_id, id, status, qty) VALUES (?,?,?,?,?)")
-            .bind(region).bind(shop).bind(id).bind(status).bind(qty).execute(&mut *tx).await?;
+            .bind(region)
+            .bind(shop)
+            .bind(id)
+            .bind(status)
+            .bind(qty)
+            .execute(&mut *tx)
+            .await?;
     }
-    for (id, author, book, stars) in [(1i64, 10i64, 1i64, 5i64), (2, 10, 1, 3), (3, 11, 1, 4), (4, 12, 2, 2)] {
+    for (id, author, book, stars) in [
+        (1i64, 10i64, 1i64, 5i64),
+        (2, 10, 1, 3),
+        (3, 11, 1, 4),
+        (4, 12, 2, 2),
+    ] {
         sqlx::query("INSERT INTO reviews (id, author_id, book_id, stars) VALUES (?,?,?,?)")
-            .bind(id).bind(author).bind(book).bind(stars).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(author)
+            .bind(book)
+            .bind(stars)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     Ok(())

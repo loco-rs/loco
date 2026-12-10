@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/adapters/abstract_mysql_adapter/mysql_enum_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "adapters__abstract_mysql_adapter__mysql_enum__test_should_not_be_unsigned"

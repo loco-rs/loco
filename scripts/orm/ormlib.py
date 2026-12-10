@@ -18,7 +18,8 @@ DIALECTS = ("sqlite", "postgres")
 # add attributes, serialization and misc); arel is its own area with its own shard set.
 IN_SCOPE = ("associations", "querying", "persistence", "callbacks",
             "transactions", "migrations", "validations",
-            "attributes", "serialization", "misc")
+            "attributes", "serialization", "misc",
+            "adapters", "fixtures", "encryption")
 AREAS = ("arel",) + IN_SCOPE
 
 STATUS_RE = re.compile(
