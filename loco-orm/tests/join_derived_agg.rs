@@ -56,7 +56,7 @@ const POSTGRES_DDL: [&str; 6] = [
      warehouse_id bigint NOT NULL, on_hand bigint NOT NULL, reserved bigint NOT NULL)",
 ];
 
-/// `Variant.left_joins("LEFT JOIN (SELECT .. GROUP BY variant_id) stock ON ..")
+/// `Variant.left_joins("LEFT OUTER JOIN (SELECT .. GROUP BY variant_id) stock ON ..")
 ///         .select("sku, COALESCE(stock.available, 0)")`, typed.
 async fn guide_left_join_subquery(db: &Db) -> Result<Vec<(String, i64)>> {
     let stock = Level::query()

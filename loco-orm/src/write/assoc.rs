@@ -804,26 +804,32 @@ where
     }
 
     /// Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own
-    /// delete, callbacks included, whatever `dependent` says. A record that is not a member of
-    /// this owner's collection is skipped: nothing is deleted and it is not returned. Answers
-    /// the records destroyed, by value (they have no write path left; Rails' `frozen?` has no
-    /// counterpart).
+    /// delete, callbacks included, whatever `dependent` says. No read: the record handed in is
+    /// destroyed as it is, and its owner is not checked (Rails `delete_records(.., :destroy)` is
+    /// `records.each(&:destroy!)`). Answers the records destroyed, by value (they have no write
+    /// path left; Rails' `frozen?` has no counterpart).
     pub async fn destroy<E>(&self, child: &R::Target, db: &E) -> Result<Vec<R::Target>>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.take(db, Some(&[child.key()]), Some(Dependent::Delete))
-            .await
+        self.take_given(
+            db,
+            Some(&[child.key()]),
+            Some(std::slice::from_ref(child)),
+            Some(Dependent::Delete),
+        )
+        .await
     }
 
     /// Destroy each of `children` (`collection.destroy([a, b])`), in one transaction, and answer
-    /// the records destroyed. A record that is not a member is skipped.
+    /// the records destroyed. Like [`destroy`](Self::destroy), with no read and no owner check.
     pub async fn destroy_many<E>(&self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         let keys: Vec<_> = children.iter().map(Keyed::key).collect();
-        self.take(db, Some(&keys), Some(Dependent::Delete)).await
+        self.take_given(db, Some(&keys), Some(children), Some(Dependent::Delete))
+            .await
     }
 
     /// Destroy every child (`collection.destroy_all`) and answer the records destroyed. The
@@ -841,10 +847,24 @@ where
         keys: Option<&[<R::Target as Keyed>::Key]>,
         how: Option<Dependent>,
     ) -> Result<Vec<R::Target>> {
+        self.take_given(db, keys, None, how).await
+    }
+
+    /// [`take`](Self::take) over records the caller holds: `collection.destroy(record)` destroys
+    /// the records it was handed, with no read and no ownership check (Rails
+    /// `delete_records(.., :destroy)` is `records.each(&:destroy!)`).
+    async fn take_given<E: Executor>(
+        &self,
+        db: &E,
+        keys: Option<&[<R::Target as Keyed>::Key]>,
+        given: Option<&[R::Target]>,
+        how: Option<Dependent>,
+    ) -> Result<Vec<R::Target>> {
         async fn run<R, E>(
             owner: &R::Source,
             key: &R::Key,
             keys: Option<&[<R::Target as Keyed>::Key]>,
+            given: Option<&[R::Target]>,
             how: Option<Dependent>,
             db: &E,
         ) -> Result<Vec<R::Target>>
@@ -854,13 +874,16 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            let found = members::<R, E>(key, keys, db).await?;
+            let found = match given {
+                Some(rows) => rows.to_vec(),
+                None => members::<R, E>(key, keys, db).await?,
+            };
             leave::<R, E>(owner, &found, how, db).await?;
             move_owner_counter::<R, E>(owner, -(found.len() as i64), db).await?;
             Ok(found)
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; self.owner, &key, keys, how)
+        in_tx!(db, run::<R, _>; self.owner, &key, keys, given, how)
     }
 
     /// Empty the collection without running the children's callbacks (`collection.clear`,
@@ -3117,18 +3140,20 @@ where
             // Only the join table is read (its target-key column, filtered by the owner key):
             // joining the target table would apply its scopes and hide join rows of targets
             // outside them, so `replace` would insert duplicates for those.
-            let current: HashSet<<R::Target as Keyed>::Key> =
-                habtm_linked_keys::<R, E>(hops, &owner, db)
-                    .await?
-                    .into_iter()
-                    .collect();
-            // A target listed twice is linked once; only the missing links are added.
+            let linked = habtm_linked_keys::<R, E>(hops, &owner, db).await?;
+            let current: HashSet<<R::Target as Keyed>::Key> = linked.iter().cloned().collect();
+            // A target listed twice is linked twice (Rails' `HasManyThroughAssociation#difference`
+            // counts occurrences; a habtm is a has_many through): only the missing links are
+            // added, the existing ones stay.
             let mut seen = HashSet::new();
-            let wanted: Vec<<R::Target as Keyed>::Key> = targets
-                .iter()
-                .map(Keyed::key)
-                .filter(|k| seen.insert(k.clone()))
-                .collect();
+            let mut have: std::collections::HashMap<<R::Target as Keyed>::Key, usize> =
+                std::collections::HashMap::new();
+            for k in &linked {
+                *have.entry(k.clone()).or_default() += 1;
+            }
+            for t in targets {
+                seen.insert(t.key());
+            }
             let leaving: Vec<Bind> = current
                 .iter()
                 .filter(|k| !seen.contains(*k))
@@ -3152,16 +3177,19 @@ where
             for target in &gone {
                 super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
-            let added: Vec<Bind> = wanted
-                .iter()
-                .filter(|k| !current.contains(*k))
-                .map(|k| k.to_bind())
-                .collect();
+            let mut added: Vec<Bind> = Vec::new();
+            let mut joining: Vec<&R::Target> = Vec::new();
+            for t in targets {
+                let k = t.key();
+                match have.get_mut(&k) {
+                    Some(n) if *n > 0 => *n -= 1,
+                    _ => {
+                        added.push(k.to_bind());
+                        joining.push(t);
+                    }
+                }
+            }
             let n = added.len() as u64;
-            let joining: Vec<&R::Target> = targets
-                .iter()
-                .filter(|t| added.contains(&t.key().to_bind()))
-                .collect();
             for target in &joining {
                 super::graph::before_add::<R>(owner_row, super::graph::Member::Stored(target))?;
             }
@@ -3369,7 +3397,7 @@ where
 }
 
 /// A key value as Rails prints it in an error message (`ID=1`, not `Id(1)`).
-fn key_text(bind: &crate::types::Bind) -> String {
+pub(super) fn key_text(bind: &crate::types::Bind) -> String {
     use crate::types::Bind;
     match bind {
         Bind::I16(v) => v.to_string(),

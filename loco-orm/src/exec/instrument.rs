@@ -111,6 +111,8 @@ pub struct Hooks {
     prepared_capacity: Capacity,
     /// The pool's dialect, to write values into a statement when it is not prepared.
     dialect: std::sync::OnceLock<super::Dialect>,
+    /// `default_timezone(Local)` (D1849).
+    local: std::sync::atomic::AtomicBool,
 }
 
 /// The registry's bound: sqlx's default statement cache size until `Db` sets the pool's.
@@ -295,6 +297,23 @@ impl Hooks {
         if let Some(active) = active {
             active.tag(statement, context);
         }
+        // `default_timezone :local` (D1849): the statement says so, and a timestamp is local wall time in
+        // the text SQLite stores and in a literal written into the SQL.
+        let local = self.local();
+        statement.local = local;
+        let dialect = self.dialect.get().copied();
+        if local
+            && (dialect == Some(super::Dialect::Sqlite)
+                || (!self.prepares_statements() && !statement.binds.is_empty()))
+        {
+            for bind in &mut statement.binds {
+                if let crate::types::Bind::Timestamp(v) = bind {
+                    *bind = crate::types::Bind::NaiveDateTime(
+                        v.with_timezone(&chrono::Local).naive_local(),
+                    );
+                }
+            }
+        }
         // `prepared_statements: false`: Rails writes the values into the SQL (D1901).
         if !self.prepares_statements()
             && !statement.binds.is_empty()
@@ -312,6 +331,15 @@ impl Hooks {
 
     pub fn set_dialect(&self, dialect: super::Dialect) {
         let _ = self.dialect.set(dialect);
+    }
+
+    pub fn set_local(&self, local: bool) {
+        self.local
+            .store(local, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub fn local(&self) -> bool {
+        self.local.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Rails `schema_cache.dump_to`: what the pool has read of the schema, as JSON text (the

@@ -700,3 +700,51 @@ implicit (`owner_id`) is checked; its error type is `blank` and its text `must e
 (`validates_presence_of`, `message: :required`).
 
 `loco-orm/tests/xf_validations.rs` runs this page on SQLite and Postgres.
+
+## 533. Callback order, `prepend`, and halting (XC, D1917)
+
+Rails keeps `before_save`, `around_save` and `after_save` in one list. A callback runs where it stands in it:
+`before`s front to back, an `around` nests everything behind it, `after`s back to front. Loco's `Chain` keeps
+that list per event (save, create, update, destroy), so a `before_save` written after an `around_save` runs
+after its before half, and an `around_save` written between two `after_save`s places its after half between
+them. Every `after_*` is registered at the front of its list, as Rails does (`ActiveModel::Callbacks`
+forces `prepend: true` on them): they still run in the order written, and an `after_*(prepend: true)` is
+the same as without.
+
+`before_save(prepend: true)` is `chain.prepend(|c| { c.before_save(..); })`: what the closure registers goes in
+front of everything registered so far, in the order written inside it. Two Rails statements are two `prepend`
+calls, the later one in front. `before_validation`, `validate`, `before_*`, `around_*` are what it moves;
+`after_commit` keeps `after_commit_prepend`.
+
+A callback that fails with `Error::aborted` is Rails' `throw(:abort)`: the write is `Err` (Rails answers
+`false`; the bang forms raise). Its message is `RecordNotSaved`'s, "Failed to save the record". A halt in
+`before_validation` or `after_validation` is `Error::Validation` with no errors ("Validation failed: ", Rails'
+`RecordInvalid`). `update_columns` is `.change()..no_touch().update_all(db)`: no callbacks, no validation, no
+`updated_at`.
+
+```rust,no_run
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::{Callbacks, Chain, Op};
+# fn demo(chain: &mut Chain<Author>) {
+chain
+    .before_save(|_| Ok(()))
+    .around_save(|_| Ok(Box::new(|_| Ok(()))))
+    // before_save :first, prepend: true
+    .prepend(|c| {
+        c.before_save(|_| Ok(()));
+    });
+# }
+```
+
+An `around_*` callback returns its after half, a `Finish` that takes `Option<&M>`: the stored row on the way
+out of a write that went through, `None` when an inner `before_*` halted or failed after the around began (Rails'
+`yield` returns and the code after it goes on). The halted write is still the `Err`; the after halves of the
+arounds that began run innermost first (D1848, D1917).
+
+## 535. Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)
+
+`numericality` files its errors in Rails' order whatever order the options are written in: the comparisons (`greater_than`,
+`greater_than_or_equal_to`, `equal_to`, `less_than`, `less_than_or_equal_to`, `other_than`), then `odd` / `even`, then `in`.
+`numericality(in_range = 1..=5)` is Rails' `in: 1..5`: one error `in` ("must be in 1..5"); `in` is a keyword, so the option is
+`in_range`, and only an inclusive range is offered. `#[validate(presence, when = f)]` / `unless = f` is `if:` / `unless:`:
+`f: fn(&Draft<Self>) -> bool` gates every rule of the field (`if` is a keyword too).

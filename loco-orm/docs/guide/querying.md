@@ -161,8 +161,8 @@ both, and for a model with a primary key `find`, `find_many` and `ids`.
 `Customer::filter(..).find_by(cond, db)` is `find_by` narrowed by a query.
 `find_many` takes any iterator of keys: an array, a `Vec`, or `ids.iter().copied()`.
 
-Rails `take` (any row, no order) is `.limit(1).all(db)`; Loco has no verb that
-returns an arbitrary row because the answer would differ between dialects.
+Rails `take` (any row, no order added) is `.take(db)`, `LIMIT 1` with no `ORDER BY`, and `take!` is
+`.take_required(db)` (`Error::NotFound` when no row matches).
 
 Composite keys are tuples: `Tagging::find((book, tag), db)` is `WHERE book_id = .. AND
 tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key does (§89 and

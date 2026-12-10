@@ -88,7 +88,7 @@ pub mod serialized;
 pub use integration::{
     parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam,
 };
-pub use model::{secure_token, SecureToken};
+pub use model::{bind_is_blank, secure_token, SecureToken};
 pub use password::{password, Passwords, SecurePassword};
 pub mod locale;
 pub mod messages;
@@ -115,16 +115,18 @@ pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::{
     after_all_commit, is_read_statement, set_strict_strings_by_default, CacheHit, CacheStats,
-    Cached, Clock, ConnectOptions, Connection, Db, DeprecatedAssociations, DeprecationMode,
-    Dialect, Executor, Expiry, ExplainRegistry, FixedClock, InTransaction, InstantiationEvent,
-    MessageVerifier, MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose,
-    QueuesCommit, Replica, Role, RoleDb, Savepoint, SessionValue, Signing, StatementEvent,
-    StrictLoadingAction, StrictLoadingEvent, Suppressed, SystemClock, Transact, Transaction,
-    TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
+    Cached, Clock, ConnectOptions, Connection, Db, DefaultTimezone, DeprecatedAssociations,
+    DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry, FixedClock, InTransaction,
+    InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch, Operation, PreventWrites,
+    Primary, Purpose, QueuesCommit, Replica, Role, RoleDb, Savepoint, SessionValue, Signing,
+    StatementEvent, StrictLoadingAction, StrictLoadingEvent, Suppressed, SystemClock, Transact,
+    Transaction, TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome,
+    TransactionState,
 };
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
-pub use exec::{Base, On, Registry, Routed, Scope, ShardKey};
+pub use exec::{AsyncDestroyer, DestroyJob};
+pub use exec::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
 pub use expr::{
     sanitize_like, Alias, Array, ArrayFuncs, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc,
     LikePattern, RawKey, RowCompare, Sort, Text, Window,
@@ -247,6 +249,7 @@ pub mod sql {
 pub mod __private {
     pub use crate::ast::{AssociationUse, UseContext};
     pub use crate::driver::Row;
+    pub use crate::error::ValidationErrors;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
         Db, Executor, MultiStatement, Primary, SingleStatement, Suits, Transaction,
@@ -277,12 +280,12 @@ pub mod __private {
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
-    pub use crate::model::{related_of, NPlusOneRecord, related_through_of, related_unscoped_of};
+    pub use crate::model::{bind_is_blank, secure_token, SecureToken};
+    pub use crate::model::{related_of, related_through_of, related_unscoped_of, NPlusOneRecord};
     pub use crate::model::{
         require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed,
         Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable,
     };
-    pub use crate::model::{secure_token, SecureToken};
     pub use crate::password::SecurePassword;
     pub use crate::query::LazyReads;
     pub use crate::query::Lockable;
@@ -308,16 +311,18 @@ pub mod __private {
     pub use crate::write::touch_parent_cols;
     pub use crate::write::Assignable;
     pub use crate::write::StampColumns;
+    pub use crate::write::{__validate_entries, NestedMany};
     pub use crate::write::{
         count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert,
         insert_only, insert_saved, remove_keyed_rows, remove_unkeyed_rows, retarget_keyed_row,
-        retarget_unkeyed_row, run_dependent, run_dependent_habtm, run_dependent_through,
-        touch_children, touch_parent, touch_parent_on, unique_taken, unique_value, valid_record_in,
-        validate_new, validate_new_with, Assoc, Attached, Belongs, BelongsBoth, BelongsMorph,
-        BelongsToOf, Built, Changes, Collection, Dependent, Destroy, Graph, HabtmKid, HabtmOf, Has,
-        HasManyOf, HasOneOf, InsertMany, IntoChild, Joined, Kid, Kids, ManyRows, Member, MorphVia,
-        NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Set, Through,
-        ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
+        retarget_unkeyed_row, run_dependent, run_dependent_async, run_dependent_habtm,
+        run_dependent_through, touch_children, touch_parent, touch_parent_on, unique_taken,
+        unique_value, valid_record_in, validate_new, validate_new_with, Assoc, Attached, Belongs,
+        BelongsBoth, BelongsMorph, BelongsToOf, Built, Changes, Collection, Dependent, Destroy,
+        Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, InsertMany, IntoChild, Joined, Kid,
+        Kids, ManyRows, Member, MorphVia, NewRow, NewValues, OneRow, Owner, Owns, Parent,
+        PartialRow, Pending, RelOf, Set, Through, ThroughJoin, ThroughManyOf, ThroughOneOf,
+        ThroughSource, Unset, SKIP_VALIDATION,
     };
     pub use crate::write::{
         nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,
