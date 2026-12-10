@@ -114,7 +114,8 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | CW | latest | |
 | CM | f5001847a | |
 | IN | 920988866 | |
-| EA | dab949b51 | |
+| EA | 9a432594c | encryption bucket mapped: 196 have tests by name, 15 inexpressible; running enc_* suites |
+| IN | c9c41a06a | D789 pg-infinity FromStr |
 | ST | 462029d38 | |
 | zen-cerf | 54fee257e | D1817 |
 
