@@ -149,3 +149,61 @@ async fn symbol_keys_load_and_an_integer_label_interpolates() -> Result<()> {
     assert_eq!(fx.get::<Author, _>("12", &db).await?.name, "label is 12");
     Ok(())
 }
+
+#[model(table = "bfr_cpk_orders", key = (shop_id, id))]
+pub struct CpkOrder {
+    pub shop_id: i64,
+    pub id: i64,
+    pub status: String,
+}
+
+#[tokio::test]
+async fn a_composite_key_row_is_found_by_label() {
+    use loco_orm::fixtures::composite_identify;
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    raw::execute(
+        "CREATE TABLE bfr_cpk_orders (shop_id integer NOT NULL, id integer NOT NULL, \
+         status text NOT NULL, PRIMARY KEY (shop_id, id))",
+    )
+    .run(&db)
+    .await
+    .unwrap();
+    let fx = Fixtures::new()
+        .table::<CpkOrder>(
+            "
+generated:
+  status: a
+given:
+  shop_id: 7
+  id: 9
+  status: b
+partial:
+  shop_id: 3
+  status: c
+",
+        )
+        .unwrap();
+    fx.load(&db).await.unwrap();
+    // The ids Rails generates for a composite key, one per column, both distinct.
+    let ids = composite_identify("generated", 2);
+    assert_eq!(
+        fx.composite_key::<CpkOrder>("generated").unwrap().0,
+        (ids[0], ids[1])
+    );
+    assert_ne!(ids[0], ids[1]);
+    assert_eq!(fx.composite_key::<CpkOrder>("given").unwrap().0, (7, 9));
+    // A partially filled row keeps what it gives and generates the rest.
+    let ids = composite_identify("partial", 2);
+    assert_eq!(
+        fx.composite_key::<CpkOrder>("partial").unwrap().0,
+        (3, ids[1])
+    );
+    let row = fx.get_composite::<CpkOrder, _>("given", &db).await.unwrap();
+    assert_eq!((row.shop_id, row.id, row.status.as_str()), (7, 9, "b"));
+    let row = fx
+        .get_composite::<CpkOrder, _>("partial", &db)
+        .await
+        .unwrap();
+    assert_eq!(row.status, "c");
+    assert!(fx.get_composite::<CpkOrder, _>("nope", &db).await.is_err());
+}
