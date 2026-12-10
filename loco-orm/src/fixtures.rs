@@ -626,7 +626,13 @@ impl Fixtures {
             column,
             names
                 .iter()
-                .map(|(n, v)| (*n, v.as_ref().map_or(EnumStored::Null, |v| EnumStored::Int(v.as_int()))))
+                .map(|(n, v)| {
+                    (
+                        *n,
+                        v.as_ref()
+                            .map_or(EnumStored::Null, |v| EnumStored::Int(v.as_int())),
+                    )
+                })
                 .collect(),
         ));
         self
@@ -650,8 +656,13 @@ impl Fixtures {
             .unwrap_or_else(|| {
                 panic!("fixtures: `enum_names_bool({table}.{column})` before its table")
             });
-        set.enums
-            .push((column, names.iter().map(|(n, v)| (*n, EnumStored::Bool(*v))).collect()));
+        set.enums.push((
+            column,
+            names
+                .iter()
+                .map(|(n, v)| (*n, EnumStored::Bool(*v)))
+                .collect(),
+        ));
         self
     }
 

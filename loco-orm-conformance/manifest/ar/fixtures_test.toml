@@ -1117,7 +1117,7 @@ area = "fixtures"
 ruby = "test_resolves_enums"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_foo"

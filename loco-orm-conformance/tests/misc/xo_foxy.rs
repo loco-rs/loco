@@ -647,25 +647,46 @@ async fn fixtures__test_resolves_enums() {
         )
         .enum_names(
             Book::language,
-            &[("english", Language::English), ("spanish", Language::Spanish), ("french", Language::French)],
+            &[
+                ("english", Language::English),
+                ("spanish", Language::Spanish),
+                ("french", Language::French),
+            ],
         )
         .enum_names(
             Book::author_visibility,
-            &[("visible", Visibility::Visible), ("invisible", Visibility::Invisible)],
+            &[
+                ("visible", Visibility::Visible),
+                ("invisible", Visibility::Invisible),
+            ],
         )
         .enum_names(
             Book::illustrator_visibility,
-            &[("visible", Visibility::Visible), ("invisible", Visibility::Invisible)],
+            &[
+                ("visible", Visibility::Visible),
+                ("invisible", Visibility::Invisible),
+            ],
         )
         .enum_names(
             Book::font_size,
-            &[("small", FontSize::Small), ("medium", FontSize::Medium), ("large", FontSize::Large)],
+            &[
+                ("small", FontSize::Small),
+                ("medium", FontSize::Medium),
+                ("large", FontSize::Large),
+            ],
         )
         .enum_names(
             Book::difficulty,
-            &[("easy", Difficulty::Easy), ("medium", Difficulty::Medium), ("hard", Difficulty::Hard)],
+            &[
+                ("easy", Difficulty::Easy),
+                ("medium", Difficulty::Medium),
+                ("hard", Difficulty::Hard),
+            ],
         )
-        .enum_names_bool(Book::boolean_status, &[("enabled", true), ("disabled", false)]);
+        .enum_names_bool(
+            Book::boolean_status,
+            &[("enabled", true), ("disabled", false)],
+        );
     fx.load(&tx).await.unwrap();
     let awdr: Book = fx.get("awdr", &tx).await.unwrap();
     let rfr: Book = fx.get("rfr", &tx).await.unwrap();
