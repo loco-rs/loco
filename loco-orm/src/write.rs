@@ -489,6 +489,7 @@ pub fn validate_new_rules<M: Model>(
     let (_, contexts) = take_marks(&mut values);
     match check_rules::<M>(&Draft::creating(&mut values).in_contexts(contexts)) {
         Err(Error::Validation(errors)) => Err(errors),
+        Err(Error::StrictValidation { errors, .. }) => Err(*errors),
         _ => Ok(()),
     }
 }
@@ -563,6 +564,11 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     }
     if errors.is_empty() {
         Ok(())
+    } else if let Some(message) = errors.strict_failure() {
+        Err(Error::StrictValidation {
+            message,
+            errors: Box::new(errors),
+        })
     } else {
         Err(Error::Validation(errors))
     }
@@ -584,6 +590,7 @@ fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::V
     }
     let outcome = match check_rules::<M>(draft) {
         Err(Error::Validation(errors)) => Err(errors),
+        Err(Error::StrictValidation { errors, .. }) => Err(*errors),
         _ => Ok(()),
     };
     // Rails runs `after_validation` whether or not the rules passed (D1118).
@@ -646,6 +653,11 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
     }
     if errors.is_empty() {
         Ok(())
+    } else if let Some(message) = errors.strict_failure() {
+        Err(Error::StrictValidation {
+            message,
+            errors: Box::new(errors),
+        })
     } else {
         Err(Error::Validation(errors))
     }
@@ -1126,10 +1138,10 @@ where
     for row in db.__fetch(statement).await? {
         let touched = P::__from_row(&row, 0)?;
         if P::HOOKED {
-            defer_settled::<P, E>(&touched, Op::Update, db)?;
             if let Some(chain) = P::__chain() {
                 chain.__touched(&touched)?;
             }
+            defer_settled::<P, E>(&touched, Op::Update, db)?;
         }
         if P::TOUCHES {
             touched.__touch_parents(None, false, db).await?;
@@ -1268,12 +1280,11 @@ where
 {
     let mut stamps: &[&'static str] = &[];
     let mut stamp = false;
-    let mut listening: Option<&[&'static str]> = None;
     if let Some(extra) = touch {
         let touchable = !(P::UPDATED_AT.is_empty() && extra.is_empty()) && !db.__no_touch(P::TABLE);
-        if touchable && listens_for::<P>() {
-            listening = Some(extra);
-        } else if touchable {
+        // Rails' counter update carries the stamps and the lock bump in its own `UPDATE`: nothing runs on the parent,
+        // not `after_touch`, not its commit callbacks, and its own `touch` parents are not touched (D2208).
+        if touchable {
             stamp = true;
             stamps = extra;
         }
@@ -1294,12 +1305,6 @@ where
     };
     let op = if delta < 0 { BinOp::Sub } else { BinOp::Add };
     let mut sets = vec![(column, base.binary(op, Node::Bind(amount)))];
-    // A parent with callbacks: the one `UPDATE .. RETURNING` carries the counter, the stamp and
-    // the lock bump, and the returned rows run `after_touch` (Rails fires it on the counter too).
-    if let Some(extra) = listening {
-        let counter = sets.remove(0);
-        return touch_rows_with::<P, E>(filter, extra, None, Some(counter), db).await;
-    }
     // Rails' counter updates (up and down) move the parent's lock version too. A parent being
     // deleted checks its own version before its dependents count down (`delete_in`).
     if let Some(lock) = P::LOCK_VERSION
@@ -1434,6 +1439,11 @@ where
             Ok(())
         }
         Dependent::DeleteAll | Dependent::Nullify => {
+            // A `has_one` loads its row and acts on it only when there is one (Rails `HasOneAssociation#delete`);
+            // a `has_many` sends its one statement whatever is there.
+            if R::KIND == "has_one" && !query.exists(db).await? {
+                return Ok(());
+            }
             let hops = R::hops();
             let [hop] = hops.as_slice() else {
                 return Err(Error::Unsupported {
@@ -1900,6 +1910,7 @@ pub(crate) fn plan_statements<M: Model>(
     for given in rows {
         let explicit: Vec<&'static str> = M::UPDATED_AT
             .iter()
+            .chain(M::CREATED_AT)
             .copied()
             .filter(|c| given.iter().any(|(name, _)| name == c))
             .collect();
@@ -2345,6 +2356,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 .in_full(),
         ) {
             Err(Error::Validation(errors)) => Err(errors),
+            Err(Error::StrictValidation { errors, .. }) => Err(*errors),
             _ => Ok(()),
         }
     }

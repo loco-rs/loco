@@ -3700,10 +3700,14 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - `#[label("red")]` on a text enum variant (D2801, guide §554): the Rails key (`label()`, `from_label`, `LABELS`) differs from the stored text (`#[stored("r")]`).
 - D2110 (XB): `Loading::then(f)` (Rails `Promise#then`): the mapped handle of a background query; `f` runs at the read and not at all when the query failed; guide §554.
 - D2111 (XB): `reload` of a strict-loading loaded record answers a strict record with nothing preloaded (Rails keeps `strict_loading?` across `reload`); guide §556.
+- D2904 (XJ): the strict-row `reload` (D2111) is emitted only for a model with a key; a `key = none` model broke the conformance and stockroom builds.
 - D2113 (XB): a typed `store` over text is `AsText<Serialized<T>>` (the empty store is NULL, as Rails); `Key::text_serialized` is its per-key dirty-tracking key; guide §558.
 - `clear_changes()` on a changeset (D2802, guide §556): Rails `clear_changes_information`.
+- D2208 (XC): a `belongs_to` with `counter_cache` and `touch` touches the parent in the counter's own `UPDATE` and nothing else runs on it (no `after_touch`, no commit callbacks, no cascade); a parent touched through a child's `touch` runs `after_touch` before its commit callbacks. Corpus `touchx`.
 
 - D2114 (XB): strict loading has an off switch: `LooseMark` heads a load set and wins over any strict mark (`Record::strict_loading_off()`, loaded `strict_loading_off()`, `Query::strict_loading_off()`); `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` makes a row lazy-load with strict `has_many` rows (inherent `related`); guide §560.
+- D2906/D2907 (XJ): corpus apps `joinsx2`, `polymorphicx3`; no library change. D2905: `Query::with_seeded` is a no-op (the implicit polymorphic inverse seeds).
+- D2908 (XJ): corpus app `callbacksorderx`; no library change.
 
 - D2115 (XB): `#[column(stored(k, ..))]` + `Model::stored_attributes()` (Rails `stored_attributes`) and the `Stored` trait (`stored("key")`, `stored_keys()`) for key-name reads of a store; guide §561.
 
@@ -3716,3 +3720,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - `DecimalAttr<P, S>`, `BooleanAttr`, `DateAttr`, `JsonAttr` attribute types; `cast::date` reads `DD/MM/YYYY` and `YYYYMMDD`; an `initial` that the database does not supply is a change of a new record (D2803, guide §560).
 
 - D2119 (XB): conformance ports of the encryption rows against the Rails recordings (`loco-orm-conformance/tests/encryption`); oracle helpers `check_held` / `check_raised` (opaque and volatile values, `Encryption::Errors` classes mappings.toml does not map); `perturb` now corrupts `__binary`; `Key::derive_from_with(digest)`.
+- D2209 (XC): corpus `nestedattrsx2` (has_one replace, allow_destroy on has_one, `_destroy` with `reject_if`, several `index_errors`, `limit` counting attributes, nested saves in a failing transaction): 0 diffs, no defect.
+- D2210 (XC): a `has_one` with `dependent: :delete` / `:nullify` writes only when a row exists (Rails loads it first); a `has_many` sends its statement regardless. Corpus `dependentx2`.
+- `Numeric for Decimal` (`numericality(greater_than = Decimal::ZERO)`); a `#[column(decimal(p, s))]` column casts to its scale in `select(col)` / `group_by` tuples (D2804, guide §565).
+- `#[validate(.., allow_nil, allow_blank, strict)]` on a field; `Error::StrictValidation` and `ValidationErrors::strict_failure` (D2805, guide §570).

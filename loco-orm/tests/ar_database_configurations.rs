@@ -37,7 +37,7 @@ row!(
             message.contains("nonexistent 'ridiculous' adapter"),
             "{message}"
         );
-        assert!(message.contains("available adapters are"), "{message}");
+        assert!(message.contains("Available adapters are"), "{message}");
     }
 );
 row!(
@@ -88,8 +88,8 @@ row!(
         assert_eq!(got.host, None);
         assert_eq!(got.user.as_deref(), Some("user"));
         assert_eq!(got.password.as_deref(), Some("passwd"));
-        assert_eq!(got.database.as_deref(), Some("app"));
-        assert!(got.params.is_empty());
+        assert_eq!(got.database_name(), Some("app"));
+        assert_eq!(got.param("dbname"), Some("app"));
     }
 );
 row!(

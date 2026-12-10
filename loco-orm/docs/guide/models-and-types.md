@@ -26,6 +26,7 @@ Sections keep the numbers they have always had; other pages and the SPEC cite th
 - [431. Lenient `UuidAttr` and `ArrayAttr<T>` casts (IN, D777)](#431-lenient-uuidattr-and-arrayattrt-casts-in-d777)
 - [432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard (IN, D778)](#432-quoting-quote-quotestring-typecast-the-wide-integer-guard-in-d778)
 - [455. Named types you meet in signatures (SX, D1121)](#455-named-types-you-meet-in-signatures-sx-d1121)
+- [525. Time-zone-aware attributes (XG, D1838)](#525-time-zone-aware-attributes-xg-d1838)
 
 ## 17. Enums
 
@@ -1432,6 +1433,12 @@ let body = Serializable::new(&author)
 # Ok(()) }
 ```
 
+The keys come out as Rails lists them: in the order `only` names them, else in the model's column order, then each
+included relation in the order `include` names it. A Loco model's column order is its struct's field order (Rails reads
+the table), so declare the fields in the table's order, as `generate model` does. `Spec::method` names a computed key
+for an included level; `root("name")` wraps the outer object only, and an included relation never gets a root.
+`loco-orm-corpus/apps/jsonx2` runs these options against ActiveRecord (D2701).
+
 `only` beats `except`; an STI subtype's inheritance column is left out unless you ask for it; an included
 relation is filtered by its own `Spec`, never the parent's. `.root("author")` wraps the object under a key and
 `to_json_list(&authors, &spec, root)` renders a list. Key order is serde's. A relation that is nil has no key (an empty
@@ -1777,6 +1784,23 @@ SQLite, like Rails on SQLite, stores what it is given. `tests/xf_decimal_scale.r
 
 Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user, db)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token, db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
 
+## 525. Time-zone-aware attributes (XG, D1838)
+
+`loco_orm::rails_time::Zone` is Rails' `Time.zone` as a value (no ambient zone). The database keeps the UTC
+instant; the zone converts at the edges, as `time_zone_aware_attributes` does.
+
+```rust
+use loco_orm::rails_time::Zone;
+let pacific = Zone::named("America/Los_Angeles")?;
+let stored = pacific.parse("2016-07-01 10:15:00")?;            // assign: read in the zone, 17:15 UTC
+assert_eq!(pacific.local(stored).to_rfc3339(), "2016-07-01T10:15:00-07:00"); // read: shown in the zone
+# Ok::<(), loco_orm::rails_time::ZoneError>(())
+```
+
+`parse` follows `Time.zone.parse`: a string with its own offset keeps it; a wall time that happens twice is the
+earlier one and one that never happens moves on by the gap. Names are IANA. Tested on SQLite and PostgreSQL (scalar and
+`timestamptz[]`) in `tests/d1838_time_zone.rs`.
+
 ## 554. A text enum whose key is not its stored text: `#[label]` (XI, D2801)
 
 Rails' `enum :tag, { red: "r", blue: "b" }` keys a variant by one word and stores another. `#[stored("r")]` is the stored text; `#[label("red")]`
@@ -1824,6 +1848,20 @@ equal values are not a change (as before).
 Not mirrored: Rails' `:date` returns an Integer assigned to it unchanged (`born = 20260304`); a typed `Date` cannot hold it.
 `loco-orm/tests/xi_attr_builtin.rs` runs this on SQLite and Postgres; the corpus app `attrtypes2` (12 steps) diffs it against ActiveRecord.
 
-## 565. A coded column writes NULL for its default (XB, D2118)
+## 566. A coded column writes NULL for its default (XB, D2118)
 
 Rails' `serialize` writes NULL for a value equal to what the coder loads from NULL (`Type::Serialized#serialize`: `return if default_value?(value)`): an empty `Hash` for a JSON coder, and for a custom coder whatever `load(nil)` answers (`[]` for a CSV coder is NULL, not `""`). `Coded<C>` follows: a value whose `dump` equals the dump of `C::load(None)` is bound as NULL, so a cleared column and a never-set one are the same row. A stored document of the wrong type fails the read, a plain model over the table reads the stored text, `update_all` and `select(col)` go through the coder. `loco-orm-corpus/apps/serializex2` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 568. Decimals: projections take the column's scale, `numericality` takes a `Decimal` (XI, D2804)
+
+A `#[column(decimal(p, s))]` column casts what a projection reads to its scale, as Rails casts a plucked value with the column type:
+`Line::query().select(Line::price)` and a `group_by` tuple read `19.995` (which SQLite keeps when an expression wrote it) as `19.99`
+(the model read already did). `numericality(greater_than = Decimal::ZERO, less_than_or_equal_to = d("99.99"))` works on a `Decimal` column; the
+bound is written as a `Decimal`, and the message names it (`must be greater than 0`). `serializable::decimal_opt` is the `serialize_with` that
+writes a decimal as Rails' `as_json` does (`"20.0"`).
+
+`sum` of a decimal column is a `Decimal` (0 over no rows with `unwrap_or`), `avg_decimal(col)` an exact `Decimal`, `average` of a float column
+an `f64`; a raw SQL expression sum (`sum(price * qty)`) is a `Decimal` here on both dialects, where Rails answers a `Float` on SQLite and a `BigDecimal` on PostgreSQL.
+Text that is not a number (`"abc"`) is never a `Decimal`: `cast::decimal` reads it as `0`, so Rails' `is not a number` has no typed counterpart.
+`loco-orm/tests/xi_decimal_read.rs` runs this on SQLite and Postgres; the corpus app `decimalx` (10 steps) diffs rounding on write, reads, aggregates, `where`
+with text / decimals / floats, numericality, expressions in `update_all`, ordering and grouping, and JSON against ActiveRecord.
