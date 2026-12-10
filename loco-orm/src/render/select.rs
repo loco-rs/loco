@@ -14,7 +14,7 @@
 
 use super::compound::{compound, lock_clause, with_clause};
 use super::dialect::{Postgres, SqlDialect, Sqlite};
-use super::expr::{expr, list_w, table_ref, window_body, R};
+use super::expr::{condition, expr, list_w, table_ref, window_body, R};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{Node, Nulls, SelectAst, Statement};
 use crate::error::{Dialect, Error};
@@ -261,7 +261,7 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     }
     if let Some(filter) = &ast.filter {
         out.push(" WHERE ");
-        expr::<D, S>(filter, out)?;
+        condition::<D, S>(filter, out)?;
     }
     if !ast.group_by.is_empty() {
         out.push(" GROUP BY ");
@@ -269,7 +269,7 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     }
     if let Some(having) = &ast.having {
         out.push(" HAVING ");
-        expr::<D, S>(having, out)?;
+        condition::<D, S>(having, out)?;
     }
     if !ast.windows.is_empty() {
         out.push(" WINDOW ");

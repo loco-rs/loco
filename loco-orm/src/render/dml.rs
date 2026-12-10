@@ -4,7 +4,7 @@
 #![allow(dead_code)] // routed from mod.rs
 
 use super::dialect::{Postgres, SqlDialect, Sqlite};
-use super::expr::{expr, list_w, table_ref};
+use super::expr::{condition, expr, list_w, table_ref};
 use super::select::{redundant_wrapper_with, select_into};
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::{
@@ -48,7 +48,7 @@ fn update_into<D: SqlDialect, S: Sink>(ast: &UpdateAst, out: &mut S) -> Out<()> 
     })?;
     if let Some(filter) = &ast.filter {
         out.push(" WHERE ");
-        expr::<D, S>(filter, out)?;
+        condition::<D, S>(filter, out)?;
     }
     returning(out, &ast.returning);
     Ok(())
@@ -91,7 +91,7 @@ fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) ->
     }
     if let Some(filter) = &ast.select.filter {
         out.push(" WHERE ");
-        expr::<D, S>(filter, out)?;
+        condition::<D, S>(filter, out)?;
     }
     Ok(())
 }
@@ -108,7 +108,7 @@ fn delete_into<D: SqlDialect, S: Sink>(
     table_ref(out, ast.table);
     if let Some(filter) = &ast.filter {
         out.push(" WHERE ");
-        expr::<D, S>(filter, out)?;
+        condition::<D, S>(filter, out)?;
     }
     Ok(())
 }
