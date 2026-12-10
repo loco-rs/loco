@@ -2511,3 +2511,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1833 | XB | deferred-audit part 1 (non-PG families): from_utf8_lossy, SQLite pragma value checks, restored adapter-alias lookup, stale ignore_case test fixed; deferred-audit-xb.md | decisions/D1833.md |
 | D1876 | XB | enumsx corpus app: EnumLabels, validate::enum_label, Option enum reads unknown stored value as None (supersedes D191 for Option); 14 steps, 0 diffs | decisions/D1876.md |
 | D1883 | XB | calcs corpus app (12 steps, 0 diffs): avg_distinct_decimal, REAL to Decimal 16-digit truncation | decisions/D1883.md |
+| D1894 | XB | composedof corpus app (9 steps, 0 diffs): composed_of traits and Attr<AttributeType> already cover it; nothing built | decisions/D1894.md |
