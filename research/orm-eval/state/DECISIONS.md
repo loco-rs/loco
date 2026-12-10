@@ -2346,3 +2346,6 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D1172 | HP | pg case_insensitive_test ported, no gap | decisions/D1172.md |
 | D1173 | HP | pg bind_parameter_test 6 rows ported, pass | decisions/D1173.md |
 | D1174 | HP | sqlite3 bind_parameter_test 6 rows ported; quote(Bool) now TRUE/FALSE per Rails | decisions/D1174.md |
+| D1175 | HP | sqlite3_adapter_test 12 exec/insert/transaction rows ported; SelectAll decodes by SQLite storage class | decisions/D1175.md |
+| D1176 | HP | sqlite3_adapter_test 6 DDL/primary-key rows ported, pass; raw-SQL tables not rebuildable (SPEC 10.6) | decisions/D1176.md |
+| D1177 | HP | sqlite3_adapter_test 6 index/AUTOINCREMENT/FK rows ported, pass | decisions/D1177.md |
