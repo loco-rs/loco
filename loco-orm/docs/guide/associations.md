@@ -704,11 +704,22 @@ statement until the save:
   `.attached(rel)`, `.targets(rel)` and `.ids(rel)` read the graph (Rails `size`, `to_a` and
   `book_ids` of a record that is not stored); `.save(db)` writes everything in one transaction.
 
-```rust,ignore
+```rust,no_run
+# fn main() {}
+# use loco_orm::{prelude::*, Graph};
+# #[model]
+# #[has_many(contracts: Contract)]
+# pub struct Company { pub id: Id<Company>, pub name: String }
+# #[model]
+# #[belongs_to(company: Company)]
+# pub struct Contract { pub id: Id<Contract>, pub company_id: Option<Id<Company>> }
+# async fn run(db: &Db, a: Contract, b: Contract) -> Result<()> {
 let graph = Graph::create(Company::new().name("Some Company"))
     .set_ids(Company::contracts, [a.id, b.id]);
 assert_eq!(graph.ids(Company::contracts), vec![a.id, b.id]); // nothing was read
 let company = graph.save(db).await?; // links both contracts to the new company
+# let _ = company;
+# Ok(()) }
 ```
 
 `ids(rel)` answers the keys `set_ids` was given, in order, and `[]` when none was. Rails' `loaded?`

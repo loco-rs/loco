@@ -85,7 +85,8 @@ table (`migrations.md` §7).
 The bookstore used throughout the guide:
 
 > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
-```rust,ignore
+```rust,no_run
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[db_enum(text)]
@@ -670,7 +671,8 @@ Field rules are attributes; they run before any statement of `create`, `update`,
 `insert_many` and `upsert_many`:
 
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,ignore
+```rust,no_run
+# fn main() {}
 use loco_orm::prelude::*;
 
 fn is_slug(s: &str) -> bool {
@@ -703,7 +705,7 @@ pub struct Article {
 A failed validation is `Error::Validation`:
 
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,ignore
+```rust,no_run
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
 let result = Review::new()
