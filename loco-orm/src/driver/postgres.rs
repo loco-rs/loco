@@ -143,7 +143,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Time => query.bind(None::<Time>),
                 LogicalType::Uuid => query.bind(None::<Uuid>),
                 LogicalType::Json => query.bind(None::<serde_json::Value>),
-                LogicalType::Pg(_) => query.bind(None::<String>),
+                LogicalType::Pg(_) | LogicalType::Enum(_) => query.bind(None::<String>),
                 LogicalType::Array(element) => match element {
                     Element::Bool => query.bind(None::<Vec<bool>>),
                     Element::SmallInt => query.bind(None::<Vec<i16>>),
@@ -156,6 +156,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Timestamp => query.bind(None::<Vec<Timestamp>>),
                     Element::Decimal => query.bind(None::<Vec<Decimal>>),
                     Element::Json => query.bind(None::<Vec<serde_json::Value>>),
+                    Element::Enum(..) => query.bind(None::<Vec<String>>),
                 },
             },
             Bind::Bool(v) => query.bind(v),
@@ -181,7 +182,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                     .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
             ),
             Bind::Json(v) => query.bind(v),
-            Bind::Pg(..) => {
+            Bind::Pg(..) | Bind::Enum(..) => {
                 return Err(Error::Configuration(
                     "a PostgreSQL value reached the driver without its cast".to_owned(),
                 ))
@@ -190,10 +191,11 @@ fn prepare(statement: Statement) -> Result<Query> {
                 // The elements as one typed vector, which the driver sends as an array.
                 macro_rules! typed {
                     ($variant:ident, $t:ty) => {{
-                        let mut out: Vec<$t> = Vec::with_capacity(items.len());
+                        let mut out: Vec<Option<$t>> = Vec::with_capacity(items.len());
                         for item in items {
                             match item {
-                                Bind::$variant(v) => out.push(v),
+                                Bind::$variant(v) => out.push(Some(v)),
+                                Bind::Null(_) => out.push(None),
                                 other => {
                                     return Err(Error::Configuration(format!(
                                         "array element {other:?} is not of the array's element type"
@@ -216,6 +218,11 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Timestamp => typed!(Timestamp, Timestamp),
                     Element::Decimal => typed!(Decimal, Decimal),
                     Element::Json => typed!(Json, serde_json::Value),
+                    Element::Enum(..) => {
+                        return Err(Error::Configuration(
+                            "an enum array reached the driver without its cast".to_owned(),
+                        ))
+                    }
                 }
             }
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
@@ -416,6 +423,52 @@ where
 
 fn fail(index: usize, error: impl std::fmt::Display) -> Error {
     Error::decode(index, error.to_string())
+}
+
+/// A whole array whose elements may be NULL, each as a [`Bind`] of the element type.
+pub(super) fn get_array_nullable(
+    row: &PgRow,
+    index: usize,
+    element: Element,
+) -> Result<Option<Vec<Option<Bind>>>> {
+    macro_rules! read {
+        ($t:ty, $wrap:expr) => {
+            row.try_get::<Option<Vec<Option<$t>>>, _>(index)
+                .map_err(|e| fail(index, e))?
+                .map(|items| items.into_iter().map(|v| v.map($wrap)).collect())
+        };
+    }
+    Ok(match element {
+        Element::Bool => read!(bool, Bind::Bool),
+        Element::SmallInt => read!(i16, Bind::I16),
+        Element::Integer => read!(i32, Bind::I32),
+        Element::BigInt => read!(i64, Bind::I64),
+        Element::Double => read!(f64, Bind::F64),
+        Element::Text => read!(String, Bind::Text),
+        Element::Uuid => read!(Uuid, Bind::Uuid),
+        Element::NaiveDateTime => read!(NaiveDateTime, Bind::NaiveDateTime),
+        Element::Timestamp => read!(Timestamp, Bind::Timestamp),
+        Element::Decimal => read!(Decimal, Bind::Decimal),
+        Element::Json => read!(serde_json::Value, Bind::Json),
+        Element::Enum(ty, _) => {
+            let Some(bytes) = get_raw(row, index)? else {
+                return Ok(None);
+            };
+            let bad = || fail(index, "malformed enum array");
+            let (_, items) = crate::types::parse_pg_binary_array(&bytes).ok_or_else(bad)?;
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(match item {
+                    None => None,
+                    Some(label) => Some(Bind::Enum(
+                        ty,
+                        String::from_utf8(label.to_vec()).map_err(|_| bad())?,
+                    )),
+                });
+            }
+            Some(out)
+        }
+    })
 }
 
 macro_rules! exact {

@@ -9774,6 +9774,7 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
     let mut int = false;
     let mut float = false;
+    let mut native: Option<syn::LitStr> = None;
     if !args.is_empty() {
         let metas =
             syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
@@ -9785,11 +9786,14 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 Meta::NameValue(pair) if pair.path.is_ident("crate") => {
                     krate = Some(crate_path(&pair.value)?);
                 }
+                // `native = "mood"`: a PostgreSQL `CREATE TYPE mood AS ENUM` column (D782).
+                Meta::NameValue(pair) if pair.path.is_ident("native") => {
+                    native = Some(syn::parse2(pair.value.to_token_stream())?);
+                }
                 _ => {
-                    // TODO(spec §2.4): `#[db_enum(native = "..")]`.
                     return Err(Error::new(
                         meta.span(),
-                        "only `#[db_enum(text)]`, `#[db_enum(int)]`, `#[db_enum(float)]` (and `crate = path`) are supported yet",
+                        "only `#[db_enum(text)]`, `#[db_enum(int)]`, `#[db_enum(float)]`, `#[db_enum(native = \"type_name\")]` (and `crate = path`) are supported",
                     ));
                 }
             }
@@ -9832,9 +9836,55 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         variants.push(variant.ident.clone());
         stored.push(text.unwrap_or_else(|| snake_case(&variant.ident.to_string())));
     }
+    let (logical, to_bind, from_text, label) = match &native {
+        Some(ty) => (
+            quote!(#p::LogicalType::Enum(#ty)),
+            quote!(#p::Bind::Enum(#ty, ::std::string::String::from(#p::DbEnum::as_db(self)))),
+            quote!(#p::Bind::Text(text) | #p::Bind::Enum(_, text)),
+            quote!(row.get_enum_label(index)?),
+        ),
+        None => (
+            quote!(#p::LogicalType::Text),
+            quote!(#p::Bind::Text(::std::string::String::from(#p::DbEnum::as_db(self)))),
+            quote!(#p::Bind::Text(text)),
+            quote!(row.get_string(index)?),
+        ),
+    };
+    // A native enum is also an array element: `Vec<Mood>` is `mood[]` (D783).
+    let array_item = native.as_ref().map(|ty| {
+        quote! {
+            impl #p::ArrayItem for #name {
+                const ELEMENT: #p::Element = #p::Element::Enum(#ty, ::core::concat!(#ty, "[]"));
+                fn decode_array(
+                    row: &#p::Row,
+                    index: usize,
+                ) -> #p::Result<::core::option::Option<::std::vec::Vec<Self>>> {
+                    let Some(items) = row.get_array_nullable(index, <Self as #p::ArrayItem>::ELEMENT)? else {
+                        return ::core::result::Result::Ok(::core::option::Option::None);
+                    };
+                    let mut out = ::std::vec::Vec::with_capacity(items.len());
+                    for item in items {
+                        match item.as_ref().and_then(<Self as #p::SqlType>::from_bind) {
+                            ::core::option::Option::Some(value) => out.push(value),
+                            ::core::option::Option::None => {
+                                return ::core::result::Result::Err(#p::Error::Decode {
+                                    model: "",
+                                    column: ::std::format!("#{}", index),
+                                    message: ::std::format!("not a value of `{}`", #name_text),
+                                })
+                            }
+                        }
+                    }
+                    ::core::result::Result::Ok(::core::option::Option::Some(out))
+                }
+            }
+        }
+    });
     Ok(quote! {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         #item
+
+        #array_item
 
         impl #p::DbEnum for #name {
             const VALUES: &'static [&'static str] = &[#(#stored,)*];
@@ -9852,18 +9902,18 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
 
         impl #p::SqlType for #name {
-            const LOGICAL: #p::LogicalType = #p::LogicalType::Text;
+            const LOGICAL: #p::LogicalType = #logical;
             fn to_bind(&self) -> #p::Bind {
-                #p::Bind::Text(::std::string::String::from(#p::DbEnum::as_db(self)))
+                #to_bind
             }
             fn from_bind(bind: &#p::Bind) -> ::core::option::Option<Self> {
                 match bind {
-                    #p::Bind::Text(text) => <#name as #p::DbEnum>::from_db(text),
+                    #from_text => <#name as #p::DbEnum>::from_db(text),
                     _ => ::core::option::Option::None,
                 }
             }
             fn decode(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
-                match row.get_string(index)? {
+                match #label {
                     ::core::option::Option::None => {
                         ::core::result::Result::Ok(::core::option::Option::None)
                     }
