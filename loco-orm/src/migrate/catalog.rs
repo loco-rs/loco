@@ -602,6 +602,7 @@ impl Catalog {
             }
             // Composite types are not tracked: no table rebuild depends on them.
             DdlOp::CreateType { .. }
+            | DdlOp::CreateRangeType { .. }
             | DdlOp::DropType { .. }
             | DdlOp::CreateDomain { .. }
             | DdlOp::DropDomain { .. } => {}

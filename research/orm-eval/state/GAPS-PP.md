@@ -853,3 +853,5 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | pg-numrange-infinity | EA | deferred (D714): no `Infinitable<Decimal>` bound, so a numrange with an infinite bound has no typed form (1 row, `type_cast_for_schema_with_infinity`) | D714 |
 | pg-numrange-infinity | EA | CLOSED (D715): `Infinitable<Decimal>` built; its row, like the rest of range_test, waits for an oracle trace | D715 |
 | pg-range-trace | EA | open (D715): no oracle trace is recorded for adapters/postgresql/range_test.rb, so its 61 rows cannot pass check(); features and native tests exist (D709, D712-D714) | D715 |
+
+- D1616 (CO): range/multirange queue closed. Residual deferred(pg-range) rows (tz-aware range attributes, Ruby-literal schema dumps, Ruby string coercion) are Ruby-layer semantics with no typed analogue; coordinator may mark them `n/a` in the manifest (not done here per D960).

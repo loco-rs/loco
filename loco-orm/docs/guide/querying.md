@@ -8710,6 +8710,9 @@ keep microseconds, and a `tstzrange` bound is an instant, so an offset given at 
 change what reads back. `PgRange<T>` holds finite bounds; for `infinity`/`-infinity` bounds use
 `PgRange<Infinitable<T>>` (`Date`, `NaiveDateTime`, `Timestamp`), which round-trips them (D1614). Reading
 an infinite bound into a finite `PgRange<T>` is a decode error, never a wrong value.
+A range over a subtype you define (`CREATE TYPE floatrange AS RANGE (subtype = float8)`, made in a
+migration with `create_range_type`) is `PgRange<CustomRange<R>>`, where `R` implements `CustomRangeType`
+(`NAME`, `MULTI_NAME`, `Subtype` = `f64` or `String`); the bound is `CustomRange(value)` (D1615).
 
 ```rust,ignore
 Span::new().tzs(vec![PgRange::from(a..b), PgRange::from(c..d)]).create(&db).await?;

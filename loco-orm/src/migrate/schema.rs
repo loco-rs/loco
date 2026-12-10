@@ -3725,6 +3725,32 @@ impl Schema {
         self.push(type_op(name, fields, true));
     }
 
+    /// A PostgreSQL range over a subtype, `CREATE TYPE name AS RANGE (subtype = ..)`
+    /// (`Error::Unsupported` on SQLite); inverse `drop_range_type`. `subtype_diff` names the
+    /// difference function GiST indexes use; `collation` the one a text subtype compares
+    /// under. Use it as a column with `t.composite(col, name)` and a
+    /// [`CustomRange`](crate::pg::CustomRange) field.
+    pub fn create_range_type(
+        &mut self,
+        name: &str,
+        subtype: ColType,
+        subtype_diff: Option<&str>,
+        collation: Option<&str>,
+    ) {
+        self.push(range_type_op(name, subtype, subtype_diff, collation, true));
+    }
+
+    /// Drop a range type (give how it was created); inverse `create_range_type`.
+    pub fn drop_range_type(
+        &mut self,
+        name: &str,
+        subtype: ColType,
+        subtype_diff: Option<&str>,
+        collation: Option<&str>,
+    ) {
+        self.push(range_type_op(name, subtype, subtype_diff, collation, false));
+    }
+
     /// Drop a composite type (give its fields); inverse `create_type`.
     pub fn drop_type<'a, I>(&mut self, name: &str, fields: I)
     where
@@ -4144,6 +4170,55 @@ fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
     }
 }
 
+fn range_type_op(
+    name: &str,
+    subtype: ColType,
+    subtype_diff: Option<&str>,
+    collation: Option<&str>,
+    create: bool,
+) -> Op {
+    let (diff, coll) = (
+        subtype_diff.map(str::to_owned),
+        collation.map(str::to_owned),
+    );
+    let recorded_create = RecordedOp::CreateRangeType {
+        name: name.to_owned(),
+        subtype: subtype.clone(),
+        subtype_diff: diff.clone(),
+        collation: coll.clone(),
+    };
+    let recorded_drop = RecordedOp::DropRangeType {
+        name: name.to_owned(),
+        subtype: subtype.clone(),
+        subtype_diff: diff.clone(),
+        collation: coll.clone(),
+    };
+    let created = DdlOp::CreateRangeType {
+        name: name.to_owned(),
+        subtype,
+        subtype_diff: diff,
+        collation: coll,
+    };
+    let dropped = DdlOp::DropType {
+        name: name.to_owned(),
+    };
+    if create {
+        Op::new(
+            recorded_create,
+            name,
+            vec![created],
+            Some((recorded_drop, vec![dropped])),
+        )
+    } else {
+        Op::new(
+            recorded_drop,
+            name,
+            vec![dropped],
+            Some((recorded_create, vec![created])),
+        )
+    }
+}
+
 fn view_op(name: &str, sql: &str, create: bool) -> Op {
     let recorded_create = RecordedOp::CreateView {
         name: name.to_owned(),
@@ -4300,6 +4375,7 @@ pub(super) fn validate(step: &DdlOp, limit: usize, errors: &mut Vec<String>) {
         DdlOp::CreateEnum { name, .. }
         | DdlOp::DropEnum { name, .. }
         | DdlOp::CreateType { name, .. }
+        | DdlOp::CreateRangeType { name, .. }
         | DdlOp::DropType { name }
         | DdlOp::CreateDomain { name, .. }
         | DdlOp::DropDomain { name }
