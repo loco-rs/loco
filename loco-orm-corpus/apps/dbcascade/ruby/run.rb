@@ -23,9 +23,9 @@ class KidDeferred < ActiveRecord::Base; self.table_name = "kids_deferred"; end
 def klass_label(err)
   case err
   when ActiveRecord::InvalidForeignKey then "foreign_key_violation"
-  when ActiveRecord::StatementInvalid then "foreign_key_violation:#{err.class}" if err.message =~ /foreign key/i
+  when ActiveRecord::StatementInvalid then "database"
   else "#{err.class}"
-  end || "#{err.class}"
+  end
 end
 
 def attempt
