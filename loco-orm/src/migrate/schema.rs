@@ -1169,8 +1169,8 @@ fn exclusion_op(b: &ExclusionBuilder, add: bool, by_name: bool) -> Op {
     }
 }
 
-/// A reference column (`bigint`, NOT NULL), its index and its foreign key to
-/// `<table>(id)`.
+/// A reference column (`bigint`, NOT NULL) and its index; `foreign_key(true)` adds the
+/// foreign key to `<table>(id)` (Rails' default is none).
 #[derive(Clone, Debug)]
 pub struct ReferenceBuilder {
     column: ColumnBuilder,
@@ -1193,7 +1193,7 @@ impl ReferenceBuilder {
             ),
             ref_table: ref_table.to_owned(),
             index: true,
-            foreign_key: true,
+            foreign_key: false,
             if_exists: false,
         }
     }
@@ -1254,9 +1254,9 @@ impl ReferenceBuilder {
         self
     }
 
-    /// Whether the column gets a foreign key constraint (default `true`, SPEC §10.3;
-    /// Rails defaults to `false`, D76.3). `foreign_key(false)` keeps the column and
-    /// its index only.
+    /// Whether the column gets a foreign key constraint (default `false`, as Rails'
+    /// `ReferenceDefinition`: `foreign_key: false`; D1835). `foreign_key(true)` adds the
+    /// constraint to `<ref_table>(id)` after the column and its index.
     pub const fn foreign_key(&mut self, foreign_key: bool) -> &mut Self {
         self.foreign_key = foreign_key;
         self

@@ -137,17 +137,16 @@ index name is a configuration error. A table name is one identifier:
 ### 3.3 Associations and references
 
 `t.references("author_id", "authors")` adds the key column (`bigint`, or `uuid`
-with `.uuid()`), an index and a foreign key, and returns a `ReferenceBuilder`:
-`.null()`, `.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.deferrable()`,
-`.deferrable_immediate()`, `.name(..)` for the constraint, `.index(false)` to skip the index and
-`.foreign_key(false)` to skip the constraint (the column and its index stay).
-`OnDelete` is `Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`.
+with `.uuid()`) and an index, as Rails' `t.references` does, and returns a `ReferenceBuilder`:
+`.null()`, `.foreign_key(true)` to add the constraint to `authors(id)` (Rails `foreign_key: true`),
+`.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.deferrable()`,
+`.deferrable_immediate()`, `.name(..)` for the constraint, and `.index(false)` to skip the index.
+`OnDelete` is `Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`. The constraint
+options need `.foreign_key(true)`.
 
-**Differs from Rails.** Rails' `t.references` and `add_reference` add no foreign key
-unless given `foreign_key: true`. Loco adds one by default, because an integer column
-that names another table's rows should be checked by the database. Write
-`.foreign_key(false)` for Rails' default, for example a column that points into
-another database or one filled before its parent rows exist.
+As in Rails, `t.references` and `add_reference` add no foreign key unless given
+`foreign_key: true` (`ReferenceDefinition`'s `foreign_key: false`). Earlier loco-orm versions
+added one by default; write `.foreign_key(true)` to keep that schema.
 
 `t.morph("imageable")` adds `imageable_type` and `imageable_id` and an index on
 both, named `index_<table>_on_imageable` as in Rails. It returns a `MorphBuilder`:
@@ -365,7 +364,7 @@ s.change_table("books", |t| {
     t.change_null("title", false).backfill("untitled".to_owned());
     t.remove_reference("editor_id", "editors");
     t.remove_timestamps().null();
-    t.references("shelf_id", "shelves").null().foreign_key(false);
+    t.references("shelf_id", "shelves").null();
     t.index(["author", "published_on"])
         .desc("published_on")
         .where_("published_on IS NOT NULL");
@@ -623,8 +622,8 @@ inverse is `RecordedOp::Irreversible(op)` (`is_irreversible()`; it is only ever 
 `t.remove("name")` shows which column it could not put back. The arguments are plain
 data: a `CreateTable` carries a `TableSpec` (its `ColumnSpec`s, with a `ColumnType`
 each, `IndexSpec`s, `ForeignKeySpec`s and `CheckSpec`s; `column(name)` finds one), and
-`add_reference` carries a `ReferenceSpec` whose `foreign_key` is `None` after
-`.foreign_key(false)`. `s.recorded()` returns a new `Vec` because builders are read
+`add_reference` carries a `ReferenceSpec` whose `foreign_key` is `None` unless
+`.foreign_key(true)` was given. `s.recorded()` returns a new `Vec` because builders are read
 when it is called; changing a `RecordedOp` changes nothing in the migration.
 
 ## 5. Running migrations

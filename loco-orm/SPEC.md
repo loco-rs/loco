@@ -2852,8 +2852,8 @@ Reference/foreign-key builder: `on_delete(OnDelete)`, `on_update(OnDelete)` with
 `Restrict | Cascade | SetNull | NoAction | SetDefault`, `deferrable()` (`DEFERRABLE INITIALLY DEFERRED`),
 `deferrable_immediate()` (`DEFERRABLE INITIALLY IMMEDIATE`), both on both dialects
 (SQLite writes them in the table's foreign key clause), `name(n)`, `null()`,
-`index(false)`, `foreign_key(false)` (references only: the column and its index, no
-constraint). Foreign keys only: `validate(false)` (PostgreSQL `NOT VALID`; SQLite
+`index(false)`, `foreign_key(true)` (references only: without it the column and its index, no
+constraint, as Rails). Foreign keys only: `validate(false)` (PostgreSQL `NOT VALID`; SQLite
 has no such state and ignores it, as Rails does), `if_not_exists()` (adding) and
 `if_exists()` (removing).
 
@@ -2875,9 +2875,8 @@ already there. The inverse of a conditional operation that did nothing does
 nothing: going down does not create the index `remove_index(..).if_exists()` did
 not find, nor remove the one `add_index(..).if_not_exists()` found. An operation on a table the migrations never created is
 `Error::Database` on both dialects (Rails `StatementInvalid`).
-`references` / `add_reference` add the foreign key **by default**; Rails adds none
-unless `foreign_key: true`. Loco keeps the constraint as the default because the
-column names another table's rows (D76.3).
+`references` / `add_reference` add no foreign key unless `.foreign_key(true)`, as Rails
+(`ReferenceDefinition` `foreign_key: false`, schema_definitions.rb:207; D1835 reverses D76.3).
 
 `Collation`: `Binary` (PostgreSQL `"C"`, SQLite `BINARY`), `NoCase` (SQLite
 `NOCASE`; PostgreSQL `Unsupported` — use an expression index on `lower(col)`),
