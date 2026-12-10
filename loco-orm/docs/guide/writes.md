@@ -1141,7 +1141,7 @@ default shows that default on an unsaved row in Rails (`User.new.logins` is 0); 
 `#[column(default, initial = zero)]`. `tests/xe_find_create.rs` runs the validation and index forms on SQLite and PostgreSQL; the corpus
 app `findcreate` diffs 16 steps against ActiveRecord.
 
-## 556. `clear_changes()`: Rails' `clear_changes_information` (XI, D2802)
+## 557. `clear_changes()`: Rails' `clear_changes_information` (XI, D2802)
 
 `change.clear_changes()` keeps every value the changeset holds as the one in memory and drops every pending write: `changes()` and `changed()`
 are empty, `attribute(col)` still reads what was assigned, and the update writes nothing (`saved_changes()` is empty). `clear_change(col)` does it for
