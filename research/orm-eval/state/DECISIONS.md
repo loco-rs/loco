@@ -4,6 +4,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3201 | XM | adapter truncate / truncate_tables / reset_pk_sequence / disable_referential_integrity rows ported against traces (5 rows) | decisions/D3201.md |
+| D3202 | XM | inherited_test filter_attributes rows ported (2 rows); gaps_be stubs removed | decisions/D3202.md |
 | D1950 | coord | set XC's 23 sqlite3_adapter_test.rb ports to port (sqlite); id_value becomes generic for the 24th | decisions/D1950.md |
 | D1949 | coord | map Rails encryption errors (Decryption, Encryption, EncryptedContentIntegrity, Configuration) in mappings.toml for XB's encryption ports | decisions/D1949.md |
 | D2701 | XH | corpus app `jsonx2` (queue 158): `as_json` keys in `only` / column / `include` order as Rails; 7 steps, 0 diffs SQLite and PG (X01 registered: struct order is a Loco model's column order) | decisions/D2701.md |
@@ -32,6 +34,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3004 | XK | tests/adapters binary; sqlite3 quoting 6 rows ported against traces | decisions/D3004.md |
 | D3005 | XK | adapters/postgresql/quoting_test: 10 rows ported against the PG trace | decisions/D3005.md |
 | D3006 | XK | adapters/postgresql/numbers_test: 4 rows ported against the PG trace | decisions/D3006.md |
+| D3007 | XK | database_statements_test: 3 rows ported against both traces | decisions/D3007.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
