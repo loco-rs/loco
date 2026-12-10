@@ -152,16 +152,42 @@ pub type Check<M> = Box<dyn Fn(&Draft<'_, M>, &mut ValidationErrors) + Send + Sy
 /// The after half of an `around_*` callback.
 #[doc(hidden)]
 pub type Finish<M> = Box<dyn FnOnce(Option<&M>) -> Result<()> + Send>;
+
+/// Keep an around's after half where `keep` puts it. A callback that does not yield keeps it too (it runs, with no
+/// row, when the write unwinds) and ends the write as a halt does.
+fn enter<M: Model>(began: Result<Yield<M>>, op: Op, keep: impl FnOnce(Finish<M>)) -> Result<()> {
+    match began? {
+        Yield::Run(finish) => {
+            keep(finish);
+            Ok(())
+        }
+        Yield::Skip(finish) => {
+            keep(finish);
+            Err(Error::aborted::<M>(op))
+        }
+    }
+}
+
+/// What an around callback's before half decides (`around_*_or_skip`): `Run` yields to the rest of the chain, and
+/// its after half runs when that is done; `Skip` does not yield, as Rails' `around_save { |_, blk| blk.call unless x }`
+/// does: the rest of the chain and the statement are left out, the after half still runs (with `None`, there being
+/// no row written), and the write ends as a halt does (`Aborted`, `NotDestroyed`).
+pub enum Yield<M> {
+    /// Go on; the after half runs once the write is done.
+    Run(Finish<M>),
+    /// Do not yield; the after half still runs, with no row.
+    Skip(Finish<M>),
+}
 /// An `around_save` / `around_create` / `around_update` callback.
 #[doc(hidden)]
-pub type AroundWrite<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync>;
+pub type AroundWrite<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync>;
 /// A `before_destroy` callback.
 /// It also gets whether the row is destroyed by an owner's `dependent: :destroy` (D392).
 #[doc(hidden)]
 pub type Gate<M> = Box<dyn Fn(&M, bool) -> Result<()> + Send + Sync>;
 /// An `around_destroy` callback.
 #[doc(hidden)]
-pub type AroundDestroy<M> = Box<dyn Fn(&M) -> Result<Finish<M>> + Send + Sync>;
+pub type AroundDestroy<M> = Box<dyn Fn(&M) -> Result<Yield<M>> + Send + Sync>;
 /// An `after_commit` / `after_rollback` callback.
 #[doc(hidden)]
 pub type Settled<M> = Box<dyn Fn(&M, Op) -> Result<()> + Send + Sync>;
@@ -703,7 +729,8 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.around_save.push(Box::new(callback));
+        self.around_save
+            .push(Box::new(move |draft| callback(draft).map(Yield::Run)));
         self.save_order
             .push(Step::Around(self.around_save.len() - 1));
         self
@@ -714,7 +741,8 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.around_create.push(Box::new(callback));
+        self.around_create
+            .push(Box::new(move |draft| callback(draft).map(Yield::Run)));
         self.create_order
             .push(Step::Around(self.around_create.len() - 1));
         self
@@ -725,7 +753,8 @@ impl<M: Model> Chain<M> {
         &mut self,
         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
     ) -> &mut Self {
-        self.around_update.push(Box::new(callback));
+        self.around_update
+            .push(Box::new(move |draft| callback(draft).map(Yield::Run)));
         self.update_order
             .push(Step::Around(self.around_update.len() - 1));
         self
@@ -735,6 +764,52 @@ impl<M: Model> Chain<M> {
     pub fn around_destroy(
         &mut self,
         callback: impl Fn(&M) -> Result<Finish<M>> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.around_destroy
+            .push(Box::new(move |row| callback(row).map(Yield::Run)));
+        self.destroy_order
+            .push(Step::Around(self.around_destroy.len() - 1));
+        self
+    }
+
+    /// `around_save` that may not yield ([`Yield::Skip`]).
+    pub fn around_save_or_skip(
+        &mut self,
+        callback: impl Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.around_save.push(Box::new(callback));
+        self.save_order
+            .push(Step::Around(self.around_save.len() - 1));
+        self
+    }
+
+    /// `around_create` that may not yield ([`Yield::Skip`]).
+    pub fn around_create_or_skip(
+        &mut self,
+        callback: impl Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.around_create.push(Box::new(callback));
+        self.create_order
+            .push(Step::Around(self.around_create.len() - 1));
+        self
+    }
+
+    /// `around_update` that may not yield ([`Yield::Skip`]).
+    pub fn around_update_or_skip(
+        &mut self,
+        callback: impl Fn(&mut Draft<'_, M>) -> Result<Yield<M>> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.around_update.push(Box::new(callback));
+        self.update_order
+            .push(Step::Around(self.around_update.len() - 1));
+        self
+    }
+
+    /// `around_destroy` that may not yield ([`Yield::Skip`]): the row stays and the destroy is
+    /// `NotDestroyed`.
+    pub fn around_destroy_or_skip(
+        &mut self,
+        callback: impl Fn(&M) -> Result<Yield<M>> + Send + Sync + 'static,
     ) -> &mut Self {
         self.around_destroy.push(Box::new(callback));
         self.destroy_order
@@ -1128,7 +1203,9 @@ impl<M: Model> Chain<M> {
             match *step {
                 Step::Before(i) => self.before_save[i](draft)?,
                 Step::Kids(i) => self.before_save_kids[i](draft, &mut pending.built)?,
-                Step::Around(i) => pending.save[i] = Some(self.around_save[i](draft)?),
+                Step::Around(i) => enter::<M>(self.around_save[i](draft), op, |finish| {
+                    pending.save[i] = Some(finish);
+                })?,
                 Step::After(_) | Step::Dependents => {}
             }
         }
@@ -1137,7 +1214,9 @@ impl<M: Model> Chain<M> {
                 match *step {
                     Step::Before(i) => self.before_create[i](draft)?,
                     Step::Kids(i) => self.before_create_kids[i](draft, &mut pending.built)?,
-                    Step::Around(i) => pending.write.push(Some(self.around_create[i](draft)?)),
+                    Step::Around(i) => enter::<M>(self.around_create[i](draft), op, |finish| {
+                        pending.write.push(Some(finish));
+                    })?,
                     Step::After(_) | Step::Dependents => {}
                 }
             }
@@ -1145,7 +1224,9 @@ impl<M: Model> Chain<M> {
             for step in &self.update_order {
                 match *step {
                     Step::Before(i) => self.before_update[i](draft)?,
-                    Step::Around(i) => pending.write.push(Some(self.around_update[i](draft)?)),
+                    Step::Around(i) => enter::<M>(self.around_update[i](draft), op, |finish| {
+                        pending.write.push(Some(finish));
+                    })?,
                     Step::Kids(_) | Step::After(_) | Step::Dependents => {}
                 }
             }
@@ -1281,9 +1362,9 @@ impl<M: Model> Chain<M> {
         for step in steps {
             let began = match *step {
                 Step::Before(i) => self.before_destroy[i](row, by_association),
-                Step::Around(i) => {
-                    self.around_destroy[i](row).map(|finish| pending.write[i] = Some(finish))
-                }
+                Step::Around(i) => enter::<M>(self.around_destroy[i](row), Op::Delete, |finish| {
+                    pending.write[i] = Some(finish);
+                }),
                 Step::Kids(_) | Step::After(_) | Step::Dependents => Ok(()),
             };
             if let Err(error) = began {
