@@ -1749,7 +1749,10 @@ pub fn check_raised(key: &str, class: &str, got: Option<&str>) {
         .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
     let rec = lookup(st, key, false);
     let kind = rec["kind"].as_str().unwrap_or("").to_owned();
-    let recorded = rec["value"]["__exception"].as_str().unwrap_or("").to_owned();
+    let recorded = rec["value"]["__exception"]
+        .as_str()
+        .unwrap_or("")
+        .to_owned();
     assert!(
         kind == "assert_raises" && recorded == class,
         "oracle: `{}`: {key} recorded {kind} {recorded:?}, the port raises {class:?}",
