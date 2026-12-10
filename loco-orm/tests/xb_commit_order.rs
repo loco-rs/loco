@@ -1,0 +1,93 @@
+//! `run_after_transaction_callbacks_in_order_defined` (D2108): the pool's setting decides the order of a
+//! model's `after_commit` / `after_rollback` callbacks (written order by default, as in a new Rails 8.1
+//! app); a chain's `commit_in_reverse_order()` / `commit_in_definition_order()` wins over it.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::sync::Mutex;
+
+use loco_orm::prelude::*;
+
+static LOG: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn log(s: &str) {
+    LOG.lock().unwrap().push(s.to_owned());
+}
+
+fn take() -> Vec<String> {
+    std::mem::take(&mut *LOG.lock().unwrap())
+}
+
+#[model(table = "xb_co_notes", callbacks)]
+pub struct Plain {
+    pub id: Id<Plain>,
+    pub title: String,
+}
+
+impl Callbacks for Plain {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .after_commit(|_, _| log("plain:first"))
+            .after_commit(|_, _| log("plain:second"))
+            .after_rollback(|_, _| log("plain:rb1"))
+            .after_rollback(|_, _| log("plain:rb2"));
+    }
+}
+
+#[model(table = "xb_co_notes", callbacks)]
+pub struct Reversed {
+    pub id: Id<Reversed>,
+    pub title: String,
+}
+
+impl Callbacks for Reversed {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain
+            .commit_in_reverse_order()
+            .after_commit(|_, _| log("rev:first"))
+            .after_commit(|_, _| log("rev:second"));
+    }
+}
+
+async fn db(in_order: Option<bool>) -> Db {
+    let mut options = loco_orm::ConnectOptions::new("sqlite::memory:");
+    if let Some(on) = in_order {
+        options = options.run_after_transaction_callbacks_in_order_defined(on);
+    }
+    let db = Db::connect_with(options).await.unwrap();
+    loco_orm::raw::execute("create table xb_co_notes (id integer primary key, title text not null)")
+        .run(&db)
+        .await
+        .unwrap();
+    db
+}
+
+#[tokio::test]
+async fn the_default_is_the_written_order() {
+    let db = db(None).await;
+    take();
+    Plain::new().title("a").create(&db).await.unwrap();
+    assert_eq!(take(), ["plain:first", "plain:second"]);
+    let _: Result<()> = db
+        .transaction(async |tx| {
+            Plain::new().title("b").create(tx).await?;
+            Err(Error::RolledBack)
+        })
+        .await;
+    assert_eq!(take(), ["plain:rb1", "plain:rb2"]);
+}
+
+#[tokio::test]
+async fn the_pool_setting_reverses_it_and_a_chain_overrides_it() {
+    let db = db(Some(false)).await;
+    take();
+    Plain::new().title("a").create(&db).await.unwrap();
+    assert_eq!(take(), ["plain:second", "plain:first"]);
+    // A chain's own choice wins over the pool's.
+    Reversed::new().title("r").create(&db).await.unwrap();
+    assert_eq!(take(), ["rev:second", "rev:first"]);
+    db.set_run_after_transaction_callbacks_in_order_defined(true);
+    Plain::new().title("c").create(&db).await.unwrap();
+    assert_eq!(take(), ["plain:first", "plain:second"]);
+    Reversed::new().title("r2").create(&db).await.unwrap();
+    assert_eq!(take(), ["rev:second", "rev:first"]);
+}
