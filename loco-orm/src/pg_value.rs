@@ -2081,7 +2081,7 @@ impl RangeBound for Infinitable<Decimal> {
 // ----- ranges over a user-defined subtype -------------------------------------------------
 
 /// A subtype a user-defined range can be over (`float8`, `text`).
-pub trait RangeSubtype: Clone + Send + Sync + 'static {
+pub trait RangeSubtype: crate::types::SqlType {
     /// The bound as PostgreSQL text.
     fn bound_text(&self) -> String;
     /// A bound from its binary form.
@@ -2171,6 +2171,21 @@ impl<R: CustomRangeType> RangeBound for CustomRange<R> {
     }
     fn parse_bound(text: &str) -> Option<Self> {
         R::Subtype::parse_text(text).map(Self)
+    }
+}
+
+/// A bound of a user-defined range is a value of its subtype: that lets `RangeOps` compare a
+/// column of the range with one (`contains_value`, `lower_bound`).
+impl<R: CustomRangeType> crate::types::SqlType for CustomRange<R> {
+    const LOGICAL: LogicalType = <R::Subtype as crate::types::SqlType>::LOGICAL;
+    fn to_bind(&self) -> Bind {
+        self.0.to_bind()
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(<R::Subtype as crate::types::SqlType>::decode(row, index)?.map(Self))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        <R::Subtype as crate::types::SqlType>::from_bind(bind).map(Self)
     }
 }
 

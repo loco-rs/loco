@@ -2379,3 +2379,12 @@ Dup-check vs EA (`origin/claude/orm-unit-ea` 784bb2f5f, D709 ea_pg_range.rs): EA
 | D1951 | EA | ST deferred-audit PARTIAL rows reconciled: serial/citext/ltree built (ea_pg_partial_rows); most others already closed by D721/D722/D1807; hstore/tz-awareness/pool-jitter listed as no-typed-form; statuses unchanged | decisions/D1951.md |
 | D1952 | EA | habtm over a schema join table built (ea_pg_habtm_schema); change-table 18 rows verified in qr_pg_change_column (all pass); pg-range exclusive-begin has no typed form; statuses unchanged | decisions/D1952.md |
 | D1953 | EA | pool jitter range/spread unit test (exec::jitter_tests); per-connection jitter rows stay deferred(pool-config); statuses unchanged | decisions/D1953.md |
+
+## D1617 (CO): corpus app `fleet` (vehicle reservations)
+New app `loco-orm-corpus/apps/fleet` (dup-check: no `fleet` app existed). 12 steps F01-F12: portable aggregates, JSON paths, a transactional reservation, and PG-only multirange availability, range containment/overlap, a GiST exclusion violation as a typed `Error::ExclusionViolation` with its constraint name, varchar[] operators, a custom `floatrange` and jsonb. Class column named `category` (ActiveRecord rejects `class`). Ruby side uses raw SQL where AR has no multirange/array/custom-range support, plus a `bind_time` helper for SQLite. 0 diffs on SQLite and PG. No manifest status touched (D960).
+
+## D1618 (CO): `varchar[]` array operators cast the column to `text[]`
+`ArrayContains`/`ArrayOverlaps` against a bound text array rendered `varchar[] @> text[]`, which PG has no operator for. The renderer now emits `CAST(col AS text[])` on the left when the right is a bound `Element::Text` array (PG; SQLite still `Unsupported`). `LogicalType::Array(Element::Text)` casts render as `text[]`. Test: `loco-orm/tests/d1617_fleet_ops.rs` (both dialects).
+
+## D1619 (CO): custom ranges are `SqlType` and `RangeOps` columns
+`RangeSubtype` now requires `SqlType`, and `CustomRange<R>` implements `SqlType` by delegating to its subtype and joins the `column_values!` list, so `contains_value`, `lower_bound` and friends work on `PgRange<CustomRange<R>>` columns, not only the built-in subtypes. Test: `d1617_fleet_ops.rs`.

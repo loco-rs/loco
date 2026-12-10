@@ -39,6 +39,7 @@ column_values! {
     [] Money; [] Oid; [] PgInterval; [] IntervalText; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree; [] HstoreArray; [] IntervalArray; [] Citext; [] Tsvector; [] TsQuery;
     [] BitString; [] Xml; [] Vec<Xml>;
     [T: RangeBound] PgRange<T>;
+    [R: CustomRangeType] CustomRange<R>;
     [T: RangeBound] PgMultirange<T>;
     [T: RangeBound] Vec<PgRange<T>>;
     [C: CompositeType] Composite<C>;
