@@ -226,9 +226,10 @@ async fn place_tx<E: Primary>(tx: &E, p: &Place) -> R<i64> {
         None => None,
         Some(c) => {
             if let Some(min) = c.minimum_subtotal
-                && subtotal < min {
-                    return Err(Fail::Validation);
-                }
+                && subtotal < min
+            {
+                return Err(Fail::Validation);
+            }
             Some(if c.kind == "percent" {
                 Disc::Percent(c.percent_off.unwrap_or(Decimal::ZERO))
             } else {
