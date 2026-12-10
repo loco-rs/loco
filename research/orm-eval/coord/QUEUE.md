@@ -41,3 +41,6 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
 - merge CO 19b555acd after verify 122 (drop duplicate D1954 row).
 - republish status page from verify 122.
+
+## Coordinator decisions reserved
+- D1861 (coordinator): PG primary key identity vs Rails bigserial; datetime column type timestamptz vs Rails `datetime_type` (default timestamp(6)); SQLite loco_len/loco_range CHECKs Rails does not emit. Flagged by XE's migrations app (D1854); XE carries them as EXPECTED_DIFF until decided.
