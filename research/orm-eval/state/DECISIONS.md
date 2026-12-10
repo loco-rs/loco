@@ -1949,6 +1949,16 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D634 | HP | au_features runs on a 64 MiB thread (default 2 MiB stack passes); features_* tags; report.py ignores the implicit E.none pair of fault-less F (1-way 55/303, 2-way 174/7650) | decisions/D634.md |
 | D649 | SX | deferred(fixtures) 95 rows: all scope=out with no trace, so none ported; added composite_identify and PG serial reset to the fixtures loader | decisions/D649.md |
 | D650 | SX | fixtures loader: FK-violation check after load, record_timestamps=false honoured, !omap files; SQLite+PG tests; rows stay deferred(fixtures) | decisions/D650.md |
+| D886 | BK | cms.36-45 typed rewrite (no raw SQL, no loco-orm change); Ruby runner now runs steps in numeric order like Rust; cms 45/45 0 diffs | decisions/D886.md |
+| D887 | BK | cms.32-35 typed rewrite, no raw calls left | decisions/D887.md |
+| D606 | AR | First-line diagnostics naming column and type for 5 model-spanned probes and E0277 routing for set-op/cte probes | decisions/D606.md |
+| D611 | AR | Re-bless 3 loco-orm and 6 conformance ui .stderr files for toolchain wording drift (already failing on base 24871b9d3) | decisions/D611.md |
+| D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
+| D771 | IN | au_features runs its checks on a 256 MiB thread (debug stack overflow); i1_features and blackhole tests not reproducible on base | decisions/D771.md |
+| D948 | SA | typed `add_days(date, n)` (SQLite `date(x,'+N day')`, PG `x + INTERVAL`) so a recursive CTE can generate a day series; analytics.03 typed | decisions/D948.md |
+| D612 | AR | Merge base f8c66a3fc; re-bless 33 loco-orm + 8 conformance ui .stderr (path/help-list wording; no error lost) | decisions/D612.md |
+| D880 | BK | corpus app booking: 43/43 steps agree with ActiveRecord (reads, writes, concurrency B40-B43); no loco-orm bug found | decisions/D880.md |
+| D885 | BK | deferred(database-tasks) 36 and deferred(structure-dump) 24: none of the 60 rows has a recorded Ruby trace (sqlite_rake, postgresql_rake, active_schema, postgresql_adapter absent from oracle/traces), so none can be ported; ST's D1003-D1005 API and tests (st_structure, st_database_tasks) already cover the behaviour. Merged orm-unit-st; its guide sections renumbered 179-181 | decisions/D885.md |
 | D606 | AR | First-line diagnostics naming column and type for 5 model-spanned probes and E0277 routing for set-op/cte probes | decisions/D606.md |
 | D611 | AR | Re-bless 3 loco-orm and 6 conformance ui .stderr files for toolchain wording drift (already failing on base 24871b9d3) | decisions/D611.md |
 | D886 | BK | cms.36-45 typed rewrite (no raw SQL, no loco-orm change); Ruby runner now runs steps in numeric order like Rust; cms 45/45 0 diffs | decisions/D886.md |
@@ -1980,6 +1990,14 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D749 | MG | Newcomer causes from D748 fixed. API: `raw` `bind` accepts `&str` (trait `IntoBind`, text bind), `ValidationErrors::on` returns `Messages` (a list that iterates: `is_empty`, `len`, `first`, `contains`, `to_vec`), a grouped query takes `order_by` and `limit` before `select`. Guide: `validate_with` answers `Result<()>` with `Error::Validation`, `#[morph_to]` goes on the reference field, `is_irreversible()` is true only in the Down direction. Doc tests (`--features guide`) pass; `--doc` without the feature compiles no guide example, so earlier "doc tests pass" statements in this unit covered only the crate docs | decision |
 | D750 | MG | KPI 9 like-for-like re-measure after D749: a fresh guide-only agent, same 20 task descriptions: 18/20 compile first try (90%), 20/20 pass after one repair. The two failures were guide gaps, now fixed: `Migrations::recorded` returns `Result<Vec<RecordedOp>>`, `Drift.column` is an `Option<String>` | decision |
 | D949 | SA | `raw::execute/query(..).portable()`: `?` placeholders rewritten per dialect (`raw::portable_sql`); saas.39 uses one text, still deferred(null-into-not-null) | decisions/D949.md |
+| D907 | CM | ledger G13: Decimal bind is already numeric (decimal_as_real); the residual diff is SQLite float SUM, so SA's round(sum, 4) stays, no library change | decisions/D907.md |
+| D908 | CM | Encrypted attributes: `Encrypted<S>` (AES-256-GCM, deterministic and random schemes, keys from config, rotation); manifest rows untouched | decisions/D908.md |
+| D909 | CM | ENCRYPTION-MAP.md: 206 deferred(encryption) rows mapped to AR (key providers, contexts, MessagePack, uniqueness, fixtures: 46) and CM (primitives 63, attributes 97) | decisions/D909.md |
+| D910 | CM | Encryption primitives (`loco_orm::crypto`): Cipher, Key/KeyGenerator, Message/Properties, JSON serializer, zlib compression, Null/EncryptingOnly/ReadOnly encryptors; ErrorKind on EncryptionError | decisions/D910.md |
+| D1300 | AR | Key providers (static, derived, deterministic, envelope; SHA-256 key ids; per-attribute `Scheme::key_provider`) | decisions/D1300.md |
+| D1301 | AR | Encryption contexts: task-local `EncryptionContext`, `without_encryption`, `protecting_encrypted_data` | decisions/D1301.md |
+| D1302 | AR | MessagePack serializer + `EncryptedBinary<S>` binary columns | decisions/D1302.md |
+| D1303 | AR | Uniqueness on encrypted columns (`DOWNCASE`, `SUPPORT_UNENCRYPTED`) and `Fixtures::encrypted`; blocked rows listed | decisions/D1303.md |
 | D950 | SA | Unsaved-owner bucket (11 rows): `Graph::includes` added (`include?` on a new owner); push/size/destroy/replace/draft reads were already typed; tests/unsaved_owner.rs on SQLite and PG; manifest statuses untouched (D960) | decisions/D950.md |
 | D952 | SA | Database error classes: all nine PG transaction rows driven (serialization failure, deadlock, lock timeout, statement timeout, user cancel, each plain and in a savepoint, savepoint recovery); no new variants; tests/db_error_classes.rs; statuses stay per D960 | decisions/D952.md |
 | D937 | CO | KPI16 round: new corpus app `lms` (courses, modules, enrollments, progress upserts, JSON quiz attempts, rank/dense_rank leaderboard, certificates in a transaction, prerequisite recursive CTE), 14 steps L01-L14, written from the guide alone; every loco step uses the typed API, no `raw::`; corpus_diff 14/14 on SQLite and PG |
@@ -1989,6 +2007,14 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D695 | EA | PG conformance fixes: long-name rename_table skips colliding pkey/sequence renames; interval dump test matches t.interval | decisions/D695.md |
 | D696 | EA | KPI16 rentals round: property-rental corpus app written from the guide alone, 15 steps agree with ActiveRecord on SQLite and PG; 0 Loco defects, 6 guide gaps recorded | decisions/D696.md |
 | D697 | EA | Guide gaps closed: model-level join/left_join/group_by/sum/minimum/maximum/average, stale basics banner, Date and Decimal rounding notes | decisions/D697.md |
+| D1304 | AR | layers.py: rank encryption_context/key_provider/msgpack at 6; task_local! allowed in encryption_context | decisions/D1304.md |
+| D1349 | AR | crypto: `{}` (nil payload, no headers) round-trips through JsonSerializer; ErrorKind::ForbiddenClass removed (cannot happen with typed columns) | decisions/D1349.md |
+| D1305 | AR | KPI 16 round: billing corpus app (31 steps, SQLite and PG clean vs ActiveRecord; 0 loco-orm bugs; 3 spec gaps, 1 guide defect fixed) | decisions/D1305.md |
+| D1306 | AR | composite-key find already exists; stale guide note removed | decisions/D1306.md |
+| D1307 | AR | typed Keyset helper (after-cursor over an ordered tuple, asc/desc, NULLs, PK tiebreak); billing B13 uses it | decisions/D1307.md |
+| D1308 | AR | update_all auto-touch documented as differing from Rails; opt-out is the existing .no_touch(); default unchanged | decisions/D1308.md |
+| D1309 | AR | guide date(..) grouping, #[lock_version] and Option lock-field snippets are compiled doctests | decisions/D1309.md |
+| D1310 | AR | CONVENTIONS section 1: steps run in order on one database per side (not a fresh snapshot per step) | decisions/D1310.md |
 | D953 | SA | PG extensions: `schema.name` in enable/disable_extension, `extensions()` names a non-current schema, `schema().extension_enabled(..)`; tests/pg_extensions.rs; statuses stay per D960 | decisions/D953.md |
 | D954 | SA | PG foreign tables: `schema().foreign_tables()` / `foreign_table_exists`, data sources include them, tables do not; model read/write over a foreign table; tests/pg_foreign_table.rs; statuses stay per D960 | decisions/D954.md |
 | D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |
@@ -2035,3 +2061,6 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D693 | EA | schema_search_path (ConnectOptions + Schema::set_schema_search_path) and qualified column keys (typed, already worked); schema_test rows stay deferred for want of a PG trace | decisions/D693.md |
 | D940 | CO | social corpus PG-adopt: base run.rb kept (D929), busy_handler guarded on PG, SCHED_IDS entry for social step 32 (likes/notifications ids are scheduler-chosen); 44 steps 0 diffs on SQLite and PG | - |
 | D698 | EA | circular-join-alias: join/left_join back to the query's own table read it under an alias (table_n); eager_load unchanged | decisions/D698.md |
+| D1311 | AR | Merge base 880d04871 with providers: helpers use providers, {} row follows D1349 | decisions/D1311.md |
+| D1312 | AR | JsonSerializer follows Rails: hash needs p, {} refused, dump always p+h (supersedes D1349 empty-load) | decisions/D1312.md |
+| D1313 | AR | Composite-key relations were already built (D206/D243, cr_features); associations.md §4.2 rewritten from "not implemented" to a compiled doctest, no code change | decisions/D1313.md |

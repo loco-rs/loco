@@ -403,6 +403,30 @@ let book = book.change().views(Book::views + 1).update(db).await?;
 # Ok(()) }
 ```
 
+`update_all` also sets `updated_at` (and moves a `#[lock_version]`) on every row it
+writes. **This differs from Rails**: `Relation#update_all` is a bare `UPDATE` that never
+touches `updated_at`, and loco-orm keeps the stamp because a changeset is one write
+path whether it hits one row or many. The default is unchanged; to get Rails'
+behaviour ask for it with `.no_touch()` (and `.keep_version()` for the lock column):
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+// Book.where("views < 10").update_all("views = views + 1"): updated_at stays as it was.
+let n: u64 = Book::filter(Book::views.lt(10))
+    .change()
+    .views(Book::views + 1)
+    .no_touch()
+    .update_all(db)
+    .await?;
+# let _ = n;
+# Ok(()) }
+```
+
+The same `.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Both are
+checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (the default moves the stamp,
+`.no_touch()` leaves it).
+
 A changeset has a name, so a helper can take or return one: `book.change()` is a
 `BookChanges<OneRow>` and `query.change()` a `BookChanges<ManyRows>`
 (`use loco_orm::{OneRow, ManyRows}`):
@@ -502,7 +526,9 @@ string form (`update_all("hits = hits + 1")`) does (see `tests/cm_update_all_exp
 The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
 counts as 0 and the first update leaves 1 (see `tests/w2c_locking.rs`):
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
 #[model(table = "w2c_gadgets")]
 pub struct Gadget {
     pub id: Id<Gadget>,
