@@ -65,7 +65,7 @@ table compiled into the macro; when it guesses wrong, say so:
   with `#[timestamp(created)]` / `#[timestamp(updated)]` (§5.3).
 - **Optional conventions.** `<name>_type` + `<name>_id` behind a `#[morph_to]` field
   (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` a
-  `deleted_at` marker (querying.md §70).
+  `deleted_at` marker (querying.md §115).
 - **Column types.** A field's type is one of the types that implement `SqlType`:
   `bool`, `i16`, `i32`, `i64`, `f32`, `f64`, `String`, `Vec<u8>`, `Decimal`, `Uuid`,
   `Timestamp`, `NaiveDateTime`, `Date`, `Time`, `Json<T>` (a `jsonb`/`TEXT` column
