@@ -1,4 +1,4 @@
-error[E0277]: the trait bound `post::comments: ThroughJoin` is not satisfied
+error[E0277]: the trait bound `post::comments: loco_orm::write::ThroughJoin` is not satisfied
   --> tests/ui/au_through_plain_has_many.rs:18:48
    |
 18 |     let _ = Graph::create(Post::new()).through(Post::comments, Comment::new());
@@ -6,7 +6,7 @@ error[E0277]: the trait bound `post::comments: ThroughJoin` is not satisfied
    |                                        |
    |                                        required by a bound introduced by this call
    |
-help: the trait `ThroughJoin` is not implemented for `post::comments`
+help: the trait `loco_orm::write::ThroughJoin` is not implemented for `post::comments`
   --> tests/ui/au_through_plain_has_many.rs:5:1
    |
  5 | #[model(table = "au_posts")]

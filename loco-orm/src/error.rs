@@ -411,13 +411,17 @@ impl ValidationErrors {
             .push((name.into(), ErrorKind::Custom, message.into()));
     }
 
-    /// The messages recorded for a column: `errors.on(Review::rating)`.
-    pub fn on<C: ErrorKey>(&self, column: C) -> impl Iterator<Item = &str> {
+    /// The messages recorded for a column: `errors.on(Review::rating)`. The result reads as a
+    /// list (`is_empty`, `len`, `first`, `contains`, `to_vec`) and iterates as `&str`.
+    pub fn on<C: ErrorKey>(&self, column: C) -> Messages<'_> {
         let key = column.error_key();
-        self.errors
+        let items = self
+            .errors
             .iter()
-            .filter(move |(name, _, _)| name == key)
+            .filter(|(name, _, _)| name == key)
             .map(|(_, _, message)| message.as_str())
+            .collect::<Vec<_>>();
+        Messages { items, next: 0 }
     }
 
     /// True when nothing failed.
@@ -537,6 +541,61 @@ impl AssociationUse {
             "The association {}#{} is deprecated, {why}",
             self.model, self.association
         )
+    }
+}
+
+/// The messages one column carries ([`ValidationErrors::on`]): a list that also iterates.
+#[derive(Clone, Debug)]
+pub struct Messages<'a> {
+    items: Vec<&'a str>,
+    next: usize,
+}
+
+impl<'a> Messages<'a> {
+    /// How many messages remain.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.items.len() - self.next
+    }
+
+    /// True when the column has no message.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The first message.
+    #[must_use]
+    pub fn first(&self) -> Option<&'a str> {
+        self.items.get(self.next).copied()
+    }
+
+    /// True when `message` is one of them.
+    #[must_use]
+    pub fn contains(&self, message: &str) -> bool {
+        self.items[self.next..].contains(&message)
+    }
+
+    /// The remaining messages, owned by the caller.
+    #[must_use]
+    pub fn to_vec(&self) -> Vec<&'a str> {
+        self.items[self.next..].to_vec()
+    }
+}
+
+impl<'a> Iterator for Messages<'a> {
+    type Item = &'a str;
+
+    fn next(&mut self) -> Option<&'a str> {
+        let item = self.items.get(self.next).copied();
+        if item.is_some() {
+            self.next += 1;
+        }
+        item
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.len(), Some(self.len()))
     }
 }
 

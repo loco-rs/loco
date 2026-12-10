@@ -77,6 +77,8 @@ enum DumpType {
     Array(Box<DumpType>),
     /// A PostgreSQL value type with its own DSL column (`point`, `inet`, ranges; D792).
     Pg(&'static str),
+    /// `bit` / `bit varying` and its length (D794).
+    Bits(bool, Option<u32>),
     /// A type the migration DSL has no name for; it is dumped as a comment.
     Other(String),
 }
@@ -102,6 +104,8 @@ struct DumpColumn {
     /// Filled by the database (`bigserial`, identity, `AUTOINCREMENT`).
     pub identity: bool,
     pub comment: Option<String>,
+    /// A collation other than the type's default.
+    pub collation: Option<String>,
     /// A generated column's expression.
     pub generated: Option<String>,
     pub generated_virtual: bool,
@@ -317,6 +321,7 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
             DumpType::Char(_)
             | DumpType::Enum(_)
             | DumpType::Pg(_)
+            | DumpType::Bits(..)
             | DumpType::Other(_)
             | DumpType::Array(_) => DumpType::Other(text.to_owned()),
             element => DumpType::Array(Box::new(element)),
@@ -365,6 +370,8 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         "tsrange" => DumpType::Pg("tsrange"),
         "tstzrange" => DumpType::Pg("tstzrange"),
         "hstore" => DumpType::Pg("hstore"),
+        "bit" => DumpType::Bits(false, digits),
+        "bit varying" => DumpType::Bits(true, digits),
         t if t.starts_with("timestamp") => {
             let frac = Frac::of(digits);
             if zone {
@@ -540,6 +547,7 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
         primary_key: c.primary_key,
         identity: c.identity,
         comment: c.comment.clone(),
+        collation: c.collation.clone(),
         generated,
         generated_virtual: c.generated_virtual,
         default,
@@ -626,6 +634,12 @@ impl DumpColumn {
             DumpType::Uuid => format!("t.uuid({n})"),
             DumpType::Json => format!("t.json({n})"),
             DumpType::Pg(method) => format!("t.{method}({n})"),
+            DumpType::Bits(varying, limit) => match (varying, limit) {
+                (false, Some(l)) => format!("t.bit({n}, {l})"),
+                (true, Some(l)) => format!("t.bit_varying({n}, {l})"),
+                (false, None) => format!("t.bit_unsized({n})"),
+                (true, None) => format!("t.bit_varying_unsized({n})"),
+            },
             DumpType::Enum(name) => format!("t.enum_native({n}, {})", rust_str(name)),
             DumpType::Array(inner) => {
                 let element = match &**inner {

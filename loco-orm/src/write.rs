@@ -3096,6 +3096,45 @@ where
     touch_record_at(record, named, None, db).await
 }
 
+/// Rails `encrypt` / `decrypt` on a record: every encrypted column rewritten by key as ciphertext
+/// (`plain` false) or plaintext (`plain` true), with no callbacks, validation or timestamps.
+pub(crate) async fn rewrite_encrypted<M, E>(record: &M, plain: bool, db: &E) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor + Suits<M::Write>,
+{
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    for (at, bind) in record.__binds().into_iter().enumerate() {
+        let Some(info) = M::COLUMNS.get(at) else {
+            continue;
+        };
+        let Some(encryption) = info.encryption else {
+            continue;
+        };
+        let bind = match (plain, bind) {
+            (true, Bind::Text(stored)) => match (encryption.open)(&stored) {
+                Some(text) => Bind::Text(text),
+                None => Bind::Text(stored),
+            },
+            (_, other) => other,
+        };
+        sets.push((info.name, Node::Bind(bind)));
+    }
+    if sets.is_empty() {
+        return Ok(record.clone());
+    }
+    let ast = UpdateAst {
+        table: M::TABLE,
+        sets,
+        filter: Some(record_filter(record)),
+        returning: column_names::<M>(),
+    };
+    let rows = db
+        .__fetch(crate::render::update(&ast, db.dialect())?)
+        .await?;
+    decode_returned::<M>(&rows)
+}
+
 /// `touch(time: t)` (D219): the stamps are `time` instead of the clock's reading.
 pub(crate) async fn touch_record_at<M, E>(
     record: &M,

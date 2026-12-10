@@ -180,12 +180,15 @@ pub struct Categorization {
 crate::ser_model!(Categorization);
 
 /// `Person` (`person.rb`): `has_many :posts_with_no_comments, -> { where("comments.id" => nil)
-/// .includes(:comments) }, through: :readers, source: :post`.
+/// .includes(:comments) }, through: :readers, source: :post`; `posts_with_comments_sorted_by_comment_id` is
+/// `-> { includes(:comments).order("comments.id") }`, through the same readers.
 #[model(table = "people")]
 #[has_many(readers: Reader, foreign_key = person_id)]
 #[has_many(posts_desc: Post, through = readers, source = post, scope = |q| q.order_by(Post::id.desc()))]
 #[has_many(posts_with_no_comments: Post, through = readers, source = post,
     scope = |q| q.left_join(Post::comments).filter(Comment::id.is_null()))]
+#[has_many(posts_with_comments_sorted_by_comment_id: Post, through = readers, source = post,
+    scope = |q| q.left_join(Post::comments).order_by(Comment::id))]
 pub struct Person {
     pub id: Id<Person>,
     pub first_name: String,

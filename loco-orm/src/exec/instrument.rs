@@ -181,6 +181,14 @@ impl Hooks {
             .store(n, std::sync::atomic::Ordering::Relaxed);
     }
 
+    /// Whether the pool prepares and caches statements (a capacity above zero).
+    pub fn prepares_statements(&self) -> bool {
+        self.prepared_capacity
+            .0
+            .load(std::sync::atomic::Ordering::Relaxed)
+            > 0
+    }
+
     /// Note that `sql` is being sent: it becomes the most recently used entry.
     pub fn note_prepared(&self, sql: &str) {
         let cap = self

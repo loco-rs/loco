@@ -1818,13 +1818,21 @@ where
 }
 
 /// The slot of a loaded row that holds the row it was loaded through (the inverse of the
-/// relation it was loaded by). It is filled by the loader; nothing builds it by hand.
+/// relation it was loaded by). A loader fills it; a query of `related` fills it from the record
+/// in hand with `Query::with_owner` (D1104).
 #[doc(hidden)]
-pub struct Seeded<I>(PhantomData<fn() -> I>);
+pub struct Seeded<I: Relation>(Option<<I::Card as Cardinality>::Wrap<I::Target>>);
 
-impl<I> Clone for Seeded<I> {
+impl<I: Relation> Clone for Seeded<I> {
     fn clone(&self) -> Self {
-        Self(PhantomData)
+        Self(self.0.clone())
+    }
+}
+
+impl<I: Relation> Seeded<I> {
+    /// The slot of a read whose owner is in hand.
+    pub(crate) fn of(owner: <I::Card as Cardinality>::Wrap<I::Target>) -> Self {
+        Self(Some(owner))
     }
 }
 
@@ -1832,15 +1840,20 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
     type Value = <I::Card as Cardinality>::Wrap<I::Target>;
     fn load<E: Executor>(
         &self,
-        _parents: &[I::Source],
+        parents: &[I::Source],
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
         let dialect = db.dialect();
+        let value = self.0.clone();
+        let count = parents.len();
         async move {
-            Err(Error::Unsupported {
-                feature: "an inverse slot is filled by the relation that loads it",
-                dialect,
-            })
+            match value {
+                Some(value) => Ok(vec![value; count]),
+                None => Err(Error::Unsupported {
+                    feature: "an inverse slot is filled by the relation that loads it",
+                    dialect,
+                }),
+            }
         }
     }
 }

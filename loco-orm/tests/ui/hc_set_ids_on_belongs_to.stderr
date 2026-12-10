@@ -1,12 +1,12 @@
-error[E0277]: the trait bound `for<'a> BelongsToOf<'a, post::author>: CollectionIds<post::author>` is not satisfied
+error[E0277]: the trait bound `for<'a> BelongsToOf<'a, post::author>: loco_orm::write::CollectionIds<post::author>` is not satisfied
   --> tests/ui/hc_set_ids_on_belongs_to.rs:20:37
    |
 20 |     let _ = Graph::of(post).set_ids(Post::author, [Id::<Author>::new(1)]);
-   |                             ------- ^^^^^^^^^^^^ the trait `for<'a> CollectionIds<post::author>` is not implemented for `BelongsToOf<'a, post::author>`
+   |                             ------- ^^^^^^^^^^^^ the trait `for<'a> loco_orm::write::CollectionIds<post::author>` is not implemented for `BelongsToOf<'a, post::author>`
    |                             |
    |                             required by a bound introduced by this call
    |
-help: the following other types implement trait `CollectionIds<R>`
+help: the following other types implement trait `loco_orm::write::CollectionIds<R>`
   --> src/write/assoc.rs
    |
    | / impl<R> CollectionIds<R> for HasManyOf<'_, R>

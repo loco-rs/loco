@@ -158,8 +158,8 @@ impl PoolSettings {
     }
 
     /// Copy the settings onto `options`. An unlimited `max_connections` leaves the options'
-    /// own limit; a `keepalive` turns on `test_before_acquire` (the driver has no timer-based
-    /// keepalive, so an idle connection is validated when it is next handed out).
+    /// own limit; a `keepalive` turns on `test_before_acquire` and a timer that pings idle
+    /// connections each `reaping_frequency` (`keepalive` when that is unset).
     #[must_use]
     pub fn apply(&self, options: ConnectOptions) -> ConnectOptions {
         let mut options = options
@@ -170,8 +170,10 @@ impl PoolSettings {
         if let Some(max) = self.max_connections {
             options = options.max_connections(max);
         }
-        if self.keepalive.is_some() {
-            options = options.test_before_acquire(true);
+        if let Some(keepalive) = self.keepalive {
+            options = options
+                .keepalive_interval(Some(self.reaping_frequency.unwrap_or(keepalive)))
+                .test_before_acquire(true);
         }
         options
     }

@@ -527,6 +527,22 @@ serde.
 
 Aggregates need `use loco_orm::sql::*;` (not in the prelude).
 
+`order_by` and `limit` work on a grouped query, before or after `select`:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+# async fn run(db: &Db) -> Result<()> {
+let busiest: Vec<(OrderStatus, i64)> = Order::query()
+    .group_by(Order::status)
+    .order_by(count().desc())
+    .limit(5)
+    .select((Order::status, count()))
+    .all(db).await?;
+# let _ = busiest;
+# Ok(()) }
+```
+
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::sql::*;
@@ -1048,7 +1064,8 @@ the create shape (`Tag::new().name("rust")`) in a variable instead.
 
 Two verbs, named for what comes back: `raw::query` returns rows, `raw::execute`
 returns the number of rows affected. Both bind parameters and end in a terminal
-that takes the executor, like every other call.
+that takes the executor, like every other call. `bind` takes any column type and also a
+`&str` (bound as text).
 
 ```rust
 # use loco_orm::{prelude::*, raw, guide::bookstore::*};
@@ -7069,6 +7086,8 @@ let effective = configs.resolve("production", found.as_deref())?;
 SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is relative,
 `sqlite3::memory:` is in memory. `user`, `password` and `dbname` query keys set those fields.
 
+A `jdbc:` or `http(s)://` URL is not interpreted: it stays as given in `DatabaseUrl::verbatim` (Rails keeps it under `url`) and every other part is empty. Any other unknown scheme is an `Error::Configuration`.
+
 ## 174. Pool keys as values, `PoolSettings` (ST, D1002)
 
 A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
@@ -7602,11 +7621,6 @@ let rows: Vec<(Date, i64, i64)> = days
 `count_of(col)` rather than `count()` on the joined side, so an empty day counts 0. On a grouped query `order_by` comes
 before `group_by`.
 
-## Range functions and set operators (RF, D963)
-
-Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
-
-```rust
 ## 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
 
 ```rust,ignore
@@ -7795,3 +7809,214 @@ is opened, so a misspelt double-quoted identifier is an error instead of a silen
 real column and single-quoted literals are untouched. The default is off, as in Rails. On PostgreSQL the option is a
 documented no-op. The only `unsafe` is one `sqlite3_db_config` call in the tiny `loco-orm-sqlite-ffi` crate; `loco-orm`
 itself keeps `forbid(unsafe_code)`.
+SQLite has no row locks or serializable conflicts; a busy database is `LockTimeout`.
+
+## 217. PostgreSQL extensions (SA, D953)
+
+In a migration, `s.enable_extension("hstore")` is `CREATE EXTENSION IF NOT EXISTS`, `s.disable_extension("hstore")` is `DROP EXTENSION IF EXISTS`, and `s.disable_extension_cascade("hstore")` adds `CASCADE` (Rails `force: :cascade`). Without the cascade, an extension that a column depends on cannot be dropped and the migration fails with PostgreSQL's message. A name with a schema, `s.enable_extension("other_schema.hstore")`, installs it into that schema.
+
+```rust,ignore
+let schema = db.schema();
+schema.extension_enabled("hstore").await?;      // true / false
+schema.extensions().await?;                     // ["hstore", "other_schema.citext"]
+```
+
+`extensions()` lists every installed extension but `plpgsql`; one outside the current schema is named `schema.name`, and `dump_schema` writes it that way. On SQLite the list is empty and `enable_extension` is `Error::Unsupported`. Rails: `enable_extension`, `disable_extension`, `extensions`, `extension_enabled?`.
+## 218. PostgreSQL foreign tables (SA, D954)
+
+A foreign table (`CREATE FOREIGN TABLE`, for example over `postgres_fdw`) is a data source but not a table. `db.schema()` reports it that way, and a model over it reads and writes like any other. The wrapper, server, user mapping and the foreign table itself are DDL you run (`raw::execute`); there is no typed form for them.
+
+```rust,ignore
+let schema = db.schema();
+schema.table_exists("foreign_professors").await?;          // false
+schema.data_source_exists("foreign_professors").await?;     // true
+schema.foreign_tables().await?;                             // ["foreign_professors"]
+schema.foreign_table_exists("foreign_professors").await?;   // true
+
+#[model(table = "foreign_professors", key = none)]          // Rails: primary_key is nil
+pub struct ForeignProfessor { pub id: i32, pub name: String }
+
+#[model(table = "foreign_professors")]                      // Rails: self.primary_key = "id"
+pub struct ForeignProfessorWithPk { #[key] pub id: i32, pub name: String }
+```
+
+`tables()` leaves foreign tables out; `data_sources()` lists tables, views, then foreign tables. A model with a declared key can `find`, `create` (with an explicit `id`, since the remote default is not reachable through the wrapper), `change().update` and `delete`. On SQLite `foreign_tables()` is empty and `foreign_table_exists` is `false`. Rails: `foreign_tables`, `foreign_table_exists?`, `data_source_exists?`.
+## 219. PostgreSQL enum type DDL (SA, D955)
+
+`create_enum`, `drop_enum` and `rename_enum_value` are reversible migration steps, and the type name may carry a schema. `drop_enum_if_exists` does nothing when the type is gone; plain `drop_enum` of a missing type is an error. An empty value list is allowed. On SQLite no enum type exists, so these steps send nothing.
+
+```rust,ignore
+s.create_enum("color", ["blue", "green"]);
+s.create_table("enums", |t| { t.id(); t.enum_native("best_color", "color").default("blue"); });
+s.rename_enum_value("color", "blue", "red");          // reverts to "blue"
+s.drop_enum_if_exists("color", ["blue", "green"]);    // reverts to create_enum
+s.create_enum("other.mood", ["sad", "ok"]);           // schema-qualified; so is the column type
+db.schema().enums().await?;                           // [("color", ["blue", "green"])]
+db.schema().table_exists("other.moods").await?;       // schema-qualified table names work
+```
+
+`enums()` lists the current schema's types. Rails: `create_enum`, `drop_enum(.., if_exists:)`, `rename_enum_value`, `enum_types`, `table_exists?("schema.table")`.
+
+## 220. Collections of an unsaved owner (SA, D950)
+
+Rails lets `Firm.new.clients` hold records before the firm exists. Here the draft owner is a `Graph::create(..)`: the collection lives in the graph and nothing is sent until `save`.
+
+- `.has_many(Firm::clients, child)` is `push`/`<<`/`concat`, `attached(Firm::clients)` is `size`, `detach(Firm::clients, shape)` is `destroy` of a built child, and rebuilding the graph is `= [..]`. None of these sends a statement.
+- `graph.includes(Firm::clients, &stored)` is `include?`: false until `stored` is attached, true after. It compares keys in the graph and sends no statement.
+- A draft that already holds the key a relation links by reads by that key with one statement: `Firm::new().name("David").related(Firm::essays)` (a custom `primary_key`). A blank key reads nothing and sends none, and `Client::new().related(Client::firm)` is `None` without a statement.
+
+## 221. Geometric operators, NULLs and reflecting PostgreSQL types (RF, D971)
+
+`distance`, `contains`, `contained_by` and `overlaps` work on `box`; `distance` also on `lseg`, `line` and
+`path`. A box-to-box distance is between the centres; a shape and a NULL column never match an operator.
+`DbColumn::pg_kind()` reports which PostgreSQL-only type a reflected column is (`PgKind::Point`,
+`Inet`, `Int4Range`, `Hstore`, ..), with `column.array` saying whether it is an array of it:
+
+```rust,ignore
+for column in db.schema().columns("places").await? {
+    if column.pg_kind() == Some(PgKind::Point) && column.array { /* point[] */ }
+}
+## 222. A JSON column that may hold invalid text, `LenientJson` (IN, D773)
+
+`Json<T>` fails the load when the stored text is not a `T`. `LenientJson<T>` reads the way Rails
+does: the document is `value: None` and the stored text stays in `raw` (`payload` is `nil`,
+`payload_before_type_cast` is the text). Writing a new document replaces the text. It matters on
+SQLite, where a `json` column is text and anything can be stored; PostgreSQL's `json`/`jsonb`
+reject invalid text on write, so there `value` is only `None` for a document that is not a `T`.
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model(table = "g183_items")]
+# pub struct Item { pub id: Id<Item>, pub payload: Option<LenientJson<serde_json::Value>> }
+# async fn run(db: &Db, id: Id<Item>) -> Result<()> {
+let item = Item::find(id, db).await?;
+if let Some(p) = &item.payload {
+    // p.raw == "---", p.value == None  when the column holds invalid JSON
+    # let _ = (&p.raw, &p.value);
+}
+item.change()
+    .payload(LenientJson::new(serde_json::json!("fixed")))
+    .update(db)
+    .await?;
+# Ok(()) }
+```
+
+## 223. Pool counters, flush, prepopulate and keepalive (BE, D1031, D1033)
+
+`db.pool_status()` reports `size`, `idle`, `busy()` and `waiting`: the callers blocked in
+`Db::acquire` or a transaction's `BEGIN` for a free connection (Rails `pool.stat`; an autocommit
+statement queued behind a saturated pool is not counted). `db.flush_idle(keep).await` closes idle
+connections down to `keep` open ones and `db.prepopulate().await?` opens connections up to
+`min_connections`. `PoolSettings` maps `max_age`, `idle_timeout`, `checkout_timeout` and
+`min_connections`; a `keepalive` also starts a timer (`ConnectOptions::keepalive_interval`) that pings
+every idle connection each `reaping_frequency` and closes the dead ones, so a connection a firewall or
+`pg_terminate_backend` dropped is replaced before a statement meets it. The task ends with the pool.
+
+```rust,ignore
+let db = Db::connect_with(ConnectOptions::new(url)
+    .keepalive_interval(Some(Duration::from_secs(20)))).await?;
+let queued = db.pool_status().waiting;
+db.flush_idle(1).await; // keep one
+```
+
+
+## 224. `ltree` columns and collation in the schema dump (ST, D1013)
+
+PostgreSQL's `ltree` label path is a typed value, `Ltree`, with a migration column `t.ltree("path")` and two operators on `LtreeOps`:
+
+```rust,ignore
+use loco_orm::pg::{Ltree, LtreeOps};
+
+// s.enable_extension("ltree"); t.ltree("path").null();
+let path = |t: &str| Ltree::parse(t).unwrap();
+Tree::new().path(path("1.2.3.4")).create(&db).await?;
+
+Tree::query().filter(Tree::path.descendant_of(path("1.2"))); // path <@ '1.2'
+Tree::query().filter(Tree::path.ancestor_of(path("1.2.3.4"))); // path @> '1.2.3.4'
+```
+
+`Ltree::parse` accepts labels of `A-Z a-z 0-9 _` joined by dots (the empty path too) and returns `None` otherwise, so a bad path never reaches the database. Reading uses the binary form (a version byte, then the text). PostgreSQL only; on SQLite the statement fails with `Unsupported`.
+
+
+## 225. Encrypted attributes: the model-level API (BE, D1034)
+
+An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The model knows which:
+
+```rust,ignore
+Person::encrypted_attributes();                 // ["email", "note"]
+Person::deterministic_encrypted_attributes();   // ["email"]
+person.ciphertext_for("email");                 // Some(stored text) for the current value
+person.encrypt(&db).await?;                     // Rails `encrypt`: rewrite the row's encrypted columns as ciphertext
+person.decrypt(&db).await?;                     // Rails `decrypt`: rewrite them as plaintext
+```
+
+`encrypt` and `decrypt` write by key with no callbacks, validation or timestamps (Rails
+`update_columns`), and can be repeated. `decrypt` leaves plaintext in the column, so reading the row
+back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` on a non-deterministic
+column seals the current value afresh; it does not return the ciphertext already stored.
+`EncryptedRecord` is in the prelude.
+
+
+## 226. Typed JSON reads, trimming, pinned values, raw conditions
+
+A `Json<T>` expression has `JsonPath` reads on both dialects: `text_at(path)`, `number_at(path)` and
+`bool_at`. `ltrim(expr)` and `rtrim(expr)` drop leading or trailing spaces; a `char(n)` column is
+blank-padded, so `rtrim(city).eq("SPRINGFIELD")` ignores the padding. `Query::where_values_hash()`
+returns the column values the conditions pin down (each top-level `AND`ed `column = value` or
+`IS NULL`; `IN`, ranges and `OR` pin nothing). A `RawCond`, built by `condition`, is a raw SQL
+fragment usable as a condition; each `?` outside a quoted string takes the next bound value.
+
+
+
+## 227. Aliased correlated subqueries, hstore edits, portable raw text
+
+`correlate_alias::<A, Outer>()` starts a correlated subquery over the table of alias `A` that can
+also read the outer table `Outer`, for a subquery over the same table as the outer query: inner
+columns are `A::col(Post::author_id)`, outer ones `Post::id`.
+
+`HstoreEdit` is the hstore trait with `has_all_keys(&[..])` and `has_any_key(&[..])` beside the
+`HstoreOps` reads (PostgreSQL only).
+
+`portable_sql(text, dialect)` is the text a portable raw statement runs as: SQLite keeps it, PostgreSQL
+numbers each `?` as `$1`, `$2`, and `??` is a literal `?`.
+
+## 228. Full-text documents and advisory locks (HP, D1151, D1153)
+
+`Tsvector` (`loco_orm::pg`) is a `tsvector` column value, held in PostgreSQL's text form. Declare the
+column with `t.tsvector("text_vector")` and the field as `Option<Tsvector>`:
+
+```text
+Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
+// reads back as Tsvector("'text' 'vector'"); positions and weights (`'cat':3A,5`) are kept and
+// the lexemes come back sorted, as the server stores them. SQLite: `Unsupported`.
+```
+
+`raw::try_advisory_lock(&conn, key)` takes a session-level advisory lock without waiting and returns
+whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
+when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
+one session, and are `Unsupported` on SQLite.
+## 229. Encrypted attributes that ignore case (RF, D972)
+
+Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column
+and an `original_name` column that keeps the case. Here that is two typed fields tied by
+`IgnoreCase<Folded, Original>`: `Folded` is a deterministic scheme with `DOWNCASE = true`
+(checked at compile time), `Original` a plain scheme.
+
+```rust,ignore
+type Name = IgnoreCase<NameFolded, NameOriginal>;
+let (name, original) = Name::pair("Alice Smith");
+Person::new().name(Some(name)).original_name(Some(original)).create(&db).await?;
+Person::filter(Person::name.eq(Name::query("ALICE SMITH"))).all(&db).await?; // finds it
+Name::read(p.name.as_ref(), p.original_name.as_ref()); // Some("Alice Smith")
+```
+
+`read` falls back to the folded value for a row that has no `original_name`. `Name::queries(..)`
+gives the `in_list` candidates over previous schemes and unencrypted data.
+
+## 230. Encryption row tests: messages, properties, serializer, unencrypted data (RF, D973)
+
+`tests/crypto_messages.rs` pins the `crypto` wire format: `Message` headers are add-only, `Properties` behave like a
+typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
+of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
+off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
