@@ -266,13 +266,12 @@ def main_pg(a, app_dir, exe, steps, wd):
 
 # Steps known to differ until a named decision merges. A listed step that differs is printed as XDIFF and does not fail
 # the run; once it matches, the run fails (XPASS) so the entry is removed and the step becomes a normal gate.
-EXPECTED_DIFF = {("querylogs", "QL16"): "sqlx sends its own COMMIT / ROLLBACK text, so the query-log comment cannot be added (UPSTREAM.md, known gap query-log-control-statements)",
-                 ("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
+EXPECTED_DIFF = {("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
-                 ("bulkwrites", "B08"): "D1911 (queue 80): update_all stamps updated_at here, Rails' bare UPDATE does not",
+                 ("largedata", "D06"): "sqlite: D1908 (queue 79): Loco sets PRAGMA case_sensitive_like, Rails' LIKE is ASCII-case-insensitive on SQLite (D49 superseded)",
+                 ("largedata", "D08"): "sqlite: D1908 (queue 79): same, a hand-written LIKE string",
                  ("pgtypes", "T10"): "D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
-                 ("pgtypes", "table:inet_masks"): "D1881: the table T10 writes",
-                 ("bulkwrites", "table:topics"): "D1911 (queue 80): follows from B08"}
+                 ("pgtypes", "table:inet_masks"): "D1881: the table T10 writes"}
 PG_RUN = False
 
 
@@ -290,8 +289,7 @@ EXPECTED_DIFF.update({("commerce", "40"): "sqlite: D1838: Rails reads a SQLite d
                  ("encrypt", "EN09"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
                  ("encrypt", "EN13"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
                  ("encrypt", "EN14"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
-                 ("encrypt", "table:people"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
-                 ("querylogs", "QL16"): "sqlx sends its own COMMIT / ROLLBACK text, so the query-log comment cannot be added (UPSTREAM.md, known gap query-log-control-statements)"})
+                 ("encrypt", "table:people"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)"})
 
 # D1831: values in step OUTPUT that are derived from ids handed out after a racy step. commerce
 # 21-23 burn a scheduling-dependent number of order sequence values (D1360), so the order number
