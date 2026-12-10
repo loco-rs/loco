@@ -36,7 +36,7 @@ impl IgnoreTable {
 pub struct StructureDump {
     /// Tables to leave out.
     pub ignore_tables: Vec<IgnoreTable>,
-    /// PostgreSQL schemas to dump (`pg_dump -n`); empty dumps the default (`public`).
+    /// PostgreSQL schemas to dump (`pg_dump -n`); empty dumps every schema, as Rails does without a `schema_search_path`.
     pub schemas: Vec<String>,
     /// Extra `pg_dump` flags (ignored on SQLite).
     pub extra_flags: Vec<String>,
