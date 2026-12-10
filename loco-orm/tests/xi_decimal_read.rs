@@ -14,6 +14,9 @@ pub struct Line {
     #[column(decimal(8, 2))]
     #[validate(numericality(greater_than = Decimal::ZERO, allow_nil))]
     pub price: Option<Decimal>,
+    #[column(decimal(28, 10))]
+    pub wide: Option<Decimal>,
+    pub single: Option<f32>,
 }
 
 fn d(s: &str) -> Decimal {
@@ -47,6 +50,21 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
         .await?;
     assert_eq!(grouped, [(Some(d("1.5")), 1), (Some(expected), 1)]);
 
+    // A `numeric(28, 10)` is exact (PostgreSQL), and SQLite keeps an integral value as an INTEGER: neither is cut to a float's 16 digits.
+    let big = Line::new()
+        .price(d("1"))
+        .wide(d("1234567890123456.1234567891"))
+        .create(db)
+        .await?;
+    let read = Line::find(big.id, db).await?;
+    assert_eq!(read.wide.is_some(), true);
+    if !sqlite {
+        assert_eq!(read.wide, Some(d("1234567890123456.1234567891")));
+    }
+    // An `f32` field reads a `double precision` column (Rails' `t.float`) narrowed.
+    let f = Line::new().price(d("2")).single(0.5f32).create(db).await?;
+    assert_eq!(Line::find(f.id, db).await?.single, Some(0.5f32));
+
     // `numericality(greater_than = Decimal::ZERO)` on a decimal column.
     assert!(Line::new().price(d("0.01")).validate().is_ok());
     let Err(e) = Line::new().price(d("0")).validate() else {
@@ -60,7 +78,7 @@ async fn run(db: &Db, ddl: &[&str], sqlite: bool) -> Result<()> {
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
-    run(&db, &["CREATE TABLE xi_decimal_lines (id INTEGER PRIMARY KEY AUTOINCREMENT, price DECIMAL(8,2))"], true).await
+    run(&db, &["CREATE TABLE xi_decimal_lines (id INTEGER PRIMARY KEY AUTOINCREMENT, price DECIMAL(8,2), wide DECIMAL(28,10), single DOUBLE)"], true).await
 }
 
 #[tokio::test]
@@ -74,7 +92,7 @@ async fn postgres() -> Result<()> {
         &db,
         &[
             "DROP TABLE IF EXISTS xi_decimal_lines",
-            "CREATE TABLE xi_decimal_lines (id bigserial PRIMARY KEY, price numeric(8,2))",
+            "CREATE TABLE xi_decimal_lines (id bigserial PRIMARY KEY, price numeric(8,2), wide numeric(28,10), single double precision)",
         ],
         false,
     )
