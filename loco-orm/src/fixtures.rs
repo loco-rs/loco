@@ -78,13 +78,13 @@ async fn join_timestamp_columns<E: Primary>(db: &E, table: &str) -> Result<Vec<S
     };
     let mut found = Vec::new();
     for row in &db.__fetch(plain(&sql)).await? {
-        if let Some(name) = row.get_string(0)? {
-            if matches!(
+        if let Some(name) = row.get_string(0)?
+            && matches!(
                 name.as_str(),
                 "created_at" | "updated_at" | "created_on" | "updated_on"
-            ) {
-                found.push(name);
-            }
+            )
+        {
+            found.push(name);
         }
     }
     Ok(found)
@@ -146,7 +146,9 @@ pub struct Fixtures {
 
 /// The closure behind [`Fixtures::with_template`].
 #[derive(Clone)]
-struct TemplateHook(std::sync::Arc<dyn Fn(&str) -> Result<String> + Send + Sync>);
+struct TemplateHook(TemplateFn);
+
+type TemplateFn = std::sync::Arc<dyn Fn(&str) -> Result<String> + Send + Sync>;
 
 impl std::fmt::Debug for TemplateHook {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -1615,6 +1617,14 @@ fn element_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> 
         Element::Double => Bind::F64(item.as_f64().ok_or(())?),
         Element::Text => Bind::Text(scalar_text(item).ok_or(())?),
         Element::Uuid => Bind::Uuid(item.as_str().ok_or(())?.parse().map_err(|_| ())?),
+        Element::NaiveDateTime => {
+            let text = scalar_text(item).ok_or(())?;
+            Bind::NaiveDateTime(parse_timestamp(&text).map_err(|_| ())?.naive_utc())
+        }
+        Element::Timestamp => {
+            Bind::Timestamp(parse_timestamp(&scalar_text(item).ok_or(())?).map_err(|_| ())?)
+        }
+        Element::Decimal => Bind::Decimal(scalar_text(item).ok_or(())?.parse().map_err(|_| ())?),
         Element::Json => {
             Bind::Json(serde_json::from_str(&scalar_text(item).ok_or(())?).map_err(|_| ())?)
         }

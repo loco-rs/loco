@@ -4,7 +4,6 @@
 //! names its count column with `counter_cache = col`, as Rails reads it from the child.
 //! An unsaved `Car.new` with built engines is two typed creates: the car, then each engine.
 
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::ck::CkOrder;
 use loco_orm_conformance::ar::assoc::i2::*;
 use loco_orm_conformance::ar::cd::{

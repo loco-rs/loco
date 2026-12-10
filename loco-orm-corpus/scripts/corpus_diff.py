@@ -50,9 +50,11 @@ def norm(v):
 
 # D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
-# social 32: 32 threads each insert a like (and its notification); which user gets which id is the
-# scheduler's choice, the set of rows is not.
-SCHED_IDS = {("cms", "cms.37"): ["taggings"], ("social", "32"): ["likes", "notifications"],
+SCHED_IDS = {("cms", "cms.37"): ["taggings"],
+             # social.32: 32 tasks race to like one post; which user gets which id (and notification id) is scheduling.
+             ("social", "32"): ["likes", "notifications"],
+             # D976: which of the 32 racing tasks gets which surrogate id depends on scheduling.
+             ("social", "social.32"): ["likes", "notifications"],
              # PG: two concurrent backfills split the visits between them; ids follow the split.
              ("analytics", "A39"): ["goal_conversions"]}
 
@@ -62,17 +64,18 @@ RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "membersh
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         # D672: commerce.21/.23 race guest checkouts for the last unit / one single-use code; which racer's
         # order lands on the winning row (email, idempotency_key) is scheduling, the set of orders is not.
+        # D976: commerce.21 races 32 PLACEs for the last unit; the order id is scheduling-dependent too.
         "commerce": ({"21", "23"}, {"orders": ["id", "email", "idempotency_key"]}),
+        # D977: auction R01/R02 race 16 bidders; which bids land (and so counters, lock_version,
+        # the winning bid) depends on scheduling. Step output is outcome-independent; tables are masked.
+        "auction": ({"R01", "R02"}, {"auctions": ["bids_count", "lock_version", "current_price_cents", "high_bidder_id"],
+                                     "bids": ["!auction_id=10,12", "id", "bidder_id", "amount_cents"], "users": ["bids_count"]}),
         # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.
         # D1353: G46 (pool exhaustion) interleaves its 4 winning transfers the same way.
         "ledger": ({"G37", "G38", "G39", "G40", "G41", "G46"},
                    {"journals": ["id"], "entries": ["id", "journal_id", "account_id"], "holds": ["id", "reference"],
                     # G38: which joint wallet wins the write skew is scheduling dependent.
-                    "accounts": ["balance", "entries_count", "lock_version"]}),
-        # D977: auction R01/R02 race 16 bidders; which bids land (and so counters, lock_version,
-        # the winning bid) depends on scheduling. Step output is outcome-independent; tables are masked.
-        "auction": ({"R01", "R02"}, {"auctions": ["bids_count", "lock_version", "current_price_cents", "high_bidder_id"],
-                                     "bids": ["!auction_id=10,12", "id", "bidder_id", "amount_cents"], "users": ["bids_count"]})}
+                    "accounts": ["balance", "entries_count", "lock_version"]})}
 
 
 def dump(path, unordered=(), mask=None):

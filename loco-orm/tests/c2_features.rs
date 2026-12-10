@@ -272,7 +272,7 @@ async fn habtm_replace_reads_the_join_table(db: &Db, seen: &Seen) -> Result<()> 
     db.on_deprecated_association(move |u, _| sink.lock().unwrap().push(*u));
     db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
     let old = dev.assoc(Dev::old_projects);
-    old.replace(&[a.clone()], db).await?;
+    old.replace(std::slice::from_ref(&a), db).await?;
     old.set_ids([a.id], db).await?;
     let contexts: Vec<_> = std::mem::take(&mut *uses.lock().unwrap())
         .iter()
@@ -333,9 +333,9 @@ async fn through_and_counters(db: &Db) -> Result<()> {
     assert_eq!(members.replace(&[ann.clone(), ann.clone()], db).await?, 2);
     assert_eq!(club.related(Club::members).count(db).await?, 2);
     assert_eq!(members.replace(&[ann.clone(), ann.clone()], db).await?, 0);
-    members.replace(&[ann.clone()], db).await?;
+    members.replace(std::slice::from_ref(&ann), db).await?;
     assert_eq!(club.related(Club::members).count(db).await?, 2);
-    members.replace(&[bob.clone()], db).await?;
+    members.replace(std::slice::from_ref(&bob), db).await?;
     assert_eq!(members.ids(db).await?, vec![bob.id]);
     members.clear(db).await?;
     assert!(!club.related(Club::members).exists(db).await?);
@@ -364,7 +364,7 @@ async fn guide_example(db: &Db) -> Result<()> {
     let projects = dev.assoc(Dev::projects);
     projects.push(&a, db).await?; // `dev.projects << a`
     projects.create(Project::new().name("c"), db).await?; // `dev.projects.create(name: "c")`
-    projects.replace(&[b.clone()], db).await?; // `dev.projects = [b]`
+    projects.replace(std::slice::from_ref(&b), db).await?; // `dev.projects = [b]`
     assert_eq!(projects.ids(db).await?, vec![b.id]);
     projects.set_ids([a.id, b.id], db).await?; // `dev.project_ids = [..]`
     assert_eq!(dev.related(Dev::projects).count(db).await?, 2);

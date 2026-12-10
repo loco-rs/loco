@@ -10,7 +10,6 @@
 
 use loco_orm_conformance::ar::assoc::l1::{AnyPost, PostBase as Post};
 use loco_orm_conformance::ar::assoc::q2;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -40,8 +39,6 @@ impl Ser for Rel {
         json!({ "__relation": "Post", "records": self.0.ser() })
     }
 }
-
-const TITLES: &str = "Welcome to the weblog";
 
 // ---- LoadAsyncTest -------------------------------------------------------------------------
 
@@ -379,7 +376,7 @@ async fn relation__load_async__test_contradiction_2() {
     })
     .await;
     check("L399", &sql.statements.len());
-    rows.unwrap();
+    let _ = rows.unwrap();
 }
 
 #[tokio::test]
@@ -581,14 +578,13 @@ fn watch_posts(db: &loco_orm::Db) -> Seen {
     db.on_statement(move |event| {
         if event.operation() == loco_orm::Operation::Select
             && event.sql().contains("FROM \"posts\"")
+            && let Ok(mut list) = sink.lock()
         {
-            if let Ok(mut list) = sink.lock() {
-                list.push((
-                    event.is_async(),
-                    std::thread::current().id(),
-                    event.lock_wait(),
-                ));
-            }
+            list.push((
+                event.is_async(),
+                std::thread::current().id(),
+                event.lock_wait(),
+            ));
         }
     });
     seen

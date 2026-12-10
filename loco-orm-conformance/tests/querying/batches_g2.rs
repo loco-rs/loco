@@ -11,17 +11,11 @@ use loco_orm_conformance::ar::assoc::g2::PostSlice;
 use loco_orm_conformance::ar::assoc::l1::StampedDeveloper;
 use loco_orm_conformance::ar::assoc::q6::Subscriber;
 use loco_orm_conformance::models::Post;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :subscribers, :developers, :cpk_orders`; the composite-key orders are not
 /// modelled.
 const FIXTURES: &[&str] = &["posts", "subscribers", "developers"];
-
-/// A row whose Rails test needs something loco-orm lacks: the port stops on both dialects.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 /// Statements the walk sent inside the capture window.
 fn sent(sql: &Sql) -> usize {

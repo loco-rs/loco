@@ -352,7 +352,7 @@ async fn associations__callbacks__test_has_and_belongs_to_many_before_add_called
         .await
         .expect("<<");
     let log = take_cb_log();
-    check("L140", &log.first().is_some());
+    check("L140", &!log.is_empty());
     check(
         "L141",
         &log.first()

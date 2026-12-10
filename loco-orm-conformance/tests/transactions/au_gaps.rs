@@ -2,12 +2,7 @@
 #![allow(non_snake_case)]
 use loco_orm::Graph;
 use loco_orm_conformance::ar::assoc::nq::{NqFullAuthor, NqOwnedBook};
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
 
 #[tokio::test]
 async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record_with_autosave_association(

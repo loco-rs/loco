@@ -152,6 +152,9 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Double => query.bind(None::<Vec<f64>>),
                     Element::Text => query.bind(None::<Vec<String>>),
                     Element::Uuid => query.bind(None::<Vec<Uuid>>),
+                    Element::NaiveDateTime => query.bind(None::<Vec<NaiveDateTime>>),
+                    Element::Timestamp => query.bind(None::<Vec<Timestamp>>),
+                    Element::Decimal => query.bind(None::<Vec<Decimal>>),
                     Element::Json => query.bind(None::<Vec<serde_json::Value>>),
                 },
             },
@@ -209,6 +212,9 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Double => typed!(F64, f64),
                     Element::Text => typed!(Text, String),
                     Element::Uuid => typed!(Uuid, Uuid),
+                    Element::NaiveDateTime => typed!(NaiveDateTime, NaiveDateTime),
+                    Element::Timestamp => typed!(Timestamp, Timestamp),
+                    Element::Decimal => typed!(Decimal, Decimal),
                     Element::Json => typed!(Json, serde_json::Value),
                 }
             }
@@ -243,9 +249,7 @@ where
 
 /// Column names and types per table, read for `COPY` (D767).
 #[derive(Default, Debug)]
-pub struct TypeCache(
-    std::sync::Mutex<std::collections::HashMap<String, std::sync::Arc<Vec<(String, String)>>>>,
-);
+pub struct TypeCache(std::sync::Mutex<std::collections::HashMap<String, ColumnTypes>>);
 
 impl TypeCache {
     fn get(&self, table: &str) -> Option<std::sync::Arc<Vec<(String, String)>>> {
@@ -323,19 +327,17 @@ pub(super) async fn copy_or_run(
             .find(|(name, _)| name == column)
             .is_some_and(|(_, ty)| super::copy::accepts(bind, ty))
     });
-    if matches {
-        if let Some(data) = super::copy::encode(&statement.binds, plan.width) {
-            let mut copy = conn.copy_in_raw(&plan.command).await.map_err(fail)?;
-            let sent = match copy.send(data).await {
-                Ok(_) => copy.finish().await,
-                Err(e) => Err(e),
-            };
-            if sent.is_err() {
-                // A table changed outside a migration: read its types afresh next time.
-                cfg.types.forget(&plan.table);
-            }
-            return sent.map_err(fail);
+    if matches && let Some(data) = super::copy::encode(&statement.binds, plan.width) {
+        let mut copy = conn.copy_in_raw(&plan.command).await.map_err(fail)?;
+        let sent = match copy.send(data).await {
+            Ok(_) => copy.finish().await,
+            Err(e) => Err(e),
+        };
+        if sent.is_err() {
+            // A table changed outside a migration: read its types afresh next time.
+            cfg.types.forget(&plan.table);
         }
+        return sent.map_err(fail);
     }
     let done = prepare(statement)?
         .execute(&mut *conn)
@@ -443,6 +445,9 @@ exact! {
     get_array_f64 -> Vec<f64>;
     get_array_string -> Vec<String>;
     get_array_uuid -> Vec<Uuid>;
+    get_array_naive_datetime -> Vec<NaiveDateTime>;
+    get_array_timestamp -> Vec<Timestamp>;
+    get_array_decimal -> Vec<Decimal>;
     get_array_json -> Vec<serde_json::Value>;
 }
 
@@ -522,3 +527,6 @@ pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
         },
     }
 }
+
+/// A table's `(column, type)` pairs.
+type ColumnTypes = std::sync::Arc<Vec<(String, String)>>;

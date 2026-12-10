@@ -129,7 +129,7 @@ async fn likes_summary(db: &Db, post: i64) -> (i64, i64) {
         .count(db)
         .await
         .unwrap();
-    (i64::from(p.likes_count), i64::from(rows))
+    (i64::from(p.likes_count), rows)
 }
 
 /// 32 concurrent_likes.

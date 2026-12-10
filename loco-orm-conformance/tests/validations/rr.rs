@@ -13,12 +13,7 @@ use loco_orm_conformance::ar::vi::{
     ViNoPrecision, ViPrecision4Scale2, ViPrecision5, ViScale2, ViVirtual,
 };
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 const FIXTURES: &[&str] = &["topics", "warehouse-things"];
 

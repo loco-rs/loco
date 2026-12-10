@@ -2,9 +2,7 @@
 //! Not public API; the guide's doctests import it as `loco_orm::guide::bookstore::*`.
 #![allow(missing_docs)]
 
-use crate::expr::*;
 use crate::prelude::*;
-use crate::query::{exists, not_exists, select};
 
 /// The guide's other worlds (querying.md fragments): models that do not collide with the bookstore's.
 #[path = "worlds.rs"]

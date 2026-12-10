@@ -24,7 +24,7 @@ impl Fixture {
         format!("sqlite://{}", self.path.display())
     }
     async fn pool(&self, f: impl FnOnce(ConnectOptions) -> ConnectOptions) -> Db {
-        Db::connect_with(f(ConnectOptions::new(&self.url()).max_connections(5)))
+        Db::connect_with(f(ConnectOptions::new(self.url()).max_connections(5)))
             .await
             .unwrap()
     }

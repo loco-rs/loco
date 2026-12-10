@@ -221,7 +221,8 @@ async fn a08(db: &Db) -> Value {
 
 /// analytics.09 utm_breakdown.
 async fn a09(db: &Db) -> Value {
-    let rows: Vec<(Option<String>, Option<String>, Option<String>, i64)> = visits_in_r()
+    type UtmRow = (Option<String>, Option<String>, Option<String>, i64);
+    let rows: Vec<UtmRow> = visits_in_r()
         .group_by((Visit::utm_source, Visit::utm_medium, Visit::utm_campaign))
         .select((
             Visit::utm_source,

@@ -8,7 +8,6 @@
 )]
 
 use loco_orm::integrity::{check_all_foreign_keys_valid, disable_referential_integrity};
-use loco_orm::prelude::*;
 use loco_orm::{raw, Db, Error};
 
 static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
