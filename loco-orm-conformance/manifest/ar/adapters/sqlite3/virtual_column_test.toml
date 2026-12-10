@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_virtual_column_with_full_inserts"
 class = "SQLite3VirtualColumnTest"
 kind = "def"
-status = "deferred(generated-columns)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_column__test_stored_column"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_stored_column"
 class = "SQLite3VirtualColumnTest"
 kind = "def"
-status = "deferred(generated-columns)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_column__test_explicit_virtual_column"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_explicit_virtual_column"
 class = "SQLite3VirtualColumnTest"
 kind = "def"
-status = "deferred(generated-columns)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_column__test_implicit_virtual_column"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_implicit_virtual_column"
 class = "SQLite3VirtualColumnTest"
 kind = "def"
-status = "deferred(generated-columns)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_column__test_virtual_column_with_comma_in_definition"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_virtual_column_with_comma_in_definition"
 class = "SQLite3VirtualColumnTest"
 kind = "def"
-status = "deferred(generated-columns)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_column__test_change_table_with_stored_generated_column"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_change_table_with_stored_generated_column"
 class = "SQLite3VirtualColumnTest"
 kind = "def"
-status = "deferred(generated-columns)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_column__test_change_table_with_explicit_virtual_generated_column"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_change_table_with_explicit_virtual_generated_column"
 class = "SQLite3VirtualColumnTest"
 kind = "def"
-status = "deferred(generated-columns)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_column__test_change_table_with_implicit_virtual_generated_column"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_change_table_with_implicit_virtual_generated_column"
 class = "SQLite3VirtualColumnTest"
 kind = "def"
-status = "deferred(generated-columns)"
+status = "port"
 
 [[test]]
 id = "adapters__sqlite3__virtual_column__test_schema_dumping"
@@ -101,4 +101,4 @@ area = "adapters"
 ruby = "test_virtual_column_does_not_deduplicate_with_regular_column"
 class = "SQLite3VirtualColumnTest"
 kind = "def"
-status = "deferred(generated-columns)"
+status = "port"
