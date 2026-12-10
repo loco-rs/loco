@@ -1360,7 +1360,7 @@ C = ["pool"]
 A = ["ledger"]
 [[tag]]
 test = "kpi12_apps::app_legacy"
-D = ["sqlite"]
+D = ["sqlite","postgres"]
 C = ["pool"]
 A = ["legacy"]
 [[tag]]

@@ -78,8 +78,7 @@ fn app_ledger() {
 
 #[test]
 fn app_legacy() {
-    // PostgreSQL tier not run: its fixed-width CHAR keys differ from AR there (UPSTREAM.md, KPI12 apps).
-    app("legacy", false);
+    app("legacy", true);
 }
 
 #[test]
