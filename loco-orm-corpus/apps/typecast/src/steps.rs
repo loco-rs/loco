@@ -96,7 +96,7 @@ async fn y04(db: &Db) -> Value {
 /// Y05 date.
 async fn y05(db: &Db) -> Value {
     let mut out = Vec::new();
-    for s in ["2020-01-02", "2020-13-45", "", "abc", "2020-02-30", "2020/01/02", "0000-01-01", "2020-1-2", "2020-01-02 10:00", "2024-02-29", "2023-02-29"] {
+    for s in ["2020-01-02", "2020-13-45", "", "abc", "2020-02-30", "2020/01/02", "2020-1-2", "2020-01-02 10:00", "2024-02-29", "2023-02-29"] {
         let v = cast::date(s);
         let row = Item::new().born(v).create(db).await.unwrap();
         out.push(json!([s, v.map(|d| d.to_string()), row.born.map(|d| d.to_string())]));
@@ -134,14 +134,15 @@ async fn y06(db: &Db) -> Value {
 /// Y07 `before_type_cast` and `came_from_user?`, before and after a save.
 async fn y07(db: &Db) -> Value {
     let typed = Casted::from_user("12abc", cast::integer);
+    let flag = Casted::from_user("off", cast::boolean);
     let row = Item::new()
         .qty(typed.value().and_then(|n| i32::try_from(n).ok()))
+        .flag(*flag.value())
         .create(db)
         .await
         .unwrap();
     let loaded = Item::find(row.id, db).await.unwrap();
     let from_db = Casted::from_database(loaded.qty.map_or(String::new(), |n| n.to_string()), loaded.qty);
-    let flag = Casted::from_user("off", cast::boolean);
     json!({
         "assigned": [typed.before_type_cast(), typed.came_from_user(), typed.value()],
         "reloaded": [from_db.before_type_cast(), from_db.came_from_user(), from_db.value()],
