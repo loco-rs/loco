@@ -36,7 +36,9 @@ async fn scenario(db: &Db, serial: &str) {
         .unwrap();
     assert!(empty.is_empty());
     assert_eq!(empty.columns(), ["id", "t2", "n"]);
-    assert_eq!(empty.affected_rows(), None);
+    // PostgreSQL reports a read's row count (`PG::Result#cmd_tuples`, Rails' `affected_rows`); SQLite has none.
+    let rows_of_a_read = (db.dialect() == loco_orm::error::Dialect::Postgres).then_some(0);
+    assert_eq!(empty.affected_rows(), rows_of_a_read);
 
     // The same with a bind in the text.
     let empty = raw::exec_query(&format!("SELECT id FROM {t} WHERE n = {}", ph(1)))
