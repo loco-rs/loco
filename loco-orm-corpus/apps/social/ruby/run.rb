@@ -3,9 +3,13 @@ require "active_record"
 require "json"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 5000)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
-ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
+ActiveRecord.default_timezone = :utc
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path, timeout_ms: 5000)
+IS_PG = DIALECT == :postgres
+TRUE_ = IS_PG ? "TRUE" : "1"
+FALSE_ = IS_PG ? "FALSE" : "0"
+def truthy(x) = x == true || x == 1
 
 class User < ActiveRecord::Base; end
 
@@ -30,7 +34,7 @@ end
 
 
 NOW = "2025-07-01 00:00:00.000000"
-ISO = "replace(p.created_at, ' ', 'T') || 'Z'"
+ISO = IS_PG ? "to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')" : "replace(p.created_at, ' ', 'T') || 'Z'"
 
 def q(sql, *binds)
   ActiveRecord::Base.connection.select_rows(ActiveRecord::Base.sanitize_sql_array([sql, *binds]))
@@ -41,7 +45,7 @@ def vis(p, v)
   "AND NOT EXISTS (SELECT 1 FROM users a WHERE a.id = #{p}.author_id AND a.suspended_at IS NOT NULL) " \
   "AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = #{v} AND b.blocked_id = #{p}.author_id) " \
   "OR (b.blocker_id = #{p}.author_id AND b.blocked_id = #{v})) " \
-  "AND ((#{p}.visibility = 0 AND NOT EXISTS (SELECT 1 FROM users a WHERE a.id = #{p}.author_id AND a.private = 1)) " \
+  "AND ((#{p}.visibility = 0 AND NOT EXISTS (SELECT 1 FROM users a WHERE a.id = #{p}.author_id AND a.private = #{TRUE_})) " \
   "OR #{p}.author_id = #{v} " \
   "OR (#{p}.visibility IN (0, 1) AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = #{v} " \
   "AND f.followee_id = #{p}.author_id AND f.status = 'accepted')) " \
@@ -70,8 +74,8 @@ def home_page(v, limit, cursor)
   cur = cursor ? " AND (t.created_at < ? OR (t.created_at = ? AND t.post_id < ?))" : ""
   binds = cursor ? [cursor[0], cursor[0], cursor[1]] : []
   sql = "SELECT p.id, u.username, p.body, #{ISO}, p.repost_of_id, p.quote_of_id, p.likes_count, " \
-        "(EXISTS (SELECT 1 FROM likes l WHERE l.user_id = #{v} AND l.post_id = p.id)) " \
-        "+ 2 * (EXISTS (SELECT 1 FROM posts rp WHERE rp.author_id = #{v} AND rp.repost_of_id = p.id AND rp.deleted_at IS NULL)) " \
+        "(CASE WHEN EXISTS (SELECT 1 FROM likes l WHERE l.user_id = #{v} AND l.post_id = p.id) THEN 1 ELSE 0 END) " \
+        "+ 2 * (CASE WHEN EXISTS (SELECT 1 FROM posts rp WHERE rp.author_id = #{v} AND rp.repost_of_id = p.id AND rp.deleted_at IS NULL) THEN 1 ELSE 0 END) " \
         "FROM timeline_entries t JOIN posts p ON p.id = t.post_id JOIN users u ON u.id = p.author_id " \
         "WHERE t.user_id = #{v} AND #{not_muted('p', v)} AND #{vis_full('p', v)}#{cur} " \
         "ORDER BY t.created_at DESC, t.post_id DESC LIMIT #{limit + 1}"
@@ -152,7 +156,7 @@ STEPS["06"] = lambda do
   rows = q("SELECT u.username, EXISTS (SELECT 1 FROM follows b WHERE b.follower_id = 1 AND b.followee_id = u.id AND b.status = 'accepted') " \
            "FROM follows f JOIN users u ON u.id = f.follower_id " \
            "WHERE f.followee_id = 1 AND f.status = 'accepted' ORDER BY f.accepted_at DESC, f.id DESC LIMIT 20")
-  { "total" => total, "items" => rows.map { |r| { "username" => r[0], "followed_back" => r[1] == 1 } } }
+  { "total" => total, "items" => rows.map { |r| { "username" => r[0], "followed_back" => truthy(r[1]) } } }
 end
 
 STEPS["07"] = lambda do
@@ -182,7 +186,7 @@ def thread(root, v)
   build = lambda do |id, depth|
     r = rows.find { |x| x[0] == id }
     kids = rows.select { |c| c[0] != id && c[1] == id }.map { |c| build.call(c[0], depth + 1) }
-    if r[2] == 1
+    if truthy(r[2])
       count += 1
       maxd = [maxd, depth].max
       { "id" => r[0], "author" => r[3], "body" => r[4], "created_at" => r[5], "children" => kids }
@@ -230,13 +234,13 @@ STEPS["14"] = lambda do
   q("SELECT n.kind, u.username, n.post_id, n.read_at IS NOT NULL FROM notifications n JOIN users u ON u.id = n.actor_id " \
     "WHERE n.recipient_id = 1 AND NOT EXISTS (SELECT 1 FROM mutes mu WHERE mu.user_id = 1 AND mu.muted_user_id = n.actor_id " \
     "AND (mu.expires_at IS NULL OR mu.expires_at > '#{NOW}')) ORDER BY n.created_at DESC, n.id DESC LIMIT 20")
-    .map { |r| { "kind" => r[0], "actor" => r[1], "post_id" => r[2], "read" => r[3] == 1 } }
+    .map { |r| { "kind" => r[0], "actor" => r[1], "post_id" => r[2], "read" => truthy(r[3]) } }
 end
 
 STEPS["15"] = lambda do
   [1, 6, 10, 4, 8, 7, 9].to_h do |id|
     r = q("SELECT #{vis_full('p', 2)} FROM posts p WHERE p.id = ?", id).first
-    [id.to_s, r ? r[0] == 1 : false]
+    [id.to_s, r ? truthy(r[0]) : false]
   end
 end
 
@@ -258,7 +262,7 @@ end
 STEPS["18"] = lambda do
   q("SELECT id, likes_count, rnk FROM (SELECT p.id, p.likes_count, DENSE_RANK() OVER (ORDER BY p.likes_count DESC) AS rnk " \
     "FROM posts p JOIN users u ON u.id = p.author_id " \
-    "WHERE p.deleted_at IS NULL AND p.visibility = 0 AND u.private = 0 AND u.suspended_at IS NULL " \
+    "WHERE p.deleted_at IS NULL AND p.visibility = 0 AND u.private = #{FALSE_} AND u.suspended_at IS NULL " \
     "AND p.created_at >= '2025-06-24 00:00:00.000000' AND p.created_at < '2025-07-01 00:00:00.000000') " \
     "WHERE rnk <= 3 ORDER BY rnk, id").map { |r| { "post_id" => r[0], "likes_count" => r[1], "rank" => r[2] } }
 end
@@ -343,7 +347,7 @@ def follow(a, b)
   if v("SELECT COUNT(*) FROM blocks WHERE (blocker_id = #{a} AND blocked_id = #{b}) OR (blocker_id = #{b} AND blocked_id = #{a})").to_i > 0
     raise Fail, "forbidden"
   end
-  if v("SELECT private FROM users WHERE id = #{b}").to_i != 0
+  if truthy(v("SELECT private FROM users WHERE id = #{b}"))
     x("INSERT INTO follows (follower_id, followee_id, status, accepted_at, created_at) VALUES (#{a},#{b},'pending',NULL,'#{NOW}')")
     notify(b, a, "follow_request")
     return ["pending", 0]
@@ -351,9 +355,9 @@ def follow(a, b)
   x("INSERT INTO follows (follower_id, followee_id, status, accepted_at, created_at) VALUES (#{a},#{b},'accepted','#{NOW}','#{NOW}')")
   bump_follow_counters(a, b)
   notify(b, a, "follow")
-  added = x("INSERT OR IGNORE INTO timeline_entries (user_id, post_id, author_id, created_at) " \
+  added = x("INSERT #{IS_PG ? "" : "OR IGNORE "}INTO timeline_entries (user_id, post_id, author_id, created_at) " \
             "SELECT #{a}, p.id, p.author_id, p.created_at FROM posts p WHERE p.author_id = #{b} AND #{vis_full('p', a)} " \
-            "ORDER BY p.created_at DESC, p.id DESC LIMIT 20")
+            "ORDER BY p.created_at DESC, p.id DESC LIMIT 20#{IS_PG ? " ON CONFLICT DO NOTHING" : ""}")
   ["accepted", added]
 end
 
