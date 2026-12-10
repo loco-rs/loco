@@ -4,6 +4,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::exec::{Isolation, TxOptions};
+use loco_orm::Dialect;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use serde_json::{json, Value};
@@ -160,7 +161,7 @@ async fn x07(db: &Db) -> Value {
 async fn x08(db: &Db) -> Value {
     take_log();
     let out = db
-        .transaction::<(), _, Error>(async |tx| {
+        .transaction::<_, (), Error>(async |tx| {
             Account::new().name("n12").create(tx).await?;
             Err(Error::Configuration("boom".into()))
         })
