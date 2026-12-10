@@ -3324,3 +3324,7 @@ no video tagging at all and not one with any other type. To filter on the join t
 join model is in that query's scope. A nested through (`Country::pets`) reads and joins; it has no write methods (Rails raises
 `HasManyThroughNestedAssociationsAreReadonly`). `tests/xe_through.rs` runs the writes on SQLite and PostgreSQL; the corpus app `throughx` diffs 14 steps
 against ActiveRecord.
+
+## 556. `reload` keeps strict loading (XB, D2111)
+
+A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload(db)`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `with(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level `strict_loading_mode` are not provided (strictness is part of the record's type). `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
