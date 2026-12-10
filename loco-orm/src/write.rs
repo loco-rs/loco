@@ -800,8 +800,22 @@ async fn covered_by_unique_index<M: Model, E: Executor>(
 /// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
 /// rules that need no query, like `insert_many` did for `NOT NULL`).
 pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
+    let mut first: Option<std::collections::BTreeSet<&'static str>> = None;
     for row in rows {
         let (skip, contexts) = take_marks(row);
+        // Rails `InsertAll#verify_attributes` (insert_all.rb:206-210): every row names the
+        // same columns as the first (D1838; supersedes D1117's per-row DEFAULT).
+        let keys: std::collections::BTreeSet<&'static str> =
+            row.iter().map(|(name, _)| *name).collect();
+        match &first {
+            None => first = Some(keys),
+            Some(expected) if *expected != keys => {
+                return Err(Error::Configuration(
+                    "All objects being inserted must have the same keys".to_owned(),
+                ));
+            }
+            Some(_) => {}
+        }
         if !skip {
             check_rules::<M>(&Draft::creating(row).in_contexts(contexts))?;
         }
@@ -2699,8 +2713,9 @@ impl<M: Writable> Changes<M, ManyRows> {
         }
     }
 
-    /// One `UPDATE … WHERE`; returns the number of rows written. `updated_at` is set
-    /// too. With no setter called no statement is sent.
+    /// One `UPDATE … WHERE`; returns the number of rows written. Like Rails' `update_all` it
+    /// leaves `updated_at` alone (`touch_all` stamps it). With no setter called no statement
+    /// is sent.
     pub async fn update_all<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,
@@ -2797,7 +2812,8 @@ impl<M: Writable> Changes<M, ManyRows> {
                 sets.push((column, Node::Bind(stamp_bind::<M>(column, moment))));
             }
         }
-        if !no_touch && M::RECORD_TIMESTAMPS {
+        // Rails `update_all` is a bare UPDATE (relation.rb:602-642): only `touch_all` stamps.
+        if touch_only && !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
