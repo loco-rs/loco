@@ -8,12 +8,12 @@ error[E0277]: column `loco_orm_conformance::arel::user::id` is `loco_orm::Id<loc
   |
   = help: the trait `loco_orm::expr::Value<loco_orm_conformance::arel::user::id, loco_orm::Id<loco_orm_conformance::arel::User>>` is not implemented for `Option<loco_orm::Id<loco_orm_conformance::arel::User>>`
   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
-            `&String` implements `loco_orm::expr::Value<X, String>`
-            `&[&str]` implements `loco_orm::expr::Value<X, Vec<String>>`
+            `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
             `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
             `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
-            `&str` implements `loco_orm::expr::Value<X, String>`
+            `&std::string::String` implements `loco_orm::expr::Value<X, std::string::String>`
+            `&str` implements `loco_orm::expr::Value<X, std::string::String>`
             `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
             `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
           and $N others
