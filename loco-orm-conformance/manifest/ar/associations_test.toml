@@ -1191,7 +1191,7 @@ area = "associations"
 ruby = "test_preload_wont_set_the_wrong_target"
 class = "PreloaderTest"
 kind = "def"
-status = "na(R17)"
+status = "compile-fail"
 decision = "D205"
 tags = ["spec:type-guaranteed:typed-pool"]
 

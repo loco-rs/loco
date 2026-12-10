@@ -18,4 +18,6 @@ mod keys;
 mod models;
 mod providers;
 mod queries;
+mod record;
 mod serializers;
+mod uniqueness;

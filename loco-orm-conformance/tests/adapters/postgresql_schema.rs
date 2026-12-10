@@ -1032,3 +1032,72 @@ async fn adapters__postgresql__schema__test_habtm_table_name_with_schema() {
     check("L194", &ids);
     drop_all(&m, &["music"]).await;
 }
+
+// ---- pk sequences (`pg-sequence-ops`) -------------------------------------------------------
+
+/// `UNMATCHED_PK_TABLE_NAME`: a key drawing from a sequence its name does not match.
+async fn unmatched_pk(m: &Mig) {
+    for sql in [
+        "CREATE SEQUENCE test_schema.unmatched_primary_key_default_value_seq",
+        "CREATE TABLE test_schema.table_with_unmatched_sequence_for_pk (id integer NOT NULL DEFAULT \
+         nextval('test_schema.unmatched_primary_key_default_value_seq'::regclass), \
+         CONSTRAINT unmatched_pkey PRIMARY KEY (id))",
+    ] {
+        m.execute(sql).await.unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+}
+
+async fn nextval(m: &Mig, sequence: &str) -> i64 {
+    raw::query::<(i64,)>(&format!("SELECT nextval('{sequence}')"))
+        .one(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("nextval: {e}"))
+        .0
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_reset_pk_sequence() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    unmatched_pk(&m).await;
+    let sequence = "test_schema.unmatched_primary_key_default_value_seq";
+    m.execute(&format!("SELECT setval('{sequence}', 123)"))
+        .await
+        .unwrap_or_else(|e| panic!("setval: {e}"));
+    check("L541", &nextval(&m, sequence).await);
+    m.db()
+        .schema()
+        .reset_pk_sequence("test_schema.table_with_unmatched_sequence_for_pk")
+        .await
+        .unwrap_or_else(|e| panic!("reset_pk_sequence: {e}"));
+    check("L543", &nextval(&m, sequence).await);
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_set_pk_sequence() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let table = "test_schema.table_with_pk";
+    let schema = m.db().schema();
+    let sequence = schema
+        .pk_and_sequence_for(table)
+        .await
+        .unwrap_or_else(|e| panic!("pk_and_sequence_for: {e}"))
+        .map(|s| s.qualified())
+        .unwrap_or_default();
+    schema
+        .set_pk_sequence(table, 123)
+        .await
+        .unwrap_or_else(|e| panic!("set_pk_sequence: {e}"));
+    check("L550", &nextval(&m, &sequence).await);
+    schema
+        .reset_pk_sequence(table)
+        .await
+        .unwrap_or_else(|e| panic!("reset_pk_sequence: {e}"));
+    teardown(&m).await;
+}
