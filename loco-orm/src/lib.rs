@@ -112,13 +112,13 @@ pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::CreateDatabase;
 pub use exec::{
-    after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
-    Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
-    ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
-    MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
-    Role, RoleDb, Savepoint, SessionValue, Signing, StatementEvent, Suppressed, SystemClock,
-    Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,
-    TransactionOutcome, TransactionState,
+    after_all_commit, is_read_statement, set_strict_strings_by_default, CacheHit, CacheStats,
+    Cached, Clock, ConnectOptions, Connection, Db, DeprecatedAssociations, DeprecationMode,
+    Dialect, Executor, Expiry, ExplainRegistry, FixedClock, InTransaction, InstantiationEvent,
+    MessageVerifier, MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose,
+    QueuesCommit, Replica, Role, RoleDb, Savepoint, SessionValue, Signing, StatementEvent,
+    Suppressed, SystemClock, Transact, Transaction, TransactionEvent, TransactionHandle,
+    TransactionKind, TransactionOutcome, TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
