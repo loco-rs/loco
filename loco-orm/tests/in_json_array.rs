@@ -1,6 +1,6 @@
 //! Unit IN (D774): a `json[]` / `jsonb[]` column as `Vec<Json<T>>`. PostgreSQL only (SQLite has
 //! no arrays: reading or binding one is `Unsupported`). Run with `ORM_PG_URL`.
-//! `docs/guide/querying.md` (§231).
+//! `docs/guide/querying.md` (§236).
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 

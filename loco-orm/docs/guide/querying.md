@@ -8021,7 +8021,7 @@ typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSO
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
 
-## 231. A JSON array column, `Vec<Json<T>>` (IN, D774)
+## 236. A JSON array column, `Vec<Json<T>>` (IN, D774)
 
 Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here it is `Vec<Json<T>>`
 (`Option<..>` when it may be NULL), the same way `Vec<String>` is a `text[]`:
