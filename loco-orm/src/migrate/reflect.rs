@@ -334,6 +334,18 @@ impl<'e, E: Executor> SchemaReader<'e, E> {
     }
 }
 
+/// `schema.table` as quoted identifiers.
+fn pg_ident_path(name: &str) -> String {
+    name.split('.')
+        .map(|part| format!("\"{}\"", part.replace('"', "\"\"")))
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
+fn pg_literal(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "''"))
+}
+
 fn text(s: &str) -> Bind {
     Bind::Text(s.to_owned())
 }
@@ -487,6 +499,89 @@ impl<E: Executor> SchemaReader<'_, E> {
             }
         }
         Ok(out)
+    }
+
+    /// One fixed catalog statement (PostgreSQL), read live.
+    async fn pg_rows(&self, sql: String) -> Result<Vec<Row>> {
+        if !self.postgres() {
+            return Err(Error::Unsupported {
+                feature: "sequence operations",
+                dialect: self.exec.dialect(),
+            });
+        }
+        self.exec
+            .__fetch(Statement {
+                sql: sql.into(),
+                binds: Vec::new(),
+                skip_cache: true,
+                asynchronous: false,
+                internal: self.internal,
+                label: Some(crate::ast::Label::new(
+                    "",
+                    crate::ast::StatementKind::Schema,
+                )),
+                reports: Vec::new(),
+            })
+            .await
+    }
+
+    /// Rails' `pk_and_sequence_for` (PostgreSQL): the primary key column of `table` and the
+    /// sequence that feeds it (`schema.sequence`), `None` when the table has no serial key.
+    ///
+    /// # Errors
+    /// `Unsupported` off PostgreSQL; a database error otherwise.
+    pub async fn pk_and_sequence_for(&self, table: &str) -> Result<Option<(String, String)>> {
+        let lit = pg_literal(&pg_ident_path(table));
+        let rows = self
+            .pg_rows(format!(
+                "SELECT a.attname::text, pg_get_serial_sequence({lit}, a.attname::text) \
+                 FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] \
+                 WHERE i.indrelid = {lit}::regclass AND i.indisprimary"
+            ))
+            .await?;
+        let Some(row) = rows.first() else {
+            return Ok(None);
+        };
+        Ok(row
+            .get_string(1)?
+            .map(|seq| (st(row, 0).unwrap_or_default(), seq)))
+    }
+
+    /// Rails' `set_pk_sequence!` (PostgreSQL): the next value of `table`'s key sequence is
+    /// `value + 1`.
+    ///
+    /// # Errors
+    /// `Unsupported` off PostgreSQL; `Configuration` when the table has no serial key.
+    pub async fn set_pk_sequence(&self, table: &str, value: i64) -> Result<()> {
+        let Some((_, seq)) = self.pk_and_sequence_for(table).await? else {
+            return Err(Error::Configuration(format!(
+                "{table} has no primary key sequence"
+            )));
+        };
+        self.pg_rows(format!("SELECT setval({}, {value})", pg_literal(&seq)))
+            .await?;
+        Ok(())
+    }
+
+    /// Rails' `reset_pk_sequence!` (PostgreSQL): the sequence continues after the largest key
+    /// in `table` (from 1 for an empty table).
+    ///
+    /// # Errors
+    /// `Unsupported` off PostgreSQL; `Configuration` when the table has no serial key.
+    pub async fn reset_pk_sequence(&self, table: &str) -> Result<()> {
+        let Some((pk, seq)) = self.pk_and_sequence_for(table).await? else {
+            return Err(Error::Configuration(format!(
+                "{table} has no primary key sequence"
+            )));
+        };
+        self.pg_rows(format!(
+            "SELECT setval({}, (SELECT COALESCE(MAX(\"{}\"), 0) + 1 FROM {}), false)",
+            pg_literal(&seq),
+            pk.replace('"', "\"\""),
+            pg_ident_path(table)
+        ))
+        .await?;
+        Ok(())
     }
 
     /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere).

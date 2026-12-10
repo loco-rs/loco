@@ -299,6 +299,8 @@ column_types! {
     hstore => ColType::Pg(PgKind::Hstore);
     /// PostgreSQL `tsvector`.
     tsvector => ColType::Pg(PgKind::Tsvector);
+    /// PostgreSQL `oid`, an unsigned 32-bit object identifier (`Oid`).
+    oid => ColType::Pg(PgKind::Oid);
     /// PostgreSQL `hstore[]` (`HstoreArray`).
     hstore_array => ColType::Pg(PgKind::HstoreArray);
     /// PostgreSQL `citext`, case-insensitive text (needs the extension).

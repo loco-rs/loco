@@ -33,6 +33,7 @@ pub enum PgKind {
     Citext,
     Bits,
     Tsvector,
+    Oid,
     Point,
     Line,
     LSeg,
@@ -72,6 +73,7 @@ impl PgKind {
             // A bit string binds as `varbit`; the column decides `bit(n)` or `bit varying(n)`.
             Self::Bits => "varbit",
             Self::Tsvector => "tsvector",
+            Self::Oid => "oid",
             Self::Point => "point",
             Self::Line => "line",
             Self::LSeg => "lseg",
@@ -123,6 +125,7 @@ impl PgKind {
             Self::Citext => "citext columns",
             Self::Bits => "bit string columns",
             Self::Tsvector => "tsvector columns",
+            Self::Oid => "oid columns",
             Self::Point
             | Self::Line
             | Self::LSeg
@@ -1076,6 +1079,23 @@ pg_type!(
     |v| v.0.clone(),
     |c| read_tsvector(&mut c)
 );
+
+// ----- oid --------------------------------------------------------------------------------
+
+/// An `oid` column: an object identifier, an unsigned 32-bit number (Rails' `t.oid`; the value
+/// `2147483648` does not fit an `i32`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct Oid(pub u32);
+
+impl From<u32> for Oid {
+    fn from(value: u32) -> Self {
+        Self(value)
+    }
+}
+
+pg_type!(Oid, PgKind::Oid, "oid", |v| v.0.to_string(), |c| {
+    c.i32().map(|n| Oid(n.cast_unsigned()))
+});
 
 // ----- xml --------------------------------------------------------------------------------
 
