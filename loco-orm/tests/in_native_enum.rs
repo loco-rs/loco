@@ -110,6 +110,40 @@ async fn postgres_native_enum_arrays() {
         .await
         .unwrap();
     assert!(MoodSet::find(empty.id, &db).await.unwrap().moods.is_empty());
+    // D784: the array operators bind the values under the enum array cast.
+    let sad_only = MoodSet::new()
+        .moods(vec![Mood::Sad])
+        .gaps(vec![])
+        .create(&db)
+        .await
+        .unwrap();
+    let ids = |rows: Vec<MoodSet>| {
+        let mut ids: Vec<_> = rows.into_iter().map(|r| r.id).collect();
+        ids.sort();
+        ids
+    };
+    let mut both = vec![row.id, sad_only.id];
+    both.sort();
+    let contains = MoodSet::filter(MoodSet::moods.contains(vec![Mood::Sad]))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(ids(contains), both);
+    let strict = MoodSet::filter(MoodSet::moods.contains(vec![Mood::Sad, Mood::Happy]))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(ids(strict), vec![row.id]);
+    let overlap = MoodSet::filter(MoodSet::moods.overlaps(vec![Mood::Happy]))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(ids(overlap), vec![row.id]);
+    let any = MoodSet::filter(MoodSet::moods.any(Mood::Happy))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(ids(any), vec![row.id]);
     raw::execute("DROP TABLE in_mood_sets")
         .run(&db)
         .await
