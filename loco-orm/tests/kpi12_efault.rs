@@ -206,18 +206,10 @@ async fn e_conn_drop_before_stmt() {
         match timed("tx", tx_pair(&r.through, &a, &b)).await {
             Ok(()) => kept.extend([a, b]),
             Err(e) => {
-                // The lazy BEGIN goes out with the first statement, so a dead connection can
-                // report that statement as `AutocommitWrite` (outcome unknown, not retryable)
-                // though it opened a transaction: nothing is stored either way.
+                // The lazy BEGIN goes out with the first statement; a dead connection there
+                // is `BeforeSend` or `InTransaction` (retry the block), never `AutocommitWrite`.
                 assert!(
-                    lost(
-                        &e,
-                        &[
-                            Phase::BeforeSend,
-                            Phase::InTransaction,
-                            Phase::AutocommitWrite
-                        ]
-                    ),
+                    lost(&e, &[Phase::BeforeSend, Phase::InTransaction]),
                     "round {round} tx: {e:?}"
                 );
                 assert_eq!(names(&r.direct).await.unwrap(), kept, "partial tx");

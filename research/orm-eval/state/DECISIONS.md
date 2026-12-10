@@ -2332,3 +2332,4 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D1710 | CM | kpi12_sshape: size and structure S cells on SQLite and PG | decisions/D1710.md |
 | D1711 | CM | find_many chunks composite-key lists under the bind limit (inlining a 32k-term OR hangs the PG planner) | decisions/D1711.md |
 | D1712 | CM | SQLite check_schema: single-column INTEGER PRIMARY KEY is NOT NULL (rowid alias) | decisions/D1712.md |
+| D1161 | HP | Driver: BEGIN/acquire loss is InTransaction/BeforeSend not AutocommitWrite; SQLite BUSY/LOCKED subcodes 262/518/773 | decisions/D1161.md |
