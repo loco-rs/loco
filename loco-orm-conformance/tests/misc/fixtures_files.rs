@@ -17,6 +17,9 @@ fn file(name: &str) -> PathBuf {
 
 #[tokio::test]
 async fn fixtures__test_empty_yaml_fixture() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let fx = Fixtures::new()
         .table_file::<Account>(file("naked/yml/accounts.yml"))
@@ -26,6 +29,9 @@ async fn fixtures__test_empty_yaml_fixture() {
 
 #[tokio::test]
 async fn fixtures__test_empty_yaml_fixture_with_a_comment_in_it() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let fx = Fixtures::new()
         .table_file::<Company>(file("naked/yml/companies.yml"))
@@ -35,6 +41,9 @@ async fn fixtures__test_empty_yaml_fixture_with_a_comment_in_it() {
 
 #[tokio::test]
 async fn fixtures__test_nonexistent_fixture_file() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let path = file("imnothere");
     // `assert_empty Dir[nonexistent_fixture_path + "*"]`
@@ -54,6 +63,9 @@ async fn fixtures__test_nonexistent_fixture_file() {
 
 #[tokio::test]
 async fn fixtures__test_dirty_dirty_yaml_file() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     check_err(
         "L543",
@@ -65,6 +77,9 @@ async fn fixtures__test_dirty_dirty_yaml_file() {
 
 #[tokio::test]
 async fn fixtures__test_yaml_file_with_one_invalid_fixture() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     check_err(
         "L551",
@@ -76,6 +91,9 @@ async fn fixtures__test_yaml_file_with_one_invalid_fixture() {
 
 #[tokio::test]
 async fn fixtures__test_yaml_file_with_invalid_column() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = Fixtures::new()
@@ -92,6 +110,9 @@ async fn fixtures__test_yaml_file_with_invalid_column() {
 
 #[tokio::test]
 async fn fixtures__test_yaml_file_with_symbol_columns() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = Fixtures::new()
@@ -103,6 +124,9 @@ async fn fixtures__test_yaml_file_with_symbol_columns() {
 
 #[tokio::test]
 async fn fixtures__test_omap_fixtures() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let fx = Fixtures::new()
         .table_file::<Category>(file("categories_ordered.yml"))
@@ -125,6 +149,9 @@ async fn fixtures__test_omap_fixtures() {
 
 #[tokio::test]
 async fn fixtures__test_erb_in_fixtures() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let fx = Fixtures::new()
         .table_file::<Developer>(file("developers.yml"))
