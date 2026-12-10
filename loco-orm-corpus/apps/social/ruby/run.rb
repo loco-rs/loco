@@ -36,8 +36,12 @@ ISO = IS_PG ? "to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:
 PT = IS_PG ? 'true' : '1'
 PF = IS_PG ? 'false' : '0'
 
+def tfix(rows)
+  rows.map { |r| r.map { |x| x.is_a?(Time) ? x.utc.strftime("%Y-%m-%d %H:%M:%S.%6N") : x } }
+end
+
 def q(sql, *binds)
-  ActiveRecord::Base.connection.select_rows(ActiveRecord::Base.sanitize_sql_array([sql, *binds]))
+  tfix(ActiveRecord::Base.connection.select_rows(ActiveRecord::Base.sanitize_sql_array([sql, *binds])))
 end
 
 def vis(p, v)
@@ -156,7 +160,7 @@ STEPS["06"] = lambda do
   rows = q("SELECT u.username, EXISTS (SELECT 1 FROM follows b WHERE b.follower_id = 1 AND b.followee_id = u.id AND b.status = 'accepted') " \
            "FROM follows f JOIN users u ON u.id = f.follower_id " \
            "WHERE f.followee_id = 1 AND f.status = 'accepted' ORDER BY f.accepted_at DESC, f.id DESC LIMIT 20")
-  { "total" => total, "items" => rows.map { |r| { "username" => r[0], "followed_back" => r[1] == 1 } } }
+  { "total" => total, "items" => rows.map { |r| { "username" => r[0], "followed_back" => [1, true].include?(r[1]) } } }
 end
 
 STEPS["07"] = lambda do
@@ -234,13 +238,13 @@ STEPS["14"] = lambda do
   q("SELECT n.kind, u.username, n.post_id, n.read_at IS NOT NULL FROM notifications n JOIN users u ON u.id = n.actor_id " \
     "WHERE n.recipient_id = 1 AND NOT EXISTS (SELECT 1 FROM mutes mu WHERE mu.user_id = 1 AND mu.muted_user_id = n.actor_id " \
     "AND (mu.expires_at IS NULL OR mu.expires_at > '#{NOW}')) ORDER BY n.created_at DESC, n.id DESC LIMIT 20")
-    .map { |r| { "kind" => r[0], "actor" => r[1], "post_id" => r[2], "read" => r[3] == 1 } }
+    .map { |r| { "kind" => r[0], "actor" => r[1], "post_id" => r[2], "read" => [1, true].include?(r[3]) } }
 end
 
 STEPS["15"] = lambda do
   [1, 6, 10, 4, 8, 7, 9].to_h do |id|
     r = q("SELECT #{vis_full('p', 2)} FROM posts p WHERE p.id = ?", id).first
-    [id.to_s, r ? r[0] == 1 : false]
+    [id.to_s, r ? [1, true].include?(r[0]) : false]
   end
 end
 
@@ -268,7 +272,7 @@ STEPS["18"] = lambda do
 end
 
 STEPS["19"] = lambda do
-  r = q("SELECT COUNT(*), COALESCE(SUM(u.followers_count <> (SELECT COUNT(*) FROM follows f WHERE f.followee_id = u.id AND f.status = 'accepted')), 0) " \
+  r = q("SELECT COUNT(*), COALESCE(SUM(CASE WHEN u.followers_count <> (SELECT COUNT(*) FROM follows f WHERE f.followee_id = u.id AND f.status = 'accepted') THEN 1 ELSE 0 END), 0) " \
         "FROM users u WHERE u.followers_count >= 100 AND u.suspended_at IS NULL").first
   { "users" => r[0], "mismatches" => r[1] }
 end
@@ -312,6 +316,10 @@ rescue Fail => e
   { "error" => e.message }
 rescue ActiveRecord::RecordNotUnique
   { "error" => "unique_violation" }
+rescue ActiveRecord::InvalidForeignKey
+  { "error" => "foreign_key_violation" }
+rescue ActiveRecord::CheckViolation
+  { "error" => "check_violation" }
 rescue ActiveRecord::StatementInvalid => e
   m = e.message
   label = if m.include?("CHECK constraint") then "check_violation"
@@ -396,7 +404,7 @@ def create_post(author, body, reply_to, repost_of, vis)
   raise Fail, "validation" if body && body.length > 500
   root = parent_author = nil
   if reply_to
-    row = c.select_rows("SELECT COALESCE(root_id, id), author_id FROM posts WHERE id = #{reply_to}").first
+    row = tfix(c.select_rows("SELECT COALESCE(root_id, id), author_id FROM posts WHERE id = #{reply_to}")).first
     raise Fail, "not_found" unless row
     root, parent_author = row
   end
@@ -414,7 +422,7 @@ def create_post(author, body, reply_to, repost_of, vis)
   end
   mentioned = []
   names.each do |n|
-    u = c.select_rows(ActiveRecord::Base.sanitize_sql_array(["SELECT id, username FROM users WHERE lower(username) = ?", n])).first
+    u = tfix(c.select_rows(ActiveRecord::Base.sanitize_sql_array(["SELECT id, username FROM users WHERE lower(username) = ?", n]))).first
     next unless u
     next if u[0] == author
     x("INSERT INTO mentions (post_id, user_id, created_at) VALUES (#{pid},#{u[0]},'#{NOW}')")
@@ -534,7 +542,7 @@ end
 
 STEPS["36"] = lambda do
   in_tx do
-    author, parent = c.select_rows("SELECT author_id, reply_to_id FROM posts WHERE id = 1").first
+    author, parent = tfix(c.select_rows("SELECT author_id, reply_to_id FROM posts WHERE id = 1")).first
     detached = v("SELECT COUNT(*) FROM post_hashtags WHERE post_id = 1").to_i
     x("UPDATE hashtags SET posts_count = posts_count - 1 WHERE id IN (SELECT hashtag_id FROM post_hashtags WHERE post_id = 1)")
     x("DELETE FROM post_hashtags WHERE post_id = 1")
@@ -579,20 +587,20 @@ end
 STEPS["40"] = lambda do
   us = "SELECT id, followers_count, following_count, posts_count FROM users ORDER BY id"
   ps = "SELECT id, likes_count, replies_count, reposts_count FROM posts ORDER BY id"
-  u0 = c.select_rows(us)
-  p0 = c.select_rows(ps)
+  u0 = tfix(c.select_rows(us))
+  p0 = tfix(c.select_rows(ps))
   in_tx do
     x("UPDATE users SET followers_count = (SELECT COUNT(*) FROM follows f WHERE f.followee_id = users.id AND f.status = 'accepted'), following_count = (SELECT COUNT(*) FROM follows f WHERE f.follower_id = users.id AND f.status = 'accepted'), posts_count = (SELECT COUNT(*) FROM posts p WHERE p.author_id = users.id AND p.deleted_at IS NULL)")
     x("UPDATE posts SET likes_count = (SELECT COUNT(*) FROM likes l WHERE l.post_id = posts.id), replies_count = (SELECT COUNT(*) FROM posts r WHERE r.reply_to_id = posts.id AND r.deleted_at IS NULL), reposts_count = (SELECT COUNT(*) FROM posts r WHERE r.repost_of_id = posts.id)")
   end
-  u1 = c.select_rows(us)
-  p1 = c.select_rows(ps)
+  u1 = tfix(c.select_rows(us))
+  p1 = tfix(c.select_rows(ps))
   { "users_changed" => u0.zip(u1).count { |a, b| a != b }, "posts_changed" => p0.zip(p1).count { |a, b| a != b } }
 end
 
 STEPS["41"] = lambda do
   in_tx do
-    { "deleted" => x("DELETE FROM timeline_entries WHERE (user_id, post_id) IN (SELECT user_id, post_id FROM (SELECT user_id, post_id, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC, post_id DESC) AS rn FROM timeline_entries) WHERE rn > 800)") }
+    { "deleted" => x("DELETE FROM timeline_entries WHERE (user_id, post_id) IN (SELECT user_id, post_id FROM (SELECT user_id, post_id, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC, post_id DESC) AS rn FROM timeline_entries) t WHERE rn > 800)") }
   end
 end
 
@@ -611,7 +619,7 @@ STEPS["42"] = lambda do
 end
 
 def edit_post(editor, pid, body)
-  author, created = c.select_rows("SELECT author_id, created_at FROM posts WHERE id = #{pid}").first
+  author, created = tfix(c.select_rows("SELECT author_id, created_at FROM posts WHERE id = #{pid}")).first
   raise Fail, "not_found" unless author
   raise Fail, "forbidden" if created < "2025-06-30 00:00:00.000000"
   x("UPDATE posts SET body = ?, edited_at = '#{NOW}', updated_at = '#{NOW}' WHERE id = #{pid}", body)
