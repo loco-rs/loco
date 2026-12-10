@@ -56,6 +56,13 @@ impl<M: Model> Unsaved<M> {
         })
     }
 
+    /// Rails' `inspect` of the new record: `#<Topic id: nil, title: nil, ..>` (see
+    /// [`crate::inspect`]).
+    #[must_use]
+    pub fn inspect(&self) -> String {
+        crate::inspect::record::<M>(&self.binds)
+    }
+
     /// The column values in `M::COLUMNS` order, NULL as `Bind::Null`.
     #[doc(hidden)]
     #[must_use]

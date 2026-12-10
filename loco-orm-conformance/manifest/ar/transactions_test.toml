@@ -82,8 +82,8 @@ area = "transactions"
 ruby = "test_transaction_does_not_apply_default_scope"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3017"
 tags = ["was:na(R06)", "d217:was:deferred(default-scope)", "spec:type-guaranteed:transaction-on-executor"]
 
 [[test]]
@@ -187,8 +187,8 @@ area = "transactions"
 ruby = "test_persisted_in_a_model_with_custom_primary_key_after_failed_save"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3017"
 tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:failed-create-has-no-record"]
 
 [[test]]
@@ -325,8 +325,8 @@ area = "transactions"
 ruby = "test_raising_exception_in_nested_transaction_restore_state_in_save"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3017"
 tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
@@ -581,8 +581,8 @@ area = "transactions"
 ruby = "test_restore_active_record_state_for_all_records_in_a_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3017"
 tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
@@ -603,8 +603,8 @@ area = "transactions"
 ruby = "test_restore_new_record_after_double_save"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3017"
 tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
@@ -614,8 +614,8 @@ area = "transactions"
 ruby = "test_dont_restore_new_record_in_subsequent_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3017"
 tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
@@ -625,8 +625,8 @@ area = "transactions"
 ruby = "test_restore_previously_new_record_after_double_save"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3017"
 tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
@@ -636,8 +636,8 @@ area = "transactions"
 ruby = "test_restore_composite_id_after_rollback"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3017"
 tags = ["t1e:was:na(R09)", "d212:was:compile-fail", "spec:type-guaranteed:record-is-a-value"]
 
 [[test]]
@@ -934,8 +934,8 @@ area = "transactions"
 ruby = "test_checking_in_connection_reenables_lazy_transactions"
 class = "TransactionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D3017"
 tags = ["t1e:was:na(R07)", "to:was:deferred(lazy-transactions)", "spec:type-guaranteed:no-raw-connection"]
 
 [[test]]

@@ -143,7 +143,7 @@ area = "persistence"
 ruby = "test_integer_zero_to_string_zero_not_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -164,7 +164,7 @@ area = "persistence"
 ruby = "test_float_zero_to_string_zero_not_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -174,7 +174,7 @@ area = "persistence"
 ruby = "test_zero_to_blank_marked_as_changed"
 class = "DirtyTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -228,7 +228,7 @@ area = "persistence"
 ruby = "test_attribute_should_be_compared_with_type_cast"
 class = "DirtyTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -238,7 +238,7 @@ area = "persistence"
 ruby = "test_string_attribute_should_compare_with_typecast_symbol_after_update"
 class = "DirtyTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 tags = ["t1e:was:compile-fail"]
 
 [[test]]
@@ -407,7 +407,7 @@ area = "persistence"
 ruby = "test_datetime_attribute_doesnt_change_if_zone_is_modified_in_string"
 class = "DirtyTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D163"
 tags = ["was:na(R14)", "d2:was:deferred(time-zone-aware)"]
 

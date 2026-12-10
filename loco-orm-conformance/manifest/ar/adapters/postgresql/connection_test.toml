@@ -146,7 +146,8 @@ area = "adapters"
 ruby = "test_prepare_false_with_binds"
 class = "ActiveRecord::PostgresqlConnectionTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2913"
 
 [[test]]
 id = "adapters__postgresql__connection__test_reconnection_after_actual_disconnection_with_verify"

@@ -586,7 +586,9 @@ area = "adapters"
 ruby = "test_querying_after_a_failed_non-retryable_query_restores_and_succeeds"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2213"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapter__test_idempotent_select_queries_allow_retries"
@@ -691,7 +693,9 @@ area = "adapters"
 ruby = "test_#execute_is_retryable"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2213"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapter__test_disconnect_and_recover_on_configure_connection_failure"

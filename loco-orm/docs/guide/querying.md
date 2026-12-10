@@ -3459,3 +3459,10 @@ typed marker, so a name the model lacks does not compile), `a["age"] = "42"` cas
 ## 563. Grouped `offset` and calculations over joins and eager loads (XB, D2117)
 
 `Query::group_by(..)` now takes `.offset(n)` next to `.limit(n)` (Rails `group(..).limit(1).offset(1)`): the groups after the first `n`, in the query's order. A calculation over a joined or `eager_load`ed query counts as Rails does: `count()` counts the joined rows, `count_distinct(Order::id)` the parents, `count_of(col)` skips NULLs (a left join's missing side), and `eager_load(..).count(db)` counts distinct parent keys, with a filter on the loaded table, a limit and `ids`. An empty set answers `0` (a sum, a count), `None` (average, minimum, maximum), `[]` (a group, a pluck, `ids`) and `false` (`exists`). `loco-orm-corpus/apps/calcx3` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 580. Names of bulk-write statements (XK, D3021)
+
+A statement hook sees the model and the verb of a bulk write, as Rails' `payload[:name]` does in its log (`Book Bulk Insert (0.1ms) INSERT ...`):
+`Book::insert_many(rows)` is `Book Bulk Insert`, `Book::insert_many([row]).single()` (Rails `insert`) is `Book Insert`, `Book::upsert(row)` is
+`Book Upsert` and `Book::upsert_many(rows)` is `Book Bulk Upsert`. `db.on_statement(|e| e.name())` reads them; `tests/xk_statement_names.rs` runs it on SQLite
+and PostgreSQL.

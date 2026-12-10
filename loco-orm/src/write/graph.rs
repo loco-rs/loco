@@ -2038,6 +2038,7 @@ where
             self.destroy_after = Some(parent);
             return Ok(());
         }
+        let stored = parent.__stored().cloned();
         match parent
             .__persist(Vec::new(), code(mode::<R>()), skip, db)
             .await
@@ -2049,7 +2050,15 @@ where
                 self.kept = Some(std::sync::Arc::new(saved));
                 Ok(())
             }
-            Ok(None) => Ok(()),
+            // A stored parent whose changes are not saved here is still the record the child
+            // links to (Rails `Reply.create!(topic: topic)` sets the key, saves nothing).
+            Ok(None) => {
+                if let Some(stored) = stored {
+                    values.extend(super::assoc::linked_sets::<R>(&hop, &stored));
+                    self.kept = Some(std::sync::Arc::new(stored));
+                }
+                Ok(())
+            }
             // A `belongs_to` without `autosave` leaves an invalid new parent unsaved (Rails).
             Err(Error::Validation(_)) if mode::<R>() == Mode::New => Ok(()),
             Err(Error::Validation(inner)) => {
@@ -2062,6 +2071,15 @@ where
     }
 
     async fn __after<E: Executor>(&mut self, _: &M, _: bool, skip: bool, db: &E) -> Result<()> {
+        // A parent given as a record, under a `counter_cache` + `touch` relation: the counter
+        // update is silent, and the given parent runs its touch callbacks (Rails
+        // `target.increment!(touch:)` on a loaded target; by id the touch stays silent, D2208).
+        if R::COUNTER_TOUCH
+            && let Some(kept) = &self.kept
+            && let Some(parent) = kept.downcast_ref::<R::Target>()
+        {
+            super::touch_inner::<R::Target, E>(parent, Vec::new(), None, db).await?;
+        }
         match self.destroy_after.take() {
             Some(parent) => parent
                 .__persist(Vec::new(), code(mode::<R>()), skip, db)

@@ -150,6 +150,8 @@ fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> Result<IndexDef> {
         using: None,
         include: Vec::new(),
         desc: i.desc.clone(),
+        order_text: Vec::new(),
+        order_all: None,
         lengths: Vec::new(),
         opclass: Vec::new(),
         comment: None,

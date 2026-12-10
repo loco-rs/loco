@@ -40,6 +40,7 @@ pub mod expr;
 pub mod filter;
 pub mod fixtures;
 pub mod insert_select;
+pub mod inspect;
 pub mod integration;
 pub mod integrity;
 pub mod key_provider;
@@ -110,8 +111,8 @@ pub use ast::ddl::{CreateDatabase, LocaleProvider};
 pub use coded::{Codec, Coded, CodedHstore, HstoreCodec};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{
-    Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
-    Previous, Scheme, TextCodec,
+    Encrypted, EncryptedBytes, EncryptedDocument, EncryptedJson, EncryptionConfig, EncryptionError,
+    Encryptor, Previous, Scheme, TextCodec,
 };
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
