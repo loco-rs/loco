@@ -360,6 +360,9 @@ struct ModelArgs {
     scopes: Vec<(Expr, bool)>,
     /// `#[model(default_load = [a, b])]`: relations every `Model::query()` loads (D246).
     default_load: Vec<Ident>,
+    /// `#[model(default_eager_load = [a, b])]`: relations every `Model::query()` reads from its own
+    /// statement's `LEFT JOIN` (Rails `default_scope { includes(..).references(..) }`, D1340).
+    default_eager: Vec<Ident>,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
     params: bool,
     /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
@@ -591,6 +594,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         krate: None,
         scopes: Vec::new(),
         default_load: Vec::new(),
+        default_eager: Vec::new(),
         params: false,
         implicit: Vec::new(),
         implicit_only: false,
@@ -721,27 +725,31 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 out.scopes
                     .push((pair.value.clone(), name == "default_scope_all_queries"));
             }
-            ("default_load", Meta::NameValue(pair)) => {
+            (name @ ("default_load" | "default_eager_load"), Meta::NameValue(pair)) => {
                 let Expr::Array(array) = &pair.value else {
                     return Err(Error::new(
                         pair.value.span(),
-                        "`default_load` takes a list of relations of this model: `default_load = [projects]`",
+                        format!("`{name}` takes a list of relations of this model: `{name} = [projects]`"),
                     ));
                 };
                 for item in &array.elems {
                     let Expr::Path(path) = item else {
                         return Err(Error::new(
                             item.span(),
-                            "`default_load` names a relation of this model",
+                            format!("`{name}` names a relation of this model"),
                         ));
                     };
                     let Some(ident) = path.path.get_ident() else {
                         return Err(Error::new(
                             item.span(),
-                            "`default_load` names a relation of this model",
+                            format!("`{name}` names a relation of this model"),
                         ));
                     };
-                    out.default_load.push(ident.clone());
+                    if name == "default_load" {
+                        out.default_load.push(ident.clone());
+                    } else {
+                        out.default_eager.push(ident.clone());
+                    }
                 }
             }
             ("record_timestamps", Meta::NameValue(pair)) => match &pair.value {
@@ -3332,6 +3340,7 @@ struct Generator<'a> {
     krate: Tokens,
     scopes: Vec<(Expr, bool)>,
     default_load: Vec<Ident>,
+    default_eager: Vec<Ident>,
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
@@ -3408,6 +3417,7 @@ impl<'a> Generator<'a> {
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
+            default_eager: args.default_eager.clone(),
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
@@ -5180,6 +5190,10 @@ impl<'a> Generator<'a> {
             let module = &self.module;
             let mut ty = quote!(());
             let mut val = quote!(());
+            for name in self.default_eager.iter().rev() {
+                ty = quote!((#p::Include<#module::#name, ()>, #ty));
+                val = quote!((#p::Include::<#module::#name, ()>::__eager(), #val));
+            }
             for name in self.default_load.iter().rev() {
                 ty = quote!((#p::Include<#module::#name, ()>, #ty));
                 val = quote!((#p::Include::<#module::#name, ()>::new(), #val));

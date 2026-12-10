@@ -2806,6 +2806,13 @@ impl<R: Relation> Include<R, ()> {
         }
     }
 
+    /// A default include read from the statement's own JOIN (`default_eager_load`, D1340).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __eager() -> Self {
+        Self::joined(None)
+    }
+
     /// An include read from the parent statement's JOIN.
     pub(crate) fn joined(deleted: Option<Deleted>) -> Self {
         Self {

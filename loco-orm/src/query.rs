@@ -551,9 +551,13 @@ impl<M: Model> Query<M, M, ()> {
 
     /// This query with the load list `loads` (the model's `default_load`, D246).
     #[must_use]
-    pub(crate) fn with_loads<L>(self, loads: L) -> Query<M, M, L> {
+    pub(crate) fn with_loads<L: LoadSet<M>>(self, loads: L) -> Query<M, M, L> {
+        let mut ast = self.ast;
+        // `default_eager_load` (D1340): the relation is read from this statement, so its join
+        // goes in with the load; a preload adds none.
+        loads.eager_joins(&mut ast, None);
         Query {
-            ast: self.ast,
+            ast,
             loads,
             create_with: self.create_with,
             _marker: PhantomData,

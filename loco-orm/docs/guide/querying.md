@@ -8873,10 +8873,61 @@ What this does not do, and why:
 - **A scope that joins the table the statement already reads** (`Author::query().join(Author::posts)`
   with `Post`'s scope joining `sj_authors`) aliases the scope's join (`authors_sj_posts`, D214),
   and its condition still names `sj_authors`, the outer table, as Rails leaves it.
-- **No same-statement eager default.** Rails' `default_scope { includes(:author).references(:author) }`
-  also loads the association. Here `Model::query()` has one fixed type, and a default eager load
-  would change its scope type, so the scope joins and filters (`left_join(..).filter(..)`) and
-  carries no accessor. Pair it with `default_load = [author]` for the accessor: a second
-  statement, whose rows are not filtered the way `eager_load`'s are.
+- **A same-statement eager default** (Rails `default_scope { includes(:author).references(:author) }`)
+  is `default_eager_load = [author]`, §356. `default_load = [author]` stays the two-statement form.
 
 `tests/ar_scope_join.rs` runs this page on SQLite and Postgres and checks the statements.
+
+## 356. `default_eager_load`: the association comes from the scope's own join (AR, D1340)
+
+Rails' `default_scope { includes(:author).references(:author) }` filters on the author **and**
+loads it in the same statement. `#[model(default_eager_load = [rel, ..])]` is that form:
+`Model::query()` returns rows whose association is read from one `LEFT JOIN`, as
+`.eager_load(rel)` does, so the accessor needs no second statement.
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(table = "de_authors")]
+#[has_many(posts: Post, foreign_key = author_id)]
+pub struct Author { pub id: Id<Author>, pub name: String, pub active: bool }
+
+// Every `Post::query()` reads the author in the same statement.
+#[model(table = "de_posts", default_eager_load = [author])]
+#[belongs_to(author: Author)]
+pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
+
+// `includes(..).references(..).where(authors: { active: true })`: the scope joins and filters,
+// `default_eager_load` reads the author from that same join (one INNER JOIN, not two).
+#[model(
+    table = "de_posts",
+    default_scope = |q| q.join(Live::author).filter(Author::active.eq(true)),
+    default_eager_load = [author]
+)]
+#[belongs_to(author: Author)]
+pub struct Live { pub id: Id<Live>, pub author_id: Id<Author>, pub title: String }
+
+# async fn guide_default_eager(db: &Db) -> Result<()> {
+// SELECT de_posts.*, de_authors.*, de_authors.id IS NOT NULL
+//   FROM de_posts LEFT JOIN de_authors ON de_authors.id = de_posts.author_id
+let posts = Post::query().all(db).await?;
+let name = &posts[0].author().name;               // no statement
+let live = Live::query().all(db).await?;          // INNER JOIN de_authors .. WHERE active = ?
+let bare = Post::unscoped().all(db).await?;       // no join, no accessor
+# let _ = (name, live, bare);
+# Ok(()) }
+```
+
+- **One statement.** `all`, `find`, `first` and `count` carry the join; a
+  `has_many` default folds the joined rows into one parent each, and a `limit` windows parents,
+  as `eager_load` does (D1323).
+- **Filtering.** The joined table is filtered in the `default_scope` closure, where the query
+  type is open (`q.join(..).filter(Author::active.eq(true))`). The scope's join and the eager
+  join are the same `JOIN` (Rails merges them the same way), so rows and association agree.
+  `Post::query()` itself has one fixed type, so a typed filter on the joined table after
+  `query()` is written as `.join(..)` as usual; it is not widened by the default.
+- **Taking it off.** `unscoped()` drops it; `with(..)` composes beside it.
+- **Writes.** `update_all`/`delete_all` use the joined-scope rewrite of §355 (a key subselect); the
+  eager `LEFT JOIN` is not part of a write.
+
+`tests/ar_default_eager.rs` runs this on SQLite and Postgres and asserts the statements.
