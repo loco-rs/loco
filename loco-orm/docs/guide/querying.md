@@ -13197,7 +13197,7 @@ use loco_orm::{CreateDatabase, LocaleProvider};
 let opts = CreateDatabase::new().template("template0").collation("C").ctype("C");
 assert_eq!(
     opts.sql("app"),
-    r#"CREATE DATABASE "app" TEMPLATE = "template0" ENCODING = 'utf8' LC_COLLATE = 'C' LC_CTYPE = 'C'"#
+    r#"CREATE DATABASE "app" ENCODING = 'utf8' TEMPLATE = "template0" LC_COLLATE = 'C' LC_CTYPE = 'C'"#
 );
 let _ = LocaleProvider::Icu;
 
