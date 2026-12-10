@@ -66,13 +66,21 @@ where
             raw::execute("PRAGMA foreign_keys = ON").run(db).await?;
         }
     }
-    if !switched
-        && let Err(e) = &outcome
+    // Rails warns whenever the block raises `InvalidForeignKey`, whether or not the switch
+    // worked, and names why it did not (`cause:`), then re-raises.
+    if let Err(e) = &outcome
         && matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_)))
     {
+        let cause = if switched {
+            ""
+        } else {
+            "PG::InsufficientPrivilege: ERROR: permission denied: the role is not a superuser"
+        };
         tracing::warn!(
-            "WARNING: unable to disable referential integrity: the role is not a \
-                     superuser. Foreign keys stay enforced inside the block."
+            "WARNING: Rails was not able to disable referential integrity.\n\n\
+             This is most likely caused due to missing permissions.\n\
+             Rails needs superuser privileges to disable referential integrity.\n\n    \
+             cause: {cause}\n"
         );
     }
     outcome

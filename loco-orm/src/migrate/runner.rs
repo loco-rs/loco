@@ -1036,6 +1036,42 @@ impl<'a> Migrator<'a> {
         Ok(out)
     }
 
+    /// Rails' `ArgumentError` for a `VIRTUAL` generated column before PostgreSQL 18
+    /// (`postgresql/schema_definitions.rb`): raised before any statement is sent.
+    async fn refuse_virtual_columns(s: &Session, ops: &[super::schema::Op]) -> Result<()> {
+        use crate::ast::ddl::DdlOp;
+        let mut virtual_columns = Vec::new();
+        for step in ops.iter().flat_map(|op| op.steps.iter()) {
+            match step {
+                DdlOp::AddColumn { column, .. } if column.generated_virtual => {
+                    virtual_columns.push(column.name.clone());
+                }
+                DdlOp::CreateTable { def, .. } => virtual_columns.extend(
+                    def.columns
+                        .iter()
+                        .filter(|c| c.generated.is_some() && c.generated_virtual)
+                        .map(|c| c.name.clone()),
+                ),
+                _ => {}
+            }
+        }
+        let Some(name) = virtual_columns.first() else {
+            return Ok(());
+        };
+        let rows = s.fetch("SHOW server_version_num", Vec::new()).await?;
+        let version = rows
+            .first()
+            .and_then(|r| r.get_string(0).ok().flatten())
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(i64::MAX);
+        if version < 180_000 {
+            return Err(Error::Configuration(format!(
+                "PostgreSQL versions before 18 do not support VIRTUAL (not persisted) generated columns.\nSpecify 'stored: true' option for '{name}'\n"
+            )));
+        }
+        Ok(())
+    }
+
     /// Run one migration. `None` when another runner got there first.
     async fn run_entry(
         &self,
@@ -1046,6 +1082,9 @@ impl<'a> Migrator<'a> {
         let dialect = s.dialect;
         // Irreversible, Unsupported and bad definitions fail here, before any statement.
         let ops = entry.live_ops(&s.conn, direction, dialect).await?;
+        if dialect == Dialect::Postgres {
+            Self::refuse_virtual_columns(s, &ops).await?;
+        }
         let mut catalog = self
             .migrations
             .catalog_for(entry, direction, &ops, dialect)?;
