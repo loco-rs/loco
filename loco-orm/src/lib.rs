@@ -59,6 +59,7 @@ pub mod pg {
 }
 pub use types::cast;
 pub mod array_text;
+pub mod connection_pool;
 pub mod pool_settings;
 pub mod present;
 pub mod query;

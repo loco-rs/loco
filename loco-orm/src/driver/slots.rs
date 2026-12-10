@@ -204,7 +204,7 @@ struct Inner<C: SlotConn> {
     settings: Mutex<Settings>,
     connect: Connector<C>,
     after_release: Mutex<Option<AfterRelease<C>>>,
-    clock: Clock,
+    clock: Mutex<Clock>,
     closed: AtomicBool,
     /// Connections being closed in the background.
     closing: std::sync::atomic::AtomicUsize,
@@ -231,7 +231,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl<C: SlotConn> Inner<C> {
     fn now(&self) -> f64 {
-        (self.clock)()
+        let clock = lock(&self.clock).clone();
+        clock()
     }
 
     fn settings(&self) -> Settings {
@@ -300,7 +301,7 @@ impl<C: SlotConn> SlotPool<C> {
                 settings: Mutex::new(settings),
                 connect,
                 after_release: Mutex::new(None),
-                clock,
+                clock: Mutex::new(clock),
                 closed: AtomicBool::new(false),
                 closing: std::sync::atomic::AtomicUsize::new(0),
                 next_id: AtomicU64::new(1),
@@ -314,6 +315,7 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// Change the settings (tests, `ConnectOptions` applied later).
+    #[allow(dead_code)]
     pub(crate) fn configure(&self, change: impl FnOnce(&mut Settings)) {
         change(&mut lock(&self.inner.settings));
     }
@@ -412,6 +414,7 @@ impl<C: SlotConn> SlotPool<C> {
     }
 
     /// Slots open: connected ones, leased or idle.
+    #[allow(dead_code)]
     pub(crate) fn connected_count(&self) -> usize {
         let state = lock(&self.inner.state);
         state
@@ -1112,6 +1115,81 @@ impl<C: SlotConn> Drop for Lease<C> {
         } else {
             self.pool.checkin(self.id, conn);
         }
+    }
+}
+
+/// The pool without its connection type: what the public handle and the driver's `Pool` enum call.
+pub(crate) trait PoolOps: Send + Sync {
+    fn slots(&self) -> Vec<SlotInfo>;
+    fn stat(&self) -> Stat;
+    fn settings(&self) -> Settings;
+    fn configure(&self, change: Box<dyn FnOnce(&mut Settings) + Send>);
+    fn flush(&self, minimum_idle: Option<f64>) -> Fut<'_, usize>;
+    fn flush_all(&self) -> Fut<'_, usize>;
+    fn prepopulate(&self) -> Fut<'_, usize>;
+    fn preconnect(&self) -> Fut<'_, usize>;
+    fn retire_old_connections(&self, max_age: Option<Duration>) -> Fut<'_, usize>;
+    fn keep_alive(&self, threshold: Option<Duration>) -> Fut<'_, usize>;
+    fn recycle(&self) -> Fut<'_, usize>;
+    fn reap(&self);
+    fn activate(&self);
+    fn activated(&self) -> bool;
+    fn set_idle_since(&self, id: u64, at: f64);
+    fn set_clock(&self, clock: Clock);
+    fn now(&self) -> f64;
+}
+
+impl<C: SlotConn> PoolOps for SlotPool<C> {
+    fn slots(&self) -> Vec<SlotInfo> {
+        Self::slots(self)
+    }
+    fn stat(&self) -> Stat {
+        Self::stat(self)
+    }
+    fn settings(&self) -> Settings {
+        Self::settings(self)
+    }
+    fn configure(&self, change: Box<dyn FnOnce(&mut Settings) + Send>) {
+        Self::configure(self, change);
+    }
+    fn flush(&self, minimum_idle: Option<f64>) -> Fut<'_, usize> {
+        Box::pin(Self::flush(self, minimum_idle))
+    }
+    fn flush_all(&self) -> Fut<'_, usize> {
+        Box::pin(Self::flush_all(self))
+    }
+    fn prepopulate(&self) -> Fut<'_, usize> {
+        Box::pin(async move { Self::prepopulate(self).await.unwrap_or(0) })
+    }
+    fn preconnect(&self) -> Fut<'_, usize> {
+        Box::pin(Self::preconnect(self))
+    }
+    fn retire_old_connections(&self, max_age: Option<Duration>) -> Fut<'_, usize> {
+        Box::pin(Self::retire_old_connections(self, max_age))
+    }
+    fn keep_alive(&self, threshold: Option<Duration>) -> Fut<'_, usize> {
+        Box::pin(Self::keep_alive(self, threshold))
+    }
+    fn recycle(&self) -> Fut<'_, usize> {
+        Box::pin(Self::recycle(self))
+    }
+    fn reap(&self) {
+        Self::reap(self);
+    }
+    fn activate(&self) {
+        Self::activate(self);
+    }
+    fn activated(&self) -> bool {
+        Self::activated(self)
+    }
+    fn set_idle_since(&self, id: u64, at: f64) {
+        Self::set_idle_since(self, id, at);
+    }
+    fn set_clock(&self, clock: Clock) {
+        *lock(&self.inner.clock) = clock;
+    }
+    fn now(&self) -> f64 {
+        Self::now(self)
     }
 }
 

@@ -2206,6 +2206,12 @@ impl Db {
         self.__fetch(statement).await.map(|_| ())
     }
 
+    /// The pool as Rails' `ConnectionPool` shows it: its slots, `stat` and maintenance (D2312).
+    #[must_use]
+    pub fn connection_pool(&self) -> crate::connection_pool::PoolHandle {
+        crate::connection_pool::PoolHandle::new(self.inner.pool.share())
+    }
+
     /// The pool's cached columns of `table`, if read (the schema cache; D1906).
     pub(crate) fn cached_table_columns(
         &self,

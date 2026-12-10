@@ -1,7 +1,7 @@
 //! Pools, connections, statement execution, row access and error translation. The
 //! only module that names `sqlx` (SPEC §1.3).
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::ast::Statement;
 use crate::error::Dialect;
@@ -13,7 +13,7 @@ mod copy;
 mod opentx;
 #[cfg(feature = "postgres")]
 mod postgres;
-mod slots;
+pub(crate) mod slots;
 #[cfg(feature = "sqlite")]
 mod sqlite;
 pub(crate) mod warnings;
@@ -61,11 +61,9 @@ pub(crate) type PgLease = slots::Lease<sqlx::PgConnection>;
 #[cfg(feature = "sqlite")]
 impl slots::SlotConn for sqlx::SqliteConnection {
     fn ping(&mut self) -> slots::Fut<'_, bool> {
-        use sqlx::Connection as _;
         Box::pin(async move { sqlx::Connection::ping(self).await.is_ok() })
     }
     fn close(self) -> slots::Fut<'static, ()> {
-        use sqlx::Connection as _;
         Box::pin(async move {
             let _ = sqlx::Connection::close(self).await;
         })
@@ -75,11 +73,9 @@ impl slots::SlotConn for sqlx::SqliteConnection {
 #[cfg(feature = "postgres")]
 impl slots::SlotConn for sqlx::PgConnection {
     fn ping(&mut self) -> slots::Fut<'_, bool> {
-        use sqlx::Connection as _;
         Box::pin(async move { sqlx::Connection::ping(self).await.is_ok() })
     }
     fn close(self) -> slots::Fut<'static, ()> {
-        use sqlx::Connection as _;
         Box::pin(async move {
             let _ = sqlx::Connection::close(self).await;
         })
@@ -240,6 +236,16 @@ impl Drop for RowCursor {
 const CURSOR_AHEAD: usize = 16;
 
 impl Pool {
+    /// The pool's Rails-shaped operations, whatever its dialect.
+    pub(crate) fn ops(&self) -> &dyn slots::PoolOps {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => pool,
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => pool,
+        }
+    }
+
     /// Replace this pool's warning policy and return the previous one. SQLite has no server
     /// notices, so it keeps nothing and returns the default.
     pub(crate) fn set_warnings(
