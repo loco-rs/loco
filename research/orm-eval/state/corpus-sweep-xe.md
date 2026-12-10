@@ -27,3 +27,51 @@ Each app: `cargo build -q -p loco-orm-corpus --bin <app>`, then `corpus_diff.py 
 | messaging | 0/0 (43) | 0/0 | none | none |
 
 Result: 20 apps, 0 differences on both dialects. No Loco divergence found, so no loco-orm change and no xe_*.rs regression test was needed. No RACY/mask entries added.
+
+## Raw diff lines (corpus_diff.py output, base eb4004d06)
+
+```
+sqlite analytics: 49 steps, 0 differences
+pg     analytics: 49 steps, 0 differences
+sqlite auction: 13 steps, 0 differences
+pg     auction: 13 steps, 0 differences
+sqlite auditlog: 14 steps, 0 differences
+pg     auditlog: 14 steps, 0 differences
+pg     
+sqlite billing: 31 steps, 0 differences
+pg     billing: 31 steps, 0 differences
+sqlite booking: 45 steps, 0 differences
+pg     booking: 45 steps, 0 differences
+sqlite clinic: 16 steps, 0 differences
+pg     clinic: 16 steps, 0 differences
+sqlite cms: 45 steps, 0 differences
+pg     cms: 45 steps, 0 differences
+sqlite commerce: 43 steps, 0 differences
+pg     commerce: 45 steps, 0 differences
+sqlite conference: 10 steps, 0 differences
+pg     conference: 10 steps, 0 differences
+sqlite fleet: 12 steps, 0 differences
+pg     fleet: 12 steps, 0 differences
+sqlite inventory: 24 steps, 0 differences
+pg     inventory: 24 steps, 0 differences
+sqlite jobs: 44 steps, 0 differences
+pg     jobs: 44 steps, 0 differences
+sqlite ledger: 43 steps, 0 differences
+pg     ledger: 51 steps, 0 differences
+sqlite legacy: 43 steps, 0 differences
+pg     legacy: 43 steps, 0 differences
+sqlite library: 21 steps, 0 differences
+pg     library: 21 steps, 0 differences
+sqlite listings: 14 steps, 0 differences
+pg     listings: 14 steps, 0 differences
+sqlite lms: 14 steps, 0 differences
+pg     lms: 14 steps, 0 differences
+sqlite logistics: 10 steps, 0 differences
+pg     logistics: 10 steps, 0 differences
+sqlite medrecords: 10 steps, 0 differences
+pg     medrecords: 10 steps, 0 differences
+sqlite messaging: 43 steps, 0 differences
+pg     messaging: 43 steps, 0 differences
+```
+
+auditlog pg line is from the rerun after the PG server restart (first attempt failed on plpgsql.so).
