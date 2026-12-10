@@ -4,7 +4,9 @@ One pixel = one in-scope Rails test (manifest row), as two characters: a code an
 unit index (base 36, "-" when none). Codes:
   d done (passes on every database it applies to)
   w being worked on now by a unit (blinks)   x queued next for a unit (yellow)
-  o open, not started (ported but failing, gapped, or a feature still to build)
+  t built, no Rails trace yet (deferred: the feature exists, the oracle trace is missing, D960)
+  r ported, not yet run by any verify (added after the last run of its database)
+  o open (ported and failing on a database it applies to)
   u untriaged
 Not-applicable rows are left out of the areas and returned as one list at the end.
 Unit assignments ("work" in coord/status-data.json) match rows by area:, file:,
@@ -18,16 +20,19 @@ import ormlib as O
 import gapslugs
 
 AREAS = ["associations", "querying", "migrations", "persistence", "arel",
-         "transactions", "validations", "callbacks", "attributes", "misc", "serialization"]
-ORDER = "dwxou"
+         "transactions", "validations", "callbacks", "attributes", "misc", "serialization",
+         "adapters", "encryption", "fixtures"]
+ORDER = "dwxtrou"
 
 def code(r, res):
     kind = (O.parse_status(r["status"]) or ("untriaged",))[0]
     if kind == "untriaged": return "u"
     if kind == "na": return "n"
-    if kind == "deferred": return "o"
+    if kind == "deferred": return "t"
     ds = r.get("dialects") or O.DIALECTS
-    return "d" if all(O.passed_on(r["id"], res.get(d, [])) for d in ds) else "o"
+    if all(O.passed_on(r["id"], res.get(d, [])) for d in ds): return "d"
+    seen = [d for d in ds if any(r["id"] in run for run in res.get(d, []))]
+    return "o" if seen else "r"
 
 def matches(m, area, file, slug, feat=""):
     k, v = m.split(":", 1)
@@ -38,6 +43,17 @@ def matches(m, area, file, slug, feat=""):
 def main(vdir, sdata):
     work = json.load(open(sdata)).get("work", [])
     rows, res, slugs = O.load_manifest(), O.load_results(vdir, "conformance"), gapslugs.slugs()
+    # A verify that ran one database only (v116: SQLite) has no results for the others:
+    # take each missing database from the newest earlier verify that has it, so a row
+    # is not shown open just because its other database was not run this time.
+    vroot, vn = os.path.split(os.path.normpath(vdir))
+    src = {d: int(vn) for d in res}
+    for n in sorted((int(x) for x in os.listdir(vroot) if x.isdigit() and int(x) < int(vn)), reverse=True):
+        missing = [d for d in O.DIALECTS if d not in res]
+        if not missing: break
+        old = O.load_results(os.path.join(vroot, str(n)), "conformance")
+        for d in missing:
+            if d in old: res[d], src[d] = old[d], n
     out, na = {a: {} for a in AREAS}, {}
     for r in rows:
         a = r.get("area")
@@ -55,7 +71,7 @@ def main(vdir, sdata):
                 if any(matches(m, a, f, s, ft) for m in w["next"]): c, u = "x", "0123456789abcdefghijklmnopqrstuvwxyz"[i]; break
         out[a].setdefault(f, []).append(c + u)
     areas = [[a, [[f, "".join(sorted(cs, key=lambda p: ORDER.index(p[0])))] for f, cs in sorted(fs.items())]] for a, fs in out.items()]
-    print(json.dumps({"areas": areas, "na": sorted(na.items()), "units": [w["unit"] for w in work]}, separators=(",", ":")))
+    print(json.dumps({"areas": areas, "na": sorted(na.items()), "units": [w["unit"] for w in work], "src": src}, separators=(",", ":")))
 
 if __name__ == "__main__":
     main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "../status-data.json"))

@@ -400,8 +400,10 @@ area = "adapters"
 ruby = "test_ranges_correctly_escape_input"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "compile-fail"
+decision = "D1820"
 
+tags = ["d1820:was:deferred(pg-range)"]
 [[test]]
 id = "adapters__postgresql__range__test_ranges_correctly_unescape_output"
 src = "adapters/postgresql/range_test.rb:534"
@@ -472,8 +474,10 @@ area = "adapters"
 ruby = "test_infinity_values"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "compile-fail"
+decision = "D1820"
 
+tags = ["d1820:was:deferred(pg-range)"]
 [[test]]
 id = "adapters__postgresql__range__test_endless_range_values"
 src = "adapters/postgresql/range_test.rb:626"
@@ -490,8 +494,10 @@ area = "adapters"
 ruby = "test_empty_string_range_values"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "compile-fail"
+decision = "D1820"
 
+tags = ["d1820:was:deferred(pg-range)"]
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_integer_subtype"
 src = "adapters/postgresql/range_test.rb:654"
