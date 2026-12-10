@@ -7,7 +7,7 @@ Start here:
 
 Where things stand:
 - Batch b159 is merged into `claude/zen-cerf-rrf4oa`.
-- Batch b160 is NOT merged. The SR unit was merging it on `claude/orm-unit-sr*`. Check SR's last push. If it isn't complete, merge the b160 tips listed in HANDOFF.md yourself:
+- Batch b160 is partly merged on `claude/orm-unit-sr` at f7015c447 (WIP). Start from that commit. Still to merge into it: AR 1418bdaff and CM 29d721813; CO waits for its duplicate-code check. Then run cargo check, `cargo test --no-run`, doctests, corpus, PG tests and ui on 1.98, and resolve the duplicate decision ids in DECISIONS.md (D721, D722, D789, D790, D792, D1954). Then merge the result into `claude/zen-cerf-rrf4oa`. Full list of b160 tips:
   - AR 1418bdaff
   - BE eb68e4066
   - AH 46b97ba60
