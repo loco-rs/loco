@@ -219,3 +219,45 @@ async fn an_error_in_a_transaction_invalidates_it() {
         .unwrap();
     db.close().await;
 }
+
+/// `test_does_not_reconnect_and_retry_queries_that_exceed_retry_deadline`
+/// (adapter_test.rb:886): a retryable failure that comes after the time budget has passed
+/// surfaces; the block is not run again. Under the budget (`:862`) it is.
+#[tokio::test]
+async fn retry_past_its_deadline_surfaces_the_error() {
+    let Some(db) = connect(2).await else { return };
+    let admin = connect(1).await.unwrap();
+    let run = |deadline: Duration, sleep: Duration| {
+        let (db, admin) = (db.clone(), admin.clone());
+        async move {
+            let runs = std::sync::atomic::AtomicU32::new(0);
+            let out: Result<(), Error> = db
+                .transaction_with(
+                    TxOptions::new().retry(
+                        Retry::times(3)
+                            .backoff(Duration::from_millis(1), Duration::from_millis(2))
+                            .deadline(deadline),
+                    ),
+                    async |tx| {
+                        if runs.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                            tokio::time::sleep(sleep).await;
+                            let p = pid(tx).await;
+                            kill(&admin, p).await;
+                        }
+                        raw::execute("SELECT 1").run(tx).await?;
+                        Ok(())
+                    },
+                )
+                .await;
+            (out, runs.load(std::sync::atomic::Ordering::SeqCst))
+        }
+    };
+    let (out, runs) = run(Duration::from_millis(100), Duration::from_millis(300)).await;
+    assert!(matches!(out, Err(Error::ConnectionLost { .. })), "{out:?}");
+    assert_eq!(runs, 1);
+    let (out, runs) = run(Duration::from_secs(5), Duration::from_millis(10)).await;
+    out.unwrap();
+    assert_eq!(runs, 2);
+    db.close().await;
+    admin.close().await;
+}

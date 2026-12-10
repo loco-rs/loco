@@ -650,7 +650,7 @@ area = "adapters"
 ruby = "test_does_not_reconnect_and_retry_queries_that_exceed_retry_deadline"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(retry-deadline)"
+status = "deferred(oracle-trace)"
 
 [[test]]
 id = "adapter__test_execute_is_retryable"
