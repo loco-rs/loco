@@ -1,7 +1,7 @@
 //! D778: the public quoting surface, and a round trip of each quoted literal through both dialects.
 
 use loco_orm::error::Dialect;
-use loco_orm::quoting::*;
+use loco_orm::raw::quoting::*;
 use loco_orm::types::Bind;
 use loco_orm::{Db, Decimal};
 

@@ -46,7 +46,6 @@ pub mod model;
 pub mod password;
 mod pg_func;
 mod pg_value;
-pub mod quoting;
 /// PostgreSQL value types and their operators (D960).
 pub mod pg {
     pub use crate::pg_func::*;

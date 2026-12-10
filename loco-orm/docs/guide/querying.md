@@ -8063,7 +8063,7 @@ digits, any case and no hyphens all give the same `Uuid`; a blank or invalid str
 
 ## 432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard (IN, D778)
 
-`loco_orm::quoting` is Rails' adapter `Quoting`: `quote(&Bind, dialect)` writes a value as a SQL literal
+`loco_orm::raw::quoting` is Rails' adapter `Quoting`: `quote(&Bind, dialect)` writes a value as a SQL literal
 (`'NaN'`, `'Infinity'` and `'-Infinity'` for non-finite floats; a bare decimal; a time of day pinned to
 `'2000-01-01 12:30:00.999999'`; a boolean as `1`/`0` on SQLite and `TRUE`/`FALSE` on PostgreSQL),
 `quote_string` doubles `'`, `quote_column_name` / `quote_table_name` quote identifiers, `quote_rational(3, 4)`
@@ -8072,7 +8072,7 @@ is `3/4`, and `type_cast` hands SQLite a boolean as `1`/`0` and a decimal as its
 64 bits unless the switch is false.
 
 ```rust,ignore
-use loco_orm::quoting::{quote, quote_integer};
+use loco_orm::raw::quoting::{quote, quote_integer};
 assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
 assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
 ```
