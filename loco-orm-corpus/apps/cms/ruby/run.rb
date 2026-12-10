@@ -600,7 +600,7 @@ STEPS["cms.39"] = lambda do
     doc["seo"]["description"] = "Café & more"
     doc["big"] = 9007199254740993
     doc.delete("nav")
-    Page.where(id: 1).update_all(["metadata = ?, updated_at = ?", JSON.generate(sorted_json(doc)), NOW])
+    Page.where(id: 1).update_all(["metadata = ?, updated_at = ?", JSON.generate(doc), NOW])
     { metadata: JSON.parse(Page.connection.select_value("SELECT metadata FROM pages WHERE id = 1")) }
   end
 end
