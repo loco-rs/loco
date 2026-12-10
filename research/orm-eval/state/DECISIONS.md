@@ -1983,7 +1983,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D694 | EA | pg-schema-qualified: pre-quoted table parts, qualified rename_table/join tables/index+FK ops built and tested; manifest statuses stay deferred(pg-schema-qualified) per D960 | decisions/D694.md |
 | D695 | EA | PG conformance fixes: long-name rename_table skips colliding pkey/sequence renames; interval dump test matches t.interval | decisions/D695.md |
 | D696 | EA | KPI16 rentals round: property-rental corpus app written from the guide alone, 15 steps agree with ActiveRecord on SQLite and PG; 0 Loco defects, 6 guide gaps recorded | decisions/D696.md |
-| D697 | EA | Guide gaps closed: Grouped::order_by (aggregates), model-level join/left_join/group_by/sum/minimum/maximum/average, stale basics banner, Date and Decimal rounding notes | decisions/D697.md |
+| D697 | EA | Guide gaps closed: model-level join/left_join/group_by/sum/minimum/maximum/average, stale basics banner, Date and Decimal rounding notes | decisions/D697.md |
 | D953 | SA | PG extensions: `schema.name` in enable/disable_extension, `extensions()` names a non-current schema, `schema().extension_enabled(..)`; tests/pg_extensions.rs; statuses stay per D960 | decisions/D953.md |
 | D954 | SA | PG foreign tables: `schema().foreign_tables()` / `foreign_table_exists`, data sources include them, tables do not; model read/write over a foreign table; tests/pg_foreign_table.rs; statuses stay per D960 | decisions/D954.md |
 | D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |
