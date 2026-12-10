@@ -8226,6 +8226,17 @@ unique index over duplicates and a drop of a referenced table all fail with a ty
 Two runners started together apply every step once between them; on PG a runner that cannot take the advisory lock
 within `lock_timeout` returns `Error::MigrationLocked`.
 
+## 334. Filters, ordering and paging across contexts (CM, D931)
+
+The comparison filters (`eq`, `ne`, `gt`, `ge`, `lt`, `le`, `between`), the set filters (`in_list`, `not_in_list`, with
+an empty list matching nothing and everything), `is_null` / `is_not_null`, the pattern filters (`like`, `not_like`,
+`ilike`, `starts_with`, `ends_with`, `contains`) and the boolean operators `&`, `|`, `!` return the same rows on a `Db`,
+a transaction, any savepoint depth, a one-connection pool, a current-thread runtime, a reader, in-memory and WAL SQLite
+and a non-default PG schema. A comparison never matches a NULL column, and `starts_with("%")` matches a literal percent
+sign, not a wildcard. Ordering by `asc()` / `desc()` with `nulls_first()` / `nulls_last()`, `reverse_order()`, `limit`,
+`offset`, `paginate(page, size, ex)` (a page past the end is empty and keeps the total) and `select(..).distinct()`
+agree on both dialects.
+
 
 ## 232. Ordering groups, and the model-level shortcuts
 
