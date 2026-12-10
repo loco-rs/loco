@@ -9223,6 +9223,57 @@ does not); rows are keyed by the unique `code`. `.target_where(..)` needs a part
 and raises `Configuration` otherwise, which both dialects do alike.
 Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test qgen_kpi14c -- --test-threads=1`.
 
+## 302. Schema-migration differential generator (ST, D1404)
+
+`tests/qgen_kpi14d.rs` generates random migration sequences and applies each step to SQLite and
+PostgreSQL (`ORM_PG_URL`) with rows seeded in between (inserts that violate FK / CHECK /
+NOT NULL must fail on both). Steps: create / drop / rename table; add / remove / rename column;
+`change_column` int -> string with a default; `change_null`; `change_default`; add / remove index
+(unique, partial); add / remove foreign key (`on_delete`); add / remove check. After every step
+the reflected schema (tables, columns, indexes, FKs, checks; the primary key's integer width is
+normalised, SQLite's rowid alias vs PostgreSQL `bigint`) must be equal across dialects, the data
+must equal a model kept by the test, then `down(1)` must give back the previous schema and data
+(minus what the step destroyed) and `up()` the new ones again.
+
+```rust,ignore
+Migrations::new().add(7, "s7", Step::AddCheck(table, "gk3", "c1", "c1 >= 0"))
+// down(1) -> schema and rows as before; up() -> as after
+```
+
+Rollback of `remove_column` on a NOT NULL column without a default cannot restore rows (Rails fails
+the same way), so the generator only removes such a column from an empty table.
+Run: `QGEN_SEED=<n> QGEN_STEPS=1500 cargo test -p loco-orm --test qgen_kpi14d -- --test-threads=1`.
+
+## 303. Data steps in migrations: `run` and `run_with_down` (ST, D1407)
+
+Rails does a data migration with `execute` or `reversible { |dir| dir.up { Model.update_all(..) } }`.
+`Schema::run` is the typed form: a Rust closure that gets the migration's own `Connection`, so models,
+`raw` and the query builder all work, and it runs **inside the migration's transaction** (on a
+non-transactional migration it counts as one operation of the dirty-state progress, §10.4). If it
+fails, the whole migration rolls back, schema changes included.
+
+```rust,ignore
+impl Change for Backfill {
+    fn change(&self, s: &mut Schema) {
+        s.add_column("posts", "slug", |c| { c.string().null(); });
+        s.run_with_down(
+            |db| Box::pin(async move {
+                for p in Post::all(db).await? { p.set_slug_from_title(db).await?; }
+                Ok(())
+            }),
+            |db| Box::pin(async move { raw::execute("UPDATE posts SET slug = NULL").run(db).await?; Ok(()) }),
+        );
+    }
+}
+```
+
+`run(up)` has no down: going down (or `revert_migration`) fails with `Error::Irreversible` **before any
+statement runs**, as `execute` does; wrap it in `up_only(|s| s.run(..))` for a backfill that needs no undo.
+`run_with_down(up, down)` is reversible and swaps when reverted. Closures return a boxed `Send` future
+(`Box::pin(async move { .. })`) because the migration is stored type-erased; `plan()` prints
+`-- run <closure type>` where a step runs. A data step is opaque to the schema catalog: do DDL with
+`execute`/the schema methods, not inside `run`.
+
 ## 430. Raw statements: an empty read keeps its columns, `exec_query`, `insert` (IN, D776)
 
 `raw::exec_query(sql)` is Rails' `exec_query`: a read returns a `ResultSet` whose `column_names()`
@@ -9652,3 +9703,58 @@ Three things to know when the column text must equal Rails':
 - Names ending `-sis` pluralize as `-ses` (`Diagnosis` reads `diagnoses`), as in Rails.
 
 Encrypted values compare equal as plaintext only: the stored ciphertext differs from Rails' because the keys are derived with HKDF, not PBKDF2.
+## 304. Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge (ST, D1408)
+
+Rails' `sqlite_rake_test`, `postgresql_rake_test`, `postgresql/active_schema_test` and the two
+`database_exists?` tests have no recorded oracle trace, so they stay `deferred(database-tasks)`; their behaviour is
+tested in `tests/st_db_task_rows.rs` (SQLite always, PostgreSQL with `ORM_PG_URL`).
+
+- **`CreateDatabase`** is the typed form of `create_database(name, encoding:, collation:, ctype:, locale_provider:,
+  locale:, owner:, template:, tablespace:, connection_limit:)`. The encoding defaults to `utf8`; `.sql(name)` is the
+  statement Rails would run, `Db::create_database_with(url, &options)` runs it (SQLite ignores the options).
+  `Db::create_database(url, Option<&str>)` still takes a raw clause.
+- **`DatabaseTasks::create_reported` / `drop_reported`** are the tasks as Rails prints them. They return a
+  `TaskMessage`: `Created database 'x'` and `Dropped database 'x'` (stdout), `Database 'x' already exists`
+  (`is_error()`, stderr; the existing database is left alone). An unreachable server or an unwritable path is
+  `Couldn't create 'x' database. Please check your configuration.`
+- **`DbConfig::root(dir)`** is Rails' `root` argument: a relative SQLite file is under it, an absolute one is used as
+  written (`DbConfig::sqlite_path()`). `create`, `drop`, `purge` and the reported forms all use it; `drop` removes the
+  `-shm` and `-wal` files with the file.
+- **Purge clears active connections.** `structure::purge` and `DatabaseTasks::purge` end the other sessions on a
+  PostgreSQL database (`DROP DATABASE .. WITH (FORCE)`) before they drop it, so a pool the app still holds cannot block
+  the purge. `Db::drop_database` stays strict.
+
+```rust,ignore
+let url = "postgres://localhost/app_test";
+Db::create_database_with(url, &CreateDatabase::new().template("template0").collation("C").ctype("C")).await?;
+let config = DbConfig::primary("sqlite://db/test.sqlite3").root(app_root);
+println!("{}", DatabaseTasks::create_reported(&config).await?); // Created database 'db/test.sqlite3'
+```
+
+## 305. Schema-qualified models with quoted parts (ST, D1410)
+
+`#[model(table = "schema.t")]` has always rendered `"schema"."t"`. A part you quote yourself now stays whole in every
+query too, as Rails' `extract_schema_qualified_name` keeps it: `table = "app.\"Ünï.table\""` is `"app"."Ünï.table"`
+(a dot or a capital inside the quotes is part of the name). The migration side (D694) already did this. Qualified
+`has_and_belongs_to_many(.., join_table = "app.devs_projects")` joins work through the same path. The 22
+`deferred(pg-schema-qualified)` rows have no trace (D960), so they stay deferred; `tests/st_pg_schema_rows.rs` (PostgreSQL)
+covers the model side and EA's `m2_features` / D694 tests cover the migration side.
+
+## 306. Corpus app `newsdesk`: multi-schema, collation, generated columns, error classes (ST, D1411)
+
+`loco-orm-corpus/apps/newsdesk` runs ten steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL. It uses only
+the typed surface that already exists: `sql::collate(col, Collation::Binary)`, `#[column(generated)]` columns read back
+after `create`/`update_all`, `#[model(table = "editorial.bylines")]` qualified models, `Error::label()` for the
+`unique_violation`/`foreign_key_violation`/`not_null_violation`/`check_violation` classes, `deadlock` from two
+transactions locking rows in opposite order, and `TxOptions::new().statement_timeout(d)` (label `statement_timeout`,
+`is_retryable() == false`).
+
+```rust,ignore
+let r = db.transaction_with(TxOptions::new().statement_timeout(Duration::from_millis(150)), async |tx| {
+    tx.execute_raw("SELECT pg_sleep(3)").await
+}).await;
+assert_eq!(r.unwrap_err().label(), "statement_timeout");
+```
+
+A `timestamp(6)` column (no zone) maps to `chrono::NaiveDateTime`; `Timestamp` is `timestamptz` and fails to decode a
+zoneless column. No library change was needed.
