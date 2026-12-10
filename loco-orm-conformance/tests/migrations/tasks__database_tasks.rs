@@ -742,13 +742,19 @@ fn local_count(host: &str) -> usize {
 #[tokio::test]
 async fn tasks__database_tasks__test_ignores_configurations_without_databases() {
     let _cx = Cx::new(&[]).await;
-    check("L511", &done_after(true, dev_url("postgres://localhost/")).await);
+    check(
+        "L511",
+        &done_after(true, dev_url("postgres://localhost/")).await,
+    );
 }
 
 #[tokio::test]
 async fn tasks__database_tasks__test_ignores_remote_databases() {
     let _cx = Cx::new(&[]).await;
-    check("L521", &done_after(true, dev_url("postgres://my.server.tld/my-db")).await);
+    check(
+        "L521",
+        &done_after(true, dev_url("postgres://my.server.tld/my-db")).await,
+    );
 }
 
 #[tokio::test]
@@ -772,13 +778,19 @@ async fn tasks__database_tasks__test_creates_configurations_with_blank_hosts() {
 #[tokio::test]
 async fn tasks__database_tasks__test_ignores_configurations_without_databases_2() {
     let _cx = Cx::new(&[]).await;
-    check("L817", &done_after(false, dev_url("postgres://localhost/")).await);
+    check(
+        "L817",
+        &done_after(false, dev_url("postgres://localhost/")).await,
+    );
 }
 
 #[tokio::test]
 async fn tasks__database_tasks__test_ignores_remote_databases_2() {
     let _cx = Cx::new(&[]).await;
-    check("L827", &done_after(false, dev_url("postgres://my.server.tld/my-db")).await);
+    check(
+        "L827",
+        &done_after(false, dev_url("postgres://my.server.tld/my-db")).await,
+    );
 }
 
 #[tokio::test]
