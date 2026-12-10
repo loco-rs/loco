@@ -130,7 +130,7 @@ area = "adapters"
 ruby = "test_drop_enum"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(pg-enum-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__enum__test_works_with_activerecord_enum"
@@ -148,7 +148,7 @@ area = "adapters"
 ruby = "test_enum_type_scoped_to_schemas"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(pg-enum-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__enum__test_enum_type_explicit_schema"
@@ -157,7 +157,7 @@ area = "adapters"
 ruby = "test_enum_type_explicit_schema"
 class = "PostgresqlEnumTest"
 kind = "def"
-status = "deferred(pg-enum-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__enum__test_schema_dump_scoped_to_schemas"

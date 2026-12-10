@@ -1126,13 +1126,17 @@ fn change_column(
     if let Some(collation) = &column.collation {
         let _ = write!(ty_clause, " {}", collation_sql(collation, dialect)?);
     }
+    // Rails (`change_column_for_alter`, postgresql/schema_statements.rb) adds no `USING`
+    // unless `using:` or `cast_as:` is given: PostgreSQL then refuses a type with no
+    // automatic cast (`varchar` to `varchar[]`).
     match using {
+        Some(expr) if expr == crate::ast::ddl::CAST_AS_USING => {
+            let _ = write!(ty_clause, " USING CAST({c} AS {ty})");
+        }
         Some(expr) => {
             let _ = write!(ty_clause, " USING {expr}");
         }
-        None => {
-            let _ = write!(ty_clause, " USING {c}::{ty}");
-        }
+        None => {}
     }
     // The old default goes first: PostgreSQL casts it with the column, and refuses when it
     // has no automatic cast (`'3'::varchar` to `integer`). The new one is set below.
