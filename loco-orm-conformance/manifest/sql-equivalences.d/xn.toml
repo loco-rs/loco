@@ -4,7 +4,7 @@
 test = "arel__attributes__attribute__test_does_not_match_any_should_generate_ors_in_sql"
 key = "L540"
 dialect = "postgres"
-reason = "bind-vs-literal"
+reason = "redundant-parentheses+bind-vs-literal"
 rails = '''SELECT "users"."id" FROM "users" WHERE ("users"."name" NOT ILIKE '%chunky%' OR "users"."name" NOT ILIKE '%bacon%')'''
 loco = '''SELECT "users"."id" FROM "users" WHERE (("users"."name" NOT ILIKE ?) OR ("users"."name" NOT ILIKE ?))'''
 
@@ -60,7 +60,7 @@ loco = '''SELECT "users"."id" FROM "users" WHERE ("users"."id" <= ? OR "users"."
 test = "arel__attributes__attribute__test_matches_any_should_generate_ors_in_sql"
 key = "L492"
 dialect = "postgres"
-reason = "bind-vs-literal"
+reason = "redundant-parentheses+bind-vs-literal"
 rails = '''SELECT "users"."id" FROM "users" WHERE ("users"."name" ILIKE '%chunky%' OR "users"."name" ILIKE '%bacon%')'''
 loco = '''SELECT "users"."id" FROM "users" WHERE (("users"."name" ILIKE ?) OR ("users"."name" ILIKE ?))'''
 
