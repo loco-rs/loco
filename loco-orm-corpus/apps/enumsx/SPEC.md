@@ -31,6 +31,6 @@ Generated-method presence (`respond_to?`) is type-guaranteed in Rust (`spec:type
 | S13 | `update_all`, `update_columns`, build through a scope |
 | S14 | an integer in the table that no label names |
 
-Result: 14 steps, 1 difference on SQLite and on PostgreSQL: S14. Rails reads a stored value that names no label as `nil`; Loco returns
-`Error::Decode` ("`9` is not a value of `State`", D191, pinned by `d191_features`). Left open for a coordinator ruling; no `EXPECTED_DIFF`.
-Built for this app: `EnumLabels` (`label`, `from_label`, `LABELS`) on every `#[db_enum]`, and `validate::enum_label` (the `validate: true` check).
+Result: 14 steps, 0 differences on SQLite and PostgreSQL. S14: an `Option<E>` field reads a stored value that names no label as `None`
+(Rails: `nil`); a required `E` field keeps `Error::Decode` (Rust has no nil). Built: `EnumLabels` (`label`, `from_label`, `LABELS`) on every
+`#[db_enum]`, `validate::enum_label` (`validate: true`), and the `Option` read (D1876, superseding D191 for `Option` fields).

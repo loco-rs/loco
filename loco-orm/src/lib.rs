@@ -286,7 +286,7 @@ pub mod __private {
     pub use crate::scope::{Eagered, End, Opt, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;
     pub use crate::types::{
-        decode_key_at, decode_nullable, decode_required, named_nullable, named_required, ArrayItem,
+        decode_key_at, decode_nullable, unknown_enum_is_null, decode_required, named_nullable, named_required, ArrayItem,
         Bind, CompositeKey, DbEnum, DbFloatEnum, DbIntEnum, Element, EnumLabels, LogicalType, NotNull,
         Nullability, Nullable, SqlType,
     };

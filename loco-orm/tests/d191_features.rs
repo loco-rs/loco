@@ -266,6 +266,19 @@ async fn guide_int_enum(db: &Db, dialect: Dialect) -> Result<()> {
         .await?,
         2
     );
+    // An `Option` field reads a stored value that names no variant as `None`, as Rails reads
+    // `nil` (D1876, superseding D191 for `Option` fields); the required field above keeps the
+    // decode error because Rust has no nil to give it.
+    raw::execute("INSERT INTO d191_books (title, last_read, \"before\") VALUES ('opt', 0, 9)")
+        .run(db)
+        .await?;
+    let opt = Book::filter(Book::title.eq("opt")).first(db).await?.unwrap();
+    assert_eq!((opt.last_read, opt.before), (LastRead::Unread, None));
+    let before: Vec<Option<LastRead>> = Book::filter(Book::title.eq("opt"))
+        .select(Book::before)
+        .all(db)
+        .await?;
+    assert_eq!(before, [None]);
     Ok(())
 }
 
@@ -290,12 +303,10 @@ async fn guide_int_sti(db: &Db) -> Result<()> {
     raw::execute("INSERT INTO d191_members (kind, name) VALUES (9, 'X')")
         .run(db)
         .await?;
-    match Member::query().order_by(Member::id).all(db).await {
-        Err(Error::Decode { message, .. }) => {
-            assert_eq!(message, "`9` is not a value of `Kind`");
-        }
-        other => panic!("expected a decode error, got {:?}", other.map(|m| m.len())),
-    }
+    // `Member::kind` is an `Option` field: a stored 9 reads as `None` (D1876, as Rails reads nil).
+    let all = Member::query().order_by(Member::id).all(db).await?;
+    assert_eq!(all.len(), 3);
+    assert_eq!(all[2].kind, None);
     assert_eq!(Special::query().count(db).await?, 1);
     Ok(())
 }

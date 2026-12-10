@@ -2825,8 +2825,16 @@ where
     fn decode(row: &Row, index: &mut usize) -> Result<Self::Output> {
         let at = *index;
         *index += 1;
-        let value = <X::Type as SqlType>::decode(row, at)?;
-        <<X::Null as Nullability>::Or<<X::Scope as Within<S, I>>::Null> as Nullability>::wrap(value)
+        type Nullish<X, S, I> = <<X as IntoExpr>::Null as Nullability>::Or<
+            <<X as IntoExpr>::Scope as Within<S, I>>::Null,
+        >;
+        // A nullable enum projection reads a value that names no variant as NULL.
+        let value = if <Nullish<X, S, I> as Nullability>::NULLABLE {
+            <X::Type as SqlType>::decode_optional(row, at)?
+        } else {
+            <X::Type as SqlType>::decode(row, at)?
+        };
+        <Nullish<X, S, I> as Nullability>::wrap(value)
             .ok_or_else(|| Error::decode(at, "NULL in an expression typed NOT NULL"))
     }
 }

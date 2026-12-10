@@ -334,6 +334,13 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// Read a value at a column position; `None` for SQL NULL.
     #[doc(hidden)]
     fn decode(row: &Row, index: usize) -> Result<Option<Self>>;
+    /// [`decode`](Self::decode) for an `Option<Self>` field. A `#[db_enum]` reads a stored value
+    /// that names no variant as `None` here, as Rails reads `nil`; a required field keeps the
+    /// `Error::Decode`, since Rust has no nil to give it.
+    #[doc(hidden)]
+    fn decode_optional(row: &Row, index: usize) -> Result<Option<Self>> {
+        Self::decode(row, index)
+    }
     /// The value a bind of this type carries; `None` for NULL or another type.
     #[doc(hidden)]
     fn from_bind(bind: &Bind) -> Option<Self>;
@@ -1230,7 +1237,16 @@ pub fn decode_nullable<T: SqlType>(
     model: &'static str,
     column: &'static str,
 ) -> Result<Option<T>> {
-    T::decode(row, index).map_err(|e| e.in_column(model, column))
+    T::decode_optional(row, index).map_err(|e| e.in_column(model, column))
+}
+
+/// An unknown stored value of a `#[db_enum]` is NULL for an `Option` field.
+#[doc(hidden)]
+pub fn unknown_enum_is_null<T>(read: Result<Option<T>>) -> Result<Option<T>> {
+    match read {
+        Err(Error::Decode { message, .. }) if message.contains(" is not a value of ") => Ok(None),
+        other => other,
+    }
 }
 
 /// Read a NOT NULL field from named values (`becomes`, D116).
