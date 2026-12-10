@@ -2656,3 +2656,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2116 | XB | transactionsx3 corpus app (7 steps, 0 diffs): rollback callbacks stop at the first raising record, SQLite isolation messages as Rails | decisions/D2116.md |
 | D2117 | XB | calcx3 corpus app (6 steps, 0 diffs); built `Grouped::offset` | decisions/D2117.md |
 | D2803 | XI | attrtypes2 corpus app (12 steps, 0 diffs): `DecimalAttr`/`BooleanAttr`/`DateAttr`/`JsonAttr`, `cast::date` forms, an attribute default is a change of a new record | decisions/D2803.md |
+| D2804 | XI | decimalx corpus app (10 steps, 0 diffs): `numericality` on a Decimal column, decimal(p,s) cast in projections | decisions/D2804.md |

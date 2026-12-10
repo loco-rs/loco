@@ -414,3 +414,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 563 | [Grouped `offset` and calculations over joins and eager loads (XB, D2117)](querying.md#563-grouped-offset-and-calculations-over-joins-and-eager-loads-xb-d2117) | querying |
 
 | 564 | [`DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names (XI, D2803)](models-and-types.md#564-decimalattr-booleanattr-dateattr-jsonattr-the-types-rails-names-xi-d2803) | models-and-types |
+| 565 | [Decimals: projections take the column's scale, `numericality` takes a `Decimal` (XI, D2804)](models-and-types.md#565-decimals-projections-take-the-columns-scale-numericality-takes-a-decimal-xi-d2804) | models-and-types |
