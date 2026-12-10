@@ -2670,5 +2670,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2209 | XC | nestedattrsx2 corpus app (8 steps, 0 diffs): has_one replace, allow_destroy on has_one, _destroy with reject_if, several index_errors, limit counts attributes, nested saves in a failing transaction; no Loco defect | decisions/D2209.md |
 | D2210 | XC | dependentx2 corpus app (8 steps, 0 diffs): a has_one dependent delete/nullify writes only when a row exists | decisions/D2210.md |
 | D2804 | XI | decimalx corpus app (10 steps, 0 diffs): `numericality` on a Decimal column, decimal(p,s) cast in projections | decisions/D2804.md |
-| D2805 | XI | validatesx3 corpus app (11 steps, 0 diffs): `allow_nil`/`allow_blank`/`strict` beside the rules of a field | decisions/D2805.md |
 | D2909 | XJ | conformance: adapters test binary wired for adapter/postgresql/sqlite3 ports | decisions/D2909.md |
+| D2805 | XI | validatesx3 corpus app (11 steps, 0 diffs): `allow_nil`/`allow_blank`/`strict` beside the rules of a field | decisions/D2805.md |

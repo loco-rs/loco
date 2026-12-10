@@ -565,7 +565,10 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     if errors.is_empty() {
         Ok(())
     } else if let Some(message) = errors.strict_failure() {
-        Err(Error::StrictValidation { message, errors: Box::new(errors) })
+        Err(Error::StrictValidation {
+            message,
+            errors: Box::new(errors),
+        })
     } else {
         Err(Error::Validation(errors))
     }
@@ -651,7 +654,10 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
     if errors.is_empty() {
         Ok(())
     } else if let Some(message) = errors.strict_failure() {
-        Err(Error::StrictValidation { message, errors: Box::new(errors) })
+        Err(Error::StrictValidation {
+            message,
+            errors: Box::new(errors),
+        })
     } else {
         Err(Error::Validation(errors))
     }
