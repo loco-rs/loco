@@ -1216,6 +1216,8 @@ Done in `loco-orm/src/driver/*` (plus `ConnectOptions` in `exec.rs`, new `driver
 
 | step | sqlite b1 | b2 | b3 | b4 | b5 | pg b1 | b2 | b3 | b4 | b5 |
 |---|---|---|---|---|---|---|---|---|---|---|
+| D1422 | ST | hstore[] is already a column type (`HstoreArray`); mutate_value_in_array is covered by a copy-edit-set test. Corrects D1420's gap claim | decisions/D1422.md |
+| D1421 | ST | PG test isolation: pg_isolate.sh / pg_parallel.sh give each test binary its own database (435 s serial to 140 s); D1417 DISTINCT append skips `*` and alias refs, snapshots re-blessed | decisions/D1421.md |
 | D1420 | ST | In-place array mutation (`<<`, `[0]=`) has no form; copy-edit-set through the changeset is detected dirty and persisted (test added); `hstore[]` columns unbuilt | decisions/D1420.md |
 | baseline | 83 | 443 | 367 | 358 | 5011 | 120 | 262 | 468 | 440 | 5224 |
 | 1 `test_before_acquire` off | 61 | 429 | 355 | 352 | 5833 | 82 | 224 | 435 | 413 | 5071 |
@@ -2278,6 +2280,12 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1804 | coord | PG test_quote_range n/a(R17): range bounds are typed binds, never inlined SQL (EA D721) | decisions/D1804.md |
 | D1805 | coord | 7 PG money/infinity/cidr rows testing Ruby string coercion n/a(R17); typed forms stay deferred (EA D722) | decisions/D1805.md |
 | D1806 | coord | 6 PG ambient time-zone-awareness rows n/a(R07); zone is fixed by the column Rust type (ST D1419) | decisions/D1806.md |
+| D1807 | coord | PG test_mutate_array n/a(R17): in-place Vec mutation has no form on immutable records; the typed change() equivalent is tested dirty (ST D1420). mutate_value_in_array stays open: hstore[] gets built | decisions/D1807.md |
+| D1808 | coord | 2 pool keepalive-reaper rows + PG unquoted-schema-name raise n/a(R17): sqlx owns idle/keepalive timers; schema names are always quoted (EA) | decisions/D1808.md |
+| D1809 | coord | 5 PG hstore rows (cast-on-write R17, YAML/serialize R09, to_unsafe_h R14) + 9 range time-zone-awareness rows R07 (EA D1851) | decisions/D1809.md |
+| D1810 | coord | PG range exclusive-begin ArgumentError row n/a(R17): PgRange takes Excluded on either bound, so the error cannot arise (EA D1952) | decisions/D1810.md |
+| D1811 | coord | 4 per-connection pool rows (allow_preconnect flag x3, per-connection jitter) n/a(R17): sqlx pool has no per-connection flags; one max_lifetime per pool (EA D1953) | decisions/D1811.md |
+| D1812 | coord | cargo.sh prunes stale test executables (>2h) and incremental dirs when <20 GB free; disk-full stalled verify 116 and two units | decisions/D1812.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.

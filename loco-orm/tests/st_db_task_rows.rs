@@ -217,27 +217,32 @@ async fn postgres_create_and_drop_report_like_rails() {
         return;
     };
     let url = format!("{base}_st_rows_msg");
+    let name = url
+        .rsplit('/')
+        .next()
+        .unwrap()
+        .split('?')
+        .next()
+        .unwrap()
+        .to_string();
     let _ = Db::drop_database(&url).await;
     let config = DbConfig::primary(&url);
     // postgresql_adapter_test: database_exists? false, then true.
     assert!(!Db::database_exists(&url).await.unwrap());
     // test_when_database_created_successfully_outputs_info_to_stdout
     let made = DatabaseTasks::create_reported(&config).await.unwrap();
-    assert_eq!(made.to_string(), "Created database 'orm_test_st_rows_msg'");
+    assert_eq!(made.to_string(), format!("Created database '{name}'"));
     assert!(Db::database_exists(&url).await.unwrap());
     // test_create_when_database_exists_outputs_info_to_stderr
     let again = DatabaseTasks::create_reported(&config).await.unwrap();
     assert_eq!(
         again.to_string(),
-        "Database 'orm_test_st_rows_msg' already exists"
+        format!("Database '{name}' already exists")
     );
     assert!(again.is_error());
     // test_when_database_dropped_successfully_outputs_info_to_stdout
     let dropped = DatabaseTasks::drop_reported(&config).await.unwrap();
-    assert_eq!(
-        dropped.to_string(),
-        "Dropped database 'orm_test_st_rows_msg'"
-    );
+    assert_eq!(dropped.to_string(), format!("Dropped database '{name}'"));
     assert!(!Db::database_exists(&url).await.unwrap());
 
     // test_db_create_with_error_prints_message: no server on that port.
