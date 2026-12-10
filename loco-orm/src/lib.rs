@@ -202,7 +202,7 @@ pub mod prelude {
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
-    pub use crate::ast::{DatePart, TruncUnit};
+    pub use crate::ast::{DatePart, RoundMode, TruncUnit};
     pub use crate::expr::{
         abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast,
         coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of,
