@@ -2269,6 +2269,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1808 | coord | 2 pool keepalive-reaper rows + PG unquoted-schema-name raise n/a(R17): sqlx owns idle/keepalive timers; schema names are always quoted (EA) | decisions/D1808.md |
 | D1809 | coord | 5 PG hstore rows (cast-on-write R17, YAML/serialize R09, to_unsafe_h R14) + 9 range time-zone-awareness rows R07 (EA D1851) | decisions/D1809.md |
 | D1810 | coord | PG range exclusive-begin ArgumentError row n/a(R17): PgRange takes Excluded on either bound, so the error cannot arise (EA D1952) | decisions/D1810.md |
+| D1811 | coord | 4 per-connection pool rows (allow_preconnect flag x3, per-connection jitter) n/a(R17): sqlx pool has no per-connection flags; one max_lifetime per pool (EA D1953) | decisions/D1811.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.
