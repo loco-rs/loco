@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2307 | XD | queue 140: cr_features postgres stack overflow fixed by boxing the graph save future (`write/graph.rs`), no RUST_MIN_STACK | decisions/D2307.md |
 | D2305 | XD | so_features stack overflow (queue 135): cascade delete boxes delete_in / the recursive child delete; connect-time PoolTimeout carries timeout and waited | decisions/D2305.md |
 | D2306 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2306.md |
 | D2304 | XD | w2a_persistence::locking red (queue 126): test premise stale after D1885 (unchanged updated_at stays out of the SET, as Rails); test moves the clock | decisions/D2304.md |
@@ -2596,6 +2597,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2204 | XC | change_column keeps the default unless given (PostgreSQL and the SQLite rebuild) | decisions/D2204.md |
 | D2200 | XC | corpus app `validationsx2` (10 steps, 0 differences SQLite+PG): numericality order and `in_range`, `when`/`unless` on a field, length/format options | decisions/D2200.md |
 | D2102 | XB | #[transient] rules run in a changeset validate (Draft::__effective), errors filed as `nickname`; rr_features and va_features green | decisions/D2102.md |
+| D2104 | XB | cr_features and so_features run on a big-stack thread (guide-page futures passed 2 MB in debug) | decisions/D2104.md |
 | D2103 | XB | dbdefaults corpus app (8 steps, 0 diffs): #[column(default_function)] leaves a nil out of the INSERT (Rails partial inserts) | decisions/D2103.md |
 | D2201 | XC | va_features::sqlite red: the test predates D1850 (an update validates the whole record); test and guide fixed | decisions/D2201.md |
 | D2202 | XC | corpus app `delegatedtype` (8 steps, 0 differences SQLite+PG): delegated_type predicates, scopes, ids, loads, second declaration, build, dependent; `morph_to(.., dependent = delete)` | decisions/D2202.md |
