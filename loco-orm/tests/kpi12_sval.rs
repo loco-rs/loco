@@ -30,8 +30,8 @@ async fn each_db(name: &str, sqlite_ddl: &[&str], pg_ddl: &[&str]) -> Vec<(&'sta
         }
         out.push(("sqlite", db));
     }
-    if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
-        if !pg_ddl.is_empty() {
+    if let (Ok(pg_url), false) = (std::env::var("ORM_PG_URL"), pg_ddl.is_empty()) {
+        {
             let admin = Db::connect(&pg_url).await.unwrap();
             let schema = format!("kv_{name}");
             for sql in [
