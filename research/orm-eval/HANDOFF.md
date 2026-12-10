@@ -467,3 +467,16 @@ The coordinator stopped all unit sessions at the owner's request. There are no o
 - Each unit pushed its last state to claude/orm-unit-<x>. A "WIP" commit message marks unfinished work. The "Next" column in the unit table is what each one was doing.
 - Parked, waiting for owner permission: re-recording the oracle and recording new traces. EN is blocked on push permission to claude/orm-unit-en2.
 - state/deferred-audit.md is stale. Prevent-writes and native PG enum are built.
+
+### Final unit states (stop replies, 06:39 UTC)
+| Unit | Branch @ hash | State | Unfinished |
+|---|---|---|---|
+| AH | orm-unit-ah @ 46b97ba60 | GREEN | none |
+| AG | orm-unit-ag @ fd09ac885 | GREEN | PG array_test rows not audited (fixtures insert, datetime tz/precision, delimiters, non-array/empty-string assignment, column/default) |
+| BE | orm-unit-be @ eb68e4066 | GREEN | D2067 items not started: TZ-aware attributes, in-place array mutation, non-UTF-8 ui probes (2 prevent-writes rows) |
+| EA | orm-unit-ea @ 9a432594c | GREEN | none |
+| RF | orm-unit-rf @ 611fafa49 | GREEN | encryption.rs mutation pass 148/213; 2 survivors (encryption.rs:197 Encryptor::content, :299 Scheme::previous_codecs) need killer tests + D988; encryption_case.rs, encryption_context.rs not run |
+| SA | orm-unit-sa @ e022b52e1 | WIP | select.rs re-run tail (29/55), expr.rs + reflect.rs mutation rounds, D959 update, KPI17 saas round; select.rs:298 is an equivalent mutant |
+| CO | orm-unit-co @ 19b555acd | WIP | dup-check not run; social flake 16/16 clean of 30 runs (not reproduced), GAPS-PP note |
+| BK | orm-unit-bk @ b29ada1d9 | WIP | KPI8 bk 18/60 (partial rows state/kpi8/rows-bk-partial.jsonl), 1 survivor without killer test, D1453 unwritten; connection_pool audit (incl. pool-config allow_preconnect/jitter) not started |
+| ST | orm-unit-st @ a1ac132a7 | WIP | D1427 after-run mutation counts (before: 253 mutants, 62 missed), D1427 decision/row/SPEC line, base merge + gates, driver/mod.rs SQLSTATE pass (D1428+) |
