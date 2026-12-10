@@ -5881,6 +5881,45 @@ impl<'a> Generator<'a> {
                             }
                         });
                     }
+                    {
+                        // The inverse of an `as =` relation (D1913): the reference seeded from the owner reads
+                        // through the same accessor as a loaded one.
+                        let has = format_ident!("__has_{}", ident.unraw());
+                        let record = &morph.record_enum;
+                        let value = if field.nullable {
+                            quote!(::core::option::Option<#record>)
+                        } else {
+                            quote!(#record)
+                        };
+                        items.push(quote! {
+                            impl<__S, T> #has<#p::Here> for (#p::SeededMorph<#ident, __S>, T)
+                            where
+                                __S: #p::Model,
+                                #ident: #p::MorphSeed<__S, Target = #model, Record = #value>,
+                                T: #p::LoadSet<#model>,
+                            {
+                                type Item = #value;
+                                fn __get(
+                                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
+                                    &__values.0
+                                }
+                            }
+
+                            impl<__S> __ser_head for #p::SeededMorph<#ident, __S>
+                            where
+                                __S: #p::Model,
+                                #ident: #p::MorphSeed<__S, Target = #model>,
+                            {
+                                fn __ser<S2: #p::serde::ser::SerializeMap>(
+                                    _value: &<Self as #p::Load<#model>>::Value,
+                                    _map: &mut S2,
+                                ) -> ::core::result::Result<(), S2::Error> {
+                                    ::core::result::Result::Ok(())
+                                }
+                            }
+                        });
+                    }
                     if !field.nullable {
                         let has = format_ident!("__has_{}", ident.unraw());
                         let optional_ident = format_ident!("{}_optional", ident.unraw());
@@ -6598,7 +6637,10 @@ impl<'a> Generator<'a> {
             let inv = if relation.morph_as.is_some() && relation.through.is_none() {
                 // An `as =` relation: Rails finds the inverse by itself (the target's polymorphic
                 // `belongs_to`), and an `inverse_of` written on it names the same one (D264).
-                quote!(#p::PolymorphicInverse)
+                match (module_of(target), &relation.morph_as) {
+                    (Some(target_module), Some(field)) => quote!(#p::PolymorphicSeeded<#target_module::#field>),
+                    _ => quote!(#p::PolymorphicInverse),
+                }
             } else if let Some(inverse) = &relation.inverse_of {
                 let Some(target_module) = module_of(target) else {
                     return Err(Error::new(
@@ -7238,11 +7280,30 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let seed_value_nullable = field.nullable;
         let morph_to_impls = morph.targets.iter().map(|target| {
             let ty = &target.ty;
+            let variant = &target.variant;
+            let value = if seed_value_nullable {
+                quote!(::core::option::Option<#record_enum>)
+            } else {
+                quote!(#record_enum)
+            };
+            let seeded = if seed_value_nullable {
+                quote!(::core::option::Option::Some(#record_enum::#variant(::core::clone::Clone::clone(__owner))))
+            } else {
+                quote!(#record_enum::#variant(::core::clone::Clone::clone(__owner)))
+            };
             quote! {
                 impl #p::MorphTo<#ty> for #ident {
                     const STORED: &'static str = <#ty as #target_trait>::STORED;
+                }
+                impl #p::MorphSeed<#ty> for #ident {
+                    type Target = #model;
+                    type Record = #value;
+                    fn seed(__owner: &#ty) -> #value {
+                        #seeded
+                    }
                 }
             }
         });

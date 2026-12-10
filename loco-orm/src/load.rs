@@ -1908,6 +1908,82 @@ impl<R: Relation> Inverse<R> for PolymorphicInverse {
     }
 }
 
+/// A polymorphic `belongs_to` field that a target model `S` can be read back through: the record a
+/// row of `Self::Target` (the model holding the `#[morph_to]` field) gets as its reference when it is
+/// read through its owner `S` (`has_many :notes, as: :subject`, D1913). `#[model]` writes one per
+/// `#[morph_to(..)]` target.
+#[doc(hidden)]
+pub trait MorphSeed<S: Model>: Copy + 'static {
+    /// The model that holds the reference.
+    type Target: Model;
+    /// What the reference reads as (the record enum, or its `Option` for a nullable field).
+    type Record: Clone + Debug + Send + Sync + 'static;
+    /// The reference to `owner`.
+    fn seed(owner: &S) -> Self::Record;
+}
+
+/// The slot of a loaded row that holds its polymorphic reference, filled from the owner the row was
+/// read through (the inverse of an `as =` relation, Rails `inverse_of: :subject`, D1913).
+#[doc(hidden)]
+pub struct SeededMorph<P: MorphSeed<S>, S: Model>(Option<P::Record>, PhantomData<fn() -> (P, S)>);
+
+impl<P: MorphSeed<S>, S: Model> Clone for SeededMorph<P, S> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone(), PhantomData)
+    }
+}
+
+impl<P: MorphSeed<S>, S: Model> Load<P::Target> for SeededMorph<P, S> {
+    type Value = P::Record;
+    fn load<E: Executor>(
+        &self,
+        parents: &[P::Target],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        let dialect = db.dialect();
+        let value = self.0.clone();
+        let count = parents.len();
+        async move {
+            match value {
+                Some(value) => Ok(vec![value; count]),
+                None => Err(Error::Unsupported {
+                    feature: "an inverse slot is filled by the relation that loads it",
+                    dialect,
+                }),
+            }
+        }
+    }
+}
+
+/// The inverse of an `as =` relation whose target's `#[morph_to]` field is `P`: the rows read through
+/// an owner carry that owner as their polymorphic reference.
+#[doc(hidden)]
+pub struct PolymorphicSeeded<P>(PhantomData<fn() -> P>);
+
+impl<R, P> Inverse<R> for PolymorphicSeeded<P>
+where
+    R: Relation,
+    P: MorphSeed<R::Source, Target = R::Target>,
+{
+    type Set<N: LoadSet<R::Target>> = (SeededMorph<P, R::Source>, N);
+    fn values<N: LoadSet<R::Target>>(
+        owner: &R::Source,
+        nested: N::Values,
+    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
+        (P::seed(owner), nested)
+    }
+    type Lazy<L: LoadSet<R::Target>> = (SeededMorph<P, R::Source>, L);
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        (SeededMorph(owner.map(P::seed), PhantomData), loads)
+    }
+    fn info() -> Option<RelationInfo> {
+        None
+    }
+    fn declared() -> bool {
+        true
+    }
+}
+
 /// No `inverse_of`.
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug)]

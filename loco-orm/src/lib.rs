@@ -260,7 +260,7 @@ pub mod __private {
         load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop,
         morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
         uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName, Counted, CountedAs,
-        Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
+        Declared, DeclaredStrict, MorphSeed, PolymorphicSeeded, SeededMorph, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
         InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet,
         LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphTarget, MorphVariant,
         MorphView, MorphWith, NoInverse, One, OptionalOne, PolymorphicInverse,
