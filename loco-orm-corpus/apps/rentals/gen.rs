@@ -3,8 +3,6 @@
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2025-07-01 00:00:00.000000";
-
 pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys=ON")
@@ -62,19 +60,20 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
         .await?;
     }
     // (id, host, title, city, description, bedrooms, rate, cleaning fee, rating_count, rating_sum, active)
-    let listings: [(
+    type Listing = (
         i64,
         i64,
-        &str,
-        &str,
-        Option<&str>,
+        &'static str,
+        &'static str,
+        Option<&'static str>,
         i64,
-        &str,
-        &str,
+        &'static str,
+        &'static str,
         i64,
         i64,
         i64,
-    ); 10] = [
+    );
+    let listings: [Listing; 10] = [
         (
             1,
             1,
@@ -281,7 +280,18 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
         .execute(&mut *tx).await?;
     }
     // (id, listing, guest, check_in, check_out, nights, rate, deposit (15%), status)
-    let bookings: [(i64, i64, i64, &str, &str, i64, &str, &str, &str); 11] = [
+    type Booking = (
+        i64,
+        i64,
+        i64,
+        &'static str,
+        &'static str,
+        i64,
+        &'static str,
+        &'static str,
+        &'static str,
+    );
+    let bookings: [Booking; 11] = [
         (
             1,
             1,

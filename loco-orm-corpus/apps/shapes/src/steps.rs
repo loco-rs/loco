@@ -355,7 +355,7 @@ async fn h06(db: &Db) -> Value {
         .unwrap();
     json!({"bigs": bigs_back, "max": ext.0, "min": ext.1, "around": around,
            "pair_sum": pair.map(|v| v.to_string()),
-           "over": over.map_err(|e| e).err(), "under": under.err(),
+           "over": over.err(), "under": under.err(),
            "tiny_over": tiny_over.err(), "mid_over": mid_over.err(), "after": after})
 }
 
@@ -444,7 +444,7 @@ async fn h08(db: &Db) -> Value {
         -0.0,
         5e-324,
         1e-7,
-        123456789.123456789,
+        123_456_789.123_456_79,
         0.0,
         -1.5,
         9007199254740993.0,

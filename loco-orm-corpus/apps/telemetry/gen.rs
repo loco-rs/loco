@@ -14,7 +14,16 @@ pub fn fmt(t: NaiveDateTime) -> String {
     t.format(FMT).to_string()
 }
 
-const DEVICES: &[(i64, &str, &str, &str, Option<&str>, bool)] = &[
+/// (id, serial, name, kind, firmware, online)
+type DeviceRow = (
+    i64,
+    &'static str,
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+    bool,
+);
+const DEVICES: &[DeviceRow] = &[
     (1, "T-0001", "Lobby", "thermostat", Some("1.0.2"), true),
     (
         2,

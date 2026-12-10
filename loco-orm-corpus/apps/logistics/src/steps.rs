@@ -78,7 +78,8 @@ async fn l01(db: &Db) -> Value {
 
 /// logistics.02 fastest_per_destination: min hours and fewest hops per reachable place.
 async fn l02(db: &Db) -> Value {
-    let rows: Vec<(Id<Location>, i64, Option<i32>, Option<i32>)> = Location::query()
+    type Row = (Id<Location>, i64, Option<i32>, Option<i32>);
+    let rows: Vec<Row> = Location::query()
         .with_cte(&walk(1, 4))
         .join_on::<Route, _, _>(Route::location_id.eq(Location::id))
         .order_by(Location::id)

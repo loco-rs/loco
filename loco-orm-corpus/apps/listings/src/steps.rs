@@ -62,20 +62,20 @@ fn n_a() -> Value {
 
 /// R01 city stats over the active listings.
 async fn r01(db: &Db) -> Value {
-    let rows: Vec<(String, i64, Option<i64>, Option<i64>, Option<i64>)> =
-        Listing::filter(Listing::status.eq("active"))
-            .group_by(Listing::city)
-            .select((
-                Listing::city,
-                count(),
-                sum(Listing::price_cents),
-                min(Listing::price_cents),
-                max(Listing::price_cents),
-            ))
-            .order_by(Listing::city)
-            .all(db)
-            .await
-            .unwrap();
+    type Row = (String, i64, Option<i64>, Option<i64>, Option<i64>);
+    let rows: Vec<Row> = Listing::filter(Listing::status.eq("active"))
+        .group_by(Listing::city)
+        .select((
+            Listing::city,
+            count(),
+            sum(Listing::price_cents),
+            min(Listing::price_cents),
+            max(Listing::price_cents),
+        ))
+        .order_by(Listing::city)
+        .all(db)
+        .await
+        .unwrap();
     json!(rows
         .iter()
         .map(|r| json!({"city": r.0, "n": r.1, "total": r.2, "min": r.3, "max": r.4}))
@@ -287,13 +287,14 @@ fn span(a: &str, b: &str) -> PgRange<Timestamp> {
 }
 
 async fn avail_rows(db: &Db) -> Value {
-    let rows: Vec<(
+    type Row = (
         Id<Availability>,
         Id<Listing>,
         String,
         Option<Timestamp>,
         Option<Timestamp>,
-    )> = Availability::query()
+    );
+    let rows: Vec<Row> = Availability::query()
         .order_by(Availability::id)
         .select((
             Availability::id,

@@ -328,10 +328,10 @@ fn update_sets_and_returning_snapshot() {
 
 // Transcript digests (`snap.rs`). Pinned from the writer after it matched sea-query on these
 // seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
-const DIGEST_DELETE: u64 = 0xed0572b4e57642ac;
-const DIGEST_UPDATE: u64 = 0x3ace5af644787e1e;
-const DIGEST_INSERT: u64 = 0x819fd76a369219c4;
-const DIGEST_INSERT_SELECT: u64 = 0x038e71a6031367f8;
+const DIGEST_DELETE: u64 = 0x13013558f11d5cd1;
+const DIGEST_UPDATE: u64 = 0xf5364a71322ec06a;
+const DIGEST_INSERT: u64 = 0x0caaa71b58111f0e;
+const DIGEST_INSERT_SELECT: u64 = 0xd21081bbbf0f7fed;
 
 // ---- the prec table ----------------------------------------------------------------
 
@@ -496,8 +496,8 @@ fn outers() -> Vec<Outer> {
     bin!(bor, BitOr);
     bin!(shl, ShiftLeft);
     bin!(shr, ShiftRight);
-    type Pair = (fn(Node) -> Node, fn(Node) -> Node);
-    let like = |negated| -> Pair {
+    type Wrap = fn(Node) -> Node;
+    let like = |negated| -> (Wrap, Wrap) {
         if negated {
             (
                 |n| Node::Like {

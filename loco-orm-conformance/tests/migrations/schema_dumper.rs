@@ -1025,9 +1025,11 @@ async fn schema_dumper__test_schema_dump_oid_type() {
     }
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["postgresql_oids"]).await;
+    // Rails has no `oid` column DSL, so it dumps an `ALTER TABLE .. ADD COLUMN`; loco-orm has
+    // `t.oid(..)` and writes the typed column (the same assertion: the column is dumped as oid).
     check_match(
         "L396",
         &out,
-        r#"ADD COLUMN \\"obj_id\\" oid(?: NOT NULL)?""#,
+        r#"t\.oid\("obj_id"\)|ADD COLUMN \\"obj_id\\" oid(?: NOT NULL)?""#,
     );
 }

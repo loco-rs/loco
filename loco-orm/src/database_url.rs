@@ -71,6 +71,14 @@ impl DatabaseUrl {
     /// # Errors
     /// `Error::Configuration` for a missing scheme, an unknown adapter or a bad port.
     pub fn parse(url: &str) -> Result<Self> {
+        Self::parse_with(url, &Adapters::default())
+    }
+
+    /// [`DatabaseUrl::parse`] that also knows the scheme aliases of `adapters`.
+    ///
+    /// # Errors
+    /// As [`DatabaseUrl::parse`].
+    pub fn parse_with(url: &str, adapters: &Adapters) -> Result<Self> {
         let (scheme, rest) = url
             .split_once(':')
             .filter(|(s, _)| {
@@ -103,8 +111,14 @@ impl DatabaseUrl {
             ..Self::default()
         };
         if dialect == Dialect::Sqlite {
-            let path = rest.strip_prefix("//").map_or(rest, |p| p);
-            out.database = (!path.is_empty()).then(|| decode(path));
+            if let Some(after) = rest.strip_prefix("//") {
+                // `sqlite3://host/path`: an authority is host only; the path keeps its slash.
+                let (authority, path) = after.find('/').map_or((after, ""), |i| after.split_at(i));
+                out.host = (!authority.is_empty()).then(|| decode(authority));
+                out.database = (!path.is_empty()).then(|| decode(path));
+            } else {
+                out.database = (!rest.is_empty()).then(|| decode(rest));
+            }
         } else if let Some(authority_and_path) = rest.strip_prefix("//") {
             let (authority, path) = authority_and_path
                 .split_once('/')
@@ -177,6 +191,20 @@ impl DatabaseUrl {
         base
     }
 
+    /// Query parameter `key` as a `T` (`pool=5` as `u32`): `Ok(None)` when absent.
+    ///
+    /// # Errors
+    /// `Error::Configuration` naming the key when the value does not parse (Rails raises on a
+    /// pool setting of the wrong type).
+    pub fn param_as<T: std::str::FromStr>(&self, key: &str) -> Result<Option<T>> {
+        self.param(key)
+            .map(|v| {
+                v.parse()
+                    .map_err(|_| bad(format!("`{key}` must be a valid value, got `{v}`")))
+            })
+            .transpose()
+    }
+
     /// The value of query parameter `key`.
     #[must_use]
     pub fn param(&self, key: &str) -> Option<&str> {
@@ -184,6 +212,37 @@ impl DatabaseUrl {
             .iter()
             .find(|(k, _)| k == key)
             .map(|(_, v)| v.as_str())
+    }
+}
+
+/// Extra URL schemes that stand for a built-in adapter (Rails `register` of an adapter name),
+/// e.g. `postgres-extended` for PostgreSQL. Matching ignores case.
+#[derive(Clone, Debug, Default)]
+pub struct Adapters {
+    aliases: Vec<(String, Dialect)>,
+}
+
+impl Adapters {
+    /// No aliases: only the built-in schemes.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Let `scheme` stand for `dialect`.
+    #[must_use]
+    pub fn alias(mut self, scheme: &str, dialect: Dialect) -> Self {
+        let scheme = scheme.to_ascii_lowercase();
+        self.aliases.retain(|(s, _)| *s != scheme);
+        self.aliases.push((scheme, dialect));
+        self
+    }
+
+    fn get(&self, scheme: &str) -> Option<Dialect> {
+        self.aliases
+            .iter()
+            .find(|(s, _)| s.eq_ignore_ascii_case(scheme))
+            .map(|(_, d)| *d)
     }
 }
 

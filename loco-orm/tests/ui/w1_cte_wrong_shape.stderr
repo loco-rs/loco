@@ -6,7 +6,7 @@ error[E0277]: the select returns `(std::string::String, i64)`, but `(loco_orm::I
    |             |
    |             required by a bound introduced by this call
    |
-   = help: the trait `query::compose::SameRows<(loco_orm::Id<User>, i64)>` is not implemented for `(std::string::String, i64)`
+   = help: the trait `loco_orm::query::SameRows<(loco_orm::Id<User>, i64)>` is not implemented for `(std::string::String, i64)`
    = note: both sides of a set operation, and a CTE or derived table against its model, must return the same row type
 note: required by a bound in `query::compose::<impl loco_orm::Query<M>>::cte`
   --> src/query/compose.rs

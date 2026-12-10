@@ -65,4 +65,6 @@ area = "adapters"
 ruby = "test_remove_index_with_wrong_option"
 class = "PostgresqlActiveSchemaTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "compile-fail"
+decision = "D1817"
+tags = ["d1817:was:deferred(oracle-trace)", "ui:be_remove_index_unknown_option"]

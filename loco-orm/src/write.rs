@@ -127,6 +127,36 @@ fn record_filter<M: Keyed>(record: &M) -> Node {
     record_filter_expecting(record, None)
 }
 
+/// The condition a default scope adds to a write of one row. A scope that joins (D1337) reads
+/// its conditions over the joined tables, which an `UPDATE` or `DELETE` of one table cannot: the
+/// condition becomes `key IN (SELECT key FROM t <joins> WHERE <scope>)`, the form `update_all`
+/// and `delete_all` use for a joined query.
+fn scope_condition<M: Model>(mut scope: SelectAst) -> Option<Node> {
+    if scope.joins.is_empty() {
+        return scope.filter;
+    }
+    let keys: Vec<Node> = M::COLUMNS
+        .iter()
+        .filter(|column| column.primary_key)
+        .map(|column| Node::column(M::TABLE, column.name))
+        .collect();
+    if keys.is_empty() {
+        return scope.filter;
+    }
+    let key = if keys.len() == 1 {
+        keys[0].clone()
+    } else {
+        Node::Row(keys.clone())
+    };
+    scope.columns = keys;
+    scope.lock = None;
+    Some(Node::InQuery {
+        expr: Box::new(key),
+        query: Box::new(scope),
+        negated: false,
+    })
+}
+
 /// [`record_filter`] with the lock version the write expects named by the caller
 /// (`expect_lock_version`), not the one the record holds.
 fn record_filter_expecting<M: Keyed>(record: &M, expect: Option<i64>) -> Node {
@@ -139,9 +169,8 @@ fn filter_of<M: Keyed>(record: &M, expect: Option<i64>, with_lock: bool) -> Node
     let mut key = crate::model::row_filter::<M>(record);
     // A default scope declared `all_queries` reaches the record's own writes (D109).
     if M::ALL_QUERIES
-        && let Some(scope) = M::__all_queries_scope(crate::query::Query::<M>::raw())
-            .into_ast()
-            .filter
+        && let Some(scope) =
+            scope_condition::<M>(M::__all_queries_scope(crate::query::Query::<M>::raw()).into_ast())
     {
         key = key.and(scope);
     }
@@ -661,6 +690,12 @@ pub async fn unique_taken<M: Model, E: Executor>(
                 BinOp::Eq,
                 Node::Func(crate::ast::Func::Lower, vec![Node::Bind(bind)]),
             ),
+            // A text array compares as `text[]` (no `varchar[] = text[]` operator).
+            bind @ Bind::Array(crate::types::Element::Text, _) => Node::Cast(
+                Box::new(column),
+                crate::types::LogicalType::Array(crate::types::Element::Text),
+            )
+            .binary(BinOp::Eq, Node::Bind(bind)),
             bind => column.binary(BinOp::Eq, Node::Bind(bind)),
         }
     };
@@ -2595,10 +2630,9 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
             .and_then(|c| c.encryption),
         a,
         b,
-    ) {
-        if let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y)) {
-            return x == y;
-        }
+    ) && let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y))
+    {
+        return x == y;
     }
     same_bind(a, b)
 }

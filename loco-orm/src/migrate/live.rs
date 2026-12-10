@@ -136,6 +136,7 @@ fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> Result<IndexDef> {
         include: Vec::new(),
         desc: i.desc.clone(),
         lengths: Vec::new(),
+        opclass: Vec::new(),
         comment: None,
         if_exists: false,
         undo: false,

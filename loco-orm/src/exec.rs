@@ -1153,152 +1153,63 @@ fn postgres_admin(url: &str) -> Result<(String, String)> {
     Ok((admin, percent_decode(name)))
 }
 
-/// The options of `CREATE DATABASE` (Rails `create_database(name, encoding:, collation:,
-/// ctype:, locale_provider:, locale:, owner:, template:, tablespace:, connection_limit:)`).
-/// The encoding defaults to `utf8`.
-///
-/// ```
-/// use loco_orm::CreateDatabase;
-/// let sql = CreateDatabase::new().collation("ja_JP.UTF8").ctype("ja_JP.UTF8").sql("aimonetti");
-/// assert_eq!(
-///     sql,
-///     r#"CREATE DATABASE "aimonetti" ENCODING = 'utf8' LC_COLLATE = 'ja_JP.UTF8' LC_CTYPE = 'ja_JP.UTF8'"#
-/// );
-/// ```
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CreateDatabase {
-    encoding: String,
-    owner: Option<String>,
-    template: Option<String>,
-    locale_provider: Option<String>,
-    locale: Option<String>,
-    collation: Option<String>,
-    ctype: Option<String>,
-    tablespace: Option<String>,
-    connection_limit: Option<i32>,
-}
-
-impl Default for CreateDatabase {
-    fn default() -> Self {
-        Self {
-            encoding: "utf8".to_owned(),
-            owner: None,
-            template: None,
-            locale_provider: None,
-            locale: None,
-            collation: None,
-            ctype: None,
-            tablespace: None,
-            connection_limit: None,
-        }
-    }
-}
-
-impl CreateDatabase {
-    /// UTF-8, everything else the server's default.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// `ENCODING` (default `utf8`).
-    #[must_use]
-    pub fn encoding(mut self, encoding: &str) -> Self {
-        encoding.clone_into(&mut self.encoding);
-        self
-    }
-
-    /// `OWNER`.
-    #[must_use]
-    pub fn owner(mut self, owner: &str) -> Self {
-        self.owner = Some(owner.to_owned());
-        self
-    }
-
-    /// `TEMPLATE` (a collation other than the template's needs `template0`).
-    #[must_use]
-    pub fn template(mut self, template: &str) -> Self {
-        self.template = Some(template.to_owned());
-        self
-    }
-
-    /// `LOCALE_PROVIDER` (`libc`, `icu` or `builtin`).
-    #[must_use]
-    pub fn locale_provider(mut self, provider: &str) -> Self {
-        self.locale_provider = Some(provider.to_owned());
-        self
-    }
-
-    /// `LOCALE`.
-    #[must_use]
-    pub fn locale(mut self, locale: &str) -> Self {
-        self.locale = Some(locale.to_owned());
-        self
-    }
-
+/// Typed options of `CREATE DATABASE` (Rails `create_database(name, encoding:, collation:,
+/// ctype:, locale_provider:, locale:, ..)`); [`Db::create_database_options`] renders them.
+/// SQLite ignores all of them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CreateOptions {
+    /// `ENCODING`; defaults to `UTF8` when nothing else is given.
+    pub encoding: Option<String>,
     /// `LC_COLLATE`.
-    #[must_use]
-    pub fn collation(mut self, collation: &str) -> Self {
-        self.collation = Some(collation.to_owned());
-        self
-    }
-
+    pub collation: Option<String>,
     /// `LC_CTYPE`.
-    #[must_use]
-    pub fn ctype(mut self, ctype: &str) -> Self {
-        self.ctype = Some(ctype.to_owned());
-        self
-    }
+    pub ctype: Option<String>,
+    /// `TEMPLATE`. A non-default collation needs `template0`, which is chosen when this is
+    /// left unset and `collation` / `ctype` / `locale*` is given.
+    pub template: Option<String>,
+    /// `LOCALE_PROVIDER` (`libc`, `icu`, `builtin`); PostgreSQL 15+.
+    pub locale_provider: Option<String>,
+    /// `LOCALE` (sets both `LC_COLLATE` and `LC_CTYPE`, or the ICU / builtin locale).
+    pub locale: Option<String>,
+    /// `OWNER`.
+    pub owner: Option<String>,
+}
 
-    /// `TABLESPACE`.
+impl CreateOptions {
+    /// The `WITH` clause (without the keyword): each given option as `NAME='value'`, values
+    /// quoted as SQL literals, in Rails' order.
     #[must_use]
-    pub fn tablespace(mut self, tablespace: &str) -> Self {
-        self.tablespace = Some(tablespace.to_owned());
-        self
-    }
-
-    /// `CONNECTION LIMIT`.
-    #[must_use]
-    pub fn connection_limit(mut self, limit: i32) -> Self {
-        self.connection_limit = Some(limit);
-        self
-    }
-
-    /// The options after `CREATE DATABASE "name"`: Rails' text, `ENCODING = 'utf8'` first.
-    fn clause(&self) -> String {
-        use crate::render::ddl::quote;
-        let literal = |v: &str| format!("'{}'", v.replace('\'', "''"));
-        let mut out = vec![format!("ENCODING = {}", literal(&self.encoding))];
-        let mut put = |key: &str, value: Option<String>| {
-            if let Some(value) = value {
-                out.push(format!("{key} = {value}"));
-            }
-        };
-        put("OWNER", self.owner.as_deref().map(quote));
-        put("TEMPLATE", self.template.as_deref().map(quote));
-        put(
-            "LOCALE_PROVIDER",
-            self.locale_provider.as_deref().map(literal),
-        );
-        put("LOCALE", self.locale.as_deref().map(literal));
-        put("LC_COLLATE", self.collation.as_deref().map(literal));
-        put("LC_CTYPE", self.ctype.as_deref().map(literal));
-        put("TABLESPACE", self.tablespace.as_deref().map(quote));
-        let mut sql = out.join(" ");
-        if let Some(limit) = self.connection_limit {
-            sql.push_str(&format!(" CONNECTION LIMIT = {limit}"));
+    pub fn render(&self) -> String {
+        let lit = |v: &str| format!("'{}'", v.replace('\'', "''"));
+        let custom_locale = self.collation.is_some()
+            || self.ctype.is_some()
+            || self.locale.is_some()
+            || self.locale_provider.is_some();
+        let template = self
+            .template
+            .as_deref()
+            .or(custom_locale.then_some("template0"));
+        let mut parts = vec![format!(
+            "ENCODING={}",
+            lit(self.encoding.as_deref().unwrap_or("UTF8"))
+        )];
+        if let Some(t) = template {
+            parts.push(format!("TEMPLATE={}", crate::render::ddl::quote(t)));
         }
-        sql
-    }
-
-    /// The statement Rails' PostgreSQL `create_database` executes for `name`.
-    #[must_use]
-    pub fn sql(&self, name: &str) -> String {
-        format!(
-            "CREATE DATABASE {} {}",
-            crate::render::ddl::quote(name),
-            self.clause()
-        )
+        for (name, value) in [
+            ("LOCALE_PROVIDER", &self.locale_provider),
+            ("LOCALE", &self.locale),
+            ("LC_COLLATE", &self.collation),
+            ("LC_CTYPE", &self.ctype),
+        ] {
+            if let Some(v) = value {
+                parts.push(format!("{name}={}", lit(v)));
+            }
+        }
+        if let Some(o) = &self.owner {
+            parts.push(format!("OWNER={}", crate::render::ddl::quote(o)));
+        }
+        parts.join(" ")
     }
 }
 
@@ -1328,7 +1239,14 @@ impl Db {
     ///
     /// When the URL is unusable or the server refuses.
     pub async fn create_database(url: &str, options: Option<&str>) -> Result<bool> {
-        Self::create_database_clause(url, options.unwrap_or("ENCODING='UTF8'")).await
+        let clause = options.unwrap_or("ENCODING='UTF8'");
+        Self::create_database_sql(url, |name| {
+            format!(
+                "CREATE DATABASE {} WITH {clause}",
+                crate::render::ddl::quote(name)
+            )
+        })
+        .await
     }
 
     /// `create_database` with typed options (Rails' `create_database(name, encoding:,
@@ -1338,11 +1256,17 @@ impl Db {
     /// # Errors
     ///
     /// When the URL is unusable or the server refuses.
-    pub async fn create_database_with(url: &str, options: &CreateDatabase) -> Result<bool> {
-        Self::create_database_clause(url, &options.clause()).await
+    pub async fn create_database_with(
+        url: &str,
+        options: &crate::ast::ddl::CreateDatabase,
+    ) -> Result<bool> {
+        Self::create_database_sql(url, |name| {
+            crate::render::ddl::create_database(name, options)
+        })
+        .await
     }
 
-    async fn create_database_clause(url: &str, clause: &str) -> Result<bool> {
+    async fn create_database_sql(url: &str, sql: impl FnOnce(&str) -> String) -> Result<bool> {
         match driver::dialect_of(url)? {
             Dialect::Sqlite => {
                 let Some(path) = sqlite_file(url) else {
@@ -1364,13 +1288,7 @@ impl Db {
             Dialect::Postgres => {
                 let (admin, name) = postgres_admin(url)?;
                 let admin = Self::connect(&admin).await?;
-                let outcome = admin
-                    .__execute(plain(format!(
-                        "CREATE DATABASE {} WITH {clause}",
-                        crate::render::ddl::quote(&name),
-                    )))
-                    .await
-                    .map(|_| true);
+                let outcome = admin.__execute(plain(sql(&name))).await.map(|_| true);
                 admin.close().await;
                 match outcome {
                     // 42P04: duplicate_database.
@@ -1381,6 +1299,15 @@ impl Db {
                 }
             }
         }
+    }
+
+    /// [`Db::create_database`] with the string-valued [`CreateOptions`] (see
+    /// [`Db::create_database_with`] for the typed [`CreateDatabase`](crate::CreateDatabase)).
+    ///
+    /// # Errors
+    /// As [`Db::create_database`].
+    pub async fn create_database_options(url: &str, options: &CreateOptions) -> Result<bool> {
+        Self::create_database(url, Some(&options.render())).await
     }
 
     /// `rails db:drop`: `true` when dropped, `false` when there was none. SQLite removes
@@ -1918,6 +1845,7 @@ impl Db {
         Er: From<Error> + AsDbError,
     {
         let mut attempt = 0u32;
+        let started = std::time::Instant::now();
         loop {
             let outcome: Result<T, Er> = async {
                 let tx = self.begin_planned(&options, true).await?;
@@ -1936,12 +1864,12 @@ impl Db {
             let Err(error) = &outcome else {
                 return outcome;
             };
-            let again = options
-                .retry_policy()
-                .is_some_and(|r| attempt < r.attempts_after_first())
-                && error
-                    .as_db_error()
-                    .is_some_and(|e| e.is_retryable() && !e.outcome_unknown());
+            let again = options.retry_policy().is_some_and(|r| {
+                attempt < r.attempts_after_first()
+                    && r.deadline_budget().is_none_or(|d| started.elapsed() <= d)
+            }) && error
+                .as_db_error()
+                .is_some_and(|e| e.is_retryable() && !e.outcome_unknown());
             let Some(policy) = options.retry_policy().filter(|_| again) else {
                 return outcome;
             };
@@ -2307,6 +2235,14 @@ impl Connection {
     /// (Rails `pool.recycle!` with `retire_old_connections`).
     pub async fn retire(&self) {
         self.conn.lock().await.retire();
+    }
+
+    /// `retire` for a caller that cannot await (a `Drop`): a connection a dropped future still
+    /// holds is free by then; one that is not is left to the pool.
+    pub(crate) fn retire_now(&self) {
+        if let Ok(mut conn) = self.conn.try_lock() {
+            conn.retire();
+        }
     }
 }
 
@@ -3708,3 +3644,30 @@ impl Executor for Savepoint<'_> {
 }
 impl InTransaction for Savepoint<'_> {}
 impl Primary for Savepoint<'_> {}
+
+#[cfg(test)]
+mod jitter_tests {
+    use super::jittered;
+    use std::time::Duration;
+
+    /// Rails `test_jitter_evaluation` / `test_max_age_with_jitter`: the lifetime shrinks by a share
+    /// of at most `fraction` of itself, so a connection retires between `age * (1 - fraction)` and
+    /// `age`; the draws spread (retirements do not all land on one instant); `0` and out-of-range
+    /// fractions never lengthen or break the age.
+    #[test]
+    fn jitter_range_and_spread() {
+        let age = Duration::from_secs(100);
+        assert_eq!(jittered(age, 0.0), age);
+        assert_eq!(jittered(age, -1.0), age);
+        assert_eq!(jittered(age, f64::NAN), age);
+        let draws: Vec<Duration> = (0..200).map(|_| jittered(age, 0.5)).collect();
+        assert!(draws
+            .iter()
+            .all(|d| *d >= Duration::from_secs(50) && *d <= age));
+        let min = draws.iter().min().copied().unwrap_or(age);
+        let max = draws.iter().max().copied().unwrap_or(age);
+        assert!(max - min > Duration::from_secs(10), "{min:?}..{max:?}");
+        // above 1 clamps to 1: never shorter than zero
+        assert!((0..50).all(|_| jittered(age, 9.0) <= age));
+    }
+}

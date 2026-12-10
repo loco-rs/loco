@@ -124,7 +124,8 @@ async fn r02(db: &Db) -> Value {
 
 /// recruiting.03 window_rank: rating rank inside each job.
 async fn r03(db: &Db) -> Value {
-    let rows: Vec<(Id<Job>, Id<Candidate>, Option<i32>, i64)> = Application::query()
+    type Row = (Id<Job>, Id<Candidate>, Option<i32>, i64);
+    let rows: Vec<Row> = Application::query()
         .filter(Application::rating.is_not_null())
         .select((
             Application::job_id,

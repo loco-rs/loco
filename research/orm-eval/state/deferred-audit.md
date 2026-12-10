@@ -84,7 +84,7 @@ Pg-*, change-table and generated-columns come from audit D (redone, written file
 - oracle-trace | sqlite/quoting quoting_binary_strings, quoted_time_normalizes_date_qualified_time | PARTIAL | no explicit test
 - oracle-trace | ar/adapter_test table_alias, select_methods with relation, retry rows, invalidates_transaction_on_rollback_error, querying_after_failed_non_retryable_query | PARTIAL | not verified by a Rust test (6 rows)
 - oracle-trace | pg/postgresql_adapter columns_for_distinct (8 rows) | UNBUILT | no Rust test found for the helper (counted as unbuilt with the 3 other array/unverified rows above to reach 13)
-- fixture-post-taggings-comment | finder__test_exists_with_polymorphic_relation | PARTIAL | Post-with-taggings model carrying comment and the port missing (D784)
+- fixture-post-taggings-comment | finder__test_exists_with_polymorphic_relation | PARTIAL | Post-with-taggings model carrying comment and the port missing (D1961)
 - pool-config | connection_pool__test_prepopulated_connections_have_allow_preconnect_true | PARTIAL | no per-connection allow_preconnect flag exposed; preconnect option exists (D1651, sr_pool_preconnect) but flag untestable (D1050 proposed lazy(true) + per-connection flag)
 - pool-config | connection_pool__test_normal_checkout_connections_have_allow_preconnect_false | PARTIAL | same: no per-connection allow_preconnect flag
 - pool-config | connection_pool__test_preconnect_only_connects_allow_preconnect_connections | PARTIAL | same; sqlx fills min_connections at connect so lazy start unobservable

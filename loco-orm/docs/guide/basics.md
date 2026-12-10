@@ -58,12 +58,26 @@ table compiled into the macro; when it guesses wrong, say so:
   the database. `Id<Book>` and `Id<Author>` are different types, so a book id cannot
   be passed where an author id is expected. `Id::new(7)` wraps a raw key,
   `id.get()` borrows it and `id.into_inner()` takes it out.
-- **Foreign keys.** `<relation>_id`, typed as the target's id: `author_id: Id<Author>`.
+- **Foreign keys.** Declarations imply columns, the Rails way. A
+  `#[belongs_to(author: Author)]` adds `author_id: Id<Author>` to the struct for you
+  (`#[belongs_to(editor: Editor, optional)]` adds `editor_id: Option<Id<Editor>>`); the create
+  shape takes `.author_id(author.id)` or, spelled by the relation, `.author(author.id)`. List the
+  field yourself only to change it (a `Uuid` key, `Id<Author, Uuid>`): a field you list always
+  wins, and a composite `foreign_key = (a, b)` is always listed by hand.
+- **Timestamps flag.** `#[model(timestamps)]` adds `created_at` and `updated_at`
+  (`Timestamp`) and the ORM sets them on create and on update, matching `t.timestamps()` in the
+  migration. Without the flag, list both fields (a table whose migration has
+  `t.timestamps()` and a struct with neither fails on a NULL timestamp).
+- **Counter caches.** `#[has_many(loans: Loan, counter_cache)]` adds `loans_count: i64`
+  (default 0) to the parent; `counter_cache = loans_total` names the column.
 - **Nullability.** `Option<T>` is a nullable column; anything else is `NOT NULL`.
 - **Timestamps.** Fields named `created_at` and `updated_at` of type `Timestamp` are
   set by the ORM on create and on update. A table that names them otherwise says so
   with `#[timestamp(created)]` / `#[timestamp(updated)]` (§5.3).
 - **Optional conventions.** `<name>_type` + `<name>_id` behind a `#[morph_to]` field
+  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` a
+  `deleted_at` marker (querying.md §115).
+  (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (planned, deferred: soft-delete) a
   (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (querying §115) a
   `deleted_at` marker.
 - **`#[db_enum]` derives for you.** It already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`;
@@ -84,10 +98,9 @@ table (`migrations.md` §7).
 
 The bookstore used throughout the guide:
 
-```rust
-# fn main() {}
 > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
-```rust,ignore
+```rust,no_run
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[db_enum(text)]
@@ -245,6 +258,12 @@ pub struct Tagging {
 }
 ```
 
+A `has_many` finds the child's key by the owner's name (`User` has `documents` ⇒ `Document::user_id`).
+When the child's one `belongs_to` to that owner is named differently (`#[belongs_to(owner: User)]`
+stores `owner_id`), `Document::user_id` is an alias of that column, so the plain
+`#[has_many(documents: Document)]` works. With two `belongs_to` to the same parent the owner must
+say which: `#[has_many(documents: Document, foreign_key = owner_id)]`, as `Employee` does above.
+
 A model is ordinary data. It can be built with a struct literal in a unit test,
 cloned, compared and pattern-matched; it carries no connection and no hidden state.
 
@@ -378,6 +397,27 @@ compile; neither does `Book::isnb`. Every terminal of a query is also on the mod
 found" with `.required()`: `Book::find_by(cond, db).await.required()?`. The
 querying chapter covers the rest.
 
+**A column named by a string.** Rails' `find_by("name" => value)` is the one place a column
+name is a string. `Book::column_named(name)` answers a `DynColumn<Book>` (by database name or
+field name, `None` when there is no such column); `eq` / `eq_text` build the condition, and
+`info()` is the column's `ColumnInfo` (name, field, SQL type, nullability, key, default,
+read-only, generated, encryption). Prefer the typed constant (`Book::title`) when the name is
+known at compile time.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let col = Book::column_named("isbn").expect("a column called isbn");
+assert_eq!(col.name(), "isbn");
+assert!(!col.info().primary_key);
+assert!(Book::column_named("no_such_column").is_none());
+
+let found: Option<Book> = Book::find_by(col.eq_text("978-1593278281"), db).await?;
+let same: Vec<Book> = Book::filter(col.eq("978-1593278281".to_owned())).all(db).await?;
+# let _ = (found, same);
+# Ok(()) }
+```
+
 ### 5.3 Update
 
 ```rust
@@ -436,9 +476,9 @@ The same `.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Bot
 checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (the default moves the stamp,
 `.no_touch()` leaves it).
 
-`change()` takes the record by value, and `update` returns the new one. Read any field of
-the old record you still need (a `created_at` to compare against, say) before calling it, or
-`clone()` the record first.
+`change()` borrows the record (the changeset keeps its own copy), so the old values stay
+readable in the same expression, `book.change().year_published(book.year_published + 1)`, and
+`update` returns the new record.
 
 Prelude names such as `Page`, `Query`, `Cond` and `Expr` are loco-orm types. A model of your
 own with one of those names collides with the prelude (E0659 "ambiguous"): import yours
@@ -640,8 +680,8 @@ not given a body (`on_conflict(..).run(db)`) does not compile.
 
 ### 5.4 Delete
 
-`delete` takes the record by value, so it is gone afterwards. Copy `record.id` (an `Id` is
-`Copy`) first when you still need it, for example to check that `find` now answers not-found.
+`delete` borrows the record, so `record.id` is still readable afterwards, for example to
+check that `find` now answers not-found.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -672,10 +712,9 @@ those `n` rows ([querying §29](querying.md)).
 Field rules are attributes; they run before any statement of `create`, `update`,
 `insert_many` and `upsert_many`:
 
-```rust
-# fn main() {}
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,ignore
+```rust,no_run
+# fn main() {}
 use loco_orm::prelude::*;
 
 fn is_slug(s: &str) -> bool {
@@ -707,9 +746,8 @@ pub struct Article {
 
 A failed validation is `Error::Validation`:
 
-```rust
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,ignore
+```rust,no_run
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
 let result = Review::new()
@@ -786,6 +824,11 @@ and `messages.record_invalid_message(&errors)`. The traits `HumanName`
 (`column_for_attribute(..).human_name`) give the same names without a `Messages`. The two
 helpers they share are `error::humanize("price_estimate")`, which is `"Price estimate"`,
 and `error::interpolate(text, attribute, count, value)`.
+
+```rust
+assert_eq!(loco_orm::error::humanize("price_estimate"), "Price estimate");
+assert_eq!(loco_orm::error::humanize("author_id"), "Author");
+```
 
 Rules run in a *context*. `Context` has the two every model has, `Create` and `Update`;
 a model with rules also gets a `<Model>Context` enum (the `ValidationContext` trait) that
@@ -1891,12 +1934,24 @@ on both databases.
 
 **Database tasks.** `Db::create_database` (`rails db:create`) answers `true` when it created the database and `false`
 when it already existed; `Db::drop_database` (`rails db:drop`) answers `true` when it dropped one. SQLite removes the file
-and its `-wal` / `-shm` files; PostgreSQL needs no other session on it. After inserting rows with explicit keys,
+and its `-wal` / `-shm` files; PostgreSQL needs no other session on it. `Db::drop_database_forced(url)` is the same drop for a PostgreSQL database other sessions still hold open: it ends them first (`DROP DATABASE .. WITH (FORCE)`, what Rails' `purge` does) and answers `true` when it dropped one. After inserting rows with explicit keys,
 `Db::reset_key_sequence` moves a PostgreSQL key sequence to `MAX(key)` so the next default insert does not collide (SQLite
 does nothing). `Db::supports_concurrent_connections` says whether statements can run on more than one connection at once
 (false for a pool of one or an in-memory SQLite database). `Db::deprecated_associations` reads the current
 `deprecated_associations_options`, whose `DeprecatedAssociations::backtrace` is Rails' `backtrace` flag.
 `ConnectOptions::query_logs` writes query-log comments from the first statement.
+
+```rust,no_run
+# use loco_orm::prelude::*;
+# async fn f() -> Result<()> {
+let url = "postgres://localhost/app_test";
+// A pool the app still holds would make `drop_database` fail; the forced form ends it.
+let dropped = Db::drop_database_forced(url).await?;
+Db::create_database(url, None).await?;
+# let _ = dropped;
+# Ok(())
+# }
+```
 
 **Retrying a transaction.** A `Db::transaction_with` block's error type implements `AsDbError` to say whether it carries a
 database error that may be retried: `as_db_error` answers that error, if any. The loco-orm `Error` already does.
@@ -1963,6 +2018,26 @@ model's query may be read as a query of `N`, an ancestor up to the base declared
 `Record::touch_columns_later` is `touch_later(:col)`, also stamping the named columns; `Draft::is_set` says whether a write
 sets a column (to a value, an expression or NULL); `Record::related_through` is `related` of a `through` relation.
 
+```rust
+# use loco_orm::prelude::*;
+# use loco_orm::raw;
+# #[model(table = "tl_widgets")]
+# pub struct Widget { pub id: Id<Widget>, pub name: String, pub created_at: Timestamp, pub updated_at: Timestamp }
+# #[tokio::main]
+# async fn main() -> Result<()> {
+# let db = Db::connect("sqlite::memory:").await?;
+# raw::execute("CREATE TABLE tl_widgets (id INTEGER PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run(&db).await?;
+let widget = Widget::new().name("w").create(&db).await?;
+// `touch_later(:created_at)`: both stamps are queued, one UPDATE at the commit.
+let tx = db.begin().await?;
+widget.touch_columns_later(Widget::created_at, &tx).await?;
+tx.commit().await?;
+// `reload(unscoped: true)`: the row again, without any default scope.
+let again = widget.reload_unscoped(&db).await?;
+assert_eq!(again.id, widget.id);
+# Ok(()) }
+```
+
 **Preloading.** `Counted` is a `has_many` declared with `counter_cache = col`; only such a relation can be `reset` by
 `Model::counters`. `MorphLoaded` is a polymorphic reference loaded with relations of its target models
 (`Sponsor::sponsorable.under::<Author, _>(Author::post)`), and `MorphWith` is the reference together with what is loaded
@@ -1978,11 +2053,85 @@ chain already in hand, so it skips the stages up to it.
   returning it to the pool.
 - `PreventWrites` is `while_preventing_writes` as a value: made by `preventing_writes()`, every
   statement that changes data through it is `Error::ReadOnly` and never reaches the database.
+
+  ```rust
+  # use loco_orm::prelude::*;
+  # use loco_orm::raw;
+  # #[model(table = "pw_notes")]
+  # pub struct Note { pub id: Id<Note>, pub body: String }
+  # #[tokio::main]
+  # async fn main() -> Result<()> {
+  # let db = Db::connect("sqlite::memory:").await?;
+  # raw::execute("CREATE TABLE pw_notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)").run(&db).await?;
+  let guard = db.preventing_writes();
+  assert!(matches!(Note::new().body("a").create(&guard).await, Err(Error::ReadOnly)));
+  // `while_preventing_writes(false)` nested inside: writes through the inner executor land.
+  Note::new().body("b").create(guard.allowing_writes()).await?;
+  assert_eq!(Note::query().count(&guard).await?, 1);
+  # Ok(()) }
+  ```
+- `Db::connected_to(Role::Reading)` is Rails' `connected_to(role: :reading)`: it answers a `RoleDb`
+  (`loco_orm::exec::RoleDb`), an executor bound to a `Role` that you read with `.role()`. A
+  statement that changes rows sent through the `Reading` role is `Error::ReadOnly`; a typed write
+  needs the plain `Db`, and does not compile for a `RoleDb`.
+
+  ```rust
+  # use loco_orm::prelude::*;
+  # use loco_orm::exec::Role;
+  # use loco_orm::raw;
+  # #[model(table = "ro_notes")]
+  # pub struct Note { pub id: Id<Note>, pub body: String }
+  # #[tokio::main]
+  # async fn main() -> Result<()> {
+  # let db = Db::connect("sqlite::memory:").await?;
+  # raw::execute("CREATE TABLE ro_notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL)").run(&db).await?;
+  let reader = db.connected_to(Role::Reading);
+  assert_eq!(reader.role(), Role::Reading);
+  assert!(raw::query::<(i64,)>("SELECT id FROM ro_notes").all(&reader).await?.is_empty());
+  // With no `replica_url` the reading role reads the primary.
+  assert_eq!(Note::query().count(&reader).await?, 0);
+  # Ok(()) }
+  ```
+- `Locales::current_messages()` is the catalogue of the locale in force, and
+  `locale::scoped_locale()` is the tag `with_locale` set around the code that asks, or `None`
+  outside any (querying.md, "Locale switching").
+
+  ```rust
+  # use loco_orm::locale::{scoped_locale, with_locale_sync, Locales};
+  # use loco_orm::messages::Messages;
+  let locales = Locales::new().locale("en", Messages::new()).locale("es", Messages::new());
+  assert_eq!(scoped_locale(), None);
+  with_locale_sync("es", || {
+      assert_eq!(scoped_locale().as_deref(), Some("es"));
+      assert!(locales.current_messages().is_ok());
+  });
+  ```
 - `set_constraints(&tx, ConstraintMode::Deferred, names)` defers or tightens `DEFERRABLE`
   constraints to the end of the transaction (`set_constraints_sql` renders the text).
 - `integrity::disable_referential_integrity(f)` runs `f` with foreign keys unenforced;
   `integrity::check_all_foreign_keys_valid()` fails with `Error::ForeignKeyViolation` if any row
   breaks one.
+  ```rust
+  # use loco_orm::constraints::{set_constraints, ConstraintMode};
+  # use loco_orm::{integrity, raw, Db, Error, Result};
+  # #[tokio::main]
+  # async fn main() -> Result<()> {
+  # let db = Db::connect("sqlite::memory:").await?;
+  # raw::execute("CREATE TABLE owners (id INTEGER PRIMARY KEY)").run(&db).await?;
+  # raw::execute("CREATE TABLE pets (id INTEGER PRIMARY KEY, owner_id INTEGER REFERENCES owners(id))").run(&db).await?;
+  // SQLite has no deferrable-constraint switch.
+  let err = set_constraints(&db, ConstraintMode::Deferred, &[]).await.unwrap_err();
+  assert!(matches!(err, Error::Unsupported { .. }));
+  // A pet with no owner is refused…
+  assert!(raw::execute("INSERT INTO pets (owner_id) VALUES (99)").run(&db).await.is_err());
+  // …unless the block runs with foreign keys unenforced.
+  let n: u64 = integrity::disable_referential_integrity(&db, async || -> Result<u64> {
+      raw::execute("INSERT INTO pets (owner_id) VALUES (99)").run(&db).await
+  })
+  .await?;
+  assert_eq!(n, 1);
+  # Ok(()) }
+  ```
 - `pg::Hstore::with_null(key)` sets a key to `NULL`; `pg::Infinitable::finite()` is the finite
   value when there is one and `is_infinite()` tells `infinity` from a date.
 
@@ -1992,17 +2141,22 @@ Each block below is compiled by `cargo test --doc --features guide`. They are th
 first program most often trips on; each states what the compiler would otherwise say.
 
 **Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_int` return an
+**`Graph` and `NestedMany` are in the prelude.** Nested creation (`Graph::create(..)`, `.nested(Owner::children, NestedMany(..))`) needs no extra `use` beyond `loco_orm::prelude::*`; see querying (nested attributes) and associations for compiled examples.
+
+**Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_db` return an
 `Option` (no row is not an error); `find` returns `Err(Error::NotFound { .. })`.
+`.required()` turns the `Option` into `NotFound`, on the future (`find_by(..).await.required()?`) or on
+the awaited value (`find_by(..).await?.required()?`).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let maybe: Option<Book> = Book::find_by(Book::isbn.eq("978-0"), db).await?;
 let title = maybe.map(|b| b.title).unwrap_or_default();     // not `maybe.title`
-let state: Option<OrderStatus> = OrderStatus::from_db("shipped");
-let state = state.ok_or(Error::not_found("OrderStatus"))?;   // `?` on an Option needs this
 let state: Option<ReviewState> = ReviewState::from_int(2);
 let state = state.ok_or(Error::not_found("ReviewState"))?;   // `?` on an Option needs this
+let state: Option<OrderStatus> = OrderStatus::from_db("shipped");
+let state = state.ok_or(Error::not_found("OrderStatus"))?;   // `?` on an Option needs this
 # let _ = (title, state);
 # Ok(()) }
 ```
@@ -2036,30 +2190,35 @@ if let Error::Validation(errors) = err {
 # }
 ```
 
-**`delete` and `change` take the record by value.** Copy what you still need first.
+**`delete` and `change` borrow the record.** Its fields stay readable afterwards, and
+`account.change().balance(account.balance - amount)` is one expression.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db, book: Book, books: Vec<Book>) -> Result<()> {
-let (id, created) = (book.id, book.created_at);   // `Id` and `Timestamp` are `Copy`
-book.delete(db).await?;
-let again = Book::find_by(Book::id.eq(id), db).await?;
-let renamed = books[0].clone().change().title("New").update(db).await?;  // a Vec element: clone it
-# let _ = (again, renamed, created);
+# async fn run(db: &Db, book: Book, other: Book) -> Result<()> {
+let book = book.change().year_published(book.year_published + 1).update(db).await?;
+let gone = other.id;
+other.delete(db).await?;                         // `other` is still readable here
+let again = Book::find_by(Book::id.eq(gone), db).await?;
+# let _ = (book, again);
 # Ok(()) }
 ```
+
+A column typed `Id<Transfer>` compares with an `Id<Transfer>`, not an `Option`: write
+`Entry::transfer_id.eq(transfer.id)`, not `.eq(Some(transfer.id))` (E0277). Only a nullable
+column (`Option<Id<..>>`) takes `Some(..)`.
 
 **`#[db_enum]` already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`**; do not add your own
 `#[derive]` for those (E0119). The stored values come from the traits the prelude carries.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
-let stored: &str = OrderStatus::Shipped.as_db();
-assert_eq!(OrderStatus::from_db(stored), Some(OrderStatus::Shipped));
-assert!(OrderStatus::Shipped == OrderStatus::Shipped && format!("{:?}", OrderStatus::Shipped) == "Shipped");
 let stored: i32 = ReviewState::Hidden.as_int();
 assert_eq!(ReviewState::from_int(stored), Some(ReviewState::Hidden));
 assert!(ReviewState::Hidden == ReviewState::Hidden && format!("{:?}", ReviewState::Hidden) == "Hidden");
+let stored: &str = OrderStatus::Shipped.as_db();
+assert_eq!(OrderStatus::from_db(stored), Some(OrderStatus::Shipped));
+assert!(OrderStatus::Shipped == OrderStatus::Shipped && format!("{:?}", OrderStatus::Shipped) == "Shipped");
 ```
 
 **`group_by` → `having` → `select`, in that order.**

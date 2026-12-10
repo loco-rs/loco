@@ -110,7 +110,7 @@ enum Step {
     AddFk(String, Fk),
     RemoveFk(String, Fk),
     AddCheck(String, String, String, String),
-    RemoveCheck(String, String, String, String),
+    RemoveCheck(String, String, String),
 }
 
 fn dv(int: bool, v: Option<&str>) -> DefaultValue {
@@ -149,7 +149,7 @@ fn tcol(t: &mut TableBuilder, col: &Col) {
     }
 }
 
-fn index<'a>(s: &'a mut Schema, t: &str, ix: &Ix, add: bool) {
+fn index(s: &mut Schema, t: &str, ix: &Ix, add: bool) {
     let cols: Vec<String> = ix.cols.clone();
     let b = if add {
         s.add_index(t, cols)
@@ -214,7 +214,7 @@ impl Change for Step {
             Self::AddFk(t, f) => fk(s, t, f, true),
             Self::RemoveFk(t, f) => fk(s, t, f, false),
             Self::AddCheck(t, n, _, sql) => s.add_check(t, n, sql),
-            Self::RemoveCheck(t, n, _, sql) => s.remove_check(t, n, sql),
+            Self::RemoveCheck(t, n, sql) => s.remove_check(t, n, sql),
         }
     }
 }
@@ -333,7 +333,7 @@ fn apply(m: &mut Model, step: &Step) {
                 .checks
                 .push((n.clone(), c.clone(), sql.clone()))
         }
-        Step::RemoveCheck(t, n, _, _) => m.tables.get_mut(t).unwrap().checks.retain(|k| &k.0 != n),
+        Step::RemoveCheck(t, n, _) => m.tables.get_mut(t).unwrap().checks.retain(|k| &k.0 != n),
     }
 }
 
@@ -542,7 +542,7 @@ fn gen_step(rng: &mut Rng, m: &mut Model) -> Option<Step> {
                 format!("{} < 100", c.name)
             };
             let ok = tbl.rows.iter().all(|(_, r)| {
-                r[&c.name].as_ref().map_or(true, |v| {
+                r[&c.name].as_ref().is_none_or(|v| {
                     v.parse::<i64>().unwrap() >= 0 && v.parse::<i64>().unwrap() < 100
                 })
             });
@@ -553,7 +553,7 @@ fn gen_step(rng: &mut Rng, m: &mut Model) -> Option<Step> {
         }
         _ => {
             let k = pick(rng, &tbl.checks)?.clone();
-            Some(Step::RemoveCheck(t, k.0, k.1, k.2))
+            Some(Step::RemoveCheck(t, k.0, k.2))
         }
     }
 }

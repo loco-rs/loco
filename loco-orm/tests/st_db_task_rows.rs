@@ -5,7 +5,7 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::migrate::{DatabaseTasks, DbConfig};
-use loco_orm::{structure, CreateDatabase, Db, Executor};
+use loco_orm::{structure, CreateDatabase, Db};
 
 fn scratch(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("st_rows_{tag}_{}", std::process::id()));
@@ -43,7 +43,7 @@ fn create_database_sql_matches_rails() {
     // test_create_database_with_locale_provider_and_locale
     assert_eq!(
         CreateDatabase::new()
-            .locale_provider("builtin")
+            .locale_provider(loco_orm::LocaleProvider::Builtin)
             .locale("C.UTF-8")
             .sql("aimonetti"),
         r#"CREATE DATABASE "aimonetti" ENCODING = 'utf8' LOCALE_PROVIDER = 'builtin' LOCALE = 'C.UTF-8'"#
@@ -199,7 +199,7 @@ async fn postgres_create_options_reach_the_database() {
         &url,
         &CreateDatabase::new()
             .template("template0")
-            .locale_provider("libc")
+            .locale_provider(loco_orm::LocaleProvider::Libc)
             .locale("C")
     )
     .await

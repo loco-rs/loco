@@ -58,7 +58,7 @@ async fn postgres_native_enum() {
     let db = Db::connect(&url).await.unwrap();
     for sql in [
         "DROP TABLE IF EXISTS in_moods",
-        "DROP TYPE IF EXISTS in_mood",
+        "DROP TYPE IF EXISTS in_mood CASCADE",
         "CREATE TYPE in_mood AS ENUM ('happy', 'sad')",
         "CREATE TABLE in_moods (id bigserial PRIMARY KEY, mood in_mood NOT NULL, later in_mood)",
     ] {
@@ -66,7 +66,10 @@ async fn postgres_native_enum() {
     }
     exercise(&db).await;
     raw::execute("DROP TABLE in_moods").run(&db).await.unwrap();
-    raw::execute("DROP TYPE in_mood").run(&db).await.unwrap();
+    raw::execute("DROP TYPE in_mood CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -77,6 +80,12 @@ async fn sqlite_stores_text() {
         .await
         .unwrap();
     exercise(&db).await;
+}
+
+#[db_enum(native = "in_mood_arr")]
+pub enum ArrMood {
+    Happy,
+    Sad,
 }
 
 #[model(table = "in_mood_sets")]

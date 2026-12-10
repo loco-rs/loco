@@ -567,7 +567,7 @@ STEPS["saas.41"] = lambda do
       s["features"]["beta_board"] = true
       s["features"]["audit_export"] = "csv"
       s.delete("legacy_theme")
-      a.update!(settings: deep_sort(s))
+      a.update!(settings: s) # insertion order, like loco (D1036)
       nil
     end
   end

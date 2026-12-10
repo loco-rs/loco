@@ -1,0 +1,178 @@
+//! Live reads for a migration body (Rails `column_exists?` / `index_exists?` inside
+//! `change_table`, D2011).
+//!
+//! A migration body only records operations (§10.1), so it cannot await a query. The
+//! runner records it twice instead: a discovery pass in which every probe answers
+//! `false` and notes the table it asked about, then, after reading those tables from the
+//! connection, a second pass in which the probes answer from what was read. A migration
+//! body is already a pure function (`down` and `status` record it again), so the second
+//! recording asks the same questions.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
+
+use super::names::TableNames;
+
+/// The columns and indexes of one table, as read from the connection.
+#[derive(Clone, Debug, Default)]
+pub(super) struct TableState {
+    pub columns: BTreeSet<String>,
+    pub indexes: Vec<Vec<String>>,
+}
+
+#[derive(Debug, Default)]
+struct State {
+    names: TableNames,
+    /// `None` is the discovery pass (and every recording made without a connection).
+    live: Option<BTreeMap<String, TableState>>,
+    wanted: BTreeSet<String>,
+}
+
+/// The handle a `Schema` and its `TableBuilder`s share.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Probe(Arc<Mutex<State>>);
+
+impl Probe {
+    /// The discovery pass: probes answer `false` and remember the table.
+    pub(super) fn discovering(names: &TableNames) -> Self {
+        Self(Arc::new(Mutex::new(State {
+            names: names.clone(),
+            ..State::default()
+        })))
+    }
+
+    /// The second pass: probes answer from `live`, keyed by the real (affixed) table name.
+    pub(super) fn answering(names: &TableNames, live: BTreeMap<String, TableState>) -> Self {
+        Self(Arc::new(Mutex::new(State {
+            names: names.clone(),
+            live: Some(live),
+            wanted: BTreeSet::new(),
+        })))
+    }
+
+    /// The real names of the tables the body asked about.
+    pub(super) fn wanted(&self) -> Vec<String> {
+        let state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        state.wanted.iter().cloned().collect()
+    }
+
+    fn with_table<T>(&self, table: &str, f: impl FnOnce(Option<&TableState>) -> T) -> T {
+        let mut state = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let real = state.names.table(table);
+        match &state.live {
+            None => {
+                state.wanted.insert(real);
+                f(None)
+            }
+            Some(live) => f(live.get(&real)),
+        }
+    }
+
+    /// The live columns of `table`; `None` while discovering or when it does not exist.
+    pub(super) fn columns(&self, table: &str) -> Option<BTreeSet<String>> {
+        self.with_table(table, |t| t.map(|t| t.columns.clone()))
+    }
+
+    /// The live indexes of `table`, as their column lists.
+    pub(super) fn indexes(&self, table: &str) -> Option<Vec<Vec<String>>> {
+        self.with_table(table, |t| t.map(|t| t.indexes.clone()))
+    }
+}
+
+/// What `ops` (a migration's operations so far, names not yet affixed) do to `table`,
+/// starting from `seed`, the live table (`None`: there is none). Only the effects a probe
+/// can ask about: the table existing, its columns and its indexes (D2013). Operations
+/// restricted to one dialect are skipped, since the dialect is not known while recording.
+pub(super) fn effect(
+    table: &str,
+    seed: impl Fn(&str) -> Option<TableState>,
+    ops: &[super::schema::Op],
+) -> Option<TableState> {
+    fold(table, &seed, ops)
+}
+
+fn fold(
+    table: &str,
+    seed: &dyn Fn(&str) -> Option<TableState>,
+    ops: &[super::schema::Op],
+) -> Option<TableState> {
+    let mut state = seed(table);
+    for (at, op) in ops.iter().enumerate() {
+        if op.only.is_some() {
+            continue;
+        }
+        for step in &op.steps {
+            step_effect(table, seed, &ops[..at], step, &mut state);
+        }
+    }
+    state
+}
+
+fn step_effect(
+    table: &str,
+    seed: &dyn Fn(&str) -> Option<TableState>,
+    before: &[super::schema::Op],
+    step: &crate::migrate::DdlOp,
+    state: &mut Option<TableState>,
+) {
+    use crate::migrate::DdlOp as D;
+    match step {
+        D::CreateTable { def, indexes, cond } if def.name == table => {
+            if !(cond.skip && state.is_some()) {
+                *state = Some(TableState {
+                    columns: def.columns.iter().map(|c| c.name.clone()).collect(),
+                    indexes: indexes.iter().map(|i| i.columns.clone()).collect(),
+                });
+            }
+        }
+        D::DropTable { name, .. } | D::DropTableCascade { name } if name == table => *state = None,
+        D::RenameTable { from, to } if from == table => {
+            let _ = to;
+            *state = None;
+        }
+        D::RenameTable { from, to } if to == table => *state = fold(from, seed, before),
+        D::AddColumn {
+            table: t, column, ..
+        } if t == table => {
+            if let Some(s) = state {
+                s.columns.insert(column.name.clone());
+            }
+        }
+        D::RemoveColumn { table: t, name, .. } if t == table => {
+            if let Some(s) = state {
+                s.columns.remove(name);
+                s.indexes.retain(|columns| !columns.contains(name));
+            }
+        }
+        D::RenameColumn { table: t, from, to } if t == table => {
+            if let Some(s) = state {
+                if s.columns.remove(from) {
+                    s.columns.insert(to.clone());
+                }
+                for columns in &mut s.indexes {
+                    for column in columns.iter_mut().filter(|c| *c == from) {
+                        column.clone_from(to);
+                    }
+                }
+            }
+        }
+        D::AddIndex(i) if i.table == table => {
+            if let Some(s) = state {
+                s.indexes.push(i.columns.clone());
+            }
+        }
+        D::RemoveIndex(i) if i.table == table => {
+            if let Some(s) = state {
+                if let Some(at) = s.indexes.iter().position(|c| *c == i.columns) {
+                    s.indexes.remove(at);
+                }
+            }
+        }
+        D::Bulk { ops, .. } => {
+            for inner in ops {
+                step_effect(table, seed, before, inner, state);
+            }
+        }
+        _ => {}
+    }
+}

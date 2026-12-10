@@ -122,7 +122,7 @@ fn hooks(title: &str) -> Vec<(&'static str, Op)> {
 
 /// soft.delete / restore / force_delete / only_deleted / with_deleted on a model without
 /// callbacks, on the executor as given.
-async fn soft_battery(ex: &(impl Executor + loco_orm::Primary)) -> Result<()> {
+async fn soft_battery(ex: &impl loco_orm::Primary) -> Result<()> {
     let stem = unique("n");
     let keep = format!("{stem}-keep");
     let gone = format!("{stem}-gone");
@@ -167,7 +167,7 @@ async fn soft_battery(ex: &(impl Executor + loco_orm::Primary)) -> Result<()> {
 /// transaction ended, after_commit) on a soft-delete model with callbacks, which writes only
 /// through a transaction.
 async fn hook_battery(
-    tx: &(impl Executor + loco_orm::InTransaction + loco_orm::Primary),
+    tx: &(impl loco_orm::InTransaction + loco_orm::Primary),
     kind: &str,
 ) -> Result<()> {
     let keep = unique(&format!("{kind}keep"));
@@ -237,7 +237,7 @@ async fn hook_battery(
 
 /// Every soft-delete and hook feature once, on one executor over the table's own rows (unique
 /// titles, so it runs repeatedly over one table).
-async fn battery(ex: &(impl loco_orm::Transact)) -> Result<()> {
+async fn battery(ex: &impl loco_orm::Transact) -> Result<()> {
     soft_battery(ex).await?;
     // A write that rolls back never reaches after_commit (checked at the end of the test).
     let rolled = unique("-rb-rolled");

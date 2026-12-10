@@ -124,7 +124,27 @@ type Query =
     sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
 
 fn prepare(statement: Statement) -> Result<Query> {
-    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(statement.sql.shared()));
+    // Which parameters go untyped (see the `Text` arm); the statement text is tagged with them.
+    let untyped: Vec<usize> = statement
+        .binds
+        .iter()
+        .enumerate()
+        .filter(|(_, bind)| matches!(bind, Bind::Text(v) if v.ends_with(' ')))
+        .map(|(i, _)| i + 1)
+        .collect();
+    let sql = statement.sql.shared();
+    // The driver's prepared-statement cache is keyed by the SQL text and keeps the parameter types
+    // of the first call. The same `char(n)` finder runs padded (untyped) for a short key and
+    // unpadded (`text`) for a full-width one, so whichever shape ran first would decide the type
+    // for the other and a padded key then matches nothing. A comment naming the untyped
+    // parameters gives each shape its own cache entry (D1361).
+    let sql: std::sync::Arc<str> = if untyped.is_empty() {
+        sql
+    } else {
+        let tag: Vec<String> = untyped.iter().map(ToString::to_string).collect();
+        format!("{sql} /* untyped:{} */", tag.join(",")).into()
+    };
+    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(sql));
     for bind in statement.binds {
         query = match bind {
             Bind::Null(kind) => match kind {
@@ -165,7 +185,7 @@ fn prepare(statement: Statement) -> Result<Query> {
             Bind::I64(v) => query.bind(v),
             Bind::F32(v) => query.bind(v),
             Bind::F64(v) => query.bind(v),
-            // A value with trailing blanks is a `char(n)` lookup the model padded (D788). Bound as
+            // A value with trailing blanks is a `char(n)` lookup the model padded (D1965). Bound as
             // `text` it is compared with the column's blanks stripped and never matches; sent
             // untyped, the server takes the column's own type (`bpchar` ignores the padding).
             Bind::Text(v) if v.ends_with(' ') => query.bind(Untyped(v)),
@@ -548,6 +568,17 @@ exact! {
     get_array_timestamp -> Vec<Timestamp>;
     get_array_decimal -> Vec<Decimal>;
     get_array_json -> Vec<serde_json::Value>;
+    get_array_opt_bool -> Vec<Option<bool>>;
+    get_array_opt_i16 -> Vec<Option<i16>>;
+    get_array_opt_i32 -> Vec<Option<i32>>;
+    get_array_opt_i64 -> Vec<Option<i64>>;
+    get_array_opt_f64 -> Vec<Option<f64>>;
+    get_array_opt_string -> Vec<Option<String>>;
+    get_array_opt_uuid -> Vec<Option<Uuid>>;
+    get_array_opt_naive_datetime -> Vec<Option<NaiveDateTime>>;
+    get_array_opt_timestamp -> Vec<Option<Timestamp>>;
+    get_array_opt_decimal -> Vec<Option<Decimal>>;
+    get_array_opt_json -> Vec<Option<serde_json::Value>>;
 }
 
 /// `json` or `jsonb`; or a `text` column that holds a JSON document (Rails `serialize :content,
@@ -561,6 +592,47 @@ pub(super) fn get_raw(row: &PgRow, index: usize) -> Result<Option<Vec<u8>>> {
     }
     let bytes = raw.as_bytes().map_err(|e| fail(index, e))?;
     Ok(Some(bytes.to_vec()))
+}
+
+/// An array of any dimension in PostgreSQL's binary format: the length of each dimension and the
+/// elements, flattened row-major, each its raw bytes (`None` for NULL). sqlx decodes one
+/// dimension only.
+pub(super) fn get_array_dims(
+    row: &PgRow,
+    index: usize,
+) -> Result<Option<(Vec<usize>, Vec<Option<Vec<u8>>>)>> {
+    let Some(bytes) = get_raw(row, index)? else {
+        return Ok(None);
+    };
+    let bad = || fail(index, "malformed array value");
+    let int = |at: usize| -> Result<i32> {
+        bytes
+            .get(at..at + 4)
+            .and_then(|b| b.try_into().ok())
+            .map(i32::from_be_bytes)
+            .ok_or_else(bad)
+    };
+    let ndim = usize::try_from(int(0)?).map_err(|_| bad())?;
+    let mut at = 12;
+    let mut dims = Vec::with_capacity(ndim);
+    for _ in 0..ndim {
+        dims.push(usize::try_from(int(at)?).map_err(|_| bad())?);
+        at += 8;
+    }
+    let total: usize = dims.iter().product();
+    let mut elements = Vec::with_capacity(total);
+    for _ in 0..if ndim == 0 { 0 } else { total } {
+        let len = int(at)?;
+        at += 4;
+        if len < 0 {
+            elements.push(None);
+        } else {
+            let len = usize::try_from(len).map_err(|_| bad())?;
+            elements.push(Some(bytes.get(at..at + len).ok_or_else(bad)?.to_vec()));
+            at += len;
+        }
+    }
+    Ok(Some((dims, elements)))
 }
 
 pub(super) fn get_json(row: &PgRow, index: usize) -> Result<Option<serde_json::Value>> {

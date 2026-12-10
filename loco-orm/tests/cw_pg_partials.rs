@@ -128,15 +128,20 @@ async fn citext_change_table_supports_json() {
         &db,
         &[
             "DROP TABLE IF EXISTS cw_citexts",
-            "DELETE FROM schema_migrations WHERE version >= 20241100000000",
             "CREATE TABLE cw_citexts (id bigserial PRIMARY KEY, cival citext)",
         ],
     )
     .await;
+    // A fresh version per run: the migration table outlives the dropped test table.
+    let version: i64 = chrono::Utc::now()
+        .format("%Y%m%d%H%M%S")
+        .to_string()
+        .parse()
+        .unwrap();
     Migrator::new(
         &db,
         Migrations::new().add(
-            20_241_100_000_001,
+            version,
             "add_json",
             Step(|s| {
                 s.change_table("cw_citexts", |t| {
@@ -153,14 +158,7 @@ async fn citext_change_table_supports_json() {
     assert_eq!(payload.sql_type, "jsonb");
     let cival = cols.iter().find(|c| c.name == "cival").unwrap();
     assert_eq!(cival.sql_type, "citext");
-    ddl(
-        &db,
-        &[
-            "DROP TABLE cw_citexts",
-            "DELETE FROM schema_migrations WHERE version >= 20241100000000",
-        ],
-    )
-    .await;
+    ddl(&db, &["DROP TABLE cw_citexts"]).await;
 }
 
 /// `full_text__test_tsvector_column` and `ltree__test_column`: the reflected declared type.

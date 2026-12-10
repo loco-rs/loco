@@ -46,10 +46,6 @@ impl From<Error> for Fail {
     }
 }
 
-fn is_busy(e: &Error) -> bool {
-    e.label() == "busy" || e.is_retryable()
-}
-
 fn lab<T: Into<Value>>(r: Result<T, Fail>) -> Value {
     match r {
         Ok(v) => v.into(),
@@ -97,7 +93,7 @@ async fn enroll(db: &Db, sid: i64, cid: i64, term: &str) -> Result<String, Fail>
     let term = term.to_string();
     db.transaction(async |tx| {
         let course = Course::find(cid, tx).await?;
-        let course = Course::filter(Course::id.eq(course.id.clone()))
+        let course = Course::filter(Course::id.eq(course.id))
             .for_update()
             .one(tx)
             .await?;
@@ -565,7 +561,7 @@ async fn l12(db: &Db) -> Value {
 }
 
 async fn crs_id(tx: &impl Executor, code: &str) -> Result<Course, Error> {
-    Ok(Course::filter(Course::code.eq(code)).one(tx).await?)
+    Course::filter(Course::code.eq(code)).one(tx).await
 }
 
 async fn l13(db: &Db) -> Value {

@@ -168,8 +168,8 @@ async fn fixtures_encrypt_on_load() {
     let fx = Fixtures::new()
         .table::<FxBook>(BOOKS)
         .unwrap()
-        .encrypted::<DetDown>("uq_fixture_books", "name")
-        .encrypted::<Random>("uq_fixture_books", "metadata");
+        .encrypted::<DetDown>(FxBook::name)
+        .encrypted::<Random>(FxBook::metadata);
     let tx = db.begin().await.unwrap();
     fx.load(&tx).await.unwrap();
 
@@ -228,8 +228,8 @@ async fn postgres() {
     let fx = Fixtures::new()
         .table::<FxBook>(BOOKS)
         .unwrap()
-        .encrypted::<DetDown>("uq_fixture_books", "name")
-        .encrypted::<Random>("uq_fixture_books", "metadata");
+        .encrypted::<DetDown>(FxBook::name)
+        .encrypted::<Random>(FxBook::metadata);
     let tx = db.begin().await.unwrap();
     fx.load(&tx).await.unwrap();
     let rfr: FxBook = fx.get("rfr", &tx).await.unwrap();

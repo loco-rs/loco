@@ -10,8 +10,8 @@ use crate::ast::{
 use crate::model::{Column, Model, Morph};
 use crate::scope::{Agg, Over, SameKey, ScopeKey, Union, Within};
 use crate::types::{
-    ArrayItem, BinaryElement, Bind, Date, Decimal, Id, Json, LogicalType, NaiveDateTime, NotNull,
-    Nullability, Nullable, SqlType, Time, Timestamp, Uuid,
+    ArrayItem, BinaryElement, Bind, Date, Decimal, Element, Id, Json, LogicalType, NaiveDateTime,
+    NotNull, Nullability, Nullable, SqlType, Time, Timestamp, Uuid,
 };
 
 /// Something that renders as a SQL expression with a known scope, type and
@@ -219,7 +219,8 @@ impl<S, I, T: Within<S, I>> IntoCond<S, Maybe<I>> for Option<Cond<T>> {
 /// that type, or another expression of that type.
 #[diagnostic::on_unimplemented(
     message = "column `{X}` is `{T}`; it cannot be compared with `{Self}`",
-    label = "expected `{T}` or an expression of that type"
+    label = "expected `{T}` or an expression of that type",
+    note = "a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, \"Things that look wrong\")"
 )]
 #[doc(hidden)]
 pub trait Operand<X, T> {
@@ -229,6 +230,12 @@ pub trait Operand<X, T> {
     type Null: Nullability;
     #[doc(hidden)]
     fn operand_node(self) -> Fragment;
+    /// Whether an `=`/`<>` against this operand compares the left side as `text[]`: a text
+    /// array binds as `text[]`, and PostgreSQL has no `varchar[] = text[]` operator.
+    #[doc(hidden)]
+    fn compares_as_text_array() -> bool {
+        false
+    }
 }
 
 /// The right-hand side of an ordering comparison (`gt`, `ge`, `lt`, `le`): anything
@@ -246,6 +253,12 @@ pub trait Comparand<X: IntoExpr, W> {
     type Out;
     #[doc(hidden)]
     fn comparand_node(self) -> Fragment;
+    /// Whether the operand is a text array, so the left side of an equality is cast to `text[]`.
+    #[doc(hidden)]
+    #[must_use]
+    fn compares_as_text_array() -> bool {
+        false
+    }
 }
 
 #[diagnostic::do_not_recommend]
@@ -253,6 +266,9 @@ impl<X: IntoExpr, V: Operand<X, X::Type>> Comparand<X, Plain> for V {
     type Out = V::Out;
     fn comparand_node(self) -> Fragment {
         self.operand_node()
+    }
+    fn compares_as_text_array() -> bool {
+        V::compares_as_text_array()
     }
 }
 
@@ -982,11 +998,27 @@ order_tuples!(
     (O8, I8)
 );
 
+/// The left side of an equality, cast to `text[]` when the operand is a text array.
+fn array_cast<X: IntoExpr, V: Operand<X, X::Type>>(x: X) -> Node {
+    text_array_cast(x.into_node(), V::compares_as_text_array())
+}
+
+fn text_array_cast(node: Node, text_array: bool) -> Node {
+    if text_array {
+        Node::Cast(Box::new(node), LogicalType::Array(Element::Text))
+    } else {
+        node
+    }
+}
+
 /// Comparison and ordering methods, available on every expression.
 pub trait Compare: IntoExpr {
     /// `self = v`.
     fn eq<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Eq, v.comparand_node().0))
+        Cond::from_node(
+            text_array_cast(self.into_node(), V::compares_as_text_array())
+                .binary(BinOp::Eq, v.comparand_node().0),
+        )
     }
 
     /// `self = v` for a value that may be absent: `Some(v)` is `self = v`, `None` is
@@ -1005,7 +1037,10 @@ pub trait Compare: IntoExpr {
 
     /// `self <> v`.
     fn ne<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Ne, v.comparand_node().0))
+        Cond::from_node(
+            text_array_cast(self.into_node(), V::compares_as_text_array())
+                .binary(BinOp::Ne, v.comparand_node().0),
+        )
     }
 
     /// `self > v`.
@@ -1685,7 +1720,7 @@ where
 impl<X: IntoExpr> Bits for X where X::Type: Integer {}
 
 macro_rules! array_values {
-    ($([$($generics:tt)*] $v:ty => $t:ty, |$s:ident| $items:expr;)+) => {
+    ($([$($generics:tt)*] $v:ty => $t:ty, |$s:ident| $items:expr, $text:expr;)+) => {
         $(
             impl<X: IntoExpr<Type = Vec<$t>>, $($generics)*> Operand<X, Vec<$t>> for $v {
                 type Out = X::Scope;
@@ -1694,6 +1729,9 @@ macro_rules! array_values {
                     let $s = self;
                     let items: Vec<$t> = $items;
                     Fragment(Node::Bind(items.to_bind()))
+                }
+                fn compares_as_text_array() -> bool {
+                    $text
                 }
             }
             impl<X, Y, $($generics)*> Present<X, Y> for $v {}
@@ -1711,26 +1749,14 @@ macro_rules! array_values {
 // What an array column takes as a value: a `Vec`, a slice or an array of its
 // element type, and for text the same of `&str`.
 array_values! {
-    [T: ArrayItem] Vec<T> => T, |v| v;
-    [T: ArrayItem] &[T] => T, |v| v.to_vec();
-    [T: ArrayItem, const N: usize] [T; N] => T, |v| v.to_vec();
-    [] Vec<&str> => String, |v| v.into_iter().map(String::from).collect();
-    [] &[&str] => String, |v| v.iter().copied().map(String::from).collect();
-    [const N: usize] [&str; N] => String, |v| v.into_iter().map(String::from).collect();
-}
-
-// A two-dimensional array column takes a `Vec<Vec<T>>` (D781).
-impl<X, T: BinaryElement> Value<X, Vec<Vec<T>>> for Vec<Vec<T>> {
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
-}
-
-// A column of `Vec<Option<T>>` (NULL elements, D780) takes the same.
-impl<X, T: ArrayItem> Value<X, Vec<Option<T>>> for Vec<Option<T>> {
-    fn into_bind(self) -> Bind {
-        self.to_bind()
-    }
+    [T: ArrayItem] Vec<T> => T, |v| v, T::ELEMENT == Element::Text;
+    [T: ArrayItem] Vec<Option<T>> => Option<T>, |v| v, T::ELEMENT == Element::Text;
+    [T: BinaryElement] Vec<Vec<T>> => Vec<T>, |v| v, false;
+    [T: ArrayItem] &[T] => T, |v| v.to_vec(), T::ELEMENT == Element::Text;
+    [T: ArrayItem, const N: usize] [T; N] => T, |v| v.to_vec(), T::ELEMENT == Element::Text;
+    [] Vec<&str> => String, |v| v.into_iter().map(String::from).collect(), true;
+    [] &[&str] => String, |v| v.iter().copied().map(String::from).collect(), true;
+    [const N: usize] [&str; N] => String, |v| v.into_iter().map(String::from).collect(), true;
 }
 
 /// An array type and its element: `Vec<T>` holds `T`.
@@ -2636,7 +2662,12 @@ where
     X: IntoExpr,
     V: Operand<X, X::Type>,
 {
-    Cond::from_node(left.into_node().binary(op.op(), right.operand_node().0))
+    let left = if matches!(op, Cmp::Eq | Cmp::Ne) {
+        array_cast::<X, V>(left)
+    } else {
+        left.into_node()
+    };
+    Cond::from_node(left.binary(op.op(), right.operand_node().0))
 }
 
 /// An ordering comparison between an expression and a [`Comparand`]; used by `gt`,

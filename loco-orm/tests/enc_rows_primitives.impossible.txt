@@ -1,7 +1,0 @@
-encryption__encryptor__test_trying_to_decrypt_something_else_than_a_string_will_raise_a_decryption_error | `TextEncryptor::decrypt` takes `&str`; a non-string input cannot be written
-encryption__encryptor__test_trying_to_encrypt_custom_classes_raises_a_forbiddenclass_exception | `encrypt` takes `&[u8]`, so a custom class cannot be passed (no ForbiddenClass path)
-encryption__message_pack_message_serializer__test_raises_forbiddenclass_when_trying_to_serialize_other_data_types | `MessagePackSerializer::dump` takes `&Message`; other types cannot be serialized
-encryption__message_serializer__test_raises_forbiddenclass_when_trying_to_serialize_other_data_types | `JsonSerializer::dump` takes `&Message`; other types cannot be serialized
-encryption__properties__test_validate_allowed_types_on_creation | `Header` is a closed enum (Str, Bool, Int, Bytes, Message); a forbidden value type is unrepresentable
-encryption__properties__test_validate_allowed_types_setting_headers | `Header` is a closed enum; `add` only accepts `Into<Header>`, so a forbidden class cannot be passed
-encryption__configurable__test_can_add_listeners_that_will_get_invoked_when_declaring_encrypted_attributes | encrypted columns are declared as types (`Encrypted<S>`) at compile time; there is no runtime declaration event to listen to

@@ -149,6 +149,25 @@ async fn point_columns_defaults_dump() {
     drop_tables(&db, &["ea_points"]).await;
 }
 
+/// `PostgresqlPoint.new(x: {x: 1, y: 2}, y: {"x" => 3, "y" => 4})`: a `{x, y}` struct literal and
+/// the tuple form both assign to a point column.
+#[tokio::test]
+async fn hash_assignment() {
+    let Some((db, _g)) = setup(20_250_100_000_011, &["ea_points"], points_table).await else {
+        return;
+    };
+    let p = Pt::new()
+        .x(Point { x: 1.0, y: 2.0 })
+        .y(Point::from((3.0, 4.0)))
+        .create(&db)
+        .await
+        .unwrap();
+    assert_eq!(p.x, Some(Point::new(1.0, 2.0)));
+    assert_eq!(p.y, Some(Point::new(3.0, 4.0)));
+    let again = Pt::find(p.id, &db).await.unwrap();
+    assert_eq!((again.x, again.y), (p.x, p.y));
+}
+
 #[tokio::test]
 async fn point_values() {
     let Some((db, _g)) = setup(20_250_100_000_001, &["ea_points"], points_table).await else {

@@ -47,7 +47,9 @@ area = "encryption"
 ruby = "test_validate_allowed_types_on_creation"
 class = "ActiveRecord::EncryptionPropertiesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R17)"
+decision = "D1815"
+tags = ["d1815:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__properties__test_validate_allowed_types_setting_headers"
@@ -56,4 +58,6 @@ area = "encryption"
 ruby = "test_validate_allowed_types_setting_headers"
 class = "ActiveRecord::EncryptionPropertiesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R17)"
+decision = "D1815"
+tags = ["d1815:was:deferred(encryption)"]

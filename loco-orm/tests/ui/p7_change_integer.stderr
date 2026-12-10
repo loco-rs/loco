@@ -5,6 +5,7 @@ error[E0277]: column `post::updated_at` is `chrono::datetime::DateTime<chrono::o
   |                           ^^^^^^^^^^ expected `chrono::datetime::DateTime<chrono::offset::utc::Utc>` or an expression of that type
   |
   = help: the trait `loco_orm::expr::Operand<post::updated_at, chrono::datetime::DateTime<chrono::offset::utc::Utc>>` is not implemented for `{integer}`
+  = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
   = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
             `f32` implements `loco_orm::expr::Operand<X, f32>`
             `f64` implements `loco_orm::expr::Operand<X, f64>`

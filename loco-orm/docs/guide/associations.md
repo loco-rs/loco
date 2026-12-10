@@ -319,6 +319,61 @@ Counters on the rows themselves (`update_counters`, `increment_counter`, `decrem
 `reset_counters` takes a `CounterReset`: a has-many relation that names its column with
 `counter_cache = col`, or a tuple of them.
 
+Rails' `update_counters`, `increment_counter` and `decrement_counter` are one builder here:
+`Model::counters(keys).add(column, by)` (negative takes away) ends in `.update(db)`, and
+`.reset(relation)` is `reset_counters`.
+
+```rust,no_run
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model]
+# #[has_many(replies: Reply, counter_cache = replies_count)]
+# pub struct Topic { pub id: Id<Topic>, #[column(default)] pub replies_count: i32 }
+# #[model]
+# #[belongs_to(topic: Topic, counter_cache = replies_count)]
+# pub struct Reply { pub id: Id<Reply>, pub topic_id: Id<Topic> }
+# #[model]
+# #[has_and_belongs_to_many(projects: Project, join_table = "dev_projects")]
+# pub struct Dev { pub id: Id<Dev>, pub name: String }
+# #[model]
+# #[has_and_belongs_to_many(devs: Dev, join_table = "dev_projects")]
+# pub struct Project { pub id: Id<Project>, pub name: String }
+# async fn demo(db: &Db, topic: Topic, dev: Dev, a: Project, b: Project, replies: Vec<Reply>) -> Result<()> {
+// `Topic.increment_counter` / `decrement_counter` / `update_counters`:
+Topic::counters([topic.id]).add(Topic::replies_count, 2).update(db).await?;
+Topic::counters([topic.id]).add(Topic::replies_count, -1).update(db).await?;
+// `Topic.reset_counters(id, :replies)`: set the column to the live row count.
+Topic::counters([topic.id]).reset(Topic::replies).update(db).await?;
+
+// `developer.projects.concat(a, b)`, then unlink both again.
+let projects = dev.assoc(Dev::projects);
+projects.push_all(&[a.clone(), b.clone()], db).await?;
+let unlinked: u64 = projects.delete_all_of(&[a, b], db).await?;
+
+// A has_many collection: take some children out, or make it exactly these.
+let owned = topic.assoc(Topic::replies);
+let removed: u64 = owned.delete_many(&replies, db).await?;
+let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new()], db).await?;
+# let _ = (unlinked, removed, now); Ok(()) }
+```
+
+`set_counted` is `set` for an owner whose has-one target keeps a counter on it: it also answers the
+owner as it is held afterwards, with the in-memory counter moved by the one the new link adds.
+
+```rust,no_run
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model]
+# #[has_one(badge: Badge)]
+# pub struct Member { pub id: Id<Member>, #[column(default)] pub badges_count: i32 }
+# #[model]
+# #[belongs_to(member: Member, counter_cache = badges_count)]
+# pub struct Badge { pub id: Id<Badge>, pub member_id: Id<Member> }
+# async fn demo(db: &Db, member: Member, badge: Badge) -> Result<()> {
+let (stored, member): (Badge, Member) = member.assoc(Member::badge).set_counted(&badge, db).await?;
+# let _ = (stored, member); Ok(()) }
+```
+
 A child that fails validation is reported to its owner as a `NestedError`
 (`ActiveRecord::Associations::NestedError`): `base()` is the owner and `inner_error()` is the
 child's own failure as an `InnerError` (`attribute`, `kind`, `message`).
@@ -549,7 +604,7 @@ declares `sti(column = kind)` and holds every column; each subtype is its own mo
 `sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
 condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
 
-```rust,no_run
+```rust
 # fn main() {}
 use loco_orm::prelude::*;
 
@@ -559,20 +614,6 @@ pub enum Kind {
     Painting,
     #[stored("Sculpture")]
     Sculpture,
-}
-
-#[model(table = "artworks", sti(column = kind))]
-pub struct Artwork {
-    pub id: Id<Artwork>,
-    pub title: String,
-    pub kind: Option<Kind>, // NULL is a base row
-}
-
-#[model(table = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
-pub struct Painting {
-    pub id: Id<Painting>,
-    pub title: String,
-    pub kind: Kind,
 }
 ```
 
@@ -655,10 +696,34 @@ query to a query, `#[has_many(books: Book, scope = |q| q.order_by(Book::title))]
 ### 7.5 Bi-directional relations
 
 Rails needs `inverse_of` so that `author.books.first.author` is the same object as
-`author`, and so that reading it sends no query. Loco has neither a shared in-memory
-parent nor a lazy read, so there is no `inverse_of` option (D95): the attribute is a
-compile error that says so. `.with(Author::books.with(Book::author))` loads the
-authors again in one statement and returns equal values.
+`author`, and so that reading it sends no query. `inverse_of = other` is built (D110): name the
+relation of the target that points back, on both sides, and a row loaded through a relation
+carries the row it was loaded through in the other side's slot. Reading it sends no statement.
+The compiler checks that `other` goes from the target back to the source. A relation without
+the option has no inverse (`has_inverse(Post::plain)` is false).
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::{has_inverse, inverse_of};
+# #[model]
+# #[has_many(comments: Comment, inverse_of = post)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model]
+# #[belongs_to(post: Post, inverse_of = comments)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+# async fn demo(db: &Db) -> Result<()> {
+let posts = Post::query().with(Post::comments).all(db).await?;
+for post in &posts {
+    for comment in post.comments() {
+        // The parent comes from memory: no `Comment::post` query.
+        assert_eq!(comment.post().title, post.title);
+    }
+}
+assert!(has_inverse(Post::comments));
+assert!(inverse_of(Post::comments).is_some()); // the reflection of `Comment::post`
+# Ok(()) }
+```
 
 ### 7.4 Records that are not stored yet
 
@@ -676,9 +741,9 @@ statement until the save:
   `.attached(rel)`, `.targets(rel)` and `.ids(rel)` read the graph (Rails `size`, `to_a` and
   `book_ids` of a record that is not stored); `.save(db)` writes everything in one transaction.
 
-```rust
-# use loco_orm::{prelude::*, write::Graph};
+```rust,no_run
 # fn main() {}
+# use loco_orm::{prelude::*, Graph};
 # #[model]
 # #[has_many(contracts: Contract)]
 # pub struct Company { pub id: Id<Company>, pub name: String }
@@ -720,11 +785,42 @@ Already covered by the type system, so there is no option: `class_name` (the typ
 written in the attribute), `optional` (`Option<Id<_>>`) and `polymorphic` (the
 `#[morph_to]` field).
 
+`strict_loading` is built as a mark on the query or the row, as a call-site form on an
+association, `with(Book::reviews.strict_loading())`, and as a declaration:
+`#[has_many(books: Book, strict_loading)]` or `#[model(strict_loading_by_default)]`; see
+querying.md §353. The `n_plus_one_only` mode and
+propagation into nested includes are querying.md §358. Not built: a
+The association callbacks are plain functions. A hook has the type `CollectionHook<Source, Target>`
+(`loco_orm::load::CollectionHook`), `fn(Owner<'_, Source>, Member<'_, Target>) -> Result<()>`;
+one that returns `Err` aborts the write and the transaction around it:
+
+```rust
+# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::{Member, Owner};
+fn veto_spam(_: Owner<'_, Post>, member: Member<'_, Comment>) -> Result<()> {
+    match member {
+        Member::New(values) if values.get(Comment::body) == Some("spam".to_owned()) => {
+            Err(Error::aborted::<Post>(Op::Create))
+        }
+        _ => Ok(()),
+    }
+}
+# #[model]
+# #[has_many(comments: Comment, before_add = veto_spam)]
+# pub struct Post { pub id: Id<Post> }
+# #[model]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+```
+
+`has_and_belongs_to_many` relations (the `loco_orm::load::Habtm` marker) take the same callbacks and
+are the only relations `Graph::habtm` accepts.
+
 Not built: `strict_loading` (needs a design ruling: a row marked strict that refuses an
 explicit `related(..)` query; the loaded type of §8.3 already makes the caller load) and a
 `has_many` `extend` option (an extension is a trait implemented for the writer proxy,
-querying.md §118, so there is no option). For the first, write the logic in the function that
-performs the write, inside one `db.transaction(..)`.
+querying.md §118, so there is no option).
 
 Every option is checked by the compiler: it expands to a reference to the named
 field or relation, so a typo is an "no associated item" error at the attribute.
@@ -808,6 +904,56 @@ let (book, (author, ())) = first.into_parts();   // the Book, and what was loade
 | nested (`Book::reviews.with(Review::customer)`) | `&[review::With<(review::customer,)>]` |
 | `#[morph_to]` | `&ImageableRecord` |
 
+### `strict_loading`: refusing the lazy read
+
+Rails' `strict_loading` raises when a record reads an association it did not preload. Here the
+mark makes an explicit `related(..)` on that row return `Error::StrictLoading` and send no
+statement; an association loaded with `with(..)` reads as usual.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+// the whole query's rows are strict; the preloaded author is still readable
+let books = Book::query().with(Book::author).strict_loading().all(db).await?;
+let book = &books[0];
+assert!(book.is_strict_loading());
+assert!(matches!(
+    book.related(Book::reviews).all(db).await,
+    Err(Error::StrictLoading { .. })
+));
+
+// one association only: the loaded authors are strict, the books are not
+let books = Book::query().with(Book::author.strict_loading()).all(db).await?;
+assert!(!books[0].is_strict_loading());
+# Ok(()) }
+```
+
+Declared on the model, every row it loads is strict, and a relation can opt in on its own
+(Rails `has_many :books, strict_loading: true`). These two only declare, so they compile and are
+not run here:
+
+```rust,no_run
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(strict_loading_by_default)]
+#[has_many(posts: Post)]
+pub struct Blog { pub id: Id<Blog>, pub name: String }
+
+#[model]
+#[belongs_to(blog: Blog)]
+pub struct Post { pub id: Id<Post>, pub blog_id: Id<Blog>, pub title: String }
+
+#[model]
+#[has_many(entries: Entry, strict_loading)]
+pub struct Journal { pub id: Id<Journal> }
+
+#[model]
+#[belongs_to(journal: Journal)]
+pub struct Entry { pub id: Id<Entry>, pub journal_id: Id<Journal> }
+```
+
+The `n_plus_one_only` mode and propagation into nested includes are querying.md §358.
+
 ### 8.4 Relation methods
 
 | Method | Result |
@@ -816,6 +962,9 @@ let (book, (author, ())) = first.into_parts();   // the Book, and what was loade
 | `query.with(R)` | load for every row |
 | `R.with(nested)` | nested load |
 | `R.filter(c)`, `R.order_by(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `with` loads |
+| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (querying §115) | refine what `with` loads |
+| `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
+| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `with` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists (over a `through` chain Rails' `where.missing`, a left join along the chain) |
 | `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _, _>(condition)` | join |
 | `Model::query().with(R).preload(rows, db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |

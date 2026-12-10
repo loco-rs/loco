@@ -59,7 +59,8 @@ impl Lcg {
 }
 
 /// (id, code, name, price cents, usage unit price e4, included thousandths, active)
-const PLANS: &[(i64, &str, &str, i64, Option<i64>, i64, bool)] = &[
+type PlanRow = (i64, &'static str, &'static str, i64, Option<i64>, i64, bool);
+const PLANS: &[PlanRow] = &[
     (1, "free", "Free", 0, None, 0, true),
     (2, "starter", "Starter", 2900, Some(100), 1_000_000, true),
     (3, "pro", "Pro", 9900, Some(80), 10_000_000, true),
@@ -82,13 +83,22 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     for (id, code, name, price, uup, inc, active) in PLANS {
         sqlx::query("INSERT INTO plans (id, code, name, price, usage_unit_price, included_units, active, created_at) VALUES (?,?,?,?,?,?,?,?)")
             .bind(id).bind(code).bind(name).bind(cents(*price))
-            .bind(uup.map(|v| e4(v * 1)))
+            .bind(uup.map(e4))
             .bind(milli(*inc)).bind(active).bind("2025-01-01 00:00:00.000000")
             .execute(&mut *tx).await?;
     }
 
     // (id, slug, name, status, deleted_at, lock_version, updated_at)
-    let tenants: &[(i64, &str, &str, &str, Option<&str>, i64, &str)] = &[
+    type TenantRow<'a> = (
+        i64,
+        &'a str,
+        &'a str,
+        &'a str,
+        Option<&'a str>,
+        i64,
+        &'a str,
+    );
+    let tenants: &[TenantRow] = &[
         (1, "acme", "Acme Corp", "active", None, 0, t0),
         (2, "globex", "Globex", "active", None, 0, t0),
         (3, "initech", "Initech", "suspended", None, 0, t0),
@@ -110,7 +120,17 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     }
 
     // (id, tenant, plan, status, seats, start, end, canceled_at)
-    let subs: Vec<(i64, i64, i64, &str, i64, NaiveDate, NaiveDate, Option<&str>)> = vec![
+    type SubRow<'a> = (
+        i64,
+        i64,
+        i64,
+        &'a str,
+        i64,
+        NaiveDate,
+        NaiveDate,
+        Option<&'a str>,
+    );
+    let subs: Vec<SubRow> = vec![
         (1, 1, 3, "active", 5, d(2026, 3, 1), d(2026, 3, 31), None),
         (2, 2, 2, "active", 3, d(2026, 3, 1), d(2026, 3, 31), None),
         (3, 3, 2, "past_due", 2, d(2026, 3, 1), d(2026, 3, 31), None),
@@ -269,7 +289,8 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     }
 
     // usage anchors
-    let anchors: &[(i64, i64, i64, i64, &str, Option<&str>)] = &[
+    type AnchorRow<'a> = (i64, i64, i64, i64, &'a str, Option<&'a str>);
+    let anchors: &[AnchorRow] = &[
         (1, 1, 1, 3000, "2026-01-31 23:59:59.999999", None),
         (2, 1, 1, 5000, "2026-02-01 00:00:00.000000", None),
         (

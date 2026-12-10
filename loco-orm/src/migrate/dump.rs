@@ -930,6 +930,9 @@ fn render_index(i: &DbIndex) -> String {
     if let Some(u) = &i.using {
         let _ = write!(out, ".using({})", rust_str(u));
     }
+    for (c, class) in &i.opclass {
+        let _ = write!(out, ".opclass({}, {})", rust_str(c), rust_str(class));
+    }
     for c in &i.desc {
         let _ = write!(out, ".desc({})", rust_str(c));
     }
@@ -1047,6 +1050,10 @@ impl SchemaDump {
             for fk in &table.foreign_keys {
                 let _ = writeln!(out, "    {}", render_foreign_key(fk));
             }
+        }
+        // D1366: no blank line before the closing brace (rustfmt strips it from committed dumps).
+        while out.ends_with("\n\n") {
+            out.pop();
         }
         out.push_str("}\n");
         out

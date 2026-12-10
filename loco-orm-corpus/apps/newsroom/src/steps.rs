@@ -348,8 +348,11 @@ async fn n13(db: &Db) -> Value {
 
 /// JSON diff of two field sets: `{field: {"from": old, "to": new}}` for each field that differs.
 fn diff(old: &[(&str, Value)], new: &[(&str, Value)]) -> Value {
+    // Ruby iterates `old.sort` (D1363): field names in sorted order, and Json<Value> keeps that order (D1036).
+    let mut pairs: Vec<_> = old.iter().zip(new).collect();
+    pairs.sort_by_key(|((k, _), _)| *k);
     let mut m = Map::new();
-    for ((k, a), (_, b)) in old.iter().zip(new) {
+    for ((k, a), (_, b)) in pairs {
         if a != b {
             m.insert((*k).to_string(), json!({"from": a, "to": b}));
         }
