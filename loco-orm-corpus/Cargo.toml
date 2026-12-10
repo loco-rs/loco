@@ -746,6 +746,10 @@ name = "eagerx"
 path = "apps/eagerx/src/main.rs"
 
 [[bin]]
+name = "pgfeaturesx"
+path = "apps/pgfeaturesx/src/main.rs"
+
+[[bin]]
 name = "transactionsx3"
 path = "apps/transactionsx3/src/main.rs"
 
@@ -768,6 +772,10 @@ path = "apps/findersx2/src/main.rs"
 [[bin]]
 name = "nestedattrsx2"
 path = "apps/nestedattrsx2/src/main.rs"
+
+[[bin]]
+name = "dependentx2"
+path = "apps/dependentx2/src/main.rs"
 
 [[bin]]
 name = "decimalx"

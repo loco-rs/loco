@@ -798,7 +798,10 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         // expression, which PostgreSQL needs (`$1` and `$2` are different expressions).
         Node::Binary(left, op, right)
             if out.arith_inline()
-                && matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod)
+                && matches!(
+                    op,
+                    BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod
+                )
                 && (arith_literal(left).is_some() || arith_literal(right).is_some()) =>
         {
             let side = |node: &Node, o: &mut S| match arith_literal(node) {
