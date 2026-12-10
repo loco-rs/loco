@@ -440,6 +440,23 @@ fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     if column.identity && dialect == Dialect::Sqlite {
         return Ok("integer".to_owned());
     }
+    if dialect == Dialect::Postgres {
+        // Rails: `text` and `bytea` are limitless, but a limit past 1 GB - 1 byte is an error.
+        if let (Some(limit), Some(name)) = (
+            column.limit,
+            match column.ty {
+                ColType::Text => Some("text"),
+                ColType::Binary => Some("binary"),
+                _ => None,
+            },
+        ) {
+            if limit > 0x3fff_ffff {
+                return Err(Error::Configuration(format!(
+                    "No {name} type has byte size {limit}. The limit on {name} can be at most 1GB - 1byte."
+                )));
+            }
+        }
+    }
     type_sql(&column.ty, column.precision, dialect)
 }
 

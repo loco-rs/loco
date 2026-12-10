@@ -2128,3 +2128,4 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D785 | IN | columns_for_distinct helper | decisions/D785.md |
 | D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
 | D787 | IN | StatementEvent::allow_retry | decisions/D787.md |
+| D788 | IN | text/binary limit check, table_alias_for, NaN dirty | decisions/D788.md |

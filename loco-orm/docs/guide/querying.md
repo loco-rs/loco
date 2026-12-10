@@ -8571,3 +8571,11 @@ Post::query().distinct_on(Post::author).order_by(Post::score.desc()).all(&db).aw
 ```rust,ignore
 db.on_statement(|e| println!("{} retry={}", e.sql(), e.allow_retry()));
 ```
+
+## 500. Adapter odds and ends (D788)
+
+- `t.text("body").limit(n)` and `t.binary("blob").limit(n)` are accepted. PostgreSQL columns are
+  limitless up to 1 GB - 1 byte; a larger limit is an error (Rails' `ArgumentError`). SQLite ignores it.
+- `raw::quoting::table_alias_for(name, length)` and `table_alias_length(dialect)` (63 on PostgreSQL,
+  64 on SQLite) expose Rails' alias cutting: `posts_comments` at 10 is `posts_comm`, `dbo.posts` is `dbo_posts`.
+- Assigning `NaN` (or an infinity) over the value just read is not a change: `is_changed()` stays false.

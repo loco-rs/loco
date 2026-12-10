@@ -156,3 +156,23 @@ fn remove_keyword(text: &str, words: &[&str], nulls: bool) -> String {
     }
     out
 }
+
+/// `table_alias_length`: the longest table alias the dialect accepts (PostgreSQL 63, SQLite 64).
+#[must_use]
+pub const fn table_alias_length(dialect: Dialect) -> usize {
+    match dialect {
+        Dialect::Postgres => 63,
+        _ => 64,
+    }
+}
+
+/// `table_alias_for(name)` with the dialect's alias length: the name cut to `length` bytes (back to
+/// a character boundary) and `.` written as `_`.
+#[must_use]
+pub fn table_alias_for(name: &str, length: usize) -> String {
+    let mut end = length.min(name.len());
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    name[..end].replace('.', "_")
+}
