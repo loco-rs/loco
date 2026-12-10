@@ -45,6 +45,7 @@ mod sqlite3_quoting;
 // unit XM (D3203..)
 mod sqlite3_virtual_column;
 mod xm_pg_bit_string;
+mod xm_pg_composite;
 mod xm_pg_connection;
 mod xm_pg_datatype;
 mod xm_pg_deferred;
