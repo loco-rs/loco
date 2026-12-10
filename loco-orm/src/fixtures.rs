@@ -924,7 +924,7 @@ impl Fixtures {
         let given = row
             .values
             .get(M::KEY_COLUMN)
-            .and_then(|v| scalar_text(v))
+            .and_then(scalar_text)
             .and_then(|text| text.parse::<i64>().ok());
         M::find(Id::new(given.unwrap_or_else(|| identify(label))), db).await
     }
@@ -955,7 +955,7 @@ impl Fixtures {
             .map(|(column, generated)| {
                 row.values
                     .get(*column)
-                    .and_then(|v| scalar_text(v))
+                    .and_then(scalar_text)
                     .and_then(|text| text.parse::<i64>().ok())
                     .unwrap_or(generated)
             })

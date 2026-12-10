@@ -14,6 +14,8 @@
     clippy::type_complexity
 )]
 
+#![recursion_limit = "512"]
+
 use std::sync::{Arc, Mutex};
 
 use loco_orm::error::ErrorKind;

@@ -2551,7 +2551,6 @@ D1970 (MG, KPI 9 trial 12). 12 new multi-model tasks (>=3 models), fresh guide-o
 | D1172 | HP | pg case_insensitive_test ported, no gap | decisions/D1172.md |
 | D1173 | HP | pg bind_parameter_test 6 rows ported, pass | decisions/D1173.md |
 | D1174 | HP | sqlite3 bind_parameter_test 6 rows ported; quote(Bool) now TRUE/FALSE per Rails | decisions/D1174.md |
-| D1990 | AH | schema-qualified rename_table renames the owned sequence via its schema (was: bare name, failed on PG); live PG schema DDL/index/FK tests; pg-schema-* rows stay deferred (no traces, D960) | decisions/D1990.md |
 
 D1972 (MG, per COORD ruling D1971, "declarations imply columns"). The `#[model]` macro now injects the columns its declarations name, before field parsing, and a field the struct lists itself always wins (no existing model changes). (1) A lone `#[belongs_to(rel: Parent)]` adds `rel_id: Id<Parent>` (or the `foreign_key = col` name); a new `optional` flag makes it `Option<Id<Parent>>`; composite `foreign_key = (..)`, `primary_key = ..` and `through` links are never injected. A parent whose key is not `i64` lists the field (`Id<Parent, Uuid>`) because the macro cannot read the parent's key type. (2) `#[model(timestamps)]` adds `created_at` / `updated_at: Timestamp`; the existing implicit-managed rule by name sets them on create and update. (3) `has_many(.., counter_cache)` / `counter_cache = col` adds `col: i64` with `#[column(default)]`; a child-side `belongs_to(counter_cache = ..)` cannot inject (the parent is another struct). Tests: `loco-orm/tests/mg_implied_columns.rs`; compile-fail `tests/ui/mg_implied_fk_conflict.rs` (a listed `parent_id: String` is the author's own and is refused; its .stderr is recorded by the verify pass). Guide basics 2.2 rewritten.
 
@@ -2604,3 +2603,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1508 | CW | in_native_enum: the array test gets its own PG type (in_mood_set) so the two tests no longer race | decisions/D1508.md |
 | D1509 | CW | pg_parallel.sh 3 full run: 7 red binaries, cw_pg_partials fixed, 5 owned, kpi15_faults2 load flake reported | decisions/D1509.md |
 | D2064 | BE | merge SR 48f25a9fd; ui suite on 1.98 has one mismatch (be_range_string_needs_custom_type, help list), re-recorded | decisions/D2064.md |
+| D2065 | BE | lib clippy clean on 1.98; parse_with alias lookup restored; D1990-AH removed | decisions/D2065.md |
