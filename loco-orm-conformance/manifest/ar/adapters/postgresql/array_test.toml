@@ -299,7 +299,9 @@ area = "adapters"
 ruby = "test_mutate_array"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "na(R17)"
+decision = "D1807"
+tags = ["d1807:was:deferred(oracle-trace)"]
 
 [[test]]
 id = "adapters__postgresql__array__test_mutate_value_in_array"
