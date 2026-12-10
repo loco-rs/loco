@@ -409,3 +409,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 
 | 559 | [An around callback that does not yield, and when a parent is touched (XC, D2207)](callbacks-and-validations.md#559-an-around-callback-that-does-not-yield-and-when-a-parent-is-touched-xc-d2207) | callbacks-and-validations |
 | 560 | [Turning strict loading off, and `strict_loading_mode` (XB, D2114)](associations-loading.md#560-turning-strict-loading-off-and-strict_loading_mode-xb-d2114) | associations-loading |
+| 561 | [`stored_attributes` and reading a store by key (XB, D2115)](models-and-types.md#561-stored_attributes-and-reading-a-store-by-key-xb-d2115) | models-and-types |

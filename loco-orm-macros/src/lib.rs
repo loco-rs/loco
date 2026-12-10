@@ -2899,9 +2899,8 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                         default_function = true;
                     }
                     ("stored", Meta::List(list)) => {
-                        let keys = list.parse_args_with(
-                            Punctuated::<Ident, Token![,]>::parse_terminated,
-                        )?;
+                        let keys =
+                            list.parse_args_with(Punctuated::<Ident, Token![,]>::parse_terminated)?;
                         stored.extend(keys.iter().map(std::string::ToString::to_string));
                     }
                     ("readonly", Meta::Path(_)) => readonly = true,
@@ -9098,11 +9097,15 @@ impl<'a> Generator<'a> {
             let alias = format_ident!("{}", alias);
             consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
         }
-        let stored_attrs = self.fields.iter().filter(|f| !f.stored.is_empty()).map(|f| {
-            let name = f.ident.to_string();
-            let keys = &f.stored;
-            quote! { (#name, &[#(#keys),*] as &'static [&'static str]) }
-        });
+        let stored_attrs = self
+            .fields
+            .iter()
+            .filter(|f| !f.stored.is_empty())
+            .map(|f| {
+                let name = f.ident.to_string();
+                let keys = &f.stored;
+                quote! { (#name, &[#(#keys),*] as &'static [&'static str]) }
+            });
         let relation_infos = self.relations.iter().map(|r| {
             let name = &r.name;
             quote! { #krate::RelationInfo::describe(Self::#name) }
