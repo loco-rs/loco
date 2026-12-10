@@ -11,7 +11,8 @@ area = "adapters"
 ruby = "test_establishes_connection_to_postgresql_database"
 class = "ActiveRecord::PostgreSQLDBCreateTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
+tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_rake__test_creates_database_with_default_encoding"
@@ -47,7 +48,8 @@ area = "adapters"
 ruby = "test_establishes_connection_to_new_database"
 class = "ActiveRecord::PostgreSQLDBCreateTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
+tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_rake__test_db_create_with_error_prints_message"
@@ -83,7 +85,8 @@ area = "adapters"
 ruby = "test_establishes_connection_to_postgresql_database"
 class = "ActiveRecord::PostgreSQLDBDropTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
+tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_rake__test_drops_database"
@@ -110,7 +113,8 @@ area = "adapters"
 ruby = "test_clears_active_connections"
 class = "ActiveRecord::PostgreSQLPurgeTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
+tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_rake__test_establishes_connection_to_postgresql_database_3"
@@ -119,7 +123,8 @@ area = "adapters"
 ruby = "test_establishes_connection_to_postgresql_database"
 class = "ActiveRecord::PostgreSQLPurgeTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
+tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_rake__test_drops_database_2"
@@ -146,7 +151,8 @@ area = "adapters"
 ruby = "test_establishes_connection"
 class = "ActiveRecord::PostgreSQLPurgeTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R09)"
+tags = ["d1409:was:deferred(database-tasks)"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_rake__test_db_retrieves_charset"
