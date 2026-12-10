@@ -3596,3 +3596,4 @@ Distinct order columns (ST, D1417): on PostgreSQL a `distinct()` select appends 
 Truncate (ST, D1418): `DatabaseTasks::{truncate, truncate_tables, truncate_model::<M>}` empty and restart identity for chosen tables.
 - D1420 (ST): array mutation is copy, edit, set: `row.change().tags(edited_copy).update(&db)` is dirty-checked against the record and persisted; `<<` on an attribute stays R17.
 PG array rows (CW, D1506): `Vec<Vec<T>>` and `Vec<Option<T>>` carry the Rails multi_dimensional and contains_nils rows; no new API.
+PG partial rows (CW, D1507): reset on a text key, cursors under preventing_writes, Option<Cidr> dirtiness, reflected tsvector/ltree and Infinitable float/datetime update_all are pinned in cw_pg_partials; no new API.
