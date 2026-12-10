@@ -2232,6 +2232,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1112 | SX | inverse on related find (2): related(..).with_owner(..).find/find_many | decisions/D1112.md |
 | D1113 | SX | custom-pk has_many source row; polymorphic-preload rows left to AH (dup-check) | decisions/D1113.md |
 | D1114 | SX | sqlite-config/database-url audit: both built by ST/PY/RF; IPv6 host, hyphenated scheme, bare-name DATABASE_URL added | decisions/D1114.md |
+| D1255 | AH | join_model_test rails L328 status deferred(custom-pk-hm-source) -> port (check passes against the oracle; per coordinator ruling) | decisions/D1255.md |
 | D940 | CO | social corpus PG-adopt: base run.rb kept (D929), busy_handler guarded on PG, SCHED_IDS entry for social step 32 (likes/notifications ids are scheduler-chosen); 44 steps 0 diffs on SQLite and PG | - |
 | D698 | EA | circular-join-alias: join/left_join back to the query's own table read it under an alias (table_n); eager_load unchanged | decisions/D698.md |
 | D1311 | AR | Merge base 880d04871 with providers: helpers use providers, {} row follows D1349 | decisions/D1311.md |
