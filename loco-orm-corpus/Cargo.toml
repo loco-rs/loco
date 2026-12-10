@@ -182,3 +182,7 @@ path = "apps/querycache/src/main.rs"
 [[bin]]
 name = "polymorphic"
 path = "apps/polymorphic/src/main.rs"
+
+[[bin]]
+name = "errors"
+path = "apps/errors/src/main.rs"
