@@ -7957,6 +7957,18 @@ back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` on a 
 column seals the current value afresh; it does not return the ciphertext already stored.
 `EncryptedRecord` is in the prelude.
 
+**Binary columns.** `Option<EncryptedBytes<S>>` on a `bytea`/`blob` column encrypts raw bytes (the
+stored value is the JSON message as bytes, as in Rails). `Option<EncryptedJson<T, S>>` encrypts a
+serialized value (`serialize :logo, coder: JSON` + `encrypts :logo`): `T` is written as JSON and the
+JSON is encrypted. Both honour `previous` schemes and `support_unencrypted_data`; neither appears in
+`encrypted_attributes()` or `encrypt`/`decrypt` (those read text columns).
+
+**Defaults.** `#[column(default)]` is the database's default, so it is stored as plain text and read
+back through `support_unencrypted_data`. For Rails' app-side default (the default is encrypted on
+insert) use `#[column(generate = untitled)]` with `fn untitled() -> Encrypted<Det>`.
+
+**Changes.** Dirty tracking compares encrypted columns by plaintext: writing the value a column
+already holds is no change (`saved_change_to_attribute` is false), though a fresh seal of it differs.
 
 ## 226. Typed JSON reads, trimming, pinned values, raw conditions
 
@@ -8021,7 +8033,7 @@ typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSO
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
 
-## 320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D941-D943)
+## 320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D1452-D1454)
 
 The `listings` corpus app (`loco-orm-corpus/apps/listings`) is the worked example. A booking window is a
 `PgRange<Timestamp>` (`tstzrange`); the "no two bookings of a listing overlap" rule is an exclusion constraint,
@@ -8036,7 +8048,7 @@ Availability::filter(Availability::period.adjacent_to(PgRange::from(a..b)))    /
 ```
 
 Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(Box2D { upper_right, lower_left })`
-(`point <@ box`, new in D941), a `box` column with `area.contains_point(p)` and `area.overlaps(b)`, and nearest-first is
+(`point <@ box`, new in D1452), a `box` column with `area.contains_point(p)` and `area.overlaps(b)`, and nearest-first is
 `order_by(loc.distance(Point::new(x, y)))` (`<->`). Prices are plain `i64` cents; price drops are
 `lag(price_cents).over(Window::new().partition_by(listing_id).order_by(changed_at))`.
 

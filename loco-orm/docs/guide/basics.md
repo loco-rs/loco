@@ -1276,7 +1276,9 @@ to the primary.
 A `Json<T>` field is a JSON document with a Rust type: `jsonb` on PostgreSQL, text on
 SQLite. `T` is anything `serde` can read and write, so the document is checked on
 the way in and on the way out, never handed to you as an untyped map (use
-`Json<serde_json::Value>` when you want one).
+`Json<serde_json::Value>` when you want one). An object's keys keep the order you wrote
+them in (a Ruby Hash does too), so a `Value` read back from SQLite text prints as it went in;
+Postgres `jsonb` keeps no key order of its own, here as in Rails.
 
 ```rust
 # fn main() {}

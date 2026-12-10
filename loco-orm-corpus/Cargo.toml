@@ -46,6 +46,10 @@ name = "library"
 path = "apps/library/src/main.rs"
 
 [[bin]]
+name = "telemetry"
+path = "apps/telemetry/src/main.rs"
+
+[[bin]]
 name = "legacy"
 path = "apps/legacy/src/main.rs"
 
@@ -69,3 +73,7 @@ path = "apps/lms/src/main.rs"
 [[bin]]
 name = "listings"
 path = "apps/listings/src/main.rs"
+
+[[bin]]
+name = "logistics"
+path = "apps/logistics/src/main.rs"
