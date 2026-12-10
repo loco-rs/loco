@@ -8037,3 +8037,26 @@ Event::new().objects(Some(vec![Json(json!({"foo": "bar"}))])).create(&db).await?
 
 Both `json[]` and `jsonb[]` columns read and take it (PostgreSQL casts the bound `jsonb[]` on assignment).
 SQLite has no arrays: reading or binding one is `Unsupported`.
+
+## 430. Raw statements: an empty read keeps its columns, `exec_query`, `insert` (IN, D776)
+
+`raw::exec_query(sql)` is Rails' `exec_query`: a read returns a `ResultSet` whose `column_names()`
+are right even with no rows (the columns of an empty `SELECT` are probed, on SQLite and PostgreSQL);
+a write returns an empty set with `affected_rows`; a statement with `RETURNING` returns its rows.
+`raw::insert(sql)` returns the new id: `.returning("id")` appends `RETURNING "id"`,
+`.read_back(table, "id")` is `insert_returning: false` (the connection's counter is read after the
+insert, so use one pinned connection), and `.id_value(n)` passes a caller-chosen id through.
+
+```rust,ignore
+let rs = raw::exec_query("SELECT id, title FROM posts WHERE 1 = 0").run(&db).await?;
+assert_eq!(rs.column_names(), ["id", "title"]);
+let id = raw::insert("INSERT INTO posts (title) VALUES ('a')").returning("id").run(&db).await?;
+```
+
+## 431. Lenient `UuidAttr` and `ArrayAttr<T>` casts (IN, D777)
+
+`Attr<UuidAttr>::cast(text)` is PostgreSQL's uuid cast: braces, a hyphen after any group of four
+digits, any case and no hyphens all give the same `Uuid`; a blank or invalid string is `None`.
+`Attr<ArrayAttr<T>>::cast("{1,2,3}")` reads an array literal and casts each element by `T`
+(`""` and a non-literal give `[]`; `NULL` elements are left out). `parse_uuid_lenient` and
+`parse_pg_array_literal` are the underlying parsers.

@@ -2,7 +2,7 @@
 //! The cast is dialect-free; the round trip runs on SQLite (text storage via json) and PG.
 
 use loco_orm::types::{
-    parse_pg_array_literal, parse_uuid_lenient, Attr, ArrayAttr, IntegerAttr, StringAttr, UuidAttr,
+    parse_pg_array_literal, parse_uuid_lenient, ArrayAttr, Attr, IntegerAttr, StringAttr, UuidAttr,
 };
 use loco_orm::Uuid;
 
