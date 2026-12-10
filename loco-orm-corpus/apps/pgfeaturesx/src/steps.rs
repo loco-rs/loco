@@ -67,7 +67,11 @@ async fn f02(db: &Db) -> Value {
 
 /// A key or predicate without spaces, parentheses, quotes and casts.
 fn squash(text: &str) -> String {
-    text.replace("::text", "").chars().filter(|c| c.is_ascii_alphanumeric() || *c == '=' || *c == '_').collect::<String>().to_lowercase()
+    text.replace("::text", "")
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '=' || *c == '_')
+        .collect::<String>()
+        .to_lowercase()
 }
 
 /// F03 the indexes the reflection reports.
@@ -82,7 +86,12 @@ async fn f03(db: &Db) -> Value {
             .into_iter()
             .filter(|i| i.name.starts_with("uniq_"))
             .map(|i| {
-                let key: Vec<String> = i.columns.iter().chain(i.expressions.iter()).map(|c| squash(c)).collect();
+                let key: Vec<String> = i
+                    .columns
+                    .iter()
+                    .chain(i.expressions.iter())
+                    .map(|c| squash(c))
+                    .collect();
                 json!([i.name, i.unique, key, i.where_clause.map(|w| squash(&w))])
             })
             .collect();
@@ -119,9 +128,16 @@ async fn f05(db: &Db) -> Value {
     if !pg(db) {
         return na();
     }
-    Label::new().name(Citext::new("abc")).create(db).await.unwrap();
+    Label::new()
+        .name(Citext::new("abc"))
+        .create(db)
+        .await
+        .unwrap();
     let dup = Label::new().name(Citext::new("ABC")).create(db).await;
-    let found = Label::filter(Label::name.eq(Citext::new("ABC"))).all(db).await.unwrap();
+    let found = Label::filter(Label::name.eq(Citext::new("ABC")))
+        .all(db)
+        .await
+        .unwrap();
     json!({"dup": label(&dup), "found": found.iter().map(|l| l.name.0.clone()).collect::<Vec<_>>()})
 }
 
@@ -131,18 +147,27 @@ async fn f06(db: &Db) -> Value {
         return na();
     }
     for p in ["top", "top.science", "top.science.astronomy", "top.hobbies"] {
-        Node::new().path(Ltree::parse(p).unwrap()).create(db).await.unwrap();
+        Node::new()
+            .path(Ltree::parse(p).unwrap())
+            .create(db)
+            .await
+            .unwrap();
     }
-    let ids = |rows: Vec<Node>| rows.into_iter().map(|n| n.path.as_str().to_owned()).collect::<Vec<_>>();
+    let ids = |rows: Vec<Node>| {
+        rows.into_iter()
+            .map(|n| n.path.as_str().to_owned())
+            .collect::<Vec<_>>()
+    };
     let under = Node::filter(Node::path.descendant_of(Ltree::parse("top.science").unwrap()))
         .order_by(Node::id)
         .all(db)
         .await
         .unwrap();
-    let above = Node::filter(Node::path.ancestor_of(Ltree::parse("top.science.astronomy").unwrap()))
-        .order_by(Node::id)
-        .all(db)
-        .await
-        .unwrap();
+    let above =
+        Node::filter(Node::path.ancestor_of(Ltree::parse("top.science.astronomy").unwrap()))
+            .order_by(Node::id)
+            .all(db)
+            .await
+            .unwrap();
     json!({"descendants": ids(under), "ancestors": ids(above)})
 }

@@ -18,6 +18,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2302 | XD | guide claims audit (queue 21): 11 comparing sentences checked against Rails; one stale (`take` exists), none contradict Rails | decisions/D2302.md |
 | D2301 | XD | corpus app `upsertx` (insert_all skip, upsert_all default/update_only/by other index/returning/expression): 7 steps, 0 diffs SQLite and PG | decisions/D2301.md |
 | D2300 | XD | corpus app `timestampsx` (created_on/updated_on, several updated columns, touch: false, update_columns, insert_all/upsert_all stamping): 7 steps, 0 diffs SQLite and PG; finding: Rails bulk writes stamp with the DB clock | decisions/D2300.md |
+| D1947 | selectx: partial select with loads is a compile error; distinct+order on PG fails as in Rails | coordinator |
 | D1946 | Create through a skipping around stays a halt: no M before INSERT (Rust-forced) | coordinator |
 | D1945 | Recording Rails traces unparked (owner); XK is the single recorder; pool grows to XA-XN | coordinator |
 | D3000 | XK | Adapter traces recorded (18 files, 173 oracle-trace rows have traces; sqlite+pg); status flip waits for an `adapters` area | decisions/D3000.md |

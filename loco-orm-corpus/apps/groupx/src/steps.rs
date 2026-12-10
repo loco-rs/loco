@@ -85,21 +85,27 @@ async fn gx02(db: &Db) -> Value {
 
 /// GX03: aggregates grouped by two columns.
 async fn gx03(db: &Db) -> Value {
-    let rows: Vec<(String, Option<i32>, Option<i64>, Option<f64>, Option<Decimal>, Option<Decimal>)> =
-        Book::query()
-            .group_by((Book::genre, Book::year))
-            .select((
-                Book::genre,
-                Book::year,
-                sum(Book::pages),
-                avg(Book::pages),
-                min(Book::price),
-                max(Book::price),
-            ))
-            .order_by((Book::genre, Book::year))
-            .all(db)
-            .await
-            .unwrap();
+    let rows: Vec<(
+        String,
+        Option<i32>,
+        Option<i64>,
+        Option<f64>,
+        Option<Decimal>,
+        Option<Decimal>,
+    )> = Book::query()
+        .group_by((Book::genre, Book::year))
+        .select((
+            Book::genre,
+            Book::year,
+            sum(Book::pages),
+            avg(Book::pages),
+            min(Book::price),
+            max(Book::price),
+        ))
+        .order_by((Book::genre, Book::year))
+        .all(db)
+        .await
+        .unwrap();
     json!(rows
         .into_iter()
         .map(|(g, y, s, a, lo, hi)| json!([g, y, s, f(a), d(lo), d(hi)]))

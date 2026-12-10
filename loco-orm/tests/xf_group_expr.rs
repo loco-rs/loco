@@ -21,7 +21,10 @@ fn grouped_arithmetic_is_inlined_and_ungrouped_is_bound() {
             .order_by(Book::year / 10)
             .to_sql(dialect)
             .unwrap();
-        assert!(!grouped.contains('?') && !grouped.contains('$'), "{grouped}");
+        assert!(
+            !grouped.contains('?') && !grouped.contains('$'),
+            "{grouped}"
+        );
         assert_eq!(grouped.matches("/ 10").count(), 3, "{grouped}");
         let plain = Book::filter((Book::year / 10).gt(1))
             .to_sql(dialect)
@@ -44,10 +47,12 @@ async fn postgres_groups_by_an_expression() {
         .run(&db)
         .await
         .unwrap();
-    loco_orm::raw::execute("INSERT INTO xf_group_books (year) VALUES (1991), (1995), (2003), (NULL)")
-        .run(&db)
-        .await
-        .unwrap();
+    loco_orm::raw::execute(
+        "INSERT INTO xf_group_books (year) VALUES (1991), (1995), (2003), (NULL)",
+    )
+    .run(&db)
+    .await
+    .unwrap();
     let rows: Vec<(Option<i32>, i64)> = Book::query()
         .group_by(Book::year / 10)
         .select((Book::year / 10, count()))
