@@ -2027,3 +2027,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D972 | RF | ignore_case encrypted attributes: IgnoreCase<Folded, Original> pair over the original_* column | decisions/D972.md |
 | D973 | RF | encryption row tests: message, properties, serializer, support_unencrypted_data | decisions/D973.md |
 | D693 | EA | schema_search_path (ConnectOptions + Schema::set_schema_search_path) and qualified column keys (typed, already worked); schema_test rows stay deferred for want of a PG trace | decisions/D693.md |
+| D678 | PY | KPI 16 round: new `newsroom` corpus app (17 steps, SQLite + PG, 0 differences vs ActiveRecord); 0 loco-orm defects, 5 workload mistakes; gap G1 typed full-text match/rank = deferred | decisions/D678.md |
