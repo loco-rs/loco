@@ -1342,7 +1342,13 @@ impl<M: Model> Chain<M> {
     }
 
     /// Run the list in Rails' order. The first error stops the chain.
-    fn settled(&self, list: &[(Vec<Op>, Settled<M>)], row: &M, op: Op, in_order: bool) -> Result<()> {
+    fn settled(
+        &self,
+        list: &[(Vec<Op>, Settled<M>)],
+        row: &M,
+        op: Op,
+        in_order: bool,
+    ) -> Result<()> {
         let run = |(on, callback): &(Vec<Op>, Settled<M>)| {
             if on.is_empty() || on.contains(&op) {
                 callback(row, op)

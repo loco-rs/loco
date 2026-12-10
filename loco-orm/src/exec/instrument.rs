@@ -146,7 +146,9 @@ impl Hooks {
     /// Whether `after_commit` / `after_rollback` callbacks of one event run in the order they were
     /// written (Rails `run_after_transaction_callbacks_in_order_defined`).
     pub fn commit_in_order(&self) -> bool {
-        !self.commit_reverse.load(std::sync::atomic::Ordering::Relaxed)
+        !self
+            .commit_reverse
+            .load(std::sync::atomic::Ordering::Relaxed)
     }
 
     pub fn set_commit_in_order(&self, on: bool) {
