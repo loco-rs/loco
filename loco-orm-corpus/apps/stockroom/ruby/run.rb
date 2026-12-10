@@ -9,6 +9,7 @@ path, *wanted = ARGV
 ActiveRecord.default_timezone = :utc
 require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path, timeout_ms: 5000)
+ActiveRecord.run_after_transaction_callbacks_in_order_defined = true # Rails 8.1 new-app default; loco-orm's pool default (D2108)
 IS_PG = DIALECT == :postgres
 
 unless IS_PG

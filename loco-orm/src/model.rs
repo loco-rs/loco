@@ -404,11 +404,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Ok(())
     }
     #[doc(hidden)]
-    fn __after_commit(&self, _op: Op) -> Result<()> {
+    fn __after_commit(&self, _op: Op, _in_order: bool) -> Result<()> {
         Ok(())
     }
     #[doc(hidden)]
-    fn __after_rollback(&self, _op: Op) -> Result<()> {
+    fn __after_rollback(&self, _op: Op, _in_order: bool) -> Result<()> {
         Ok(())
     }
 

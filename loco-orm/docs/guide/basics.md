@@ -1864,9 +1864,10 @@ is one statement and runs none (§8.2).
   `after_commit_on(&[Op::Delete], ..)` are Rails' `after_create_commit`,
   `after_update_commit` and `after_destroy_commit`, and `after_commit_on(&[Op::Create, Op::Update], ..)`
   is `after_save_commit`.
-- *Ordering.* They run in reverse registration order, as Rails' default;
-  `chain.commit_in_definition_order()` turns that off
-  (`run_after_transaction_callbacks_in_order_defined`).
+- *Ordering.* They run in the order written (`run_after_transaction_callbacks_in_order_defined`, true in
+  a new Rails 8.1 app). `ConnectOptions::run_after_transaction_callbacks_in_order_defined(false)` /
+  `Db::set_run_after_transaction_callbacks_in_order_defined(false)` give ActiveRecord's own reverse order;
+  `chain.commit_in_definition_order()` / `chain.commit_in_reverse_order()` decide for one model.
 - *Per transaction.* `tx.after_commit(|| ..)` and `tx.after_rollback(|| ..)` queue a closure
   on one transaction; inside a savepoint they are dropped (or run as rollbacks) with it.
 - *`after_all_transactions_commit`.* `db.after_commit(|| ..)` runs the closure at

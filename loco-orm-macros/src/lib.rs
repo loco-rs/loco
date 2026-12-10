@@ -5761,16 +5761,16 @@ impl<'a> Generator<'a> {
                     }
                     ::core::result::Result::Ok(())
                 }
-                fn __after_commit(&self, op: #p::Op) -> #p::Result<()> {
+                fn __after_commit(&self, op: #p::Op, in_order: bool) -> #p::Result<()> {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
-                        chain.__committed(self, op)?;
+                        chain.__committed(self, op, in_order)?;
                     }
                     <Self as #p::Callbacks>::after_commit(self, op);
                     ::core::result::Result::Ok(())
                 }
-                fn __after_rollback(&self, op: #p::Op) -> #p::Result<()> {
+                fn __after_rollback(&self, op: #p::Op, in_order: bool) -> #p::Result<()> {
                     let chained = if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
-                        chain.__rolled_back(self, op)
+                        chain.__rolled_back(self, op, in_order)
                     } else {
                         ::core::result::Result::Ok(())
                     };

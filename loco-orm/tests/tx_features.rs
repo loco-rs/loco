@@ -48,7 +48,9 @@ pub struct Note {
 
 impl Callbacks for Note {
     fn callbacks(chain: &mut Chain<Self>) {
+        // ActiveRecord's own order: a later `after_commit` runs first (D2108).
         chain
+            .commit_in_reverse_order()
             .try_before_commit(|_, _| {
                 ran("before_commit");
                 if boom() == 1 {
