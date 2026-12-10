@@ -1093,3 +1093,31 @@ set_create_unlogged_tables(false);
 (`Error::Unsupported` on SQLite); `schema.drop_domain(name, base)` is its inverse. Use the domain as a
 column with `t.composite(col, "custom_money")` (it names any PostgreSQL type); the model field takes the
 base type's Rust type (`Option<Decimal>`), so a domain column reads and writes like its base type.
+
+`schema.create_range_type(name, subtype, subtype_diff, collation)` creates a PostgreSQL range over a subtype of
+your own, `CREATE TYPE name AS RANGE (subtype = ..)` (`Error::Unsupported` on SQLite). `subtype_diff` names the
+difference function a GiST index uses, and `collation` the one a text subtype compares under; pass `None` for
+either to leave it out. `schema.drop_range_type(..)` is its inverse and takes the same four arguments, so a
+`change` body that creates the type can be reverted. Use the type as a column with `t.composite(col, name)`,
+and a `PgRange<CustomRange<R>>` field on the model (`querying.md`, custom ranges).
+
+```rust
+# use loco_orm::migrate::prelude::*;
+# use loco_orm::migrate::ColType;
+struct AddFloatRange;
+impl Change for AddFloatRange {
+    fn change(&self, s: &mut Schema) {
+        s.create_range_type("floatrange", ColType::Double, Some("float8mi"), None);
+        s.create_table("readings", |t| {
+            t.id();
+            t.composite("span", "floatrange").null();
+        });
+    }
+}
+
+// To drop it by hand, give the same arguments as the create.
+fn down(s: &mut Schema) {
+    s.drop_table("readings");
+    s.drop_range_type("floatrange", ColType::Double, Some("float8mi"), None);
+}
+```
