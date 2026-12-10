@@ -9324,9 +9324,11 @@ SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is
 
 A `jdbc:` or `http(s)://` URL is not interpreted: it stays as given in `DatabaseUrl::verbatim` (Rails keeps it under `url`) and every other part is empty. Any other unknown scheme is an `Error::Configuration`.
 
-A bracketed IPv6 host keeps its colons (`postgres://[::1]:5432/db`, with or without a port). A scheme may contain `-`, `+` and `.` (`postgres-extended://` is read as a scheme, then refused as an unknown adapter). `sqlite3://localhost/foo.db` has host `localhost` and database `/foo.db`. `u.param_as::<u32>("pool")?` reads a query parameter as a typed value: `Ok(None)` when absent, an `Error::Configuration` naming the key when it does not parse.
+A bracketed IPv6 host (`postgres://[::1]:5432/db`, with or without a port) is read as host `::1`, brackets dropped. A hyphenated scheme is read as a scheme, then refused as an unknown adapter named with underscores (`postgres-extended://` is the `postgres_extended` adapter). `sqlite3://localhost/foo.db` has host `localhost` and database `/foo.db`. `u.param_as::<u32>("pool")?` reads a query parameter as a typed value: `Ok(None)` when absent, an `Error::Configuration` naming the key when it does not parse.
 
 A custom scheme can be an alias of a built-in adapter: `let adapters = Adapters::new().alias("postgres-extended", Dialect::Postgres);` then `DatabaseUrl::parse_with(url, &adapters)?` reads `postgres-extended://…` as PostgreSQL (`DatabaseUrl::parse` uses an empty registry).
+
+An environment given as a URL (Rails `url:` sub-key) is `DatabaseConfigs::new().env_url("production", "postgres://prod/app")?`. Such an entry is already the whole answer: a `DATABASE_URL` passed to `resolve` is not laid over it, whereas over an `env(..)` entry it is. `configs.resolve_all("production", found.as_deref())?` returns every environment's settings with `DATABASE_URL` applied to the current one only, so another environment (including a `url:` one) is never trampled.
 
 ## 174. Pool keys as values, `PoolSettings` (ST, D1002)
 
@@ -13261,6 +13263,112 @@ assert_eq!(r.unwrap_err().label(), "statement_timeout");
 A `timestamp(6)` column (no zone) maps to `chrono::NaiveDateTime`; `Timestamp` is `timestamptz` and fails to decode a
 zoneless column. No library change was needed.
 
+## 307. Concurrency stress on PostgreSQL (ST, D1412)
+
+`tests/st_stress_pg.rs` (needs `ORM_PG_URL`) drives the pool with futures joined by `futures::future::join_all` (no
+`tokio::spawn`). Checked, all green: `eager_load` is one `SELECT` for 30 parents; `EXPLAIN` through `Query::explain`
+shows `Seq Scan` on an unindexed foreign key and an index scan after `CREATE INDEX` (`t.references` adds the index,
+`t.foreign_key` alone does not, as in Rails); opposite-order transfers deadlock and `TxOptions::retry(Retry::times(n))`
+re-runs them with the total conserved; `with_lock` and `update_counters` lose no increment; `create_or_find_by` under a
+24-way unique race creates once; racing `#[lock_version]` writers are one winner and the rest `stale`;
+`SERIALIZABLE` + retry prevents write skew; a transaction future dropped mid-block releases its row lock and leaves
+no `idle in transaction` session; a server-cancelled statement does not leak its timeout to the pool; a two-connection
+pool queues twelve transactions. No library bug was found.
+
+## 308. Roles and shards (ST, D1413)
+
+Rails' `connects_to` + `connected_to(role:, shard:)` as values. A `Registry` maps a `Base` (the family of models
+that share a `connects_to`) and a `ShardKey` to a `Db`; the `Db` already owns the writing pool and, with
+`replica_url`, the reading pool, so there is no extra pool layer. A `Scope` is an immutable stack of swaps; each
+call returns a new scope, so nesting is just building on an outer value and nothing needs restoring.
+
+```rust,ignore
+const PRIMARY: Base = Base("primary");
+const SECONDARY: Base = Base("secondary");
+let registry = Registry::new()
+    .connect(PRIMARY, ShardKey::DEFAULT, primary_db)
+    .connect(PRIMARY, ShardKey("one"), primary_one_db)
+    .connect(SECONDARY, ShardKey::DEFAULT, secondary_db);
+
+let scope = Scope::new().role(Role::Writing);                     // everything
+let scope = scope.on(&[PRIMARY]).connected_to(Role::Reading, ShardKey("one")); // one base
+let users = registry.route(PRIMARY, &scope)?;     // Routed: reads the shard-one replica
+User::query().all(&users).await?;                 // fine
+User::new().name("x").create(&users).await;       // Err(Error::ReadOnly): reading implies preventing_writes
+let audit = registry.route(SECONDARY, &scope)?;   // still writing on its default shard
+```
+
+`on(&[A, B])` is `connected_to_many`; `role_preventing(role, bool)` is `connected_to(prevent_writes:)`;
+`prohibit_shard_swapping()` makes a later shard swap on those bases `Error::Configuration("cannot swap ..")`.
+Per-model swapping is choosing which `Routed` you pass to a call. `tests/st_roles.rs` runs the
+`connection_swapping_nested_test` scenarios on SQLite and PostgreSQL.
+
+## 309. Structure dump: schema selection and per-driver flags (ST, D1414)
+
+`structure::dump` / `load_with` take typed options instead of Rails' `ENV` and hashes. Rails' `schema_search_path`
+and `dump_schemas` are `search_path` and `all_schemas`; the hash form of `structure_dump_flags` is `driver_flags`,
+keyed by `Dialect`, where only the entry for the database in use is passed on and another driver's is ignored.
+
+```rust,ignore
+let options = StructureDump {
+    search_path: vec!["public".into(), "audit".into()], // pg_dump -n public -n audit
+    driver_flags: vec![
+        (Dialect::Postgres, vec!["--no-comments".into()]),
+        (Dialect::Sqlite, vec![]),                         // ignored on PostgreSQL
+    ],
+    ..StructureDump::default()
+};
+structure::dump(&url, &path, &options).await?;
+// `schemas: vec![..]` wins over `search_path`; `all_schemas: true` ignores both.
+```
+
+`tests/st_structure_flags.rs` runs the `postgresql_rake_test` flag rows on both dialects; SQLite ignores every
+PostgreSQL-only option.
+
+## §510 DISTINCT with ORDER BY on another column
+
+PostgreSQL refuses `SELECT DISTINCT title ... ORDER BY updater_id`. The renderer adds the order column to the select
+list as `alias_N` (as Rails' `columns_for_distinct` does); decoding ignores the extra column.
+
+```rust,no_run
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let titles: Vec<String> = Book::query().distinct().select(Book::title)
+    .order_by(Book::price.desc()).all(db).await?;
+# let _ = titles;
+# Ok(()) }
+```
+
+Note that the extra column takes part in the distinct, as it does in Rails.
+
+## §511 Truncating tables
+
+```rust,no_run
+# use loco_orm::migrate::DatabaseTasks;
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+DatabaseTasks::truncate_model::<Book>(db).await?;                // one model's table
+DatabaseTasks::truncate_tables(db, &["books", "reviews"]).await?; // several at once
+# Ok(()) }
+```
+
+PostgreSQL truncates in one statement with `RESTART IDENTITY CASCADE`; SQLite deletes the rows and clears the
+`AUTOINCREMENT` counters. A table with a text primary key just empties.
+
+## 512. Editing an array column (ST, D1420)
+
+Rails' `x.tags << "three"; x.save!` changes the array in place. A record here never changes, so copy the array, edit
+the copy and set it on a changeset; the changeset compares it with the stored row and updates only if it differs.
+
+> Syntax sketch, not compiled (the bookstore has no array column); `tests/st_array_mutate.rs` runs it.
+```rust,ignore
+let mut tags = x.tags.clone();
+tags.push("three".to_string());
+let change = x.change().tags(tags);
+assert!(change.is_changed());
+let x = change.update(&db).await?;
+```
+
 ## 414. Typed operator traits in the prelude (HP, D1160)
 
 Every operator trait below is re-exported from `loco_orm::prelude::*`; import the prelude and call the method on a typed column. Each is a plain trait method, so a column of the wrong type does not compile.
@@ -14334,14 +14442,14 @@ assert!(q.to_sql(Dialect::Postgres)?.contains("trunc("));
 # Ok(()) }
 ```
 
-## 501. Infinity strings (D789)
+## 501. Infinity strings (D1825)
 
 `Infinitable<T>` implements `FromStr`: `"infinity"` and `"-infinity"` (any case) become the infinities and
 anything else parses as `T`, which is Rails' string cast on a date or datetime column. Floats take
 `"Infinity"`, `"-Infinity"` and `"NaN"` through `str::parse::<f64>()`. `timestamp` and `timestamptz` columns
 (`Infinitable<NaiveDateTime>`, `Infinitable<Timestamp>`) round trip, filter and `update_all` like dates.
 
-## 502. Money casts, network dirty tracking (D790, D791)
+## 502. Money casts, network dirty tracking (D1826, D791)
 
 `Money::cast("$12.345.678,12")` is Rails' money string cast: either decimal mark, `$`, a leading `-` or
 parentheses for a negative amount, and zero for anything else. It runs in linear time, so a hostile

@@ -112,7 +112,8 @@ async fn conditional_clause_guards_a_change_table_block() {
         // Without the conditional, removing a missing column fails (below).
     }
     for db in dbs("ar_change_table_strict").await {
-        // SQLite rebuilds the table, which does not look at what it drops.
+        // SQLite rebuilds the table, which does not look at what it drops (Rails:
+        // `assert_nothing_raised` on SQLite3Adapter, migration_test L283; D1829).
         if db.dialect() != loco_orm::Dialect::Postgres {
             continue;
         }

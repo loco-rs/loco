@@ -453,18 +453,18 @@ async fn type_cast_for_schema_defaults_round_trip_through_dump() {
         .await
         .unwrap()
         .render();
-    // Every default is a literal in the dump (valid migration source), in PostgreSQL's range text.
+    // Every default is a typed range value in the dump, as Rails dumps a Ruby Range (D1990).
     for line in [
-        r#"t.int4range("ints").default_sql("'[1,10)'");"#,
-        r#"t.int4range("endless").default_sql("'[1,)'");"#,
-        r#"t.int4range("beginless").default_sql("'(,11)'");"#,
-        r#"t.numrange("nums").default_sql("'[1.5,2.5)'");"#,
-        r#"t.daterange("dates").default_sql("'[2024-01-01,2025-01-01)'");"#,
-        r#"t.daterange("open_dates").default_sql("'[-infinity,2025-01-01)'");"#,
-        r#"t.daterange("late_dates").default_sql("'[2024-01-01,infinity)'");"#,
-        r#"t.daterange("nil_dates").default_sql("'(,2025-01-01)'");"#,
-        r#"t.tsrange("stamps").default_sql("'[\"2024-01-01 00:00:00\",\"2025-01-01 00:00:00\")'");"#,
-        r#"t.tstzrange("zoned").default_sql("'[\"2024-01-01 00:00:00+00\",\"2025-01-01 00:00:00+00\")'");"#,
+        r#"t.int4range("ints").default(loco_orm::pg::PgRange::<i32>::from(1_i32..10_i32));"#,
+        r#"t.int4range("endless").default(loco_orm::pg::PgRange::<i32>::from(1_i32..));"#,
+        r#"t.int4range("beginless").default(loco_orm::pg::PgRange::<i32>::from(..11_i32));"#,
+        r#"t.numrange("nums").default(loco_orm::pg::PgRange::<loco_orm::Decimal>::from(loco_orm::Decimal::new(15_i64, 1)..loco_orm::Decimal::new(25_i64, 1)));"#,
+        r#"t.daterange("dates").default(loco_orm::pg::PgRange::<loco_orm::Date>::from(loco_orm::Date::from_ymd_opt(2024, 1, 1).expect("date")..loco_orm::Date::from_ymd_opt(2025, 1, 1).expect("date")));"#,
+        r#"t.daterange("open_dates").default(loco_orm::pg::PgRange::<loco_orm::pg::Infinitable<loco_orm::Date>>::from(loco_orm::pg::Infinitable::NegInfinity.."#,
+        r#"t.daterange("late_dates").default(loco_orm::pg::PgRange::<loco_orm::pg::Infinitable<loco_orm::Date>>::from(loco_orm::pg::Infinitable::Finite("#,
+        r#"t.daterange("nil_dates").default(loco_orm::pg::PgRange::<loco_orm::Date>::from(..loco_orm::Date::from_ymd_opt(2025, 1, 1).expect("date")));"#,
+        r#"t.tsrange("stamps").default(loco_orm::pg::PgRange::<loco_orm::NaiveDateTime>::from("#,
+        r#"t.tstzrange("zoned").default(loco_orm::pg::PgRange::<loco_orm::Timestamp>::from("#,
     ] {
         assert!(dump.contains(line), "missing {line} in\n{dump}");
     }

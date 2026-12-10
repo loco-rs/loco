@@ -237,3 +237,74 @@ async fn a_later_probe_sees_the_earlier_operations_of_its_migration() {
         }
     }
 }
+
+fn constrained(s: &mut Schema) {
+    s.create_table("owners", |t| {
+        t.id();
+    });
+    s.create_table("items", |t| {
+        t.id();
+        t.integer("owner_id").null();
+        t.integer("price").null();
+        t.integer("qty").null();
+        t.foreign_key("owner_id", "owners", "id");
+        t.check("price_ok", "price >= 0");
+    });
+}
+
+fn probing(s: &mut Schema) {
+    s.change_table("items", |t| {
+        note("fk to owners", t.foreign_key_exists("owners"));
+        note("fk to nobody", t.foreign_key_exists("nobody"));
+        note("fk on owner_id", t.foreign_key_exists_on("owner_id"));
+        note("fk on qty", t.foreign_key_exists_on("qty"));
+        note("check price_ok", t.check_constraint_exists("price_ok"));
+        note("check qty_ok", t.check_constraint_exists("qty_ok"));
+        t.check("qty_ok", "qty >= 0");
+        note(
+            "check qty_ok after add",
+            t.check_constraint_exists("qty_ok"),
+        );
+        t.remove_check("price_ok", "price >= 0");
+        note(
+            "check price_ok after remove",
+            t.check_constraint_exists("price_ok"),
+        );
+        t.foreign_key("qty", "owners", "id");
+        note("fk on qty after add", t.foreign_key_exists_on("qty"));
+        t.remove_foreign_key("owner_id", "owners", "id");
+        note(
+            "fk on owner_id after remove",
+            t.foreign_key_exists_on("owner_id"),
+        );
+        note("fk to owners after", t.foreign_key_exists("owners"));
+    });
+}
+
+#[tokio::test]
+async fn foreign_key_and_check_probes_see_the_live_schema_and_the_block() {
+    for db in dbs("ar_change_exists_fk").await {
+        answers();
+        Migrator::new(&db, two(F(constrained), F(probing)))
+            .up()
+            .await
+            .unwrap();
+        let seen = answers();
+        let d = db.dialect();
+        for (what, want) in [
+            ("fk to owners", true),
+            ("fk to nobody", false),
+            ("fk on owner_id", true),
+            ("fk on qty", false),
+            ("check price_ok", true),
+            ("check qty_ok", false),
+            ("check qty_ok after add", true),
+            ("check price_ok after remove", false),
+            ("fk on qty after add", true),
+            ("fk on owner_id after remove", false),
+            ("fk to owners after", true),
+        ] {
+            assert_eq!(seen[what], want, "{d:?} {what}: {seen:?}");
+        }
+    }
+}

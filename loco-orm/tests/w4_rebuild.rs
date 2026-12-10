@@ -61,24 +61,31 @@ async fn titles(db: &Db) -> Vec<(String, String)> {
 async fn data_indexes_and_views_survive() {
     let db = seeded().await;
     let before = titles(&db).await;
-    let migrations = Migrations::new().add(1, "base", F(base)).add(
-        2,
-        "rebuilds",
-        F(|s| {
-            s.change_null("posts", "body", false)
-                .backfill(String::new());
-            s.change_default("authors", "rank", 1, 5);
-            s.add_check("authors", "rank_positive", "rank > 0");
-            s.remove_column_with("posts", "title_upper", |c| {
-                c.string().null();
-            });
-        }),
-    );
-    // The column removed on `up` must exist first.
-    raw::execute("ALTER TABLE posts ADD COLUMN title_upper VARCHAR NULL")
-        .run(&db)
-        .await
-        .unwrap();
+    // The column removed on `up` is added by a migration, so the replayed schema knows it.
+    let migrations = Migrations::new()
+        .add(1, "base", F(base))
+        .add(
+            2,
+            "title_upper",
+            F(|s| {
+                s.add_column("posts", "title_upper", |c| {
+                    c.string().null();
+                });
+            }),
+        )
+        .add(
+            3,
+            "rebuilds",
+            F(|s| {
+                s.change_null("posts", "body", false)
+                    .backfill(String::new());
+                s.change_default("authors", "rank", 1, 5);
+                s.add_check("authors", "rank_positive", "rank > 0");
+                s.remove_column_with("posts", "title_upper", |c| {
+                    c.string().null();
+                });
+            }),
+        );
     let m = Migrator::new(&db, migrations);
     m.up().await.unwrap();
     assert_eq!(titles(&db).await, before);

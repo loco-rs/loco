@@ -34,7 +34,8 @@ async fn migrate(db: &Db, version: i64, f: F) {
 
 async fn relations(db: &Db, name: &str) -> i64 {
     raw::query::<(i64,)>(&format!(
-        "SELECT count(*) FROM pg_class WHERE relname = '{name}' AND relkind IN ('i', 'S')"
+        "SELECT count(*) FROM pg_class WHERE relname = '{name}' AND relkind IN ('i', 'S') \
+         AND relnamespace = current_schema()::regnamespace"
     ))
     .one(db)
     .await
@@ -49,6 +50,12 @@ async fn rename_table_renames_pk_objects_on_postgres() {
     };
     let db = Db::connect(&url).await.unwrap();
     raw::execute("CREATE EXTENSION IF NOT EXISTS pgcrypto")
+        .run(&db)
+        .await
+        .unwrap();
+    // An install left in `public` is not on this test's search_path: start from none, so the
+    // extension is created in the test schema.
+    raw::execute("DROP EXTENSION IF EXISTS \"uuid-ossp\" CASCADE")
         .run(&db)
         .await
         .unwrap();

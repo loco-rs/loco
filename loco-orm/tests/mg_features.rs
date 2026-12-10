@@ -178,7 +178,14 @@ async fn remove_missing_column_without_if_exists_is_an_error_but_with_it_is_not(
         )
         .up()
         .await;
-        assert!(r.is_err(), "{:?}", db.dialect());
+        // PostgreSQL raises; SQLite rebuilds the table and drops nothing, as Rails does
+        // (migration_test L283 `assert_nothing_raised` on SQLite3Adapter, D1829).
+        assert_eq!(
+            r.is_err(),
+            db.dialect() == Dialect::Postgres,
+            "{:?}",
+            db.dialect()
+        );
         Migrator::new(
             &db,
             Migrations::new().add(3, "fine", F(|s| s.remove_column_if_exists("t", "nope"))),

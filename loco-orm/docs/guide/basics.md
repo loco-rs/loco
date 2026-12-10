@@ -679,8 +679,9 @@ not given a body (`on_conflict(..).run(db)`) does not compile.
 
 ### 5.4 Delete
 
-`delete` borrows the record, so `record.id` is still readable afterwards, for example to
-check that `find` now answers not-found.
+`delete` takes the record by value: Rails freezes a destroyed record, so writing to it or
+deleting it again is a compile error here (D1830). Read `record.id` first if you need it, for
+example to check that `find` now answers not-found.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -2189,15 +2190,16 @@ if let Error::Validation(errors) = err {
 # }
 ```
 
-**`delete` and `change` borrow the record.** Its fields stay readable afterwards, and
-`account.change().balance(account.balance - amount)` is one expression.
+**`change` borrows the record; `delete` consumes it.** After `change` the fields stay readable,
+and `account.change().balance(account.balance - amount)` is one expression. A deleted record
+is gone (Rails freezes it), so keep what you need from it before `delete`.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, book: Book, other: Book) -> Result<()> {
 let book = book.change().year_published(book.year_published + 1).update(db).await?;
 let gone = other.id;
-other.delete(db).await?;                         // `other` is still readable here
+other.delete(db).await?;                         // `other` is moved; `gone` kept its id
 let again = Book::find_by(Book::id.eq(gone), db).await?;
 # let _ = (book, again);
 # Ok(()) }

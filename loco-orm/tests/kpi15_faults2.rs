@@ -351,7 +351,7 @@ async fn cancelled_insert_many_is_all_or_nothing() {
     .run(&db)
     .await
     .unwrap();
-    let started = Instant::now();
+    let mut started = Instant::now();
     let mut dropped = 0;
     let mut finished = 0;
     for k in 0..24u32 {
@@ -376,7 +376,15 @@ async fn cancelled_insert_many_is_all_or_nothing() {
         })
         .await;
         drop(body);
-        check_all_or_nothing(&db, done, &mut dropped, &mut finished, &format!("poll {k}")).await;
+        check_all_or_nothing(
+            &db,
+            &mut started,
+            done,
+            &mut dropped,
+            &mut finished,
+            &format!("poll {k}"),
+        )
+        .await;
         assert!(started.elapsed() < BOUND * 6, "{:?}", started.elapsed());
     }
     // Timer cancellation: some land mid-run, some after the run, none leave a part.
@@ -393,7 +401,15 @@ async fn cancelled_insert_many_is_all_or_nothing() {
             }
             Err(_) => false,
         };
-        check_all_or_nothing(&db, done, &mut dropped, &mut finished, &format!("{ms} ms")).await;
+        check_all_or_nothing(
+            &db,
+            &mut started,
+            done,
+            &mut dropped,
+            &mut finished,
+            &format!("{ms} ms"),
+        )
+        .await;
     }
     assert!(dropped > 0, "no cancellation landed mid-run");
     recovered(&db, &watch).await;
@@ -405,6 +421,7 @@ async fn cancelled_insert_many_is_all_or_nothing() {
 /// After a drop: zero rows. After a finished run: all of them (then cleared for the next).
 async fn check_all_or_nothing(
     db: &Db,
+    started: &mut Instant,
     done: bool,
     dropped: &mut u32,
     finished: &mut u32,
@@ -437,6 +454,28 @@ async fn check_all_or_nothing(
             *dropped += 1;
         }
     }
+    // A COMMIT the dropped run had already sent can land after this count: read again until two
+    // reads match (5 s cap) so it cannot land after the TRUNCATE and pile onto the next round.
+    // The wait is not part of the timed region the caller bounds.
+    let settle = Instant::now();
+    let mut last = rows;
+    for _ in 0..50 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let now = raw::query::<(i64,)>("SELECT count(*) FROM kf2_bulk")
+            .one(db)
+            .await
+            .unwrap()
+            .0;
+        assert!(
+            now == 0 || now == i64::from(ROWS),
+            "{at}: a late commit left {now} row(s), a part of the batch"
+        );
+        if now == last {
+            break;
+        }
+        last = now;
+    }
+    *started += settle.elapsed();
     raw::execute("TRUNCATE kf2_bulk").run(db).await.unwrap();
 }
 

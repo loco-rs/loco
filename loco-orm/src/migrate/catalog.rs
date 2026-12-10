@@ -244,6 +244,9 @@ pub struct Catalog {
     tables: BTreeMap<String, Table>,
     enums: BTreeMap<String, Vec<String>>,
     views: BTreeMap<String, String>,
+    /// `CREATE TRIGGER` statements read from the live database, by table: a SQLite
+    /// rebuild drops them with the old table and replays them.
+    triggers: BTreeMap<String, Vec<String>>,
     /// Conditional operations (`if_exists`, `if_not_exists`) that did nothing,
     /// by object. Their inverse then does nothing either.
     skipped: BTreeSet<String>,
@@ -1056,6 +1059,9 @@ impl Catalog {
             let table = table.clone();
             let before = self.known(&table)?.def.clone();
             let indexes_before = self.known(&table)?.indexes.clone();
+            // A column the replayed schema does not know is still a rebuild, as in Rails
+            // (sqlite3_adapter `remove_column` -> `alter_table`): the copy leaves it out
+            // and nothing raises (migration_test L283, D1829 supersedes D2019 part 1).
             self.apply(op);
             if let DdlOp::RemoveColumn { name, .. } = op {
                 self.keep_narrowed_indexes(&table, name, indexes_before);
@@ -1121,7 +1127,11 @@ impl Catalog {
         def: TableDef,
         indexes: Vec<IndexDef>,
         views: Vec<(String, String)>,
+        triggers: Vec<String>,
     ) {
+        if !triggers.is_empty() {
+            self.triggers.insert(def.name.clone(), triggers);
+        }
         for (name, sql) in views {
             self.views.entry(name).or_insert(sql);
         }
@@ -1219,6 +1229,14 @@ impl Catalog {
             name: (*name).clone(),
             sql: (*sql).clone(),
         }));
+        // Triggers go with the dropped table; replay them on the new one.
+        out.extend(
+            self.triggers
+                .get(table)
+                .into_iter()
+                .flatten()
+                .map(|sql| DdlOp::Execute(sql.clone())),
+        );
         Ok(out)
     }
 

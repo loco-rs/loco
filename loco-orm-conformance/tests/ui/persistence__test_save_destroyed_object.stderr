@@ -1,4 +1,4 @@
-error[E0382]: use of moved value: `topic`
+error[E0382]: borrow of moved value: `topic`
   --> tests/ui/persistence__test_save_destroyed_object.rs:14:5
    |
 12 | async fn save(topic: Topic, db: &Db) -> Result<Topic> {
@@ -6,7 +6,7 @@ error[E0382]: use of moved value: `topic`
 13 |     topic.delete(db).await?;
    |           ---------- `topic` moved due to this method call
 14 |     topic.change().title("New Topic").update(db).await
-   |     ^^^^^ value used here after move
+   |     ^^^^^ value borrowed here after move
    |
 note: `delete` takes ownership of the receiver `self`, which moves `topic`
   --> $WORKSPACE/loco-orm/src/model.rs

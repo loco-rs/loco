@@ -1,4 +1,4 @@
-//! PostgreSQL index operator classes (Rails `schema_test` / `index_test` opclass rows, D792):
+//! PostgreSQL index operator classes (Rails `schema_test` / `index_test` opclass rows, D1827):
 //! `.opclass("col", "class")` renders after the column, reflects back from `pg_opclass`
 //! (default classes are not reported), and is written by the schema dump.
 

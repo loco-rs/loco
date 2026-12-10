@@ -347,7 +347,7 @@ with so the inverse can put them back) and the three column changes of §3.8:
 ignored"), and so does loco-orm: a column builder has no such method, and the option on an index, reference
 or foreign key made in a block is an error when the migration runs. Write Rails' conditional clause instead:
 `if t.column_exists("slug") { t.remove("slug"); }`. The `Schema` forms keep the options
-(`add_column_if_not_exists`, `remove_column_if_exists`, `add_index(..).if_not_exists()`). Removing a column that does not exist is an error on PostgreSQL (SQLite rebuilds the table and does not check). Each call is recorded as its own operation, in order
+(`add_column_if_not_exists`, `remove_column_if_exists`, `add_index(..).if_not_exists()`). Removing a column that does not exist is an error on PostgreSQL (the database's own "no such column"); SQLite rebuilds the table and drops nothing, as Rails does. Each call is recorded as its own operation, in order
 (`s.operations()` lists them):
 
 ```rust
@@ -378,10 +378,12 @@ error. On SQLite the three go through the table rebuild of §8.3. Outside a bloc
 takes the column's definition so it can be put back), `s.rename_column`,
 `s.drop_table` and `s.drop_table_with` (which takes the table's definition).
 
-**Asking the live schema.** `t.column_exists("c")` and `t.index_exists(["a", "b"])` (and
+**Asking the live schema.** `t.column_exists("c")`, `t.index_exists(["a", "b"])`,
+`t.foreign_key_exists("owners")` / `t.foreign_key_exists_on("owner_id")` and
+`t.check_constraint_exists("price_ok")` (and
 `s.column_exists(table, c)` / `s.index_exists(table, cols)` outside a block) answer from the
 database being migrated, so a migration can be re-run safely. Inside a block they also
-see the block's own earlier `column`, `remove`, `rename`, `index`, `remove_index`, `timestamps`, `references` and `morph` (and their removals).
+see the block's own earlier `column`, `remove`, `rename`, `index`, `remove_index`, `timestamps`, `references`, `morph`, `foreign_key` and `check` (and their removals).
 They answer `false` where there is no database (`Migrator::plan`, `recorded`, catalog
 replay), every probe also sees what the migration did earlier (tables made, dropped or renamed;
 columns and indexes added, removed or renamed), as in Rails where each operation runs at

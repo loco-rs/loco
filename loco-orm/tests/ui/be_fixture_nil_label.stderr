@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/be_fixture_nil_label.rs:12:29
+   |
+12 |     fixtures.get::<User, _>(None, db).await
+   |              -------------- ^^^^ expected `&str`, found `Option<_>`
+   |              |
+   |              arguments to this method are incorrect
+   |
+   = note: expected reference `&str`
+                   found enum `Option<_>`
+note: method defined here
+  --> src/fixtures.rs
+   |
+   |     pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M>
+   |                  ^^^
