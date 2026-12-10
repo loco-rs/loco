@@ -54,4 +54,3 @@ pub const ALL: &[(&str, Step)] = &[
     ("44", |db| Box::pin(crate::steps_w::s44(db))),
     ("45", |db| Box::pin(crate::steps_c::s45(db))),
 ];
-

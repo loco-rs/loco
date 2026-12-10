@@ -14,7 +14,7 @@ help: the trait `loco_orm::write::Assignable` is implemented for `person::name`
    |
  4 | #[model(table = "rr_people")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = note: required for `person::born_at` to implement `StampColumns<Person>`
+   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
 note: required by a bound in `Record::touch_columns::{anon_assoc#0}`
   --> src/model.rs
    |
@@ -38,7 +38,7 @@ help: the trait `loco_orm::write::Assignable` is implemented for `person::name`
    |
  4 | #[model(table = "rr_people")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = note: required for `person::born_at` to implement `StampColumns<Person>`
+   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
 note: required by a bound in `touch_columns`
   --> src/model.rs
    |
@@ -65,7 +65,7 @@ help: the trait `loco_orm::write::Assignable` is implemented for `person::name`
    |
  4 | #[model(table = "rr_people")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   = note: required for `person::born_at` to implement `StampColumns<Person>`
+   = note: required for `person::born_at` to implement `loco_orm::write::StampColumns<Person>`
 note: required by a bound in `touch_columns`
   --> src/model.rs
    |

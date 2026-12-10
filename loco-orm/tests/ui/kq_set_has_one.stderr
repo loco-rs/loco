@@ -13,7 +13,7 @@ note: expected this to be `BelongsToOf<'_, order::book>`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: expected struct `BelongsToOf<'_, order::book>`
               found struct `HasOneOf<'_, order::book>`
-note: required by a bound in `set`
+note: required by a bound in `loco_orm::write::PartialRow::set`
   --> src/write/assoc.rs
    |
    |     fn set<R>(self, _relation: R, target: &R::Target) -> Built<M>

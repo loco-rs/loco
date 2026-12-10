@@ -473,6 +473,54 @@ impl Pool {
         Ok(self.status().0)
     }
 
+    /// Ping every idle connection now and close the ones that fail (the work of one
+    /// keepalive tick). Returns how many were closed.
+    pub(crate) async fn ping_idle(&self) -> usize {
+        use sqlx::Connection as _;
+        macro_rules! ping {
+            ($pool:expr) => {{
+                let mut held = Vec::new();
+                while let Some(conn) = $pool.try_acquire() {
+                    held.push(conn);
+                }
+                let mut closed = 0;
+                for conn in &mut held {
+                    if conn.ping().await.is_err() {
+                        conn.close_on_drop();
+                        closed += 1;
+                    }
+                }
+                closed
+            }};
+        }
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => ping!(pool),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => ping!(pool),
+        }
+    }
+
+    /// Whether the pool was closed.
+    pub(crate) fn is_closed(&self) -> bool {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => pool.is_closed(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, _) => pool.is_closed(),
+        }
+    }
+
+    /// A handle to the same pool (the driver pools are reference counted).
+    pub(crate) fn share(&self) -> Self {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(pool) => Self::Sqlite(pool.clone()),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(pool, o) => Self::Postgres(pool.clone(), o.clone()),
+        }
+    }
+
     /// `(size, idle)`.
     pub(crate) fn status(&self) -> (u32, usize) {
         match self {

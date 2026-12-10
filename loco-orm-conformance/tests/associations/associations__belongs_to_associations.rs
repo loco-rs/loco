@@ -1648,3 +1648,107 @@ async fn associations__belongs_to_associations__test_clearing_an_association_cle
         &author.related(MpAuthor::post).first(&tx).await.unwrap(),
     );
 }
+
+/// `stale_target?` is the association proxy's own state; the typed form of the claim is that a
+/// read after the key moved answers the new owner (no proxy to go stale), and the "stale"
+/// predicate is the loaded key no longer matching the record's current key.
+#[tokio::test]
+async fn associations__belongs_to_associations__test_reassigning_the_parent_id_updates_the_object()
+{
+    use loco_orm_conformance::ar::eg::{EgClient, EgFirm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let client = EgClient::find(Id::new(3), &tx).await.unwrap();
+    let firm = client.related(EgClient::firm).first(&tx).await.unwrap();
+    let with_condition = client
+        .related(EgClient::firm_with_condition)
+        .first(&tx)
+        .await
+        .unwrap();
+    let current = |c: &EgClient, f: &Option<EgFirm>| f.as_ref().map(|f| f.id) == c.client_of;
+    check("L1294", &current(&client, &firm));
+    check("L1295", &current(&client, &with_condition));
+    check("L1296", &firm);
+    check("L1297", &with_condition);
+    let another = Id::<EgFirm>::new(4);
+    let client = client
+        .change()
+        .client_of(another)
+        .update(&tx)
+        .await
+        .unwrap();
+    check("L1301", &!current(&client, &firm));
+    check("L1302", &!current(&client, &with_condition));
+    let firm = client.related(EgClient::firm).first(&tx).await.unwrap();
+    let with_condition = client
+        .related(EgClient::firm_with_condition)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1303", &firm);
+    check("L1304", &with_condition);
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_reassignment_of_associated_id_updates_the_object(
+) {
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsorMf, AgSponsorMfTarget};
+    use loco_orm_conformance::ar::assoc::ah::AhMember;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let sid = Id::<AgSponsorMf>::new(258_575_788);
+    let load = || {
+        AgSponsorMf::query()
+            .with(AgSponsorMf::sponsorable)
+            .filter(AgSponsorMf::id.eq(sid))
+            .first(&tx)
+    };
+    let sponsor = load().await.unwrap().unwrap();
+    let held = sponsor.sponsorable().map(|r| r.ser());
+    check("L1351", &held.is_some());
+    check("L1352", &sponsor.sponsorable());
+    AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
+        .change()
+        .sponsorable(AgSponsorMfTarget::AhMember(Id::<AhMember>::new(2)))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let sponsor_after = load().await.unwrap().unwrap();
+    check(
+        "L1356",
+        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+    );
+    check("L1357", &sponsor_after.sponsorable());
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_polymorphic_reassignment_of_associated_type_updates_the_object(
+) {
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsorMf, AgSponsorMfTarget};
+    use loco_orm_conformance::ar::eg::EgFirm;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let sid = Id::<AgSponsorMf>::new(258_575_788);
+    let load = || {
+        AgSponsorMf::query()
+            .with(AgSponsorMf::sponsorable)
+            .filter(AgSponsorMf::id.eq(sid))
+            .first(&tx)
+    };
+    let sponsor = load().await.unwrap().unwrap();
+    let held = sponsor.sponsorable().map(|r| r.ser());
+    check("L1366", &held.is_some());
+    check("L1367", &sponsor.sponsorable());
+    AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
+        .change()
+        .sponsorable(AgSponsorMfTarget::EgFirm(Id::<EgFirm>::new(1)))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let sponsor_after = load().await.unwrap().unwrap();
+    check(
+        "L1371",
+        &(sponsor_after.sponsorable().map(|r| r.ser()) != held),
+    );
+    check("L1372", &sponsor_after.sponsorable());
+}

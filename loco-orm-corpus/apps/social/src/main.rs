@@ -18,7 +18,11 @@ async fn main() {
         std::process::exit(2);
     };
     let pg = path.starts_with("postgres");
-    let url = if pg { path.clone() } else { format!("sqlite:{path}") };
+    let url = if pg {
+        path.clone()
+    } else {
+        format!("sqlite:{path}")
+    };
     match cmd {
         "setup" => {
             let _ = std::fs::remove_file(path);

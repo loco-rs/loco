@@ -182,6 +182,7 @@ pub async fn migrate(db: &Db) {
 
 #[model]
 #[has_many(posts: Post, foreign_key = author_id)]
+#[has_many(followers: Follow, foreign_key = followee_id)]
 #[has_many(notifications: Notification, foreign_key = recipient_id)]
 pub struct User {
     pub id: Id<User>,
