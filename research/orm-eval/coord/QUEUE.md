@@ -228,4 +228,5 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 201. [ASSIGNED XJ] PG value types: deferred(pg-range) 47, pg-infinity 12, pg-network 9, pg-money 7, pg-interval 6, pg-citext 6 (about 87 rows).
 202. [ASSIGNED XE] Database tooling: deferred(prevent-writes) 41, sqlite-config 31, database-tasks 29, structure-dump 24, database-url 11 (about 136 rows), after 155.
 203. [ASSIGNED XG] Schema DDL: deferred(pg-schema-qualified) 21, change-table 18, generated-columns 17, pg-schema-ddl 11, pg-foreign-table 10, pg-extensions 9, db-error-classes 9, collation 8, pg-serial 6, pg-enum-ddl 6 (about 115 rows), after 194.
+204. [ASSIGNED XM] Every remaining small deferred group not covered by 201-203, encryption, oracle-trace, fixtures or pool-config (about 60 rows: list them with grep '^status = "deferred(' over loco-orm-conformance/manifest). Build, port, flip to port.
 
