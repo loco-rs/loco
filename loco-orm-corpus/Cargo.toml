@@ -214,3 +214,7 @@ path = "apps/attrtypes/src/main.rs"
 [[bin]]
 name = "joinsx"
 path = "apps/joinsx/src/main.rs"
+
+[[bin]]
+name = "querymethods"
+path = "apps/querymethods/src/main.rs"
