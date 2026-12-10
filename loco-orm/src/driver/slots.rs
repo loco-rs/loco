@@ -154,6 +154,16 @@ pub(crate) struct Stat {
     pub checkout_timeout: Duration,
 }
 
+/// What a maintenance step did to a slot's connection.
+enum Touch {
+    /// Nothing the slot's times should show.
+    Nothing,
+    /// It was just connected.
+    Connected,
+    /// It answered a ping.
+    Pinged,
+}
+
 /// A bookkeeping field of a slot a test may set (Rails `instance_variable_set`).
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Tweak {
@@ -888,7 +898,7 @@ impl<C: SlotConn> SlotPool<C> {
     async fn maintain<S, W>(&self, select: S, work: W) -> usize
     where
         S: Fn(&SlotInfo) -> bool,
-        W: for<'a> Fn(&'a mut Option<C>) -> Fut<'a, ()>,
+        W: for<'a> Fn(&'a mut Option<C>) -> Fut<'a, Touch>,
     {
         let mut done = Vec::new();
         loop {
@@ -913,14 +923,28 @@ impl<C: SlotConn> SlotPool<C> {
                 let conn = Self::take_raw(&mut state, id);
                 (id, conn)
             };
-            work(&mut conn).await;
+            let touched = work(&mut conn).await;
             done.push(id);
+            let now = self.inner.now();
             let mut state = lock(&self.inner.state);
             state.maintaining -= 1;
             if let Some(m) = state.metas.iter_mut().find(|m| m.id == id) {
                 match conn {
                     Some(c) => {
                         m.raw = Some(Box::new(c));
+                        match touched {
+                            Touch::Connected => {
+                                m.connected_since = Some(now);
+                                m.last_activity = Some(now);
+                                m.verified = true;
+                                m.allow_preconnect = true;
+                            }
+                            Touch::Pinged => {
+                                m.last_activity = Some(now);
+                                m.verified = true;
+                            }
+                            Touch::Nothing => {}
+                        }
                     }
                     None => {
                         m.connected_since = None;
@@ -949,6 +973,7 @@ impl<C: SlotConn> SlotPool<C> {
                     if let Some(c) = conn.take() {
                         c.close().await;
                     }
+                    Touch::Nothing
                 })
             },
         )
@@ -958,32 +983,22 @@ impl<C: SlotConn> SlotPool<C> {
     /// Rails `preconnect`: connect the slots that may preconnect and are not connected or verified.
     pub(crate) async fn preconnect(&self) -> usize {
         let connect = Arc::clone(&self.inner.connect);
-        let now = self.inner.now();
-        let n = self
-            .maintain(
-                |s| (!s.connected || !s.verified) && s.allow_preconnect,
-                move |conn| {
-                    let connect = Arc::clone(&connect);
-                    Box::pin(async move {
-                        if conn.is_none() {
-                            if let Ok(c) = connect().await {
-                                *conn = Some(c);
-                            }
+        self.maintain(
+            |s| (!s.connected || !s.verified) && s.allow_preconnect,
+            move |conn| {
+                let connect = Arc::clone(&connect);
+                Box::pin(async move {
+                    if conn.is_none() {
+                        if let Ok(c) = connect().await {
+                            *conn = Some(c);
+                            return Touch::Connected;
                         }
-                    })
-                },
-            )
-            .await;
-        // A slot that connected here has the times of a connect.
-        let mut state = lock(&self.inner.state);
-        for m in &mut state.metas {
-            if m.raw.is_some() && m.connected_since.is_none() {
-                m.connected_since = Some(now);
-                m.last_activity = Some(now);
-                m.verified = true;
-            }
-        }
-        n
+                    }
+                    Touch::Nothing
+                })
+            },
+        )
+        .await
     }
 
     /// Rails `keep_alive`: ping slots silent longer than `threshold` (jittered per slot) and
@@ -992,35 +1007,28 @@ impl<C: SlotConn> SlotPool<C> {
         let Some(threshold) = threshold.map(|d| d.as_secs_f64()) else {
             return 0;
         };
-        let now = self.inner.now();
-        let n = self
-            .maintain(
-                move |s| {
-                    s.seconds_since_last_activity.unwrap_or(0.0) > threshold * (1.0 - s.pool_jitter)
-                },
-                |conn| {
-                    Box::pin(async move {
-                        let alive = match conn.as_mut() {
-                            Some(c) => c.ping().await,
-                            None => return,
-                        };
-                        if !alive {
-                            if let Some(c) = conn.take() {
-                                c.close().await;
-                            }
+        self.maintain(
+            move |s| {
+                s.seconds_since_last_activity.unwrap_or(0.0) > threshold * (1.0 - s.pool_jitter)
+            },
+            |conn| {
+                Box::pin(async move {
+                    let alive = match conn.as_mut() {
+                        Some(c) => c.ping().await,
+                        None => return Touch::Nothing,
+                    };
+                    if alive {
+                        Touch::Pinged
+                    } else {
+                        if let Some(c) = conn.take() {
+                            c.close().await;
                         }
-                    })
-                },
-            )
-            .await;
-        let mut state = lock(&self.inner.state);
-        for m in &mut state.metas {
-            if m.raw.is_some() && m.last_activity.is_some_and(|t| now - t >= 0.0) && !m.in_use {
-                // pinged slots count as active now
-                m.last_activity = Some(now);
-            }
-        }
-        n
+                        Touch::Nothing
+                    }
+                })
+            },
+        )
+        .await
     }
 
     /// Rails `recycle!`: every slot counts as having reached `max_age`, then old slots retire.
@@ -1280,6 +1288,7 @@ pub(crate) trait LeaseOps: Send {
     fn info(&self) -> Option<SlotInfo>;
     fn ping(&mut self) -> Fut<'_, bool>;
     fn backend_pid(&mut self) -> Fut<'_, Option<i64>>;
+    fn abandon(self: Box<Self>);
 }
 
 impl<C: SlotConn> LeaseOps for Lease<C> {
@@ -1313,5 +1322,8 @@ impl<C: SlotConn> LeaseOps for Lease<C> {
                 None => None,
             }
         })
+    }
+    fn abandon(self: Box<Self>) {
+        Lease::abandon(*self);
     }
 }

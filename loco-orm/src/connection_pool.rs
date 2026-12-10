@@ -310,6 +310,14 @@ impl PoolConnection {
         })
     }
 
+    /// A task that leased the slot and is gone without returning it (Rails: a dead thread): `stat` counts the slot as
+    /// `dead` until [`PoolHandle::reap`] returns it.
+    pub fn abandon(mut self) {
+        if let Some(lease) = self.lease.take() {
+            lease.abandon();
+        }
+    }
+
     /// Rails `pool.remove(conn)`: the slot leaves the pool instead of going back to it.
     pub fn remove(mut self) {
         if let Some(mut lease) = self.lease.take() {
