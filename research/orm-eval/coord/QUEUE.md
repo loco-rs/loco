@@ -57,6 +57,9 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 45. Corpus app "calcs": count/sum/average/minimum/maximum result types (Integer, BigDecimal, Float, Date) per adapter, count(distinct), count(:all) with group/select, calculate on joined + grouped relations, having with aggregates, pluck of expressions, async_* equivalents if Loco has them.
 46. Corpus app "collections": has_many collection API: build/create/create!/new on association, size vs length vs count (loaded/unloaded), empty?/any?/many?, first/last on loaded vs unloaded, delete vs destroy on through, replace, reload/reset, association extensions (extend:, block methods).
 47. Corpus app "lifecycle": destroy/destroy!/delete/destroy_by/delete_by/destroyed?/frozen?/persisted?/new_record?/previously_new_record? across create, save failure, destroy, rollback; increment!/decrement!/toggle!; update_attribute vs update_column(s).
+48. D1861 (1): PG default primary key bigserial (identity opt-in), reflection/dump of both; snapshots and goldens in the same commit; drop the migrations-app EXPECTED_DIFF. After base merge.
+49. D1861 (2): t.timestamps and soft_delete follow datetime_type (default timestamp(6)); decode both timestamp kinds into DateTime<Utc>; drop the EXPECTED_DIFF. After base merge.
+50. D1861 (3): stop emitting SQLite loco_len_*/loco_range_* CHECKs (Rails emits none); re-point tests; drop the EXPECTED_DIFF and the errors-app constraint-name workaround. After base merge.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
