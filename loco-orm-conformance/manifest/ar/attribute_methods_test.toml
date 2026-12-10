@@ -756,7 +756,7 @@ area = "attributes"
 ruby = "test_converted_values_are_returned_after_assignment"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -776,7 +776,7 @@ area = "attributes"
 ruby = "test_write_time_to_date_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -852,7 +852,7 @@ area = "attributes"
 ruby = "test_setting_a_time_zone-aware_attribute_to_a_blank_string_returns_nil"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -916,7 +916,7 @@ area = "attributes"
 ruby = "test_setting_invalid_string_to_a_zone-aware_time_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -1239,7 +1239,7 @@ area = "attributes"
 ruby = "test_came_from_user?"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -1269,7 +1269,7 @@ area = "attributes"
 ruby = "test_read_attribute_before_type_cast_with_aliased_attribute"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
