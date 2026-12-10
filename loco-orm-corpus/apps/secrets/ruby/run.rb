@@ -148,6 +148,11 @@ STEPS["SC14"] = lambda do
   Account.order(:id).map { |a| view(a) }
 end
 
+STEPS["SC15"] = lambda do
+  s = Stored.find_by!(name: "alice")
+  { token: s.token, tier: s.tier, email: s.email }
+end
+
 STEPS.sort_by { |id, _| id }.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
 

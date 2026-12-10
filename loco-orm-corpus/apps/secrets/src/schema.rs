@@ -154,6 +154,8 @@ pub struct Stored {
     pub id: Id<Stored>,
     pub name: String,
     pub token: String,
+    pub tier: String,
+    pub email: Option<String>,
     pub pin: Option<String>,
     pub prefs: Option<String>,
     pub profile: Option<String>,

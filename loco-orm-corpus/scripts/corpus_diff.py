@@ -70,8 +70,11 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 # design (loco-orm/src/encryption.rs). Steps compare the decrypted values and the lookups; only the raw column is masked.
 MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
 RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
-        # XF/D1837: secrets encrypts columns with random IVs (D985) and Loco derives keys with HKDF, Rails with PBKDF2 (D1118).
-        "secrets": ({f"SC{i:02}" for i in range(1, 15)}, {"accounts": ["token", "tier", "email", "original_email", "pin", "recovery"]}),
+        # XF/D1837: secrets. original_email, pin, recovery are random-IV ciphertext (D985, random in Rails too). token, tier and
+        # email are deterministic: they are masked in the table dump ONLY until D1838 (HKDF -> PBKDF2, supersedes D1118) merges;
+        # step SC15 compares their stored ciphertext in the open (EXPECTED_DIFF below). When D1838 is in: remove the three
+        # deterministic columns from this mask and SC15 from EXPECTED_DIFF.
+        "secrets": ({f"SC{i:02}" for i in range(1, 16)}, {"accounts": ["token", "tier", "email", "original_email", "pin", "recovery"]}),
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
@@ -251,10 +254,22 @@ def main_pg(a, app_dir, exe, steps, wd):
             admin.execute(f'drop database if exists "{n}" with (force)')
 
 
+# Steps known to differ until a named decision merges. A listed step that differs is printed as XDIFF and does not fail
+# the run; once it matches, the run fails (XPASS) so the entry is removed and the step becomes a normal gate.
+EXPECTED_DIFF = {("secrets", "SC15"): "D1838: deterministic ciphertext (HKDF vs PBKDF2 key derivation)"}
+
+
 def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
     bad = 0
     for s in sorted(set(loco) | set(ar)):
-        if loco.get(s) != ar.get(s):
+        why = EXPECTED_DIFF.get((a.app, s))
+        if why:
+            if loco.get(s) != ar.get(s):
+                print(f"XDIFF {s} (expected until {why})\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
+            else:
+                bad += 1
+                print(f"XPASS {s}: now equal; remove it from EXPECTED_DIFF ({why})")
+        elif loco.get(s) != ar.get(s):
             bad += 1
             print(f"DIFF {s}\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
         else:
@@ -326,7 +341,14 @@ def main():
                         env={**os.environ, "BUNDLE_GEMFILE": os.environ.get("CORPUS_AR_GEMFILE") or os.path.join(ROOT, "research/orm-eval/activerecord/Gemfile"), "RUBYOPT": "-rbundler/setup"})
     bad = 0
     for s in sorted(set(loco) | set(ar)):
-        if loco.get(s) != ar.get(s):
+        why = EXPECTED_DIFF.get((a.app, s))
+        if why:
+            if loco.get(s) != ar.get(s):
+                print(f"XDIFF {s} (expected until {why})\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
+            else:
+                bad += 1
+                print(f"XPASS {s}: now equal; remove it from EXPECTED_DIFF ({why})")
+        elif loco.get(s) != ar.get(s):
             bad += 1
             print(f"DIFF {s}\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
         else:

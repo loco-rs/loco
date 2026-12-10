@@ -2,7 +2,7 @@
 
 Cov: encrypted attributes queried and updated (deterministic, random, `ignore_case`, previous scheme), `filter_attributes`, a serialized Hash column and a store-style JSON column. Distinct from vault: group/pluck/distinct/count over encrypted columns, `update`/`update_all` of a deterministic column, `where.not`, `exists`, serialized NULL default, store accessors, `attribute_for_inspect`.
 
-`NOW` = 2026-12-10T00:00:00Z (no timestamp is written). Seed (clear text, `support_unencrypted_data`): accounts 100 and 101. Random-IV ciphertext (`pin`, `recovery`, `original_email`) and the deterministic ciphertext (HKDF vs PBKDF2, D1118) differ by design, so `corpus_diff.py` masks the encrypted columns of `accounts` in the table dump (RACY entry, D985/D1118).
+`NOW` = 2026-12-10T00:00:00Z (no timestamp is written). Seed (clear text, `support_unencrypted_data`): accounts 100 and 101. Random-IV ciphertext (`pin`, `recovery`, `original_email`) and the deterministic ciphertext (HKDF vs PBKDF2, D1118) differ by design, so `corpus_diff.py` masks the encrypted columns of `accounts` in the table dump (RACY entry): the random ones permanently, the deterministic ones until D1838 merges; SC15 compares the deterministic ciphertext in the open.
 
 | id | what |
 |---|---|
@@ -20,3 +20,4 @@ Cov: encrypted attributes queried and updated (deterministic, random, `ignore_ca
 | SC12 | `filter_attributes`: `attribute_for_inspect` |
 | SC13 | random column: equal plaintexts, distinct ciphertexts |
 | SC14 | final view |
+| SC15 | stored deterministic ciphertext of `token`, `tier`, `email` (EXPECTED_DIFF until D1838) |

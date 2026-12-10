@@ -29,6 +29,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("SC12", |db| Box::pin(sc12(db))),
     ("SC13", |db| Box::pin(sc13(db))),
     ("SC14", |db| Box::pin(sc14(db))),
+    ("SC15", |db| Box::pin(sc15(db))),
 ];
 
 fn names(rows: &[Account]) -> Vec<String> {
@@ -247,4 +248,11 @@ async fn sc13(db: &Db) -> Value {
 async fn sc14(db: &Db) -> Value {
     let rows = Account::query().order_by(Account::id).all(db).await.unwrap();
     json!(rows.iter().map(view).collect::<Vec<_>>())
+}
+
+/// SC15: the stored form of deterministic ciphertext (token, tier, email) of one account. Equal plaintext must give
+/// equal ciphertext on both sides once key derivation matches Rails (D1838); EXPECTED_DIFF in corpus_diff.py tracks it.
+async fn sc15(db: &Db) -> Value {
+    let s = stored(db, "alice").await;
+    json!({"token": s.token, "tier": s.tier, "email": s.email})
 }

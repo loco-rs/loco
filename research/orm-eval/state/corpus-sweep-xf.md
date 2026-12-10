@@ -39,10 +39,17 @@ xf_*.rs regression tests were needed.
 |---|---|---|---|---|
 | geodata | 16 | 0 | 0 | text[]/int[] contains/overlaps/any/update, inet/cidr within/holds/masklen, uuid, jsonb `@>`/`->>`, native enum, group/having/pluck/calculate over them; portable regions table with JSON text_at/number_at, distinct, avg. PG-only steps print `n_a: sqlite`. |
 | reporting | 16 | 0 | 0 | IN / NOT IN / EXISTS / NOT EXISTS / FROM subqueries, `or`, `!`, `&`, `merge`, `rewhere`, distinct, count distinct, having, find_each / find_in_batches / in_batches (start, finish, desc), pluck and group through joins, pagination. |
-| secrets | 14 | 0 | 0 | deterministic, random, ignore_case and previous-scheme encrypted attributes queried (eq, in_list, group, pluck, distinct, exists, where.not) and updated (update, update_all); unique violation; serialized Hash with NULL default; store-style JSON column; filter_attributes. |
+| secrets | 15 (SC15 XDIFF) | 0 | 0 | deterministic, random, ignore_case and previous-scheme encrypted attributes queried (eq, in_list, group, pluck, distinct, exists, where.not) and updated (update, update_all); unique violation; serialized Hash with NULL default; store-style JSON column; filter_attributes. |
 
 No Loco divergence was found in any of the three. Script findings while writing them (all on my side, none a masked diff):
 - secrets SC04: AR `group(:tier).count` returns a Hash keyed by the decrypted value, so the clear-text legacy row and the encrypted rows ("basic") collide and the later group overwrites the earlier. The Ruby step uses `group.pluck(:tier, count)`, which returns every group.
 - secrets SC06: Rails' extended deterministic queries expand only `where` / `exists?` / `find_by` (extended_deterministic_queries.rb:96-106), not `where.not`; the Loco step therefore negates `eq` on the encrypted form only, not the clear-text candidate list.
 - secrets SC11: Rails' store keeps a Hash's insertion order in a text column. The Loco model uses `IndexMap` (order kept) instead of `BTreeMap`; `indexmap` added to loco-orm-corpus dependencies.
 - corpus_diff.py RACY entry for `secrets` (accounts: token, tier, email, original_email, pin, recovery): random-IV ciphertext (D985) and HKDF vs PBKDF2 key derivation (D1118), the same reason as the existing vault entry. Steps compare decrypted values and lookups.
+
+Update after the XG notice (D1838, HKDF to PBKDF2): `secrets` masks only the random-IV columns permanently; `token`, `tier`
+and `email` (deterministic) stay masked in the table dump only until D1838 merges, and step SC15 compares their stored ciphertext
+in the open. `corpus_diff.py` has `EXPECTED_DIFF = {("secrets","SC15"): "D1838 ..."}`: the step prints `XDIFF` and does not
+fail while it differs, and fails with `XPASS` once it matches. TO FLIP when XG merges: delete the SC15 entry from EXPECTED_DIFF
+and `token`, `tier`, `email` from the `secrets` RACY mask. The vault RACY entry (ssn, email masked) has the same cause and can be
+flipped the same way.
