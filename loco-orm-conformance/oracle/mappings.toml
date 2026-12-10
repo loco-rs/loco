@@ -47,6 +47,8 @@ Hash = "serde_json::Value | Json<T>"
 "PG::NumericValueOutOfRange" = "Error::ValueOutOfRange"
 # D1956: a server warning raised under db_warnings_action :raise (pg adapter warnings rows).
 "ActiveRecord::SQLWarning" = "Error::Warning"
+# D1957: a failed query assertion (assert_queries_count / _match, assertions/query_assertions_test.rb): the `Err` of loco_orm::query_assertions::check_*.
+"Minitest::Assertion" = "QueryAssertion::Failed"
 "ActiveRecord::CheckViolation" = "Error::CheckViolation"
 "ActiveRecord::ExclusionViolation" = "Error::ExclusionViolation"
 "ActiveRecord::RangeError" = "Error::ValueOutOfRange"

@@ -8,6 +8,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2309 | XD | verify 127 red slice: arel equivalence entries follow D2303/D1943, guide examples, migration ports follow D1934/D2201/D2202, whole decimals exact on SQLite (D1883 regression) | decisions/D2309.md |
 | D3201 | XM | adapter truncate / truncate_tables / reset_pk_sequence / disable_referential_integrity rows ported against traces (5 rows) | decisions/D3201.md |
 | D3202 | XM | inherited_test filter_attributes rows ported (2 rows); gaps_be stubs removed | decisions/D3202.md |
+| D1957 | coord | Minitest::Assertion maps to a failed query_assertions check (label failed) | decisions/D1957.md |
 | D1956 | coord | ActiveRecord::SQLWarning maps to Error::Warning | decisions/D1956.md |
 | D1955 | coord | map PG driver error classes (unique, not-null, FK, truncation, out of range) | decisions/D1955.md |
 | D1954 | coord | StandardError also maps to Error::TransactionIsolation (SQLite read_uncommitted) | decisions/D1954.md |
