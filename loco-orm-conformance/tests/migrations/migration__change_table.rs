@@ -78,11 +78,10 @@ async fn migration__change_table__test_remove_references_column_type_removes_id(
     let _cx = Cx::new(&[]).await;
     let mut mock = Mock::new();
     mock.expect("remove_reference", "delete_me", "customer_id");
-    // loco-orm's `TableBuilder` has no `remove_references`; the same operation is
-    // `Schema::remove_reference`.
-    let mut s = Schema::new();
-    s.remove_reference("delete_me", "customer_id", "customers");
-    check("L13", &mock.verify(&s.operations()));
+    let ops = mig::change_table("delete_me", |t| {
+        t.remove_reference("customer_id", "customers");
+    });
+    check("L13", &mock.verify(&ops));
 }
 
 #[tokio::test]
@@ -102,9 +101,10 @@ async fn migration__change_table__test_remove_belongs_to_works_like_remove_refer
     let _cx = Cx::new(&[]).await;
     let mut mock = Mock::new();
     mock.expect("remove_reference", "delete_me", "customer_id");
-    let mut s = Schema::new();
-    s.remove_reference("delete_me", "customer_id", "customers");
-    check("L13", &mock.verify(&s.operations()));
+    let ops = mig::change_table("delete_me", |t| {
+        t.remove_reference("customer_id", "customers");
+    });
+    check("L13", &mock.verify(&ops));
 }
 
 #[tokio::test]
