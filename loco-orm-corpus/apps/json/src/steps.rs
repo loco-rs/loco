@@ -164,8 +164,9 @@ async fn j07(db: &Db) -> Value {
     for d in docs {
         let created = Post::new()
             .title("doc")
+            .published(false)
             .meta(Json(d.clone()))
-            .created_at(loco_orm::clock::now())
+            .created_at(db.now())
             .create(db)
             .await
             .unwrap();
@@ -174,7 +175,7 @@ async fn j07(db: &Db) -> Value {
     }
     // Update a column in place and read it again.
     let mut p = Post::find(Id::new(2), db).await.unwrap();
-    p = p.update().meta(Json(json!({"replaced": true}))).save(db).await.unwrap();
+    p = p.change().meta(Json(json!({"replaced": true}))).update(db).await.unwrap();
     json!({"round_trip": out, "updated": val(Serializable::new(&p).only(Post::meta).to_json())})
 }
 
