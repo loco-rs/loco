@@ -267,7 +267,8 @@ def main_pg(a, app_dir, exe, steps, wd):
 
 # Steps known to differ until a named decision merges. A listed step that differs is printed as XDIFF and does not fail
 # the run; once it matches, the run fails (XPASS) so the entry is removed and the step becomes a normal gate.
-EXPECTED_DIFF = {("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
+EXPECTED_DIFF = {("normalizesx", "table:users"): "D1118: HKDF vs PBKDF2 key derivation, the stored ssn ciphertext differs by design; the steps compare the plain values",
+                 ("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
                  ("largedata", "D06"): "sqlite: D1908 (queue 79): Loco sets PRAGMA case_sensitive_like, Rails' LIKE is ASCII-case-insensitive on SQLite (D49 superseded)",
                  ("largedata", "D08"): "sqlite: D1908 (queue 79): same, a hand-written LIKE string",

@@ -372,3 +372,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 532 | [Roles: `Routed::transaction` and `DatabaseSelector` (XC, D1853)](connections-and-schema.md#532-roles-routedtransaction-and-databaseselector-xc-d1853) | connections-and-schema |
 | 533 | [Callback order, `prepend`, and halting (XC, D1917)](callbacks-and-validations.md#533-callback-order-prepend-and-halting-xc-d1917) | callbacks-and-validations |
 | 534 | [`store` over a text column and a NULL `serialize` (XC, D1924)](models-and-types.md#534-store-over-a-text-column-and-a-null-serialize-xc-d1924) | models-and-types |
+| 535 | [`normalizes` with `apply_to_nil` (XA, D2001)](writes.md#535-normalizes-with-apply_to_nil-xa-d2001) | writes |

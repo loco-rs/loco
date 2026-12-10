@@ -827,8 +827,8 @@ let plain = Widget::query().readonly().writable().first(db).await?;           //
 
 **`normalizes` is `#[column(normalize = f)]`.** `f` runs on every value a create shape or a changeset
 writes to the column (a nullable column's `f` may return `None`); `Model::normalize_<field>(v)` is the
-value a finder compares with. A row read from the database is not normalized, and neither are
-`update_all`, `insert_many` and `upsert`.
+value a finder compares with. A row read from the database is not normalized; every write through the model
+is (`create`, a changeset's `update` and `update_all`, `insert_many`, as Rails' `insert_all` and `update_all` go through the type).
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1098,3 +1098,12 @@ category_id`) reads like any other `through`.
 ## 529. update_attribute, toggle!, increment! (XB, D1932)
 
 `save(validate: false)` and `update_attribute` are `.skip_validation()` on the changeset: callbacks still run and every pending change is written. `toggle!` is that with the flag flipped. `increment!` / `decrement!` are `counters([id]).add(col, n)`: no callbacks, and `updated_at` moves only with `.touch()` or `.touch_columns(..)`. Saving a changeset with no change sends no statement. `loco-orm-corpus/apps/persistx` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 535. `normalizes` with `apply_to_nil` (XA, D2001)
+
+`#[column(normalize = f, apply_to_nil)]` is Rails' `normalizes :nickname, with: f, apply_to_nil: true`. `f` takes and returns an
+`Option` (`fn(Option<String>) -> Option<String>`), so it also runs when the value assigned is NULL: `.nickname(None::<String>)` stores
+what `f(None)` returns (`"anon"`), and `User::normalize_nickname(None::<String>)` is Rails' `normalize_value_for(:nickname, nil)`.
+Like Rails, only an assigned value is normalized: a column the create shape never sets stays NULL, and a finder asked for `is_null()` looks
+for NULL. Without `apply_to_nil` a nil is never passed to `f`. A normalizer on an encrypted column takes and returns the column's type
+(`fn(Encrypted<Ssn>) -> Option<Encrypted<Ssn>>`) and the deterministic lookup compares normalized values. Corpus app `normalizesx`.
