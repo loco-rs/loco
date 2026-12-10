@@ -322,3 +322,5 @@ adapters	test/cases/test_databases_test.rb
 adapters	test/cases/unconnected_test.rb
 fixtures	test/cases/assertions/query_assertions_test.rb
 fixtures	test/cases/test_fixtures_test.rb
+adapters	test/cases/adapters/postgresql/postgresql_rake_test.rb
+adapters	test/cases/adapters/sqlite3/sqlite_rake_test.rb
