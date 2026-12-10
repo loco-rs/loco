@@ -1,6 +1,6 @@
 {
- "verify": 104,
- "asof": "2026-12-09 20:10 UTC · pixel map from v104 (last run with Postgres results) · batches 128–135 pushed (7f3189d52); untriaged manifest rows 2195 → 0 since 19:46 (D586 triage-only for rows without oracle traces); base verify v109 stopped at V3 on 4 known preload failures, fix in progress (IN)",
+ "verify": 116,
+ "asof": "2026-12-10 04:55 UTC · pixel map: SQLite from v116, Postgres from v104 (v116 ran SQLite only) · verify v117 stopped at handoff, no verify running · batch b158 (guide fixes) waiting on doctests, b159 (16 unit tips) merging at SR",
  "hist": [
   [
    16,
@@ -416,78 +416,118 @@
    104,
    4821,
    4988
+  ],
+  [
+   116,
+   5512,
+   null
   ]
  ],
  "units": [
   [
-   "AR",
-   "R12 arel/relation",
-   "7+1 rows ported (D569); select_manager joins, to_sql next"
-  ],
-  [
    "SR",
-   "R03 outside associations a–m",
-   "re-triage running"
+   "merge agent",
+   "b158 guide fixes committed (52da671a6), doctests pending; b159 merging, one conflict resolved (AG SqlType dup kept D780/D781)"
   ],
   [
-   "SX",
-   "R03 n–z",
-   "2 ported (unsafe_raw_sql); sanitize_sql_* family next"
-  ],
-  [
-   "CW",
-   "R12 querying/calculations",
-   "5 ported (from_alias, unscope); closing habtm from_alias rename + correlated count gaps"
-  ],
-  [
-   "CB",
-   "fixture-model ports",
-   "habtm with_belongs_to ported; V4 pending"
-  ],
-  [
-   "PY",
-   "R09 s–z, R04 n–z, R10",
-   "2 transactions rows ported; R10 schema reflection next"
+   "AR",
+   "migrations",
+   "adapter aliases (D2016), change_table audit (D2017), generated/collation audit (D2018) GREEN d8e9c5064; remove_reference switch after b159"
   ],
   [
    "EA",
-   "R17/R16 a–m done",
-   "2 has_many updated_at ported; deferred-FK after_rollback next"
-  ],
-  [
-   "AG",
-   "R09 n–r",
-   "rebasing on base, conflicts in 9 files"
-  ],
-  [
-   "AH",
-   "R03 associations",
-   "eager explicit-join + 3 habtm/eager ported; inner/left join rows next"
-  ],
-  [
-   "QR",
-   "R02 + calc regression",
-   "4 R02 ported; fixing 12 PG calculations failures"
-  ],
-  [
-   "HP",
-   "R01 lazy load",
-   "5 of 50 ported, 45 stay n/a"
-  ],
-  [
-   "IN",
-   "R09 associations + preload regression",
-   "fixing 4 base preload failures"
-  ],
-  [
-   "MG",
-   "R09 a–m",
-   "7 firm rows porting"
+   "deferred buckets",
+   "retry deadline built; all 14 encryption suites pass; idle, waiting for next coordinator"
   ],
   [
    "BE",
-   "R14/R19/R07 + R09 sample",
-   "10 ported; dup/clone/hash typed rows next"
+   "PG adapter audits",
+   "NaN/Infinity, IF [NOT] EXISTS indexes, ui probes (D1817); enum write under review; quoting/timestamp/datatype next"
+  ],
+  [
+   "AG",
+   "PG arrays",
+   "nil elements, varchar[]=text[], 2-D arrays built; adapter_test next"
+  ],
+  [
+   "HP",
+   "SQLite adapter",
+   "live-reflected SQLite rebuild built (D1178, 526fecaf3)"
+  ],
+  [
+   "SX",
+   "guide",
+   "encryption + PG operator sections; API scan 54 → 0 unguided"
+  ],
+  [
+   "CM",
+   "corpus KPI12",
+   "10/10 apps 0 diffs on SQLite+PG; 2-way coverage 1624 → 1797/7650"
+  ],
+  [
+   "ST",
+   "mutation testing",
+   "render/ddl+sql done (D1426); select/expr mutation pass running (253 mutants, 0 missed so far)"
+  ],
+  [
+   "RF",
+   "mutation testing",
+   "encryption.rs mutants at -j1"
+  ],
+  [
+   "BK",
+   "deferred buckets",
+   "KPI8 run; db-error-classes, truncate, optimizer-hints, multi-database"
+  ],
+  [
+   "IN",
+   "PG types",
+   "infinity, money, network, serial, index opclass built (D789-D792, 945b39f4b); rational bind, advisory locks next"
+  ],
+  [
+   "AH",
+   "PG schemas",
+   "schema-qualified probes (prepared statements, habtm, join tables)"
+  ],
+  [
+   "CW",
+   "enums/querying",
+   "native enum write; test-race fix"
+  ],
+  [
+   "QR",
+   "PG harness",
+   "test sharding (shard.sh), flake sweep"
+  ],
+  [
+   "CO",
+   "corpus",
+   "32 apps 0 diffs; flake sweep"
+  ],
+  [
+   "CB",
+   "KPI8",
+   "running in background"
+  ],
+  [
+   "MG",
+   "diagnostics",
+   "on_unimplemented guide pointers; KPI9 met (12/12 first try)"
+  ],
+  [
+   "PY",
+   "SQLite config",
+   "in b159"
+  ],
+  [
+   "SA",
+   "reflection",
+   "rf_reflect_roundtrip in b159"
+  ],
+  [
+   "EN",
+   "—",
+   "blocked: push permission"
   ]
  ],
  "kpis": [
@@ -498,7 +538,7 @@
   ],
   [
    "2 ActiveRecord",
-   "sqlite 4955/5065 (97.8%, v107); postgres 4988/5162 (96.6%, v104)",
+   "sqlite 5512/5515 oracle-checked tests pass (v116); postgres 4988/5162 (v104, last Postgres run)",
    "not met"
   ],
   [
@@ -513,115 +553,19 @@
   ],
   [
    "5 Rejected at compile time",
-   "303/303",
-   "met"
+   "v116: 325/339 probes rejected with the expected error; 14 still fail to compile but their error text changed (stderr snapshots need refreshing); 33 newer compile-fail rows not yet run (324 rows in total)",
+   "not met"
   ],
   [
    "6 No Ruby idioms",
-   "banned 0, layers 0; API scan not yet measured",
-   "not yet measured"
+   "banned 0, layers 0, API scan 0 unguided of 3,856 public items (b159)",
+   "met"
   ],
   [
    "7 Features and guide",
-   "32/33 features, 346/346 guide sections",
+   "17/33 features, 202/346 guide sections in v116 (guide fence breakage, fix in b158; 346/346 on unit tips)",
    "not met"
   ]
  ],
- "work": [
-  {
-   "unit": "AR",
-   "now": [
-    "deferred:grouping-sets"
-   ],
-   "next": [
-    "deferred:bitwise-ops"
-   ]
-  },
-  {
-   "unit": "SR",
-   "now": [
-    "deferred:full-join"
-   ],
-   "next": []
-  },
-  {
-   "unit": "SX",
-   "now": [
-    "deferred:named-window"
-   ],
-   "next": []
-  },
-  {
-   "unit": "CW",
-   "now": [
-    "deferred:date-extract",
-    "deferred:lateral"
-   ],
-   "next": []
-  },
-  {
-   "unit": "CB",
-   "now": [
-    "deferred:regexp-match"
-   ],
-   "next": [
-    "deferred:cache-key",
-    "deferred:partial-select"
-   ]
-  },
-  {
-   "unit": "PY",
-   "now": [
-    "slug:custom-attribute-type"
-   ],
-   "next": []
-  },
-  {
-   "unit": "EA",
-   "now": [
-    "slug:eager-load-self-join"
-   ],
-   "next": []
-  },
-  {
-   "unit": "AG",
-   "now": [
-    "slug:merge-through-scope"
-   ],
-   "next": [
-    "slug:merge-through-proc-scope"
-   ]
-  },
-  {
-   "unit": "AH",
-   "now": [
-    "slug:association-scope"
-   ],
-   "next": []
-  },
-  {
-   "unit": "QR",
-   "now": [
-    "slug:preload-grouped-statements",
-    "slug:instrumentation"
-   ],
-   "next": []
-  },
-  {
-   "unit": "IN",
-   "now": [
-    "slug:association-target-memory"
-   ],
-   "next": []
-  },
-  {
-   "unit": "BE",
-   "now": [
-    "slug:nested-error-objects"
-   ],
-   "next": [
-    "deferred:inverse-of"
-   ]
-  }
- ]
+ "work": []
 }
