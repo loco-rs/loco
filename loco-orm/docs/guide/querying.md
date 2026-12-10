@@ -1065,7 +1065,8 @@ the create shape (`Tag::new().name("rust")`) in a variable instead.
 Two verbs, named for what comes back: `raw::query` returns rows, `raw::execute`
 returns the number of rows affected. Both bind parameters and end in a terminal
 that takes the executor, like every other call. `bind` takes any column type and also a
-`&str` (bound as text).
+`&str` (bound as text). `raw` is a module, not part of the prelude: import it with
+`use loco_orm::raw;`.
 
 ```rust
 # use loco_orm::{prelude::*, raw, guide::bookstore::*};
