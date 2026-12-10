@@ -476,7 +476,7 @@ fn dogs() -> Step {
         });
         s.create_table("dogs", |t| {
             t.id();
-            t.references("dog_owner_id", "dog_owners");
+            t.references("dog_owner_id", "dog_owners").foreign_key(true);
         });
     })
 }
@@ -532,7 +532,7 @@ async fn migration__references_foreign_key__test_foreign_key_methods_respect_plu
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
         s.change_table("testing_parents", |t| {
-            t.references("testing_id", "testing");
+            t.references("testing_id", "testing").foreign_key(true);
         });
     })
     .await
@@ -543,7 +543,7 @@ async fn migration__references_foreign_key__test_foreign_key_methods_respect_plu
     check("L204", &fk.map(|f| f.1.clone()));
     let before = triples(&mut m, "testing_parents").await.len();
     m.apply(|s| {
-        s.remove_reference("testing_parents", "testing_id", "testing");
+        s.remove_reference("testing_parents", "testing_id", "testing").foreign_key(true);
     })
     .await
     .unwrap_or_else(|e| panic!("remove_reference: {e}"));
