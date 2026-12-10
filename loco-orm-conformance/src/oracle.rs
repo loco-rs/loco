@@ -1100,16 +1100,10 @@ fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
             )
         }
         (Value::Object(e), _) if e.contains_key("__decimal") => {
-            // `BigDecimal("Infinity")` and `NaN` have no `Decimal`: they match by their text.
-            let named = |v: &Value| {
-                v.get("__decimal")
-                    .and_then(Value::as_str)
-                    .filter(|t| matches!(*t, "Infinity" | "-Infinity" | "NaN"))
-                    .map(str::to_owned)
-            };
-            if named(expected).is_some() && named(expected) == named(actual) {
-                Ok(())
-            } else if decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual) {
+            // `BigDecimal("Infinity")` has no `Decimal`: the same text is the same value.
+            if expected == actual
+                || (decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual))
+            {
                 Ok(())
             } else {
                 fail()
@@ -1818,7 +1812,7 @@ pub fn check_held(key: &str, kinds: &[&str], held: bool) {
     }
 }
 
-/// An `assert`, `assert_equal` or `assert_empty` whose recorded operands are random ids (volatile,
+/// An `assert`, `assert_equal`, `assert_empty` or `refute_nil` whose recorded operands are random ids (volatile,
 /// so `check` would skip them): the recorded assertion must have passed, and the port's own
 /// equivalent statement, `held`, must be true. Perturbed, the requirement flips.
 ///
@@ -1833,8 +1827,8 @@ pub fn check_passes(key: &str, held: bool) {
     let rec = lookup(st, key, false);
     let kind = rec["kind"].as_str().unwrap_or("").to_owned();
     assert!(
-        matches!(kind.as_str(), "assert" | "assert_equal" | "assert_empty"),
-        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty",
+        matches!(kind.as_str(), "assert" | "assert_equal" | "assert_empty" | "refute_nil"),
+        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty/refute_nil",
         st.id
     );
     assert!(

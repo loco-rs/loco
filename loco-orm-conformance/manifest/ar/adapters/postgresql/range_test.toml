@@ -12,6 +12,7 @@ ruby = "test_data_type_of_range_types"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_int4range_values"
@@ -21,6 +22,7 @@ ruby = "test_int4range_values"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_int8range_values"
@@ -30,6 +32,7 @@ ruby = "test_int8range_values"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_daterange_values"
@@ -39,6 +42,7 @@ ruby = "test_daterange_values"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_numrange_values"
@@ -48,6 +52,7 @@ ruby = "test_numrange_values"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_tsrange_values"
@@ -57,6 +62,7 @@ ruby = "test_tsrange_values"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_tstzrange_values"
@@ -66,6 +72,7 @@ ruby = "test_tstzrange_values"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_custom_range_values"
@@ -75,6 +82,7 @@ ruby = "test_custom_range_values"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_timezone_awareness_tzrange"
@@ -128,6 +136,7 @@ ruby = "test_create_tstzrange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_update_tstzrange"
@@ -137,6 +146,7 @@ ruby = "test_update_tstzrange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_escaped_tstzrange"
@@ -146,6 +156,7 @@ ruby = "test_escaped_tstzrange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_unbounded_tstzrange"
@@ -155,6 +166,7 @@ ruby = "test_unbounded_tstzrange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_create_tsrange"
@@ -164,6 +176,7 @@ ruby = "test_create_tsrange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_update_tsrange"
@@ -173,6 +186,7 @@ ruby = "test_update_tsrange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_escaped_tsrange"
@@ -182,6 +196,7 @@ ruby = "test_escaped_tsrange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_unbounded_tsrange"
@@ -191,6 +206,7 @@ ruby = "test_unbounded_tsrange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_timezone_awareness_tsrange"
@@ -244,6 +260,7 @@ ruby = "test_create_tstzrange_preserve_usec"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_update_tstzrange_preserve_usec"
@@ -253,6 +270,7 @@ ruby = "test_update_tstzrange_preserve_usec"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_create_tsrange_preserve_usec"
@@ -262,6 +280,7 @@ ruby = "test_create_tsrange_preserve_usec"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_update_tsrange_preserve_usec"
@@ -271,6 +290,7 @@ ruby = "test_update_tsrange_preserve_usec"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_timezone_awareness_tsrange_preserve_usec"
@@ -291,6 +311,7 @@ ruby = "test_create_numrange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_update_numrange"
@@ -300,6 +321,7 @@ ruby = "test_update_numrange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_create_daterange"
@@ -309,6 +331,7 @@ ruby = "test_create_daterange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_update_daterange"
@@ -318,6 +341,7 @@ ruby = "test_update_daterange"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_create_int4range"
@@ -327,6 +351,7 @@ ruby = "test_create_int4range"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_update_int4range"
@@ -336,6 +361,7 @@ ruby = "test_update_int4range"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_create_int8range"
@@ -345,6 +371,7 @@ ruby = "test_create_int8range"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_update_int8range"
@@ -354,6 +381,7 @@ ruby = "test_update_int8range"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_exclude_beginning_for_subtypes_without_succ_method_is_not_supported"
@@ -374,6 +402,7 @@ ruby = "test_where_by_attribute_with_range"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_where_by_attribute_with_range_in_array"
@@ -383,6 +412,7 @@ ruby = "test_where_by_attribute_with_range_in_array"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_update_all_with_ranges"
@@ -392,6 +422,7 @@ ruby = "test_update_all_with_ranges"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_ranges_correctly_escape_input"
@@ -412,6 +443,7 @@ ruby = "test_ranges_correctly_unescape_output"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_ranges_correctly_parse_quoted_bounds_with_commas"
@@ -421,6 +453,7 @@ ruby = "test_ranges_correctly_parse_quoted_bounds_with_commas"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_ranges_parse_quoted_bounds_with_commas_quotes_and_backslashes"
@@ -430,6 +463,7 @@ ruby = "test_ranges_parse_quoted_bounds_with_commas_quotes_and_backslashes"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_ranges_parse_partially_quoted_bounds_with_commas"
@@ -439,6 +473,7 @@ ruby = "test_ranges_parse_partially_quoted_bounds_with_commas"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_ranges_parse_open_bounds_with_commas"
@@ -448,6 +483,7 @@ ruby = "test_ranges_parse_open_bounds_with_commas"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_ranges_parse_bounds_containing_newlines"
@@ -457,6 +493,7 @@ ruby = "test_ranges_parse_bounds_containing_newlines"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_ranges_parse_empty_string_bounds"
@@ -466,6 +503,7 @@ ruby = "test_ranges_parse_empty_string_bounds"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_infinity_values"
@@ -486,6 +524,7 @@ ruby = "test_endless_range_values"
 class = "PostgresqlRangeTest"
 kind = "def"
 status = "port"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_empty_string_range_values"
@@ -505,7 +544,8 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_integer_subtype"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "port"
+status = "na(R10)"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_date_subtype"
@@ -514,7 +554,8 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_date_subtype"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "port"
+status = "na(R10)"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_timestamp_subtype"
@@ -523,7 +564,8 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_timestamp_subtype"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "port"
+status = "na(R10)"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_infinity"
@@ -532,7 +574,8 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_infinity"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "port"
+status = "na(R10)"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_nil_bounds"
@@ -541,7 +584,8 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_nil_bounds"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "na(R10)"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_infinity_date_range"
@@ -550,7 +594,8 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_infinity_date_range"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "port"
+status = "na(R10)"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_with_nil_date_range"
@@ -559,7 +604,8 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_with_nil_date_range"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "na(R10)"
+decision = "D2912"
 
 [[test]]
 id = "adapters__postgresql__range__test_type_cast_for_schema_returns_valid_ruby"
@@ -568,4 +614,5 @@ area = "adapters"
 ruby = "test_type_cast_for_schema_returns_valid_ruby"
 class = "PostgresqlRangeTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "na(R10)"
+decision = "D2912"

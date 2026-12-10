@@ -995,14 +995,23 @@ mod tests {
         let t = &f.tables[0];
         assert_eq!(t.table, "developers_projects");
         assert_eq!(t.rows.len(), 4);
+        // The first row of the recorded set, whatever order the dump wrote it in.
+        let first = &t.rows[0];
+        let field = |name: &str| match &first[name] {
+            Value::String(s) => format!("'{s}'"),
+            Value::Null => "NULL".to_string(),
+            other => other.to_string(),
+        };
+        let want = format!(
+            r#"INSERT INTO "developers_projects" ("developer_id", "project_id", "joined_on", "access_level") VALUES ({}, {}, {}, {})"#,
+            field("developer_id"),
+            field("project_id"),
+            field("joined_on"),
+            field("access_level")
+        );
         for d in [Dialect::Sqlite, Dialect::Postgres] {
             let sql = insert_sql(t, d).expect("rows to insert");
-            assert!(
-                sql.starts_with(
-                    r#"INSERT INTO "developers_projects" ("developer_id", "project_id", "joined_on", "access_level") VALUES (1, 1, '2004-10-10', 1)"#
-                ),
-                "{sql}"
-            );
+            assert!(sql.starts_with(&want), "{sql}");
         }
         // The other label-less, Symbol-named set.
         let c = load_fixture("collections").expect("recorded set");

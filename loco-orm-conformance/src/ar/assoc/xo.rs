@@ -193,3 +193,173 @@ pub struct ComputersDeveloper {
     pub updated_at: Timestamp,
 }
 crate::ser_model!(ComputersDeveloper);
+
+/// `Doubloon < AbstractDoubloon`: `belongs_to :pirate` is declared on the abstract base class.
+#[model(table = "doubloons")]
+#[belongs_to(pirate: Pirate, foreign_key = pirate_id)]
+pub struct Doubloon {
+    pub id: Id<Doubloon>,
+    pub pirate_id: Option<Id<Pirate>>,
+    pub weight: Option<i32>,
+}
+crate::ser_model!(Doubloon);
+
+/// `Essay` (`essay.rb`), the target of `Author#owned_essay` by its `name`.
+#[model(table = "essays")]
+pub struct Essay {
+    pub id: Id<Essay>,
+    pub name: Option<String>,
+}
+crate::ser_model!(Essay);
+
+/// `Author`: `belongs_to :owned_essay, primary_key: :name, class_name: "Essay"`.
+#[model(table = "authors")]
+#[belongs_to(owned_essay: Essay, foreign_key = owned_essay_id, primary_key = name)]
+pub struct Author {
+    pub id: Id<Author>,
+    pub name: String,
+    pub owned_essay_id: Option<String>,
+}
+crate::ser_model!(Author);
+
+/// `Admin::ClassNameThatDoesNotFollowCONVENTIONS1` (`self.table_name = "randomly_named_table2"`).
+#[model(table = "randomly_named_table2")]
+pub struct RandomlyNamed {
+    pub id: Id<RandomlyNamed>,
+    pub some_attribute: Option<String>,
+    pub another_attribute: Option<i32>,
+}
+crate::ser_model!(RandomlyNamed);
+
+/// `Book.language` (`book.rb`: `enum :language, [:english, :spanish, :french], prefix: :in`).
+#[db_enum(int)]
+pub enum Language {
+    English = 0,
+    Spanish = 1,
+    French = 2,
+}
+
+impl Ser for Language {
+    fn ser(&self) -> Value {
+        json!(match self {
+            Language::English => "english",
+            Language::Spanish => "spanish",
+            Language::French => "french",
+        })
+    }
+}
+
+macro_rules! name_enum {
+    ($(#[$m:meta])* $name:ident { $($v:ident = $n:tt => $text:literal),+ $(,)? }) => {
+        $(#[$m])*
+        #[db_enum(int)]
+        pub enum $name { $($v = $n),+ }
+
+        impl Ser for $name {
+            fn ser(&self) -> Value {
+                json!(match self { $(Self::$v => $text),+ })
+            }
+        }
+    };
+}
+
+name_enum!(
+    /// `Book.author_visibility` / `illustrator_visibility` (`enum :x, [:visible, :invisible]`).
+    Visibility { Visible = 0 => "visible", Invisible = 1 => "invisible" }
+);
+name_enum!(
+    /// `Book.font_size` (`enum :font_size, [:small, :medium, :large]`).
+    FontSize { Small = 0 => "small", Medium = 1 => "medium", Large = 2 => "large" }
+);
+name_enum!(
+    /// `Book.difficulty` (`enum :difficulty, [:easy, :medium, :hard]`).
+    Difficulty { Easy = 0 => "easy", Medium = 1 => "medium", Hard = 2 => "hard" }
+);
+
+/// The `books` table with the enums `other_books.yml` and `books.yml` name.
+#[model(table = "books")]
+pub struct Book {
+    pub id: Id<Book>,
+    pub author_id: Option<i64>,
+    pub name: Option<String>,
+    pub format: Option<String>,
+    pub status: Option<crate::int_enums::BookStatus>,
+    pub last_read: Option<crate::int_enums::LastRead>,
+    pub language: Option<Language>,
+    pub author_visibility: Option<Visibility>,
+    pub illustrator_visibility: Option<Visibility>,
+    pub font_size: Option<FontSize>,
+    pub difficulty: Option<Difficulty>,
+    pub boolean_status: Option<bool>,
+    pub cover: Option<String>,
+}
+crate::ser_model!(Book);
+
+pub mod cpk {
+    //! `Cpk::*` models: the struct names match the `model_class:` the YAML names.
+    #![allow(missing_docs)]
+    use loco_orm::prelude::*;
+
+    // ---- `CompositePkFixturesTest` (`fixtures_test.rb:1778`) ----------------------------------
+
+    /// `Order`: keyed by `(shop_id, id)`.
+    #[model(table = "cpk_orders", key = (shop_id, id))]
+    pub struct Order {
+        pub shop_id: i64,
+        pub id: i64,
+        pub status: Option<String>,
+        #[column(default)]
+        pub books_count: Option<i32>,
+        #[timestamp(created)]
+        pub created_at: NaiveDateTime,
+        #[timestamp(updated)]
+        pub updated_at: NaiveDateTime,
+    }
+    crate::ser_model!(Order);
+
+    /// `Cpk::Author`.
+    #[model(table = "cpk_authors")]
+    pub struct Author {
+        #[key]
+        pub id: i64,
+        pub name: Option<String>,
+    }
+    crate::ser_model!(Author);
+
+    /// `Cpk::Book`: keyed by `(author_id, id)`; `belongs_to :author`, `belongs_to :order` over
+    /// `[:shop_id, :order_id]`.
+    #[model(table = "cpk_books", key = (author_id, id))]
+    #[belongs_to(author: Author, foreign_key = author_id)]
+    #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]
+    pub struct Book {
+        pub author_id: i64,
+        pub id: i64,
+        pub title: Option<String>,
+        pub revision: Option<i32>,
+        pub order_id: Option<i64>,
+        pub shop_id: Option<i64>,
+    }
+    crate::ser_model!(Book);
+
+    /// `Cpk::Review`: `belongs_to :book, foreign_key: [:author_id, :number]`.
+    #[model(table = "cpk_reviews")]
+    #[belongs_to(book: Book, foreign_key = (author_id, number))]
+    pub struct Review {
+        pub id: Id<Review>,
+        pub author_id: Option<i64>,
+        pub number: Option<i64>,
+        pub rating: Option<i32>,
+        pub comment: Option<String>,
+    }
+    crate::ser_model!(Review);
+
+    /// `Cpk::OrderAgreement`: `belongs_to :order, primary_key: :id`.
+    #[model(table = "cpk_order_agreements")]
+    #[belongs_to(order: Order, foreign_key = order_id, primary_key = id)]
+    pub struct OrderAgreement {
+        pub id: Id<OrderAgreement>,
+        pub order_id: Option<i64>,
+        pub signature: Option<String>,
+    }
+    crate::ser_model!(OrderAgreement);
+}

@@ -1645,9 +1645,18 @@ pub(crate) fn sanitize_fragment(text: &str, binds: &[Bind], dialect: Dialect) ->
 
 /// Write a raw fragment: each `?` outside a quoted string takes the next bind.
 fn fragment<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {
+    fragment_with(text, binds, out, true)
+}
+
+/// A raw fragment as a select-list entry: written as given, no parentheses (Rails `select("title AS t")`).
+pub(crate) fn fragment_bare<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {
+    fragment_with(text, binds, out, false)
+}
+
+fn fragment_with<S: Sink>(text: &str, binds: &[Bind], out: &mut S, wrap: bool) -> R {
     let mut next = binds.iter();
     let mut quote: Option<char> = None;
-    let mut chunk = String::from("(");
+    let mut chunk = String::from(if wrap { "(" } else { "" });
     for c in text.chars() {
         match (quote, c) {
             (None, '\'' | '"') => {
@@ -1672,7 +1681,9 @@ fn fragment<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {
     if next.next().is_some() {
         return Err(Error::Configuration(format!("too many binds for `{text}`")));
     }
-    chunk.push(')');
+    if wrap {
+        chunk.push(')');
+    }
     out.push(&chunk);
     Ok(())
 }
