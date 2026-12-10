@@ -124,6 +124,7 @@ fn bad(e: impl std::fmt::Display) -> loco_orm::Error {
 pub fn fixtures(now: Timestamp) -> loco_orm::Result<Fixtures> {
     Ok(Fixtures::new()
         .at(now)
+        .chunk_rows(1000)
         .with_template(erb)
         .table::<Post>(POSTS)?
         .table::<Author>(AUTHORS)?
