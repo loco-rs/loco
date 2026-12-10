@@ -252,3 +252,7 @@ path = "apps/statements/src/main.rs"
 [[bin]]
 name = "serialize"
 path = "apps/serialize/src/main.rs"
+
+[[bin]]
+name = "migrationsx"
+path = "apps/migrationsx/src/main.rs"
