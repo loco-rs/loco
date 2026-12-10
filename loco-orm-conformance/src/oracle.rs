@@ -1100,7 +1100,10 @@ fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
             )
         }
         (Value::Object(e), _) if e.contains_key("__decimal") => {
-            if decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual) {
+            // `BigDecimal("Infinity")` has no `Decimal`: the same text is the same value.
+            if expected == actual
+                || (decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual))
+            {
                 Ok(())
             } else {
                 fail()

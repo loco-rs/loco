@@ -2724,3 +2724,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3100 | XL: conformance fallout (keyless reload, NotDestroyed, through order, habtm validation, stale equivalences) | decisions/D3100.md |
 | D2911 | XJ | pg-interval/citext/money/network: 26 rows ported against the PG traces | decisions/D2911.md |
 | D2213 | XC | Db::with_raw_connection (retry within a deadline), advisory_locks option, Transaction invalidation by rollback errors; check_completes harness check | decisions/D2213.md |
+| D2912 | XJ | pg-range: 39 rows ported, 8 type_cast_for_schema na(R10) | decisions/D2912.md |
