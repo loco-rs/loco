@@ -3,7 +3,15 @@
 //!
 //! A module still written `mod x {}` has no ports yet; give it a file
 //! (`tests/migrations/<module>.rs`) when porting its first test.
-#![allow(non_snake_case)]
+#![allow(
+    non_snake_case,
+    dead_code,
+    unused_must_use,
+    unused_imports,
+    clippy::useless_conversion,
+    clippy::await_holding_lock,
+    clippy::type_complexity
+)]
 
 mod s2_gaps;
 

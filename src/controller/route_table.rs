@@ -1411,7 +1411,7 @@ mod tests {
         let token = String::from("abc");
         let id = uuid::Uuid::nil();
         assert_eq!(table.path(show, &token).unwrap(), "/api/posts/abc");
-        assert_eq!(table.path(show, &id).unwrap(), format!("/api/posts/{id}"));
+        assert_eq!(table.path(show, id).unwrap(), format!("/api/posts/{id}"));
         assert_eq!(table.path(show, 7_usize).unwrap(), "/api/posts/7");
         assert_eq!(table.path(show, 7_i16).unwrap(), "/api/posts/7");
     }

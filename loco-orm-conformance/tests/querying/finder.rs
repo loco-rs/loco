@@ -3,7 +3,6 @@
 use loco_orm_conformance::ar::assoc;
 use loco_orm_conformance::ar::assoc::t3::Topic as ST;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, ...` (`finder_test.rb:34`); the tests ported here read topics only.

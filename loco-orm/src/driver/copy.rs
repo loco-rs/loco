@@ -64,6 +64,9 @@ pub(super) fn accepts(bind: &Bind, ty: &str) -> bool {
                 Element::Double => "double precision[]",
                 Element::Text => "text[]",
                 Element::Uuid => "uuid[]",
+                Element::NaiveDateTime => "timestamp without time zone[]",
+                Element::Timestamp => "timestamp with time zone[]",
+                Element::Decimal => "numeric[]",
                 Element::Json => "jsonb[]",
             }
         }
@@ -81,7 +84,7 @@ pub(super) fn plan(sql: &str, binds: &[Bind], threshold: usize) -> Option<Plan> 
     }
     let columns = &target[open + 2..target.len() - 1];
     let width = columns.split(',').count();
-    if width == 0 || binds.is_empty() || binds.len() % width != 0 {
+    if width == 0 || binds.is_empty() || !binds.len().is_multiple_of(width) {
         return None;
     }
     let rows = binds.len() / width;

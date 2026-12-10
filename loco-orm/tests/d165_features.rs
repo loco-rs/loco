@@ -68,8 +68,8 @@ where
     });
     body().await.unwrap();
     on.store(false, std::sync::atomic::Ordering::SeqCst);
-    let out = log.lock().unwrap().clone();
-    out
+
+    log.lock().unwrap().clone()
 }
 
 #[track_caller]
@@ -134,7 +134,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         )],
     );
     assert_eq!(Topic::find(id, db).await?.replies_count, Some(-2));
-    assert_eq!(Topic::find(id, db).await?.updated_at.is_some(), true);
+    assert!(Topic::find(id, db).await?.updated_at.is_some());
     // A batch of keys is one `IN`; a missing row is not an error.
     let got = sent(db, || async {
         Topic::counters([id, Id::new(999)])

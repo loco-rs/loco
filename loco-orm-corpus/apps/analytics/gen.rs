@@ -18,7 +18,14 @@ pub fn fmt(t: NaiveDateTime) -> String {
 }
 
 /// (id, domain, time zone, retention days, archived_at)
-const PROPERTIES: &[(i64, &str, &str, Option<i64>, Option<&str>)] = &[
+type PropertyRow = (
+    i64,
+    &'static str,
+    &'static str,
+    Option<i64>,
+    Option<&'static str>,
+);
+const PROPERTIES: &[PropertyRow] = &[
     (1, "shop.example.test", "America/Los_Angeles", None, None),
     (2, "blog.example.test", "UTC", Some(365), None),
     (
@@ -32,7 +39,15 @@ const PROPERTIES: &[(i64, &str, &str, Option<i64>, Option<&str>)] = &[
 ];
 
 /// (id, property, device, country, screen_scale, first_seen_at)
-const VISITORS: &[(i64, i64, &str, Option<&str>, Option<f64>, &str)] = &[
+type VisitorRow = (
+    i64,
+    i64,
+    &'static str,
+    Option<&'static str>,
+    Option<f64>,
+    &'static str,
+);
+const VISITORS: &[VisitorRow] = &[
     (
         1,
         1,

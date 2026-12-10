@@ -13,8 +13,8 @@
 use sha2::{Digest as _, Sha256};
 
 use crate::crypto::{
-    Cipher, ContentEncryptor, EncryptionError, ErrorKind, Header, JsonSerializer, Key,
-    KeyGenerator, Message, Res, ENCRYPTED_DATA_KEY, ENCRYPTED_DATA_KEY_ID,
+    Cipher, ContentCodec, EncryptionError, ErrorKind, Header, JsonSerializer, Key, KeyGenerator,
+    Message, Res, ENCRYPTED_DATA_KEY, ENCRYPTED_DATA_KEY_ID,
 };
 
 /// The id of a key: a short fingerprint stored in the message when `store_key_references` is on.
@@ -205,7 +205,7 @@ impl KeyProvider for EnvelopeEncryptionKeyProvider {
 
 /// Encrypt `clear` with the provider's encryption key.
 pub fn encrypt_with(
-    content: &ContentEncryptor,
+    content: &dyn ContentCodec,
     provider: &dyn KeyProvider,
     clear: &[u8],
     deterministic: bool,
@@ -220,7 +220,7 @@ pub fn encrypt_with(
 
 /// Decrypt a stored message with the keys the provider offers for it.
 pub fn decrypt_with(
-    content: &ContentEncryptor,
+    content: &dyn ContentCodec,
     provider: &dyn KeyProvider,
     stored: &str,
 ) -> Res<Vec<u8>> {

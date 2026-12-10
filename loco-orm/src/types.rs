@@ -60,6 +60,12 @@ pub enum Element {
     Double,
     Text,
     Uuid,
+    /// `timestamp[]`.
+    NaiveDateTime,
+    /// `timestamptz[]`.
+    Timestamp,
+    /// `numeric[]`.
+    Decimal,
     /// `jsonb[]` (a `json[]` column reads and takes the same values).
     Json,
 }
@@ -287,6 +293,10 @@ pub struct EncryptedColumn {
     /// Reads the plaintext of a stored value (the current scheme, then each previous one).
     #[doc(hidden)]
     pub open: fn(&str) -> Option<String>,
+    /// Every text the plaintext may be stored as (current and previous schemes, clear text when
+    /// supported): what a uniqueness check compares against.
+    #[doc(hidden)]
+    pub stored_forms: fn(&str) -> Vec<String>,
 }
 
 impl PartialEq for EncryptedColumn {
@@ -458,7 +468,7 @@ impl SqlType for i128 {
 }
 
 /// A type that can be the element of an array column: `bool`, `i16`, `i32`, `i64`,
-/// `f64`, `String`, `Uuid` and `Json<T>` (`jsonb[]`).
+/// `f64`, `String`, `Uuid`, `NaiveDateTime`, `Timestamp`, `Decimal` and `Json<T>` (`jsonb[]`).
 #[diagnostic::on_unimplemented(
     message = "`Vec<{Self}>` is not a column type",
     note = "array columns hold `bool`, `i16`, `i32`, `i64`, `f64`, `String` or `Uuid`; bytes are `Vec<u8>`"
@@ -512,6 +522,9 @@ array_item! {
     f64, Double, get_array_f64;
     String, Text, get_array_string;
     Uuid, Uuid, get_array_uuid;
+    NaiveDateTime, NaiveDateTime, get_array_naive_datetime;
+    Timestamp, Timestamp, get_array_timestamp;
+    Decimal, Decimal, get_array_decimal;
 }
 
 /// A PostgreSQL array column. SQLite has no arrays: a statement that binds one, and
@@ -1070,7 +1083,7 @@ pub fn pad_char<const N: u32>(value: String) -> String {
         value
     } else {
         let mut out = value;
-        out.extend(std::iter::repeat(' ').take(width - have));
+        out.extend(std::iter::repeat_n(' ', width - have));
         out
     }
 }
@@ -1179,7 +1192,6 @@ pub struct Attr<T: AttributeType>(pub T::Value);
 
 impl<T: AttributeType> Attr<T> {
     /// The value an assignment of `input` makes (Rails `cast`); `None` for nil.
-    #[must_use]
     pub fn cast(input: impl Into<AttributeInput>) -> Result<Option<Self>> {
         Ok(T::cast(input.into())?.map(Self))
     }

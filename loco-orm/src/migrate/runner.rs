@@ -934,7 +934,20 @@ impl<'a> Migrator<'a> {
             }
             out.push(header);
             for planned in plan_entry(entry, &ops, &mut catalog, dialect)? {
-                out.extend(planned.statements);
+                let total = planned.statements.len();
+                let steps = |at: usize, last: bool| {
+                    planned
+                        .data
+                        .iter()
+                        .filter(move |(i, _)| if last { *i >= at } else { *i == at })
+                        .map(|(_, step)| format!("-- run {}", step.label))
+                        .collect::<Vec<_>>()
+                };
+                for (at, sql) in planned.statements.iter().enumerate() {
+                    out.extend(steps(at, false));
+                    out.push(sql.clone());
+                }
+                out.extend(steps(total, true));
             }
         }
         Ok(out)
@@ -1068,8 +1081,14 @@ impl<'a> Migrator<'a> {
                 description: op.description.clone(),
             });
             let started = Instant::now();
-            for sql in &op.statements {
+            for (at, sql) in op.statements.iter().enumerate() {
+                for (_, step) in op.data.iter().filter(|(i, _)| *i == at) {
+                    step.call(&s.conn).await?;
+                }
                 s.execute(sql.as_str()).await?;
+            }
+            for (_, step) in op.data.iter().filter(|(i, _)| *i >= op.statements.len()) {
+                step.call(&s.conn).await?;
             }
             let elapsed = started.elapsed();
             if dirty {

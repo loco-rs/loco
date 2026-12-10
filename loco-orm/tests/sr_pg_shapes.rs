@@ -50,7 +50,7 @@ fn geometric_text_forms() {
             lower_left: Point::new(1.0, 2.0)
         }
     );
-    assert!("[(1,2),(3,4)]".parse::<Path>().unwrap().closed == false);
+    assert!(!"[(1,2),(3,4)]".parse::<Path>().unwrap().closed);
     assert!("((1,2),(3,4))".parse::<Path>().unwrap().closed);
     assert_eq!("1,2,3,4,5,6".parse::<Polygon>().unwrap().points.len(), 3);
     assert_eq!(

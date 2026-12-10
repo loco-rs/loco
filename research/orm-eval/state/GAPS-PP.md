@@ -739,6 +739,18 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - D908 (CM): `encryption` bucket partly built: `loco_orm::Encrypted<S>` (deterministic + non-deterministic, config keys, rotation, unencrypted-data support). Still unbuilt: key-provider classes, `with_encryption_context`, MessagePack, uniqueness on encrypted columns; rows stay `deferred(encryption)`.
 - D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
 - D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
+| D924 (CO) | `InsertSelect::on_conflict_ignore()` built (`INSERT .. SELECT .. ON CONFLICT DO NOTHING`, SQLite adds `WHERE 1` after a filterless join so `ON` is not read as the join's); social.22 uses it with ORDER BY/LIMIT in the source; test `loco-orm/tests/co_features.rs` (SQL both dialects, behaviour SQLite and PG) | D924 |
+| D925 (CO) | `delete_all` on a query with `with_cte` built: the CTE leads the DELETE (`WITH c AS (..) DELETE FROM t WHERE ..`), also with a limit/joins key subselect; `update_all` and soft-delete models still `Unsupported`; social.41 uses it; test `co_features.rs` both dialects | D925 |
+| recursive-cte-day-series | SA | CLOSED (D948): `add_days` built; analytics.03 typed with a recursive CTE and LEFT JOIN | D948 |
+
+- pg-session-variables / pg-deferred-constraints (BK, D889): library support landed with tests; the 10 rows cannot be re-statused without recorded traces for adapters/postgresql/connection_test and deferred_constraints_test (writes under oracle/ are off limits to this unit). database-tasks/structure-dump still have no traces for rake/active_schema/postgresql_adapter (D885).
+- D890 (BK): database-tasks and structure-dump were already built (ST D1003-D1005); added typed env/flags passthrough and tests; rows stay deferred (no traces).
+| statement-timeout | SA | CLOSED, no new code (D949 not needed): the typed knob already exists (`ConnectOptions::statement_timeout`, `TxOptions::statement_timeout`, `Error::StatementTimeout`; PG enforced, `Error::Unsupported` on SQLite); analytics.19 runs on SQLite where neither side has a timeout | kpi15_faults.rs |
+| scalar-subquery-set | SA | CLOSED (D947): `Correlated::scalar` and `seconds_between` built; analytics.36 typed | D947 |
+- D908 (CM): `encryption` bucket partly built: `loco_orm::Encrypted<S>` (deterministic + non-deterministic, config keys, rotation, unencrypted-data support). Still unbuilt: key-provider classes, `with_encryption_context`, MessagePack, uniqueness on encrypted columns; rows stay `deferred(encryption)`.
+- D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
+- D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
+| pg-schema-qualified | EA | D693: schema_search_path= built (ConnectOptions::schema_search_path, Schema::set_schema_search_path); qualified column keys already render for typed columns. The 33 schema_test rows stay deferred only for lack of oracle/traces/postgres/schema_test.json |
 - D913 (CM): pg-extensions covered by tests/pg_extensions.rs (9 rows); manifest rows unchanged.
 - D914 (CM): validate_* migration ops have a no-op inverse; pg_invertible.rs covers 3 rows; manifest rows unchanged.
 - D915 (CM): pg::Oid / t.oid() added; pg_oid.rs covers 2 rows; manifest rows unchanged.
@@ -823,6 +835,17 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 
 ## D936 (CO): x1_features postgres isolation
 The `x1_features::postgres` dump check failed whenever another test left an extension (`postgres_fdw`, from `pg_foreign_table`) in the shared test database, because the dump lists the database's extensions. The test now creates and drops its own database (`DatabaseTasks::create`/`drop`). Test-only change; 3 consecutive runs 7/7.
+
+## D1611 (CO): multirange deferred (sqlx 0.9.1 cannot resolve multirange types)
+`int4multirange`/`int8multirange`/`nummultirange`/`datemultirange`/`tsmultirange`/`tstzmultirange` are not typed. `sqlx-postgres` 0.9.1 `connection/resolve.rs` maps `pg_type.typtype` through `TypType` (`b`,`c`,`d`,`e`,`p`,`r`) and rejects `m`, so any prepared statement whose parameter or result column is a multirange fails at describe time with `error occurred while decoding column "typtype": unknown type code 109`. Neither a typed bind nor a typed select can work until sqlx adds multirange (or loco-orm text-casts every multirange parameter and result column, which needs a render-level read cast that does not exist). Range types (`int4range` etc.) are unaffected. The manifest row stays deferred (D960).
+
+- D1612 (CO): the D1611 multirange gap is resolved in `loco-orm/src/render/` (text bind plus range-array read); no sqlx change needed. Raw `raw::query` selecting a bare multirange column still fails in sqlx, by design: use the typed API.
+| querying | `circular-join-alias` CLOSED (EA, D698): `join` / `left_join` of a relation whose target is the query's own table (`Shop.joins(items: :shop)`, `Shop.joins(:parent)`) read it under `<table>_<n>`; typed columns of that table keep naming the root, `join_alias` filters the aliased read; `eager_load` over the root table is unchanged | n/a | n/a | D698 |
+| associations | resolved by D704 (EA): `scope-group-unscope` (`Clause::Group`, `Grouped::unscope`) and `association-scope-group` (a relation scope that ends in `records()` of a grouped query: `related` and a preload write its `GROUP BY`/`HAVING`; `join`/`with` refuse it); `select` inside a scope remains impossible | `HopScope.group_by/having` (`load.rs`) | — | §5.1 |
+| associations | resolved by D705 (EA): `through-alias` for `related` with a scoped link (stale since D214) | `ea_through_alias` | — | §5.1 |
+| adapters | resolved by D706 (EA): `pg-hstore` (45 rows: 40 port via `ea_pg_hstore` and `Key::hstore`, 5 na(R04/R09/R11/R14)) | `ea_pg_hstore` | — | §422 |
+| adapters | correction to D706 (EA): the 5 hstore rows stay `deferred(pg-hstore)` until the coordinator rules on n/a (none marked na) | — | — | §422 |
+| adapters | resolved by D707 (EA): `pg-geometric` (28 of 29 rows ported via `ea_pg_geometric`; `test_hash_assignment` still deferred: Hash assignment to a point has no typed form) | `ea_pg_geometric` | — | §423 |
 | querying | `circular-join-alias` CLOSED (EA, D698): `join` / `left_join` of a relation whose target is the query's own table (`Shop.joins(items: :shop)`, `Shop.joins(:parent)`) read it under `<table>_<n>`; typed columns of that table keep naming the root, `join_alias` filters the aliased read; `eager_load` over the root table is unchanged | n/a | n/a | D698 |
 | associations | resolved by D704 (EA): `scope-group-unscope` (`Clause::Group`, `Grouped::unscope`) and `association-scope-group` (a relation scope that ends in `records()` of a grouped query: `related` and a preload write its `GROUP BY`/`HAVING`; `join`/`with` refuse it); `select` inside a scope remains impossible | `HopScope.group_by/having` (`load.rs`) | — | §5.1 |
 | associations | resolved by D705 (EA): `through-alias` for `related` with a scoped link (stale since D214) | `ea_through_alias` | — | §5.1 |

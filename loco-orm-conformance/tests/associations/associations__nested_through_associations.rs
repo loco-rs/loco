@@ -15,7 +15,7 @@
 //! (`misc_post_first_blue_tags_2`) are `association-scope`; the STI rows over `comments.type`
 //! (D393) join link by link, so the filter on `comments.type` is typed; a through over a string key (`organizations.name`, with
 //! `as: :writer`) is `relation-primary-key`.
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::ah::*;
 use loco_orm_conformance::ar::assoc::f1::{Author as F1Author, Comment, Post as F1Post, Tag};
 use loco_orm_conformance::ar::assoc::n1::*;

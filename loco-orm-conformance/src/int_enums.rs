@@ -85,7 +85,10 @@ impl Ser for CompanyStatus {
 /// attribute by name, so a record's attributes are serialised through this table
 /// (`ser::record`); only the columns the typed models read as `#[db_enum(int)]` also have an
 /// enum above.
-const NAMES: &[(&str, &str, &[(i64, &str)])] = &[
+/// A table, a column, and the names of its integer values.
+type Names = (&'static str, &'static str, &'static [(i64, &'static str)]);
+
+const NAMES: &[Names] = &[
     (
         "books",
         "status",

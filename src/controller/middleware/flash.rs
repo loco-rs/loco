@@ -475,7 +475,7 @@ mod tests {
             .headers()
             .get_all(header::SET_COOKIE)
             .iter()
-            .last()
+            .next_back()
             .unwrap();
         assert!(last.to_str().unwrap().starts_with("s_flash=;"), "{last:?}");
     }

@@ -694,7 +694,11 @@ async fn behaviour_postgres() -> Result<()> {
 }
 
 /// docs/guide/querying.md section 43, compiled (not run).
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    unused_imports,
+    reason = "a compile-only guide snippet: the model macros re-export names it never uses"
+)]
 mod guide43_0 {
     use loco_orm::prelude::*;
     #[model(table = "g43_authors")]
@@ -754,6 +758,7 @@ mod guide43_0 {
         Ok(())
     }
 }
+#[allow(dead_code, reason = "a compile-only guide snippet")]
 mod guide43_1 {
     use loco_orm::prelude::*;
     #[model(table = "g43_students")]
