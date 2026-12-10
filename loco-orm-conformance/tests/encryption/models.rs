@@ -209,43 +209,6 @@ impl Scheme for Old {
     }
 }
 
-/// `EncryptedBookWithUniquenessValidation`.
-#[model(table = "encrypted_books")]
-pub struct UqBook {
-    pub id: Id<UqBook, i32>,
-    #[validate(unique)]
-    pub name: Option<Encrypted<Det>>,
-}
-
-/// `EncryptedBookWithDowncaseName`.
-#[model(table = "encrypted_books")]
-pub struct UqDowncase {
-    pub id: Id<UqDowncase, i32>,
-    #[validate(unique)]
-    pub name: Option<Encrypted<DetDown>>,
-}
-
-#[model(table = "encrypted_books")]
-pub struct UqOptOut {
-    pub id: Id<UqOptOut, i32>,
-    #[validate(unique)]
-    pub name: Option<Encrypted<OptOut>>,
-}
-
-#[model(table = "encrypted_books")]
-pub struct UqOptIn {
-    pub id: Id<UqOptIn, i32>,
-    #[validate(unique)]
-    pub name: Option<Encrypted<OptIn>>,
-}
-
-#[model(table = "encrypted_books")]
-pub struct UqOld {
-    pub id: Id<UqOld, i32>,
-    #[validate(unique)]
-    pub name: Option<Encrypted<Old>>,
-}
-
 /// `encrypts :logo, message_serializer: MessagePackMessageSerializer.new`.
 pub struct Blob;
 impl loco_orm::msgpack::BinaryScheme for Blob {

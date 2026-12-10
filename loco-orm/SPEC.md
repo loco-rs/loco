@@ -3744,3 +3744,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
 
 - D2129 (XB): encryption ports group 9 (encryptor failing provider and custom compressor, configurable x2, scheme compressor/compress: 6 rows -> port); `Encryptor::compressor_id()` / `compress()` (Rails `encryptor.compressor` / `compress?`).
+
+- D2130 (XB): encryption ports: fixtures (2 rows -> port); duplicate uniqueness ports removed (XE's uniqueness.rs is the one).

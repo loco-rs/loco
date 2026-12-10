@@ -1,4 +1,4 @@
-//! `unencrypted_attributes_test.rb`, `uniqueness_validations_test.rb`, `encryptable_record_message_pack_serialized_test.rb`.
+//! `unencrypted_attributes_test.rb`, `encryptable_record_message_pack_serialized_test.rb` (uniqueness is `uniqueness.rs`).
 use loco_orm::encryption_context::without_encryption;
 use loco_orm::msgpack::EncryptedBinary;
 use loco_orm::Encrypted;
@@ -46,56 +46,6 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
     let read = StrictPost::find(Id::new(*post.id.get()), &tx).await;
     let got = matches!(read, Err(loco_orm::error::Error::Decode { .. })).then_some("decryption");
     check_raised("L23", "ActiveRecord::Encryption::Errors::Decryption", got);
-}
-
-#[tokio::test]
-async fn encryption__uniqueness_validations__test_uniqueness_validations_work() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    UqDowncase::new().name(Some(Encrypted::new("dune"))).create(&tx).await.unwrap();
-    check_err("L10", &UqDowncase::new().name(Some(Encrypted::new("dune"))).create(&tx).await);
-}
-
-#[tokio::test]
-async fn encryption__uniqueness_validations__test_uniqueness_validations_work_when_mixing_encrypted_an_unencrypted_data() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    BookDisk::new().name(Some("dune".to_owned())).create(&tx).await.unwrap();
-    check_err("L19", &UqDowncase::new().name(Some(Encrypted::new("DUNE"))).create(&tx).await);
-}
-
-#[tokio::test]
-async fn encryption__uniqueness_validations__test_uniqueness_validations_do_not_work_when_mixing_encrypted_an_unencrypted_data_and_unencrypted_data_is_opted_out_per_attribute() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    BookDisk::new().name(Some("dune".to_owned())).create(&tx).await.unwrap();
-    let made = UqOptOut::new().name(Some(Encrypted::new("dune"))).create(&tx).await;
-    check_holds("L28", made.is_ok());
-}
-
-#[tokio::test]
-async fn encryption__uniqueness_validations__test_uniqueness_validations_work_when_mixing_encrypted_an_unencrypted_data_and_unencrypted_data_is_opted_in_per_attribute() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    BookDisk::new().name(Some("dune".to_owned())).create(&tx).await.unwrap();
-    check_err("L37", &UqOptIn::new().name(Some(Encrypted::new("dune"))).create(&tx).await);
-}
-
-#[tokio::test]
-async fn encryption__uniqueness_validations__test_uniqueness_validations_work_when_using_old_encryption_schemes() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    UqOld::new().name(Some(Encrypted::new("dune"))).create(&tx).await.unwrap();
-    check_err("L54", &UqOld::new().name(Some(Encrypted::new("DUNE"))).create(&tx).await);
-}
-
-#[tokio::test]
-async fn encryption__uniqueness_validations__test_uniqueness_validation_does_not_revalidate_the_attribute_with_current_encryption_type() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    UqBook::new().name(Some(Encrypted::new("dune"))).create(&tx).await.unwrap();
-    let e = UqBook::new().name(Some(Encrypted::new("dune"))).create(&tx).await.unwrap_err();
-    check("L63", &(e.validation().unwrap().details().count() as i64));
 }
 
 /// `assert_encrypted_attribute` for a binary column: eight assertions from `occ` of `line`.
