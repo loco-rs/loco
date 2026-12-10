@@ -3913,14 +3913,21 @@ impl<'a> Generator<'a> {
                         },
                     });
                     if nullable {
+                        // The discriminator of an STI family stays strict: an unknown class name is
+                        // an error (Rails `SubclassNotFound`), not NULL.
+                        let reader = if self.sti.is_some_and(|(sti_column, _)| *sti_column == field.ident) {
+                            quote!(decode_nullable_strict)
+                        } else {
+                            quote!(decode_nullable)
+                        };
                         decodes.push(if trimmed {
                             quote! {
-                                #ident: #p::decode_nullable::<#ty>(row, start + #offset, #model_name, #column)?
+                                #ident: #p::#reader::<#ty>(row, start + #offset, #model_name, #column)?
                                     .map(#krate::types::trim_char)
                             }
                         } else {
                             quote! {
-                                #ident: #p::decode_nullable::<#ty>(row, start + #offset, #model_name, #column)?
+                                #ident: #p::#reader::<#ty>(row, start + #offset, #model_name, #column)?
                             }
                         });
                         binds.push(quote! {
@@ -5153,8 +5160,17 @@ impl<'a> Generator<'a> {
                 .fields
                 .iter()
                 .filter_map(|f| {
-                    let path = f.initial.as_ref()?;
                     let column = &f.column;
+                    let Some(path) = f.initial.as_ref() else {
+                        // A new record starts at version 0; a draft that holds it has not changed it.
+                        return f.lock_version.then(|| {
+                            if f.ty.to_token_stream().to_string().contains("i64") {
+                                quote! { (#column, #p::Bind::I64(0)) }
+                            } else {
+                                quote! { (#column, #p::Bind::I32(0)) }
+                            }
+                        });
+                    };
                     Some(quote! { (#column, #p::SqlType::to_bind(&#path())) })
                 })
                 .collect();
@@ -8337,6 +8353,15 @@ impl<'a> Generator<'a> {
                 if let Some(path) = &f.initial {
                     return Some(quote! { (#column, #p::SqlType::to_bind(&#path())) });
                 }
+                // A new record starts at version 0 (Rails `column_defaults["lock_version"]`).
+                if f.lock_version {
+                    let wide = f.ty.to_token_stream().to_string().contains("i64");
+                    return Some(if wide {
+                        quote! { (#column, #p::Bind::I64(0)) }
+                    } else {
+                        quote! { (#column, #p::Bind::I32(0)) }
+                    });
+                }
                 if !f.secure_initialize {
                     return None;
                 }
@@ -8821,6 +8846,31 @@ impl<'a> Generator<'a> {
                     #push
                 }
             });
+            // A required column that is already set (a `new_from` copy, or a second call) takes a
+            // new value: Rails' `dup` then `title = ..`. The earlier value is replaced.
+            if matches!(field.kind, FieldKind::Plain) {
+                let column = &field.column;
+                let already: Vec<Tokens> = slots
+                    .iter()
+                    .enumerate()
+                    .map(|(i, slot)| if i == position { quote!(#p::Set) } else { quote!(#slot) })
+                    .collect();
+                impls.push(quote! {
+                    impl<#(#others,)*> #new_shape<(#(#already,)*)> {
+                        pub fn #ident(
+                            mut self,
+                            value: impl #p::Value<#module::#ident, #ty>,
+                        ) -> #new_shape<(#(#already,)*)> {
+                            self.values.retain(|(name, _)| *name != #column);
+                            self.values.push((
+                                #column,
+                                #p::Value::<#module::#ident, #ty>::into_bind(value),
+                            ));
+                            #new_shape { values: self.values, state: ::core::marker::PhantomData }
+                        }
+                    }
+                });
+            }
         }
 
         let mut optional = Vec::new();

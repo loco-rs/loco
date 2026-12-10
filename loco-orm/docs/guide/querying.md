@@ -14386,3 +14386,6 @@ A `#[column(generated)]` field keeps the value the record was loaded with when i
 (Rails' SQLite adapter does not read it back); PostgreSQL returns it. `Model::find` reads the current value.
 
 On SQLite a `Time` column is stored as Rails writes it, `2000-01-01 12:34:56.789000` (no fraction when the microseconds are zero), so a database both ORMs share reads the same; a bare `12:34:56` written earlier still reads.
+
+`Model::new_from(&record).title("Copy")` changes a required column of the copy (a later setter replaces the copied value). A model with a `#[lock_version]` column starts a new record at version 0, as Rails'
+`column_defaults` does. `becomes_as_changes` also works from a base row whose discriminator is NULL (`kind_change` reads `(None, Some(kind))`).

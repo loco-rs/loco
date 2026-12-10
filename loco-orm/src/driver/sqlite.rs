@@ -422,7 +422,14 @@ pub(super) fn get_bytes(row: &SqliteRow, index: usize) -> Result<Option<Vec<u8>>
 fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
     NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S%.f")
         .or_else(|_| NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f"))
-        .map_err(|e| fail(index, format!("`{value}` is not a timestamp: {e}")))
+        // Rails writes a Date given to a datetime column as the bare date: midnight.
+        .or_else(|_| {
+            chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
+                .ok()
+                .and_then(|d| d.and_hms_opt(0, 0, 0))
+                .ok_or(())
+        })
+        .map_err(|()| fail(index, format!("`{value}` is not a timestamp")))
 }
 
 pub(super) fn get_timestamp(row: &SqliteRow, index: usize) -> Result<Option<Timestamp>> {

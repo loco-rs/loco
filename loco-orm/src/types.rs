@@ -1240,6 +1240,18 @@ pub fn decode_nullable<T: SqlType>(
     T::decode_optional(row, index).map_err(|e| e.in_column(model, column))
 }
 
+/// [`decode_nullable`] without the enum leniency: an STI discriminator that names no variant is an
+/// error (Rails `SubclassNotFound`), not NULL.
+#[doc(hidden)]
+pub fn decode_nullable_strict<T: SqlType>(
+    row: &Row,
+    index: usize,
+    model: &'static str,
+    column: &'static str,
+) -> Result<Option<T>> {
+    T::decode(row, index).map_err(|e| e.in_column(model, column))
+}
+
 /// An unknown stored value of a `#[db_enum]` is NULL for an `Option` field.
 #[doc(hidden)]
 pub fn unknown_enum_is_null<T>(read: Result<Option<T>>) -> Result<Option<T>> {

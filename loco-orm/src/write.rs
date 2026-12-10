@@ -2036,6 +2036,15 @@ impl<M: Model, T> Changes<M, T> {
         self.set(column, Node::Bind(bind))
     }
 
+    /// Mark `column` as stored with `was` although the record in hand holds another value (a
+    /// `becomes!` from a row whose discriminator is NULL, which the target cannot hold): the
+    /// update writes the pending value and `attribute_change` reads `(was, pending)`.
+    pub(crate) fn stored_as(mut self, column: &'static str, was: crate::types::Bind) -> Self {
+        self.forced.retain(|(name, _)| *name != column);
+        self.forced.push((column, was));
+        self
+    }
+
     /// Set the column to a bound value (`set_some`): the PATCH setter's single write
     /// path. A later call for the same column replaces the earlier one.
     #[doc(hidden)]
@@ -2315,7 +2324,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         );
         for (name, was) in &self.forced {
             if !changes.iter().any(|c| c.column().name() == *name) {
-                changes.push(AttributeChange::new(name, was.clone(), Some(was.clone())));
+                // A forced column with a different value pending was stored as `was`.
+                let now = self
+                    .sets
+                    .iter()
+                    .find(|(set, _)| set == name)
+                    .and_then(|(_, node)| match node {
+                        Node::Bind(bind) => Some(bind.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| was.clone());
+                changes.push(AttributeChange::new(name, was.clone(), Some(now)));
             }
         }
         changes

@@ -2516,3 +2516,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1899 | XB | explain corpus app (8 steps, 0 diffs): ExplainOptions, explain_with, explain_collected_with, JSON plan text | decisions/D1899.md |
 | D1904 | XB | defaults corpus app (8 steps, 0 diffs); generated columns: stale after update, NULL after SQLite insert (Rails) | decisions/D1904.md |
 | D1910 | XB | datetimes corpus app (7 steps, 0 diffs): SQLite time-of-day stored as Rails does; time zones stay application code (D1849 is XF) | decisions/D1910.md |
+| D1916 | XB | dupclone corpus app (9 steps, 0 diffs): new_from setters on set columns, lock_version starts at 0, becomes_as_changes from NULL kind; n_a list in SPEC | decisions/D1916.md |

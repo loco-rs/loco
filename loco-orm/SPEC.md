@@ -3630,3 +3630,4 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - D1899 (XB): `ExplainOptions`, `Query::explain_with`, `explain_collected_with` (Rails `explain(:analyze, ..)`, PostgreSQL; SQLite ignores); guide §515.
 - D1904 (XB): a `#[column(generated)]` field is not refreshed by `update` (kept as loaded) and reads NULL after an insert on SQLite, as Rails; guide §515.
 - D1910 (XB): SQLite stores and reads a `Time` column as Rails does (`2000-01-01 HH:MM:SS[.ffffff]`, bare time still read); guide §515.
+- D1916 (XB): a required column of a `new_from` copy takes a new value; a `#[lock_version]` model starts at 0 in `new()`/`column_defaults()`; `becomes_as_changes` from a NULL discriminator; guide §515.
