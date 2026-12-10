@@ -198,3 +198,7 @@ path = "apps/dbcascade/src/main.rs"
 [[bin]]
 name = "typecast"
 path = "apps/typecast/src/main.rs"
+
+[[bin]]
+name = "selfref"
+path = "apps/selfref/src/main.rs"
