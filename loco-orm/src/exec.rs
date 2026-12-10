@@ -1971,63 +1971,21 @@ impl Db {
         self.__fetch(statement).await.map(|_| ())
     }
 
-    /// Rails `schema_cache.columns_hash(table)`: the table's columns, read once and kept until
-    /// [`Db::reset_column_information`], a `create_table` / `drop_table` / `rename_table`, or
-    /// [`Db::clear_schema_cache`]. An `ALTER TABLE .. ADD COLUMN` does not refresh it.
-    ///
-    /// # Errors
-    /// The read of the table's columns failed.
-    pub async fn columns_hash(&self, table: &str) -> Result<Arc<Vec<instrument::CachedColumn>>> {
-        if let Some(hit) = self.inner.hooks.cached_columns(table) {
-            return Ok(hit);
-        }
-        let read = crate::migrate::reflect::Reflect::schema(self)
-            .columns(table)
-            .await?;
-        let columns: Vec<instrument::CachedColumn> = read
-            .into_iter()
-            .map(|c| instrument::CachedColumn {
-                name: c.name,
-                sql_type: c.sql_type,
-                null: c.null,
-                default: c.default.map(|d| match d {
-                    crate::migrate::reflect::DbDefault::Literal(t)
-                    | crate::migrate::reflect::DbDefault::Expression(t) => t,
-                }),
-                primary_key: c.primary_key,
-            })
-            .collect();
-        let columns = Arc::new(columns);
-        self.inner.hooks.store_columns(table, Arc::clone(&columns));
-        Ok(columns)
+    /// The pool's cached columns of `table`, if read (the schema cache; D1906).
+    pub(crate) fn cached_table_columns(
+        &self,
+        table: &str,
+    ) -> Option<Arc<Vec<instrument::CachedColumn>>> {
+        self.inner.hooks.cached_columns(table)
     }
 
-    /// Rails `schema_cache.add_all`, which `dump_to` runs first: read the columns of every table
-    /// into the cache, so [`Db::dump_schema_cache`] holds the whole schema.
-    ///
-    /// # Errors
-    /// A read of the table list or of a table's columns failed.
-    pub async fn add_all_to_schema_cache(&self) -> Result<()> {
-        for table in crate::migrate::reflect::Reflect::schema(self)
-            .tables()
-            .await?
-        {
-            self.columns_hash(&table).await?;
-        }
-        Ok(())
-    }
-
-    /// Rails `Model.column_names` over a table: the names of [`Db::columns_hash`].
-    ///
-    /// # Errors
-    /// The read of the table's columns failed.
-    pub async fn column_names(&self, table: &str) -> Result<Vec<String>> {
-        Ok(self
-            .columns_hash(table)
-            .await?
-            .iter()
-            .map(|c| c.name.clone())
-            .collect())
+    /// Keep `columns` as the pool's read of `table` (D1906).
+    pub(crate) fn store_table_columns(
+        &self,
+        table: &str,
+        columns: Arc<Vec<instrument::CachedColumn>>,
+    ) {
+        self.inner.hooks.store_columns(table, columns);
     }
 
     /// Rails `Model.reset_column_information`: forget what the pool read of `table`, so the next

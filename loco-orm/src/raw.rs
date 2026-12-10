@@ -1030,7 +1030,7 @@ impl RawCond {
         let chars: Vec<char> = text.chars().collect();
         let mut i = 0;
         let mut quote: Option<char> = None;
-        let mut put = |out: &mut String, binds: &mut Vec<Bind>, piece: Piece| match piece {
+        let put = |out: &mut String, binds: &mut Vec<Bind>, piece: Piece| match piece {
             Piece::One(bind) => {
                 out.push('?');
                 binds.push(bind);

@@ -115,7 +115,7 @@ impl Zone {
     /// time that never happens (the clocks go forward) moves on by the gap, as Rails does.
     #[must_use]
     pub fn at(&self, wall: NaiveDateTime) -> DateTime<Utc> {
-        use chrono::{Offset, TimeZone};
+        use chrono::TimeZone;
         match self.0.from_local_datetime(&wall) {
             chrono::LocalResult::Single(t) => t.with_timezone(&Utc),
             chrono::LocalResult::Ambiguous(first, _) => first.with_timezone(&Utc),
