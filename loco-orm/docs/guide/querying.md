@@ -8776,6 +8776,81 @@ let back = Author::join(Author::books).join(Book::author).to_sql(Dialect::Sqlite
 Typed columns name the table the query started from, so a condition on `Employee::name` reads the
 employee, not the manager. To filter on the aliased read, join it under an alias you choose with
 `join_alias` (§5.1).
+
+## 420. `unscope(:group)` on a grouped query, and a relation scope that groups (EA, D704)
+
+`unscope(Clause::Group)` takes the grouping off, as Rails' `unscope(:group)`; on a `Grouped` query it
+keeps the grouping and works on the rest, so `unscope(Clause::Having)` drops the `HAVING` only.
+`unscope_group()` (§95) still turns a grouped query back into plain rows.
+
+```rust
+# use loco_orm::guide::bookstore::*;
+# use loco_orm::prelude::*;
+# use loco_orm::{Clause, Dialect};
+# fn main() -> Result<()> {
+let plain = Supplier::query().group_by(Supplier::name).unscope(Clause::Group).records().to_sql(Dialect::Sqlite)?;
+# assert!(!plain.contains("GROUP BY"), "{plain}");
+# Ok(())
+# }
+```
+
+A relation scope may group: end it with `records()`, as Rails' `-> { group(:id).having("..") }`.
+`related` and a preload write the `GROUP BY` and `HAVING`; a `join`, `with` or `exists` refuses such a
+scope, because a join cannot hold a grouped read.
+
+```rust,ignore
+#[has_many(big_birds: Bird, foreign_key = nest_id,
+           scope = |q| q.group_by(Bird::id).having(Bird::weight.gt(1)).records())]
+let heavy = nest.related(Nest::big_birds).all(db).await?;
+```
+
+`tests/ea_scope_group.rs` and `tests/sc_features.rs` run this on SQLite and, with `ORM_PG_URL`, PostgreSQL.
+
+## 421. A scoped link read twice by a `through` chain (EA, D705)
+
+`related` of a `has_many … through` that reads a scoped table twice (Rails'
+`test_has_many_through_with_scope_should_respect_table_alias`) writes the scope on both reads: the
+earlier read is the alias `<table>_1` and its scope names the alias. `tests/ea_through_alias.rs` runs
+`users[0].family_members` on SQLite and PostgreSQL.
+
+## 422. `hstore` columns: stores, arrays and store accessors (EA, D706)
+
+An `hstore` column is a typed `Hstore` (a map of text keys to optional text), an `hstore[]` column an
+`HstoreArray`. A migration declares them with `t.hstore("tags")` / `t.hstore_array("payload")` after
+`s.enable_extension("hstore")`. A column default is `.default_sql("''")` or a text store such as
+`'"users"=>"read"'`. A store is compared by its entries, so the same keys in another order is not a change.
+
+Rails' `store_accessor :settings, :language` over an `hstore` is a typed key projection, `Key::hstore`:
+
+```rust,ignore
+const LANGUAGE: Key<Row, Hstore, Option<String>> =
+    Key::hstore(Row::settings, |h| h.get("language").map(str::to_owned));
+let change = row.change().settings(doc);
+change.will_save_change_to_key(LANGUAGE);        // Rails will_save_change_to_language?
+change.attribute_change_key(LANGUAGE);           // Rails language_change
+```
+
+`tests/ea_pg_hstore.rs` runs the 40 ported `hstore_test.rb` rows on PostgreSQL (and the SQLite refusal);
+no oracle trace is recorded for hstore, so they are native tests like `py_pg_xml` (D669).
+
+## 423. Geometric columns read as Rails reads them (EA, D707)
+
+`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon` and `Circle` parse every text form Rails accepts
+(`"(1, 2)"`, `"2.0, 3, 5.5, 7.0"`, `"<(5.3, 10.4), 2>"`, `"{2, 3, 5.5}"`) with `str::parse`, and
+`Point::from([x, y])` is the array form. A blank string is no value (`parse_blank_as_none`). PostgreSQL
+stores its own canonical text: a box is reordered to its upper-right corner first, a line given by two
+points becomes `{a,b,c}`. A column default is `.default_sql("'(12.2,13.3)'")` and the schema dump keeps
+the type and the default. `tests/ea_pg_geometric.rs` runs this on PostgreSQL.
+
+## 424. Hstore values cast, serialize and take a coder (EA, D708)
+
+`Hstore::from_iter` stringifies keys and values (`[("bool", true)]`, `[("number", 5)]` read back `"true"`,
+`"5"`), as Rails casts a hash on assignment. `Hstore` is `Serialize`/`Deserialize`, so a record snapshot
+round-trips through serde and the `Key::hstore` accessors keep working on the restored store. For a
+typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and declare the column as
+`CodedHstore<MyCoder>`; the value is `.0` and the column is `Clone`. A point column also takes a
+`Point { x, y }` literal or `Point::from((x, y))`. `tests/ea_pg_hstore.rs` and `ea_pg_geometric.rs` run this.
+
 ## 236. A JSON array column, `Vec<Json<T>>` (IN, D774)
 
 Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here it is `Vec<Json<T>>`
@@ -9010,6 +9085,67 @@ Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(
 A saved search is a `Json<serde_json::Value>` column (jsonb on PostgreSQL). `criteria.text_at(&["city"])` and
 `number_at(&["max_price"])` work on both dialects; `criteria.contains(Json(doc))` (`@>`) is PostgreSQL only and
 `Error::Unsupported` on SQLite. The range, exclusion and geometry steps are PostgreSQL only: SQLite has no such types.
+
+## 432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard (IN, D778)
+
+`loco_orm::raw::quoting` is Rails' adapter `Quoting`: `quote(&Bind, dialect)` writes a value as a SQL literal
+(`'NaN'`, `'Infinity'` and `'-Infinity'` for non-finite floats; a bare decimal; a time of day pinned to
+`'2000-01-01 12:30:00.999999'`; a boolean as `1`/`0` on SQLite and `TRUE`/`FALSE` on PostgreSQL),
+`quote_string` doubles `'`, `quote_column_name` / `quote_table_name` quote identifiers, `quote_rational(3, 4)`
+is `3/4`, and `type_cast` hands SQLite a boolean as `1`/`0` and a decimal as its float.
+`quote_integer(n, dialect, raise_wider_than_64bit)` raises `ValueOutOfRange` for a PostgreSQL integer beyond
+64 bits unless the switch is false.
+
+```rust,ignore
+use loco_orm::raw::quoting::{quote, quote_integer};
+assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
+assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
+```
+
+## 425. Range columns read and write as Rails' do (EA, D709)
+
+`Option<PgRange<T>>` over `int4range`/`int8range`/`numrange`/`daterange`/`tsrange`/`tstzrange` (`i32`, `i64`,
+`Decimal`, `NaiveDate`, `NaiveDateTime`, `DateTime<Utc>`) round-trips closed, half-open, endless, beginless and
+empty ranges, with microseconds and BC years. PostgreSQL canonicalises discrete ranges: `1..=10` reads back as
+`1..11`. An empty range is `Some(PgRange::empty())` (Rails reads `nil`), and `3..3` is written as it. Filter with
+`Model::col.eq(range)` and `in_list([range])`, and assign with `change().col(range).update_all(..)`.
+`tests/ea_pg_range.rs` runs this.
+
+## 426. `#[cte]`: a common table as a type (EA, D710)
+
+A window-ranked or recursive select is easier to read when its result has a name. `#[cte]` declares
+that name: the struct's fields are the select's columns, in order, and the struct is a read-only model
+you can filter, join and order like any other.
+
+```rust,ignore
+#[cte]
+pub struct Ranked { pub post_id: Id<Post>, pub author: i64, pub rank: i64 }
+
+let top: Vec<Ranked> = Ranked::from(Post::query().select((
+        Post::id,
+        Post::author,
+        row_number().over(Window::new().partition_by(Post::author).order_by(Post::views.desc())),
+    )))
+    .filter(Ranked::rank.eq(1))
+    .all(&db)
+    .await?;
+```
+
+`Ranked::recursive(base, step)` is the `WITH RECURSIVE` form (`step` receives the table so far). The
+common table is called `ranked`; `#[cte(name = "top_posts")]` renames it. A select whose columns do not
+match the fields' types, in order, does not compile.
+
+## 427. A counter cache over a composite foreign key (EA, D711)
+
+`counter_cache = column` on a `belongs_to` whose `foreign_key = (a, b)` is composite is kept by the
+writes: `create` adds one to the owner both columns name, changing either column moves the count from
+the old owner to the new, and `delete` subtracts one.
+
+```rust,ignore
+#[belongs_to(order: CcOrder, foreign_key = (shop_id, order_id), counter_cache = cc_lines_count)]
+pub struct CcLine { /* id, shop_id, order_id, .. */ }
+```
+
 
 ## 321. Full-text extras: tsquery columns and operators (CO, D1603)
 
@@ -9937,3 +10073,7 @@ they are prepended ascending (Rails' `columns_for_distinct` behaviour). SQLite a
 // the highest-scoring post of each author
 Post::query().distinct_on(Post::author).order_by(Post::score.desc()).all(&db).await?;
 ```
+
+## 428. Range text and time zones (EA, D712-D714)
+
+`PgRange<T>` parses and prints PostgreSQL range text: `"[1,10)".parse::<PgRange<i32>>()`. An empty string is `PgRange::Empty`; malformed text and an excluded lower bound are a typed `ParseError`; quoted bounds follow PostgreSQL. `PgRange<DateTime<FixedOffset>>` is a `tstzrange` and reads back at offset zero (the instant is kept). A typed range default dumps as `default_sql("'[1,10)'")` and round-trips.

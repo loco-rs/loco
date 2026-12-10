@@ -32,6 +32,18 @@ pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
     }
 }
 
+/// A common table expression as a type: `#[cte] struct Ranked { post_id: Id<Post>, rank: i64 }`
+/// is a keyless read-only shape model named `ranked` (`#[cte(name = "..")]` renames it) with
+/// `Ranked::from(select)` and `Ranked::recursive(base, step)`, both returning a `Query<Ranked>`
+/// that carries its `WITH`. The select must return the fields in order, with their types.
+#[proc_macro_attribute]
+pub fn cte(args: TokenStream, input: TokenStream) -> TokenStream {
+    match cte_impl(args.into(), input.into()) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
 /// Map a unit enum to a text column holding the `snake_case` variant name.
 #[proc_macro_attribute]
 pub fn db_enum(args: TokenStream, input: TokenStream) -> TokenStream {
@@ -64,6 +76,57 @@ pub fn migrations(input: TokenStream) -> TokenStream {
 }
 
 mod migration_list;
+
+/// `#[cte]` options: `name = ".."` (the common table's name) and `crate = path`.
+fn cte_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+    let item: ItemStruct = syn::parse2(input.clone())?;
+    let mut name = snake_case(&item.ident.unraw().to_string());
+    let mut krate: Option<syn::Path> = None;
+    let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
+    for meta in metas {
+        match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("name") => {
+                name = string_value(&pair.value)?
+            }
+            Meta::NameValue(pair) if pair.path.is_ident("crate") => {
+                krate = Some(crate_path(&pair.value)?);
+            }
+            other => {
+                return Err(Error::new(
+                    other.span(),
+                    "unknown `#[cte]` option; expected `name = \"..\"` or `crate = path`",
+                ))
+            }
+        }
+    }
+    let k = crate_tokens(krate.as_ref());
+    let crate_arg = krate.as_ref().map(|path| quote!(, crate = #path));
+    let model_args = quote!(table = #name, view #crate_arg);
+    let model = model_impl(model_args, input)?;
+    let ident = &item.ident;
+    let p = quote!(#k::__private);
+    Ok(quote! {
+        #model
+        impl #ident {
+            /// The select as this common table: `WITH "name" (..) AS (select) SELECT .. FROM "name"`.
+            #[must_use]
+            pub fn from<S, R>(select: #k::Select<S, R>) -> #k::Query<Self>
+            where
+                R: #p::SameRows<<Self as #p::Shaped>::Row>,
+            {
+                #k::Query::<Self>::cte(select)
+            }
+
+            /// `WITH RECURSIVE`: `base`, then `UNION ALL` what `step` selects from the table so far.
+            pub fn recursive<S, S2, F>(base: #k::Select<S, <Self as #p::Shaped>::Row>, step: F) -> #k::Query<Self>
+            where
+                F: ::core::ops::FnOnce(#k::Query<Self>) -> #k::Select<S2, <Self as #p::Shaped>::Row>,
+            {
+                #k::Query::<Self>::recursive_cte(base, step)
+            }
+        }
+    })
+}
 
 // ---------------------------------------------------------------------------
 // names

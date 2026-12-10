@@ -847,6 +847,12 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | adapters | correction to D706 (EA): the 5 hstore rows stay `deferred(pg-hstore)` until the coordinator rules on n/a (none marked na) | — | — | §422 |
 | adapters | resolved by D707 (EA): `pg-geometric` (28 of 29 rows ported via `ea_pg_geometric`; `test_hash_assignment` still deferred: Hash assignment to a point has no typed form) | `ea_pg_geometric` | — | §423 |
 | querying | `circular-join-alias` CLOSED (EA, D698): `join` / `left_join` of a relation whose target is the query's own table (`Shop.joins(items: :shop)`, `Shop.joins(:parent)`) read it under `<table>_<n>`; typed columns of that table keep naming the root, `join_alias` filters the aliased read; `eager_load` over the root table is unchanged | n/a | n/a | D698 |
+| associations | resolved by D704 (EA): `scope-group-unscope` (`Clause::Group`, `Grouped::unscope`) and `association-scope-group` (a relation scope that ends in `records()` of a grouped query: `related` and a preload write its `GROUP BY`/`HAVING`; `join`/`with` refuse it); `select` inside a scope remains impossible | `HopScope.group_by/having` (`load.rs`) | — | §5.1 |
+| associations | resolved by D705 (EA): `through-alias` for `related` with a scoped link (stale since D214) | `ea_through_alias` | — | §5.1 |
+| adapters | resolved by D706 (EA): `pg-hstore` (45 rows: 40 port via `ea_pg_hstore` and `Key::hstore`, 5 na(R04/R09/R11/R14)) | `ea_pg_hstore` | — | §422 |
+| adapters | correction to D706 (EA): the 5 hstore rows stay `deferred(pg-hstore)` until the coordinator rules on n/a (none marked na) | — | — | §422 |
+| adapters | resolved by D707 (EA): `pg-geometric` (28 of 29 rows ported via `ea_pg_geometric`; `test_hash_assignment` still deferred: Hash assignment to a point has no typed form) | `ea_pg_geometric` | — | §423 |
+| adapters | resolved by D708 (EA): the 4 deferred `pg-hstore` rows ported (`ea_pg_hstore`), `test_supports_to_unsafe_h_values` na(R14) per coordinator ruling, and `test_hash_assignment` ported (`ea_pg_geometric`); `pg-hstore`/`pg-geometric` fully closed | `ea_pg_hstore`, `ea_pg_geometric` | — | §424 |
 | sqlite-extract | SA | CLOSED (D956): extract on SQLite via strftime/date; found by the library workload | D956 |
 | pg-schema-qualified | EA | BUILT (D694): quoted parts, qualified rename_table, join tables, index/FK ops; statuses stay deferred(pg-schema-qualified) per D960 | D694 |
 | pg-session-variables, pg-deferred-constraints | BK | no traces yet; library support tested (D889); rows stay deferred | D1450 |
@@ -856,9 +862,19 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | sqlite-extract | SA | CLOSED (D956): extract on SQLite via strftime/date; found by the library workload | D956 |
 | kpi12-ctx | CM | PARTIAL (D918): 14 of 22 contexts now execute the find/write battery; conc.*, tx.failed, cancel, stream.interleaved, stmt_cache.evict, tz.non_utc remain | D918 |
 | order-by-aggregate | EA | OPEN (D696): a grouped query cannot be ordered by an aggregate (`count_of(..).desc()`); apps sort the grouped rows in Rust; would be `deferred(order-by-aggregate)` | D696 |
+| pg-range | EA | PARTIAL (D709): 30 rows ported; 31 remain: custom range types `floatrange`/`stringrange` (9 rows, feature gap), tz-aware range attributes (9) and `type_cast_for_schema` (8) and Ruby string coercion (4 + quoting_test) awaiting a coordinator ruling | D709 |
+| cte-marker | EA | CLOSED (D710): `#[cte]` built (`X::from`, `X::recursive`); a shape `#[model]` still works | D710 |
+
+## D1611 (CO): multirange deferred (sqlx 0.9.1 cannot resolve multirange types)
+`int4multirange`/`int8multirange`/`nummultirange`/`datemultirange`/`tsmultirange`/`tstzmultirange` are not typed. `sqlx-postgres` 0.9.1 `connection/resolve.rs` maps `pg_type.typtype` through `TypType` (`b`,`c`,`d`,`e`,`p`,`r`) and rejects `m`, so any prepared statement whose parameter or result column is a multirange fails at describe time with `error occurred while decoding column "typtype": unknown type code 109`. Neither a typed bind nor a typed select can work until sqlx adds multirange (or loco-orm text-casts every multirange parameter and result column, which needs a render-level read cast that does not exist). Range types (`int4range` etc.) are unaffected. The manifest row stays deferred (D960).
+
+- D1612 (CO): the D1611 multirange gap is resolved in `loco-orm/src/render/` (text bind plus range-array read); no sqlx change needed. Raw `raw::query` selecting a bare multirange column still fails in sqlx, by design: use the typed API.
 
 - D1613 (CO): a range with an `infinity` timestamp or date bound (`'[-infinity,infinity]'::tsrange`) reads back as a typed decode error, not a value: `PgRange<T>` holds chrono values, which cannot be infinite. Single infinite instants work through `Infinitable<T>` columns; infinite range bounds are not modelled.
 
 - D1614 (CO): the D1613 infinite-range-bound gap is closed: use `PgRange<Infinitable<T>>`; a finite `PgRange<T>` still errors on an infinite bound.
+| pg-numrange-infinity | EA | deferred (D714): no `Infinitable<Decimal>` bound, so a numrange with an infinite bound has no typed form (1 row, `type_cast_for_schema_with_infinity`) | D714 |
+| pg-numrange-infinity | EA | CLOSED (D715): `Infinitable<Decimal>` built; its row, like the rest of range_test, waits for an oracle trace | D715 |
+| pg-range-trace | EA | open (D715): no oracle trace is recorded for adapters/postgresql/range_test.rb, so its 61 rows cannot pass check(); features and native tests exist (D709, D712-D714) | D715 |
 
 - D1616 (CO): range/multirange queue closed. Residual deferred(pg-range) rows (tz-aware range attributes, Ruby-literal schema dumps, Ruby string coercion) are Ruby-layer semantics with no typed analogue; coordinator may mark them `n/a` in the manifest (not done here per D960).
