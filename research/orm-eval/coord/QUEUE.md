@@ -50,7 +50,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 38. [CLAIMED XB 15:30, D1876] Corpus app "enumsx": enum edge cases (integer/string backing, default, validate: true, instance_methods: false, scopes: false, _prefix/_suffix, enum in where with symbol/array/nil, invalid assignment raising ArgumentError vs validation).
 39. Query-log comments on COMMIT/ROLLBACK (XF D1871 QL16 XDIFF): own transaction control in driver/ (raw BEGIN/COMMIT/ROLLBACK with drop-safe rollback, or sqlx begin_with if it covers commit text) so control statements carry QueryLogs tags as Rails does. After base merge; full tx test sweep on SQLite+PG required.
 40. [CLAIMED XD 15:30, D1877] Corpus app "uuid": uuid primary keys (PG gen_random_uuid default, SQLite string/blob), implicit_order_column, first/last ordering with uuid pk, uuid FKs, find with malformed uuid (PG error vs nil).
-41. Corpus app "fixtures": fixture loading (labels -> ids, association by label, polymorphic labels, ERB, defaults/DEFAULTS, $LABEL, timestamps auto-filled), fixtures across FKs (disable referential integrity), ActiveRecord::FixtureSet.identify parity.
+41. [CLAIMED XA 15:31, D1878] Corpus app "fixtures": fixture loading (labels -> ids, association by label, polymorphic labels, ERB, defaults/DEFAULTS, $LABEL, timestamps auto-filled), fixtures across FKs (disable referential integrity), ActiveRecord::FixtureSet.identify parity.
 42. Corpus app "views": models backed by views (readonly, primary_key set), materialized views refresh (PG), create_view/drop_view in migrations and dumps, scenic-style versioned views where Loco has them.
 43. Corpus app "pgtypes": PG arrays (any/all/overlap/contains, array_append), ranges (overlaps, contains, exclusion constraints), enums (create_enum, add_enum_value, rename), interval, money, inet/cidr querying; compare value round-trips and query results.
 
@@ -61,3 +61,4 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 
 ## Coordinator decisions reserved
 - D1861 (coordinator): PG primary key identity vs Rails bigserial; datetime column type timestamptz vs Rails `datetime_type` (default timestamp(6)); SQLite loco_len/loco_range CHECKs Rails does not emit. Flagged by XE's migrations app (D1854); XE carries them as EXPECTED_DIFF until decided.
+- D1879 (coordinator): MessageVerifier wire format (signed_id / generates_token_for / has_secure_token envelopes): Rails' base64-JSON message + HMAC-SHA1/configurable digest vs Loco's HMAC-SHA256 over JSON. Flagged by XA (D1868). Byte-compatible tokens would let a Loco app verify tokens a Rails app signed; it invalidates existing Loco tokens.
