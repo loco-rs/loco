@@ -12,6 +12,7 @@ ruby = "test_postgresql"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__postgresql__dbconsole__test_postgresql_full"
@@ -21,6 +22,7 @@ ruby = "test_postgresql_full"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__postgresql__dbconsole__test_postgresql_with_ssl"
@@ -30,6 +32,7 @@ ruby = "test_postgresql_with_ssl"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__postgresql__dbconsole__test_postgresql_include_password"
@@ -39,6 +42,7 @@ ruby = "test_postgresql_include_password"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__postgresql__dbconsole__test_postgresql_include_variables"
@@ -48,6 +52,7 @@ ruby = "test_postgresql_include_variables"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__postgresql__dbconsole__test_postgresql_can_use_alternative_cli"
@@ -57,3 +62,4 @@ ruby = "test_postgresql_can_use_alternative_cli"
 class = "ActiveRecord::ConnectionAdapters::PostgresqlDbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"

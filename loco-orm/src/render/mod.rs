@@ -9,6 +9,7 @@ mod expr;
 #[cfg(test)]
 mod mut_tests;
 pub mod reflect;
+pub(crate) mod retry;
 pub(crate) mod select;
 #[cfg(test)]
 mod snap;
@@ -20,7 +21,9 @@ use crate::error::{Dialect, Result};
 /// Render a `SELECT`.
 pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
     let mut statement = select::select(ast, dialect)?;
-    statement.label = ast.model.map(|m| crate::ast::Label::new(m, ast.kind));
+    statement.label = ast
+        .model
+        .map(|m| crate::ast::Label::with_retry(m, ast.kind, retry::select(ast)));
     Ok(statement)
 }
 
