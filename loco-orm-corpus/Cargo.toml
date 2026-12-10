@@ -134,6 +134,10 @@ name = "ordersx"
 path = "apps/ordersx/src/main.rs"
 
 [[bin]]
+name = "datetimex"
+path = "apps/datetimex/src/main.rs"
+
+[[bin]]
 name = "groupx"
 path = "apps/groupx/src/main.rs"
 
