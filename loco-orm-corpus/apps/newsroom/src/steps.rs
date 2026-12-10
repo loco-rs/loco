@@ -5,6 +5,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use loco_orm::expr::{count, JsonPath};
+use loco_orm::pg::{to_tsvector, websearch_to_tsquery, TsvectorOps, Weight};
 use loco_orm::prelude::*;
 use loco_orm::LikePattern;
 use serde_json::{json, Map, Value};
@@ -211,17 +212,22 @@ async fn n07(db: &Db) -> Value {
 /// SQLite: every term (or the quoted phrase) must appear in title or body, typed `LIKE`, by id.
 async fn search(db: &Db, q: &str) -> Value {
     if PG.load(Ordering::Relaxed) {
-        let rows: Vec<(i64, String)> = loco_orm::raw::query(
-            "SELECT id, to_char(ts_rank(search_vector, query), 'FM0.0000') AS rank \
-             FROM articles, websearch_to_tsquery('english', ?) AS query \
-             WHERE search_vector @@ query AND status = 'published' \
-             ORDER BY ts_rank(search_vector, query) DESC, id",
-        )
-        .bind(q.to_string())
-        .portable()
-        .all(db)
-        .await
-        .unwrap();
+        let doc = to_tsvector("english", Article::title)
+            .set_weight(Weight::A)
+            .concat_vector(to_tsvector("english", Article::body).set_weight(Weight::B));
+        let query = websearch_to_tsquery("english", q);
+        let rows: Vec<(Id<Article>, f64)> = Article::query()
+            .filter(Article::status.eq("published") & doc.clone().matches(query.clone()))
+            .select((Article::id, doc.clone().rank(query.clone())))
+            .order_by(doc.rank(query).desc())
+            .order_by(Article::id)
+            .all(db)
+            .await
+            .unwrap();
+        let rows: Vec<(i64, String)> = rows
+            .into_iter()
+            .map(|(i, r)| (*i.get(), format!("{r:.4}")))
+            .collect();
         json!(rows
             .into_iter()
             .map(|(i, r)| json!([i, r]))

@@ -7996,6 +7996,30 @@ Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
 whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
 when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
 one session, and are `Unsupported` on SQLite.
+## 228a. Typed full-text search (PY, D679)
+
+`loco_orm::pg` has the PostgreSQL full-text functions as typed expressions. The first argument of each is the
+text-search configuration (a name such as `"english"`).
+
+```text
+use loco_orm::pg::{to_tsvector, websearch_to_tsquery, TsvectorOps, Weight};
+
+let doc = to_tsvector("english", Article::title).set_weight(Weight::A)
+    .concat_vector(to_tsvector("english", Article::body).set_weight(Weight::B));
+let query = websearch_to_tsquery("english", "rust -java");
+let hits: Vec<(Id<Article>, f64)> = Article::query()
+    .filter(Article::status.eq("published") & doc.clone().matches(query.clone()))   // doc @@ query
+    .select((Article::id, doc.clone().rank(query.clone())))                         // ts_rank
+    .order_by(doc.rank(query).desc())
+    .order_by(Article::id)
+    .all(&db).await?;
+```
+
+Query builders: `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery`, `websearch_to_tsquery`. On a document:
+`matches`, `rank`, `rank_cd` (both `f64`), `set_weight`, `concat_vector`; `ts_headline(config, text, query, options)`
+marks matches in a text. Every one is `Unsupported` on SQLite; use `ilike` there. A query value has no readable
+form, so use it in a condition or a rank, not as a selected column.
+
 ## 229. Encrypted attributes that ignore case (RF, D972)
 
 Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column

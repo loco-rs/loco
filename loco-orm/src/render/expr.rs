@@ -1165,6 +1165,29 @@ fn days_between<D: SqlDialect, S: Sink>(args: &[Node], out: &mut S) -> R {
     Ok(())
 }
 
+/// `name(CAST(config AS regconfig), rest..)`: a full-text function that takes the text search
+/// configuration first. PostgreSQL only.
+fn ts_config<D: SqlDialect, S: Sink>(name: &str, args: &[Node], out: &mut S) -> R {
+    if D::DIALECT != Dialect::Postgres {
+        return Err(unsupported("full-text search", D::DIALECT));
+    }
+    let Some((config, rest)) = args.split_first() else {
+        return Err(Error::Configuration(
+            "function called without an argument".to_string(),
+        ));
+    };
+    out.push(name);
+    out.push("(CAST(");
+    expr::<D, S>(config, out)?;
+    out.push(" AS regconfig)");
+    for arg in rest {
+        out.push(", ");
+        expr::<D, S>(arg, out)?;
+    }
+    out.push_char(')');
+    Ok(())
+}
+
 fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
     if let Func::Extract(part) = func {
         return extract::<D, S>(part, args, out);
@@ -1174,6 +1197,23 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::JsonNumberAt | Func::JsonTextAt | Func::JsonBoolAt
     ) {
         return json_at::<D, S>(func, args, out);
+    }
+    if let Func::TsSetWeight(weight) = func {
+        if D::DIALECT != Dialect::Postgres {
+            return Err(unsupported("full-text search", D::DIALECT));
+        }
+        let Some(vector) = args.first() else {
+            return Err(Error::Configuration(
+                "function called without an argument".to_string(),
+            ));
+        };
+        out.push("setweight(");
+        expr::<D, S>(vector, out)?;
+        out.push(&format!(", '{weight}')"));
+        return Ok(());
+    }
+    if let Func::TsConfig(name) = func {
+        return ts_config::<D, S>(name, args, out);
     }
     if let Func::DaysBetween = func {
         return days_between::<D, S>(args, out);
@@ -1304,6 +1344,8 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         | Func::DateTrunc(_)
         | Func::DaysBetween
         | Func::SecondsBetween
+        | Func::TsConfig(_)
+        | Func::TsSetWeight(_)
         | Func::AddDays(_) => {
             unreachable!("rendered above")
         }

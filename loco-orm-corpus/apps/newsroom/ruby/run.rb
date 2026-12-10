@@ -107,11 +107,11 @@ end
 
 def search(q)
   if IS_PG
-    sql = "SELECT id, to_char(ts_rank(search_vector, query), 'FM0.0000') AS rank " \
+    sql = "SELECT id, ts_rank(search_vector, query)::float8 AS rank " \
           "FROM articles, websearch_to_tsquery('english', #{ActiveRecord::Base.connection.quote(q)}) AS query " \
           "WHERE search_vector @@ query AND status = 'published' " \
           "ORDER BY ts_rank(search_vector, query) DESC, id"
-    ActiveRecord::Base.connection.select_rows(sql).map { |i, r| [i.to_i, r] }
+    ActiveRecord::Base.connection.select_rows(sql).map { |i, r| [i.to_i, format("%.4f", r.to_f)] }
   else
     terms = q.start_with?('"') && q.end_with?('"') && q.length > 1 ? [q[1..-2]] : q.split
     rel = Article.where(status: "published")

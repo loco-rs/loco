@@ -36,7 +36,5 @@ dialect.
 
 ## Gaps
 
-- **G1** (N08–N10, N15, PG): no typed full-text match or rank. `Tsvector` is a value type and
-  `t.tsvector(..)`/`.using("gin")` exist, but there is no `to_tsquery`, `ts_rank` or `@@`
-  expression, so the PG search is `raw::query`. These steps count as `deferred(typed full-text
-  match/rank)` on PG, not agree.
+- **G1** (closed, D679): typed full-text match and rank (`to_tsvector`, `websearch_to_tsquery`, `@@`, `ts_rank`)
+  now exist in `loco_orm::pg`; the PG ranked search (N08–N10, N15) is typed and counts as agree.
