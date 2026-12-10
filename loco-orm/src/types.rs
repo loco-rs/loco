@@ -1446,7 +1446,11 @@ pub fn cast_decimal<const P: u32, const S: u32>(value: Decimal) -> Decimal {
     // BigDecimal rounds half up (away from zero), not to even.
     let scaled = value.round_dp_with_strategy(S, MidpointAwayFromZero);
     // Rails caps a Float at `Float::DIG + 1` digits; an Integer (a whole value) keeps the declared precision.
-    let digits = if scaled.fract().is_zero() { P } else { P.min(16) };
+    let digits = if scaled.fract().is_zero() {
+        P
+    } else {
+        P.min(16)
+    };
     if digits == 0 || scaled.is_zero() {
         return scaled;
     }
