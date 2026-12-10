@@ -11,7 +11,7 @@ area = "fixtures"
 ruby = "test_open"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixture_set__file__test_open_with_block"
@@ -20,7 +20,7 @@ area = "fixtures"
 ruby = "test_open_with_block"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixture_set__file__test_names"
@@ -29,7 +29,7 @@ area = "fixtures"
 ruby = "test_names"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixture_set__file__test_values"
@@ -38,7 +38,7 @@ area = "fixtures"
 ruby = "test_values"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixture_set__file__test_erb_processing"
@@ -47,7 +47,7 @@ area = "fixtures"
 ruby = "test_erb_processing"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixture_set__file__test_empty_file"
@@ -56,7 +56,7 @@ area = "fixtures"
 ruby = "test_empty_file"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixture_set__file__test_wrong_fixture_format_string"
@@ -65,7 +65,7 @@ area = "fixtures"
 ruby = "test_wrong_fixture_format_string"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixture_set__file__test_wrong_fixture_format_nested"
@@ -74,7 +74,7 @@ area = "fixtures"
 ruby = "test_wrong_fixture_format_nested"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixture_set__file__test_wrong_config_row"
@@ -83,7 +83,7 @@ area = "fixtures"
 ruby = "test_wrong_config_row"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixture_set__file__test_render_context_helper"
@@ -119,7 +119,7 @@ area = "fixtures"
 ruby = "test_removes_fixture_config_row"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixture_set__file__test_extracts_model_class_from_config_row"
@@ -128,4 +128,4 @@ area = "fixtures"
 ruby = "test_extracts_model_class_from_config_row"
 class = "ActiveRecord::FixtureSet::FileTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
