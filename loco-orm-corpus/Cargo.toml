@@ -467,3 +467,7 @@ path = "apps/attrapi2/src/main.rs"
 [[bin]]
 name = "lockingx"
 path = "apps/lockingx/src/main.rs"
+
+[[bin]]
+name = "upsertx"
+path = "apps/upsertx/src/main.rs"
