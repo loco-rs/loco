@@ -49,3 +49,55 @@ async fn postgres_create_with_encoding_and_collation() {
     assert!(!Db::drop_database(&url).await.unwrap());
     assert!(!Db::database_exists(&url).await.unwrap());
 }
+
+#[test]
+fn create_options_render_like_rails() {
+    use loco_orm::CreateOptions;
+    assert_eq!(CreateOptions::default().render(), "ENCODING='UTF8'");
+    let enc = CreateOptions {
+        encoding: Some("LATIN1".into()),
+        ..CreateOptions::default()
+    };
+    assert_eq!(enc.render(), "ENCODING='LATIN1'");
+    let coll = CreateOptions {
+        collation: Some("C".into()),
+        ctype: Some("C".into()),
+        ..CreateOptions::default()
+    };
+    assert_eq!(
+        coll.render(),
+        "ENCODING='UTF8' TEMPLATE=\"template0\" LC_COLLATE='C' LC_CTYPE='C'"
+    );
+    let icu = CreateOptions {
+        locale_provider: Some("icu".into()),
+        locale: Some("en-US".into()),
+        ..CreateOptions::default()
+    };
+    assert_eq!(
+        icu.render(),
+        "ENCODING='UTF8' TEMPLATE=\"template0\" LOCALE_PROVIDER='icu' LOCALE='en-US'"
+    );
+}
+
+#[tokio::test]
+async fn postgres_create_database_with_typed_options() {
+    use loco_orm::{CreateOptions, Db};
+    let Ok(base) = std::env::var("ORM_PG_URL") else {
+        eprintln!("skip postgres: ORM_PG_URL not set");
+        return;
+    };
+    let url = format!("{}_st_typed", base.trim_end_matches('/'));
+    let _ = Db::drop_database(&url).await;
+    let options = CreateOptions {
+        collation: Some("C".into()),
+        ctype: Some("C".into()),
+        ..CreateOptions::default()
+    };
+    assert!(Db::create_database_with(&url, &options).await.unwrap());
+    assert!(!Db::create_database_with(&url, &options).await.unwrap());
+    let db = Db::connect(&url).await.unwrap();
+    assert_eq!(db.collation().await.unwrap().as_deref(), Some("C"));
+    assert_eq!(db.charset().await.unwrap(), "UTF8");
+    db.close().await;
+    assert!(Db::drop_database(&url).await.unwrap());
+}

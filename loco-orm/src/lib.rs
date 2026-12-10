@@ -113,7 +113,7 @@ pub use exec::{
     TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
-pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
+pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
 pub use expr::{
     sanitize_like, Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern,
     RawKey, RowCompare, Sort, Text, Window,

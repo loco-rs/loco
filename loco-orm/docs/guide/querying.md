@@ -7494,6 +7494,14 @@ the header comments and `\restrict` lines stripped (`clean_pg_dump`). SQLite rea
 `db.charset()` and `db.collation()` report the database's encoding and collation. The URL is always an
 argument: nothing reads `DATABASE_URL` from the environment.
 
+Rails' `schema_search_path` / `dump_schemas` strings are `StructureDump::default().schemas_from("foo,bar")`
+(`"all"` or an empty string dumps every schema, which is also what an empty `schemas` does), and the
+per-driver `structure_dump_flags` hash is `.flags_by_driver(url, [("postgresql", flags), ("mysql2", other)])`:
+only the entry for the URL's driver is used (`StructureLoad` has the same method).
+`Db::create_database_with(url, &CreateOptions { encoding, collation, ctype, locale_provider, locale, template, owner })`
+is `create_database` with typed options; a collation, ctype or locale makes the template `template0`
+unless you set one.
+
 ## 203. SQLite connection config (ST, D1004)
 
 A file database gets its missing parent directories on connect (`sqlite3_create_folder_test`).

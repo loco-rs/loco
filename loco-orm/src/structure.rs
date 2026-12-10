@@ -36,12 +36,72 @@ impl IgnoreTable {
 pub struct StructureDump {
     /// Tables to leave out.
     pub ignore_tables: Vec<IgnoreTable>,
-    /// PostgreSQL schemas to dump (`pg_dump -n`); empty dumps the default (`public`).
+    /// PostgreSQL schemas to dump (`pg_dump -n`); empty passes no `-n`, so `pg_dump` dumps
+    /// every schema (Rails' `dump_schemas: :all`). See [`StructureDump::schemas_from`].
     pub schemas: Vec<String>,
     /// Extra `pg_dump` flags (ignored on SQLite).
     pub extra_flags: Vec<String>,
     /// Environment variables for `pg_dump` (`PGSSLMODE`, `PGSSLCERT`, ..); ignored on SQLite.
     pub env: Vec<(String, String)>,
+}
+
+impl StructureDump {
+    /// Dump the schemas named by a comma-separated list, as Rails reads `schema_search_path`
+    /// or a `dump_schemas` string (`"foo, bar"`); blanks are ignored. `"all"` and an empty
+    /// string select every schema, like `dump_schemas: :all`.
+    #[must_use]
+    pub fn schemas_from(mut self, list: &str) -> Self {
+        self.schemas = list
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("all"))
+            .map(str::to_owned)
+            .collect();
+        self
+    }
+
+    /// Set `extra_flags` from per-driver flag lists, as Rails' `structure_dump_flags` hash
+    /// (`{ mysql2: [..], postgresql: [..] }`): only the entry for this database's driver
+    /// (`postgresql` / `postgres`, `sqlite3` / `sqlite`) is used; the others are ignored.
+    #[must_use]
+    pub fn flags_by_driver<I, S>(mut self, url: &str, flags: I) -> Self
+    where
+        I: IntoIterator<Item = (S, Vec<String>)>,
+        S: AsRef<str>,
+    {
+        self.extra_flags = driver_flags(url, flags);
+        self
+    }
+}
+
+fn driver_flags<I, S>(url: &str, flags: I) -> Vec<String>
+where
+    I: IntoIterator<Item = (S, Vec<String>)>,
+    S: AsRef<str>,
+{
+    let names: &[&str] = match crate::driver::dialect_of(url) {
+        Ok(Dialect::Postgres) => &["postgresql", "postgres"],
+        Ok(Dialect::Sqlite) => &["sqlite3", "sqlite"],
+        Err(_) => &[],
+    };
+    flags
+        .into_iter()
+        .find(|(k, _)| names.iter().any(|n| k.as_ref().eq_ignore_ascii_case(n)))
+        .map(|(_, v)| v)
+        .unwrap_or_default()
+}
+
+impl StructureLoad {
+    /// Set `extra_flags` from per-driver flag lists; see [`StructureDump::flags_by_driver`].
+    #[must_use]
+    pub fn flags_by_driver<I, S>(mut self, url: &str, flags: I) -> Self
+    where
+        I: IntoIterator<Item = (S, Vec<String>)>,
+        S: AsRef<str>,
+    {
+        self.extra_flags = driver_flags(url, flags);
+        self
+    }
 }
 
 /// Options of a structure load.
