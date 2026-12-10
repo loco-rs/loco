@@ -500,21 +500,58 @@ Page 0 is page 1 and a page size of 0 is 1 (as kaminari, and as a `?page=0` from
 browser expects): `paginate` never answers an error for the numbers it is given. The
 fields are `items`, `page`, `page_size`, `total_items` and `total_pages`.
 
-> Not yet implemented — planned (deferred: keyset-pagination).
-```rust,ignore
+Keyset pagination seeks past the last row of the previous page instead of counting
+rows to skip, so it is stable under concurrent inserts and as fast at page 4000 as at
+page 1:
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-// Keyset: stable under concurrent inserts and fast at any depth.
 let newest = Keyset::by((Book::created_at.desc(), Book::id.desc()));
-let first = Book::query().keyset(&newest).limit(25).page(db).await?;
-let second = Book::query().keyset(&newest).after(first.next).limit(25).page(db).await?;
+let first = Book::query()
+    .keyset(&newest)
+    .limit(25)
+    .page(db, |book| (book.created_at, book.id))
+    .await?;
+let second = Book::query()
+    .keyset(&newest)
+    .after(first.next) // `None` on the last page
+    .limit(25)
+    .page(db, |book| (book.created_at, book.id))
+    .await?;
 # let _ = second;
 # Ok(()) }
 ```
 
-`page(db)` returns the rows with the cursor of the next page; `all(db)` returns the
-rows alone. There is no separate `fetch` verb. The cursor is a typed tuple (`(Timestamp, Id<Book>)` here); encode it for a URL with
+`Query::keyset(&keyset)` orders the query by the keyset (any other `order_by` is replaced; the
+filter stays). `after(cursor)` adds "strictly after this row in this order"; the cursor is the
+tuple of the terms' values, typed, so `(Timestamp, Id<Book>)` here, and `.after(first.next)`
+takes the `Option` as it is. `page(db, cursor_of)` returns a `KeysetPage { items, next }`: it
+reads one row more than the limit to know whether a next page exists, so `next` is `None` on
+the last page and a page that ends exactly at the end of the data is not followed by an empty
+one. `cursor_of` reads the cursor from a row, and its type is the keyset's, so a column of the
+wrong type does not compile. `all(db)` returns the rows alone. Encode a cursor for a URL with
 serde.
+
+Four rules, the same on SQLite and Postgres:
+
+- **The order is total.** The terms must include every column of the primary key
+  (`Book::id` here, last). Two rows then never tie, so the seek neither skips nor repeats a
+  row. A keyset without the key fails when the query runs (`Error::Configuration`). For a
+  unique column that is not the key (a unique index), `Keyset::by_unique((.., Book::isbn.asc()))`
+  takes the caller's word for it.
+- **Directions mix freely**: `(Book::year_published.asc(), Book::id.desc())`. One to four terms.
+- **NULLs sort last in either direction**, unless the term says `.nulls_first()`; the placement
+  is written into the `ORDER BY` as `NULLS LAST` / `NULLS FIRST`, so the dialects do not
+  disagree (Postgres' default is "NULL is the largest", SQLite's "NULL is the smallest"). The
+  cursor component of a nullable column is an `Option`: `None` stands in the group of NULL rows
+  and the next term orders inside it.
+- **The condition is the expanded form**, `a < $1 OR (a = $2 AND id < $3)`, and never the row
+  value `(a, id) < ($1, $2)`: row values cannot mix directions or place NULLs, and the
+  expanded form uses an index on `(a, id)` where the dialect can.
+
+`tests/ar_keyset.rs` snapshots the SQL for both dialects and walks pages of several sizes over
+ties and NULLs against the same list sorted in memory, on SQLite and Postgres.
 
 ## 7. Grouping
 

@@ -595,13 +595,19 @@ impl<X: IntoExpr, V: Value<X, X::Type>> NullSafe<X, Optional> for Option<V> {
     }
 }
 
-/// An `ORDER BY` term over scope `S`.
-pub struct Sort<S> {
+/// An `ORDER BY` term over scope `S`. `K` is `(type, nullability)` of the ordered expression
+/// (what a keyset cursor reads); an order that was not made from an expression has `()`.
+pub struct Sort<S, K = ()> {
     ast: OrderAst,
-    _marker: PhantomData<fn() -> S>,
+    _marker: PhantomData<fn() -> (S, K)>,
 }
 
-impl<S> Sort<S> {
+impl<S, K> Sort<S, K> {
+    #[must_use]
+    pub(crate) fn into_order(self) -> OrderAst {
+        self.ast
+    }
+
     /// NULLs first.
     #[must_use]
     pub const fn nulls_first(mut self) -> Self {
@@ -617,7 +623,7 @@ impl<S> Sort<S> {
     }
 }
 
-impl<S> Clone for Sort<S> {
+impl<S, K> Clone for Sort<S, K> {
     fn clone(&self) -> Self {
         Self {
             ast: self.ast.clone(),
@@ -658,7 +664,7 @@ where
     }
 }
 
-impl<S, I, T: Within<S, I>> IntoOrder<S, BySort<I>> for Sort<T> {
+impl<S, I, T: Within<S, I>, K> IntoOrder<S, BySort<I>> for Sort<T, K> {
     fn into_orders(self, out: &mut Vec<OrderAst>) {
         out.push(self.ast);
     }
@@ -821,7 +827,7 @@ pub trait Compare: IntoExpr {
     }
 
     /// Ascending order.
-    fn asc(self) -> Sort<Self::Scope> {
+    fn asc(self) -> Sort<Self::Scope, (Self::Type, Self::Null)> {
         Sort {
             ast: OrderAst {
                 expr: self.into_node(),
@@ -833,7 +839,7 @@ pub trait Compare: IntoExpr {
     }
 
     /// Descending order.
-    fn desc(self) -> Sort<Self::Scope> {
+    fn desc(self) -> Sort<Self::Scope, (Self::Type, Self::Null)> {
         Sort {
             ast: OrderAst {
                 expr: self.into_node(),

@@ -1988,3 +1988,5 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1349 | AR | crypto: `{}` (nil payload, no headers) round-trips through JsonSerializer; ErrorKind::ForbiddenClass removed (cannot happen with typed columns) | decisions/D1349.md |
 | D1305 | AR | KPI 16 round: billing corpus app (31 steps, SQLite and PG clean vs ActiveRecord; 0 loco-orm bugs; 3 spec gaps, 1 guide defect fixed) | decisions/D1305.md |
 | D1306 | AR | composite-key find already exists; stale guide note removed | decisions/D1306.md |
+| D1306 | AR | composite-key find already exists; stale guide note removed | decisions/D1306.md |
+| D1307 | AR | typed Keyset helper (after-cursor over an ordered tuple, asc/desc, NULLs, PK tiebreak); billing B13 uses it | decisions/D1307.md |
