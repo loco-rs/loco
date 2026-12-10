@@ -269,3 +269,9 @@ A field named `created_at` / `updated_at` is managed when it is `Option<Timestam
 `#[timestamp(none)]`"). Create stamps it, update and `touch` / `touch_all` stamp `updated_at` (a NULL one included), `insert_many` stamps
 it, and the cache key of a NULL-stamped row has no timestamp (`notes/5`). `xf_managed_option.rs` on SQLite and PG; cachekeyx now
 seeds a NULL `updated_at` row: 7 steps, 0 diffs on both dialects.
+
+## Queue 163: aggregatesx (D2506)
+
+New corpus app `aggregatesx` (7 steps AG01-AG07 + table): average/minimum/maximum over integer, decimal, float, date and string columns; `sum` of columns and of `qty * price`; `count(:all)` vs `count(col)` over NULLs; `distinct` count/sum/average; group + having; group by two columns; every aggregate on an empty set; per-group average/min/max/sum. SQLite and PostgreSQL: 0 differences, no Loco change needed.
+
+Notes: Loco `t.float` is `real` (f32) by design (D-float, `t.double` is f64), where Rails' PG `t.float` is `double precision`; the app declares `t.double`. Rails' `sum` of an empty set is 0, Loco's is `None`; the step maps `unwrap_or(0)` (the typed API keeps the distinction on purpose).
