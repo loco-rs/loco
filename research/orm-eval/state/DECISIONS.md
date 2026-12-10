@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1967 | coord | layers.py: `inspect` module ranked 6 (recorded after XM changed it in a merge commit) | decisions/D1967.md |
 | D2711 | XH | five database_selector resolver rows ported through `DatabaseSelector` + `Registry`; D2708's ConnectionNotDefined lines checked | decisions/D2711.md |
 | D3301 | XN | `array-cast` equivalence reason (column CAST before @>, <@, && unwrapped; with bind-vs-literal); 3 arel array rows | decisions/D3301.md |
 | D2710 | XH | two sharding rows (`connected_to` with neither role nor shard, `connects_to` with database and shards) are compile-fail probes (E0061) | decisions/D2710.md |
@@ -42,6 +43,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3210 | XM | prepared_statements_disabled row ported (1) | decisions/D3210.md |
 | D3211 | XM | multiple_db_test rows ported (5): one test database serves Rails' two; fixtures inserted | decisions/D3211.md |
 | D3212 | XM | composite_test rows ported (4); a composite column read warns `unknown OID ..` as Rails; optimizer_hints (5) cannot be traced without pg_hint_plan | decisions/D3212.md |
+| D3213 | XM | Rails-shaped `inspect` / `full_inspect` / `attribute_inspect` (`loco_orm::inspect`); 4 core_test rows out of na(R09) | decisions/D3213.md |
 | D3300 | XN | fixtures + pool-config audit: machinery already built; 160 rows wait only for Rails traces (5 test files not in oracle/inscope.tsv; XK to record) | decisions/D3300.md |
 | D2700 | XH | corpus app `errorsapi` (queue 96): `value:` in details for inclusion/exclusion/format/numericality, `%{value}` for every kind, rule messages interpolated, delete keeps values aligned; 7 steps, 0 diffs SQLite and PG | decisions/D2700.md |
 | D2304 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2304.md |
@@ -79,6 +81,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3016 | XK | R17 audit pass 1: 7 probe-backed rows -> compile-fail; buildable classes listed | decisions/D3016.md |
 | D3017 | XK | transactions_test: 9 R17 rows ported (state after rollback observed on the database) | decisions/D3017.md |
 | D3018 | XK | enum_test: 3 R17 rows ported (validate:, id value), 11 kept R17 with a Rust-forced decision | decisions/D3018.md |
+| D3019 | XK | oracle/bin/record_isolated.sh: isolated re-record; adapter_test PG L164 now 2 | decisions/D3019.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |

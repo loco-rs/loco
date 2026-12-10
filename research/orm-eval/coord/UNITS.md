@@ -159,3 +159,4 @@ Units push and send "REVIEW <sha>". The coordinator runs a Sonnet review and rep
 | XN | session_01GMTETicgpSrY2wkMzxDKGh | builds fixtures and pool config | claude/orm-unit-xn |
 | XO | session_01GMTETfqdbJeanjNxPwzJLx | Rails fixtures tests (second half) and pool idle-age tracking | claude/orm-unit-xo |
 | XP | session_01GMTEThjWoqg3nPDyMjKyYJ | Rails fixtures tests still deferred (takes over from XO) | claude/orm-unit-xp |
+| XQ | session_01GMTETi7RuziPcFHC5TukXz | Ruby-only (R09) tests a Rust user can observe; takes over from XM | claude/orm-unit-xq |

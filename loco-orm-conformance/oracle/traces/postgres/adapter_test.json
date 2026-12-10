@@ -5753,7 +5753,7 @@
           "occurrence": 0,
           "kind": "refute_equal",
           "expected": 1,
-          "value": 3,
+          "value": 2,
           "inner": [
             {
               "kind": "refute",
