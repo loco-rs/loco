@@ -2237,7 +2237,7 @@ async fn associations__has_many_associations__test_dynamic_find_should_respect_a
     );
 }
 
-// ---- R09 typed-form ports (D661): block forms are iterator adapters over the loaded rows -------------
+// ---- R09 typed-form ports (D674): block forms are iterator adapters over the loaded rows -------------
 
 /// `Firm.order(:id).find { |f| f.id > 0 }.clients.length`: a block `find` is `Iterator::find`.
 #[tokio::test]

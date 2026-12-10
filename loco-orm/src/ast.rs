@@ -92,6 +92,11 @@ pub enum Func {
     AddDays(i32),
     /// A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only.
     Pg(&'static str),
+    /// A PostgreSQL full-text function whose first argument is the text search configuration
+    /// (`to_tsvector('english', doc)`): sent as `name(CAST(config AS regconfig), ..)`.
+    TsConfig(&'static str),
+    /// `setweight(vector, 'A')` (PostgreSQL only); the weight letter is `A`..`D`.
+    TsSetWeight(char),
 }
 
 /// The unit [`Func::DateTrunc`] cuts a timestamp to.
