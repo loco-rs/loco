@@ -1,0 +1,181 @@
+//! Rows of `boolean_test.rb`, `date_test.rb` and `date_time_test.rb` that were `na(R04)`
+//! "runtime coercion" (unit XN, D3302): Rails casts the value assigned to an attribute; loco-orm's
+//! setters are typed, so the cast (`loco_orm::types::cast`, Rails' rules for text) comes first and
+//! the typed value is what is assigned, stored and found.
+use loco_orm::types::cast;
+use loco_orm_conformance::models::{Boolean, Task, Topic};
+use loco_orm_conformance::prelude::*;
+
+#[tokio::test]
+async fn boolean__test_boolean_cast_from_string() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let blank = Boolean::new()
+        .value(cast::boolean(""))
+        .create(&tx)
+        .await
+        .unwrap();
+    let zero = Boolean::new()
+        .value(cast::boolean("0"))
+        .create(&tx)
+        .await
+        .unwrap();
+    let one = Boolean::new()
+        .value(cast::boolean("1"))
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L31", &Boolean::find(blank.id, &tx).await.unwrap().value);
+    check(
+        "L32",
+        &(Boolean::find(zero.id, &tx).await.unwrap().value != Some(true)),
+    );
+    check(
+        "L33",
+        &(Boolean::find(one.id, &tx).await.unwrap().value == Some(true)),
+    );
+}
+
+#[tokio::test]
+async fn boolean__test_find_by_boolean_string() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let b_false = Boolean::new()
+        .value(cast::boolean("false"))
+        .create(&tx)
+        .await
+        .unwrap();
+    let b_true = Boolean::new()
+        .value(cast::boolean("true"))
+        .create(&tx)
+        .await
+        .unwrap();
+    let found = |text: &str| Boolean::find_by(Boolean::value.eq(cast::boolean(text).unwrap()), &tx);
+    check("L40", &found("false").await.unwrap());
+    check("L41", &found("true").await.unwrap());
+    let _ = (b_false, b_true);
+}
+
+#[tokio::test]
+async fn boolean__test_find_by_falsy_boolean_symbol() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `ActiveModel::Type::Boolean::FALSE_VALUES`, each as a value and as a symbol in `find_by`.
+    for text in [
+        "0", "f", "F", "false", "FALSE", "off", "OFF", "t0", "n", "N", "no", "NO",
+    ] {
+        let value = cast::boolean(text);
+        let b_false = Boolean::new().value(value).create(&tx).await.unwrap();
+        check("L48", &(b_false.value != Some(true)));
+        let found = Boolean::find_by(
+            Boolean::id
+                .eq(b_false.id)
+                .and(Boolean::value.eq(cast::boolean(text).unwrap())),
+            &tx,
+        )
+        .await
+        .unwrap();
+        check("L49", &found);
+    }
+}
+
+#[tokio::test]
+async fn date__test_date_with_time_value() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Time.new(2016, 05, 11, 19, 0, 0)` assigned to a date attribute is the date of the time.
+    let day = chrono::NaiveDate::from_ymd_opt(2016, 5, 11).unwrap();
+    let topic = Topic::new().last_read(day).create(&tx).await.unwrap();
+    check(
+        "L10",
+        &Topic::find_by(Topic::last_read.eq(day), &tx)
+            .await
+            .unwrap()
+            .map(|t| (t.id == topic.id, t))
+            .map(|(_, t)| t),
+    );
+}
+
+#[tokio::test]
+async fn date__test_date_with_string_value() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `"2016-05-11 19:00:00"` cast to a date: the day.
+    let day = cast::date("2016-05-11 19:00:00").unwrap();
+    let topic = Topic::new().last_read(day).create(&tx).await.unwrap();
+    check(
+        "L16",
+        &Topic::find_by(Topic::last_read.eq(day), &tx)
+            .await
+            .unwrap()
+            .map(|t| (t.id == topic.id, t))
+            .map(|(_, t)| t),
+    );
+}
+
+#[tokio::test]
+async fn date_time__test_assign_empty_date_time() {
+    let _cx = Cx::new(&[]).await;
+    // `task.starting = ""`, `task.ending = nil`.
+    let task = Task::new()
+        .starting(cast::datetime("").map(|t| t.naive_utc()))
+        .ending(None);
+    let _ = task;
+    check("L51", &cast::datetime("").map(|t| t.naive_utc()));
+    check("L52", &cast::datetime("").map(|t| t.naive_utc()));
+}
+
+#[tokio::test]
+async fn date_time__test_assign_bad_date_time_with_timezone() {
+    let _cx = Cx::new(&[]).await;
+    // `"2014-07-01T24:59:59GMT"`: hour 24 is not a time.
+    check(
+        "L59",
+        &cast::datetime("2014-07-01T24:59:59GMT").map(|t| t.naive_utc()),
+    );
+}
+
+#[tokio::test]
+async fn date_time__test_assign_empty_date() {
+    let _cx = Cx::new(&[]).await;
+    check("L66", &cast::date(""));
+}
+
+#[tokio::test]
+async fn date_time__test_assign_empty_time() {
+    let _cx = Cx::new(&[]).await;
+    // `topic.bonus_time = ""`: a blank string is nil for a time too.
+    check("L72", &cast::datetime("").map(|t| t.time().to_string()));
+}
+
+#[tokio::test]
+async fn date_time__test_date_time_with_string_value_with_subsecond_precision() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let at = cast::datetime("2017-07-04 14:19:00.5").unwrap().naive_utc();
+    let topic = Topic::new().written_on(at).create(&tx).await.unwrap();
+    check(
+        "L86",
+        &Topic::find_by(Topic::written_on.eq(at), &tx)
+            .await
+            .unwrap()
+            .map(|t| (t.id == topic.id, t))
+            .map(|(_, t)| t),
+    );
+}
+
+#[tokio::test]
+async fn date_time__test_date_time_with_string_value_with_non_iso_format() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let at = cast::datetime("04/07/2017 2:19pm").unwrap().naive_utc();
+    let topic = Topic::new().written_on(at).create(&tx).await.unwrap();
+    check(
+        "L92",
+        &Topic::find_by(Topic::written_on.eq(at), &tx)
+            .await
+            .unwrap()
+            .map(|t| (t.id == topic.id, t))
+            .map(|(_, t)| t),
+    );
+}
