@@ -187,7 +187,7 @@ async fn fixtures__test_supports_timestamps_in_join_tables() {
     let joined = ComputersDeveloper::query()
         .filter(ComputersDeveloper::developer_id.eq(david.id.into_inner()))
         .filter(ComputersDeveloper::computer_id.eq(laptop.id.into_inner()))
-        .first(&tx)
+        .take(&tx)
         .await
         .unwrap();
     check_instant_set("L1424", joined.map(|j| j.created_at.naive_utc()));
@@ -280,7 +280,7 @@ async fn fixtures__test_only_generates_a_pk_if_necessary() {
     setup!(tx, fx);
     // `m = Matey.take; m.pirate = pirates(:blackbeard); m.target = pirates(:redbeard)`: the
     // table has no primary key and the fixtures wrote none.
-    let _matey = Matey::query().first(&tx).await.unwrap();
+    let _matey = Matey::query().take(&tx).await.unwrap();
     let redbeard: Pirate = fx.get("redbeard", &tx).await.unwrap();
     check("L1469", &redbeard);
 }
