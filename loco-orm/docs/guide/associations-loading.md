@@ -3274,7 +3274,7 @@ pub struct CcLine { /* id, shop_id, order_id, .. */ }
 `#[delegated_type]` it is `delegated_type .., dependent: :destroy`: when the owner is deleted, the row its key names (of whichever class)
 goes through its own delete after it, with its callbacks and not as `destroyed_by_association`; a target already gone is skipped.
 
-## 545. Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)
+## 550. Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)
 
 Rails stores the base class name in a polymorphic type column, so `book.reviews` (`Book < Media < Product`, with
 `has_many :reviews, as: :reviewable` on `Product`) asks for `reviewable_type = 'Product'`. A subtype that declares
