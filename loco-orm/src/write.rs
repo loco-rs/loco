@@ -2568,8 +2568,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             settle_with::<M, E, K>(&record, Op::Update, db, pending, kids).await?;
             return Ok((record, Vec::new()));
         }
-        // Rails `update_all` is a bare UPDATE (relation.rb:602-642): only `touch_all` stamps.
-        if touch_only && !no_touch && M::RECORD_TIMESTAMPS {
+        if !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
@@ -2800,7 +2799,8 @@ impl<M: Writable> Changes<M, ManyRows> {
                 sets.push((column, Node::Bind(stamp_bind::<M>(column, moment))));
             }
         }
-        if !no_touch && M::RECORD_TIMESTAMPS {
+        // Rails `update_all` is a bare UPDATE (relation.rb:602-642): only `touch_all` stamps.
+        if touch_only && !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
