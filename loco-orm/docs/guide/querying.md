@@ -8560,3 +8560,27 @@ empty ranges, with microseconds and BC years. PostgreSQL canonicalises discrete 
 `1..11`. An empty range is `Some(PgRange::empty())` (Rails reads `nil`), and `3..3` is written as it. Filter with
 `Model::col.eq(range)` and `in_list([range])`, and assign with `change().col(range).update_all(..)`.
 `tests/ea_pg_range.rs` runs this.
+
+## 426. `#[cte]`: a common table as a type (EA, D710)
+
+A window-ranked or recursive select is easier to read when its result has a name. `#[cte]` declares
+that name: the struct's fields are the select's columns, in order, and the struct is a read-only model
+you can filter, join and order like any other.
+
+```rust,ignore
+#[cte]
+pub struct Ranked { pub post_id: Id<Post>, pub author: i64, pub rank: i64 }
+
+let top: Vec<Ranked> = Ranked::from(Post::query().select((
+        Post::id,
+        Post::author,
+        row_number().over(Window::new().partition_by(Post::author).order_by(Post::views.desc())),
+    )))
+    .filter(Ranked::rank.eq(1))
+    .all(&db)
+    .await?;
+```
+
+`Ranked::recursive(base, step)` is the `WITH RECURSIVE` form (`step` receives the table so far). The
+common table is called `ranked`; `#[cte(name = "top_posts")]` renames it. A select whose columns do not
+match the fields' types, in order, does not compile.

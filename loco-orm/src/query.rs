@@ -4,6 +4,8 @@
 mod alias;
 mod batches;
 mod compose;
+#[doc(hidden)]
+pub use compose::SameRows;
 mod keyset;
 pub use keyset::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term};
 pub(crate) mod disabled;
