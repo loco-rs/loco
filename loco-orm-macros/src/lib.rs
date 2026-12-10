@@ -8091,8 +8091,12 @@ impl<'a> Generator<'a> {
             .iter()
             .filter(|r| r.kind == RelationKind::BelongsTo && r.foreign_key_rest.is_empty())
         {
-            let Type::Path(target) = &relation.target else { continue };
-            let Some(last) = target.path.segments.last() else { continue };
+            let Type::Path(target) = &relation.target else {
+                continue;
+            };
+            let Some(last) = target.path.segments.last() else {
+                continue;
+            };
             let alias = format!("{}_id", snake_case(&last.ident.to_string()));
             // Two `belongs_to` of the same parent are ambiguous: the parent must name its key.
             let same = self
