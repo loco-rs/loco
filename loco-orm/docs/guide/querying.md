@@ -2675,6 +2675,7 @@ over the same table that names its own kind and its descendants'. A subtype's ev
 `unscoped()` and association load included, adds `WHERE kind IN (..)`; its create writes its own
 kind. `becomes` reads a row as a sibling, and a `#[sti_enum]` family says what a base row is.
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -2697,7 +2698,7 @@ pub struct Cat { pub id: Id<Cat>, pub kind: Kind, pub name: String }
 
 #[sti_enum(base = Animal, kind = Kind, column = kind)]
 pub enum AnyAnimal { #[base] Animal(Animal), Dog(Dog), Puppy(Puppy), Cat(Cat) }
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 let rex = Dog::new().name("Rex").create(db).await?;          // kind = 'Dog'
 let dogs = Dog::query().count(db).await?;                    // WHERE kind IN ('Dog', 'Puppy')
@@ -2983,7 +2984,7 @@ with the owner's key and the condition's values. Run examples: `loco-orm/tests/y
 `accepts_nested_attributes_for` is a relation option plus a serde shape. Declare it where the
 relation is declared, and put `params` on the target so `#[model]` writes `<Model>Params`:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -3004,7 +3005,7 @@ pub struct Bird {
     pub color: String,
 #   pub captain_id: Option<Id<Captain>>,
 }
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Ship>(&db).await?; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 # Ok(()) }
 ```
@@ -3070,12 +3071,13 @@ preload or a through hop reads only hounds, not just `keeper.related(Keeper::hou
 a subtype can be read as a query of its base (`widen`), which is Rails' `Post.where(..).or(SpecialPost.all)`,
 and `Query::create`, `insert_many` and `upsert` write the subtype's own discriminator.
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Beast>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Hound>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Mutt>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Loud>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Keeper>(&db).await?; run(&db).await }
 # #[db_enum]
 # pub enum Kind { #[stored("Hound")] Hound, #[stored("Mutt")] Mutt }
 # #[model(table = "beasts", sti(column = kind))]
@@ -3120,12 +3122,12 @@ callback halts the write by returning `Err` (`Error::aborted::<Note>(Op::Create)
 returns the closure that is the after half. `Graph::save` is atomic (a savepoint inside an open
 transaction), so a child that halts takes the parent back out.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
 # use std::time::Instant;
 # #[model(table = "notes", callbacks)]
 # pub struct Note { pub id: Id<Note>, pub title: Option<String> }
@@ -3465,7 +3467,7 @@ pub struct Plain { /* .. */ }
 **`alias_attribute` is a second const.** A column is a typed const, so a second name for it is one
 more const of the same type; the SQL names the real column.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -3476,7 +3478,7 @@ pub struct Topic { pub id: Id<Topic>, pub title: String }
 impl Topic {
     pub const heading: topic::title = topic::title;   // alias_attribute :heading, :title
 }
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 Topic::query().order_by(Topic::heading.asc());
 # Ok(()) }
@@ -3744,12 +3746,12 @@ A preload (`.with(Post::comments)`) binds the parents' keys in an `IN (..)` list
 distinct keys it sends one statement per 10 000 (a statement binds at most 32 766 values on SQLite),
 and a parent's rows are the rows of its own key's statement.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Citation>(&db).await?; run(&db).await }
 # #[model(table = "citations")]
 # #[belongs_to(reference_of: Book)]
 # pub struct Citation { pub id: Id<Citation>, pub reference_of_id: Option<Id<Book>> }
@@ -3846,12 +3848,12 @@ An aggregate over an included table is a left join: `Account::query().left_join(
 is merged into, as Rails' `merge` does with `unscope_values`; `merge` keeps `skip_query_cache` and a
 row lock (`Locked::merge`, `is_locked`). `sql::abs(expr)` is Arel's `NamedFunction("abs", [col])`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
 # #[model(table = "items")]
 # pub struct Item { pub id: Id<Item>, pub name: String, pub delta: i32 }
 # async fn run(db: &Db) -> Result<()> {
@@ -4243,12 +4245,13 @@ update leaves `created_at` / `updated_at` alone); `record_timestamps: true | fal
 `.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many`, and it decides whether an
 `upsert`'s conflict moves `updated_at`:
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 # let row = Ship::new().name("Pearl");
 Ship::upsert(row).record_timestamps(false).on_conflict(Ship::id).update_all_columns().run(db).await?;
@@ -4258,12 +4261,12 @@ Ship::upsert(row).record_timestamps(false).on_conflict(Ship::id).update_all_colu
 `on_duplicate: Arel.sql("status = MAX(books.status, 1)")` is a typed `set` with `greatest` (SQLite's
 scalar `MAX`, PostgreSQL's `GREATEST`) or `least`:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; run(&db).await }
 # use loco_orm::sql::greatest;
 # #[model(table = "books")]
 # pub struct Book { pub id: Id<Book>, pub name: String, pub format: Option<String>, pub status: i32 }
@@ -4277,12 +4280,12 @@ One new record assigned to two relations (`order.billing = order.shipping = Cust
 `belongs_to_both`, saved once; a polymorphic parent is `belongs_to_morph(field, parent)`, saved first
 with the field's kind and key written:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Customer>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Order>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<DrinkDesigner>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Chef>(&db).await?; run(&db).await }
 # #[model(table = "customers")]
 # pub struct Customer { pub id: Id<Customer>, pub name: Option<String> }
 # #[model(table = "orders")]
@@ -4542,12 +4545,12 @@ holds for **every** SQLite transaction, a read-only one included: transactions a
 `try_after_rollback` is returned when the transaction that holds it ends.
 `db.after_commit(f)` outside a transaction runs `f` at once.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
 # #[model(table = "notes", callbacks)]
 # pub struct Note { pub id: Id<Note>, pub title: Option<String> }
 # fn check_budget(_: &Note) -> Result<()> { Ok(()) }
@@ -4631,12 +4634,12 @@ fails with `plain_items.owner_id can't be blank` (filed under the relation's nam
 Rails aliases the second read of a table itself (`welcome_posts_authors`, `follower_favorite_reference_jobs_friendships`) and
 drops a join it already made. Here the alias is a type when you name it, and a relation's own scope follows it:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; run(&db).await }
 # #[model(table = "ij_authors")]
 # #[has_many(posts: Post, foreign_key = author_id)]
 # #[has_many(welcome_posts: Post, foreign_key = author_id, scope = |q| q.filter(Post::title.eq("Welcome")))]
@@ -4704,12 +4707,12 @@ The column may be an expression (`arithmetic(Post::id, Arith::Mul, 2)`) or a col
 A value outside the column's integer type does not compile, so Rails' out-of-range rows have no
 counterpart.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; run(&db).await }
 # #[model(table = "books")]
 # pub struct Book { pub id: Id<Book>, pub title: String, pub format: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
@@ -4767,12 +4770,12 @@ Aircraft::counters([aircraft.id]).reset(Aircraft::wheels).update(db).await?;  //
 
 A merged join to a table the query already reads is read under an alias, the way Rails names it:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Categorization>(&db).await?; run(&db).await }
 # #[model(table = "authors")]
 # pub struct Author { pub id: Id<Author>, pub name: String }
 # #[model(table = "posts")]
@@ -4884,7 +4887,7 @@ number, so the rule fails on `NULL` only, as `ErrorKind::NotANumber { value: Non
 rule takes number types only (`i16`, `i32`, `i64`, `f32`, `f64`); on a `String` field the model does not compile. Used on a child of
 an indexed `has_many`, it files under `tuning_pegs[1].pitch`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -4895,7 +4898,7 @@ pub struct Propeller {
     #[validate(numericality)]
     pub pitch: Option<f64>,
 }
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 # Ok(()) }
 ```
@@ -4914,12 +4917,12 @@ which is a transaction; the typed `update` cannot prove that to the compiler, so
 updates its own model is called again for that update, so guard it the way Rails guards with
 `saved_change_to_title?`: write only while the stored row lacks the value.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
 # #[model(table = "notes", callbacks)]
 # pub struct Note { pub id: Id<Note>, pub title: String, pub tag: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
@@ -4942,12 +4945,12 @@ impl Callbacks for Note {
 
 A hook that must lock a row (Rails `after_save { with_lock { } }`) implements `after_write_in` instead: it receives a `Primary + Lockable` executor, so `for_update` is available inside the write's own transaction (D404).
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Frog>(&db).await?; run(&db).await }
 # use loco_orm::{Lockable, Primary};
 # #[model(table = "frogs", callbacks)]
 # pub struct Frog { pub id: Id<Frog>, pub name: Option<String> }
@@ -5251,7 +5254,7 @@ callback is sync and has no executor, so the position is a marker: `Chain::autos
 and a `Graph` save runs that relation's attached records there. A relation with no marker is saved after the whole chain, and
 `after_save` always follows the autosave.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -5262,7 +5265,7 @@ and a `Graph` save runs that relation's attached records there. A relation with 
 #[model(table = "eyes", callbacks)]
 #[has_one(iris: Iris, foreign_key = eye_id, autosave)]
 pub struct Eye { pub id: Id<Eye>, pub name: Option<String> }
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Iris>(&db).await?; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 impl Callbacks for Eye {
     fn callbacks(chain: &mut Chain<Self>) {
@@ -5285,7 +5288,7 @@ an `after_add` that fails, because the write and its `after_add` are one transac
 `destroy`, `destroy_many`, `destroy_all`, `clear`, `replace`, `set_ids`, on `has_many`, through and habtm) and on a `Graph`
 (`has_many`, `through`, `habtm`; a `Destroy` under an `autosave` relation is a remove).
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
@@ -5300,7 +5303,7 @@ an `after_add` that fails, because the write and its `after_add` are one transac
 pub struct Post { pub id: Id<Post>, pub title: Option<String> }
 
 fn note_before_add(owner: Owner<'_, Post>, member: Member<'_, Reader>) -> Result<()> { /* Err(Error::aborted::<Post>(Op::Create)) vetoes */ Ok(()) }
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Reader>(&db).await?; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 # Ok(()) }
 ```
@@ -5329,12 +5332,13 @@ joined tables into the `ON` of the scope's last join: over a `LEFT JOIN` they na
 `kinds`, not the items. A scope that joins a table the statement already reads, and a write path
 (`dependent`) over such a relation, are `Unsupported`.
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Node>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Kind>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
 # #[model(table = "js_nodes")]
 # #[has_many(children: Node, foreign_key = parent_id)]
 # #[belongs_to(parent: Node, foreign_key = parent_id)]
@@ -5560,12 +5564,12 @@ scope one table at a time and the type of the query is the tuple of what it read
 `(T1, .., T8)`. A condition or a projection naming a table outside that tuple does not compile,
 and a ninth join does not either.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<T1>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T2>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T3>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T4>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T5>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T6>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T7>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<T8>(&db).await?; run(&db).await }
 # #[model(table = "ds_t1")]
 # pub struct T1 { pub id: Id<T1>, pub k: i32, pub v: i32 }
 # #[model(table = "ds_t2")]
@@ -5665,12 +5669,12 @@ is read: `Developer::query().with(Developer::projects)`.
 Rails' `reflect_on_association(:posts)` returns an object. Here the same question is asked of the
 relation marker and answered with a plain value: `RelationInfo::describe(Author::posts)`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Comment>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Tag>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Essay>(&db).await?; run(&db).await }
 # #[model(table = "hb_authors")]
 # #[has_many(posts: Post, foreign_key = author_id)]
 # #[has_many(comments: Comment, through = posts, source = comments)]
@@ -5776,12 +5780,13 @@ be read (`attribute(col)`, `Serialize`, `Debug`) and has no `change`, `delete`, 
 association writer, so Rails' `ReadOnlyRecord` is a compile error. `.writable()` is `readonly(false)`;
 `into_writable()` is Rails' `dup`, the one explicit way out.
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 let rows = Widget::query().order_by(Widget::id).readonly().all(db).await?;   // Vec<Readonly<Widget>>
 let code = rows[0].attribute(Widget::code);                                    // Option<String>
@@ -5795,12 +5800,12 @@ writes to the column (a nullable column's `f` may return `None`); `Model::normal
 value a finder compares with. A row read from the database is not normalized, and neither are
 `update_all`, `insert_many` and `upsert`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Widget>(&db).await?; run(&db).await }
 # fn titlecase(name: String) -> Option<String> {
 #     let name = name.trim();
 #     if name.is_empty() {
@@ -5953,12 +5958,13 @@ owner.assoc(Owner::tags).delete(&red, db).await?;
 
 **An upsert that copies and sets.** `update(cols)` is Rails' `update_only:` and `set(col, value)` is `on_duplicate:`; Rails raises `ArgumentError` for both. An upsert is in one state or the other, so `update(..).set(..)` and `set(..).update(..)` do not compile. `update` may follow `update`, `set` may follow `set` (or `update_all_columns`).
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; run(&db).await }
 # #[model(table = "sa_books")]
 # pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
@@ -5970,12 +5976,13 @@ Book::upsert(Book::new().isbn("a").name("n").hits(1)).on_conflict(Book::isbn).se
 
 **A foreign key the target does not have.** `#[has_one(account: Account, foreign_key = inexistent)]` raises `UnknownAttributeError` on the first write in Rails. The macro reads the key as the target's column (`Account::inexistent`), so a name the target lacks is a compile error; the default `<owner>_id` is checked the same way. A renamed column (`#[column(name = "shop_id")] pub shop_ref: ..`) is found by its database name.
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Shop>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
 # #[model(table = "sa_shops")]
 # #[has_many(items: Item, foreign_key = shop_ref)]
 # pub struct Shop { pub id: Id<Shop>, pub name: String }
@@ -5998,12 +6005,13 @@ let shop = Shop::query().with(Shop::items).one(db).await?;
 
 **An upsert target that is not unique.** `on_conflict(columns)` must name the primary key or a unique index or constraint (`ON CONFLICT` needs one). Rails raises `ArgumentError` ("No unique index found for ..") before it sends anything; here `run` and `returning` answer `Error::Configuration` with the same message, also before any statement. The table's key and unique indexes are read once per pool and a target that passed is remembered; one that failed is read again, so a migration that adds the index is seen. A partial index is a target only with `target_where`.
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; run(&db).await }
 # #[model(table = "sa_books")]
 # pub struct Book { pub id: Id<Book>, pub isbn: String, pub name: String, pub hits: i64 }
 # async fn run(db: &Db) -> Result<()> {
@@ -6065,12 +6073,12 @@ and `base`. It runs wherever the field rules run (create, update, `insert_many`,
 `upsert_many`, `validate()`), after them, and on every update. `validate(with = f, on = create)` limits
 it to a context.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Booking>(&db).await?; run(&db).await }
 # fn not_in_the_past(v: &Validator<Booking>) { let _ = v; }
 # #[model(table = "bookings", validate = ends_after_start, validate(with = not_in_the_past, on = create))]
 # pub struct Booking { pub id: Id<Booking>, pub starts: i64, pub ends: i64 }
@@ -6852,12 +6860,12 @@ reference; the names are identifiers of relations of the same model, never strin
 
 **A default scope may join.** `requery` turns the joined query back into a query of the model:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<LivePost>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Comment>(&db).await?; run(&db).await }
 # use loco_orm::__private::requery;
 # #[model(table = "sc_posts")]
 # #[has_many(comments: Comment, foreign_key = post_id)]
@@ -6918,12 +6926,12 @@ the query's columns and conditions still name `posts.col`. `merge` carries it, a
 different definitions of one CTE name sends both (the database refuses them, as in Rails); one definition
 twice is kept once.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Comment>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Tagged>(&db).await?; run(&db).await }
 # #[model(table = "ms_posts")]
 # #[has_many(comments: Comment)]
 # pub struct Post { pub id: Id<Post>, pub title: String, pub tags_count: i32, pub note: Option<String> }
@@ -6951,12 +6959,12 @@ select's row: Rails `Comment.from(relation, "grouped_comments").group("type").av
 `JOIN (<select>) AS "shape" ON ..` (Rails `posts.join(counts.as("counts")).on(..)`); `Shape`'s fields are the select's row,
 and its columns can be read in the condition and the projection (they are `Option` after a left join).
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Comment>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Tally>(&db).await?; run(&db).await }
 # #[model(table = "ms_posts")]
 # #[has_many(comments: Comment)]
 # pub struct Post { pub id: Id<Post>, pub title: String, pub tags_count: i32, pub note: Option<String> }
@@ -6990,12 +6998,13 @@ and one statement per distinct owner key, each read as `record.related(..)` read
 of it is `Error::Configuration` ("The association scope 'x' is instance dependent ... Eager loading
 instance dependent scopes is not supported."), since a join cannot see one owner at a time.
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
 # #[model(table = "ep_shops")]
 # #[has_many(own_items: Item, foreign_key = shop_id,
 #     scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
@@ -7190,12 +7199,12 @@ A relation can also be read from a create shape, before anything is saved (Rails
 record's association by the key it was given, `Cpk::Book.new(id: [1, 10]).chapters`). The shape
 holds the columns the relation's first link reads; a column it does not set reaches nothing:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Chapter>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
 # #[model(table = "kq_cbooks", query_constraints = (author_id, id))]
 # #[has_many(chapters: Chapter)]
 # pub struct Book { pub id: Id<Book>, pub author_id: i32 }
@@ -7312,12 +7321,12 @@ with the executor the delete runs on, so a hook can look at the record's associa
 `before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
 `before_delete` and before the chain's `before_destroy` callbacks.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Lesson>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Student>(&db).await?; run(&db).await }
 # #[model(table = "au_lessons", callbacks)]
 # #[has_many(students: Student, foreign_key = lesson_id)]
 # pub struct Lesson { pub id: Id<Lesson> }
@@ -7385,12 +7394,12 @@ shape or any value. The column is its typed marker, never a string.
   so `select((Topic::id, val(1).eq(val(2))))` answers `is_test?` as `.predicate()` on the second field.
 - A column of another model does not compile.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
 # #[model(table = "at_items")]
 # pub struct Item {
 #     pub id: Id<Item>,
@@ -7415,12 +7424,12 @@ assert!(!spaces.predicate(Item::title));           // title? does
 # Ok(()) }
 ```
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
 # #[model(table = "at_items")]
 # pub struct Item {
 #     pub id: Id<Item>,
@@ -7638,12 +7647,12 @@ Not covered: the create shape (`Customer::new().compose(..)`); `Composed`/`Compo
 `Json<Settings>`. Dirty tracking stays per column; a *key* is a typed projection of the document, declared once
 as a const next to the model. `prefix:` and `suffix:` are the const's name.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Member>(&db).await?; run(&db).await }
 # use loco_orm::Key;
 # use serde::{Deserialize, Serialize};
 # #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -7853,12 +7862,12 @@ variant names its stored value with `#[stored(0.5)]` (a float literal, optionall
 or repeated value is a compile error). The column is `Option<Rating>` when it can be NULL; an unknown stored
 float is `Error::Decode`, and a value is found by exact equality as Rails' hash lookup does.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; run(&db).await }
 # use loco_orm::types::DbFloatEnum;
 # #[db_enum(float)]
 # pub enum Rating {
@@ -7982,12 +7991,12 @@ Rails' `serialize :content, type: Hash` reads a NULL column as `{}`, not as `nil
 `Serialized<T>` is the document type whose NULL reads as `T::default()`. Declare the column `Option<..>` (it is
 nullable in the table); a row that is read is always `Some`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Topic>(&db).await?; run(&db).await }
 # pub type Hash = BTreeMap<String, String>;
 # #[model(table = "at_topics")]
 # pub struct Topic {
@@ -8015,12 +8024,12 @@ another type is `Error::Decode`, and so is a blob that is not JSON.
 A document is written as the document, and `None` and the empty document (`{}`, `[]`) are both written as NULL, as
 in Rails, so `where(settings: nil)` finds both.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Topic>(&db).await?; run(&db).await }
 # pub type Hash = BTreeMap<String, String>;
 # #[model(table = "at_topics")]
 # pub struct Topic {
@@ -8097,12 +8106,12 @@ value is truncated to `n` fractional digits when it is assigned, so what the dra
 stores and what a read returns. A column without it keeps what it is given. The migration side (`precision(Some(n))`)
 rejects more than six digits with Rails' message.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
 # use chrono::{NaiveDate, Timelike};
 # fn time_with_nanos(n: u32) -> NaiveDateTime {
 #     NaiveDate::from_ymd_opt(2024, 3, 5)
@@ -8128,12 +8137,12 @@ or a clock works like Rails' proc default; `Model::column_defaults()` lists them
 a limit, `DateTimeAttr<PRECISION, LIMIT, SCALE>` carries the options Rails forwards to the type. `Attr::<T>::cast(input)`
 is the user-input cast. A `#[transient]` field takes `initial` too and is not stored.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
 # use loco_orm::types::{Attr, IntegerAttr, StringAttr};
 # fn five_hundred() -> Attr<IntegerAttr<f64>> { Attr(500) }
 # #[model(table = "vi2_events")]
@@ -8393,12 +8402,12 @@ delete record because dependent companies exist"), and a registered relation nam
 **`belongs_to default`.** `#[belongs_to(developer: Developer, foreign_key = developer_id, default = first_developer)]`
 names an async fn that picks the parent when the key is NULL, before validation, on create and on update:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Developer>(&db).await?; run(&db).await }
 # use loco_orm::Model;
 # #[model(table = "qc_developers")]
 # pub struct Developer { pub id: Id<Developer>, pub name: String }
@@ -8465,12 +8474,12 @@ Not supported: `has_many(.., as = ..)` over an `id_text` morph.
 
 ### `primary_key = column` per target
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Essay>(&db).await?; run(&db).await }
 # #[model(table = "qc_authors")]
 # pub struct Author { pub id: Id<Author>, pub name: String }
 # #[model(table = "qc_essays")]
@@ -8552,12 +8561,12 @@ No statement is sent; `db` only receives the report (and, in `Raise` mode, the e
 A counter column against the live related count (`related_count`, `related_count_where`, HP, D1021) is one correlated
 statement, with no application-side comparison:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<User>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Follow>(&db).await?; run(&db).await }
 # use loco_orm::sql::cast;
 # #[model(table = "qc_users")]
 # #[has_many(followers: Follow, foreign_key = followee_id)]
@@ -8609,12 +8618,12 @@ loaded rows without a statement (`inverse-of`, D541).
 
 A through preload reads hop by hop, in the order the includes were written, as Rails' `Preloader` does:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<SpacePirate>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Treasure>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<PriceEstimate>(&db).await?; run(&db).await }
 # #[model(table = "qc_pirates")]
 # #[has_many(treasures: Treasure, foreign_key = pirate_id)]
 # #[has_many(treasures_with_annotation: Treasure, foreign_key = pirate_id, scope = |q| q.annotate("yarrr"))]
@@ -8692,12 +8701,12 @@ assert_eq!(handle.state(), TransactionState::RolledBack);
 
 ## 159. Reading a built row (`Built::read`, CW, D459)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Tag>(&db).await?; run(&db).await }
 # #[model(table = "qc_tags")]
 # pub struct Tag {
 #     pub id: Id<Tag>,
@@ -8938,12 +8947,12 @@ A custom `AttributeType` may refuse to serialise a value (`try_serialize` return
 value until then: it can be assigned again and read back, and only the write fails, with
 `Error::Configuration`, before anything is sent.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
 # use loco_orm::types::{Attr, AttributeInput, AttributeType};
 # pub struct Picky;
 # impl AttributeType for Picky {
@@ -9009,12 +9018,12 @@ PostgreSQL can group by several dimensions in one pass. `cube`, `rollup` and `gr
 columns and go to `group_by`; `together` makes one parenthesised dimension out of several columns. SQLite has none
 of these and answers `Error::Unsupported`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::sql::*;
 
@@ -9037,12 +9046,12 @@ Rails: `Arel::Nodes::Cube`, `RollUp` and `GroupingSet` over an array of attribut
 `#[model(alias_attribute(new_name = "column"))]` names a second spelling of a column. `Model::has_attribute(name)` is
 true for a column, a `#[transient]` field or an alias, and false for anything else (Rails `has_attribute?`).
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Company>(&db).await?; run(&db).await }
 # #[model(table = "companies", alias_attribute(new_name = "name"))]
 # pub struct Company { pub id: Id<Company>, pub name: String, #[transient] pub metadata: String }
 # async fn run(db: &Db) -> Result<()> {
@@ -9062,12 +9071,13 @@ Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 
 ## 166. Date parts, `extract` (CW, D561)
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # use loco_orm::sql::{cast, extract, DatePart};
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::sql::{cast, extract, DatePart};
@@ -9088,12 +9098,13 @@ integer.
 
 ## 170. Lateral joins, `join_lateral` (CW, D562)
 
+<!-- no_run: PostgreSQL only (lateral joins); SQLite answers `Unsupported` -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Owner>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Bar>(&db).await?; run(&db).await }
 # #[model(table = "qc_owners")]
 # pub struct Owner { pub id: Id<Owner>, pub name: String }
 # #[model(table = "qc_bar", key = none)]
@@ -9120,12 +9131,12 @@ Arel's ToSql does: PostgreSQL runs it, SQLite rejects it when the statement runs
 `eager_load`ed targets after it, and answers each loaded record paired with the projected value of its first
 joined row. A window (`limit`, `offset`) cuts parents, not joined rows.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Shop>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
 # #[model(table = "qc_sl_shops")]
 # #[has_many(items: Item)]
 # pub struct Shop { pub id: Id<Shop>, pub name: String, pub rank: i64 }
@@ -9167,12 +9178,12 @@ only a start (`Frame::rows_from(Bound::Preceding(5))`) renders `ROWS 5 PRECEDING
 Rails' `while_preventing_writes { .. }` is a thread-local switch. Here it is a value: wrap an
 executor and a write through the wrapper is `Error::ReadOnly` before it reaches the database.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Subscriber>(&db).await?; run(&db).await }
 # #[model(table = "qc_subscribers")]
 # pub struct Subscriber { pub id: Id<Subscriber>, pub nick: String }
 # async fn run(db: &Db) -> Result<()> {
@@ -9296,12 +9307,12 @@ rows are `Readonly`; its terminals are `Query`'s, wrapped.
 
 ## 177. The date of a timestamp, `date` (SA, D941)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Issue>(&db).await?; run(&db).await }
 # use chrono::{NaiveDate, NaiveDateTime};
 # #[model(table = "qc_issues")]
 # pub struct Issue { pub id: Id<Issue>, pub closed_at: Option<NaiveDateTime> }
@@ -9338,12 +9349,12 @@ needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with
 
 ## 179. Left join a subquery, read its column without `Option` (SA, D942)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Variant>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Warehouse>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Level>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Stock>(&db).await?; run(&db).await }
 # #[model(table = "qc_variants")]
 # pub struct Variant { pub id: Id<Variant>, pub sku: String }
 # #[model(table = "qc_warehouses")]
@@ -9381,12 +9392,12 @@ shape's `SUM` column as the nullable type the select gives (`Option<i64>`), or c
 
 ## 180. Cast to a decimal (SA, D943)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Product>(&db).await?; run(&db).await }
 # use rust_decimal::Decimal;
 # #[model(table = "qc_products")]
 # pub struct Product { pub id: Id<Product>, pub handle: String, pub price: Decimal, pub compare_at_price_cents: i64 }
@@ -9433,12 +9444,12 @@ databases), so timestamps that straddle midnight count as one day apart however 
 
 ## 189. Trees, `descendants_of` and `ancestors_of` (SR, D1964)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Group>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
 # #[model(table = "qc_groups")]
 # pub struct Group { #[key] pub code: String, pub parent: Option<String>, pub label: String }
 # #[model(table = "qc_gitems")]
@@ -9521,12 +9532,13 @@ Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
 
 ## 192. Generated columns, `#[column(generated)]` (SR, D790)
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # fn migrate(t: &mut loco_orm::migrate::TableBuilder) {
 // migration: price * qty is computed by the database
 t.big_integer("total").generated("price * qty");        // STORED, both dialects
@@ -9558,12 +9570,12 @@ Test: `tests/sr_generated.rs` (`guide_generated`).
 
 ## 193. Collation inside a query, `sql::collate` (SR, D791)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Name>(&db).await?; run(&db).await }
 # use loco_orm::sql;
 # #[model(table = "qc_names")]
 # pub struct Name { pub id: Id<Name>, pub word: String }
@@ -9616,12 +9628,12 @@ The SQL log line (`loco_orm::sql=debug`, `StatementEvent::log_line`) shows each 
 feeds, `[["id", 10]]`, or under `nil` when no column owns it, `[[nil, "abcd"]]`. A bind whose column the
 process-wide default filter hides is shown as `[FILTERED]`:
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 let _filters = loco_orm::filter::set_default([AttrFilter::name_contains("auth")]);
 // select id from users where "auth_token" = ?   [["auth_token", "[FILTERED]"]]
@@ -9674,12 +9686,12 @@ Rails `Shop.includes(:items, :parent).where("parents.name = 'North'").limit(1)` 
 `eager_load_as::<A, _, _>(relation)` joins the self-joined link under the alias `A` (one call per link); a limit over
 the `has_many` first reads the distinct parent keys with the joins and the condition, then the rows of those keys.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Shop>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; run(&db).await }
 # #[model(table = "pa_shops")]
 # #[has_many(items: Item)]
 # #[belongs_to(parent: Shop, foreign_key = parent_id)]
@@ -9891,12 +9903,12 @@ create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error
 
 ## 204. Truncate a timestamp (SA, D944)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
 # #[model(table = "hour_events")]
 # pub struct Event { pub id: Id<Event>, pub occurred_at: Timestamp }
 # async fn run(db: &Db) -> Result<()> {
@@ -9967,12 +9979,13 @@ A column of a `CREATE DOMAIN` type reads and writes as its base type (a `text` d
 `PgInterval` is PostgreSQL's three-part `interval`: months, days and microseconds, kept apart
 because a month or a day has no fixed length (`days(1)` is not `hours(24)`).
 
+<!-- no_run: PostgreSQL only (interval columns); SQLite answers `Unsupported` -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # use loco_orm::pg::PgInterval;
 #[model(table = "spans")]
 pub struct Span {
@@ -10091,12 +10104,13 @@ On top of BE's `BitString` and `t.bit` / `t.bit_varying` (§182, D1030): `BitStr
 
 `float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
 
+<!-- no_run: PostgreSQL only (infinite dates); SQLite answers `Unsupported` -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Thing>(&db).await?; run(&db).await }
 # use loco_orm::pg::Infinitable;
 # #[model(table = "qc_things")]
 # pub struct Thing { pub id: Id<Thing>, pub name: String, pub day: Option<Infinitable<Date>> }
@@ -10281,7 +10295,7 @@ Store::filter(Store::name.eq("a")).change()
 
 A foreign table (`CREATE FOREIGN TABLE`, for example over `postgres_fdw`) is a data source but not a table. `db.schema()` reports it that way, and a model over it reads and writes like any other. The wrapper, server, user mapping and the foreign table itself are DDL you run (`raw::execute`); there is no typed form for them.
 
-```rust,no_run
+```rust
 # use loco_orm::prelude::*;
 #[model(table = "foreign_professors", key = none)]          // Rails: primary_key is nil
 pub struct ForeignProfessor { pub id: i32, pub name: String }
@@ -10289,7 +10303,7 @@ pub struct ForeignProfessor { pub id: i32, pub name: String }
 #[model(table = "foreign_professors")]                      // Rails: self.primary_key = "id"
 pub struct ForeignProfessorWithPk { #[key] pub id: i32, pub name: String }
 
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 let schema = db.schema();
 schema.table_exists("foreign_professors").await?;          // false
@@ -10311,12 +10325,12 @@ shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
 
 ## 205. Read a JSON key (SA, D945)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
 # #[model(table = "json_events")]
 # pub struct Event { pub id: Id<Event>, pub properties: Option<Json<serde_json::Value>> }
 # async fn run(db: &Db) -> Result<()> {
@@ -10336,12 +10350,12 @@ as its JSON text.
 
 ## 208. Set a column from a subquery (SA, D947)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Visit>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
 # #[model(table = "visits")]
 # pub struct Visit {
 #     pub id: Id<Visit>,
@@ -10454,12 +10468,13 @@ item.change()
 
 PostgreSQL's `ltree` label path is a typed value, `Ltree`, with a migration column `t.ltree("path")` and two operators on `LtreeOps`:
 
+<!-- no_run: PostgreSQL only (ltree); SQLite answers `Unsupported` -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Tree>(&db).await?; run(&db).await }
 # use loco_orm::pg::*;
 # #[model(table = "qc_trees")]
 # pub struct Tree { pub id: Id<Tree>, pub path: Option<Ltree> }
@@ -10604,12 +10619,12 @@ form, so use it in a condition or a rank, not as a selected column.
 An append-only `events` table (`stream_id`, `seq`, `payload` json, `caused_by` self-reference) is
 read four ways, all typed; the `auditlog` corpus app runs each against ActiveRecord.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::expr::{Window, first_value, last_value, lag_by, lag_or, lead_or, ntile, row_number};
 
@@ -10800,12 +10815,12 @@ memo.assoc(Memo::main_tag).clear(db).await?;    // DELETE of the join row
 (Rails' `find_each` without the batches). It returns a `RowStream<M>` with `next()` (`Result<Option<M>>`) and
 `each(async |row| ..)` (rows seen). Soft-delete scopes, `readonly` narrowing and in-memory overlays apply as for `all`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
 # #[model(table = "stream_notes")]
 # pub struct Note { pub id: Id<Note>, pub owner: String, pub qty: i32 }
 # async fn run(db: &Db) -> Result<()> {
@@ -11402,9 +11417,11 @@ Rails `connected_to(role: :reading)` as a value: `db.connected_to(Role::Reading)
 that reads from the replica pool (the primary when none is configured) and refuses writes.
 `Role::Writing` is the primary. Neither is `Primary`, so typed writes go through the plain `Db`.
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use loco_orm::{prelude::*, Role, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 let reading = db.connected_to(Role::Reading);
 let n = Post::query().count(&reading).await?; // answered by the replica
@@ -11581,12 +11598,12 @@ Integer arguments are typed, so write `1i64` and `24i32`.
 `PgInterval` keeps months, days and microseconds apart (§ earlier). Arithmetic and functions are
 PostgreSQL only; SQLite returns `Unsupported`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Span>(&db).await?; run(&db).await }
 # use loco_orm::pg::{IntervalOps, PgInterval, TimestampShift};
 # #[model(table = "spans")]
 # pub struct Span { pub id: Id<Span>, pub len: Option<PgInterval>, pub at: Option<Timestamp> }
@@ -11603,12 +11620,12 @@ Span::query().select((Span::at.shifted_by(PgInterval::months(1)),)); // timestam
 `Money` columns get `MoneyOps` (PostgreSQL only; SQLite returns `Unsupported`). Comparison,
 ordering and `SUM` work as for any column.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Price>(&db).await?; run(&db).await }
 # use loco_orm::pg::Money;
 # #[model(table = "prices")]
 # pub struct Price { pub id: Id<Price>, pub cost: Option<Money> }
@@ -11675,12 +11692,12 @@ Shape::query().filter(Shape::axis.parallel(Line { a: 1.0, b: 0.0, c: 0.0 }));
 `Xml` columns get XPath predicates and extraction (PostgreSQL only; SQLite returns `Unsupported`).
 `xml[]` now reads and writes as `Vec<Xml>`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Doc>(&db).await?; run(&db).await }
 # use loco_orm::pg::Xml;
 # #[model(table = "docs")]
 # pub struct Doc { pub id: Id<Doc>, pub body: Option<Xml>, pub raw: Option<String> }
@@ -11822,12 +11839,13 @@ committed files.
 Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here it is `Vec<Json<T>>`
 (`Option<..>` when it may be NULL), the same way `Vec<String>` is a `text[]`:
 
+<!-- no_run: PostgreSQL only (array columns); SQLite answers `Unsupported` -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Event>(&db).await?; run(&db).await }
 # use serde_json::json;
 # #[model(table = "events")]
 # pub struct Event {
@@ -11855,12 +11873,13 @@ a write returns an empty set with `affected_rows`; a statement with `RETURNING` 
 `.read_back(table, "id")` is `insert_returning: false` (the connection's counter is read after the
 insert, so use one pinned connection), and `.id_value(n)` passes a caller-chosen id through.
 
+<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust,no_run
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 let rs = raw::exec_query("SELECT id, title FROM posts WHERE 1 = 0").run(db).await?;
 assert_eq!(rs.columns(), ["id", "title"]);
@@ -11908,12 +11927,12 @@ PostgreSQL array columns now accept `Vec<NaiveDateTime>` (`timestamp[]`), `Vec<T
 bind, read back, render as array literals and load from YAML fixtures. SQLite has no arrays and
 answers `Error::Unsupported`.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Price>(&db).await?; run(&db).await }
 # #[model(table = "prices")]
 # pub struct Price {
 #     pub id: Id<Price>,
@@ -11927,12 +11946,12 @@ answers `Error::Unsupported`.
 
 ## 411. Numeric promotion: decimal × integer, and integers of different widths (HP, D1156)
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Product>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<StockLevel>(&db).await?; run(&db).await }
 # use loco_orm::sql::{min, sum};
 # #[model(table = "kpi_products")]
 # #[has_many(stock_levels: StockLevel)]
@@ -12180,12 +12199,12 @@ Rails does a data migration with `execute` or `reversible { |dir| dir.up { Model
 non-transactional migration it counts as one operation of the dirty-state progress, §10.4). If it
 fails, the whole migration rolls back, schema changes included.
 
-```rust,no_run
+```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?; run(&db).await }
 # use loco_orm::migrate::{Change, Schema};
 # pub struct Backfill;
 # #[model(table = "posts")]
