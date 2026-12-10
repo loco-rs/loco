@@ -1295,6 +1295,22 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         out.push(&format!(", '{weight}')"));
         return Ok(());
     }
+    if let Func::MultirangeRead = func {
+        let Some(x) = args.first() else {
+            return Err(Error::Configuration(
+                "function called without an argument".to_string(),
+            ));
+        };
+        if D::DIALECT != Dialect::Postgres {
+            return Err(unsupported("multirange columns", D::DIALECT));
+        }
+        out.push("CASE WHEN ");
+        expr::<D, S>(x, out)?;
+        out.push(" IS NULL THEN NULL ELSE ARRAY(SELECT unnest(");
+        expr::<D, S>(x, out)?;
+        out.push(")) END");
+        return Ok(());
+    }
     if let Func::TsConfig(name) = func {
         return ts_config::<D, S>(name, args, out);
     }
@@ -1443,6 +1459,7 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         | Func::RoundMode(..)
         | Func::TsConfig(_)
         | Func::TsSetWeight(_)
+        | Func::MultirangeRead
         | Func::AddDays(_) => {
             unreachable!("rendered above")
         }

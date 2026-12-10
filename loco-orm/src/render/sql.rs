@@ -152,6 +152,14 @@ impl<D: SqlDialect> SqlBuf<D> {
                 D::placeholder(&mut self.sql, n);
                 self.sql.push_str(" AS numeric) AS money)");
             }
+            // sqlx cannot describe a multirange type, so the text goes in as `text` (D1611).
+            Some(ty) if ty.ends_with("multirange") => {
+                self.sql.push_str("CAST(CAST(");
+                D::placeholder(&mut self.sql, n);
+                self.sql.push_str(" AS text) AS ");
+                self.sql.push_str(ty);
+                self.sql.push(')');
+            }
             Some(ty) => {
                 self.sql.push_str("CAST(");
                 D::placeholder(&mut self.sql, n);

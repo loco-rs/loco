@@ -814,3 +814,5 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 
 ## D1611 (CO): multirange deferred (sqlx 0.9.1 cannot resolve multirange types)
 `int4multirange`/`int8multirange`/`nummultirange`/`datemultirange`/`tsmultirange`/`tstzmultirange` are not typed. `sqlx-postgres` 0.9.1 `connection/resolve.rs` maps `pg_type.typtype` through `TypType` (`b`,`c`,`d`,`e`,`p`,`r`) and rejects `m`, so any prepared statement whose parameter or result column is a multirange fails at describe time with `error occurred while decoding column "typtype": unknown type code 109`. Neither a typed bind nor a typed select can work until sqlx adds multirange (or loco-orm text-casts every multirange parameter and result column, which needs a render-level read cast that does not exist). Range types (`int4range` etc.) are unaffected. The manifest row stays deferred (D960).
+
+- D1612 (CO): the D1611 multirange gap is resolved in `loco-orm/src/render/` (text bind plus range-array read); no sqlx change needed. Raw `raw::query` selecting a bare multirange column still fails in sqlx, by design: use the typed API.

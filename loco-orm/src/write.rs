@@ -49,7 +49,10 @@ pub struct Set;
 pub struct Unset;
 
 pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
-    M::COLUMNS.iter().map(|c| c.name).collect()
+    M::COLUMNS
+        .iter()
+        .map(|c| crate::pg_value::returning_name(c.name, c.logical))
+        .collect()
 }
 
 /// The clock reading as the bind a managed timestamp column stores: a `Timestamp`

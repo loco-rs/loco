@@ -2066,3 +2066,6 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 
 ## D1611 (CO): multirange deferred
 Attempted a typed `PgMultirange<T>` (PgKind, binary decoder, migration DSL, ops). Live PG fails inside sqlx 0.9.1, whose type resolver rejects `typtype = 'm'`, so no prepared statement can mention a multirange. Reverted; nothing shipped. Recorded as a gap in GAPS-PP.md.
+
+## D1612 (CO): multirange built; supersedes the D1611 deferral
+`PgMultirange<T>` (int4/int8/num/date/ts/tstz) is built without ever letting sqlx see a multirange OID (sqlx 0.9.1 rejects typtype `m`). Binds go out as text under `CAST(CAST($n AS text) AS int4multirange)` (render/sql.rs). Reads wrap the expression as `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END` (`Func::MultirangeRead`, applied to model column lists, typed projections, eager-load aliases) and decode the builtin range-array in binary; `RETURNING` columns get the same expansion via a marked name. Typed `MultirangeOps` (contains, contains_range, contains_value, contained_by, overlaps, overlaps_range, strictly_left/right_of, adjacent_to, union, intersection, difference, is_empty, lower/upper_bound, merged, range_count); migration DSL `int4multirange` .. `tstzmultirange` and schema dump. PG only, `Unsupported` on SQLite. Guide §328.

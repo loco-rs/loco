@@ -8237,3 +8237,21 @@ Doc::query().filter(Doc::body.xpath_exists("/a/b"));
 Doc::query().select((Doc::body.xpath("/a/b"),));        // Vec<Xml>, one per node
 Doc::query().filter(Doc::raw.is_well_formed_xml());     // on a text column
 ```
+
+## 328. Multiranges (CO, D1612)
+
+`PgMultirange<T>` models `int4multirange`, `int8multirange`, `nummultirange`, `datemultirange`,
+`tsmultirange` and `tstzmultirange` columns (migration DSL `t.int4multirange("hours")` and so on).
+The server normalises on write: members are sorted, overlapping and adjacent ones merge, empty ones
+drop. sqlx cannot describe a multirange type, so loco-orm binds one as text under a cast and reads
+one as an array of ranges; this is invisible in the typed API, but a hand-written `raw::query` that
+selects a bare multirange column still fails, so use the typed form. PostgreSQL only; SQLite returns
+`Unsupported`.
+
+```rust,ignore
+let hours: PgMultirange<i32> = [1..3, 2..5, 10..12].into_iter().collect();   // reads back 1..5, 10..12
+Shift::new().name("a").hours(hours).create(&db).await?;
+Shift::query().filter(Shift::hours.contains_value(11));
+Shift::query().filter(Shift::hours.overlaps(other)).filter(Shift::hours.is_empty().not());
+Shift::query().select((Shift::hours.union(a), Shift::hours.intersection(b), Shift::hours.range_count()));
+```

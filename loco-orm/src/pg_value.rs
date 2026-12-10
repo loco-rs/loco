@@ -28,6 +28,12 @@ pub enum PgKind {
     DateRange,
     TsRange,
     TstzRange,
+    Int4Multirange,
+    Int8Multirange,
+    NumMultirange,
+    DateMultirange,
+    TsMultirange,
+    TstzMultirange,
     Hstore,
     HstoreArray,
     Ltree,
@@ -72,6 +78,12 @@ impl PgKind {
             Self::DateRange => "daterange",
             Self::TsRange => "tsrange",
             Self::TstzRange => "tstzrange",
+            Self::Int4Multirange => "int4multirange",
+            Self::Int8Multirange => "int8multirange",
+            Self::NumMultirange => "nummultirange",
+            Self::DateMultirange => "datemultirange",
+            Self::TsMultirange => "tsmultirange",
+            Self::TstzMultirange => "tstzmultirange",
             Self::Hstore => "hstore",
             Self::HstoreArray => "hstore[]",
             Self::IntervalArray => "interval[]",
@@ -129,6 +141,12 @@ impl PgKind {
             | Self::DateRange
             | Self::TsRange
             | Self::TstzRange => "range columns",
+            Self::Int4Multirange
+            | Self::Int8Multirange
+            | Self::NumMultirange
+            | Self::DateMultirange
+            | Self::TsMultirange
+            | Self::TstzMultirange => "multirange columns",
             Self::Hstore | Self::HstoreArray => "hstore columns",
             Self::Citext => "citext columns",
             Self::Tsvector => "tsvector columns",
@@ -1842,6 +1860,8 @@ impl<T> From<RangeFull> for PgRange<T> {
 pub trait RangeBound: Clone + Send + Sync + 'static {
     /// The range type over this element.
     const RANGE: PgKind;
+    /// The multirange type over this element.
+    const MULTI: PgKind;
     /// The bound as PostgreSQL text.
     fn text(&self) -> String;
     /// A bound from its binary form.
@@ -1854,6 +1874,7 @@ fn fixed<const N: usize>(bytes: &[u8], index: usize, what: &str) -> Result<[u8; 
 
 impl RangeBound for i32 {
     const RANGE: PgKind = PgKind::Int4Range;
+    const MULTI: PgKind = PgKind::Int4Multirange;
     fn text(&self) -> String {
         self.to_string()
     }
@@ -1863,6 +1884,7 @@ impl RangeBound for i32 {
 }
 impl RangeBound for i64 {
     const RANGE: PgKind = PgKind::Int8Range;
+    const MULTI: PgKind = PgKind::Int8Multirange;
     fn text(&self) -> String {
         self.to_string()
     }
@@ -1872,6 +1894,7 @@ impl RangeBound for i64 {
 }
 impl RangeBound for Date {
     const RANGE: PgKind = PgKind::DateRange;
+    const MULTI: PgKind = PgKind::DateMultirange;
     fn text(&self) -> String {
         date_text(self)
     }
@@ -1882,6 +1905,7 @@ impl RangeBound for Date {
 }
 impl RangeBound for NaiveDateTime {
     const RANGE: PgKind = PgKind::TsRange;
+    const MULTI: PgKind = PgKind::TsMultirange;
     fn text(&self) -> String {
         naive_text(self)
     }
@@ -1892,6 +1916,7 @@ impl RangeBound for NaiveDateTime {
 }
 impl RangeBound for Timestamp {
     const RANGE: PgKind = PgKind::TstzRange;
+    const MULTI: PgKind = PgKind::TstzMultirange;
     fn text(&self) -> String {
         tz_text(self)
     }
@@ -1902,6 +1927,7 @@ impl RangeBound for Timestamp {
 }
 impl RangeBound for Decimal {
     const RANGE: PgKind = PgKind::NumRange;
+    const MULTI: PgKind = PgKind::NumMultirange;
     fn text(&self) -> String {
         self.to_string()
     }
@@ -1994,20 +2020,13 @@ fn range_text<T: RangeBound>(range: &PgRange<T>) -> String {
     out
 }
 
-impl<T: RangeBound> SqlType for PgRange<T> {
-    const LOGICAL: LogicalType = LogicalType::Pg(T::RANGE);
-    fn to_bind(&self) -> Bind {
-        bind(T::RANGE, range_text(self), self.clone())
-    }
-    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-        let Some(bytes) = raw(row, index)? else {
-            return Ok(None);
-        };
-        let mut c = Cur::new(&bytes, index, "range");
+impl<T: RangeBound> PgElem for PgRange<T> {
+    fn read(bytes: &[u8], index: usize) -> Result<Self> {
+        let mut c = Cur::new(bytes, index, "range");
         let flags = c.u8()?;
         if flags & 0x01 != 0 {
             c.done()?;
-            return Ok(Some(Self::Empty));
+            return Ok(Self::Empty);
         }
         let mut side = |present: bool, inclusive: bool, infinite: bool| -> Result<Bound<T>> {
             if infinite || !present {
@@ -2024,10 +2043,125 @@ impl<T: RangeBound> SqlType for PgRange<T> {
         let lower = side(true, flags & 0x02 != 0, flags & 0x08 != 0)?;
         let upper = side(true, flags & 0x04 != 0, flags & 0x10 != 0)?;
         c.done()?;
-        Ok(Some(Self::Bounded { lower, upper }))
+        Ok(Self::Bounded { lower, upper })
+    }
+}
+
+impl<T: RangeBound> SqlType for PgRange<T> {
+    const LOGICAL: LogicalType = LogicalType::Pg(T::RANGE);
+    fn to_bind(&self) -> Bind {
+        bind(T::RANGE, range_text(self), self.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = raw(row, index)? else {
+            return Ok(None);
+        };
+        Ok(Some(<Self as PgElem>::read(&bytes, index)?))
     }
     fn from_bind(b: &Bind) -> Option<Self> {
         typed(b, T::RANGE)
+    }
+}
+
+// ----- multiranges -----------------------------------------------------------------------
+
+/// A PostgreSQL multirange of `T`: an ordered set of disjoint ranges (`int4multirange` is
+/// `PgMultirange<i32>`, and so on for `i64`, [`Decimal`], [`Date`], `NaiveDateTime`, [`Timestamp`]).
+///
+/// The server normalises on write (sorts, merges overlapping and adjacent members, drops
+/// empty ones), so a multirange reads back normalised.
+///
+/// sqlx cannot describe a multirange type (D1611), so loco-orm never lets the driver see one: a
+/// bind goes out as text under `CAST(CAST($n AS text) AS int4multirange)`, and a selected
+/// multirange is read as `ARRAY(SELECT unnest(x))`, an array of ranges.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct PgMultirange<T>(pub Vec<PgRange<T>>);
+
+impl<T> PgMultirange<T> {
+    /// A multirange from its member ranges.
+    #[must_use]
+    pub const fn new(ranges: Vec<PgRange<T>>) -> Self {
+        Self(ranges)
+    }
+    /// The member ranges.
+    #[must_use]
+    pub fn ranges(&self) -> &[PgRange<T>] {
+        &self.0
+    }
+    /// Whether there are no member ranges.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl<T, R: Into<PgRange<T>>> FromIterator<R> for PgMultirange<T> {
+    fn from_iter<I: IntoIterator<Item = R>>(iter: I) -> Self {
+        Self(iter.into_iter().map(Into::into).collect())
+    }
+}
+
+fn multirange_text<T: RangeBound>(m: &PgMultirange<T>) -> String {
+    let mut out = String::from("{");
+    for (i, r) in m.0.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&range_text(r));
+    }
+    out.push('}');
+    out
+}
+
+impl<T: RangeBound> SqlType for PgMultirange<T> {
+    const LOGICAL: LogicalType = LogicalType::Pg(T::MULTI);
+    fn to_bind(&self) -> Bind {
+        bind(T::MULTI, multirange_text(self), self.clone())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some(bytes) = raw(row, index)? else {
+            return Ok(None);
+        };
+        Ok(Some(Self(read_array::<PgRange<T>>(&bytes, index)?)))
+    }
+    fn from_bind(b: &Bind) -> Option<Self> {
+        typed(b, T::MULTI)
+    }
+}
+
+/// Marks a `RETURNING` name as a multirange column (D1611).
+pub(crate) const MULTIRANGE_MARK: &str = "\u{1}";
+
+/// The name a `RETURNING` list uses for a column: marked when it is a multirange.
+pub(crate) fn returning_name(name: &'static str, logical: LogicalType) -> &'static str {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    if !matches!(logical, LogicalType::Pg(k) if k.is_multirange()) {
+        return name;
+    }
+    static NAMES: OnceLock<Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
+    let mut names = NAMES
+        .get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    names
+        .entry(name)
+        .or_insert_with(|| Box::leak(format!("{MULTIRANGE_MARK}{name}").into_boxed_str()))
+}
+
+impl PgKind {
+    /// Whether a value of this kind is a multirange, which sqlx cannot describe (D1611).
+    #[must_use]
+    pub const fn is_multirange(self) -> bool {
+        matches!(
+            self,
+            Self::Int4Multirange
+                | Self::Int8Multirange
+                | Self::NumMultirange
+                | Self::DateMultirange
+                | Self::TsMultirange
+                | Self::TstzMultirange
+        )
     }
 }
 

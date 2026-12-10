@@ -199,7 +199,7 @@ pub mod prelude {
     pub use crate::pg::{
         AreaOps as _, BitOps as _, BoxOps as _, CenterOps as _, CircleOps as _, GeometricOps as _,
         HstoreEdit as _, HstoreOps as _, LengthOps as _, LineRelations as _, MacOps as _,
-        MoneyOps as _, NetFuncs as _, NetOps as _, PathOps as _, RangeOps as _,
+        MoneyOps as _, MultirangeOps as _, NetFuncs as _, NetOps as _, PathOps as _, RangeOps as _,
         ShapeRelations as _, TsQueryOps as _, TsvectorMore as _, TsvectorOps as _, VertexOps as _,
         XmlOps as _, XmlText as _,
     };

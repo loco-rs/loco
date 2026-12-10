@@ -110,6 +110,9 @@ pub enum Func {
     TsConfig(&'static str),
     /// `setweight(vector, 'A')` (PostgreSQL only); the weight letter is `A`..`D`.
     TsSetWeight(char),
+    /// `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END`: a multirange read as an
+    /// array of ranges, because sqlx cannot describe a multirange type (D1611).
+    MultirangeRead,
 }
 
 /// How [`Func::RoundMode`] settles the digits it drops.
