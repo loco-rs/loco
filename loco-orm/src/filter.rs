@@ -91,6 +91,28 @@ impl Debug for AttrFilter {
     }
 }
 
+impl AttrFilter {
+    fn listed_name(&self) -> Option<String> {
+        match &self.0 {
+            Rule::Column { column, .. } => Some((*column).to_owned()),
+            Rule::Contains(part) => Some(part.clone()),
+            Rule::Name(_) | Rule::Rewrite { .. } => None,
+        }
+    }
+}
+
+/// The names [`Model::filter_attributes`] lists.
+#[doc(hidden)]
+#[must_use]
+pub fn names_for<M: Model>() -> Vec<String> {
+    match M::__filters() {
+        Some(own) => own.iter().filter_map(AttrFilter::listed_name).collect(),
+        None => default_filters()
+            .map(|d| d.iter().filter_map(AttrFilter::listed_name).collect())
+            .unwrap_or_default(),
+    }
+}
+
 static DEFAULT: RwLock<Option<Arc<Vec<AttrFilter>>>> = RwLock::new(None);
 
 fn default_filters() -> Option<Arc<Vec<AttrFilter>>> {

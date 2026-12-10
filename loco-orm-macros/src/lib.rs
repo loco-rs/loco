@@ -5120,12 +5120,31 @@ impl<'a> Generator<'a> {
             .map(|f| f.column.as_str())
             .collect();
         let filters = self.filter.as_ref().map(|list| {
+            // `..expr` splices an iterable of `AttrFilter`s (a parent trait's defaults, D1253).
+            let pushes = list.iter().map(|item| match item {
+                Expr::Range(range)
+                    if range.start.is_none()
+                        && range.end.is_some()
+                        && matches!(range.limits, syn::RangeLimits::HalfOpen(_)) =>
+                {
+                    let end = range.end.as_ref();
+                    quote!(__list.extend(#end);)
+                }
+                other => quote!(__list.push(#other);),
+            });
             quote! {
                 fn __filters() -> ::core::option::Option<&'static [#p::AttrFilter]> {
                     static __FILTERS: ::std::sync::OnceLock<::std::vec::Vec<#p::AttrFilter>> =
                         ::std::sync::OnceLock::new();
                     ::core::option::Option::Some(
-                        __FILTERS.get_or_init(|| ::std::vec![#(#list),*]).as_slice(),
+                        __FILTERS
+                            .get_or_init(|| {
+                                let mut __list: ::std::vec::Vec<#p::AttrFilter> =
+                                    ::std::vec::Vec::new();
+                                #(#pushes)*
+                                __list
+                            })
+                            .as_slice(),
                     )
                 }
             }
