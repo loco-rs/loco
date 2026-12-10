@@ -50,6 +50,10 @@ name = "ticketing"
 path = "apps/ticketing/src/main.rs"
 
 [[bin]]
+name = "shapes"
+path = "apps/shapes/src/main.rs"
+
+[[bin]]
 name = "legacy"
 path = "apps/legacy/src/main.rs"
 
