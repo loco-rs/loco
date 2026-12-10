@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui/encryption__message_pack_message_serializer__test_raises_a_typeerror_when_trying_to_deserialize_other_data_types.rs:7:41
+  |
+7 |     let _ = MessagePackSerializer::load(5_u32);
+  |             --------------------------- ^^^^^ expected `&[u8]`, found `u32`
+  |             |
+  |             arguments to this function are incorrect
+  |
+note: associated function defined here
+ --> $WORKSPACE/loco-orm/src/msgpack.rs
+  |
+  |     pub fn load(bytes: &[u8]) -> Res<Message> {
+  |            ^^^^

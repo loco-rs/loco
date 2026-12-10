@@ -1,0 +1,9 @@
+# Unit XE (D2400): arel fragments whose literal is a typed bind here.
+
+[[equivalent]]
+test = "arel__nodes__equality__test_backwards_compat_to_sql_takes_an_engine"
+key = "L23"
+dialect = "all"
+reason = "bind-vs-literal"
+rails = '"users"."id" = 10'
+loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'

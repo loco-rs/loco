@@ -639,7 +639,7 @@ impl<'a> Migrator<'a> {
             Dialect::Postgres => ("false", "timestamp(6)"),
             _ => ("0", "timestamp"),
         };
-        if dialect == Dialect::Postgres {
+        if dialect == Dialect::Postgres && self.db.advisory_locks_enabled() {
             let started = Instant::now();
             loop {
                 let rows = session

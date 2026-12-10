@@ -38,6 +38,10 @@ pub struct Cx {
     id: String,
     /// The throwaway database of an isolated PostgreSQL test.
     private: Option<String>,
+    /// Rails' second database (`arunit2`, `ARUnit2Model`) of a [`Cx::with_second`] test, and on
+    /// PostgreSQL the name of the throwaway database holding it.
+    second: Option<Db>,
+    second_private: Option<String>,
     /// The clock of a [`Cx::travelling`] test.
     travel: Option<Arc<TravelClock>>,
     /// Dropping this (with the `Cx`) disarms the watchdog thread of [`watchdog`].
@@ -342,6 +346,8 @@ impl Cx {
         std::mem::forget(opening);
         Self {
             travel: None,
+            second: None,
+            second_private: None,
             db,
             dialect,
             fixtures,
@@ -349,6 +355,39 @@ impl Cx {
             private,
             _watchdog: watchdog,
         }
+    }
+
+    /// An ActiveRecord-area test with Rails' second database too (`arunit2`: `ARUnit2Model`, the
+    /// databases of `connects_to`): a second in-memory SQLite database with the same schema, or on
+    /// PostgreSQL a throwaway clone of the schema template, dropped with the `Cx`. [`Cx::db2`] reads
+    /// it; no fixtures are loaded into it.
+    ///
+    /// # Panics
+    /// When a database cannot be set up or the test has no recorded trace.
+    pub async fn with_second(fixtures: &[&str]) -> Self {
+        let mut cx = Self::open_with(fixtures, false, false, false, ClockChoice::System).await;
+        match cx.dialect {
+            Dialect::Sqlite => {
+                cx.second = Some(sqlite(false, &[], &ClockChoice::System, None).await);
+            }
+            Dialect::Postgres => {
+                let (db, name) = postgres_private(&format!("{}#second", cx.id)).await;
+                cx.second = Some(db);
+                cx.second_private = Some(name);
+            }
+        }
+        cx
+    }
+
+    /// The second database of a [`Cx::with_second`] test.
+    ///
+    /// # Panics
+    /// When the test was not opened with [`Cx::with_second`].
+    #[must_use]
+    pub fn db2(&self) -> &Db {
+        self.second
+            .as_ref()
+            .unwrap_or_else(|| panic!("oracle: `db2` needs `Cx::with_second`"))
     }
 
     /// The test's manifest id.
@@ -420,6 +459,9 @@ impl Drop for Cx {
         // the process waits for it forever (D132). Locals drop during unwinding.
         let _release = Release;
         if let Some(name) = self.private.take() {
+            drop_private(&name);
+        }
+        if let Some(name) = self.second_private.take() {
             drop_private(&name);
         }
         oracle::end();
@@ -953,14 +995,23 @@ mod tests {
         let t = &f.tables[0];
         assert_eq!(t.table, "developers_projects");
         assert_eq!(t.rows.len(), 4);
+        // The first row of the recorded set, whatever order the dump wrote it in.
+        let first = &t.rows[0];
+        let field = |name: &str| match &first[name] {
+            Value::String(s) => format!("'{s}'"),
+            Value::Null => "NULL".to_string(),
+            other => other.to_string(),
+        };
+        let want = format!(
+            r#"INSERT INTO "developers_projects" ("developer_id", "project_id", "joined_on", "access_level") VALUES ({}, {}, {}, {})"#,
+            field("developer_id"),
+            field("project_id"),
+            field("joined_on"),
+            field("access_level")
+        );
         for d in [Dialect::Sqlite, Dialect::Postgres] {
             let sql = insert_sql(t, d).expect("rows to insert");
-            assert!(
-                sql.starts_with(
-                    r#"INSERT INTO "developers_projects" ("developer_id", "project_id", "joined_on", "access_level") VALUES (1, 1, '2004-10-10', 1)"#
-                ),
-                "{sql}"
-            );
+            assert!(sql.starts_with(&want), "{sql}");
         }
         // The other label-less, Symbol-named set.
         let c = load_fixture("collections").expect("recorded set");

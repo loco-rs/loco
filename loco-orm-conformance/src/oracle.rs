@@ -1100,7 +1100,10 @@ fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
             )
         }
         (Value::Object(e), _) if e.contains_key("__decimal") => {
-            if decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual) {
+            // `BigDecimal("Infinity")` has no `Decimal`: the same text is the same value.
+            if expected == actual
+                || (decimal_of(expected).is_some() && decimal_of(expected) == decimal_of(actual))
+            {
                 Ok(())
             } else {
                 fail()
@@ -1809,7 +1812,7 @@ pub fn check_held(key: &str, kinds: &[&str], held: bool) {
     }
 }
 
-/// An `assert`, `assert_equal` or `assert_empty` whose recorded operands are random ids (volatile,
+/// An `assert`, `assert_equal`, `assert_empty` or `refute_nil` whose recorded operands are random ids (volatile,
 /// so `check` would skip them): the recorded assertion must have passed, and the port's own
 /// equivalent statement, `held`, must be true. Perturbed, the requirement flips.
 ///
@@ -1824,8 +1827,8 @@ pub fn check_passes(key: &str, held: bool) {
     let rec = lookup(st, key, false);
     let kind = rec["kind"].as_str().unwrap_or("").to_owned();
     assert!(
-        matches!(kind.as_str(), "assert" | "assert_equal" | "assert_empty"),
-        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty",
+        matches!(kind.as_str(), "assert" | "assert_equal" | "assert_empty" | "refute_nil"),
+        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty/refute_nil",
         st.id
     );
     assert!(
@@ -1840,6 +1843,29 @@ pub fn check_passes(key: &str, held: bool) {
         let id = st.id.clone();
         drop(guard);
         panic!("oracle: `{id}` at {key}: Rails asserted {kind}, the port held {held}");
+    }
+}
+
+/// A test whose Rails body asserts nothing (`with_raw_connection { .. }` must simply not raise): Rails recorded the
+/// outcome `pass`, and the port must have run to its end (`completed`). Perturbed, the requirement flips.
+///
+/// # Panics
+/// When Rails did not pass the test on this dialect, or the port did not complete.
+#[track_caller]
+pub fn check_completes(completed: bool) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let outcome = recorded_on(&st.id, st.dialect).unwrap_or_default();
+    let ok = outcome == "pass" && completed;
+    let ok = if perturb_on() { !ok } else { ok };
+    if ok {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: `{id}`: Rails outcome `{outcome}`, the port completed: {completed}");
     }
 }
 

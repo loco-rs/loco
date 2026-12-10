@@ -19,6 +19,8 @@ mod dy;
 mod hc;
 /// D620: R09 rows with a typed counterpart (state after rollback).
 mod r09;
+/// D3017: R17 rows observing state after a rollback.
+mod r17;
 /// D624: R07 (thread) rows with a typed counterpart.
 mod th;
 mod transaction_instrumentation;

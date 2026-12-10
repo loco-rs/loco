@@ -3730,4 +3730,19 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2122 (XB): `check_raised` reads oracle/mappings.toml (coordinator D1949/dfd3c5d1b) instead of a class string; ForbiddenClass decision recorded in D2122.
 
 - D2123 (XB): encryption ports group 3 (key providers: static, derived, deterministic, envelope; 18 rows -> port); `key_id` is Rails `Key#id` (first 4 hex digits of the SHA-1 of the secret; was SHA-256).
+
+- D2124 (XB): encryption ports group 4 (contexts, 9 rows -> port); database ports use `tests/encryption/models.rs` over the conformance `posts` and `encrypted_books`.
 - D2212 (XC): `StatementEvent::allow_retry` is false for a read that carries a raw SQL fragment or a non-aggregate SQL function (Rails `payload[:allow_retry]`); `raw::condition(..).retryable()` is `Arel.sql(.., retryable: true)`.
+
+- D2125 (XB): encryption ports group 5 (encryptable_record_api, 19 rows -> port).
+
+- D2126 (XB): encryption ports group 6 (extended deterministic queries, 14 rows -> port); crypto.rs serializer test follows Rails (Encoding); contexts port without assert!.
+
+- D2127 (XB): encryption ports group 7 (unencrypted attributes 2, uniqueness validations 6, MessagePack binary 2: 10 rows -> port).
+- D2213 (XC): `Db::with_raw_connection(retry, f)` retries a lost connection within `Retry`; `ConnectOptions::advisory_locks(false)` / `Db::advisory_locks_enabled()`; a PostgreSQL `Transaction` is invalidated by a deadlock or serialization failure inside `Transaction::with_raw_connection`.
+
+- D2128 (XB): encryption ports group 8 (encryption_schemes, 13 rows -> port).
+
+- D2129 (XB): encryption ports group 9 (encryptor failing provider and custom compressor, configurable x2, scheme compressor/compress: 6 rows -> port); `Encryptor::compressor_id()` / `compress()` (Rails `encryptor.compressor` / `compress?`).
+
+- D2130 (XB): encryption ports: fixtures (2 rows -> port); duplicate uniqueness ports removed (XE's uniqueness.rs is the one).
