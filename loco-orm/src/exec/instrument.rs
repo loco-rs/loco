@@ -449,6 +449,15 @@ impl Hooks {
             .clear();
     }
 
+    /// Take `hook` off again (a scoped subscription, Rails `Notifications.subscribed`).
+    pub fn remove(&self, hook: &Hook) {
+        let mut list = match self.list.write() {
+            Ok(list) => list,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        list.retain(|h| !Arc::ptr_eq(h, hook));
+    }
+
     pub fn add(&self, hook: Hook) {
         match self.list.write() {
             Ok(mut list) => list.push(hook),

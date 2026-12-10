@@ -1733,15 +1733,16 @@ pub fn check_holds(key: &str, held: bool) {
     }
 }
 
-/// `assert_raises` of an exception class `oracle/mappings.toml` does not map (the
-/// `ActiveRecord::Encryption::Errors::*` family, which loco-orm raises as its own error type):
-/// the recorded row must be a passing `assert_raises` whose recorded exception is `class`, and
-/// `held` is the port's own "the same error was raised". Perturbed, the requirement flips (D2119).
+/// `assert_raises` of a Rails exception raised on the Rust side as something that is not a
+/// `loco_orm::Error` (the `ActiveRecord::Encryption::Errors::*` family, `crypto::EncryptionError`):
+/// the recorded row must be a passing `assert_raises` of `class`, and `got` is the label of the
+/// error the port saw (`None` when the call succeeded); the class must map (`oracle/mappings.toml`,
+/// D1949) to that label. Perturbed, the requirement flips (D2119).
 ///
 /// # Panics
-/// When the recorded exception is another class, or `held` is false.
+/// When the recorded exception is another class, the class is unmapped, or `got` is not its label.
 #[track_caller]
-pub fn check_raised(key: &str, class: &str, held: bool) {
+pub fn check_raised(key: &str, class: &str, got: Option<&str>) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
@@ -1757,13 +1758,19 @@ pub fn check_raised(key: &str, class: &str, held: bool) {
         "oracle: `{}`: {key} recorded {kind} {recorded:?}, the port raises {class:?}",
         st.id
     );
+    let Some(want) = exceptions().get(class).cloned() else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: `{id}` at {key}: Rails raised {class}, which oracle/mappings.toml does not map");
+    };
+    let held = got.is_some_and(|g| want.iter().any(|w| w == g));
     let ok = if perturb_on() { !held } else { held };
     if ok {
         st.tally.checks += 1;
     } else {
         let id = st.id.clone();
         drop(guard);
-        panic!("oracle: `{id}` at {key}: Rails raised {class}, the port did not");
+        panic!("oracle: `{id}` at {key}: Rails raised {class} ({want:?}), the port saw {got:?}");
     }
 }
 
@@ -1785,6 +1792,40 @@ pub fn check_held(key: &str, kinds: &[&str], held: bool) {
     assert!(
         kinds.contains(&kind.as_str()),
         "oracle: `{}`: {key} is a {kind} in Rails, not one of {kinds:?}",
+        st.id
+    );
+    assert!(
+        rec["passed"] != Value::Bool(false),
+        "oracle: `{}`: {key}: the Rails assertion itself failed",
+        st.id
+    );
+    let ok = if perturb_on() { !held } else { held };
+    if ok {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: `{id}` at {key}: Rails asserted {kind}, the port held {held}");
+    }
+}
+
+/// An `assert`, `assert_equal` or `assert_empty` whose recorded operands are random ids (volatile,
+/// so `check` would skip them): the recorded assertion must have passed, and the port's own
+/// equivalent statement, `held`, must be true. Perturbed, the requirement flips.
+///
+/// # Panics
+/// When the recorded assertion is another kind or failed in Rails, or `held` is false.
+#[track_caller]
+pub fn check_passes(key: &str, held: bool) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let kind = rec["kind"].as_str().unwrap_or("").to_owned();
+    assert!(
+        matches!(kind.as_str(), "assert" | "assert_equal" | "assert_empty"),
+        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty",
         st.id
     );
     assert!(

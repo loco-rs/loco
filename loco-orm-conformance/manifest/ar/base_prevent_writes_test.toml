@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_creating_a_record_raises_if_preventing_writes"
 class = "BasePreventWritesTest"
 kind = "test"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "base_prevent_writes__test_updating_a_record_raises_if_preventing_writes"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_updating_a_record_raises_if_preventing_writes"
 class = "BasePreventWritesTest"
 kind = "test"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "base_prevent_writes__test_deleting_a_record_raises_if_preventing_writes"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_deleting_a_record_raises_if_preventing_writes"
 class = "BasePreventWritesTest"
 kind = "test"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "base_prevent_writes__test_selecting_a_record_does_not_raise_if_preventing_writes"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_selecting_a_record_does_not_raise_if_preventing_writes"
 class = "BasePreventWritesTest"
 kind = "test"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "base_prevent_writes__test_an_explain_query_does_not_raise_if_preventing_writes"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_preventing_writes_applies_to_all_connections_in_block"
 class = "BasePreventWritesTest"
 kind = "test"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "base_prevent_writes__test_current_preventing_writes"
@@ -74,4 +74,4 @@ area = "adapters"
 ruby = "test_current_preventing_writes"
 class = "BasePreventWritesTest"
 kind = "test"
-status = "deferred(prevent-writes)"
+status = "port"

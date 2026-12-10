@@ -745,3 +745,19 @@ async fn adapters__sqlite3__sqlite3_adapter__test_rename_table_with_cascade_fk_p
         .unwrap();
     check("L1292", &count(&m, "books").await);
 }
+
+/// `insert(sql, nil, nil, "vuvuzela")` answers the id the caller chose, whatever its type.
+#[tokio::test]
+async fn adapters__sqlite3__sqlite3_adapter__test_insert_id_value_returned() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    ex(&m, EX).await;
+    let id = raw::insert("INSERT INTO ex (number) VALUES (10)")
+        .id_value_of("vuvuzela")
+        .run_value(m.db())
+        .await
+        .unwrap();
+    check("L527", &id.unwrap());
+}

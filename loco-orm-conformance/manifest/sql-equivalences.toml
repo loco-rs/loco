@@ -57,9 +57,9 @@ loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" <= ? AND "users"."id
 test = "arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql"
 key = "L290"
 dialect = "all"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" <= 1 OR "users"."id" <= 2)'
-loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" <= ? OR "users"."id" <= ?'
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "id" <= ? OR "users" . "id" <= ? )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union"
@@ -169,9 +169,9 @@ loco = 'SELECT "products"."price" / ? FROM "products"'
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_two_dot_ranges"
 key = "L18"
 dialect = "all"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = '("users"."id" < 1 OR "users"."id" > 3)'
-loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" < ? OR "users"."id" > ?'
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "id" < ? OR "users" . "id" > ? )'
 
 [[equivalent]]
 test = "arel__attributes__math__test_count_should_be_compatible_with_math_operator"
@@ -201,9 +201,9 @@ loco = "SELECT \"users\".\"id\" FROM \"users\" WHERE \"users\".\"id\" IN (SELECT
 test = "arel__attributes__attribute__test_gt_any_should_generate_ors_in_sql"
 key = "L113"
 dialect = "all"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" > 1 OR "users"."id" > 2)'
-loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" > ? OR "users"."id" > ?'
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "id" > ? OR "users" . "id" > ? )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_gt_all_should_generate_ands_in_sql"
@@ -233,9 +233,9 @@ loco = 'SELECT "users"."id" FROM "users" WHERE "users"."name" >= ?'
 test = "arel__attributes__attribute__test_gteq_any_should_generate_ors_in_sql"
 key = "L172"
 dialect = "all"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" >= 1 OR "users"."id" >= 2)'
-loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" >= ? OR "users"."id" >= ?'
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "id" >= ? OR "users" . "id" >= ? )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_gteq_all_should_generate_ands_in_sql"
@@ -265,9 +265,9 @@ loco = 'SELECT "users"."id" FROM "users" WHERE "users"."name" < ?'
 test = "arel__attributes__attribute__test_lt_any_should_generate_ors_in_sql"
 key = "L231"
 dialect = "all"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" < 1 OR "users"."id" < 2)'
-loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" < ? OR "users"."id" < ?'
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "id" < ? OR "users" . "id" < ? )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_lt_all_should_generate_ands_in_sql"
@@ -305,9 +305,9 @@ loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" = ?'
 test = "arel__attributes__attribute__test_eq_any_should_generate_ors_in_sql"
 key = "L428"
 dialect = "all"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" = 1 OR "users"."id" = 2)'
-loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" = ? OR "users"."id" = ?'
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "id" = ? OR "users" . "id" = ? )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql"
@@ -321,9 +321,9 @@ loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" = ? AND "users"."id"
 test = "arel__attributes__attribute__test_in_any_should_generate_ors_in_sql"
 key = "L778"
 dialect = "all"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" IN (1, 2) OR "users"."id" IN (3, 4))'
-loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" IN (?, ?) OR "users"."id" IN (?, ?)'
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "id" IN ( ? , ? ) OR "users" . "id" IN ( ? , ? ) )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_in_all_should_generate_ands_in_sql"
@@ -345,9 +345,9 @@ loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" NOT IN (?, ?, ?)'
 test = "arel__attributes__attribute__test_not_in_any_should_generate_ors_in_sql"
 key = "L1015"
 dialect = "all"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" NOT IN (1, 2) OR "users"."id" NOT IN (3, 4))'
-loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" NOT IN (?, ?) OR "users"."id" NOT IN (?, ?)'
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "id" NOT IN ( ? , ? ) OR "users" . "id" NOT IN ( ? , ? ) )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_not_in_all_should_generate_ands_in_sql"
@@ -473,9 +473,9 @@ loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" NOT IN (?, ?, ?)'
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_three_dot_ranges"
 key = "L18"
 dialect = "all"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = '("users"."id" < 1 OR "users"."id" >= 3)'
-loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" < ? OR "users"."id" >= ?'
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "id" < ? OR "users" . "id" >= ? )'
 
 [[equivalent]]
 test = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_addition"
@@ -514,9 +514,9 @@ loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" <> ?'
 test = "arel__attributes__attribute__test_not_eq_any_should_generate_ors_in_sql"
 key = "L43"
 dialect = "all"
-reason = "not-equal-spelling+redundant-parentheses+bind-vs-literal"
+reason = "not-equal-spelling+bind-vs-literal"
 rails = 'SELECT "users"."id" FROM "users" WHERE ("users"."id" != 1 OR "users"."id" != 2)'
-loco = 'SELECT "users"."id" FROM "users" WHERE "users"."id" <> ? OR "users"."id" <> ?'
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "id" <> ? OR "users" . "id" <> ? )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_not_eq_all_should_generate_ands_in_sql"
@@ -578,9 +578,9 @@ loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT 
 test = "arel__attributes__attribute__test_does_not_match_any_should_generate_ors_in_sql"
 key = "L540"
 dialect = "sqlite"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT LIKE '%chunky%' OR \"users\" . \"name\" NOT LIKE '%bacon%' )"
-loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" NOT LIKE ? OR \"users\" . \"name\" NOT LIKE ?"
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "name" NOT LIKE ? OR "users" . "name" NOT LIKE ? )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_does_not_match_should_generate_not_like_in_sql"
@@ -602,9 +602,9 @@ loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" LIKE
 test = "arel__attributes__attribute__test_matches_any_should_generate_ors_in_sql"
 key = "L492"
 dialect = "sqlite"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" LIKE '%chunky%' OR \"users\" . \"name\" LIKE '%bacon%' )"
-loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE \"users\" . \"name\" LIKE ? OR \"users\" . \"name\" LIKE ?"
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "name" LIKE ? OR "users" . "name" LIKE ? )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_matches_should_generate_like_in_sql"
@@ -1042,9 +1042,9 @@ loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NO
 test = "arel__attributes__attribute__test_does_not_match_any_should_generate_ors_in_sql"
 key = "L540"
 dialect = "postgres"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE '%chunky%' OR \"users\" . \"name\" NOT ILIKE '%bacon%' )"
-loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" NOT ILIKE ? ) OR ( \"users\" . \"name\" NOT ILIKE ? )"
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "name" NOT ILIKE ? OR "users" . "name" NOT ILIKE ? )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_does_not_match_should_generate_not_like_in_sql"
@@ -1066,9 +1066,9 @@ loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" IL
 test = "arel__attributes__attribute__test_matches_any_should_generate_ors_in_sql"
 key = "L492"
 dialect = "postgres"
-reason = "redundant-parentheses+bind-vs-literal"
+reason = "bind-vs-literal"
 rails = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" ILIKE '%chunky%' OR \"users\" . \"name\" ILIKE '%bacon%' )"
-loco = "SELECT \"users\" . \"id\" FROM \"users\" WHERE ( \"users\" . \"name\" ILIKE ? ) OR ( \"users\" . \"name\" ILIKE ? )"
+loco = 'SELECT "users" . "id" FROM "users" WHERE ( "users" . "name" ILIKE ? OR "users" . "name" ILIKE ? )'
 
 [[equivalent]]
 test = "arel__attributes__attribute__test_matches_should_generate_like_in_sql"

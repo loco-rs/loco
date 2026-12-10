@@ -1124,6 +1124,9 @@ struct DbInner {
     /// not a pool of one): `load_async` can run in the background.
     concurrent: bool,
     shared_cache: bool,
+    /// The `read_uncommitted` pragma the connections open with: an isolated SQLite transaction
+    /// puts it back there (Rails `reset_isolation_level`).
+    read_uncommitted: bool,
     /// The pool's `min_connections`, which [`Db::prepopulate`] opens.
     min_connections: u32,
     /// Callers blocked taking a connection (`acquire`, a transaction `BEGIN`).
@@ -1492,6 +1495,10 @@ impl Db {
     pub async fn connect_with(options: ConnectOptions) -> Result<Self> {
         let dialect = driver::dialect_of(&options.url)?;
         options.check_dialect(dialect)?;
+        let read_uncommitted = options
+            .pragmas
+            .iter()
+            .any(|(n, v)| n == "read_uncommitted" && v == "1");
         let mut config = PoolConfig {
             url: options.url,
             max_connections: options.max_connections,
@@ -1580,6 +1587,7 @@ impl Db {
                 hooks,
                 concurrent,
                 shared_cache: options.shared_cache,
+                read_uncommitted,
                 min_connections: options.min_connections,
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
@@ -1663,6 +1671,23 @@ impl Db {
         F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
     {
         self.inner.hooks.add(Arc::new(hook));
+    }
+
+    /// Run `fut` with `hook` seeing every statement it sends, then take the hook off again
+    /// (Rails `ActiveSupport::Notifications.subscribed(hook, "sql.active_record") { .. }`).
+    pub async fn subscribed<F, T>(
+        &self,
+        hook: impl Fn(&StatementEvent<'_>) + Send + Sync + 'static,
+        fut: F,
+    ) -> T
+    where
+        F: std::future::Future<Output = T>,
+    {
+        let hook: Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync> = Arc::new(hook);
+        self.inner.hooks.add(Arc::clone(&hook));
+        let out = fut.await;
+        self.inner.hooks.remove(&hook);
+        out
     }
 
     /// Log every statement as Rails does (`Book Load (0.3ms)  SELECT ...  [["id", 1]]`): a
@@ -1849,6 +1874,7 @@ impl Db {
             Some(level),
             true,
             self.inner.shared_cache,
+            self.inner.read_uncommitted,
         )?;
         Ok(Db {
             inner: self.inner.clone(),
@@ -1928,6 +1954,7 @@ impl Db {
             self.default_isolation,
             lazy,
             inner.shared_cache,
+            inner.read_uncommitted,
         )?;
         let tx = {
             let _wait = Waiting::enter(&inner.waiting);
