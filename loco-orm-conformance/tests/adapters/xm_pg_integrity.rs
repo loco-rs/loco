@@ -107,10 +107,11 @@ async fn adapters__postgresql__referential_integrity__test_only_catch_active_rec
         Err(Mistake::Programmer)
     })
     .await;
+    // The programmer's own mistake bubbles up untouched: Rails' `ArgumentError`, a configuration-kind error.
     check_raised(
         "L101",
         "ArgumentError",
-        matches!(r, Err(Mistake::Programmer)),
+        matches!(r, Err(Mistake::Programmer)).then_some("configuration"),
     );
 }
 
@@ -178,4 +179,60 @@ async fn adapters__postgresql__referential_integrity__test_all_foreign_keys_vali
     .unwrap()
     .0;
     check("L159", &invalid);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__referential_integrity__test_does_not_print_warning_if_no_invalid_foreign_key_exception_was_raised(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let db = nosuper_db(cx.db()).await;
+    let (outcome, warning) = captured_warnings(async {
+        disable_referential_integrity::<_, (), Error, _>(&db, async || {
+            Err(Error::Database(loco_orm::error::DatabaseError {
+                code: None,
+                message: "Should be re-raised".to_owned(),
+                dialect: loco_orm::Dialect::Postgres,
+                statement: None,
+            }))
+        })
+        .await
+    })
+    .await;
+    check_err("L64", &outcome);
+    let message = match &outcome {
+        Err(Error::Database(d)) => d.message.clone(),
+        _ => String::new(),
+    };
+    check("L69", &message);
+    check("L71", &warning.trim().is_empty());
+}
+
+#[tokio::test]
+async fn adapters__postgresql__referential_integrity__test_does_not_break_transactions() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    let db = nosuper_db(cx.db()).await;
+    async fn one(db: &impl loco_orm::exec::Primary) -> i64 {
+        raw::query::<(i64,)>("SELECT 1::bigint")
+            .one(db)
+            .await
+            .unwrap()
+            .0
+    }
+    let (inside, after) = db
+        .transaction::<_, _, Error>(async |tx| {
+            let inside =
+                disable_referential_integrity::<_, _, Error, _>(tx, async || Ok(one(tx).await))
+                    .await?;
+            Ok((inside, one(tx).await))
+        })
+        .await
+        .unwrap();
+    check("L167", &inside);
+    check("L167#1", &after);
 }

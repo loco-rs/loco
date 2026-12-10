@@ -11,7 +11,8 @@ area = "adapters"
 ruby = "test_should_reraise_invalid_foreign_key_exception_and_show_warning"
 class = "PostgreSQLReferentialIntegrityTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D3204"
 
 [[test]]
 id = "adapters__postgresql__referential_integrity__test_does_not_print_warning_if_no_invalid_foreign_key_exception_was_raised"
@@ -20,7 +21,8 @@ area = "adapters"
 ruby = "test_does_not_print_warning_if_no_invalid_foreign_key_exception_was_raised"
 class = "PostgreSQLReferentialIntegrityTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D3204"
 
 [[test]]
 id = "adapters__postgresql__referential_integrity__test_does_not_break_transactions"
