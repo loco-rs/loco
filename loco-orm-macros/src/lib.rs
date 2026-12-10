@@ -2074,6 +2074,29 @@ fn parse_validate(
             }
         }
     }
+    // `allow_nil` / `allow_blank` / `strict` beside the rules (Rails `validates :a, length: .., allow_blank: true, strict: true`):
+    // a NULL (or a blank) value is not checked by any rule of the attribute; a failing rule raises instead of collecting.
+    let mut strict = false;
+    for meta in &metas {
+        if let Meta::Path(path) = meta {
+            let skip = if path.is_ident("allow_nil") {
+                Some(quote! { __v.is_some() })
+            } else if path.is_ident("allow_blank") {
+                Some(quote! { __v.is_some_and(|__x| !#p::validate::Blank::is_blank(__x)) })
+            } else {
+                if path.is_ident("strict") {
+                    strict = true;
+                }
+                None
+            };
+            if let Some(skip) = skip {
+                gate = Some(match gate {
+                    Some(prev) => quote! { (#prev) && (#skip) },
+                    None => skip,
+                });
+            }
+        }
+    }
     for meta in metas {
         let name = meta
             .path()
@@ -2085,6 +2108,7 @@ fn parse_validate(
         let mut query = false;
         let rule = match (name.as_str(), &meta) {
             ("on" | "when" | "unless", Meta::NameValue(_)) => continue,
+            ("allow_nil" | "allow_blank" | "strict", Meta::Path(_)) => continue,
             ("unique", Meta::Path(_) | Meta::List(_)) => {
                 query = true;
                 let mut scope: Vec<Ident> = Vec::new();
@@ -2560,12 +2584,25 @@ fn parse_validate(
             contexts: contexts.clone(),
         })
         .map(|rule: Rule| Rule {
-            stmt: match &gate {
-                Some(gate) => {
-                    let stmt = &rule.stmt;
-                    quote! { if #gate { #stmt } }
+            stmt: {
+                let stmt = if strict {
+                    let inner = &rule.stmt;
+                    quote! {
+                        {
+                            let __strict_from = __e.len();
+                            #inner
+                            if __e.len() > __strict_from {
+                                __e.mark_strict(__strict_from);
+                            }
+                        }
+                    }
+                } else {
+                    rule.stmt.clone()
+                };
+                match &gate {
+                    Some(gate) => quote! { if #gate { #stmt } },
+                    None => stmt,
                 }
-                None => rule.stmt,
             },
             query: rule.query,
             name: rule.name,
