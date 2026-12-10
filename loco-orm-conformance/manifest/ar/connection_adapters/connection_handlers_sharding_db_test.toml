@@ -91,7 +91,8 @@ area = "adapters"
 ruby = "test_retrieve_connection_pool_with_invalid_shard"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2708"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -101,7 +102,8 @@ area = "adapters"
 ruby = "test_calling_connected_to_on_a_non_existent_shard_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2708"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -121,7 +123,8 @@ area = "adapters"
 ruby = "test_calling_connected_to_on_a_default_role_for_non_existent_shard_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2708"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -131,7 +134,8 @@ area = "adapters"
 ruby = "test_cannot_swap_shards_while_prohibited"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2708"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
@@ -141,7 +145,8 @@ area = "adapters"
 ruby = "test_can_swap_roles_while_shard_swapping_is_prohibited"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "deferred(multidb-typed)"
+status = "port"
+decision = "D2708"
 tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
