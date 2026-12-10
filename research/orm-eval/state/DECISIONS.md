@@ -1216,6 +1216,7 @@ Done in `loco-orm/src/driver/*` (plus `ConnectOptions` in `exec.rs`, new `driver
 
 | step | sqlite b1 | b2 | b3 | b4 | b5 | pg b1 | b2 | b3 | b4 | b5 |
 |---|---|---|---|---|---|---|---|---|---|---|
+| D1420 | ST | In-place array mutation (`<<`, `[0]=`) has no form; copy-edit-set through the changeset is detected dirty and persisted (test added); `hstore[]` columns unbuilt | decisions/D1420.md |
 | baseline | 83 | 443 | 367 | 358 | 5011 | 120 | 262 | 468 | 440 | 5224 |
 | 1 `test_before_acquire` off | 61 | 429 | 355 | 352 | 5833 | 82 | 224 | 435 | 413 | 5071 |
 | 2 SQLite WAL + NORMAL + Rails pragmas | 62 | 450 | 134 | 79 | 5944 | 80 | 248 | 465 | 416 | 5427 |

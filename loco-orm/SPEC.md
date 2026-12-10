@@ -3593,3 +3593,4 @@ Structure dump (ST, D1414): `StructureDump::{search_path,all_schemas,driver_flag
 
 Distinct order columns (ST, D1417): on PostgreSQL a `distinct()` select appends every order expression missing from its select list as `alias_N` (Rails `columns_for_distinct`).
 Truncate (ST, D1418): `DatabaseTasks::{truncate, truncate_tables, truncate_model::<M>}` empty and restart identity for chosen tables.
+- D1420 (ST): array mutation is copy, edit, set: `row.change().tags(edited_copy).update(&db)` is dirty-checked against the record and persisted; `<<` on an attribute stays R17.
