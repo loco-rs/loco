@@ -204,12 +204,31 @@ pub(super) fn default_index_name(table: &str, def: &IndexDef) -> String {
     index_name(table, &def.columns, def.expression.as_deref())
 }
 
-fn check_name(table: &str, name: &str) -> String {
-    short_name(&format!("ck_{table}_{name}"))
+/// The first ten hex digits of the SHA-256 of `identifier` (Rails `OpenSSL::Digest::SHA256.hexdigest(identifier).first(10)`).
+fn rails_hash(identifier: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(identifier.as_bytes());
+    let mut out = String::with_capacity(10);
+    for byte in digest.iter().take(5) {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
 }
 
+/// A check constraint's name: the one given, verbatim (Rails `check_constraint_name`,
+/// abstract/schema_statements.rb:1855-1863, `options.fetch(:name)`), else `chk_rails_<hash of
+/// "<table>_<expression>_chk">`. An empty `name` is "none given".
+fn check_name(table: &str, name: &str, sql: Option<&str>) -> String {
+    match sql {
+        Some(sql) if name.is_empty() => format!("chk_rails_{}", rails_hash(&format!("{table}_{sql}_chk"))),
+        _ => name.to_owned(),
+    }
+}
+
+/// A foreign key's default name (Rails `foreign_key_name`, abstract/schema_statements.rb:1810-1818):
+/// `fk_rails_<hash of "<table>_<columns joined by _and_>_fk">`.
 pub(super) fn fk_name(table: &str, columns: &[String]) -> String {
-    short_name(&format!("fk_{table}_{}", join_names(columns)))
+    format!("fk_rails_{}", rails_hash(&format!("{table}_{}_fk", columns.join("_and_"))))
 }
 
 /// A naive English singular, for `create_join_table` column names.
@@ -2150,7 +2169,7 @@ impl TableBuilder {
                     def.foreign_keys.push(self.foreign_keys[*i].finish(errors));
                 }
                 TableItem::Check(name, sql) => def.checks.push(CheckDef {
-                    name: check_name(&self.name, name),
+                    name: check_name(&self.name, name, Some(sql)),
                     sql: sql.clone(),
                     if_exists: false,
                     undo: false,
@@ -2538,7 +2557,7 @@ fn fk_op(def: ForeignKeyDef, add: bool) -> Op {
 
 fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, validate: bool) -> Op {
     let check = CheckDef {
-        name: check_name(table, name),
+        name: check_name(table, name, Some(sql)),
         sql: sql.to_owned(),
         if_exists,
         undo: false,
@@ -2617,7 +2636,7 @@ fn validate_constraint_op(table: &str, name: &str) -> Op {
 }
 
 fn validate_check_op(table: &str, name: &str) -> Op {
-    let name = check_name(table, name);
+    let name = check_name(table, name, None);
     let target = format!("{table}.{name}");
     validating(Op::new(
         RecordedOp::ValidateCheck {

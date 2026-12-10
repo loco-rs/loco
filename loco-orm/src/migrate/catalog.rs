@@ -400,14 +400,6 @@ impl Catalog {
                             fk.name = fk_name(to, &fk.columns);
                         }
                     }
-                    // A derived check name (`ck_<table>_<name>`) follows the table too,
-                    // as the derived index names do.
-                    let old = format!("ck_{from}_");
-                    for check in &mut table.def.checks {
-                        if let Some(rest) = check.name.strip_prefix(&old) {
-                            check.name = crate::render::ddl::short_name(&format!("ck_{to}_{rest}"));
-                        }
-                    }
                     self.tables.insert(to.clone(), table);
                 }
                 for table in self.tables.values_mut() {

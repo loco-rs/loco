@@ -906,10 +906,7 @@ impl SchemaDump {
             let _ = writeln!(out, "        {}", render_index(index));
         }
         let check_name = |i: usize, check: &DbCheck| match &check.name {
-            Some(n) => n
-                .strip_prefix(&format!("ck_{}_", table.name))
-                .unwrap_or(n)
-                .to_owned(),
+            Some(n) => n.clone(),
             None => format!("check_{}", i + 1),
         };
         for (i, check) in table.checks.iter().enumerate().filter(|(_, c)| c.validated) {

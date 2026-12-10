@@ -63,13 +63,13 @@ async fn test_migrate_revert_add_and_validate_check_constraint() {
     .await;
     assert!(db
         .schema()
-        .check_constraint_name_exists("settings", "ck_settings_positive_value")
+        .check_constraint_name_exists("settings", "positive_value")
         .await
         .unwrap());
     m.down(1).await.unwrap();
     assert!(!db
         .schema()
-        .check_constraint_name_exists("settings", "ck_settings_positive_value")
+        .check_constraint_name_exists("settings", "positive_value")
         .await
         .unwrap());
 }
