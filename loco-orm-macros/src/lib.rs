@@ -9916,6 +9916,15 @@ impl<'a> Generator<'a> {
                         self.0.update_saved(db).await
                     }
 
+                    /// Rails `update_columns` / `update_column`: write exactly the assigned columns
+                    /// with one `UPDATE`; no validation, callbacks, `updated_at` or lock bump.
+                    pub async fn update_columns<E>(self, db: &E) -> #p::Result<#model>
+                    where
+                        E: #p::Executor + #p::Suits<<#model as #p::Model>::Write>,
+                    {
+                        self.0.update_columns(db).await
+                    }
+
                     /// The columns this changeset would change (`changed`).
                     pub fn changed(&self) -> ::std::vec::Vec<#krate::ColumnRef<#model>> {
                         self.0.changed()

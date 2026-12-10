@@ -3199,7 +3199,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 |---|---|---|---|
 | `new` + `save`, `create` / `create` | `Post::new()….create(&db)` | shipped | required columns in the type |
 | `save`, `update(attrs)` / `update`, `save` | `post.change()….update(&db)` | shipped | changed columns only |
-| `update_column(s)` | `.change()….no_touch().skip_validation().update` | shipped | no hooks, as Rails (D68.7) |
+| `update_column(s)` | `.change().col(v).update_columns(&db)` | shipped | one `UPDATE` of the assigned columns: no validation, hooks, `updated_at` or lock bump, as Rails (D1885) |
 | `update_all` / query `update` | `.change()….update_all(&db)` | shipped |  |
 | `increment!`, `decrement!` / `increment` | `.change().col(Col + n)` | shipped | atomic in SQL |
 | `update_counters`, `increment_counter`, `decrement_counter`, `reset_counters` | `Model::counters(keys).add(col, n)` / `.reset(relation)` | shipped | one `COALESCE(col, 0) + n` update, no `updated_at` unless `touch` |

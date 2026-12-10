@@ -2242,6 +2242,53 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self.update_saved(db).await.map(Saved::into_record)
     }
 
+    /// Rails `update_columns` / `update_column`: one `UPDATE` of exactly the assigned columns, in
+    /// table order, even when a value did not change. No validation, no callbacks, no
+    /// `updated_at`, no lock-version bump and no parent touches or counter moves; the row as
+    /// stored comes back. `Error::NotFound` when the row is gone.
+    pub async fn update_columns<E>(self, db: &E) -> Result<M>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        let Self { sets, target, .. } = self;
+        let Target::Record(record) = target else {
+            return Err(Error::not_found(M::NAME));
+        };
+        if db.__suppressed(M::TABLE) {
+            return Err(Error::Suppressed { model: M::NAME });
+        }
+        let mut sets: Vec<(&'static str, Node)> = sets
+            .into_iter()
+            .filter(|(name, _)| !name.starts_with('~'))
+            .map(|(name, node)| match node {
+                Node::Bind(bind) if M::NORMALIZES => (name, Node::Bind(M::__normalize(name, bind))),
+                other => (name, other),
+            })
+            .collect();
+        if sets.is_empty() {
+            return Ok(record);
+        }
+        sets.sort_by_key(|(name, _)| {
+            M::COLUMNS
+                .iter()
+                .position(|c| c.name == *name)
+                .unwrap_or(usize::MAX)
+        });
+        let ast = UpdateAst {
+            table: M::TABLE,
+            sets,
+            filter: Some(record_filter(&record)),
+            returning: column_names::<M>(),
+        };
+        let statement = crate::render::update(&ast, db.dialect())?
+            .labelled(M::NAME, crate::ast::StatementKind::Update);
+        let rows = db.__fetch(statement).await?;
+        if rows.is_empty() {
+            return Err(Error::not_found(M::NAME));
+        }
+        decode_returned::<M>(&rows)
+    }
+
     /// Like [`update`](Self::update), and the result also says what the write changed
     /// (Rails `saved_changes`, `saved_change_to_attribute`, `attribute_before_last_save`).
     pub async fn update_saved<E>(self, db: &E) -> Result<Saved<M>>
@@ -2587,10 +2634,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
-                    sets.push((
-                        updated_at,
-                        Node::Bind(stamp_bind::<M>(updated_at, db.now())),
-                    ));
+                    let stamp = stamp_bind::<M>(updated_at, db.now());
+                    // Rails assigns `updated_at` like any attribute: the same reading as the stored
+                    // one (a frozen clock) is not a change, so it is not in the `SET`.
+                    let held = M::COLUMNS
+                        .iter()
+                        .position(|c| c.name == updated_at)
+                        .and_then(|i| current.get(i));
+                    if held.is_some_and(|held| same_value::<M>(updated_at, held, &stamp)) {
+                        continue;
+                    }
+                    sets.push((updated_at, Node::Bind(stamp)));
                 }
             }
         }

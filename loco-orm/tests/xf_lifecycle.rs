@@ -1,0 +1,176 @@
+//! Unit XF (corpus app `lifecycle`, D1885): `update_columns` (Rails `update_column(s)`) writes the
+//! assigned columns and nothing else: no validation, callbacks, `updated_at` or lock bump; and an
+//! update whose `updated_at` stamp equals the stored value (a frozen clock) leaves it out of the `SET`
+//! (Rails sees no change). SQLite always, PostgreSQL when `ORM_PG_URL` is set.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "w4_support/common.rs"]
+mod common;
+
+use std::sync::{Arc, Mutex};
+
+use common::dbs;
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::{Db, Dialect};
+
+static LOG: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+
+#[model(table = "xfl_items", callbacks)]
+pub struct Item {
+    pub id: Id<Item>,
+    #[validate(presence)]
+    pub title: String,
+    pub views: i32,
+    pub updated_at: Timestamp,
+}
+
+impl Callbacks for Item {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_save(|_| {
+            LOG.lock().unwrap().push("before_save");
+            Ok(())
+        });
+    }
+}
+
+/// The `SET` list of an `UPDATE` (before its `WHERE`).
+fn set_of(sql: &str) -> &str {
+    sql.split(" WHERE ").next().unwrap()
+}
+
+async fn schema(db: &Db) {
+    let (pk, ts) = match db.dialect() {
+        Dialect::Sqlite => ("INTEGER PRIMARY KEY AUTOINCREMENT", "TEXT"),
+        _ => ("bigserial PRIMARY KEY", "timestamptz"),
+    };
+    raw::execute("DROP TABLE IF EXISTS xfl_items")
+        .run(db)
+        .await
+        .unwrap();
+    raw::execute(&format!(
+        "CREATE TABLE xfl_items (id {pk}, title text NOT NULL, views integer NOT NULL, updated_at {ts} NOT NULL)"
+    ))
+    .run(db)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn update_columns_writes_only_the_assigned_columns() {
+    for db in dbs("xf_lifecycle_columns").await {
+        schema(&db).await;
+        let item = Item::new().title("a").views(1).create(&db).await.unwrap();
+        LOG.lock().unwrap().clear();
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let sink = Arc::clone(&seen);
+        db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
+
+        // A blank title would fail the validation; `update_columns` skips it, and every callback.
+        let stored = item
+            .change()
+            .title("")
+            .views(5)
+            .update_columns(&db)
+            .await
+            .unwrap();
+        assert_eq!((stored.title.as_str(), stored.views), ("", 5));
+        assert_eq!(
+            stored.updated_at, item.updated_at,
+            "updated_at is not stamped"
+        );
+        assert!(LOG.lock().unwrap().is_empty(), "no callbacks");
+        let updates: Vec<String> = seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|s| s.starts_with("UPDATE"))
+            .cloned()
+            .collect();
+        assert_eq!(updates.len(), 1);
+        assert!(
+            !set_of(&updates[0]).contains("updated_at"),
+            "{}",
+            updates[0]
+        );
+        assert!(
+            updates[0].find("\"title\"").unwrap() < updates[0].find("\"views\"").unwrap(),
+            "table order"
+        );
+
+        // An unchanged value is still written (Rails sends the assigned attributes as given).
+        item.change().views(1).update_columns(&db).await.unwrap();
+        assert_eq!(
+            seen.lock()
+                .unwrap()
+                .iter()
+                .filter(|s| s.starts_with("UPDATE"))
+                .count(),
+            2
+        );
+    }
+}
+
+/// SQLite, then Postgres when configured, both on a clock that never moves.
+async fn frozen(name: &str) -> Vec<Db> {
+    let at: Timestamp = "2026-12-10T12:00:00Z".parse().unwrap();
+    let mut out = vec![Db::connect_with(
+        loco_orm::ConnectOptions::new("sqlite::memory:")
+            .max_connections(1)
+            .clock(loco_orm::FixedClock(at)),
+    )
+    .await
+    .unwrap()];
+    if let Ok(url) = std::env::var("ORM_PG_URL") {
+        let admin = Db::connect(&url).await.unwrap();
+        raw::execute(&format!("DROP SCHEMA IF EXISTS {name} CASCADE"))
+            .run(&admin)
+            .await
+            .unwrap();
+        raw::execute(&format!("CREATE SCHEMA {name}"))
+            .run(&admin)
+            .await
+            .unwrap();
+        admin.close().await;
+        let sep = if url.contains('?') { '&' } else { '?' };
+        out.push(
+            Db::connect_with(
+                loco_orm::ConnectOptions::new(format!(
+                    "{url}{sep}options=-c%20search_path%3D{name}"
+                ))
+                .clock(loco_orm::FixedClock(at)),
+            )
+            .await
+            .unwrap(),
+        );
+    }
+    out
+}
+
+#[tokio::test]
+async fn an_unchanged_updated_at_is_not_in_the_set() {
+    for db in frozen("xf_lifecycle_stamp").await {
+        schema(&db).await;
+        let item = Item::new().title("a").views(1).create(&db).await.unwrap();
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let sink = Arc::clone(&seen);
+        db.on_statement(move |e| sink.lock().unwrap().push(e.sql().to_owned()));
+        // The clock has not moved since the create: the stamp equals the stored `updated_at`, which
+        // Rails does not see as a change.
+        item.change().views(2).update(&db).await.unwrap();
+        let updates: Vec<String> = seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|s| s.starts_with("UPDATE"))
+            .cloned()
+            .collect();
+        assert_eq!(updates.len(), 1);
+        assert!(
+            !set_of(&updates[0]).contains("updated_at"),
+            "{}",
+            updates[0]
+        );
+    }
+}

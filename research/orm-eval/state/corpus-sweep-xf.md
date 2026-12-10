@@ -131,3 +131,25 @@ the stamps are present and then fixes them with an `update_all` on both sides; `
 `record_timestamps = false` models here keep NOT NULL timestamp columns (Loco: nullable managed timestamps need
 `#[timestamp(none)]`, which also stops Rails' `touch(:updated_at)` from being matched).
 Documented difference kept: an unfiltered `touch_all` needs `.all_rows()` (Rails runs it on `Post.all`).
+
+## lifecycle (D1885)
+
+12 steps (LC01..LC12), 0 diffs on SQLite and PostgreSQL. Each step compares the INSERT/UPDATE/DELETE statements (table and
+column list) and the callback log. Covers `increment!` / `decrement!` (also a NULL column, and `touch: true`), `toggle!`,
+`update_attribute` against `update`, `update_column(s)`, `destroy` against `delete`, `destroy_by` / `delete_by`, a failed
+create, and a destroy and a create inside a rolled-back transaction (`after_rollback` fires, the row is back / gone).
+
+Loco fixes (regression test `loco-orm/tests/xf_lifecycle.rs`, both dialects):
+
+- **`update_column(s)` ran every callback.** The SPEC row said "no hooks, as Rails" but `.no_touch().skip_validation().update`
+  runs `before_save` .. `after_commit`. New `Changes::update_columns(db)` (macro-delegated on every `<Model>Changes`):
+  one UPDATE of exactly the assigned columns in table order (even when a value is unchanged, as Rails), no validation,
+  callbacks, `updated_at` or lock bump, and the row as stored. SPEC §11.2 row updated.
+- **`updated_at` was in the `SET` when the clock had not moved.** Rails assigns `updated_at` like any attribute and a
+  value equal to the stored one is not dirty, so a frozen clock sends `SET "title"` alone. Loco now leaves the stamp out
+  when it equals the stored value.
+
+Pending a design ruling (asked of the coordinator): the persistence-state predicates (`destroyed?`, `frozen?`,
+`persisted?`, `new_record?`, `previously_new_record?`, `previously_persisted?`) and the "state restored after rollback"
+behaviour. Loco records are plain values with no state flags; `delete(&self)` leaves the value usable.
+Rails-side notes: `made.id` is nil after the rollback (state restored), so LC11 reads it inside the block.
