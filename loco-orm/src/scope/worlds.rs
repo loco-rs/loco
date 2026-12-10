@@ -199,3 +199,35 @@ pub struct Member {
     pub id: Id<Member>,
     pub name: Option<String>,
 }
+
+/// A fresh in-memory SQLite database, for the guide fragments that run.
+pub async fn memory_db() -> Db {
+    Db::connect("sqlite::memory:").await.expect("in-memory SQLite")
+}
+
+/// `CREATE TABLE` for model `M`, derived from its `COLUMNS` (SQLite types), so a fragment that declares
+/// its own `#[model]` struct can run against a real table.
+pub async fn create_table<M: crate::model::Model>(db: &Db) -> Result<()> {
+    use crate::types::LogicalType as T;
+    let cols: Vec<String> = M::COLUMNS
+        .iter()
+        .map(|c| {
+            let ty = match c.logical {
+                T::Bool | T::SmallInt | T::Integer | T::BigInt => "INTEGER",
+                T::Real | T::Double => "REAL",
+                T::Bytes => "BLOB",
+                _ => "TEXT",
+            };
+            let mut s = format!("\"{}\" {ty}", c.name);
+            if c.primary_key {
+                s.push_str(if ty == "INTEGER" { " PRIMARY KEY" } else { " NOT NULL PRIMARY KEY" });
+            } else if !c.nullable && !c.has_default {
+                s.push_str(" NOT NULL");
+            }
+            s
+        })
+        .collect();
+    let sql = format!("CREATE TABLE \"{}\" ({})", M::TABLE, cols.join(", "));
+    crate::raw::execute(&sql).run(db).await?;
+    Ok(())
+}
