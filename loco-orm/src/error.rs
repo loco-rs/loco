@@ -1305,7 +1305,7 @@ pub(crate) mod fx {
 
 /// `"MercedesCar".pluralize` (D249): Active Support's English plural rules, newest first
 /// (irregulars, then the defaults down to `$` -> `s`), and its uncountable words.
-fn pluralize(word: &str) -> String {
+pub(crate) fn pluralize(word: &str) -> String {
     let lower = word.to_ascii_lowercase();
     let len = word.len();
     let ends = |suffix: &str| lower.ends_with(suffix);

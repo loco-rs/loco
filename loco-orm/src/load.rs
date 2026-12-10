@@ -1143,7 +1143,14 @@ pub(crate) fn push_forward_joins<R: Relation>(
         && (alias_target || names.last().is_some_and(|last| *last != ast.table))
     {
         if let Some(at) = names.len().checked_sub(1) {
-            names[at] = target_alias.unwrap_or_else(|| fresh_alias(hops[at].to_table, &used));
+            // Rails' `alias_candidate`: `<relation plural>_<table the chain starts from>`
+            // (`children_categories`), counted `_2`, `_3` when taken (`relation.rb` JoinDependency).
+            names[at] = target_alias.unwrap_or_else(|| {
+                rails_alias(
+                    &format!("{}_{}", plural_name::<R>(), hops[0].from_table),
+                    &used,
+                )
+            });
         }
         target_taken = false;
     }
@@ -1424,24 +1431,9 @@ fn chain_link_alias(table: &str, parent: &str, taken: &[&'static str]) -> &'stat
 /// Rails' `reflection.plural_name` of `R`: a collection's name is plural already, a singular
 /// relation's is pluralized.
 pub(crate) fn plural_name<R: Relation>() -> &'static str {
-    let name = R::NAME;
-    if matches!(R::KIND, "has_many" | "has_and_belongs_to_many") {
-        return name;
-    }
-    let plural = if let Some(stem) = name
-        .strip_suffix('y')
-        .filter(|stem| stem.ends_with(|c: char| !"aeiou".contains(c)))
-    {
-        format!("{stem}ies")
-    } else if ["s", "x", "z", "ch", "sh"]
-        .iter()
-        .any(|end| name.ends_with(end))
-    {
-        format!("{name}es")
-    } else {
-        format!("{name}s")
-    };
-    intern(plural)
+    // `name.to_s.pluralize` for every kind (`reflection.rb`): a name that is plural already
+    // stays, `following` becomes `followings`.
+    intern(crate::error::pluralize(R::NAME))
 }
 
 /// A table a relation scope joins that the statement already reads (Rails aliases it; a typed
