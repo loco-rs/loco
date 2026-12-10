@@ -60,9 +60,7 @@ impl ArrayText {
         let plain = !s.is_empty()
             && !s.eq_ignore_ascii_case("null")
             && !s.chars().any(|c| {
-                c == self.delimiter
-                    || matches!(c, '{' | '}' | '"' | '\\')
-                    || c.is_whitespace()
+                c == self.delimiter || matches!(c, '{' | '}' | '"' | '\\') || c.is_whitespace()
             });
         if plain {
             out.push_str(s);
@@ -171,14 +169,23 @@ mod tests {
         assert_eq!(comma.serialize(&items), r#"{"hello,",world;}"#);
         let semi = ArrayText::with_delimiter(';');
         assert_eq!(semi.serialize(&items), r#"{hello,;"world;"}"#);
-        for (array, literal) in [(&comma, r#"{"hello,",world;}"#), (&semi, r#"{hello,;"world;"}"#)] {
+        for (array, literal) in [
+            (&comma, r#"{"hello,",world;}"#),
+            (&semi, r#"{hello,;"world;"}"#),
+        ] {
             assert_eq!(array.deserialize(literal).unwrap(), items);
         }
-        assert_eq!(comma.deserialize("{1,2,3}").unwrap(), vec![text("1"), text("2"), text("3")]);
+        assert_eq!(
+            comma.deserialize("{1,2,3}").unwrap(),
+            vec![text("1"), text("2"), text("3")]
+        );
         assert_eq!(comma.deserialize("{}").unwrap(), vec![]);
         assert_eq!(comma.deserialize("{NULL}").unwrap(), vec![ArrayValue::Null]);
         let nested = vec![ArrayValue::Array(vec![text("nový"), text("ファイル")])];
-        assert_eq!(comma.deserialize(&comma.serialize(&nested)).unwrap(), nested);
+        assert_eq!(
+            comma.deserialize(&comma.serialize(&nested)).unwrap(),
+            nested
+        );
         assert!(comma.deserialize("{a").is_err());
     }
 }

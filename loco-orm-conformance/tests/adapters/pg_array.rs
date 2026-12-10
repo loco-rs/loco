@@ -281,9 +281,17 @@ fn grid(items: &[&[&[&str]]]) -> Option<Vec<Vec<Vec<String>>>> {
 async fn cycle_grid(array: Option<Vec<Vec<Vec<String>>>>) {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    let x = PgArray3::new().tags(array.clone()).create(cx.db()).await.unwrap();
+    let x = PgArray3::new()
+        .tags(array.clone())
+        .create(cx.db())
+        .await
+        .unwrap();
     check("L385", &x.reload(cx.db()).await.unwrap().tags);
-    let x = PgArray3::new().tags(Some(Vec::new())).create(cx.db()).await.unwrap();
+    let x = PgArray3::new()
+        .tags(Some(Vec::new()))
+        .create(cx.db())
+        .await
+        .unwrap();
     let x = x.change().tags(array).update(cx.db()).await.unwrap();
     check("L392", &x.reload(cx.db()).await.unwrap().tags);
 }
@@ -320,9 +328,17 @@ async fn adapters__postgresql__array__test_multi_dimensional_with_integers() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let array = Some(vec![vec![vec![1], vec![7]], vec![vec![8], vec![10]]]);
-    let x = PgArray3::new().ratings(array.clone()).create(cx.db()).await.unwrap();
+    let x = PgArray3::new()
+        .ratings(array.clone())
+        .create(cx.db())
+        .await
+        .unwrap();
     check("L385", &x.reload(cx.db()).await.unwrap().ratings);
-    let x = PgArray3::new().ratings(Some(Vec::new())).create(cx.db()).await.unwrap();
+    let x = PgArray3::new()
+        .ratings(Some(Vec::new()))
+        .create(cx.db())
+        .await
+        .unwrap();
     let x = x.change().ratings(array).update(cx.db()).await.unwrap();
     check("L392", &x.reload(cx.db()).await.unwrap().ratings);
 }
@@ -339,7 +355,10 @@ fn flat(items: Vec<ArrayValue>) -> Vec<Option<String>> {
 }
 
 fn texts(items: &[&str]) -> Vec<ArrayValue> {
-    items.iter().map(|s| ArrayValue::Text((*s).to_owned())).collect()
+    items
+        .iter()
+        .map(|s| ArrayValue::Text((*s).to_owned()))
+        .collect()
 }
 
 #[tokio::test]
@@ -373,7 +392,10 @@ async fn adapters__postgresql__array__test_encoding_arrays_of_utf8_strings() {
     let _cx = Cx::new(&[]).await;
     let codec = ArrayText::default();
     let strings = texts(&["nový", "ファイル"]);
-    check("L367", &flat(codec.deserialize(&codec.serialize(&strings)).unwrap()));
+    check(
+        "L367",
+        &flat(codec.deserialize(&codec.serialize(&strings)).unwrap()),
+    );
     let nested = vec![ArrayValue::Array(strings)];
     let back = codec.deserialize(&codec.serialize(&nested)).unwrap();
     let rows: Vec<Vec<Option<String>>> = back

@@ -5,7 +5,8 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::types::{Attr, AttributeInput, UuidAttr};
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{check_random_set, rails_skipped};
+use loco_orm_conformance::oracle::check_err;
+use loco_orm_conformance::oracle::{check_passes, check_random_set, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -326,4 +327,164 @@ async fn adapters__postgresql__uuid__test_id_allows_default_override_via_nil() {
     .await
     .unwrap();
     check("L340", &default.0);
+}
+
+// ---- uuid-keyed models (PostgresqlUUIDTestInverseOf, PostgresqlUUIDTestDisableJoins) ------------
+
+#[model(table = "pg_uuid_forums")]
+#[has_many(posts: UForumPost)]
+#[has_many(comments_without_joins: UForumComment, through = posts, source = comments, disable_joins)]
+pub struct UForum {
+    #[key]
+    #[column(default)]
+    pub id: Uuid,
+    pub name: Option<String>,
+}
+
+#[model(table = "pg_uuid_posts")]
+#[belongs_to(forum: UForum, foreign_key = uuid_forum_id)]
+#[has_many(comments: UForumComment, foreign_key = uuid_post_id)]
+pub struct UForumPost {
+    #[key]
+    #[column(default)]
+    pub id: Uuid,
+    pub uuid_forum_id: Option<Uuid>,
+    pub title: Option<String>,
+}
+
+#[model(table = "pg_uuid_comments")]
+#[belongs_to(post: UForumPost, foreign_key = uuid_post_id)]
+pub struct UForumComment {
+    #[key]
+    #[column(default)]
+    pub id: Uuid,
+    pub uuid_post_id: Option<Uuid>,
+    pub content: Option<String>,
+}
+
+async fn uuid_posts_and_comments(cx: &Cx, forums: bool) {
+    let mut ddl = vec![
+        "CREATE TABLE pg_uuid_posts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), uuid_forum_id uuid, title varchar)",
+        "CREATE TABLE pg_uuid_comments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), uuid_post_id uuid, content varchar)",
+    ];
+    if forums {
+        ddl.push("CREATE TABLE pg_uuid_forums (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name varchar)");
+    }
+    for s in ddl {
+        raw::execute(s).run(cx.db()).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_invalid_uuid_dont_match_to_nil() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    uuid_data_type(&cx).await;
+    UuidType::new().create(cx.db()).await.unwrap();
+    // "" and "foobar" cast to nil: Rails asks `guid = NULL`, which no row satisfies.
+    for (line, input) in [("L120", ""), ("L121", "foobar")] {
+        let matches = match guid(input) {
+            Some(g) => UuidType::filter(UuidType::guid.eq(g))
+                .count(cx.db())
+                .await
+                .unwrap(),
+            None => raw::query::<(i64,)>("SELECT count(*) FROM uuid_data_type WHERE guid = NULL")
+                .one(cx.db())
+                .await
+                .unwrap()
+                .0
+                .try_into()
+                .unwrap(),
+        };
+        check_passes(line, matches == 0);
+    }
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_collection_association_with_uuid() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    uuid_posts_and_comments(&cx, false).await;
+    let post = UForumPost::new().create(cx.db()).await.unwrap();
+    let comment = UForumComment::new()
+        .uuid_post_id(post.id)
+        .create(cx.db())
+        .await
+        .unwrap();
+    let found = post
+        .related(UForumPost::comments)
+        .filter(UForumComment::id.eq(comment.id))
+        .first(cx.db())
+        .await
+        .unwrap();
+    check_passes("L405", found.is_some());
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_find_with_uuid() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    uuid_posts_and_comments(&cx, false).await;
+    UForumPost::new().create(cx.db()).await.unwrap();
+    check_err(
+        "L410",
+        &UForumPost::find(Uuid::from_u128(123_456), cx.db()).await,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_find_by_with_uuid() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    uuid_posts_and_comments(&cx, false).await;
+    UForumPost::new().create(cx.db()).await.unwrap();
+    let found = UForumPost::find_by(UForumPost::id.eq(Uuid::from_u128(789)), cx.db())
+        .await
+        .unwrap();
+    check("L417", &found.map(|p| p.id.to_string()));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__uuid__test_uuid_primary_key_and_disable_joins_with_delegate_cache() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    uuid_posts_and_comments(&cx, true).await;
+    let forum = UForum::new().create(cx.db()).await.unwrap();
+    let mut expected = Vec::new();
+    for n in [2, 3] {
+        let post = UForumPost::new()
+            .uuid_forum_id(forum.id)
+            .create(cx.db())
+            .await
+            .unwrap();
+        for _ in 0..n {
+            let c = UForumComment::new()
+                .uuid_post_id(post.id)
+                .create(cx.db())
+                .await
+                .unwrap();
+            expected.push(c.id);
+        }
+    }
+    expected.sort();
+    let got: Vec<Uuid> = forum
+        .related(UForum::comments_without_joins)
+        .order_by(UForumComment::id.asc())
+        .all(cx.db())
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| c.id)
+        .collect();
+    check_passes("L476", got == expected);
 }

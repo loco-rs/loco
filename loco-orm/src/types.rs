@@ -761,10 +761,7 @@ impl<T: BinaryElement> SqlType for Vec<Vec<Vec<T>>> {
                         plane
                             .iter()
                             .map(|row| {
-                                Bind::Array(
-                                    T::ELEMENT,
-                                    row.iter().map(SqlType::to_bind).collect(),
-                                )
+                                Bind::Array(T::ELEMENT, row.iter().map(SqlType::to_bind).collect())
                             })
                             .collect(),
                     )
