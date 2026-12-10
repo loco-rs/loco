@@ -884,3 +884,4 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | pool-config / pg-schema-qualified / change-table / generated-columns | EA | AUDITED (D1950): covered by existing and new native tests (`ea_pg_schema_qualified`); pre-quoted model table names fixed; habtm-over-schema join not built; rows stay deferred, no trace | D1950 |
 | pg-serial / pg-citext / pg-ltree / pg-hstore | EA | AUDITED (D1951): serial/citext/ltree rows covered by `ea_pg_partial_rows`; 5 hstore rows are Ruby mechanics, no typed form; stay deferred, no trace | D1951 |
 | pg-schema-qualified (habtm) / change-table | EA | BUILT/VERIFIED (D1952): `ea_pg_habtm_schema`; the 18 change-table PG rows pass in `qr_pg_change_column`; rows stay deferred, no trace | D1952 |
+| pool-config (jitter) | EA | PARTIAL (D1953): jitter range and spread asserted in `exec::jitter_tests`; per-connection jitter is not typed (sqlx has one max_lifetime per pool) | D1953 |
