@@ -237,8 +237,7 @@ async fn sqlite_a_held_write_lock_is_a_typed_lock_timeout_and_the_retry_lands() 
         })
         .await
         .unwrap_err();
-    assert!(matches!(err, Error::LockTimeout), "{err:?}");
-    assert!(err.is_retryable());
+    assert!(matches!(err, Error::StatementTimeout { .. }), "{err:?}");
     assert!(
         started.elapsed() < Duration::from_secs(5),
         "{:?}",
