@@ -849,3 +849,24 @@ its base once in the catalog (`inherits`).
 ## 553. Commit callback order: `run_after_transaction_callbacks_in_order_defined` (XB, D2108)
 
 `after_commit` and `after_rollback` callbacks of one event run in the order they were written, as in a new Rails 8.1 app (`load_defaults 7.1` sets `run_after_transaction_callbacks_in_order_defined = true`); `after_commit_prepend` still puts one first. `ConnectOptions::new(url).run_after_transaction_callbacks_in_order_defined(false)` (or `db.set_run_after_transaction_callbacks_in_order_defined(false)`) gives ActiveRecord's own reverse order for every model of the pool; a chain's `commit_in_definition_order()` / `commit_in_reverse_order()` decides for one model and wins. `loco-orm-corpus/apps/txcallbacksx2` and `txcallbacks` match ActiveRecord with the setting true on both sides.
+
+## 559. An around callback that does not yield, and when a parent is touched (XC, D2207)
+
+`around_save`, `around_create`, `around_update` and `around_destroy` have `_or_skip` forms whose callback returns
+`Yield::Run(after)` (what `around_*` does) or `Yield::Skip(after)`: Rails' `blk.call unless x`. A skip leaves the callbacks
+after it and the statement out, still runs its own after half and the outer ones (with no row), and ends the write as a halt
+does (`Aborted`; `NotDestroyed` for a destroy). Rails also runs `after_save` / `after_destroy` and calls a skipped
+`around_create` / `around_update` a success; here none of that happens (a create has no row to give them, and `after_destroy`
+for a row that stayed is what a halt is for).
+
+```rust
+chain.around_save_or_skip(|d| {
+    let finish: Finish<Note> = Box::new(|_row| Ok(()));
+    Ok(if d.get(Note::title).unwrap_or_default() == "skip" { Yield::Skip(finish) } else { Yield::Run(finish) })
+});
+```
+
+`belongs_to .. touch` is Rails' `after_create` / `after_update` / `after_destroy` / `after_touch` callback, declared before the
+model's own, with the parent's `touch_later` sent at the commit. So the model's own `after_*` and `after_touch` callbacks run
+first, then the parent's `after_touch` (and its parent's), and a parent the running delete is destroying (the `dependent` cascade
+that reached this child) is not touched at all.

@@ -3,7 +3,8 @@
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Migrator;
 use loco_orm::prelude::*;
-use loco_orm::types::{Attr, BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
+use loco_orm::cast::{BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
+use loco_orm::types::Attr;
 
 pub struct CreateThings;
 
@@ -48,7 +49,9 @@ fn born_default() -> Attr<DateAttr> {
     Attr::<DateAttr>::cast("2026-05-06").unwrap().unwrap()
 }
 fn cfg_default() -> Attr<JsonAttr> {
-    Attr::<JsonAttr>::cast(serde_json::json!({"n": 1})).unwrap().unwrap()
+    Attr::<JsonAttr>::cast(serde_json::json!({"n": 1}))
+        .unwrap()
+        .unwrap()
 }
 
 /// `Class.new(ActiveRecord::Base) { attribute :price, :decimal, precision: 5, scale: 2, default: "1.239" .. }`

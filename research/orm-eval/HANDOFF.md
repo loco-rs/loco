@@ -85,7 +85,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
   - Last Postgres numbers are from v104 (4988/5162).
   - Features 17/33; guide 202/346 in v116 (346/346 on unit tips).
   - layers 0, banned 0, API scan 0 unguided (SX).
-- **Manifest:** port 5550, na 3398, deferred 928, compile-fail 324. The largest deferred bucket is deferred(oracle-trace) (171). Recording oracle traces is PARKED pending owner permission. Per D960, traceless features are built anyway and their statuses stay unchanged.
+- **Manifest:** port 5550, na 3398, deferred 928, compile-fail 324. The largest deferred bucket is deferred(oracle-trace) (171). Recording oracle traces is ALLOWED since D1945 (single recorder: unit XK). Per D960, traceless features are built anyway and their statuses stay unchanged.
 
 **Merge pipeline (SR, session_01KLubvhXELXjdPhAQRq72hQ)**
 - **b158** GREEN at SR 52da671a6 (guide doctests 459/0, check 0 errors, corpus ok). MERGED into zen-cerf as f69bd9bcd; fast gates (manifest lint, layers, banned, oracle lint) pass on the merge.

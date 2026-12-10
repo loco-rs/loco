@@ -1,5 +1,6 @@
 //! Value types: what a column can hold and how it is bound and decoded (SPEC §2.4, §9).
 
+pub mod cast;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
@@ -1970,120 +1971,6 @@ where
     }
     fn serialize(value: &Self::Value) -> Self::Db {
         value.iter().map(T::serialize).collect()
-    }
-}
-
-/// `attribute :x, :decimal, precision: P, scale: S` over a decimal column: an integer or a string is exact, a float is first
-/// rounded to `P` significant digits (at most `Float::DIG + 1`, Rails' `convert_float_to_big_decimal`), then every value is
-/// rounded half up to the scale and, as the column's `numeric(P, S)` would, to `P` digits.
-pub struct DecimalAttr<const P: u32, const S: u32>;
-
-impl<const P: u32, const S: u32> AttributeType for DecimalAttr<P, S> {
-    type Value = Decimal;
-    type Db = Decimal;
-    const PRECISION: Option<u32> = Some(P);
-    const SCALE: Option<u32> = Some(S);
-    fn cast(input: AttributeInput) -> Result<Option<Decimal>> {
-        let exact = match input {
-            AttributeInput::Nil | AttributeInput::Time(_) | AttributeInput::Date(_) | AttributeInput::Json(_) | AttributeInput::Bytes(_) => {
-                None
-            }
-            // `true.to_s.to_d`: Rails reads the word, which is not a number.
-            AttributeInput::Bool(_) => Some(Decimal::ZERO),
-            AttributeInput::Int(n) => Some(Decimal::from(n)),
-            AttributeInput::Float(f) => {
-                let digits = P.min(16);
-                let text = if digits == 0 { f.to_string() } else { format!("{:.*e}", (digits - 1) as usize, f) };
-                text.parse::<Decimal>().or_else(|_| Decimal::from_scientific(&text)).ok()
-            }
-            AttributeInput::Text(t) => crate::cast::decimal(&t),
-            AttributeInput::Decimal(d) => Some(d),
-        };
-        Ok(exact.map(|d| d.round_dp_with_strategy(S, rust_decimal::RoundingStrategy::MidpointAwayFromZero)))
-    }
-    fn deserialize(db: Decimal) -> Decimal {
-        cast_decimal::<P, S>(db)
-    }
-    fn serialize(value: &Decimal) -> Decimal {
-        *value
-    }
-}
-
-/// `attribute :x, :boolean` over a boolean column: `nil` and `""` are nil, `0 f F false FALSE off OFF` and a zero number are false,
-/// everything else true.
-pub struct BooleanAttr;
-
-impl AttributeType for BooleanAttr {
-    type Value = bool;
-    type Db = bool;
-    fn cast(input: AttributeInput) -> Result<Option<bool>> {
-        Ok(match input {
-            AttributeInput::Nil => None,
-            AttributeInput::Bool(b) => Some(b),
-            AttributeInput::Int(n) => Some(n != 0),
-            // Rails tests `FALSE_VALUES.include?(value)` on a Set: only the integer 0 is in it, not `0.0` or `BigDecimal("0")`.
-            AttributeInput::Float(_) | AttributeInput::Decimal(_) => Some(true),
-            AttributeInput::Text(t) => crate::cast::boolean(&t),
-            AttributeInput::Time(_) | AttributeInput::Date(_) | AttributeInput::Json(_) | AttributeInput::Bytes(_) => Some(true),
-        })
-    }
-    fn deserialize(db: bool) -> bool {
-        db
-    }
-    fn serialize(value: &bool) -> bool {
-        *value
-    }
-}
-
-/// `attribute :x, :date` over a date column: a string reads as Rails' `fast_string_to_date` / `fallback_string_to_date` do
-/// (`crate::cast::date`), a time keeps its day, anything else is nil.
-pub struct DateAttr;
-
-impl AttributeType for DateAttr {
-    type Value = Date;
-    type Db = Date;
-    fn cast(input: AttributeInput) -> Result<Option<Date>> {
-        Ok(match input {
-            AttributeInput::Date(d) => Some(d),
-            AttributeInput::Time(t) => Some(t.date()),
-            AttributeInput::Text(t) => crate::cast::date(&t),
-            _ => None,
-        })
-    }
-    fn deserialize(db: Date) -> Date {
-        db
-    }
-    fn serialize(value: &Date) -> Date {
-        *value
-    }
-}
-
-/// `attribute :x, :json` over a text column: an assigned value is the document it encodes (a string stays a string, as in
-/// Rails, which encodes and decodes it), the column holds its JSON text, and text that is not JSON reads as `null`.
-pub struct JsonAttr;
-
-impl AttributeType for JsonAttr {
-    type Value = serde_json::Value;
-    type Db = String;
-    fn cast(input: AttributeInput) -> Result<Option<serde_json::Value>> {
-        Ok(match input {
-            AttributeInput::Nil => None,
-            AttributeInput::Bool(b) => Some(serde_json::Value::Bool(b)),
-            AttributeInput::Int(n) => Some(n.into()),
-            AttributeInput::Float(f) => serde_json::Number::from_f64(f).map(serde_json::Value::Number),
-            AttributeInput::Text(t) => Some(serde_json::Value::String(t)),
-            AttributeInput::Decimal(d) => Some(serde_json::Value::String(d.to_string())),
-            AttributeInput::Time(t) => Some(serde_json::Value::String(t.to_string())),
-            AttributeInput::Date(d) => Some(serde_json::Value::String(d.to_string())),
-            AttributeInput::Json(j) => Some(j),
-            AttributeInput::Bytes(b) => Some(serde_json::Value::String(String::from_utf8_lossy(&b).into_owned())),
-        })
-    }
-    fn deserialize(db: String) -> serde_json::Value {
-        serde_json::from_str(&db).unwrap_or(serde_json::Value::Null)
-    }
-    fn serialize(value: &serde_json::Value) -> String {
-        value.to_string()
     }
 }
 

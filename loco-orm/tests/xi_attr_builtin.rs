@@ -5,7 +5,8 @@
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::types::{Attr, AttributeInput, BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
+use loco_orm::cast::{BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
+use loco_orm::types::{Attr, AttributeInput};
 use rust_decimal::Decimal;
 use serde_json::json;
 
@@ -42,7 +43,24 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(d("".into()), None);
 
     let b = |i: AttributeInput| Attr::<BooleanAttr>::cast(i).unwrap().map(|a| a.0);
-    assert_eq!([b(1i64.into()), b(0i64.into()), b("f".into()), b("off".into()), b("no".into()), b("".into())], [Some(true), Some(false), Some(false), Some(false), Some(true), None]);
+    assert_eq!(
+        [
+            b(1i64.into()),
+            b(0i64.into()),
+            b("f".into()),
+            b("off".into()),
+            b("no".into()),
+            b("".into())
+        ],
+        [
+            Some(true),
+            Some(false),
+            Some(false),
+            Some(false),
+            Some(true),
+            None
+        ]
+    );
     // Rails' FALSE_VALUES is a Set: 0.0 is not 0.
     assert_eq!(b(0.0f64.into()), Some(true));
 
@@ -52,9 +70,18 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(date("2026-13-45"), None);
 
     let j = Attr::<JsonAttr>::cast(json!({"a": 1})).unwrap().unwrap();
-    assert_eq!(<JsonAttr as loco_orm::types::AttributeType>::serialize(&j.0), r#"{"a":1}"#);
-    assert_eq!(<JsonAttr as loco_orm::types::AttributeType>::deserialize("not json".into()), json!(null));
-    assert_eq!(Attr::<JsonAttr>::cast("{\"x\":1}").unwrap().unwrap().0, json!("{\"x\":1}"));
+    assert_eq!(
+        <JsonAttr as loco_orm::types::AttributeType>::serialize(&j.0),
+        r#"{"a":1}"#
+    );
+    assert_eq!(
+        <JsonAttr as loco_orm::types::AttributeType>::deserialize("not json".into()),
+        json!(null)
+    );
+    assert_eq!(
+        Attr::<JsonAttr>::cast("{\"x\":1}").unwrap().unwrap().0,
+        json!("{\"x\":1}")
+    );
 
     // A default the database does not supply is a change from NULL.
     let shape = Thing::new();
@@ -63,11 +90,19 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     assert!(changes[0].column().is(Thing::price));
     assert_eq!(changes[0].now(Thing::price).map(|a| a.0), Some(dec("1.24")));
 
-    let t = Thing::new().flag(Attr::<BooleanAttr>::cast("t").unwrap()).born(Attr::<DateAttr>::cast("2026-06-07").unwrap()).cfg(Attr::<JsonAttr>::cast(json!([1, 2])).unwrap()).create(db).await?;
+    let t = Thing::new()
+        .flag(Attr::<BooleanAttr>::cast("t").unwrap())
+        .born(Attr::<DateAttr>::cast("2026-06-07").unwrap())
+        .cfg(Attr::<JsonAttr>::cast(json!([1, 2])).unwrap())
+        .create(db)
+        .await?;
     let r = Thing::find(t.id, db).await?;
     assert_eq!(r.price.map(|a| a.0), Some(dec("1.24")));
     assert_eq!(r.flag.map(|a| a.0), Some(true));
-    assert_eq!(r.born.map(|a| a.0.to_string()).as_deref(), Some("2026-06-07"));
+    assert_eq!(
+        r.born.map(|a| a.0.to_string()).as_deref(),
+        Some("2026-06-07")
+    );
     assert_eq!(r.cfg.map(|a| a.0), Some(json!([1, 2])));
     Ok(())
 }

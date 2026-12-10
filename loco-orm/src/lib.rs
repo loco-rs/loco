@@ -56,7 +56,7 @@ pub mod pg {
     pub use crate::pg_func::*;
     pub use crate::pg_value::*;
 }
-pub mod cast;
+pub use types::cast;
 pub mod pool_settings;
 pub mod present;
 pub mod query;
@@ -163,7 +163,7 @@ pub use types::{
     CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid, Value,
 };
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
-pub use write::callbacks::{Chain, Pending, Point, SavedChanges};
+pub use write::callbacks::{Chain, Finish, Pending, Point, SavedChanges, Yield};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Attached, Collection, CounterCache, Counters, Dependent, Destroy, Graph, InnerError,

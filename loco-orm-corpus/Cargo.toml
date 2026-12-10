@@ -690,6 +690,10 @@ name = "replicas"
 path = "apps/replicas/src/main.rs"
 
 [[bin]]
+name = "callbacksx3"
+path = "apps/callbacksx3/src/main.rs"
+
+[[bin]]
 name = "i18nerr2"
 path = "apps/i18nerr2/src/main.rs"
 
@@ -712,6 +716,15 @@ path = "apps/asyncx2/src/main.rs"
 [[bin]]
 name = "nplusonex"
 path = "apps/nplusonex/src/main.rs"
+
+[[bin]]
+name = "scopesx3"
+path = "apps/scopesx3/src/main.rs"
+
+[[bin]]
+name = "storex"
+path = "apps/storex/src/main.rs"
+
 
 [[bin]]
 name = "attrtypes2"

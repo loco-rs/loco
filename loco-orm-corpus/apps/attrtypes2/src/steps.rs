@@ -6,7 +6,8 @@ use std::pin::Pin;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::types::{Attr, AttributeInput, AttributeType, BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
+use loco_orm::cast::{BooleanAttr, DateAttr, DecimalAttr, JsonAttr};
+use loco_orm::types::{Attr, AttributeInput, AttributeType};
 use rust_decimal::Decimal;
 use serde_json::{json, Map, Value};
 
@@ -28,7 +29,9 @@ steps! {
 type D = DecimalAttr<5, 2>;
 
 fn dec(v: &Option<Decimal>) -> Value {
-    json!(v.as_ref().and_then(rust_decimal::prelude::ToPrimitive::to_f64))
+    json!(v
+        .as_ref()
+        .and_then(rust_decimal::prelude::ToPrimitive::to_f64))
 }
 fn dd(v: Decimal) -> Value {
     dec(&Some(v))
@@ -46,7 +49,13 @@ async fn thing(db: &Db, id: i64) -> Thing {
     Thing::find(Id::new(id), db).await.unwrap()
 }
 async fn ids(db: &Db, q: Query<Thing>) -> Vec<i64> {
-    q.order_by(Thing::id).ids(db).await.unwrap().into_iter().map(Id::into_inner).collect()
+    q.order_by(Thing::id)
+        .ids(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(Id::into_inner)
+        .collect()
 }
 /// The stored `[price, flag, born, cfg]`, numbers as numbers.
 async fn raw_row(db: &Db, id: i64) -> Value {
@@ -57,7 +66,12 @@ async fn raw_row(db: &Db, id: i64) -> Value {
     .await
     .unwrap();
     let r = &a[0];
-    json!([r.0.as_ref().and_then(|t| t.parse::<f64>().ok()), r.1.map(|b| b != 0), r.2, r.3])
+    json!([
+        r.0.as_ref().and_then(|t| t.parse::<f64>().ok()),
+        r.1.map(|b| b != 0),
+        r.2,
+        r.3
+    ])
 }
 
 async fn b01(_: &Db) -> Value {
@@ -83,9 +97,17 @@ async fn b01(_: &Db) -> Value {
 }
 
 async fn b02(db: &Db) -> Value {
-    let t = Thing::new().price(cast::<D>("99.999")).create(db).await.unwrap();
+    let t = Thing::new()
+        .price(cast::<D>("99.999"))
+        .create(db)
+        .await
+        .unwrap();
     let r = thing(db, t.id.into_inner()).await;
-    let changed = r.clone().change().price(r.price.clone()).will_save_change_to(Thing::price);
+    let changed = r
+        .clone()
+        .change()
+        .price(r.price.clone())
+        .will_save_change_to(Thing::price);
     json!({"saved": dec(&t.price.as_ref().map(|a| a.0)), "read": dec(&r.price.as_ref().map(|a| a.0)),
            "raw": raw_row(db, t.id.into_inner()).await[0], "changed": changed})
 }
@@ -113,7 +135,19 @@ async fn b04(_: &Db) -> Value {
     put("two", 2i64.into());
     put("onef", 1.0f64.into());
     put("zerof", 0.0f64.into());
-    for (k, v) in [("s1", "1"), ("s0", "0"), ("st", "t"), ("sf", "f"), ("strue", "true"), ("sfalse", "false"), ("off", "off"), ("on", "on"), ("no", "no"), ("empty", ""), ("space", " ")] {
+    for (k, v) in [
+        ("s1", "1"),
+        ("s0", "0"),
+        ("st", "t"),
+        ("sf", "f"),
+        ("strue", "true"),
+        ("sfalse", "false"),
+        ("off", "off"),
+        ("on", "on"),
+        ("no", "no"),
+        ("empty", ""),
+        ("space", " "),
+    ] {
         put(k, v.into());
     }
     put("nil", AttributeInput::Nil);
@@ -121,10 +155,22 @@ async fn b04(_: &Db) -> Value {
 }
 
 async fn b05(db: &Db) -> Value {
-    let a = Thing::new().flag(cast::<BooleanAttr>("f")).create(db).await.unwrap();
-    let b = Thing::new().flag(cast::<BooleanAttr>("1")).create(db).await.unwrap();
+    let a = Thing::new()
+        .flag(cast::<BooleanAttr>("f"))
+        .create(db)
+        .await
+        .unwrap();
+    let b = Thing::new()
+        .flag(cast::<BooleanAttr>("1"))
+        .create(db)
+        .await
+        .unwrap();
     let last = |v: Vec<i64>| v.last().map(|x| vec![*x]).unwrap_or_default();
-    let changed = thing(db, a.id.into_inner()).await.change().flag(cast::<BooleanAttr>(0i64)).will_save_change_to(Thing::flag);
+    let changed = thing(db, a.id.into_inner())
+        .await
+        .change()
+        .flag(cast::<BooleanAttr>(0i64))
+        .will_save_change_to(Thing::flag);
     json!({
         "a": [a.flag.as_ref().map(|x| x.0), raw_row(db, a.id.into_inner()).await[1]],
         "b": [b.flag.as_ref().map(|x| x.0), raw_row(db, b.id.into_inner()).await[1]],
@@ -139,10 +185,22 @@ async fn b06(_: &Db) -> Value {
     let mut put = |k: &str, i: AttributeInput| {
         out.insert(k.to_owned(), iso(cast::<DateAttr>(i).map(|a| a.0)));
     };
-    for (k, v) in [("iso", "2026-03-04"), ("slash", "2026/03/04"), ("us", "03/04/2026"), ("text", "March 4, 2026"), ("bad", "2026-13-45"), ("blank", ""), ("ymd8", "20260304"), ("short", "2026-3-4")] {
+    for (k, v) in [
+        ("iso", "2026-03-04"),
+        ("slash", "2026/03/04"),
+        ("us", "03/04/2026"),
+        ("text", "March 4, 2026"),
+        ("bad", "2026-13-45"),
+        ("blank", ""),
+        ("ymd8", "20260304"),
+        ("short", "2026-3-4"),
+    ] {
         put(k, v.into());
     }
-    put("time", ymd(2026, 3, 4).and_hms_opt(23, 59, 0).unwrap().into());
+    put(
+        "time",
+        ymd(2026, 3, 4).and_hms_opt(23, 59, 0).unwrap().into(),
+    );
     put("date", ymd(2026, 3, 4).into());
     put("nil", AttributeInput::Nil);
     Value::Object(out)
@@ -153,7 +211,9 @@ async fn b07(db: &Db) -> Value {
     let c = t.clone().change().born(cast::<DateAttr>("2026-01-15"));
     let a = c.will_save_change_to(Thing::born);
     let c = c.born(cast::<DateAttr>("2026-01-16"));
-    let ch = c.attribute_change(Thing::born).map(|(x, y)| json!([iso(x.map(|v| v.0)), iso(y.map(|v| v.0))]));
+    let ch = c
+        .attribute_change(Thing::born)
+        .map(|(x, y)| json!([iso(x.map(|v| v.0)), iso(y.map(|v| v.0))]));
     let b = json!([c.will_save_change_to(Thing::born), ch]);
     c.update(db).await.unwrap();
     json!({"same": a, "other": b, "raw": raw_row(db, 1).await[2], "read": iso(thing(db, 1).await.born.map(|d| d.0))})
@@ -180,7 +240,11 @@ async fn b08(_: &Db) -> Value {
 }
 
 async fn b09(db: &Db) -> Value {
-    let a = Thing::new().cfg(cast::<JsonAttr>(json!({"k": [1, {"z": null}]}))).create(db).await.unwrap();
+    let a = Thing::new()
+        .cfg(cast::<JsonAttr>(json!({"k": [1, {"z": null}]})))
+        .create(db)
+        .await
+        .unwrap();
     let cfg = |t: &Thing| t.cfg.as_ref().map(|c| c.0.clone());
     json!({"saved": cfg(&a), "raw": raw_row(db, a.id.into_inner()).await[3], "read": cfg(&thing(db, a.id.into_inner()).await),
            "bad": cfg(&thing(db, 2).await), "stored_bad": raw_row(db, 2).await[3], "existing": cfg(&thing(db, 1).await)})
@@ -188,10 +252,15 @@ async fn b09(db: &Db) -> Value {
 
 async fn b10(db: &Db) -> Value {
     let t = thing(db, 1).await;
-    let c = t.clone().change().cfg(cast::<JsonAttr>(json!({"b": [1, 2], "a": 1})));
+    let c = t
+        .clone()
+        .change()
+        .cfg(cast::<JsonAttr>(json!({"b": [1, 2], "a": 1})));
     let a = c.will_save_change_to(Thing::cfg);
     let c = c.cfg(cast::<JsonAttr>(json!({"a": 1, "b": [2, 1]})));
-    let ch = c.attribute_change(Thing::cfg).map(|(x, y)| json!([x.map(|v| v.0), y.map(|v| v.0)]));
+    let ch = c
+        .attribute_change(Thing::cfg)
+        .map(|(x, y)| json!([x.map(|v| v.0), y.map(|v| v.0)]));
     let b = json!([c.will_save_change_to(Thing::cfg), ch]);
     let mut doc = t.cfg.clone().unwrap().0;
     doc["c"] = json!(3);
@@ -204,7 +273,9 @@ async fn b11(_: &Db) -> Value {
     let ch = n.changes();
     let mut changed: Vec<String> = ch.iter().map(|c| c.column().name().to_owned()).collect();
     changed.sort();
-    let now = |f: fn(&loco_orm::write::dirty::AttributeChange<Fresh>) -> Value| ch.iter().map(f).collect::<Vec<_>>();
+    let now = |f: fn(&loco_orm::write::dirty::AttributeChange<Fresh>) -> Value| {
+        ch.iter().map(f).collect::<Vec<_>>()
+    };
     let _ = now;
     let find = |name: &str| ch.iter().find(|c| c.column().name() == name).unwrap();
     json!({"price": dec(&find("price").now(Fresh::price).map(|a| a.0)), "flag": find("flag").now(Fresh::flag).map(|a| a.0),
@@ -222,7 +293,11 @@ async fn b12(db: &Db) -> Value {
         .update_saved(db)
         .await
         .unwrap();
-    let mut names: Vec<String> = saved.saved_changes().iter().map(|c| c.column().name().to_owned()).collect();
+    let mut names: Vec<String> = saved
+        .saved_changes()
+        .iter()
+        .map(|c| c.column().name().to_owned())
+        .collect();
     names.sort();
     let r = thing(db, 3).await;
     json!({"saved": names, "raw": raw_row(db, 3).await,
