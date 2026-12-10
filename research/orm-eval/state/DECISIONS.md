@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1414 | ST | Structure dump/load: schema_search_path/dump_schemas and per-driver flag maps; the rest was already built (D1003, D890) | decisions/D1414.md |
 | D1413 | ST | Typed role/shard registry: Registry, Scope (nested/per-base role, shard, prevent_writes), Routed; reading implies preventing_writes; no second pool layer | decisions/D1413.md |
 | D1412 | ST | PG stress tests (N+1 count, EXPLAIN, deadlock retry, counters, unique race, lock_version, write skew, cancelled tx); 11 green, no library bug | decisions/D1412.md |
 | D1411 | ST | corpus app `newsdesk` (newsroom name taken): multi-schema, collation, generated cols, deadlock/statement_timeout, error classes; 10 steps 0 diffs sqlite+pg | decisions/D1411.md |

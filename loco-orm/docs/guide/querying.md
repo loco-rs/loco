@@ -9729,3 +9729,25 @@ let audit = registry.route(SECONDARY, &scope)?;   // still writing on its defaul
 `prohibit_shard_swapping()` makes a later shard swap on those bases `Error::Configuration("cannot swap ..")`.
 Per-model swapping is choosing which `Routed` you pass to a call. `tests/st_roles.rs` runs the
 `connection_swapping_nested_test` scenarios on SQLite and PostgreSQL.
+
+## 309. Structure dump: schema selection and per-driver flags (ST, D1414)
+
+`structure::dump` / `load_with` take typed options instead of Rails' `ENV` and hashes. Rails' `schema_search_path`
+and `dump_schemas` are `search_path` and `all_schemas`; the hash form of `structure_dump_flags` is `driver_flags`,
+keyed by `Dialect`, where only the entry for the database in use is passed on and another driver's is ignored.
+
+```rust,ignore
+let options = StructureDump {
+    search_path: vec!["public".into(), "audit".into()], // pg_dump -n public -n audit
+    driver_flags: vec![
+        (Dialect::Postgres, vec!["--no-comments".into()]),
+        (Dialect::Sqlite, vec![]),                         // ignored on PostgreSQL
+    ],
+    ..StructureDump::default()
+};
+structure::dump(&url, &path, &options).await?;
+// `schemas: vec![..]` wins over `search_path`; `all_schemas: true` ignores both.
+```
+
+`tests/st_structure_flags.rs` runs the `postgresql_rake_test` flag rows on both dialects; SQLite ignores every
+PostgreSQL-only option.
