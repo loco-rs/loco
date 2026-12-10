@@ -859,7 +859,8 @@ end
 def ledger_check
   per_journal = Entry.group(:journal_id).sum(:amount)
   counts = Entry.group(:journal_id).count
-  per_account = Entry.group(:account_id).sum(:amount)
+  # the cached balance ignores a pending journal (inv04)
+  per_account = Entry.joins("JOIN journals ON journals.id = entries.journal_id").where(journals: { status: "posted" }).group(:account_id).sum(:amount)
   journals = Journal.pluck(:id)
   { unbalanced: per_journal.values.count { |v| !v.zero? },
     partial: counts.values.count { |n| n < 2 },
