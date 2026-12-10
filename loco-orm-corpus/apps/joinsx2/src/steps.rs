@@ -98,7 +98,11 @@ async fn k06(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let rows = Employee::query().join(Employee::projects).count(db).await.unwrap();
+    let rows = Employee::query()
+        .join(Employee::projects)
+        .count(db)
+        .await
+        .unwrap();
     json!({"names": names, "rows": rows})
 }
 

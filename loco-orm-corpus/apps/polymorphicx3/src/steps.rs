@@ -32,15 +32,33 @@ async fn stored(db: &Db) -> Value {
 /// Q01 `post.commenters`: users through the post's polymorphic comments (one per comment, repeats kept).
 async fn q01(db: &Db) -> Value {
     let p = Post::find(Id::new(1), db).await.unwrap();
-    let all: Vec<String> = p.related(Post::commenters).order_by(User::id).select(User::name).all(db).await.unwrap();
-    let distinct: Vec<String> = p.related(Post::commenters).distinct().order_by(User::name).select(User::name).all(db).await.unwrap();
+    let all: Vec<String> = p
+        .related(Post::commenters)
+        .order_by(User::id)
+        .select(User::name)
+        .all(db)
+        .await
+        .unwrap();
+    let distinct: Vec<String> = p
+        .related(Post::commenters)
+        .distinct()
+        .order_by(User::name)
+        .select(User::name)
+        .all(db)
+        .await
+        .unwrap();
     let count = p.related(Post::commenters).count(db).await.unwrap();
     json!({"all": all, "distinct": distinct, "count": count})
 }
 
 /// Q02 a preload of the through, and the stored type of a page comment.
 async fn q02(db: &Db) -> Value {
-    let posts = Post::query().with(Post::commenters).order_by(Post::id).all(db).await.unwrap();
+    let posts = Post::query()
+        .with(Post::commenters)
+        .order_by(Post::id)
+        .all(db)
+        .await
+        .unwrap();
     let per: Vec<usize> = posts.iter().map(|p| p.commenters().len()).collect();
     json!({"per_post": per, "stored": stored(db).await})
 }
@@ -55,7 +73,12 @@ async fn q03(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let n = Post::query().join(Post::commenters).distinct().count(db).await.unwrap();
+    let n = Post::query()
+        .join(Post::commenters)
+        .distinct()
+        .count(db)
+        .await
+        .unwrap();
     json!({"titles": titles, "posts_with_commenters": n})
 }
 
@@ -101,7 +124,12 @@ async fn q05(db: &Db) -> Value {
 async fn q06(db: &Db) -> Value {
     let p = Post::find(Id::new(2), db).await.unwrap();
     let u = User::find(Id::new(1), db).await.unwrap();
-    let made = p.assoc(Post::commenters).push(&u, db).await.map(|_| "ok".to_string()).map_err(|e| e.label().to_string());
+    let made = p
+        .assoc(Post::commenters)
+        .push(&u, db)
+        .await
+        .map(|_| "ok".to_string())
+        .map_err(|e| e.label().to_string());
     let _ = Page::find(Id::new(1), db).await.unwrap();
     json!({"push": made.unwrap_or_else(|e| e), "stored": stored(db).await})
 }

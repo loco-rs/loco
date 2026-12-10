@@ -46,7 +46,12 @@ async fn o01(db: &Db) -> Value {
 /// O02 `before_validation` rewrites the title; the rewritten value is stored.
 async fn o02(db: &Db) -> Value {
     take_log();
-    let p = Post::new().title("  spaced out ").hits(0).create(db).await.unwrap();
+    let p = Post::new()
+        .title("  spaced out ")
+        .hits(0)
+        .create(db)
+        .await
+        .unwrap();
     let log = take_log();
     let stored = Post::find(p.id, db).await.unwrap().title;
     take_log();
@@ -80,7 +85,12 @@ async fn o05(_db: &Db) -> Value {
 /// O06 a read: `after_find` then `after_initialize` per row.
 async fn o06(db: &Db) -> Value {
     take_log();
-    Post::query().order_by(Post::id).limit(2).all(db).await.unwrap();
+    Post::query()
+        .order_by(Post::id)
+        .limit(2)
+        .all(db)
+        .await
+        .unwrap();
     let all = take_log();
     Post::find(Id::new(1), db).await.unwrap();
     let one = take_log();
