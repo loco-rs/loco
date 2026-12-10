@@ -3730,3 +3730,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2122 (XB): `check_raised` reads oracle/mappings.toml (coordinator D1949/dfd3c5d1b) instead of a class string; ForbiddenClass decision recorded in D2122.
 
 - D2123 (XB): encryption ports group 3 (key providers: static, derived, deterministic, envelope; 18 rows -> port); `key_id` is Rails `Key#id` (first 4 hex digits of the SHA-1 of the secret; was SHA-256).
+
+- D2124 (XB): encryption ports group 4 (contexts, 9 rows -> port); database ports use `tests/encryption/models.rs` over the conformance `posts` and `encrypted_books`.
