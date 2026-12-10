@@ -120,7 +120,34 @@ async fn v07(db: &Db) -> Value {
     let authors = Author::query().with(Author::notes).order_by(Author::id).all(db).await.unwrap();
     let loaded = selects(db) - before;
     let bodies: Vec<Vec<&str>> = authors.iter().map(|a| titles(a.notes().iter().map(|n| n.body.as_str()))).collect();
-    json!({"statements_to_load": loaded, "bodies": bodies})
+    // each note reads its subject (the owner it was loaded through): no statement
+    let subjects: Vec<Vec<String>> = authors
+        .iter()
+        .map(|a| {
+            let mut v: Vec<String> = a
+                .notes()
+                .iter()
+                .map(|n| match n.subject() {
+                    NoteSubjectRecord::Author(x) => format!("Author:{}", x.name),
+                    NoteSubjectRecord::Book(x) => format!("Book:{}", x.title),
+                })
+                .collect();
+            v.sort();
+            v
+        })
+        .collect();
+    // and lazily, through `related`
+    let ann = Author::find(Id::new(1), db).await.unwrap();
+    let lazy = ann.related(Author::notes).order_by(Note::id).all(db).await.unwrap();
+    let lazy_subjects: Vec<String> = lazy
+        .iter()
+        .map(|n| match n.subject() {
+            NoteSubjectRecord::Author(x) => format!("Author:{}", x.name),
+            NoteSubjectRecord::Book(x) => format!("Book:{}", x.title),
+        })
+        .collect();
+    json!({"statements_to_load": loaded, "bodies": bodies, "subjects": subjects, "lazy_subjects": lazy_subjects,
+           "extra_statements": selects(db) - before - loaded - 1})
 }
 
 /// V08 introspection: which relations have an inverse.

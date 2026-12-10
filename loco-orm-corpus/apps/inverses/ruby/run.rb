@@ -92,7 +92,11 @@ STEPS["V07"] = lambda do
   before = selects
   authors = Author.preload(:notes).order(:id).to_a
   loaded = selects - before
-  { statements_to_load: loaded, bodies: authors.map { |a| a.notes.map(&:body).sort } }
+  subjects = authors.map { |a| a.notes.map { |n| "#{n.subject.class.name}:#{n.subject.name}" }.sort }
+  lazy = Author.find(1).notes.order(:id).to_a
+  lazy_subjects = lazy.map { |n| "#{n.subject.class.name}:#{n.subject.name}" }
+  { statements_to_load: loaded, bodies: authors.map { |a| a.notes.map(&:body).sort }, subjects: subjects,
+    lazy_subjects: lazy_subjects, extra_statements: selects - before - loaded - 1 }
 end
 
 STEPS["V08"] = lambda do

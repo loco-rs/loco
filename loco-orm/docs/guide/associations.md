@@ -722,7 +722,7 @@ relation after this one and there is no scope or `foreign_key`; a macro cannot r
 loco-orm asks for the declaration. With it, the inverse is filled however the rows are read: by a
 `with(..)` preload and by a lazy `author.related(Author::books)`, so `book.author()` sends nothing
 (a relation with a `scope` and no `inverse_of` has none, as in Rails). Only an inverse that reaches one
-row is filled. A polymorphic inverse (`as = subject`) is declared and introspectable but not filled.
+row is filled. A polymorphic inverse (`as = subject`) is filled too: a note loaded through its author reads `note.subject()` from the author, with no statement.
 Corpus app `inverses` (D1913).
 
 ```rust
