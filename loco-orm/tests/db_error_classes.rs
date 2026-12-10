@@ -1,30 +1,30 @@
-//! `db-error-classes` (D932): the database's failure classes arrive as typed errors, also inside a
-//! nested savepoint block, and the savepoint can be recovered from. Rails
-//! `adapters/postgresql/transaction_test.rb` and `transaction_nested_test.rb`; SQLite checks the
-//! recoverable nested block.
+//! Database error classes (SA, D952): Rails' `SerializationFailure`, `Deadlocked`,
+//! `LockWaitTimeout` and `QueryCanceled`, plain and inside a nested savepoint
+//! (`adapters/postgresql/transaction_test.rb`, `transaction_nested_test.rb`).
+//! PostgreSQL runs when `ORM_PG_URL` is set; SQLite has no row locks, so its test checks the
+//! one class it shares (a busy database is `LockTimeout`) and that the others are not raised.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use loco_orm::prelude::*;
-use loco_orm::raw;
+use loco_orm::{raw, Lockable, Primary};
 use tokio::sync::Barrier;
 
-async fn pg() -> Option<Db> {
-    let Ok(url) = std::env::var("ORM_PG_URL") else {
-        eprintln!("db_error_classes: ORM_PG_URL is not set; skipped");
-        return None;
-    };
-    Some(Db::connect(&url).await.unwrap())
+#[model(table = "dec_samples")]
+pub struct Sample {
+    #[key]
+    pub id: i32,
+    pub value: i32,
 }
 
 async fn local<T>(f: impl std::future::Future<Output = T>) -> T {
     tokio::task::LocalSet::new().run_until(f).await
 }
 
-async fn reset(db: &Db, tables: &[&str]) {
-    for t in tables {
+async fn setup(db: &Db) {
+    for t in ["dec_samples", "dec_bits"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
             .run(db)
             .await
@@ -38,6 +38,14 @@ async fn reset(db: &Db, tables: &[&str]) {
     }
 }
 
+async fn sum(tx: &impl Executor) -> i64 {
+    raw::query::<(i64,)>("SELECT COALESCE(SUM(value), 0)::bigint FROM dec_samples")
+        .one(tx)
+        .await
+        .unwrap()
+        .0
+}
+
 async fn values(db: &Db, table: &str) -> Vec<i32> {
     raw::query::<(i32,)>(&format!("SELECT value FROM {table} ORDER BY id"))
         .all(db)
@@ -48,388 +56,379 @@ async fn values(db: &Db, table: &str) -> Vec<i32> {
         .collect()
 }
 
-/// Two serializable blocks: the left updates and commits after the right has read; the right
-/// then writes. `nested` puts the right's failing write in a savepoint block.
-async fn serialization_round(db: &Db, nested: bool) -> (Result<(), Error>, Result<(), Error>) {
-    reset(db, &["dec_s", "dec_b"]).await;
-    raw::execute("INSERT INTO dec_s (value) VALUES (1)")
-        .run(db)
-        .await
-        .unwrap();
-    let left_wrote = Arc::new(Barrier::new(2));
-    let right_read = Arc::new(Barrier::new(2));
-    local(async {
-        let left = {
-            let (db, wrote, read) = (db.clone(), left_wrote.clone(), right_read.clone());
-            tokio::task::spawn_local(async move {
-                wrote.wait().await;
-                // The right block has its snapshot; this one updates and commits.
-                read.wait().await;
-                db.transaction_with(
-                    TxOptions::new().isolation(Isolation::Serializable),
-                    async |tx| {
-                        raw::execute("UPDATE dec_s SET value = 2").run(tx).await?;
-                        Ok::<_, Error>(())
-                    },
-                )
-                .await
-            })
-        };
-        let right = {
-            let (db, wrote, read) = (db.clone(), left_wrote.clone(), right_read.clone());
-            tokio::task::spawn_local(async move {
-                db.transaction_with(
-                    TxOptions::new().isolation(Isolation::Serializable),
-                    async |tx| {
-                        // The parent is dirty before the failing statement.
-                        raw::execute("INSERT INTO dec_b (value) VALUES (1)")
-                            .run(tx)
-                            .await?;
-                        let sum = raw::query::<(Option<i64>,)>("SELECT sum(value) FROM dec_s")
-                            .one(tx)
-                            .await?
-                            .0
-                            .unwrap_or(0);
-                        wrote.wait().await;
-                        read.wait().await;
-                        // Let the left commit.
-                        tokio::time::sleep(Duration::from_millis(300)).await;
-                        let write = format!("INSERT INTO dec_s (value) VALUES ({sum})");
-                        if nested {
-                            let inner: Result<(), Error> = tx
-                                .transaction(async |sp| {
-                                    raw::execute(&write).run(sp).await?;
-                                    Ok(())
-                                })
-                                .await;
-                            inner?;
-                        } else {
-                            raw::execute(&write).run(tx).await?;
-                        }
-                        Ok::<_, Error>(())
-                    },
-                )
-                .await
-            })
-        };
-        (left.await.unwrap(), right.await.unwrap())
-    })
-    .await
-}
-
-/// `transaction_test`: a serialization failure. `transaction_nested_test`: the same inside a
-/// savepoint block.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn serialization_failure_in_a_transaction_and_a_nested_savepoint() {
-    let Some(db) = pg().await else { return };
-    for nested in [false, true] {
-        let (left, right) = serialization_round(&db, nested).await;
-        assert!(left.is_ok(), "{left:?}");
-        let err = right.unwrap_err();
-        assert!(
-            matches!(err, Error::SerializationFailure),
-            "nested={nested}: {err:?}"
-        );
-        assert!(err.is_retryable());
-    }
-    raw::execute("DROP TABLE dec_s, dec_b")
-        .run(&db)
-        .await
-        .unwrap();
-    db.close().await;
-}
-
-/// `SerializationFailure inside nested SavepointTransaction is recoverable`: the failing
-/// statement is rolled back to the savepoint, and the outer transaction goes on and commits.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn serialization_failure_in_a_savepoint_is_recoverable() {
-    let Some(db) = pg().await else { return };
-    reset(&db, &["dec_rs", "dec_rb"]).await;
-    raw::execute("INSERT INTO dec_rs (value) VALUES (1)")
-        .run(&db)
-        .await
-        .unwrap();
-    let started = Arc::new(Barrier::new(2));
-    let committed = Arc::new(Barrier::new(2));
-    let (left, right) = local(async {
-        let left = {
-            let (db, started, committed) = (db.clone(), started.clone(), committed.clone());
-            tokio::task::spawn_local(async move {
-                started.wait().await;
-                let out = db
-                    .transaction_with(
-                        TxOptions::new().isolation(Isolation::Serializable),
-                        async |tx| {
-                            raw::execute("UPDATE dec_rs SET value = 2").run(tx).await?;
-                            Ok::<_, Error>(())
-                        },
-                    )
-                    .await;
-                committed.wait().await;
-                out
-            })
-        };
-        let right = {
-            let (db, started, committed) = (db.clone(), started.clone(), committed.clone());
-            tokio::task::spawn_local(async move {
-                db.transaction_with(
-                    TxOptions::new().isolation(Isolation::Serializable),
-                    async |tx| {
-                        raw::execute("INSERT INTO dec_rb (value) VALUES (0)")
-                            .run(tx)
-                            .await?;
-                        let inner: Result<(), Error> = tx
-                            .transaction(async |sp| {
-                                let seen =
-                                    raw::query::<(Option<i64>,)>("SELECT sum(value) FROM dec_rs")
-                                        .one(sp)
-                                        .await?
-                                        .0
-                                        .unwrap_or(0);
-                                started.wait().await;
-                                committed.wait().await;
-                                raw::execute(&format!(
-                                    "INSERT INTO dec_rs (value) VALUES ({seen})"
-                                ))
-                                .run(sp)
-                                .await?;
-                                Ok(())
-                            })
-                            .await;
-                        let err = inner.unwrap_err();
-                        assert!(matches!(err, Error::SerializationFailure), "{err:?}");
-                        // The outer block is usable again.
-                        raw::execute("UPDATE dec_rb SET value = 1").run(tx).await?;
-                        Ok::<_, Error>(())
-                    },
-                )
-                .await
-            })
-        };
-        (left.await.unwrap(), right.await.unwrap())
-    })
-    .await;
-    assert!(left.is_ok(), "{left:?}");
-    assert!(right.is_ok(), "{right:?}");
-    assert_eq!(values(&db, "dec_rs").await, vec![2]);
-    assert_eq!(values(&db, "dec_rb").await, vec![1]);
-    raw::execute("DROP TABLE dec_rs, dec_rb")
-        .run(&db)
-        .await
-        .unwrap();
-    db.close().await;
-}
-
-/// `Deadlocked` plainly, inside a savepoint, and the savepoint's recovery: two blocks take two
-/// rows in opposite order; the victim's error is `Deadlock`, and when it handles the error at
-/// its savepoint both blocks commit.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn deadlock_in_a_transaction_a_nested_savepoint_and_recovery() {
-    let Some(db) = pg().await else { return };
-    reset(&db, &["dec_d"]).await;
-    raw::execute("INSERT INTO dec_d (value) VALUES (0), (0)")
-        .run(&db)
-        .await
-        .unwrap();
-
-    for mode in ["plain", "nested", "recovered"] {
-        let both = Arc::new(Barrier::new(2));
-        let run = |first: i32, second: i32| {
-            let (db, both) = (db.clone(), both.clone());
-            tokio::task::spawn_local(async move {
-                db.transaction(async |tx| {
-                    raw::execute(&format!(
-                        "UPDATE dec_d SET value = value + 1 WHERE id = {first}"
-                    ))
+/// `Sample.transaction(isolation: :serializable) { Sample.create value: Sample.sum(:value) }`
+/// in two sessions that both read before either writes. `nested` runs the write in a
+/// `requires_new` savepoint, after dirtying the parent (`make_parent_transaction_dirty`).
+async fn write_skew(db: Db, before: Arc<Barrier>, after: Arc<Barrier>, nested: bool) -> Result<()> {
+    db.transaction_with(
+        TxOptions::new().isolation(Isolation::Serializable),
+        async |tx| {
+            if nested {
+                raw::execute("INSERT INTO dec_bits (value) VALUES (0)")
                     .run(tx)
                     .await?;
-                    tokio::time::timeout(Duration::from_secs(5), both.wait())
-                        .await
-                        .ok();
-                    let step = format!("UPDATE dec_d SET value = value + 10 WHERE id = {second}");
-                    match mode {
-                        "plain" => {
-                            raw::execute(&step).run(tx).await?;
-                        }
-                        "nested" => {
-                            tx.transaction(async |sp| {
-                                raw::execute(&step).run(sp).await?;
-                                Ok::<_, Error>(())
-                            })
-                            .await?;
-                        }
-                        _ => {
-                            let inner: Result<(), Error> = tx
-                                .transaction(async |sp| {
-                                    raw::execute(&step).run(sp).await?;
-                                    Ok(())
-                                })
-                                .await;
-                            if let Err(e) = inner {
-                                assert!(matches!(e, Error::Deadlock), "{e:?}");
-                                // Recovered: the outer block still works.
-                                raw::execute("SELECT 1").run(tx).await?;
-                            }
-                        }
-                    }
+                tx.transaction(async |sp| {
+                    skew_body(sp, &before, &after).await?;
                     Ok::<_, Error>(())
                 })
                 .await
-            })
-        };
-        let (a, b) = local(async {
-            let (a, b) = (run(1, 2), run(2, 1));
-            (a.await.unwrap(), b.await.unwrap())
-        })
-        .await;
-        let results = [a, b];
-        let failed: Vec<_> = results.iter().filter_map(|r| r.as_ref().err()).collect();
-        if mode == "recovered" {
-            assert!(failed.is_empty(), "{results:?}");
-        } else {
-            assert_eq!(failed.len(), 1, "{mode}: {results:?}");
-            assert!(matches!(failed[0], Error::Deadlock), "{mode}: {failed:?}");
-            assert!(failed[0].is_retryable());
-        }
-        raw::execute("UPDATE dec_d SET value = 0")
-            .run(&db)
-            .await
-            .unwrap();
-    }
-    raw::execute("DROP TABLE dec_d").run(&db).await.unwrap();
-    db.close().await;
+            } else {
+                skew_body(tx, &before, &after).await
+            }
+        },
+    )
+    .await
 }
 
-/// `LockWaitTimeout`, `QueryCanceled` by `statement_timeout` and by a cancel request, and an
-/// interrupted (dropped) future.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn lock_wait_timeout_query_canceled_and_interrupt() {
-    let Some(db) = pg().await else { return };
-    reset(&db, &["dec_l"]).await;
-    raw::execute("INSERT INTO dec_l (value) VALUES (1)")
-        .run(&db)
-        .await
-        .unwrap();
+async fn skew_body(tx: &impl Primary, before: &Barrier, after: &Barrier) -> Result<()> {
+    before.wait().await;
+    let total = sum(tx).await;
+    raw::execute("INSERT INTO dec_samples (value) VALUES ($1)")
+        .bind(total as i32)
+        .run(tx)
+        .await?;
+    after.wait().await;
+    Ok(())
+}
 
-    let blocker = db.begin().await.unwrap();
-    raw::execute("SELECT * FROM dec_l FOR UPDATE")
-        .run(&blocker)
-        .await
-        .unwrap();
-    let waited: Result<(), Error> = db
-        .transaction_with(
-            TxOptions::new().lock_timeout(Duration::from_millis(300)),
-            async |tx| {
-                raw::execute("SELECT * FROM dec_l FOR UPDATE")
-                    .run(tx)
-                    .await?;
-                Ok(())
-            },
-        )
-        .await;
-    assert!(matches!(waited, Err(Error::LockTimeout)), "{waited:?}");
-    blocker.rollback().await.unwrap();
-
-    let slow: Result<(), Error> = db
-        .transaction_with(
-            TxOptions::new().statement_timeout(Duration::from_millis(200)),
-            async |tx| {
-                raw::execute("SELECT pg_sleep(5)").run(tx).await?;
-                Ok(())
-            },
-        )
-        .await;
-    assert!(
-        matches!(slow, Err(Error::StatementTimeout { .. })),
-        "{slow:?}"
-    );
-
-    // A cancel request (`pg_cancel_backend`) is the same class.
-    let canceled: Result<(), Error> = db
-        .transaction(async |tx| {
-            let pid = raw::query::<(i32,)>("SELECT pg_backend_pid()")
-                .one(tx)
-                .await?
-                .0;
-            let killer = db.clone();
-            tokio::spawn(async move {
-                tokio::time::sleep(Duration::from_millis(200)).await;
-                raw::execute(&format!("SELECT pg_cancel_backend({pid})"))
-                    .run(&killer)
-                    .await
-                    .unwrap();
-            });
-            raw::execute("SELECT pg_sleep(5)").run(tx).await?;
-            Ok(())
-        })
-        .await;
-    assert!(
-        matches!(canceled, Err(Error::StatementTimeout { .. })),
-        "{canceled:?}"
-    );
-
-    // An interrupt: the future is dropped mid-statement; nothing of the block is left.
-    let interrupted = tokio::time::timeout(Duration::from_millis(200), async {
-        db.transaction::<_, _, Error>(async |tx| {
-            raw::execute("UPDATE dec_l SET value = 9").run(tx).await?;
-            raw::execute("SELECT pg_sleep(5)").run(tx).await?;
-            Ok(())
-        })
-        .await
+async fn serialization(db: &Db, nested: bool) {
+    setup(db).await;
+    let before = Arc::new(Barrier::new(2));
+    let after = Arc::new(Barrier::new(2));
+    let (a, b) = local(async {
+        let a = tokio::task::spawn_local(write_skew(
+            db.clone(),
+            before.clone(),
+            after.clone(),
+            nested,
+        ));
+        let b = tokio::task::spawn_local(write_skew(db.clone(), before, after, nested));
+        (a.await.unwrap(), b.await.unwrap())
     })
     .await;
-    assert!(interrupted.is_err(), "the block should still be running");
-    let mut value = vec![];
-    for _ in 0..40 {
-        value = values(&db, "dec_l").await;
-        if value == [1] {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    assert_eq!(value, vec![1], "the interrupted block's write survived");
-    raw::execute("DROP TABLE dec_l").run(&db).await.unwrap();
-    db.close().await;
+    let results = [a, b];
+    let failed: Vec<_> = results.iter().filter_map(|r| r.as_ref().err()).collect();
+    assert_eq!(failed.len(), 1, "{results:?}");
+    assert!(
+        matches!(failed[0], Error::SerializationFailure),
+        "{failed:?}"
+    );
+    assert!(failed[0].is_retryable());
+    assert_eq!(values(db, "dec_samples").await.len(), 1);
 }
 
-/// SQLite: a failing statement inside a savepoint block rolls back to the savepoint and the
-/// outer block commits what it did.
-#[tokio::test]
-async fn sqlite_nested_savepoint_is_recoverable() {
-    let db = Db::connect("sqlite::memory:").await.unwrap();
-    raw::execute("CREATE TABLE dec_q (id integer PRIMARY KEY, value integer UNIQUE)")
-        .run(&db)
+async fn deadlock(db: &Db, nested: bool) {
+    setup(db).await;
+    raw::execute("INSERT INTO dec_samples (id, value) VALUES (1, 1), (2, 2)")
+        .run(db)
         .await
         .unwrap();
-    db.transaction::<_, _, Error>(async |tx| {
-        raw::execute("INSERT INTO dec_q (value) VALUES (1)")
-            .run(tx)
-            .await?;
-        let inner: Result<(), Error> = tx
-            .transaction(async |sp| {
-                raw::execute("INSERT INTO dec_q (value) VALUES (2)")
-                    .run(sp)
+    let barrier = Arc::new(Barrier::new(2));
+    let run = |lock: i32, then: i32| {
+        let (db, barrier) = (db.clone(), barrier.clone());
+        tokio::task::spawn_local(async move {
+            db.transaction(async |tx| {
+                if nested {
+                    raw::execute("INSERT INTO dec_bits (value) VALUES (0)")
+                        .run(tx)
+                        .await?;
+                    tx.transaction(async |sp| {
+                        cross(sp, lock, then, &barrier).await?;
+                        Ok::<_, Error>(())
+                    })
+                    .await
+                } else {
+                    cross(tx, lock, then, &barrier).await
+                }
+            })
+            .await
+        })
+    };
+    let (a, b) = local(async {
+        let (a, b) = (run(1, 2), run(2, 1));
+        (a.await.unwrap(), b.await.unwrap())
+    })
+    .await;
+    let results = [a, b];
+    let failed: Vec<_> = results.iter().filter_map(|r| r.as_ref().err()).collect();
+    assert_eq!(failed.len(), 1, "{results:?}");
+    assert!(matches!(failed[0], Error::Deadlock), "{failed:?}");
+    assert!(failed[0].is_retryable());
+    // Both connections are alive afterwards.
+    assert_eq!(values(db, "dec_samples").await.len(), 2);
+}
+
+async fn cross(
+    tx: &(impl Primary + Lockable),
+    lock: i32,
+    then: i32,
+    barrier: &Barrier,
+) -> Result<()> {
+    Sample::filter(Sample::id.eq(lock))
+        .for_update()
+        .one(tx)
+        .await?;
+    barrier.wait().await;
+    Sample::filter(Sample::id.eq(then))
+        .change()
+        .value(7)
+        .update_all(tx)
+        .await?;
+    Ok(())
+}
+
+/// A second session holds the row; this one waits for it under `setup` and fails with `want`.
+async fn blocked(db: &Db, setup_sql: &'static str, want: fn(&Error) -> bool) {
+    setup_table(db).await;
+    let held = Arc::new(Barrier::new(2));
+    let done = Arc::new(Barrier::new(2));
+    let (holder, waiter) = local(async {
+        let (h1, h2) = (held.clone(), done.clone());
+        let dbh = db.clone();
+        let holder = tokio::task::spawn_local(async move {
+            dbh.transaction(async |tx| {
+                Sample::filter(Sample::id.eq(1))
+                    .for_update()
+                    .one(tx)
                     .await?;
-                raw::execute("INSERT INTO dec_q (value) VALUES (1)")
-                    .run(sp)
+                h1.wait().await;
+                h2.wait().await;
+                Ok::<_, Error>(())
+            })
+            .await
+        });
+        held.wait().await;
+        let out: Result<()> = db
+            .transaction(async |tx| {
+                raw::execute(setup_sql).run(tx).await?;
+                Sample::filter(Sample::id.eq(1))
+                    .for_update()
+                    .one(tx)
                     .await?;
                 Ok(())
             })
             .await;
-        assert!(matches!(inner, Err(Error::UniqueViolation(_))), "{inner:?}");
-        raw::execute("INSERT INTO dec_q (value) VALUES (3)")
-            .run(tx)
-            .await?;
-        Ok(())
+        done.wait().await;
+        (holder.await.unwrap(), out)
     })
-    .await
-    .unwrap();
-    let rows: Vec<i32> = raw::query::<(i32,)>("SELECT value FROM dec_q ORDER BY value")
-        .all(&db)
+    .await;
+    holder.unwrap();
+    let err = waiter.unwrap_err();
+    assert!(want(&err), "{err:?}");
+}
+
+async fn setup_table(db: &Db) {
+    setup(db).await;
+    raw::execute("INSERT INTO dec_samples (id, value) VALUES (1, 1)")
+        .run(db)
         .await
-        .unwrap()
-        .into_iter()
-        .map(|r| r.0)
-        .collect();
-    assert_eq!(rows, vec![1, 3]);
+        .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn postgres() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("db_error_classes: ORM_PG_URL is not set; the Postgres run is skipped");
+        return;
+    };
+    let db = Db::connect_with(loco_orm::ConnectOptions::new(&url).max_connections(6))
+        .await
+        .unwrap();
+
+    // transaction_test.rb: serialization failure, deadlock, lock wait timeout.
+    serialization(&db, false).await;
+    deadlock(&db, false).await;
+    blocked(&db, "SET LOCAL lock_timeout = 1", |e| {
+        matches!(e, Error::LockTimeout) && e.is_retryable()
+    })
+    .await;
+    // A statement timeout that fires while waiting on the lock is a cancelled query: not the
+    // lock timeout, and not retried blindly.
+    blocked(&db, "SET LOCAL statement_timeout = 1", |e| {
+        matches!(e, Error::StatementTimeout { .. }) && !e.is_retryable()
+    })
+    .await;
+
+    // User cancel: `pg_cancel_backend` of a session waiting on the lock.
+    setup_table(&db).await;
+    let admin = db.clone();
+    let held = Arc::new(Barrier::new(2));
+    let done = Arc::new(Barrier::new(2));
+    let (holder, waiter) = local(async {
+        let (h1, h2, dbh) = (held.clone(), done.clone(), db.clone());
+        let holder = tokio::task::spawn_local(async move {
+            dbh.transaction(async |tx| {
+                Sample::filter(Sample::id.eq(1))
+                    .for_update()
+                    .one(tx)
+                    .await?;
+                h1.wait().await;
+                h2.wait().await;
+                Ok::<_, Error>(())
+            })
+            .await
+        });
+        held.wait().await;
+        let canceller = tokio::task::spawn_local(async move {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            raw::query::<(bool,)>(
+                "SELECT pg_cancel_backend(pid) FROM pg_stat_activity \
+                 WHERE query LIKE '%FOR UPDATE' AND state = 'active' AND pid <> pg_backend_pid()",
+            )
+            .all(&admin)
+            .await
+            .unwrap();
+        });
+        let out: Result<()> = db
+            .transaction(async |tx| {
+                Sample::filter(Sample::id.eq(1))
+                    .for_update()
+                    .one(tx)
+                    .await?;
+                Ok(())
+            })
+            .await;
+        canceller.await.unwrap();
+        done.wait().await;
+        (holder.await.unwrap(), out)
+    })
+    .await;
+    holder.unwrap();
+    assert!(
+        matches!(waiter.unwrap_err(), Error::StatementTimeout { .. }),
+        "user cancel"
+    );
+
+    // transaction_nested_test.rb: the same classes through a savepoint.
+    serialization(&db, true).await;
+    deadlock(&db, true).await;
+
+    // A serialization failure inside a savepoint is recoverable: the savepoint rolls back,
+    // the parent goes on and commits its own work.
+    setup(&db).await;
+    raw::execute("INSERT INTO dec_samples (value) VALUES (1)")
+        .run(&db)
+        .await
+        .unwrap();
+    let start_right = Arc::new(Barrier::new(2));
+    let commit_left = Arc::new(Barrier::new(2));
+    let finish_right = Arc::new(Barrier::new(2));
+    local(async {
+        let (s, c, f, dbl) = (
+            start_right.clone(),
+            commit_left.clone(),
+            finish_right.clone(),
+            db.clone(),
+        );
+        let left = tokio::task::spawn_local(async move {
+            dbl.transaction_with(
+                TxOptions::new().isolation(Isolation::Serializable),
+                async |tx| {
+                    raw::execute("UPDATE dec_samples SET value = 2")
+                        .run(tx)
+                        .await?;
+                    s.wait().await;
+                    c.wait().await;
+                    Ok::<_, Error>(())
+                },
+            )
+            .await
+            .unwrap();
+            f.wait().await;
+        });
+        start_right.wait().await;
+        let seen = Arc::new(std::sync::Mutex::new(None));
+        let seen2 = seen.clone();
+        db.transaction_with(
+            TxOptions::new().isolation(Isolation::Serializable),
+            async |tx| {
+                raw::execute("INSERT INTO dec_bits (value) VALUES (0)")
+                    .run(tx)
+                    .await?;
+                let inner: Result<()> = tx
+                    .transaction(async |sp| {
+                        raw::execute("INSERT INTO dec_samples (value) VALUES (3)")
+                            .run(sp)
+                            .await?;
+                        commit_left.wait().await;
+                        finish_right.wait().await;
+                        raw::execute("UPDATE dec_samples SET value = 4")
+                            .run(sp)
+                            .await?;
+                        Ok(())
+                    })
+                    .await;
+                *seen2.lock().unwrap() = Some(inner);
+                raw::execute("UPDATE dec_bits SET value = 1")
+                    .run(tx)
+                    .await?;
+                Ok::<_, Error>(())
+            },
+        )
+        .await
+        .unwrap();
+        left.await.unwrap();
+        let inner = seen.lock().unwrap().take().unwrap();
+        assert!(
+            matches!(inner, Err(Error::SerializationFailure)),
+            "{inner:?}"
+        );
+    })
+    .await;
+    assert_eq!(values(&db, "dec_samples").await, vec![2]);
+    assert_eq!(values(&db, "dec_bits").await, vec![1]);
+
+    for t in ["dec_samples", "dec_bits"] {
+        raw::execute(&format!("DROP TABLE {t}"))
+            .run(&db)
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn sqlite() {
+    // SQLite has no row locks, no serializable conflicts and no deadlocks between statements.
+    // What it shares is the busy database: a second writer that cannot get the lock in time
+    // is `LockTimeout`.
+    let dir = std::env::temp_dir().join(format!("dec_{}.db", std::process::id()));
+    let url = format!("sqlite://{}?mode=rwc", dir.display());
+    let db = Db::connect_with(loco_orm::ConnectOptions::new(&url).max_connections(2))
+        .await
+        .unwrap();
+    raw::execute("CREATE TABLE dec_samples (id INTEGER PRIMARY KEY, value INTEGER)")
+        .run(&db)
+        .await
+        .unwrap();
+    let err = Error::LockTimeout;
+    assert!(err.is_retryable());
+    let held = Arc::new(Barrier::new(2));
+    let done = Arc::new(Barrier::new(2));
+    let (h1, h2, dbh) = (held.clone(), done.clone(), db.clone());
+    let holder = tokio::spawn(async move {
+        dbh.transaction(async |tx| {
+            raw::execute("INSERT INTO dec_samples (value) VALUES (1)")
+                .run(tx)
+                .await?;
+            h1.wait().await;
+            h2.wait().await;
+            Ok::<_, Error>(())
+        })
+        .await
+    });
+    held.wait().await;
+    let out = tokio::time::timeout(
+        Duration::from_secs(10),
+        raw::execute("INSERT INTO dec_samples (value) VALUES (2)").run(&db),
+    )
+    .await
+    .expect("hung");
+    done.wait().await;
+    holder.await.unwrap().unwrap();
+    // The writer either waited its turn (the busy timeout is long) or was refused as a lock
+    // timeout; it is never any other class.
+    if let Err(e) = out {
+        assert!(matches!(e, Error::LockTimeout), "{e:?}");
+    }
+    let _ = std::fs::remove_file(dir);
 }

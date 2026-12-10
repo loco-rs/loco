@@ -43,30 +43,9 @@ pub enum LogicalType {
     Json,
     /// A PostgreSQL array of the element type.
     Array(Element),
-    /// A PostgreSQL network address type (`inet`, `cidr`, `macaddr`), bound as text under a cast.
-    Net(NetKind),
-}
-
-/// A PostgreSQL network address type (D933).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-#[doc(hidden)]
-pub enum NetKind {
-    Inet,
-    Cidr,
-    MacAddr,
-}
-
-impl NetKind {
-    /// The PostgreSQL type name.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Inet => "inet",
-            Self::Cidr => "cidr",
-            Self::MacAddr => "macaddr",
-        }
-    }
+    /// A PostgreSQL-only value type: a range, `hstore`, geometric, `money`, network or
+    /// infinite-capable date (D960).
+    Pg(crate::pg_value::PgKind),
 }
 
 /// The element type of an array column (`Vec<T>`).
@@ -108,11 +87,11 @@ pub enum Bind {
     /// `i128` or a [`Numeric`].
     Numeric(String),
     Json(serde_json::Value),
-    /// A network address as its canonical text (D933). PostgreSQL binds it as text under a
-    /// `cast(.. as inet|cidr|macaddr)`; SQLite stores the text.
-    Net(NetKind, String),
     /// An array of non-null elements, each a bind of the element type (PostgreSQL).
     Array(Element, Vec<Self>),
+    /// A PostgreSQL-only value (D960): its text literal travels in the [`Held`] message, the
+    /// typed Rust value in the [`Held`] payload; it is sent as text under the kind's cast.
+    Pg(crate::pg_value::PgKind, Held),
     /// A value that could not be encoded; executing a statement that carries it fails
     /// with `Error::Configuration` before anything is sent.
     Unencodable(String),
@@ -130,6 +109,8 @@ pub enum Bind {
 #[doc(hidden)]
 pub struct Held {
     message: String,
+    /// Equal when the text is: a PostgreSQL value's text is its canonical form (D1030).
+    by_text: bool,
     value: std::sync::Arc<dyn HeldValue>,
 }
 
@@ -147,7 +128,16 @@ impl Held {
     pub(crate) fn new<V: Send + Sync + 'static>(message: String, value: V) -> Self {
         Self {
             message,
+            by_text: false,
             value: std::sync::Arc::new(value),
+        }
+    }
+
+    /// A value two binds share when their text does (a PostgreSQL value type).
+    pub(crate) fn by_text<V: Send + Sync + 'static>(message: String, value: V) -> Self {
+        Self {
+            by_text: true,
+            ..Self::new(message, value)
         }
     }
 
@@ -169,7 +159,8 @@ impl std::fmt::Debug for Held {
 }
 impl PartialEq for Held {
     fn eq(&self, other: &Self) -> bool {
-        self.message == other.message && std::sync::Arc::ptr_eq(&self.value, &other.value)
+        self.message == other.message
+            && (self.by_text && other.by_text || std::sync::Arc::ptr_eq(&self.value, &other.value))
     }
 }
 
@@ -213,8 +204,6 @@ pub enum Value {
     Numeric(String),
     /// A JSON document.
     Json(serde_json::Value),
-    /// An `inet`, `cidr` or `macaddr`, as its text.
-    Net(String),
     /// An array, bound as such by a raw statement. The typed API sends an array as
     /// its text form (`{a,b}`) under a cast, which is reported as `Text`.
     Array(Vec<Self>),
@@ -266,10 +255,10 @@ impl Bind {
             Self::Decimal(v) => Value::Decimal(*v),
             Self::Numeric(v) => Value::Numeric(v.clone()),
             Self::Json(v) => Value::Json(v.clone()),
-            Self::Net(_, v) => Value::Net(v.clone()),
             Self::Array(_, items) => {
                 Value::Array(items.iter().map(Self::to_value).collect::<Option<_>>()?)
             }
+            Self::Pg(_, held) => Value::Text(held.message().to_owned()),
             Self::Unencodable(_) | Self::Held(_) | Self::Row(_) => return None,
         })
     }
@@ -391,136 +380,6 @@ impl SqlType for Numeric {
         }
     }
 }
-
-/// The text of a PostgreSQL network address with a prefix: `192.168.1.0/24`. A host address
-/// (`/32`, `/128`) prints bare for `inet`, as PostgreSQL does; `cidr` always prints the prefix.
-fn net_text(addr: std::net::IpAddr, prefix: u8, kind: NetKind) -> String {
-    let full = if addr.is_ipv4() { 32 } else { 128 };
-    if kind == NetKind::Inet && prefix == full {
-        addr.to_string()
-    } else {
-        format!("{addr}/{prefix}")
-    }
-}
-
-fn parse_net(text: &str, kind: NetKind) -> Option<String> {
-    use std::net::IpAddr;
-    let text = text.trim();
-    let (addr, prefix) = match text.split_once('/') {
-        Some((a, p)) => (a, Some(p.parse::<u8>().ok()?)),
-        None => (text, None),
-    };
-    let addr: IpAddr = addr.parse().ok()?;
-    let full = if addr.is_ipv4() { 32 } else { 128 };
-    let prefix = prefix.unwrap_or(full);
-    if prefix > full {
-        return None;
-    }
-    let addr = if kind == NetKind::Cidr {
-        // `cidr` keeps no host bits.
-        match addr {
-            IpAddr::V4(a) => {
-                let mask = u32::MAX.checked_shl(32 - u32::from(prefix)).unwrap_or(0);
-                IpAddr::V4((u32::from(a) & mask).into())
-            }
-            IpAddr::V6(a) => {
-                let mask = u128::MAX.checked_shl(128 - u32::from(prefix)).unwrap_or(0);
-                IpAddr::V6((u128::from(a) & mask).into())
-            }
-        }
-    } else {
-        addr
-    };
-    Some(net_text(addr, prefix, kind))
-}
-
-macro_rules! net_type {
-    ($(#[$doc:meta])* $name:ident, $kind:ident) => {
-        $(#[$doc])*
-        #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-        pub struct $name(String);
-
-        impl $name {
-            /// The address from its text, normalised; `None` for text that is not one (Rails
-            /// reads an invalid network address as nil).
-            #[must_use]
-            pub fn parse(text: &str) -> Option<Self> {
-                net_parse(text, NetKind::$kind).map(Self)
-            }
-
-            /// The canonical text.
-            #[must_use]
-            pub fn as_str(&self) -> &str {
-                &self.0
-            }
-        }
-
-        impl std::fmt::Display for $name {
-            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str(&self.0)
-            }
-        }
-
-        impl SqlType for $name {
-            const LOGICAL: LogicalType = LogicalType::Net(NetKind::$kind);
-            fn to_bind(&self) -> Bind {
-                Bind::Net(NetKind::$kind, self.0.clone())
-            }
-            fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
-                Ok(row.get_net(index)?.and_then(|t| Self::parse(&t)))
-            }
-            fn from_bind(bind: &Bind) -> Option<Self> {
-                match bind {
-                    Bind::Net(NetKind::$kind, v) => Some(Self(v.clone())),
-                    _ => None,
-                }
-            }
-        }
-    };
-}
-
-fn net_parse(text: &str, kind: NetKind) -> Option<String> {
-    if kind == NetKind::MacAddr {
-        parse_mac(text)
-    } else {
-        parse_net(text, kind)
-    }
-}
-
-/// `08:00:2b:01:02:03`, from the forms PostgreSQL accepts (`:`, `-`, `.` separators, or bare hex).
-fn parse_mac(text: &str) -> Option<String> {
-    let hex: String = text
-        .trim()
-        .chars()
-        .filter(|c| !matches!(c, ':' | '-' | '.'))
-        .collect();
-    if hex.len() != 12 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
-    let hex = hex.to_ascii_lowercase();
-    Some(
-        (0..6)
-            .map(|i| &hex[i * 2..i * 2 + 2])
-            .collect::<Vec<_>>()
-            .join(":"),
-    )
-}
-
-net_type!(
-    /// A PostgreSQL `inet`: a host or network address, `192.168.1.1` or `192.168.1.5/24` (D933).
-    Inet,
-    Inet
-);
-net_type!(
-    /// A PostgreSQL `cidr`: a network, `192.168.1.0/24`; host bits are cleared (D933).
-    Cidr,
-    Cidr
-);
-net_type!(
-    /// A PostgreSQL `macaddr`, lower-case and colon separated (D933).
-    MacAddr,
-    MacAddr
-);
 
 fn decimal_to_i128(d: &Decimal) -> Option<i128> {
     use rust_decimal::prelude::ToPrimitive as _;
@@ -1066,6 +925,35 @@ pub fn truncate_to<const N: u32, T: Precision>(value: T) -> T {
 #[must_use]
 pub fn truncate_to_opt<const N: u32, T: Precision>(value: T) -> Option<T> {
     Some(value.truncated(N))
+}
+
+/// What `#[column(char = N)]` runs on a NOT NULL column: right-pad with spaces to `N` characters (D788).
+#[doc(hidden)]
+#[must_use]
+pub fn pad_char<const N: u32>(value: String) -> String {
+    let width = N as usize;
+    let have = value.chars().count();
+    if have >= width {
+        value
+    } else {
+        let mut out = value;
+        out.extend(std::iter::repeat(' ').take(width - have));
+        out
+    }
+}
+
+/// What `#[column(char = N)]` runs on a nullable column (NULL is left alone).
+#[doc(hidden)]
+#[must_use]
+pub fn pad_char_opt<const N: u32>(value: String) -> Option<String> {
+    Some(pad_char::<N>(value))
+}
+
+/// What a `#[column(char = N)]` read does: drop the padding (ActiveRecord's `char` strips it too).
+#[doc(hidden)]
+#[must_use]
+pub fn trim_char(value: String) -> String {
+    value.trim_end_matches(' ').to_owned()
 }
 
 // ---- the attribute API: a typed cast between what is assigned, what the model holds and what the

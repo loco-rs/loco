@@ -27,7 +27,7 @@ impl Change for CreateJobs {
             t.integer("pending_jobs").default(0);
             t.integer("failed_jobs").default(0);
             t.string("on_finish_class").limit(128).null();
-            t.timestamp("finished_at").null();
+            t.datetime("finished_at").null();
             t.timestamps();
         });
         s.create_table("jobs", |t| {
@@ -38,12 +38,12 @@ impl Change for CreateJobs {
             t.json("result").null();
             t.small_integer("priority").default(0);
             t.string("status").limit(16).default("ready");
-            t.timestamp("run_at");
+            t.datetime("run_at");
             t.integer("attempts").default(0);
             t.integer("max_attempts").default(25);
             t.string("locked_by").limit(128).null();
-            t.timestamp("locked_at").null();
-            t.timestamp("finished_at").null();
+            t.datetime("locked_at").null();
+            t.datetime("finished_at").null();
             t.text("last_error").null();
             t.string("idempotency_key").limit(128).null();
             t.string("concurrency_key").limit(128).null();
@@ -80,8 +80,8 @@ impl Change for CreateJobs {
             t.big_integer("job_id");
             t.integer("attempt");
             t.string("worker_name").limit(128);
-            t.timestamp("started_at");
-            t.timestamp("finished_at").null();
+            t.datetime("started_at");
+            t.datetime("finished_at").null();
             t.string("outcome").limit(16).default("running");
             t.string("error_class").limit(128).null();
             t.text("error_message").null();
@@ -102,8 +102,8 @@ impl Change for CreateJobs {
             t.string("hostname").limit(255);
             t.integer("pid");
             t.string("queues").limit(512);
-            t.timestamp("started_at");
-            t.timestamp("last_heartbeat_at");
+            t.datetime("started_at");
+            t.datetime("last_heartbeat_at");
             t.unique("name");
         });
         s.create_table("recurring_tasks", |t| {
@@ -114,7 +114,7 @@ impl Change for CreateJobs {
             t.json("args");
             t.big_integer("queue_id");
             t.boolean("enabled").default(true);
-            t.timestamp("last_enqueued_at").null();
+            t.datetime("last_enqueued_at").null();
             t.timestamps();
             t.unique("key");
             t.foreign_key("queue_id", "queues", "id")
@@ -123,7 +123,7 @@ impl Change for CreateJobs {
         s.create_table("recurring_executions", |t| {
             t.id();
             t.big_integer("recurring_task_id");
-            t.timestamp("scheduled_at");
+            t.datetime("scheduled_at");
             t.big_integer("job_id").null();
             t.timestamp("created_at");
             t.unique(&["recurring_task_id", "scheduled_at"][..])

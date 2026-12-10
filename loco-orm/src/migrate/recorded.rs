@@ -35,13 +35,17 @@ pub enum ColumnType {
     Uuid,
     Json,
     Xml,
-    Inet,
-    Cidr,
-    MacAddr,
     EnumText(Vec<String>),
     EnumInt(Vec<i16>),
     EnumNative(String),
     Array(Box<Self>),
+    /// A PostgreSQL value type, by its SQL name.
+    Pg(&'static str),
+    /// `bit(n)` / `bit varying(n)`.
+    Bits {
+        varying: bool,
+        length: Option<u32>,
+    },
 }
 
 impl ColumnType {
@@ -64,14 +68,16 @@ impl ColumnType {
             ColType::DateTime => Self::DateTime,
             ColType::Uuid => Self::Uuid,
             ColType::Xml => Self::Xml,
-            ColType::Inet => Self::Inet,
-            ColType::Cidr => Self::Cidr,
-            ColType::MacAddr => Self::MacAddr,
             ColType::Json => Self::Json,
             ColType::EnumText(v) => Self::EnumText(v.clone()),
             ColType::EnumInt(v) => Self::EnumInt(v.clone()),
             ColType::EnumNative { type_name, .. } => Self::EnumNative(type_name.clone()),
             ColType::Array(e) => Self::Array(Box::new(Self::of(e))),
+            ColType::Pg(kind) => Self::Pg(kind.cast()),
+            ColType::Bits { varying, length } => Self::Bits {
+                varying: *varying,
+                length: *length,
+            },
         }
     }
 }
@@ -91,6 +97,7 @@ pub struct ColumnSpec {
     pub check: Option<String>,
     pub comment: Option<String>,
     pub generated: Option<String>,
+    pub generated_virtual: bool,
 }
 
 impl ColumnSpec {
@@ -110,6 +117,7 @@ impl ColumnSpec {
             check: def.check.clone(),
             comment: def.comment.clone(),
             generated: def.generated.clone(),
+            generated_virtual: def.generated_virtual,
         }
     }
 }
@@ -477,6 +485,14 @@ pub enum RecordedOp {
         name: String,
         values: Vec<String>,
     },
+    CreateType {
+        name: String,
+        fields: Vec<(String, ColType)>,
+    },
+    DropType {
+        name: String,
+        fields: Vec<(String, ColType)>,
+    },
     AddEnumValue {
         name: String,
         value: String,
@@ -498,6 +514,11 @@ pub enum RecordedOp {
     /// `drop_schema`; the inverse is `create_schema`.
     DropSchema {
         name: String,
+    },
+    /// `rename_schema`; the inverse swaps the names.
+    RenameSchema {
+        from: String,
+        to: String,
     },
     /// `create_virtual_table`; the inverse is `drop_virtual_table` with the definition.
     CreateVirtualTable {
@@ -596,11 +617,14 @@ impl RecordedOp {
             Self::ValidateCheck { .. } => "validate_check",
             Self::CreateEnum { .. } => "create_enum",
             Self::DropEnum { .. } => "drop_enum",
+            Self::CreateType { .. } => "create_type",
+            Self::DropType { .. } => "drop_type",
             Self::AddEnumValue { .. } => "add_enum_value",
             Self::EnableExtension { .. } => "enable_extension",
             Self::DisableExtension { .. } => "disable_extension",
             Self::CreateSchema { .. } => "create_schema",
             Self::DropSchema { .. } => "drop_schema",
+            Self::RenameSchema { .. } => "rename_schema",
             Self::CreateVirtualTable { .. } => "create_virtual_table",
             Self::DropVirtualTable { .. } => "drop_virtual_table",
             Self::RenameEnum { .. } => "rename_enum",

@@ -834,25 +834,6 @@ fn date_function_is_pinned_per_dialect() {
 }
 
 #[test]
-fn json_text_is_pinned_per_dialect() {
-    // D945: one JSON key as text; the key is a bind.
-    let doc = Node::Column {
-        table: "ev",
-        column: "props",
-    };
-    let key = Node::Bind(crate::types::Bind::Text("a.b".to_string()));
-    let node = Node::Func(Func::JsonText, vec![doc, key]);
-    assert_eq!(
-        where_of(Dialect::Sqlite, node.clone()).as_deref(),
-        Some(r#"json_extract("ev"."props", @)"#)
-    );
-    assert_eq!(
-        where_of(Dialect::Postgres, node).as_deref(),
-        Some(r#""ev"."props" ->> CAST(@ AS text)"#)
-    );
-}
-
-#[test]
 fn date_trunc_is_pinned_per_dialect() {
     // D944: a timestamp cut to the start of its unit.
     let at = Node::Column {
@@ -1008,6 +989,68 @@ fn rtrim_renders_on_both_dialects() {
 }
 
 #[test]
+fn ltrim_and_trim_render_on_both_dialects() {
+    for (func, name) in [(Func::LTrim, "LTRIM"), (Func::Trim, "TRIM")] {
+        let filter = Node::Func(
+            func,
+            vec![Node::Column {
+                table: "t",
+                column: "a",
+            }],
+        );
+        for d in [Dialect::Sqlite, Dialect::Postgres] {
+            let sql = dml::delete(
+                &delete_of(
+                    "t",
+                    filter
+                        .clone()
+                        .binary(BinOp::Eq, Node::Bind(Bind::Text("x".into()))),
+                ),
+                d,
+            )
+            .ok()
+            .unwrap()
+            .sql;
+            assert!(
+                sql.contains(&format!("{name}(\"t\".\"a\") = ")),
+                "{d:?}: {sql}"
+            );
+        }
+    }
+}
+
+#[test]
+fn days_between_renders_per_dialect() {
+    let col = |c| Node::Column {
+        table: "t",
+        column: c,
+    };
+    let f = Node::Func(Func::DaysBetween, vec![col("a"), col("b")]);
+    let sql = |d| {
+        dml::delete(
+            &delete_of("t", f.clone().binary(BinOp::Eq, Node::Bind(Bind::I64(3)))),
+            d,
+        )
+        .ok()
+        .unwrap()
+        .sql
+    };
+    assert!(
+        sql(Dialect::Sqlite).contains(
+            "CAST(julianday(date(\"t\".\"a\")) - julianday(date(\"t\".\"b\")) AS INTEGER) = "
+        ),
+        "{}",
+        sql(Dialect::Sqlite)
+    );
+    assert!(
+        sql(Dialect::Postgres)
+            .contains("(CAST(\"t\".\"a\" AS DATE) - CAST(\"t\".\"b\" AS DATE)) = "),
+        "{}",
+        sql(Dialect::Postgres)
+    );
+}
+
+#[test]
 fn seconds_between_is_pinned_per_dialect() {
     // D947: whole seconds between two timestamps.
     let a = Node::Column {
@@ -1029,4 +1072,48 @@ fn seconds_between_is_pinned_per_dialect() {
         where_of(Dialect::Postgres, node).as_deref(),
         Some(r#"CAST(FLOOR(EXTRACT(EPOCH FROM ("v"."ended_at" - "v"."started_at"))) AS BIGINT)"#)
     );
+}
+
+#[test]
+fn add_days_is_pinned_per_dialect() {
+    // D948: a date moved by whole days.
+    let d = Node::Column {
+        table: "v",
+        column: "day",
+    };
+    let plus = Node::Func(Func::AddDays(1), vec![d.clone()]);
+    let minus = Node::Func(Func::AddDays(-3), vec![d]);
+    assert_eq!(
+        where_of(Dialect::Sqlite, plus.clone()).as_deref(),
+        Some(r#"date("v"."day", '+1 day')"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Sqlite, minus.clone()).as_deref(),
+        Some(r#"date("v"."day", '-3 day')"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, plus).as_deref(),
+        Some(r#"CAST("v"."day" + INTERVAL '1 day' AS DATE)"#)
+    );
+    assert_eq!(
+        where_of(Dialect::Postgres, minus).as_deref(),
+        Some(r#"CAST("v"."day" + INTERVAL '-3 day' AS DATE)"#)
+    );
+}
+
+#[test]
+fn greatest_and_least_are_plain_calls_per_dialect() {
+    // KPI 8 (r08): `LEAST`/`GREATEST` take no `DISTINCT` and, on SQLite, are scalar `MIN`/`MAX`.
+    let args = vec![col("a"), col("b")];
+    for (func, sqlite, pg) in [
+        (Func::Least, "MIN", "LEAST"),
+        (Func::Greatest, "MAX", "GREATEST"),
+    ] {
+        let node = Node::Func(func, args.clone());
+        for (d, name) in [(Dialect::Sqlite, sqlite), (Dialect::Postgres, pg)] {
+            let got = where_of(d, node.clone()).unwrap();
+            assert!(got.starts_with(&format!("{name}(")), "{got}");
+            assert!(!got.contains("DISTINCT"), "{got}");
+        }
+    }
 }

@@ -174,6 +174,7 @@ pub struct Period {
     pub starts_on: Date,
     pub ends_on: Date,
     pub status: String,
+    pub closed_at: Option<Timestamp>,
 }
 
 #[model]

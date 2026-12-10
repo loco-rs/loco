@@ -6,18 +6,20 @@ require "time"
 
 path, *wanted = ARGV
 ActiveRecord.default_timezone = :utc
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 5000, default_transaction_mode: :immediate)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
-ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path, timeout_ms: 5000)
+IS_PG = DIALECT == :postgres
 require "bigdecimal"
 
 # SQLite timestamps are text; the corpus stores the fixed 6-digit form (CONVENTIONS section 13.3),
 # and AR omits ".000000" when usec = 0.
-module ActiveRecord::ConnectionAdapters::Quoting
-  def quoted_date(value)
-    value = value.getutc if value.acts_like?(:time) && !value.utc?
-    result = value.to_fs(:db)
-    value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
+unless IS_PG
+  module ActiveRecord::ConnectionAdapters::Quoting
+    def quoted_date(value)
+      value = value.getutc if value.acts_like?(:time) && !value.utc?
+      result = value.to_fs(:db)
+      value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
+    end
   end
 end
 
@@ -33,6 +35,7 @@ class Visitor < ActiveRecord::Base; end
 class Visit < ActiveRecord::Base; end
 class Goal < ActiveRecord::Base; end
 class GoalConversion < ActiveRecord::Base; end
+class ImportJob < ActiveRecord::Base; end
 class DailyRollup < ActiveRecord::Base
   self.table_name = "daily_rollups"
   self.primary_key = %w[property_id day metric dimension]
@@ -80,7 +83,7 @@ STEPS["A02"] = lambda do
   events_in_r.where(name: "pageview")
     .group(Arel.sql("date(occurred_at)")).order(Arel.sql("date(occurred_at)"))
     .pluck(Arel.sql("date(occurred_at)"), Arel.sql("COUNT(*)"), Arel.sql("COUNT(DISTINCT visitor_id)"))
-    .map { |d, pv, v| { day: d, pageviews: pv, visitors: v } }
+    .map { |d, pv, v| { day: d.to_s, pageviews: pv, visitors: v } }
 end
 
 # A07 analytics.07 top_pages.
@@ -128,7 +131,11 @@ STEPS["A23"] = lambda do
   col = Event.arel_table[:properties]
   count_for = lambda do |key|
     path = Arel::Nodes.build_quoted(%($."#{key}"))
-    Event.where(Arel::Nodes::NamedFunction.new("json_extract", [col, path]).eq("pro")).count
+    if IS_PG
+      Event.where(Event.sanitize_sql(["properties ->> ? = 'pro'", key])).count
+    else
+      Event.where(Arel::Nodes::NamedFunction.new("json_extract", [col, path]).eq("pro")).count
+    end
   end
   { plan: count_for.call("plan"), dotted: count_for.call("a.b") }
 end
@@ -365,7 +372,7 @@ end
 # A04 analytics.04 hourly_buckets.
 STEPS["A04"] = lambda do
   from = Time.utc(2024, 12, 31)
-  expr = Arel.sql("strftime('%Y-%m-%d %H:00:00', occurred_at)")
+  expr = Arel.sql(IS_PG ? "to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:00:00')" : "strftime('%Y-%m-%d %H:00:00', occurred_at)")
   Event.where(property_id: 1, is_bot: false, occurred_at: from...NOW).group(expr).order(expr).count.map do |h, n|
     { hour: h.sub(" ", "T").sub(/\z/, ".000000Z"), events: n }
   end
@@ -451,7 +458,7 @@ STEPS["A32"] = lambda do
       created_at: NOW, updated_at: NOW }
   end
   Visitor.upsert_all(rows, unique_by: %i[property_id anonymous_id], record_timestamps: false,
-                           on_duplicate: Arel.sql("last_seen_at = max(visitors.last_seen_at, excluded.last_seen_at), updated_at = excluded.updated_at"))
+                           on_duplicate: Arel.sql("last_seen_at = #{IS_PG ? "GREATEST" : "max"}(visitors.last_seen_at, excluded.last_seen_at), updated_at = excluded.updated_at"))
   { inserted: 20 - existing, updated: existing }
 end
 
@@ -515,7 +522,7 @@ STEPS["A36"] = lambda do
   cutoff = NOW - 30 * 60
   closed = Visit.where(ended_at: nil).where("#{last} < ?", cutoff).update_all([
     "ended_at = #{last}, " \
-    "duration_s = CAST((julianday(#{last}) - julianday(visits.started_at)) * 86400 AS INTEGER), " \
+    "duration_s = #{IS_PG ? "CAST(TRUNC(EXTRACT(EPOCH FROM (#{last} - visits.started_at))) AS BIGINT)" : "CAST((julianday(#{last}) - julianday(visits.started_at)) * 86400 AS INTEGER)"}, " \
     "bounced = (pageviews = 1 AND events_count = 1), updated_at = ?", NOW
   ])
   { closed: closed }
@@ -540,6 +547,122 @@ STEPS["A37"] = lambda do
     rollups += DailyRollup.where(property_id: property).where("day < ?", cutoff.to_date).delete_all
   end
   { events_deleted: events, visits_deleted: visits, rollups_deleted: rollups, batches: batches }
+end
+
+# A40/A41 analytics.40/41 resumable_import: one transaction per 1,000-row chunk (row 7500 of A41 is out of smallint range).
+def import_run(bad_row)
+  chunks = 0
+  (4001...10000).step(1000) do |from|
+    to = from + 999
+    begin
+      ActiveRecord::Base.transaction do
+        (from..to).each do |r|
+          at = Time.utc(2024, 11, 1) + r * 60
+          width = r == bad_row ? 40000 : 1280
+          raise ArgumentError, "out_of_range" unless width.between?(-32768, 32767)
+          path = "/imp/#{r}"
+          v = Visit.create!(property_id: 2, visitor_id: 5, started_at: at, landing_path: path, pageviews: 1, events_count: 1)
+          Event.create!(property_id: 2, visit_id: v.id, visitor_id: 5, name: "pageview", occurred_at: at,
+                        occurred_on: at.to_date, received_at: at, path: path, device: "desktop",
+                        screen_width: width, is_bot: false)
+        end
+        ImportJob.where(id: 2).update_all(["cursor = ?, imported_rows = imported_rows + ?, updated_at = ?", to.to_s, to - from + 1, NOW])
+      end
+      chunks += 1
+    rescue ArgumentError => e
+      return [chunks, "chunk #{to / 1000}: #{e.message}"]
+    end
+  end
+  [chunks, nil]
+end
+
+STEPS["A40"] = lambda do
+  chunks, = import_run(nil)
+  ImportJob.where(id: 2).update_all(status: "completed", finished_at: NOW, updated_at: NOW)
+  j = ImportJob.find(2)
+  { chunks: chunks, imported_rows: j.imported_rows, status: j.status }
+end
+
+STEPS["A41"] = lambda do
+  _, err = import_run(7500)
+  ImportJob.where(id: 2).update_all(status: "failed", error: err, updated_at: NOW) if err
+  j = ImportJob.find(2)
+  { status: j.status, cursor: j.cursor, imported_rows: j.imported_rows, error: j.error }
+end
+
+# A42 analytics.42 savepoint_event_batch: each event in its own savepoint; two are out of range.
+STEPS["A42"] = lambda do
+  ActiveRecord::Base.transaction do
+    visit = Visit.create!(property_id: 2, visitor_id: 5, started_at: NOW, landing_path: "/sp/0", pageviews: 0, events_count: 0)
+    inserted = 0
+    errors = []
+    5.times do |i|
+      begin
+        ActiveRecord::Base.transaction(requires_new: true) do
+          value_int = i == 2 ? 2**63 : i
+          scroll = i == 3 ? 32768 : 10 * i
+          raise ArgumentError, "out_of_range" unless value_int.between?(-2**63, 2**63 - 1) && scroll.between?(-32768, 32767)
+          Event.create!(property_id: 2, visit_id: visit.id, visitor_id: 5, name: "pageview", occurred_at: NOW,
+                        occurred_on: NOW.to_date, received_at: NOW, path: "/sp/#{i}", device: "desktop",
+                        value_int: value_int, scroll_depth: scroll, is_bot: false)
+        end
+        inserted += 1
+      rescue ArgumentError => e
+        errors << { index: i, error: e.message }
+      end
+    end
+    Visit.where(id: visit.id).update_all(events_count: inserted, pageviews: inserted, updated_at: NOW)
+    { inserted: inserted, errors: errors }
+  end
+end
+
+# A31 analytics.31 ingest_batch: sessionise 1,000 events (SPEC 2.11), insert in chunks of 500, SQL-increment counters.
+STEPS["A31"] = lambda do
+  ActiveRecord::Base.transaction do
+    open_state = {}
+    (1..3).each do |v|
+      latest = Visit.where(visitor_id: v).order(:started_at, :id).last
+      last = latest && latest.ended_at.nil? ? Event.where(visit_id: latest.id).maximum(:occurred_at) : nil
+      open_state[v] = last && [latest.id, last]
+    end
+    evs = []
+    new_visits = Hash.new(0)
+    1000.times do |k|
+      visitor = 1 + k % 3
+      at = NOW - (1000 - k)
+      purchase = (k % 50).zero?
+      path = "/p/#{k % 37}"
+      st = open_state[visitor]
+      visit_id = if st && at - st[1] <= 30 * 60
+                   st[0]
+                 else
+                   new_visits[visitor] += 1
+                   Visit.create!(property_id: 1, visitor_id: visitor, started_at: at, landing_path: path, pageviews: 0, events_count: 0).id
+                 end
+      open_state[visitor] = [visit_id, at]
+      evs << { visit_id: visit_id, visitor_id: visitor, at: at, purchase: purchase, path: path,
+               revenue: purchase ? BigDecimal(k) / 10000 : nil }
+    end
+    inserted = 0
+    evs.each_slice(500) do |chunk|
+      Event.insert_all(chunk.map do |e|
+        { property_id: 1, visit_id: e[:visit_id], visitor_id: e[:visitor_id], name: e[:purchase] ? "purchase" : "pageview",
+          occurred_at: e[:at], occurred_on: e[:at].to_date, received_at: e[:at], path: e[:path], device: "desktop",
+          revenue: e[:revenue], is_bot: false }
+      end)
+      inserted += chunk.size
+    end
+    per_visit = evs.group_by { |e| e[:visit_id] }.sort.to_h
+    per_visit.each do |id, es|
+      Visit.where(id: id).update_all(["pageviews = pageviews + ?, events_count = events_count + ?, revenue = revenue + ?, updated_at = ?",
+                                      es.count { |e| !e[:purchase] }, es.size, es.sum { |e| e[:revenue] || 0 }, NOW])
+    end
+    (1..3).each do |v|
+      latest = evs.select { |e| e[:visitor_id] == v }.map { |e| e[:at] }.max
+      Visitor.where(id: v).update_all(["visits_count = visits_count + ?, last_seen_at = ?, updated_at = ?", new_visits[v], latest, NOW])
+    end
+    { inserted: inserted, new_visits: new_visits.values.sum, touched_visits: per_visit.size }
+  end
 end
 
 # A43 analytics.43 merge_visitor_identity.

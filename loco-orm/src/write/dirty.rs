@@ -6,8 +6,10 @@
 //! identifies one without exposing its name, and `AttributeChange::was(Post::title)` reads a value
 //! at its Rust type.
 
+use std::any::Any;
 use std::marker::PhantomData;
 use std::ops::Deref;
+use std::sync::Arc;
 
 use crate::model::{Column, Model};
 use crate::types::{Bind, SqlType};
@@ -241,11 +243,42 @@ pub(crate) fn change_to<M: Model, C: Column<Model = M>>(
 pub struct Saved<M: Model> {
     record: M,
     changes: Vec<AttributeChange<M>>,
+    kept: Vec<Kept>,
 }
+
+/// A parent a graph saved, kept under its relation's name (see [`Saved::parent`]).
+#[doc(hidden)]
+pub type Kept = (&'static str, Arc<dyn Any + Send + Sync>);
 
 impl<M: Model> Saved<M> {
     pub(crate) const fn new(record: M, changes: Vec<AttributeChange<M>>) -> Self {
-        Self { record, changes }
+        Self {
+            record,
+            changes,
+            kept: Vec::new(),
+        }
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __with_kept(mut self, kept: Vec<Kept>) -> Self {
+        self.kept = kept;
+        self
+    }
+
+    /// The parent a [`Graph`](crate::write::Graph) built and saved through the `belongs_to`
+    /// relation `R`, without a query (Rails `client.build_firm(..); client.save!; client.firm`
+    /// reads the in-memory target). `None` when the graph attached no parent under `R`.
+    #[must_use]
+    pub fn parent<R>(&self, _relation: R) -> Option<&R::Target>
+    where
+        R: crate::load::Relation<Source = M>,
+        R::Target: Model,
+    {
+        self.kept
+            .iter()
+            .find(|(name, _)| *name == R::NAME)
+            .and_then(|(_, any)| any.downcast_ref::<R::Target>())
     }
 
     /// The record as stored.

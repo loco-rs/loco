@@ -14,8 +14,6 @@ pub enum Reflect {
     Tables,
     /// `(view)`, no bind.
     Views,
-    /// PostgreSQL only: `(foreign_table)`, no bind.
-    ForeignTables,
     /// PostgreSQL: `(table, column, type, not_null, default, identity, generated, comment,
     /// primary_key)`. SQLite: `(table, column, type, not_null, default, pk_position, hidden, pk_columns, table_sql)`.
     /// Bind: the optional table filter. Views are listed too.
@@ -56,7 +54,9 @@ pub enum Reflect {
     HasTable,
     /// One row when the named view exists. Bind: the view.
     HasView,
-    /// PostgreSQL only: one row when the named foreign table exists. Bind: the table.
+    /// PostgreSQL: foreign tables (`relkind = 'f'`), by name. `None` on SQLite.
+    ForeignTables,
+    /// PostgreSQL: one row when the bound name is a foreign table. `None` on SQLite.
     HasForeignTable,
     /// One row when the table has an index of this name. Binds: the table, then the index.
     HasIndex,
@@ -113,15 +113,6 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
         Reflect::Views => {
             "SELECT table_name::text FROM information_schema.views \
              WHERE table_schema = current_schema() ORDER BY 1"
-        }
-        Reflect::ForeignTables => {
-            "SELECT c.relname::text FROM pg_class c \
-             JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE c.relkind = 'f' AND n.nspname = current_schema() ORDER BY 1"
-        }
-        Reflect::HasForeignTable => {
-            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE c.relkind = 'f' AND n.nspname = current_schema() AND c.relname = $1::text"
         }
         Reflect::Columns => {
             concat!(pg_columns!(), " ORDER BY c.relname, a.attnum")
@@ -235,6 +226,14 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
             "SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() \
              AND table_type = 'BASE TABLE' AND table_name = $1::text"
         }
+        Reflect::ForeignTables => {
+            "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = current_schema() AND c.relkind = 'f' ORDER BY c.relname"
+        }
+        Reflect::HasForeignTable => {
+            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = current_schema() AND c.relkind = 'f' AND c.relname = $1::text"
+        }
         Reflect::HasView => {
             "SELECT 1 FROM information_schema.views WHERE table_schema = current_schema() \
              AND table_name = $1::text"
@@ -277,6 +276,7 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
             "SELECT name, sql FROM sqlite_master WHERE type = 'table' \
              AND sql LIKE 'CREATE VIRTUAL TABLE%' ORDER BY name"
         }
+        Reflect::ForeignTables | Reflect::HasForeignTable => return None,
         Reflect::Views => "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name",
         Reflect::Columns => concat!(sqlite_columns!(), " ORDER BY m.name, p.cid"),
         Reflect::OneColumn => {
@@ -325,9 +325,7 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
              AND (SELECT group_concat(name, ',') FROM \
                   (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
         }
-        Reflect::ForeignTables
-        | Reflect::HasForeignTable
-        | Reflect::Extensions
+        Reflect::Extensions
         | Reflect::Enums
         | Reflect::Uniques
         | Reflect::Exclusions => return None,
@@ -395,8 +393,6 @@ mod tests {
             Reflect::Exclusions,
             Reflect::Enums,
             Reflect::Extensions,
-            Reflect::ForeignTables,
-            Reflect::HasForeignTable,
         ] {
             assert!(statement(Dialect::Sqlite, read).is_none(), "{read:?}");
             assert!(
