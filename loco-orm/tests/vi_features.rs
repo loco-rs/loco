@@ -229,7 +229,7 @@ fn empty_any_of_is_one_equals_zero() {
             .unwrap();
         assert_eq!(
             empty,
-            r#"SELECT "vi_notes"."id" FROM "vi_notes" WHERE (1 = 0)"#
+            r#"SELECT "vi_notes"."id" FROM "vi_notes" WHERE 1=0"#
         );
         let never = Note::query()
             .filter(Cond::<Note>::never())
