@@ -41,17 +41,21 @@ async fn plain_explain(tx: &Transaction<'_>, options: &ExplainOptions) -> String
 /// `"authors"."id" = $1 [["id", 1]]` or the literal `1`, for a bound `id`.
 fn bind(table: &str, column: &str, ph: &str) -> String {
     // The statement's placeholder (`$1` on PostgreSQL, `?` on SQLite); the bind is named `$1`.
-    format!(
-        r#""{table}"\."{column}" = (?:\{ph} \[\["(?:{column}|\$1)", 1\]\]|1)"#
-    )
+    format!(r#""{table}"\."{column}" = (?:\{ph} \[\["(?:{column}|\$1)", 1\]\]|1)"#)
 }
 
 fn authors(prefix: &str, ph: &str) -> String {
-    format!(r#"{prefix} SELECT .* FROM "authors" WHERE {}"#, bind("authors", "id", ph))
+    format!(
+        r#"{prefix} SELECT .* FROM "authors" WHERE {}"#,
+        bind("authors", "id", ph)
+    )
 }
 
 fn posts(prefix: &str, ph: &str) -> String {
-    format!(r#"{prefix} SELECT .* FROM "posts" WHERE {}"#, bind("posts", "author_id", ph))
+    format!(
+        r#"{prefix} SELECT .* FROM "posts" WHERE {}"#,
+        bind("posts", "author_id", ph)
+    )
 }
 
 // ---- PostgreSQL ---------------------------------------------------------------------------
@@ -89,7 +93,11 @@ async fn adapters__postgresql__explain__test_explain_with_options_as_symbols() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let explain = plain_explain(&tx, &ExplainOptions::new().analyze().buffers()).await;
-    check_match("L25", &explain, &authors(r"EXPLAIN \(ANALYZE, BUFFERS\)", "$1"));
+    check_match(
+        "L25",
+        &explain,
+        &authors(r"EXPLAIN \(ANALYZE, BUFFERS\)", "$1"),
+    );
     check_match("L26", &explain, "QUERY PLAN");
 }
 
@@ -105,7 +113,11 @@ async fn adapters__postgresql__explain__test_explain_with_options_as_strings() {
         .word("ANALYZE")
         .word("FORMAT JSON");
     let explain = plain_explain(&tx, &options).await;
-    check_match("L31", &explain, &authors(r"EXPLAIN \(VERBOSE, ANALYZE, FORMAT JSON\)", "$1"));
+    check_match(
+        "L31",
+        &explain,
+        &authors(r"EXPLAIN \(VERBOSE, ANALYZE, FORMAT JSON\)", "$1"),
+    );
     check_match("L32", &explain, "QUERY PLAN");
 }
 
@@ -133,7 +145,11 @@ async fn adapters__sqlite3__explain__test_explain_for_one_query() {
     let tx = cx.tx().await;
     let explain = plain_explain(&tx, &ExplainOptions::new()).await;
     check_match("L12", &explain, &authors("EXPLAIN for:", "?"));
-    check_match("L13", &explain, r"(SEARCH )?(TABLE )?authors USING (INTEGER )?PRIMARY KEY");
+    check_match(
+        "L13",
+        &explain,
+        r"(SEARCH )?(TABLE )?authors USING (INTEGER )?PRIMARY KEY",
+    );
 }
 
 #[tokio::test]
@@ -145,7 +161,11 @@ async fn adapters__sqlite3__explain__test_explain_with_eager_loading() {
     let tx = cx.tx().await;
     let explain = eager_explain(&cx, &tx, &ExplainOptions::new()).await;
     check_match("L18", &explain, &authors("EXPLAIN for:", "?"));
-    check_match("L19", &explain, r"(SEARCH )?(TABLE )?authors USING (INTEGER )?PRIMARY KEY");
+    check_match(
+        "L19",
+        &explain,
+        r"(SEARCH )?(TABLE )?authors USING (INTEGER )?PRIMARY KEY",
+    );
     check_match("L20", &explain, &posts("EXPLAIN for:", "?"));
     check_match("L21", &explain, r"(SEARCH |(SCAN )?(TABLE ))posts");
 }

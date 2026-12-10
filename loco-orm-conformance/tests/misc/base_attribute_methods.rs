@@ -42,7 +42,10 @@ async fn base__test_ignored_columns_have_no_attribute_methods() {
     // `first_name`, `first_name=`, `first_name?` on Developer, SubDeveloper and
     // SymbolIgnoredDeveloper: the same model for each.
     for line in 1813..=1821 {
-        check(&format!("L{line}"), &!has::<IgnoringDeveloper>("first_name"));
+        check(
+            &format!("L{line}"),
+            &!has::<IgnoringDeveloper>("first_name"),
+        );
     }
 }
 
@@ -80,10 +83,16 @@ async fn base__test_not_permitted_columns_have_not_attribute_methods() {
     }
     let _cx = Cx::new(&["developers"]).await;
     for line in 1853..=1855 {
-        check(&format!("L{line}"), &!has::<OnlyColumnsDeveloper>("first_name"));
+        check(
+            &format!("L{line}"),
+            &!has::<OnlyColumnsDeveloper>("first_name"),
+        );
     }
     for line in 1856..=1858 {
-        check(&format!("L{line}"), &!has::<OnlyColumnsDeveloper>("legacy_created_at"));
+        check(
+            &format!("L{line}"),
+            &!has::<OnlyColumnsDeveloper>("legacy_created_at"),
+        );
     }
 }
 
