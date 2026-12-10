@@ -207,7 +207,7 @@ async fn e08(db: &Db) -> Value {
         .create(db)
         .await;
     let range = raw::execute(
-        "INSERT INTO posts (title, code, qty, owner_id, tag, small) VALUES ('t', 'c5', 1, 1, 'tag', 4294967296)",
+        "INSERT INTO posts (title, code, owner_id, tag, small) VALUES ('t', 'c5', 1, 'tag', 4294967296)",
     )
     .run(db)
     .await;
