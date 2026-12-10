@@ -15,6 +15,7 @@ mod database_statements;
 mod pg_adapter_warnings;
 mod pg_numbers;
 mod pg_quoting;
+mod pg_uuid;
 mod sqlite3_adapter;
 mod sqlite3_adapter_reflect;
 mod sqlite3_quoting;

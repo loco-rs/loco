@@ -1,0 +1,84 @@
+{
+  "file": "test/cases/connection_adapters/statement_pool_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/connection_adapters/statement_pool_test.rb::ActiveRecord::ConnectionAdapters::StatementPoolTest#test_#delete_doesn't_call_dealloc_if_the_statement_didn't_exist",
+      "class": "ActiveRecord::ConnectionAdapters::StatementPoolTest",
+      "name": "test_#delete_doesn't_call_dealloc_if_the_statement_didn't_exist",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__opaque": "Object"
+          },
+          "value": {
+            "__opaque": "Object"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_same",
+          "expected": {
+            "__opaque": "Object"
+          },
+          "value": {
+            "__opaque": "Object"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

@@ -5,6 +5,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | # | Decision | Reason |
 |---|---|---|
 | D2703 | XH | PG `db_warnings_action` rows ported (6 of postgresql_adapter_test); 3 more wait for a `SQLWarning` mapping in the protected mappings.toml | decisions/D2703.md |
+| D2309 | XD | verify 127 red slice: arel equivalence entries follow D2303/D1943, guide examples, migration ports follow D1934/D2201/D2202, whole decimals exact on SQLite (D1883 regression) | decisions/D2309.md |
 | D3201 | XM | adapter truncate / truncate_tables / reset_pk_sequence / disable_referential_integrity rows ported against traces (5 rows) | decisions/D3201.md |
 | D3202 | XM | inherited_test filter_attributes rows ported (2 rows); gaps_be stubs removed | decisions/D3202.md |
 | D1953 | coord | query_assertions ranks with the API layer in layers.py | decisions/D1953.md |
@@ -40,6 +41,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3005 | XK | adapters/postgresql/quoting_test: 10 rows ported against the PG trace | decisions/D3005.md |
 | D3006 | XK | adapters/postgresql/numbers_test: 4 rows ported against the PG trace | decisions/D3006.md |
 | D3007 | XK | database_statements_test: 3 rows ported against both traces | decisions/D3007.md |
+| D3008 | XK | Remaining adapter-area traces recorded (40 sqlite + 64 pg files, 795 checksummed) for XG/XM/XE | decisions/D3008.md |
+| D3009 | XK | adapters/postgresql/uuid_test: 12 rows ported against the PG trace | decisions/D3009.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |

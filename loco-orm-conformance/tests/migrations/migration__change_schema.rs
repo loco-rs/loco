@@ -5,6 +5,7 @@
 //! loco-orm columns are NOT NULL unless `.null()` (Rails' are nullable), and
 //! `create_table` adds no implicit `id` (§10.2): the ports spell out both.
 use crate::migration__column_attributes::declared_type;
+use loco_orm::migrate::DefaultValue;
 use loco_orm::migrate::PrimaryKeyPrefix;
 use loco_orm::raw;
 use loco_orm_conformance::catalog::Column;
@@ -471,7 +472,7 @@ async fn migration__change_schema__test_keeping_default_and_notnull_constraints_
 
     m.apply(|s| {
         s.add_column("testings", "wealth", |c| {
-            c.integer().default(99);
+            c.integer().not_null().default(99);
         });
     })
     .await
@@ -504,7 +505,7 @@ async fn migration__change_schema__test_keeping_default_and_notnull_constraints_
 
     m.apply(|s| {
         s.change_column("testings", "money", |c| {
-            c.integer().default(1000);
+            c.integer().not_null().default(1000);
         });
     })
     .await
@@ -513,10 +514,10 @@ async fn migration__change_schema__test_keeping_default_and_notnull_constraints_
     check("L379", &default_of(money.clone()));
     check("L380", &money.map(|c| c.null));
 
-    // Nullable, default cleared.
+    // Nullable, default cleared (`default: nil`).
     m.apply(|s| {
         s.change_column("testings", "money", |c| {
-            c.integer().null();
+            c.integer().null().default(DefaultValue::none());
         });
     })
     .await
