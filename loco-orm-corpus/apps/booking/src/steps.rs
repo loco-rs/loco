@@ -62,6 +62,8 @@ pub const ALL: &[(&str, Step)] = &[
     ("B41", |db| Box::pin(b41(db))),
     ("B42", |db| Box::pin(b42(db))),
     ("B43", |db| Box::pin(b43(db))),
+    ("B44", |db| Box::pin(b44(db))),
+    ("B45", |db| Box::pin(b45(db))),
 ];
 
 // ------------------------------------------------------------------------------------------
@@ -1784,6 +1786,69 @@ async fn b43(db: &Db) -> Value {
         .run_until(async { (b.await.unwrap(), a.await.unwrap()) })
         .await;
     json!({"b": bv, "a_committed": av})
+}
+
+/// B44 window functions: per resource, live bookings in start order with row number, day rank,
+/// dense day rank and the next booking's local date; the first three per resource are reported.
+async fn b44(db: &Db) -> Value {
+    use loco_orm::sql::*;
+    use loco_orm::Window;
+    let w = || {
+        Window::new()
+            .partition_by(Booking::resource_id)
+            .order_by((Booking::starts_at, Booking::id))
+    };
+    let wd = || {
+        Window::new()
+            .partition_by(Booking::resource_id)
+            .order_by(Booking::local_date)
+    };
+    let rows: Vec<(String, Date, i64, i64, i64, Option<Date>)> = Booking::query()
+        .join_on::<Resource, _, _>(Booking::resource_id.eq(Resource::id.raw()))
+        .filter(
+            Resource::name.in_list(["NY Chair 1", "London Room A", "Lord Howe Studio"])
+                & Booking::status.in_list(live_statuses()),
+        )
+        .order_by((Resource::name, Booking::starts_at, Booking::id))
+        .select((
+            Resource::name,
+            Booking::local_date,
+            row_number().over(w()),
+            rank().over(wd()),
+            dense_rank().over(wd()),
+            lead(Booking::local_date).over(w()),
+        ))
+        .all(db)
+        .await
+        .unwrap();
+    Value::Array(
+        rows.iter()
+            .filter(|r| r.2 <= 3)
+            .map(|(name, date, n, rk, dr, next)| {
+                json!({"resource": name, "date": date.to_string(), "n": n, "rank": rk,
+                       "dense": dr, "next": next.map(|x| x.to_string())})
+            })
+            .collect(),
+    )
+}
+
+/// B45 advisory locks (PostgreSQL): two pooled connections contend for one session-level key.
+/// SQLite has no advisory locks: `{"unsupported":true}`.
+async fn b45(db: &Db) -> Value {
+    if db.dialect() != loco_orm::Dialect::Postgres {
+        return json!({"unsupported": true});
+    }
+    const KEY: i64 = 7_300_045;
+    let a = db.acquire().await.unwrap();
+    let b = db.acquire().await.unwrap();
+    let a_first = a.advisory_lock(KEY).await.unwrap();
+    let b_blocked = b.advisory_lock(KEY).await.unwrap();
+    let a_release = a.release_advisory_lock(KEY).await.unwrap();
+    let b_second = b.advisory_lock(KEY).await.unwrap();
+    let b_release = b.release_advisory_lock(KEY).await.unwrap();
+    let a_again = a.release_advisory_lock(KEY).await.unwrap();
+    json!({"a_first": a_first, "b_blocked": b_blocked, "a_release": a_release,
+           "b_second": b_second, "b_release": b_release, "a_release_again": a_again})
 }
 
 #[allow(dead_code)]
