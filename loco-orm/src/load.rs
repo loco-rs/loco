@@ -1907,13 +1907,54 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
 /// relation's own links, so a scoped, `through`, polymorphic or composite-key relation is
 /// counted by the same rules as [`RelationOps::related_count`].
 #[doc(hidden)]
-pub struct WithCount<R: Relation>(PhantomData<fn() -> R>);
+pub struct WithCount<R: Relation> {
+    /// Count only the related rows matching this condition (`with_count(rel.filter(..))`, D1342).
+    filter: Option<Node>,
+    _relation: PhantomData<fn() -> R>,
+}
 
 impl<R: Relation> WithCount<R> {
     #[doc(hidden)]
     #[must_use]
     pub const fn new() -> Self {
-        Self(PhantomData)
+        Self {
+            filter: None,
+            _relation: PhantomData,
+        }
+    }
+}
+
+/// What [`Query::with_count`], [`Model::count_for`] and `Include::with_count` take: a has_many
+/// relation, or an [`Include`] of it whose `filter(..)` restricts what is counted (D1342).
+#[doc(hidden)]
+pub trait CountArg<M: Model, I> {
+    /// The counted relation.
+    type Rel: Relation<Source = M, Card = Many>;
+    #[doc(hidden)]
+    fn into_count(self) -> WithCount<Self::Rel>;
+}
+
+/// Witness: a bare relation.
+#[doc(hidden)]
+pub struct CountBare;
+/// Witness: an include of the relation.
+#[doc(hidden)]
+pub struct CountInclude;
+
+impl<R: Relation<Card = Many>> CountArg<R::Source, CountBare> for R {
+    type Rel = R;
+    fn into_count(self) -> WithCount<R> {
+        WithCount::new()
+    }
+}
+
+impl<R: Relation<Card = Many>, N> CountArg<R::Source, CountInclude> for Include<R, N> {
+    type Rel = R;
+    fn into_count(self) -> WithCount<R> {
+        WithCount {
+            filter: self.filter,
+            _relation: PhantomData,
+        }
     }
 }
 
@@ -1925,11 +1966,12 @@ impl<R: Relation> Default for WithCount<R> {
 
 impl<R: Relation> Clone for WithCount<R> {
     fn clone(&self) -> Self {
-        *self
+        Self {
+            filter: self.filter.clone(),
+            _relation: PhantomData,
+        }
     }
 }
-
-impl<R: Relation> Copy for WithCount<R> {}
 
 impl<R: Relation> Load<R::Source> for WithCount<R> {
     type Value = i64;
@@ -1959,7 +2001,7 @@ impl<R: Relation> Load<R::Source> for WithCount<R> {
             for chunk in unique.chunks(chunk_of(width)) {
                 let from = first.source_node(first.from_table);
                 let mut columns = flat_columns(from.clone());
-                let mut count = subquery::<R>(None);
+                let mut count = subquery::<R>(self.filter.clone());
                 count.columns = vec![Node::CountStar];
                 columns.push(Node::Scalar(Box::new(count)));
                 let mut ast = SelectAst::new(first.from_table, columns);
@@ -1997,6 +2039,133 @@ impl<M: Model> Load<M> for StrictMark {
     ) -> impl Future<Output = Result<Vec<()>>> + Send {
         let count = parents.len();
         async move { Ok(vec![(); count]) }
+    }
+}
+
+/// The mark `strict_loading_n_plus_one` puts in a load list (Rails `strict_loading(mode:
+/// :n_plus_one_only)`, D1343): it loads nothing but records, per row, whether the row came from a
+/// load of more than one row. Only such a row refuses `related(..)`; a row read alone (`first`,
+/// `find`, a one-row page) may lazy-load, since that is one statement and not N+1.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NPlusOneMark;
+
+impl<M: Model> Load<M> for NPlusOneMark {
+    /// Whether the row was one of several.
+    type Value = bool;
+    fn strict_value(value: &bool) -> bool {
+        *value
+    }
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<bool>>> + Send {
+        let count = parents.len();
+        async move { Ok(vec![count > 1; count]) }
+    }
+}
+
+/// One head of a load list, rewritten so the rows it loads carry `Mk` too (the propagation of a
+/// query's strict mark into its nested includes, D1343). A head with no nested loads is itself.
+#[doc(hidden)]
+pub trait MarkHead<M: Model, Mk>: Load<M> {
+    /// The head with the mark added to what it loads.
+    type Out: Load<M>;
+    #[doc(hidden)]
+    fn mark_head(self, mark: &Mk) -> Self::Out;
+}
+
+/// A load list whose includes (and theirs, recursively) carry `Mk` in what they load.
+#[doc(hidden)]
+pub trait MarkSet<M: Model, Mk>: LoadSet<M> {
+    /// The list after the rewrite.
+    type Out: LoadSet<M>;
+    #[doc(hidden)]
+    fn mark_set(self, mark: &Mk) -> Self::Out;
+}
+
+impl<M: Model, Mk> MarkSet<M, Mk> for () {
+    type Out = ();
+    fn mark_set(self, _mark: &Mk) {}
+}
+
+impl<M, Mk, H, T> MarkSet<M, Mk> for (H, T)
+where
+    M: Model,
+    H: MarkHead<M, Mk>,
+    T: MarkSet<M, Mk>,
+{
+    type Out = (H::Out, T::Out);
+    fn mark_set(self, mark: &Mk) -> Self::Out {
+        (self.0.mark_head(mark), self.1.mark_set(mark))
+    }
+}
+
+impl<M: Model, Mk> MarkHead<M, Mk> for StrictMark {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<M: Model, Mk> MarkHead<M, Mk> for NPlusOneMark {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<R: Relation, Mk> MarkHead<R::Source, Mk> for WithCount<R> {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<I: Relation, Mk> MarkHead<I::Source, Mk> for Seeded<I> {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<R, N, Mk> MarkHead<R::Source, Mk> for Include<R, N>
+where
+    R: Relation,
+    N: MarkSet<R::Target, Mk>,
+    Mk: Load<R::Target> + Clone,
+{
+    type Out = Include<R, (Mk, N::Out)>;
+    fn mark_head(self, mark: &Mk) -> Self::Out {
+        let nested = self.nested.clone().mark_set(mark);
+        self.with_loads((mark.clone(), nested))
+    }
+}
+
+impl<R, N, Mk> MarkHead<R::Source, Mk> for JoinedNested<Include<R, N>>
+where
+    R: Relation,
+    N: MarkSet<R::Target, Mk>,
+    Mk: Load<R::Target> + Clone,
+{
+    type Out = JoinedNested<Include<R, (Mk, N::Out)>>;
+    fn mark_head(self, mark: &Mk) -> Self::Out {
+        JoinedNested(self.0.mark_head(mark))
+    }
+}
+
+/// A polymorphic reference loads rows of several models; their nested loads are not rewritten.
+impl<M, B, N, Mk> MarkHead<M, Mk> for MorphWith<B, N>
+where
+    M: Model,
+    B: Load<M>,
+    B::Value: Sync,
+    N: UnderSet<B::Value>,
+{
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
     }
 }
 
@@ -2331,6 +2500,12 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// Whether this load marks the rows strict (`strict_loading`, D1326): only [`StrictMark`].
     #[doc(hidden)]
     const STRICT: bool = false;
+    /// Whether the row carrying `value` is strict at run time (`strict_loading_n_plus_one`, D1343):
+    /// only [`NPlusOneMark`], whose value says the row came from a multi-row load.
+    #[doc(hidden)]
+    fn strict_value(_value: &Self::Value) -> bool {
+        false
+    }
     /// Load the values for `parents`, one per parent and in the same order.
     #[doc(hidden)]
     fn load<E: Executor>(
@@ -2402,6 +2577,10 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// Whether the set carries a [`StrictMark`]: the rows are strict-loading (D1326).
     #[doc(hidden)]
     const STRICT: bool;
+    /// Whether the row carrying `values` refuses a lazy association read: a [`StrictMark`] in the
+    /// set, or an [`NPlusOneMark`] whose row came from a multi-row load (D1326, D1343).
+    #[doc(hidden)]
+    fn strict_in(values: &Self::Values) -> bool;
     #[doc(hidden)]
     fn wrap(model: M, values: Self::Values) -> Self::Output;
     /// `wrap` undone: the record and what is loaded next to it.
@@ -2478,6 +2657,9 @@ impl<M: Model> LoadSet<M> for () {
     type Values = ();
     type Output = M;
     const STRICT: bool = false;
+    fn strict_in(_values: &()) -> bool {
+        false
+    }
     fn wrap(model: M, _values: ()) -> M {
         model
     }
@@ -2544,6 +2726,11 @@ where
     type Values = (H::Value, T::Values);
     type Output = M::Loaded<(H, T)>;
     const STRICT: bool = <H as Load<M>>::STRICT || <T as LoadSet<M>>::STRICT;
+    fn strict_in(values: &Self::Values) -> bool {
+        <H as Load<M>>::STRICT
+            || <H as Load<M>>::strict_value(&values.0)
+            || <T as LoadSet<M>>::strict_in(&values.1)
+    }
     fn wrap(model: M, values: Self::Values) -> Self::Output {
         M::__loaded::<(H, T)>(model, values)
     }
@@ -2857,6 +3044,13 @@ impl<R: Relation> Include<R, ()> {
         }
     }
 
+    /// A default include read from the statement's own JOIN (`default_eager_load`, D1340).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn __eager() -> Self {
+        Self::joined(None)
+    }
+
     /// An include read from the parent statement's JOIN.
     pub(crate) fn joined(deleted: Option<Deleted>) -> Self {
         Self {
@@ -3002,11 +3196,15 @@ impl<R: Relation, N> Include<R, N> {
         self
     }
 
-    /// Mark the rows this include loads `strict_loading` (Rails `strict_loading!` on the
-    /// children, D1326): their own lazy `related(..)` reads fail.
-    pub fn strict_loading(self) -> Include<R, (StrictMark, N)> {
+    /// Also count a has_many of the target rows, next to them (nested `with_count`, D1342):
+    /// `with(Post::comments.with_count(Comment::replies))` loads each comment's `replies_count()`
+    /// in one more statement. `Comment::replies.filter(..)` counts a subset.
+    pub fn with_count<A, I>(self, relation: A) -> Include<R, (WithCount<A::Rel>, N)>
+    where
+        A: CountArg<R::Target, I>,
+    {
         Include {
-            nested: (StrictMark, self.nested),
+            nested: (relation.into_count(), self.nested),
             deleted: self.deleted,
             filter: self.filter,
             order: self.order,
@@ -3019,6 +3217,27 @@ impl<R: Relation, N> Include<R, N> {
             hops: self.hops,
             _relation: PhantomData,
         }
+    }
+
+    /// Mark the rows this include loads `strict_loading` (Rails `strict_loading!` on the
+    /// children, D1326): their own lazy `related(..)` reads fail, and so do those of the rows
+    /// the includes already added under it load (D1343).
+    pub fn strict_loading(self) -> Include<R, (StrictMark, N::Out)>
+    where
+        N: MarkSet<R::Target, StrictMark>,
+    {
+        let nested = self.nested.clone().mark_set(&StrictMark);
+        self.with_loads((StrictMark, nested))
+    }
+
+    /// As [`Include::strict_loading`] in `n_plus_one_only` mode (D1343): only a child read as one
+    /// of several refuses a lazy read.
+    pub fn strict_loading_n_plus_one(self) -> Include<R, (NPlusOneMark, N::Out)>
+    where
+        N: MarkSet<R::Target, NPlusOneMark>,
+    {
+        let nested = self.nested.clone().mark_set(&NPlusOneMark);
+        self.with_loads((NPlusOneMark, nested))
     }
 
     /// Order the loaded rows of each parent.
@@ -4522,9 +4741,38 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().limit_per_parent(n)
     }
 
+    /// Also count a has_many of the target rows (nested `with_count`, D1342).
+    fn with_count<A, I>(self, relation: A) -> Include<Self, (WithCount<A::Rel>, ())>
+    where
+        A: CountArg<Self::Target, I>,
+    {
+        Include::<Self, ()>::new().with_count(relation)
+    }
+
+    /// The number of related rows of each of `parents`, in one grouped statement per chunk of
+    /// parents and aligned to `parents` (`counts[i]` is `parents[i]`'s count; a parent with none, or
+    /// without a key, counts `0`). `Post::count_for(Post::comments, &posts, db)` is the same call
+    /// from the model (D1341).
+    fn count_for<E: Executor>(
+        self,
+        parents: &[Self::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<i64>>> + Send
+    where
+        Self: Relation<Card = Many>,
+    {
+        let count = WithCount::<Self>::new();
+        async move { count.load(parents, db).await }
+    }
+
     /// Load the rows strict: their own lazy `related(..)` reads fail (D1326).
     fn strict_loading(self) -> Include<Self, (StrictMark, ())> {
         Include::<Self, ()>::new().strict_loading()
+    }
+
+    /// [`strict_loading`](RelationOps::strict_loading) in `n_plus_one_only` mode (D1343).
+    fn strict_loading_n_plus_one(self) -> Include<Self, (NPlusOneMark, ())> {
+        Include::<Self, ()>::new().strict_loading_n_plus_one()
     }
 
     /// Order the loaded rows of each parent.

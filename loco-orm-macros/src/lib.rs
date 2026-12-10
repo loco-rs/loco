@@ -376,6 +376,9 @@ struct ModelArgs {
     scopes: Vec<(Expr, bool)>,
     /// `#[model(default_load = [a, b])]`: relations every `Model::query()` loads (D246).
     default_load: Vec<Ident>,
+    /// `#[model(default_eager_load = [a, b])]`: relations every `Model::query()` reads from its own
+    /// statement's `LEFT JOIN` (Rails `default_scope { includes(..).references(..) }`, D1340).
+    default_eager: Vec<Ident>,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
     params: bool,
     /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
@@ -607,6 +610,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         krate: None,
         scopes: Vec::new(),
         default_load: Vec::new(),
+        default_eager: Vec::new(),
         params: false,
         implicit: Vec::new(),
         implicit_only: false,
@@ -737,27 +741,31 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 out.scopes
                     .push((pair.value.clone(), name == "default_scope_all_queries"));
             }
-            ("default_load", Meta::NameValue(pair)) => {
+            (name @ ("default_load" | "default_eager_load"), Meta::NameValue(pair)) => {
                 let Expr::Array(array) = &pair.value else {
                     return Err(Error::new(
                         pair.value.span(),
-                        "`default_load` takes a list of relations of this model: `default_load = [projects]`",
+                        format!("`{name}` takes a list of relations of this model: `{name} = [projects]`"),
                     ));
                 };
                 for item in &array.elems {
                     let Expr::Path(path) = item else {
                         return Err(Error::new(
                             item.span(),
-                            "`default_load` names a relation of this model",
+                            format!("`{name}` names a relation of this model"),
                         ));
                     };
                     let Some(ident) = path.path.get_ident() else {
                         return Err(Error::new(
                             item.span(),
-                            "`default_load` names a relation of this model",
+                            format!("`{name}` names a relation of this model"),
                         ));
                     };
-                    out.default_load.push(ident.clone());
+                    if name == "default_load" {
+                        out.default_load.push(ident.clone());
+                    } else {
+                        out.default_eager.push(ident.clone());
+                    }
                 }
             }
             ("record_timestamps", Meta::NameValue(pair)) => match &pair.value {
@@ -3369,6 +3377,7 @@ struct Generator<'a> {
     krate: Tokens,
     scopes: Vec<(Expr, bool)>,
     default_load: Vec<Ident>,
+    default_eager: Vec<Ident>,
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
@@ -3445,6 +3454,7 @@ impl<'a> Generator<'a> {
             krate: crate_tokens(args.krate.as_ref()),
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
+            default_eager: args.default_eager.clone(),
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
@@ -5219,8 +5229,13 @@ impl<'a> Generator<'a> {
             // Empty list: an empty body already evaluates to `()`, and a literal
             // `()` tail expression trips `clippy::unused_unit` in every model.
             let mut val = quote!();
-            for (i, name) in self.default_load.iter().rev().enumerate() {
-                let rest = if i == 0 { quote!(()) } else { val };
+            for name in self.default_eager.iter().rev() {
+                let rest = if val.is_empty() { quote!(()) } else { val };
+                ty = quote!((#p::Include<#module::#name, ()>, #ty));
+                val = quote!((#p::Include::<#module::#name, ()>::__eager(), #rest));
+            }
+            for name in self.default_load.iter().rev() {
+                let rest = if val.is_empty() { quote!(()) } else { val };
                 ty = quote!((#p::Include<#module::#name, ()>, #ty));
                 val = quote!((#p::Include::<#module::#name, ()>::new(), #rest));
             }
@@ -6736,6 +6751,15 @@ impl<'a> Generator<'a> {
                 }
 
                 impl __ser_head for #p::StrictMark {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+
+                impl __ser_head for #p::NPlusOneMark {
                     fn __ser<S: #p::serde::ser::SerializeMap>(
                         _value: &<Self as #p::Load<#model>>::Value,
                         _map: &mut S,
@@ -9826,7 +9850,7 @@ impl<'a> Generator<'a> {
                 /// Whether the record is strict-loading (Rails `strict_loading?`, D1326): it
                 /// came from a query marked `strict_loading()` or was marked itself.
                 pub fn is_strict_loading(&self) -> bool {
-                    <L as #p::LoadSet<#model>>::STRICT
+                    <L as #p::LoadSet<#model>>::strict_in(&self.values)
                 }
 
                 /// This record marked `strict_loading` (Rails `strict_loading!`, D1326).
@@ -9842,7 +9866,7 @@ impl<'a> Generator<'a> {
                 where
                     R: #p::Relation<Source = #model>,
                 {
-                    #p::related_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
+                    #p::related_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
 
                 /// [`Self::related`] without the target's default scope.
@@ -9850,7 +9874,7 @@ impl<'a> Generator<'a> {
                 where
                     R: #p::Relation<Source = #model>,
                 {
-                    #p::related_unscoped_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
+                    #p::related_unscoped_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
 
                 /// [`Self::related`] of a `through` relation.
@@ -9861,7 +9885,7 @@ impl<'a> Generator<'a> {
                 where
                     R: #p::ThroughScope<Source = #model, Card = #p::Many>,
                 {
-                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
+                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
 
                 #(#accessors)*

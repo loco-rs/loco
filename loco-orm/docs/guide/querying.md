@@ -920,6 +920,10 @@ Rows you already hold can be loaded after the fact:
 
 > Not yet implemented — planned (deferred: preload-helpers).
 ```rust,ignore
+`Query::preload(rows, db)` is Rails' `ActiveRecord::Associations::Preloader`: it loads what the
+query names onto rows already in hand (`count_for`, §357, answers the per-parent count; a `load_for` that answers a map is not built).
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, books: Vec<Book>) -> Result<()> {
 let reviews = Book::reviews.load_for(&books, db).await?;          // HashMap<Id<Book>, Vec<Review>>
@@ -8357,8 +8361,8 @@ println!("{} has {reviews} reviews", book.title);
 
 Rails has no built-in `with_count` (it is `left_joins(:reviews).group(:id).select("COUNT(..)")`, or a counter
 cache); Laravel's `withCount` is the model. A count over a filtered subset of the children
-(`withCount(['reviews as x' => ..])`) is `rel.related_count_where(cond)` as a selected expression, not built into
-`with_count`. `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
+(`withCount(['reviews as x' => ..])`) is `with_count(rel.filter(cond))`, and a count loaded for the rows of a
+preload is `with(rel.with_count(..))` (§357). `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
 SQLite and Postgres.
 
 ## 352. `limit_per_parent`: the first `n` rows of each parent in one preload (AR, D1325)
@@ -8437,9 +8441,9 @@ assert!(!books[0].is_strict_loading());
 # Ok(()) }
 ```
 
-Not built: the `mode: :n_plus_one_only` form, a declaration-level `strict_loading` option on
-the association, and automatic propagation of the query mark into nested includes (mark a
-nested include with `Include::strict_loading()`).
+The `mode: :n_plus_one_only` form and the propagation of the query mark into nested includes are
+section 358. Not built: a declaration-level `strict_loading` option on the association (the mark is
+chosen where the rows are loaded, associations.md).
 
 ### 339.1 Relations, transactions, connections and raw filters across contexts (CM, D1704)
 
@@ -10374,11 +10378,8 @@ What this does not do, and why:
 - **A scope that joins the table the statement already reads** (`Author::query().join(Author::posts)`
   with `Post`'s scope joining `sj_authors`) aliases the scope's join (`authors_sj_posts`, D214),
   and its condition still names `sj_authors`, the outer table, as Rails leaves it.
-- **No same-statement eager default.** Rails' `default_scope { includes(:author).references(:author) }`
-  also loads the association. Here `Model::query()` has one fixed type, and a default eager load
-  would change its scope type, so the scope joins and filters (`left_join(..).filter(..)`) and
-  carries no accessor. Pair it with `default_load = [author]` for the accessor: a second
-  statement, whose rows are not filtered the way `eager_load`'s are.
+- **A same-statement eager default** (Rails `default_scope { includes(:author).references(:author) }`)
+  is `default_eager_load = [author]`, §356. `default_load = [author]` stays the two-statement form.
 
 `tests/ar_scope_join.rs` runs this page on SQLite and Postgres and checks the statements.
 
@@ -10407,3 +10408,166 @@ a legacy row stored as `dune` is found by `"DUNE"`, a legacy row stored as `Arra
 ```rust,ignore
 let rows = Member::filter(Member::email.in_list(Encrypted::<EmailFolded>::candidates("DUNE"))).all(&db).await?;
 ```
+## 356. `default_eager_load`: the association comes from the scope's own join (AR, D1340)
+
+Rails' `default_scope { includes(:author).references(:author) }` filters on the author **and**
+loads it in the same statement. `#[model(default_eager_load = [rel, ..])]` is that form:
+`Model::query()` returns rows whose association is read from one `LEFT JOIN`, as
+`.eager_load(rel)` does, so the accessor needs no second statement.
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(table = "de_authors")]
+#[has_many(posts: Post, foreign_key = author_id)]
+pub struct Author { pub id: Id<Author>, pub name: String, pub active: bool }
+
+// Every `Post::query()` reads the author in the same statement.
+#[model(table = "de_posts", default_eager_load = [author])]
+#[belongs_to(author: Author)]
+pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
+
+// `includes(..).references(..).where(authors: { active: true })`: the scope joins and filters,
+// `default_eager_load` reads the author from that same join (one INNER JOIN, not two).
+#[model(
+    table = "de_posts",
+    default_scope = |q| q.join(Live::author).filter(Author::active.eq(true)),
+    default_eager_load = [author]
+)]
+#[belongs_to(author: Author)]
+pub struct Live { pub id: Id<Live>, pub author_id: Id<Author>, pub title: String }
+
+# async fn guide_default_eager(db: &Db) -> Result<()> {
+// SELECT de_posts.*, de_authors.*, de_authors.id IS NOT NULL
+//   FROM de_posts LEFT JOIN de_authors ON de_authors.id = de_posts.author_id
+let posts = Post::query().all(db).await?;
+let name = &posts[0].author().name;               // no statement
+let live = Live::query().all(db).await?;          // INNER JOIN de_authors .. WHERE active = ?
+let bare = Post::unscoped().all(db).await?;       // no join, no accessor
+# let _ = (name, live, bare);
+# Ok(()) }
+```
+
+- **One statement.** `all`, `find`, `first` and `count` carry the join; a
+  `has_many` default folds the joined rows into one parent each, and a `limit` windows parents,
+  as `eager_load` does (D1323).
+- **Filtering.** The joined table is filtered in the `default_scope` closure, where the query
+  type is open (`q.join(..).filter(Author::active.eq(true))`). The scope's join and the eager
+  join are the same `JOIN` (Rails merges them the same way), so rows and association agree.
+  `Post::query()` itself has one fixed type, so a typed filter on the joined table after
+  `query()` is written as `.join(..)` as usual; it is not widened by the default.
+- **Taking it off.** `unscoped()` drops it; `with(..)` composes beside it.
+- **Writes.** `update_all`/`delete_all` use the joined-scope rewrite of §355 (a key subselect); the
+  eager `LEFT JOIN` is not part of a write.
+
+`tests/ar_default_eager.rs` runs this on SQLite and Postgres and asserts the statements.
+
+## 357. `count_for`, a filtered `with_count` and a nested `with_count` (AR, D1341, D1342)
+
+**`count_for`** counts a has_many for parents you already hold, in one grouped statement per chunk of
+parents (the `with_count` statement of §351): `Post::count_for(Post::comments, &posts, db)` answers a
+`Vec<i64>` **aligned to the slice** (`counts[i]` belongs to `posts[i]`; a repeated parent repeats its
+count, a parent with no related row is `0`). The relation form is the same call, and a `through`, scoped or
+composite-key relation counts what `related` reads.
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(table = "cc_posts")]
+#[has_many(comments: Comment)]
+pub struct Post { pub id: Id<Post>, pub title: String }
+
+#[model(table = "cc_comments")]
+#[belongs_to(post: Post)]
+#[has_many(replies: Reply)]
+pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub approved: bool }
+
+#[model(table = "cc_replies")]
+#[belongs_to(comment: Comment)]
+pub struct Reply { pub id: Id<Reply>, pub comment_id: Id<Comment>, pub body: String }
+
+# async fn guide_count_for(db: &Db) -> Result<()> {
+let posts = Post::query().all(db).await?;
+// SELECT id, (SELECT COUNT(*) FROM cc_comments WHERE post_id = cc_posts.id) FROM cc_posts WHERE id IN (..)
+let counts = Post::count_for(Post::comments, &posts, db).await?;     // [2, 0, 5]: one value per post
+let same = Post::comments.count_for(&posts, db).await?;              // the relation form
+let approved = Post::count_for(Post::comments.filter(Comment::approved.eq(true)), &posts, db).await?;
+# let _ = (counts, same, approved);
+# Ok(()) }
+```
+
+Pass the plain model rows (`Post::query().all(db)`); rows that carry other loads are read with
+`into_parts` first. SPEC planned a `HashMap` keyed by the parent's key; the aligned
+vector is what a caller zips with the rows and what a composite key needs no key type for.
+
+**A filtered `with_count`.** `with_count(rel.filter(cond))` counts only the related rows matching the condition
+(Laravel `withCount(['comments as approved' => ..])`); the condition goes in the count subselect, so the
+statement count is unchanged. The accessor is the relation's `comments_count()`; counting one relation twice
+(whole and filtered) in one query is not supported, as both would answer the same accessor.
+
+**A nested `with_count`.** `with(rel.with_count(rel2))` loads the count of `rel2` for each row the preload
+reads, in one more statement for all of them, and the accessor is on those rows:
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table = "cc2_posts")]
+# #[has_many(comments: Comment)]
+# pub struct Post { pub id: Id<Post>, pub title: String }
+# #[model(table = "cc2_comments")]
+# #[belongs_to(post: Post)]
+# #[has_many(replies: Reply)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub approved: bool }
+# #[model(table = "cc2_replies")]
+# #[belongs_to(comment: Comment)]
+# pub struct Reply { pub id: Id<Reply>, pub comment_id: Id<Comment>, pub body: String }
+# async fn guide_nested_count(db: &Db) -> Result<()> {
+let posts = Post::query()
+    .with_count(Post::comments.filter(Comment::approved.eq(true)))            // filtered
+    .with(Post::comments.with_count(Comment::replies))                          // nested
+    .all(db).await?;                         // posts + comments + each count: one statement per step
+for post in &posts {
+    for comment in post.comments() {
+        println!("{} replies", comment.replies_count());
+    }
+}
+# Ok(()) }
+```
+
+`tests/ar_count_for.rs` and `tests/ar_count_filtered.rs` run these on SQLite and Postgres and assert the
+statements and the rows.
+
+
+## 358. `strict_loading_n_plus_one`, and the mark reaching nested includes (AR, D1343)
+
+`strict_loading()` refuses every lazy association read. Rails' `strict_loading(mode: :n_plus_one_only)` refuses
+only the read that would be an N+1: a lazy read is allowed on a row that came alone, and raises
+`Error::StrictLoading` on a row that came with others. `strict_loading_n_plus_one()` is that form, on the query
+and on an include:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+let books = Book::query().strict_loading_n_plus_one().all(db).await?;   // several rows: strict
+let one = Book::query().strict_loading_n_plus_one().first(db).await?;   // one row: may read lazily
+let authors = Book::query()
+    .with(Book::author.strict_loading_n_plus_one())                      // only a multi-row preload is strict
+    .all(db).await?;
+# Ok(()) }
+```
+
+The row decides when it is read: a query that returns more than one row marks them all, one that returns one row
+marks none. A single-row `all()` counts as alone, as in Rails. The record-level `strict_loading()` has no
+`n_plus_one` form, because one record is never an N+1.
+
+**Propagation.** `Query::strict_loading()` and `strict_loading_n_plus_one()` also mark the nested includes the
+query holds, so `Author::query().with(Author::books.with(Book::reviews)).strict_loading()` makes the books and
+the reviews strict too (Rails propagates the mark to the preloaded records). The mark reaches only the includes
+already on the query, so call it after the `with(..)`s: `.strict_loading().with(..)` leaves the later include
+plain. A polymorphic nested include (`MorphWith`) is not rewritten.
+
+**Assoc writers.** Not built, and nothing to build: `create`, `build` and `<<` on an association do not read
+the association first, so a strict row has no lazy read to refuse (Rails does not raise there either).
+
+`tests/ar_strict_n_plus_one.rs` runs all of this on SQLite and Postgres and asserts that no statement is sent
+for a refused read.

@@ -2188,6 +2188,11 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1337 | AR | `default_scope` that joins: closure or `Query<M, impl Sized>` scope, joined update_all/delete_all as key subselect, all_queries record writes; guide §355 | decisions/D1337.md |
 | D1338 | AR | joining to a scoped model: scope filter+joins in the ON, `left_join_unscoped`, `join_unscoped` drops the scope's joins (`unscopable_joins`) | decisions/D1338.md |
 | D1339 | AR | encryption.md included from lib.rs; its Rust blocks compile as guide doctests | decisions/D1339.md |
+| D1340 | AR | `default_eager_load = [rel]`: default eager association read from the same joined statement (shares the scope's join); guide §356 | decisions/D1340.md |
+| D1341 | AR | `count_for`: `Model::count_for(rel, &parents, db)` / `RelationOps::count_for`, one grouped statement, `Vec<i64>` aligned to the parents; guide §357 | decisions/D1341.md |
+| D1342 | AR | filtered `with_count(rel.filter(..))` and nested `with(rel.with_count(..))` via `CountArg`; guide §357 | decisions/D1342.md |
+| D1343 | AR | strict_loading `n_plus_one_only` mode and mark propagation into nested includes; guide §358 | decisions/D1343.md |
+| D1344 | AR | ui case: a default_scope filtering a table it has not joined (compile error); recorded alone | decisions/D1344.md |
 | D751 | MG | KPI 9 post-b153 re-measure (tip 880d04871): a fresh guide-only agent wrote 12 tasks (the 2 D750 guide-gap tasks plus 10 new): 8/12 compile first try (67%), 12/12 pass after one repair. Both D750 gaps held (`recorded()` compiled first try; the drift task failed only on an import, not on `Drift.column`). Causes of the 4 failures, fixed: `Messages::iter()` added (list-like expectation), guide §20 says `raw` is a module imported with `use loco_orm::raw;` (2 tasks), guide basics 5.4 says `delete` consumes the record, so copy `id` first. Layers ok on 880d04871. Gates: newcomer/2/3 20/20 each, guide doctests 160 passed | decision |
 | D1460 | CW | auction corpus app (KPI16): lock_version and FOR UPDATE bids, reserve auto-close, HABTM watchers, counter caches; 3 racers x3 on SQLite and PG, 0 ORM gaps | decisions/D1460.md |
 | D1157 | HP | Numeric pairs without cast: integer-left x decimal/f64 arithmetic (ArithRhs/Common), eq/ne across integer widths, decimal vs f64 comparison; guide §412 | decisions/D1157.md |

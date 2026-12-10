@@ -604,6 +604,23 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Query::new().with_loads(Self::__default_loads())
     }
 
+    /// The number of rows a has_many reaches from each of `parents` already in hand, in one grouped
+    /// statement per chunk and aligned to `parents` (D1341): `Post::count_for(Post::comments, &posts, db)`.
+    /// `Post::comments.filter(..)` counts a subset. The same count `with_count` loads, for rows
+    /// that were read without it.
+    fn count_for<'a, A, I, E>(
+        relation: A,
+        parents: &'a [Self],
+        db: &'a E,
+    ) -> impl std::future::Future<Output = Result<Vec<i64>>> + Send + 'a
+    where
+        A: crate::load::CountArg<Self, I> + 'a,
+        E: Executor,
+    {
+        let count = relation.into_count();
+        async move { crate::load::Load::load(&count, parents, db).await }
+    }
+
     /// A query over every row without the default scope (Rails `unscoped`, D109).
     #[must_use]
     fn unscoped() -> Query<Self> {

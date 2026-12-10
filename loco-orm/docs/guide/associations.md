@@ -725,7 +725,8 @@ written in the attribute), `optional` (`Option<Id<_>>`) and `polymorphic` (the
 
 `strict_loading` is built as a mark on the query or the row and as a call-site form on an
 association, `with(Book::reviews.strict_loading())`; see querying.md §353. There is no
-declaration-level option: the mark is chosen where the rows are loaded. Not built: a
+declaration-level option: the mark is chosen where the rows are loaded. The `n_plus_one_only` mode and
+propagation into nested includes are querying.md §358. Not built: a
 `has_many` `extend` option (an extension is a trait implemented for the writer proxy,
 querying.md §118, so there is no option).
 
