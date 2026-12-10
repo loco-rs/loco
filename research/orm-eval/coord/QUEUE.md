@@ -28,7 +28,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 
 17. [CLAIMED XE 14:50, D1854] Corpus app "migrations": 15+ migrations, live + dumped schema compared after each.
 18. [CLAIMED XA 14:51, D1855] Corpus app "scopes": default_scope (and unscoped/unscope), named scopes with args, scope chaining, merge, rewhere/reorder/reselect, none, extending, scoping blocks where Loco has an equivalent.
-19. Corpus app "json": as_json/to_json/serializable_hash options (only/except/methods/include), JSON columns round trip, ActiveModel::Serializers equivalents in Loco.
+19. [CLAIMED XH 14:53, D1857] Corpus app "json": as_json/to_json/serializable_hash options (only/except/methods/include), JSON columns round trip, ActiveModel::Serializers equivalents in Loco.
 20. [CLAIMED XC 14:52, D1856] Corpus app "counters": counter_cache on create/destroy/reassign/polymorphic, reset_counters, counter_cache with touch, custom counter column names.
 21. Guide claims audit (was item 8): every "Unlike Rails"/"Things that look wrong" sentence checked against Rails; coordinate text edits with XH.
 
