@@ -28,3 +28,5 @@ mod transaction_isolation;
 mod transactions;
 /// Rows D212 re-triaged to `port` + `known_gap`.
 mod up;
+/// D3017: R17 rows observing state after a rollback.
+mod r17;

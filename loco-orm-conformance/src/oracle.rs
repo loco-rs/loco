@@ -1809,7 +1809,7 @@ pub fn check_held(key: &str, kinds: &[&str], held: bool) {
     }
 }
 
-/// An `assert`, `assert_equal` or `assert_empty` whose recorded operands are random ids (volatile,
+/// An `assert`, `assert_equal`, `assert_empty` or `refute_nil` whose recorded operands are random ids (volatile,
 /// so `check` would skip them): the recorded assertion must have passed, and the port's own
 /// equivalent statement, `held`, must be true. Perturbed, the requirement flips.
 ///
@@ -1824,8 +1824,8 @@ pub fn check_passes(key: &str, held: bool) {
     let rec = lookup(st, key, false);
     let kind = rec["kind"].as_str().unwrap_or("").to_owned();
     assert!(
-        matches!(kind.as_str(), "assert" | "assert_equal" | "assert_empty"),
-        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty",
+        matches!(kind.as_str(), "assert" | "assert_equal" | "assert_empty" | "refute_nil"),
+        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty/refute_nil",
         st.id
     );
     assert!(
