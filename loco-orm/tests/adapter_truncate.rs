@@ -6,7 +6,7 @@
 use loco_orm::integrity::disable_referential_integrity;
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::integrity::{truncate, truncate_tables};
+use loco_orm::migrate::DatabaseTasks;
 use loco_orm::{Db, Error};
 
 #[model(table = "tr_subscribers")]
@@ -68,7 +68,7 @@ async fn adapter__test_truncate() {
     let _g = LOCK.lock().await;
     for db in dbs().await {
         setup(&db).await;
-        truncate::<Subscriber, _>(&db).await.unwrap();
+        DatabaseTasks::truncate_model::<Subscriber>(&db).await.unwrap();
         assert_eq!(count(&db, "tr_subscribers").await, 0);
         assert_eq!(count(&db, "tr_movies").await, 2, "other tables are untouched");
     }
@@ -79,10 +79,10 @@ async fn adapter__test_truncate_tables() {
     let _g = LOCK.lock().await;
     for db in dbs().await {
         setup(&db).await;
-        truncate_tables(&db, &[Subscriber::TABLE, Movie::TABLE]).await.unwrap();
+        DatabaseTasks::truncate_tables(&db, &[Subscriber::TABLE, Movie::TABLE]).await.unwrap();
         assert_eq!(count(&db, "tr_subscribers").await, 0);
         assert_eq!(count(&db, "tr_movies").await, 0);
-        truncate_tables(&db, &[]).await.unwrap();
+        DatabaseTasks::truncate_tables(&db, &[]).await.unwrap();
     }
 }
 
@@ -91,7 +91,7 @@ async fn adapter__test_reset_empty_table_with_custom_pk() {
     let _g = LOCK.lock().await;
     for db in dbs().await {
         setup(&db).await;
-        truncate::<Movie, _>(&db).await.unwrap();
+        DatabaseTasks::truncate_model::<Movie>(&db).await.unwrap();
         if db.dialect() == loco_orm::Dialect::Postgres {
             db.schema().reset_pk_sequence("tr_movies").await.unwrap();
         }
