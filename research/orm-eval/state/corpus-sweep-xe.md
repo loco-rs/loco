@@ -37,7 +37,6 @@ sqlite auction: 13 steps, 0 differences
 pg     auction: 13 steps, 0 differences
 sqlite auditlog: 14 steps, 0 differences
 pg     auditlog: 14 steps, 0 differences
-pg     
 sqlite billing: 31 steps, 0 differences
 pg     billing: 31 steps, 0 differences
 sqlite booking: 45 steps, 0 differences
