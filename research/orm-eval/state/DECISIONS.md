@@ -2075,3 +2075,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1980 | BE | fixtures gaps: `table_dir` (directory tree = one table), path-named format errors, all unknown columns in one Rails-style error; rows stay deferred(fixtures) | decisions/D1980.md |
 | D1981 | BE | pg-serial: `serial` reflected only when the default draws `<table>_<column>_seq[N]` (Rails `serial?`, 63-byte truncation); SET CONSTRAINTS multi-name test; extensions/db-error/session-vars audited, no gap; rows stay deferred | decisions/D1981.md |
 | D1982 | BE | oracle-trace bucket: NaN reassignment not dirty, PG NaN/Infinity float DDL defaults, IF [NOT] EXISTS rendered for add/remove_index; rows stay deferred | decisions/D1982.md |
+| D1983 | BE | trybuild compile-fail probes for remove_index unknown option, add_index algorithm :copy, set_constraints invalid mode; status change to compile-fail proposed | decisions/D1983.md |
