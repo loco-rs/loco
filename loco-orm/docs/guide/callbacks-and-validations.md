@@ -850,7 +850,7 @@ its base once in the catalog (`inherits`).
 
 `after_commit` and `after_rollback` callbacks of one event run in the order they were written, as in a new Rails 8.1 app (`load_defaults 7.1` sets `run_after_transaction_callbacks_in_order_defined = true`); `after_commit_prepend` still puts one first. `ConnectOptions::new(url).run_after_transaction_callbacks_in_order_defined(false)` (or `db.set_run_after_transaction_callbacks_in_order_defined(false)`) gives ActiveRecord's own reverse order for every model of the pool; a chain's `commit_in_definition_order()` / `commit_in_reverse_order()` decides for one model and wins. `loco-orm-corpus/apps/txcallbacksx2` and `txcallbacks` match ActiveRecord with the setting true on both sides.
 
-## 557. An around callback that does not yield, and when a parent is touched (XC, D2207)
+## 559. An around callback that does not yield, and when a parent is touched (XC, D2207)
 
 `around_save`, `around_create`, `around_update` and `around_destroy` have `_or_skip` forms whose callback returns
 `Yield::Run(after)` (what `around_*` does) or `Yield::Skip(after)`: Rails' `blk.call unless x`. A skip leaves the callbacks
