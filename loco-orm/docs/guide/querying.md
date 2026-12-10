@@ -9674,3 +9674,55 @@ a legacy row stored as `dune` is found by `"DUNE"`, a legacy row stored as `Arra
 ```rust,ignore
 let rows = Member::filter(Member::email.in_list(Encrypted::<EmailFolded>::candidates("DUNE"))).all(&db).await?;
 ```
+
+## §314 The encryption plumbing: byte codecs, scopes in sync code, key providers
+
+Most code meets encryption through `Encrypted<S>` and never touches the pieces below. They are public
+because an application with its own storage format, a KMS-backed key or a blocking caller needs them.
+
+**Stored forms.** `Encrypted::<S>::stored_forms(plain)` is the list of texts a lookup of `plain` could
+match in the table: the ciphertext of each key and, when the scheme supports unencrypted data, the clean text.
+`candidates` (§313) is the same list for a typed filter.
+
+**Text and serialized columns.** `TextCodec` is the trait a scheme names to store text some other way than
+Rails' JSON message (`Scheme::codec`, and `Scheme::previous_codecs` for the formats a table still holds).
+`EncryptedSerialized<T, S>` is the column type of a `serialize`d value: `T` is written as JSON and the JSON is
+encrypted. `declare_encrypted_attributes::<M>()` registers the encrypted columns of `M` for the dump and the
+query layer; every query on `M` calls it, so call it yourself only before a raw read.
+
+**Byte and JSON-byte columns.** `Encryptor::encrypt_bytes` / `decrypt_bytes` write a MessagePack message
+(a `bytea` or blob column); `encrypt_json_bytes` / `decrypt_json_bytes` write Rails' JSON message as bytes.
+`encrypt_via` / `decrypt_via` take the attribute's own key provider, and `decrypt_scheme` adds the attribute's
+own `support_unencrypted_data`.
+
+**Building an encryptor.** `Encryptor::with_providers(primary, deterministic, support_unencrypted, compress)`
+takes key providers instead of configured secrets, and `with_compressor::<C>(compress)` swaps the zlib
+compressor (Rails `compressor:`).
+
+**Scopes without `async`.** `with_encryption_context_sync`, `without_encryption_sync` and
+`protecting_encrypted_data_sync` are the blocking twins of the scope functions of §311. Inside a scope
+`EncryptionContext::current_mode()` answers the `Mode`: `Normal` encrypts and decrypts, `Null` passes values
+through both ways, `Protected` encrypts on write, returns stored text unread and refuses writes to encrypted
+attributes. `ensure_writable()` is the check a write makes; it returns an error in `Protected` mode.
+
+**Key providers.** A `KeyProvider` answers two questions: `encryption_key()` for a write and
+`decryption_keys(message)` for the keys a stored message may have been written with.
+`EnvelopeEncryptionKeyProvider::active_primary_key()` is the data key an envelope provider is currently
+writing with. `key_id(&key)` is the stable id a message header carries for a key.
+`ContentCodec` is what a provider's key is used with (build a message, open one, tell whether a text is
+one), and `encrypt_with(codec, provider, clear, deterministic)` / `decrypt_with(codec, provider, stored)` are
+the two functions that join a codec to a provider.
+
+```rust,ignore
+use loco_orm::encryption::Encryptor;
+use loco_orm::encryption_context::{self, ensure_writable, protecting_encrypted_data_sync, Mode};
+
+let enc = Encryptor::with_providers(primary, deterministic, false, true);
+let stored = enc.encrypt_bytes(b"pdf bytes", false, None)?;
+assert_eq!(enc.decrypt_bytes(&stored, false, None)?, b"pdf bytes");
+
+protecting_encrypted_data_sync(|| {
+    assert_eq!(encryption_context::current().current_mode(), Mode::Protected);
+    assert!(ensure_writable().is_err());
+});
+```

@@ -3595,3 +3595,4 @@ Encryption declaration listeners (RF, D981): `on_encrypted_attribute_declared` f
 Encrypted dump/load (RF, D981): `Encrypted<S>` serializes its ciphertext and deserializes by decrypting.
 Encrypted clean-text candidate (RF, D985): on a `DOWNCASE` scheme `Encrypted::candidates` downcases the plaintext candidate like Rails' clean-text previous type.
 Vault corpus app (RF, D985): `loco-orm-corpus/apps/vault` runs 11 encrypted-attribute steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL.
+- RF D987: `Fixtures::encrypted::<S>(column)` and `join_table`/`join_table_in`/`join_source_ref`/`join_target_ref` take typed columns/relations (no raw table/column strings); guide §314.

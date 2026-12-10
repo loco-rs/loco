@@ -79,10 +79,12 @@ added afterwards is replaced by what the Rust closure returns for the expression
 the result is read as YAML (so a tag can expand to one value or to whole rows). There is no
 scripting: a `<% .. %>` tag without `=` is an error rather than text.
 
-A join table with no model has a file too (Rails' `categories_posts.yml`):
-`join_table("cats_posts", yaml)` (or `join_table_in("cats_posts", dir)`) reads label ->
-columns, and every scalar is written as its YAML type. `join_ref("cats_posts", "post",
-"post_id")` makes the key `post` a label, written as `identify(label)`, so `post: welcome` points at
+A join table with no model has a file too (Rails' `categories_posts.yml`), named by the
+`has_and_belongs_to_many` relation that uses it: `join_table(Post::cats, yaml)` (or
+`join_table_in(Post::cats, dir)`) reads label -> columns, and every scalar is written as its YAML
+type. `join_source_ref(Post::cats, "post")` makes the key `post` a label for the column that points at
+the relation's own model (`post_id`), and `join_target_ref(Post::cats, "cat")` does the same for the
+column that points at the target (`cat_id`); each writes `identify(label)`, so `post: welcome` points at
 the `welcome` fixture of the posts table. The table's own `created_at` / `updated_at` /
 `created_on` / `updated_on` columns are filled with the load time unless the row gives them. Join
 rows are written after every model table and removed by `clear` before them. The columns are not

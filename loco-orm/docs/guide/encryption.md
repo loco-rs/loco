@@ -55,7 +55,7 @@ Option<bool>` overrides the config per attribute (`Some(false)` rejects plaintex
 
 ## 5. Fixtures
 
-`Fixtures::encrypted::<S>(table, column)` encrypts that column's YAML value on load (mappings
+`Fixtures::encrypted::<S>(Book::name)` encrypts that column's YAML value on load (mappings
 and sequences are stored as JSON text), so `Col.eq(Encrypted::<S>::new(..))` finds the row.
 
 ## 6. Not covered
