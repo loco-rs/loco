@@ -290,10 +290,21 @@ async fn l08(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
+    let customers: std::collections::HashMap<String, String> = Customer::query()
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|c| (c.custno.trim_end().to_string(), c.custname))
+        .collect();
     let mut out = Vec::new();
     for o in orders {
         let name = match &o.cust_no {
-            Some(k) => Some(Customer::find(k.clone(), db).await.unwrap().custname),
+            // D1357: GAP char_pg_bind. A `char = N` finder right-pads its value (D788) and binds
+            // it as text; PG then compares the trimmed bpchar column with the padded text and
+            // matches nothing. Until the finder binds as bpchar, resolve the customer from the
+            // loaded set by its trimmed key, as `includes(:cust_rel)` joins it. deferred(char_pg_bind)
+            Some(k) => customers.get(k.trim_end()).cloned(),
             None => None,
         };
         out.push(
