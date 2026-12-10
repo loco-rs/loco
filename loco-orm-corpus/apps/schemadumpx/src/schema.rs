@@ -29,13 +29,17 @@ impl Change for CreateSchemadumpx {
             t.string("labelled").null().comment("a comment");
         });
         s.add_index("sink", "s").unique().name("uniq_sink_s");
-        s.add_index("sink", ["i", "flag"].as_slice()).name("idx_sink_i_flag");
-        s.add_index("sink", "b").name("idx_sink_b_partial").where_("b IS NOT NULL");
+        s.add_index("sink", ["i", "flag"].as_slice())
+            .name("idx_sink_i_flag");
+        s.add_index("sink", "b")
+            .name("idx_sink_b_partial")
+            .where_("b IS NOT NULL");
         s.create_table("sink_parts", |t| {
             t.id();
             t.big_integer("sink_id");
             t.integer("qty").default(1);
-            t.foreign_key("sink_id", "sink", "id").on_delete(OnDelete::Cascade);
+            t.foreign_key("sink_id", "sink", "id")
+                .on_delete(OnDelete::Cascade);
             t.check("qty_positive", "qty > 0");
         });
     }
