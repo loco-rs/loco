@@ -106,6 +106,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
+    /// Rails `Model.filter_attributes`: the column names or name fragments the model filters, in order
+    /// (its own list, else the process-wide default; a typed pattern or proc has no name and is left out).
+    #[must_use]
+    fn filter_attributes() -> Vec<String> {
+        crate::filter::names_for::<Self>()
+    }
+
     /// The text `Debug` shows for the column's value (Rails `attribute_for_inspect`): `[FILTERED]` when a
     /// `filter_attributes` entry applies, else the value's `Debug` text; `"None"` for NULL.
     #[must_use]
@@ -609,6 +616,75 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         C: IntoCond<Self, I>,
     {
         Self::query().filter(condition)
+    }
+
+    /// `INNER JOIN` the target of a relation (Rails `Order.joins(:customer)`): `Self::query().join(..)`.
+    fn join<J, I>(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads>
+    where
+        J: crate::query::JoinArg<Self, I>,
+    {
+        Self::query().join(relation)
+    }
+
+    /// `LEFT JOIN` the target of a relation (Rails `left_joins`): `Self::query().left_join(..)`.
+    fn left_join<J, I>(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>
+    where
+        J: crate::query::JoinArg<Self, I>,
+    {
+        Self::query().left_join(relation)
+    }
+
+    /// Group the rows (Rails `Order.group(:status)`): `Self::query().group_by(..)`.
+    fn group_by<G, I>(keys: G) -> crate::query::Grouped<Self, Self>
+    where
+        G: crate::query::Projection<Self, I>,
+    {
+        Self::query().group_by(keys)
+    }
+
+    /// `SUM(expr)` over every row (Rails `Order.sum(:total)`); `None` over no rows.
+    fn sum<X, I, E>(
+        expr: X,
+        db: &E,
+    ) -> impl Future<Output = Result<Option<<X::Type as crate::expr::Summable>::Sum>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Type: crate::expr::Summable,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().sum(expr, db).await }
+    }
+
+    /// `MIN(expr)` over every row (Rails `minimum(:col)`); `None` over no rows.
+    fn minimum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().minimum(expr, db).await }
+    }
+
+    /// `MAX(expr)` over every row (Rails `maximum(:col)`); `None` over no rows.
+    fn maximum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().maximum(expr, db).await }
+    }
+
+    /// `AVG(expr)` over every row as a double (Rails `average(:col)`); `None` over no rows.
+    fn average<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<f64>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Type: crate::expr::Summable,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().average(expr, db).await }
     }
 
     /// A query that matches nothing and sends no SQL.
@@ -1514,7 +1590,8 @@ pub trait Record: Keyed {
         crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
     }
 
-    /// Start a changeset for this record.
+    /// Start a changeset for this record. Takes the record by value: `update` returns the
+    /// new one, so read any field you still need from the old record first (or `clone()` it).
     fn change(self) -> Self::Changes<OneRow>
     where
         Self: Writable,
@@ -1522,7 +1599,7 @@ pub trait Record: Keyed {
         Changes::for_record(self).into()
     }
 
-    /// Delete this row.
+    /// Delete this row. Takes the record by value: copy its `id` first if you still need it.
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,

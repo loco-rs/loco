@@ -143,6 +143,7 @@ pub use query::{
     OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped,
     Select, TableAlias, Unscope,
 };
+pub use query::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term as KeysetTerm};
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
 pub use types::{
@@ -172,11 +173,13 @@ pub mod prelude {
     pub use crate::load::Nested;
     pub use crate::load::Preloader;
     pub use crate::model::{Callbacks, Draft, Op};
-    pub use crate::query::{OrNew, Page, Query, Writes};
+    pub use crate::query::{Keyset, KeysetPage, OrNew, Page, Query, Writes};
+    pub use crate::raw;
     pub use crate::serialized::{AsText, Serialized, SerializedBlob};
     pub use crate::types::{
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
+    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum};
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;

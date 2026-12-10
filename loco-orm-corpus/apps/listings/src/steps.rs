@@ -4,10 +4,10 @@
 use std::future::Future;
 use std::pin::Pin;
 
+use loco_orm::expr::JsonPath;
 use loco_orm::pg::*;
 use loco_orm::prelude::*;
 use loco_orm::sql::*;
-use loco_orm::expr::JsonPath;
 use loco_orm::Dialect;
 use serde_json::{json, Value};
 
@@ -168,13 +168,21 @@ async fn r05(db: &Db) -> Value {
                     .order_by((PriceChange::changed_at, PriceChange::id)),
             ),
         ))
-        .order_by((PriceChange::listing_id, PriceChange::changed_at, PriceChange::id))
+        .order_by((
+            PriceChange::listing_id,
+            PriceChange::changed_at,
+            PriceChange::id,
+        ))
         .all(db)
         .await
         .unwrap();
     json!(rows
         .iter()
-        .filter_map(|r| r.2.filter(|prev| *prev > r.1).map(|prev| json!([r.0.into_inner(), prev, r.1])))
+        .filter_map(|r| r.2.filter(|prev| *prev > r.1).map(|prev| json!([
+            r.0.into_inner(),
+            prev,
+            r.1
+        ])))
         .collect::<Vec<_>>())
 }
 
@@ -184,7 +192,9 @@ async fn r06(db: &Db) -> Value {
         SavedSearch::new()
             .owner("ines")
             .name(name.to_owned())
-            .criteria(Json(json!({"city": "Lisbon", "min_beds": 2, "tags": ["terrace"]})))
+            .criteria(Json(
+                json!({"city": "Lisbon", "min_beds": 2, "tags": ["terrace"]}),
+            ))
             .created_at(now())
             .create(db)
     };
@@ -204,7 +214,11 @@ async fn r06(db: &Db) -> Value {
 
 /// R07 run every saved search: its criteria become typed filters.
 async fn r07(db: &Db) -> Value {
-    let all: Vec<SavedSearch> = SavedSearch::query().order_by(SavedSearch::id).all(db).await.unwrap();
+    let all: Vec<SavedSearch> = SavedSearch::query()
+        .order_by(SavedSearch::id)
+        .all(db)
+        .await
+        .unwrap();
     let mut out = Vec::new();
     for s in &all {
         let c = &s.criteria.0;
@@ -221,8 +235,12 @@ async fn r07(db: &Db) -> Value {
         if let Some(b) = c["min_beds"].as_i64() {
             cond = cond & Listing::beds.ge(b as i32);
         }
-        let hits: Vec<Id<Listing>> =
-            Listing::filter(cond).order_by(Listing::id).select(Listing::id).all(db).await.unwrap();
+        let hits: Vec<Id<Listing>> = Listing::filter(cond)
+            .order_by(Listing::id)
+            .select(Listing::id)
+            .all(db)
+            .await
+            .unwrap();
         out.push(json!({"search": s.name, "listings": ids(&hits)}));
     }
     json!(out)
@@ -237,18 +255,23 @@ async fn r08(db: &Db) -> Value {
             .all(db)
             .await
             .unwrap();
-    let cap: Vec<Id<SavedSearch>> =
-        SavedSearch::filter(SavedSearch::criteria.number_at(&["max_price"]).le(30_000_000.0))
-            .order_by(SavedSearch::id)
-            .select(SavedSearch::id)
-            .all(db)
-            .await
-            .unwrap();
-    let contains = SavedSearch::filter(SavedSearch::criteria.contains(Json(json!({"city": "Porto", "tags": ["lift"]}))))
-        .order_by(SavedSearch::id)
-        .select(SavedSearch::id)
-        .all(db)
-        .await;
+    let cap: Vec<Id<SavedSearch>> = SavedSearch::filter(
+        SavedSearch::criteria
+            .number_at(&["max_price"])
+            .le(30_000_000.0),
+    )
+    .order_by(SavedSearch::id)
+    .select(SavedSearch::id)
+    .all(db)
+    .await
+    .unwrap();
+    let contains = SavedSearch::filter(
+        SavedSearch::criteria.contains(Json(json!({"city": "Porto", "tags": ["lift"]}))),
+    )
+    .order_by(SavedSearch::id)
+    .select(SavedSearch::id)
+    .all(db)
+    .await;
     json!({
         "barcelona": by_city.iter().map(|i| i.into_inner()).collect::<Vec<_>>(),
         "cheap": cap.iter().map(|i| i.into_inner()).collect::<Vec<_>>(),
@@ -264,22 +287,33 @@ fn span(a: &str, b: &str) -> PgRange<Timestamp> {
 }
 
 async fn avail_rows(db: &Db) -> Value {
-    let rows: Vec<(Id<Availability>, Id<Listing>, String, Option<Timestamp>, Option<Timestamp>)> =
-        Availability::query()
-            .order_by(Availability::id)
-            .select((
-                Availability::id,
-                Availability::listing_id,
-                Availability::kind,
-                Availability::period.lower_bound(),
-                Availability::period.upper_bound(),
-            ))
-            .all(db)
-            .await
-            .unwrap();
+    let rows: Vec<(
+        Id<Availability>,
+        Id<Listing>,
+        String,
+        Option<Timestamp>,
+        Option<Timestamp>,
+    )> = Availability::query()
+        .order_by(Availability::id)
+        .select((
+            Availability::id,
+            Availability::listing_id,
+            Availability::kind,
+            Availability::period.lower_bound(),
+            Availability::period.upper_bound(),
+        ))
+        .all(db)
+        .await
+        .unwrap();
     json!(rows
         .iter()
-        .map(|r| json!([r.0.into_inner(), r.1.into_inner(), r.2, r.3.map(ts), r.4.map(ts)]))
+        .map(|r| json!([
+            r.0.into_inner(),
+            r.1.into_inner(),
+            r.2,
+            r.3.map(ts),
+            r.4.map(ts)
+        ]))
         .collect::<Vec<_>>())
 }
 
@@ -294,7 +328,13 @@ async fn r09(db: &Db) -> Value {
         (2, "blocked", "2026-05-05T00:00:00Z", "2026-05-15T00:00:00Z"),
         (3, "booked", "2026-06-01T00:00:00Z", "2026-06-08T00:00:00Z"),
     ] {
-        Availability::new().listing_id(lid(l)).kind(k).period(span(a, b)).create(db).await.unwrap();
+        Availability::new()
+            .listing_id(lid(l))
+            .kind(k)
+            .period(span(a, b))
+            .create(db)
+            .await
+            .unwrap();
     }
     avail_rows(db).await
 }
@@ -305,12 +345,13 @@ async fn r10(db: &Db) -> Value {
         return n_a();
     }
     let want = || span("2026-05-08T00:00:00Z", "2026-05-12T00:00:00Z");
-    let clash: Vec<(Id<Availability>, Id<Listing>)> = Availability::filter(Availability::period.overlaps(want()))
-        .order_by(Availability::id)
-        .select((Availability::id, Availability::listing_id))
-        .all(db)
-        .await
-        .unwrap();
+    let clash: Vec<(Id<Availability>, Id<Listing>)> =
+        Availability::filter(Availability::period.overlaps(want()))
+            .order_by(Availability::id)
+            .select((Availability::id, Availability::listing_id))
+            .all(db)
+            .await
+            .unwrap();
     let busy: Vec<Id<Listing>> = clash.iter().map(|c| c.1).collect();
     let free: Vec<Id<Listing>> = Listing::filter(
         Listing::city.eq("Lisbon") & Listing::status.eq("active") & Listing::id.not_in_list(busy),
@@ -351,7 +392,9 @@ async fn r11(db: &Db) -> Value {
         .await;
     let label = |r: Result<Availability, loco_orm::Error>| match r {
         Ok(a) => json!(a.id.into_inner()),
-        Err(e) => json!({"error": if matches!(e, loco_orm::Error::ExclusionViolation(_)) { "conflict" } else { e.label() }}),
+        Err(e) => {
+            json!({"error": if matches!(e, loco_orm::Error::ExclusionViolation(_)) { "conflict" } else { e.label() }})
+        }
     };
     json!({
         "clash": label(clash),
@@ -367,8 +410,12 @@ async fn r12(db: &Db) -> Value {
         return n_a();
     }
     let pick = |c: Cond<Availability>| async move {
-        let v: Vec<Id<Availability>> =
-            Availability::filter(c).order_by(Availability::id).select(Availability::id).all(db).await.unwrap();
+        let v: Vec<Id<Availability>> = Availability::filter(c)
+            .order_by(Availability::id)
+            .select(Availability::id)
+            .all(db)
+            .await
+            .unwrap();
         v.iter().map(|i| i.into_inner()).collect::<Vec<_>>()
     };
     json!({
@@ -384,7 +431,11 @@ async fn r13(db: &Db) -> Value {
     if !is_pg(db) {
         return n_a();
     }
-    let all: Vec<Listing> = Listing::query().order_by(Listing::id).all(db).await.unwrap();
+    let all: Vec<Listing> = Listing::query()
+        .order_by(Listing::id)
+        .all(db)
+        .await
+        .unwrap();
     for l in &all {
         ListingGeo::new()
             .listing_id(l.id)
@@ -398,13 +449,17 @@ async fn r13(db: &Db) -> Value {
             .unwrap();
     }
     let ids_of = |v: Vec<Id<Listing>>| ids(&v);
-    let around: Vec<Id<Listing>> = ListingGeo::filter(ListingGeo::area.contains_point(Point::new(-9.14, 38.70)))
-        .order_by(ListingGeo::listing_id)
-        .select(ListingGeo::listing_id)
-        .all(db)
-        .await
-        .unwrap();
-    let viewport = Box2D { upper_right: Point::new(-9.10, 38.72), lower_left: Point::new(-9.25, 38.68) };
+    let around: Vec<Id<Listing>> =
+        ListingGeo::filter(ListingGeo::area.contains_point(Point::new(-9.14, 38.70)))
+            .order_by(ListingGeo::listing_id)
+            .select(ListingGeo::listing_id)
+            .all(db)
+            .await
+            .unwrap();
+    let viewport = Box2D {
+        upper_right: Point::new(-9.10, 38.72),
+        lower_left: Point::new(-9.25, 38.68),
+    };
     let inside: Vec<Id<Listing>> = ListingGeo::filter(ListingGeo::loc.lies_in(viewport))
         .order_by(ListingGeo::listing_id)
         .select(ListingGeo::listing_id)
@@ -418,7 +473,10 @@ async fn r13(db: &Db) -> Value {
         .await
         .unwrap();
     let nearest: Vec<Id<Listing>> = ListingGeo::query()
-        .order_by((ListingGeo::loc.distance(Point::new(-9.14, 38.71)), ListingGeo::listing_id))
+        .order_by((
+            ListingGeo::loc.distance(Point::new(-9.14, 38.71)),
+            ListingGeo::listing_id,
+        ))
         .limit(3)
         .select(ListingGeo::listing_id)
         .all(db)

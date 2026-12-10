@@ -1470,6 +1470,9 @@ fn element_bind(element: Element, item: &Yaml) -> std::result::Result<Bind, ()> 
         Element::Double => Bind::F64(item.as_f64().ok_or(())?),
         Element::Text => Bind::Text(scalar_text(item).ok_or(())?),
         Element::Uuid => Bind::Uuid(item.as_str().ok_or(())?.parse().map_err(|_| ())?),
+        Element::Json => {
+            Bind::Json(serde_json::from_str(&scalar_text(item).ok_or(())?).map_err(|_| ())?)
+        }
     })
 }
 

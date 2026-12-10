@@ -736,6 +736,14 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - pg-session-variables / pg-deferred-constraints (BK, D889): library support landed with tests; the 10 rows cannot be re-statused without recorded traces for adapters/postgresql/connection_test and deferred_constraints_test (writes under oracle/ are off limits to this unit). database-tasks/structure-dump still have no traces for rake/active_schema/postgresql_adapter (D885).
 - D890 (BK): database-tasks and structure-dump were already built (ST D1003-D1005); added typed env/flags passthrough and tests; rows stay deferred (no traces).
 | statement-timeout | SA | CLOSED, no new code (D949 not needed): the typed knob already exists (`ConnectOptions::statement_timeout`, `TxOptions::statement_timeout`, `Error::StatementTimeout`; PG enforced, `Error::Unsupported` on SQLite); analytics.19 runs on SQLite where neither side has a timeout | kpi15_faults.rs |
+- D908 (CM): `encryption` bucket partly built: `loco_orm::Encrypted<S>` (deterministic + non-deterministic, config keys, rotation, unencrypted-data support). Still unbuilt: key-provider classes, `with_encryption_context`, MessagePack, uniqueness on encrypted columns; rows stay `deferred(encryption)`.
+- D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
+- D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
+- D913 (CM): pg-extensions covered by tests/pg_extensions.rs (9 rows); manifest rows unchanged.
+- D914 (CM): validate_* migration ops have a no-op inverse; pg_invertible.rs covers 3 rows; manifest rows unchanged.
+- D915 (CM): pg::Oid / t.oid() added; pg_oid.rs covers 2 rows; manifest rows unchanged.
+- D916 (CM): pk_and_sequence_for / set_pk_sequence / reset_pk_sequence added; pg_sequences.rs covers 2 rows; manifest rows unchanged.
+- D917 (CM): ConnectOptions::prepared_statements(false) + Db::prepared_statements_enabled(); pg_prepared_statements.rs covers 1 row; manifest row unchanged.
 | scalar-subquery-set | SA | CLOSED (D947): `Correlated::scalar` and `seconds_between` built; analytics.36 typed | D947 |
 - D908 (CM): `encryption` bucket partly built: `loco_orm::Encrypted<S>` (deterministic + non-deterministic, config keys, rotation, unencrypted-data support). Still unbuilt: key-provider classes, `with_encryption_context`, MessagePack, uniqueness on encrypted columns; rows stay `deferred(encryption)`.
 - D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
@@ -757,6 +765,10 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | unsaved-owner | SA | CLOSED (D950): `Graph::includes` built; the other ten behaviours already had typed spellings (`has_many`, `attached`, `detach`, `related`); statuses stay deferred(unsaved-owner) per D960 | D950 |
 | generated-columns | SA | CLOSED (D951): virtual and stored generated columns in the migration DSL, reflected, dumped, read-only on write; manifest statuses stay deferred(generated-columns) per D960 | D951 |
 | db-error-classes | SA | CLOSED (D952): classes already typed; tests drive every scenario incl. savepoints; manifest statuses stay deferred(db-error-classes) per D960 | D952 |
+| pg-schema-qualified | EA | BUILT (D694): quoted parts, qualified rename_table, join tables, index/FK ops; statuses stay deferred(pg-schema-qualified) per D960 | D694 |
+| order-by-aggregate | EA | OPEN (D696): a grouped query cannot be ordered by an aggregate (`count_of(..).desc()`); apps sort the grouped rows in Rust; would be `deferred(order-by-aggregate)` | D696 |
+| order-by-aggregate | EA | CLOSED (D697): `Grouped::order_by` takes grouped columns and aggregates; tested on SQLite and PG | D697 |
+| kpi12-ctx | CM | PARTIAL (D918): 14 of 22 contexts now execute the find/write battery; conc.*, tx.failed, cancel, stream.interleaved, stmt_cache.evict, tz.non_utc remain | D918 |
 | pg-extensions | SA | CLOSED (D953): schema-qualified enable/disable, extensions() reflection, extension_enabled; manifest statuses stay deferred(pg-extensions) per D960 | D953 |
 | pg-foreign-table | SA | CLOSED (D954): foreign_tables / foreign_table_exists reflection, data_source_exists includes them; manifest statuses stay deferred(pg-foreign-table) per D960 | D954 |
 | pg-enum-ddl | SA | CLOSED (D955): drop_enum_if_exists, schema-qualified table_exists, reversible enum steps tested; manifest statuses stay deferred(pg-enum-ddl) per D960 | D955 |
@@ -811,3 +823,13 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 
 ## D936 (CO): x1_features postgres isolation
 The `x1_features::postgres` dump check failed whenever another test left an extension (`postgres_fdw`, from `pg_foreign_table`) in the shared test database, because the dump lists the database's extensions. The test now creates and drops its own database (`DatabaseTasks::create`/`drop`). Test-only change; 3 consecutive runs 7/7.
+| querying | `circular-join-alias` CLOSED (EA, D698): `join` / `left_join` of a relation whose target is the query's own table (`Shop.joins(items: :shop)`, `Shop.joins(:parent)`) read it under `<table>_<n>`; typed columns of that table keep naming the root, `join_alias` filters the aliased read; `eager_load` over the root table is unchanged | n/a | n/a | D698 |
+| sqlite-extract | SA | CLOSED (D956): extract on SQLite via strftime/date; found by the library workload | D956 |
+| pg-schema-qualified | EA | BUILT (D694): quoted parts, qualified rename_table, join tables, index/FK ops; statuses stay deferred(pg-schema-qualified) per D960 | D694 |
+| pg-session-variables, pg-deferred-constraints | BK | no traces yet; library support tested (D889); rows stay deferred | D1450 |
+| pg-extensions | SA | CLOSED (D953): schema-qualified enable/disable, extensions() reflection, extension_enabled; manifest statuses stay deferred(pg-extensions) per D960 | D953 |
+| pg-foreign-table | SA | CLOSED (D954): foreign_tables / foreign_table_exists reflection, data_source_exists includes them; manifest statuses stay deferred(pg-foreign-table) per D960 | D954 |
+| pg-enum-ddl | SA | CLOSED (D955): drop_enum_if_exists, schema-qualified table_exists, reversible enum steps tested; manifest statuses stay deferred(pg-enum-ddl) per D960 | D955 |
+| sqlite-extract | SA | CLOSED (D956): extract on SQLite via strftime/date; found by the library workload | D956 |
+| kpi12-ctx | CM | PARTIAL (D918): 14 of 22 contexts now execute the find/write battery; conc.*, tx.failed, cancel, stream.interleaved, stmt_cache.evict, tz.non_utc remain | D918 |
+| order-by-aggregate | EA | OPEN (D696): a grouped query cannot be ordered by an aggregate (`count_of(..).desc()`); apps sort the grouped rows in Rust; would be `deferred(order-by-aggregate)` | D696 |

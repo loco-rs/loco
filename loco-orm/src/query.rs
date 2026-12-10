@@ -4,6 +4,8 @@
 mod alias;
 mod batches;
 mod compose;
+mod keyset;
+pub use keyset::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term};
 pub(crate) mod disabled;
 mod load_async;
 mod loaded;

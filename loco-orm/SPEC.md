@@ -645,7 +645,7 @@ without `group_by`, which is sent because it returns one row (D68.25)); `not_in_
 constant true. A list longer than the dialect's bind limit is sent as **one** bind
 (§13, "long lists"), never as an error.
 
-Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`. One tuple renders as `a = ? AND b = ?` (`NOT (..)` for `not_in_list`), as Rails does; two or more stay `(a, b) IN (..)` (D394).
+Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`. One tuple renders as `a = ? AND b = ?` (`NOT (..)` for `not_in_list`), as Rails does; two or more stay `(a, b) IN (..)` (D394). `gt`, `ge`, `lt` and `le` compare a tuple with one tuple of values as a row value, `(a, b) > (?, ?)`: the keyset predicate (D1155, guide §410).
 
 ### 3.3 Conditions
 
@@ -3581,7 +3581,7 @@ Database tasks (ST, D1005, guide §177): create/drop return acted-or-not, Postgr
 hstore keys and edits (RF, D969): `has_all_keys`, `has_any_key`, `merge`, `without_key` on hstore columns, `Hstore` helpers; update_all edits keys in place (PG only, SQLite `Unsupported`).
 SQLite connection settings (RF, D970): shared cache, read uncommitted and strict strings are PY's D666/D668 (merged); `tests/d970_sqlite_config.rs` checks them with encoding and `lock_timeout`.
 PostgreSQL type reflection (RF, D971): `DbColumn::pg_kind() -> Option<PgKind>` names each PG-only type (point .. daterange, bit, citext, hstore); `array` flags arrays.
-tsvector, domains and advisory locks (HP, D1151–D1153, guide §183): `Tsvector` (`t.tsvector`, text form, positions/weights kept), `create_domain`/`drop_domain` migration ops (PG only), `raw::try_advisory_lock`/`raw::advisory_unlock` on a pinned `Connection`; loco-orm-level tests `d1151_tsvector`, `d1152_pg_domain`, `d1153_advisory_lock`; Rails manifest rows untouched (D960).
+tsvector, domains and advisory locks (HP, D1151–D1153, guide §183): `Tsvector` (`t.tsvector`, text form, positions/weights kept), `create_domain`/`drop_domain` migration ops (PG only), tests for the existing `Connection::advisory_lock`/`release_advisory_lock`; loco-orm-level tests `d1151_tsvector`, `d1152_pg_domain`, `d1153_advisory_lock`; Rails manifest rows untouched (D960).
 Encrypted ignore_case (RF, D972): `IgnoreCase<Folded, Original>::{pair, query, queries, read}` ties the downcased queryable column to its `original_*` sibling.
 Encryption row tests (RF, D973): `tests/crypto_messages.rs` (16) and `tests/d973_unencrypted.rs` (2) cover message, properties, serializer and `support_unencrypted_data` rows.
 Protected mode (RF, D979): `protecting_encrypted_data` refuses writes that set an encrypted column (Validation) and `encrypt`/`decrypt` (Configuration).

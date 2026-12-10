@@ -214,8 +214,8 @@ async fn guide_composite_delete_page(db: &Db) -> Result<()> {
 }
 
 /// `Author.distinct.delete_all` selects rows that are not rows of the table: refused as
-/// `Unsupported` (Rails: `ActiveRecordError`). A CTE relation's `delete_all` is supported (D925, the
-/// filter reads the CTE), so one with no filter is the unfiltered write it is: `UnfilteredWrite`.
+/// `Unsupported` (Rails: `ActiveRecordError`). A CTE query's `delete_all` leads the `DELETE` with
+/// the `WITH` since D924, so with no filter it is refused as any unfiltered bulk write.
 async fn guide_unpermitted_delete_page(db: &Db) -> Result<()> {
     let distinct = Book::query().distinct().delete_all(db).await;
     assert!(
