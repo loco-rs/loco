@@ -83,17 +83,24 @@ fn strict(s: &mut Schema) {
     s.change_table("posts", |t| t.remove("nope"));
 }
 
+/// Rails' own answer to `if_exists` / `if_not_exists` in a `change_table` block: a
+/// conditional clause, `t.remove(..) if t.column_exists?(..)`.
 fn guarded(s: &mut Schema) {
     s.change_table("posts", |t| {
-        t.remove_if_exists("nope");
-        t.remove_if_exists("title");
-        t.string("slug").null().if_not_exists();
-        t.string("title2").null().if_not_exists();
+        if t.column_exists("nope") {
+            t.remove("nope");
+        }
+        if t.column_exists("title") {
+            t.remove("title");
+        }
+        if !t.column_exists("slug") {
+            t.string("slug").null();
+        }
     });
 }
 
 #[tokio::test]
-async fn remove_if_exists_and_add_if_not_exists_in_a_change_table_block() {
+async fn conditional_clause_guards_a_change_table_block() {
     for db in dbs("ar_change_table_guard").await {
         let m = Migrator::new(&db, two(F(base), F(guarded)));
         m.up_to(1).await.unwrap();
@@ -102,7 +109,7 @@ async fn remove_if_exists_and_add_if_not_exists_in_a_change_table_block() {
         let cols = columns(&db).await;
         assert!(!cols.contains(&"title".to_owned()), "{cols:?}");
         assert!(cols.contains(&"slug".to_owned()), "{cols:?}");
-        // Without `if_exists`, removing a missing column fails (below).
+        // Without the conditional, removing a missing column fails (below).
     }
     for db in dbs("ar_change_table_strict").await {
         // SQLite rebuilds the table, which does not look at what it drops.
@@ -115,5 +122,64 @@ async fn remove_if_exists_and_add_if_not_exists_in_a_change_table_block() {
             .unwrap();
         let r = Migrator::new(&db, two(F(base), F(strict))).up().await;
         assert!(r.is_err(), "{:?} {:?}", db.dialect(), columns(&db).await);
+    }
+}
+
+fn index_if_not_exists(s: &mut Schema) {
+    s.change_table("posts", |t| {
+        t.index("title").if_not_exists();
+    });
+}
+
+fn remove_index_if_exists(s: &mut Schema) {
+    s.change_table("posts", |t| {
+        t.remove_index("title").if_exists();
+    });
+}
+
+fn foreign_key_if_not_exists(s: &mut Schema) {
+    s.change_table("posts", |t| {
+        t.foreign_key_to("users").if_not_exists();
+    });
+}
+
+fn reference_if_not_exists(s: &mut Schema) {
+    s.change_table("posts", |t| {
+        t.references("editor_id", "users").if_not_exists();
+    });
+}
+
+fn remove_reference_if_exists(s: &mut Schema) {
+    s.change_table("posts", |t| {
+        t.remove_reference("user_id", "users").if_exists();
+    });
+}
+
+/// Rails `Table#index`, `#references`, `#remove_references`, `#foreign_key`,
+/// `#remove_index` (schema_definitions.rb) call `raise_on_if_exist_options`: the
+/// options are an ArgumentError inside `change_table` ("Option if_not_exists will be
+/// ignored"), while `Schema::add_index(..).if_not_exists()` and friends keep them.
+#[tokio::test]
+async fn change_table_refuses_if_exists_options_like_rails() {
+    let cases: [(&str, fn(&mut Schema), &str); 5] = [
+        ("index", index_if_not_exists, "if_not_exists"),
+        ("remove_index", remove_index_if_exists, "if_exists"),
+        ("foreign_key", foreign_key_if_not_exists, "if_not_exists"),
+        ("references", reference_if_not_exists, "if_not_exists"),
+        ("remove_references", remove_reference_if_exists, "if_exists"),
+    ];
+    for (what, step, option) in cases {
+        for db in dbs("ar_change_table_refuse").await {
+            let err = Migrator::new(&db, two(F(base), F(step)))
+                .up()
+                .await
+                .expect_err(what)
+                .to_string();
+            assert!(
+                err.contains(&format!("Option {option} will be ignored")),
+                "{what} {:?}: {err}",
+                db.dialect()
+            );
+        }
     }
 }

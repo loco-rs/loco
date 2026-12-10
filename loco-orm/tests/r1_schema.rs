@@ -524,7 +524,7 @@ async fn guide_example_runs() {
         s.change_table("books", |t| {
             t.remove_check("pages_positive", "pages > 0");
             t.remove_foreign_key_to("publishers");
-            t.remove_index("isbn").if_exists();
+            t.remove_index("isbn");
         });
     }
     for db in dbs("r1_guide").await {

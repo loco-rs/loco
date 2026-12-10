@@ -327,7 +327,7 @@ s.add_foreign_key_to("books", "authors")
 s.change_table("books", |t| {
     t.remove_check("pages_positive", "pages > 0");
     t.remove_foreign_key_to("publishers");
-    t.remove_index("isbn").if_exists();
+    t.remove_index("isbn");
 });
 # }
 ```
@@ -343,9 +343,12 @@ table)` (Rails `t.remove_references` / `t.remove_belongs_to`: foreign key, index
 with so the inverse can put them back) and the three column changes of §3.8:
 `t.change(column, |c| …)` (with `.from(|c| …)` to make it reversible),
 `t.change_default(column, from, to)` and `t.change_null(column, nullable)` (with
-`.backfill(value)`). `t.remove_if_exists(name)` does nothing when the column is absent, and a column
-added in the block with `.if_not_exists()` (`t.string("slug").null().if_not_exists();`) is skipped when it is
-already there. Removing a column that does not exist is an error on PostgreSQL (SQLite rebuilds the table and does not check). Each call is recorded as its own operation, in order
+`.backfill(value)`). Rails refuses `if_exists` / `if_not_exists` inside a `change_table` block
+(`Table#remove`, `#column`, `#index`, `#references`, `#foreign_key` raise "Option if_not_exists will be
+ignored"), and so does loco-orm: a column builder has no such method, and the option on an index, reference
+or foreign key made in a block is an error when the migration runs. Write Rails' conditional clause instead:
+`if t.column_exists("slug") { t.remove("slug"); }`. The `Schema` forms keep the options
+(`add_column_if_not_exists`, `remove_column_if_exists`, `add_index(..).if_not_exists()`). Removing a column that does not exist is an error on PostgreSQL (SQLite rebuilds the table and does not check). Each call is recorded as its own operation, in order
 (`s.operations()` lists them):
 
 ```rust

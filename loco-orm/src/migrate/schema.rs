@@ -234,8 +234,6 @@ pub struct ColumnBuilder {
     pub(crate) def: ColumnDef,
     index: bool,
     typed: bool,
-    /// `if_not_exists`: skip the add when the column is already there (`change_table`).
-    skip_if_present: bool,
     errors: Vec<String>,
 }
 
@@ -369,7 +367,6 @@ impl ColumnBuilder {
             def: ColumnDef::new(name, ty),
             index: false,
             typed: true,
-            skip_if_present: false,
             errors: Vec::new(),
         }
     }
@@ -378,13 +375,6 @@ impl ColumnBuilder {
         let mut column = Self::new(name, ColType::Text);
         column.typed = false;
         column
-    }
-
-    /// `if_not_exists: true` on a `change_table` column: does nothing when the column is
-    /// already there (PostgreSQL `ADD COLUMN IF NOT EXISTS`), and so does its inverse then.
-    pub const fn if_not_exists(&mut self) -> &mut Self {
-        self.skip_if_present = true;
-        self
     }
 
     fn set_type(&mut self, ty: ColType) -> &mut Self {
@@ -1451,7 +1441,7 @@ enum TableItem {
     RemoveMorph(usize),
     RemoveReference(usize),
     RemoveTimestamps(usize),
-    Remove(String, bool),
+    Remove(String),
     Rename(String, String),
     RenameIndex(String, String),
     Change(usize),
@@ -1602,7 +1592,7 @@ impl TableBuilder {
                     set.remove(&m.kind.def.name);
                     set.remove(&m.id.def.name);
                 }
-                TableItem::Remove(name, _) => {
+                TableItem::Remove(name) => {
                     set.remove(name);
                 }
                 TableItem::Rename(from, to) => {
@@ -2045,13 +2035,7 @@ impl TableBuilder {
 
     /// `change_table` only: remove a column (irreversible).
     pub fn remove(&mut self, name: &str) {
-        self.items.push(TableItem::Remove(name.to_owned(), false));
-    }
-
-    /// `change_table` only: remove a column if it exists (Rails `t.remove(.., if_exists: true)`);
-    /// does nothing when it is not there. Irreversible.
-    pub fn remove_if_exists(&mut self, name: &str) {
-        self.items.push(TableItem::Remove(name.to_owned(), true));
+        self.items.push(TableItem::Remove(name.to_owned()));
     }
 
     /// `change_table` only: rename a column.
@@ -2218,8 +2202,39 @@ impl TableBuilder {
         (def, indexes)
     }
 
+    /// Rails `raise_on_if_exist_options`: a `change_table` block refuses `if_exists` and
+    /// `if_not_exists` on a column, index, reference or foreign key (the migration's own
+    /// `add_index`, `add_reference`, `add_column_if_not_exists` and `remove_column_if_exists`
+    /// take them); the conditional is the caller's, as `t.column(..) unless t.column_exists?(..)`.
+    fn refuse_conditionals(&self, errors: &mut Vec<String>) {
+        for item in &self.items {
+            let option = match item {
+                TableItem::Reference(i) if self.references[*i].if_exists => "if_not_exists",
+                TableItem::RemoveReference(i) if self.references[*i].if_exists => {
+                    "if_exists"
+                }
+                TableItem::Index(i) if self.indexes[*i].def.if_exists => "if_not_exists",
+                TableItem::RemoveIndex(i) if self.indexes[*i].def.if_exists => "if_exists",
+                TableItem::ForeignKey(i) if self.foreign_keys[*i].def.if_exists => "if_not_exists",
+                TableItem::RemoveForeignKey(i) if self.foreign_keys[*i].def.if_exists => {
+                    "if_exists"
+                }
+                _ => continue,
+            };
+            let conditional = if option == "if_exists" { "if" } else { "unless" };
+            errors.push(format!(
+                "change_table {}: Option {option} will be ignored. If you are calling an \
+                 expression like `t.column(.., {option}: true)` from inside a change_table \
+                 block, try a conditional clause instead, as in `t.column(..) {conditional} \
+                 t.column_exists?(..)`",
+                self.name
+            ));
+        }
+    }
+
     fn change_ops(&self, errors: &mut Vec<String>) -> Vec<Op> {
         errors.extend(self.errors.iter().cloned());
+        self.refuse_conditionals(errors);
         let table = self.name.as_str();
         let mut ops = Vec::new();
         for item in &self.items {
@@ -2270,9 +2285,8 @@ impl TableBuilder {
                     exclusion_op(&self.exclusions[*i], *add, *by_name)
                 }
                 TableItem::Column(i) => {
-                    let skip = self.columns[*i].skip_if_present;
                     let (column, index) = self.columns[*i].finish(table, errors);
-                    add_column_op(table, column, index, skip)
+                    add_column_op(table, column, index, false)
                 }
                 TableItem::Reference(i) => {
                     let reference = &self.references[*i];
@@ -2296,7 +2310,7 @@ impl TableBuilder {
                 }
                 TableItem::ValidateCheck(name) => validate_check_op(table, name),
                 TableItem::ValidateConstraint(name) => validate_constraint_op(table, name),
-                TableItem::Remove(name, skip) => remove_column_op(table, name, *skip),
+                TableItem::Remove(name) => remove_column_op(table, name, false),
                 TableItem::Rename(from, to) => rename_column_op(table, from, to),
                 TableItem::RenameIndex(from, to) => rename_index_op(table, from, to),
                 TableItem::Change(i) => self.changes[*i].op(errors),
