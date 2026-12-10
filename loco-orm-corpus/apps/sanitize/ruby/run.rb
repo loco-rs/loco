@@ -68,8 +68,8 @@ end
 
 STEPS["S07"] = lambda do
   {
-    field: Item.sanitize_sql_for_order(["field(id, ?)", [3, 1, 2]]).to_s,
-    desc: Item.sanitize_sql_for_order(["name = ? DESC", "x"]).to_s
+    field: Item.sanitize_sql_for_order([Arel.sql("field(id, ?)"), [3, 1, 2]]).to_s,
+    desc: Item.sanitize_sql_for_order([Arel.sql("name = ? DESC"), "x"]).to_s
   }
 end
 

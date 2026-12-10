@@ -973,7 +973,7 @@ impl RawCond {
     }
 
     /// Bind the next `?` to a list: it becomes `?, ?, ?` (Rails `where("id IN (?)", [1, 2, 3])`,
-    /// written `1, 2, 3`); an empty list is `NULL`.
+    /// written `1, 2, 3` in a condition and `1,2,3` by `sanitized`); an empty list is `NULL`.
     #[must_use]
     pub fn bind_list<T: SqlType>(mut self, values: impl IntoIterator<Item = T>) -> Self {
         self.pieces
@@ -1017,7 +1017,7 @@ impl RawCond {
 
     /// The text with every `:name` written as `?` and every list expanded, and the binds in
     /// the order the `?` appear.
-    fn expand(self) -> (String, Vec<Bind>) {
+    fn expand(self, list_sep: &str) -> (String, Vec<Bind>) {
         let Self {
             text,
             pieces,
@@ -1038,7 +1038,7 @@ impl RawCond {
             Piece::List(list) => {
                 for (n, bind) in list.into_iter().enumerate() {
                     if n > 0 {
-                        out.push_str(", ");
+                        out.push_str(list_sep);
                     }
                     out.push('?');
                     binds.push(bind);
@@ -1105,12 +1105,14 @@ impl RawCond {
     /// # Errors
     /// `Error::Configuration` for too few or too many values.
     pub fn sanitized(self, dialect: crate::error::Dialect) -> crate::error::Result<String> {
-        let (text, binds) = self.expand();
+        // `sanitize_sql_array` joins a list with `,`; a `where` fragment (Rails' bound SQL literal)
+        // joins it with `, `.
+        let (text, binds) = self.expand(",");
         crate::render::sanitize_fragment(&text, &binds, dialect)
     }
 
     pub(crate) fn into_node(self) -> crate::ast::Node {
-        let (text, binds) = self.expand();
+        let (text, binds) = self.expand(", ");
         crate::ast::Node::Fragment { text, binds }
     }
 
