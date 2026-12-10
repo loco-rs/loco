@@ -5,7 +5,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::NaiveDate;
-use loco_orm::pg::{Cidr, Inet, IntervalOps, Money, NetOps, PgInterval, PgRange, RangeOps};
+use loco_orm::pg::{Cidr, Inet, Money, NetOps, PgInterval, PgRange, RangeOps};
 use loco_orm::prelude::*;
 use loco_orm::{raw, Array, ArrayFuncs};
 use serde_json::{json, Value};

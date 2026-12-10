@@ -35,9 +35,13 @@ async fn main() {
             r#gen::seed(&url).await.expect("seed");
         }
         "run" => {
-            let opts = loco_orm::ConnectOptions::new(url.clone())
+            let mut opts = loco_orm::ConnectOptions::new(url.clone())
                 .max_connections(8)
                 .clock(loco_orm::FixedClock(steps::base()));
+            // `CORPUS_TZ_LOCAL=1` (with `TZ=America/New_York`): Rails' `default_timezone = :local` (D2500).
+            if std::env::var("CORPUS_TZ_LOCAL").as_deref() == Ok("1") {
+                opts = opts.default_timezone(loco_orm::DefaultTimezone::Local);
+            }
             let db = loco_orm::prelude::Db::connect_with(opts)
                 .await
                 .expect("connect");

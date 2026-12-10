@@ -5,15 +5,19 @@ require "json"
 require "time"
 
 path, *wanted = ARGV
-ActiveRecord.default_timezone = :utc
+LOCAL = ENV["CORPUS_TZ_LOCAL"] == "1"
+ActiveRecord.default_timezone = LOCAL ? :local : :utc
 require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path)
+# Rails' `default_timezone :local` expects the session zone to be the process zone (it keeps the server's, and the
+# server is configured like the process). `ar_connect` pins UTC, so say it here (D2500).
+ActiveRecord::Base.connection.execute("SET TIME ZONE '#{ENV.fetch("TZ")}'") if LOCAL && DIALECT == :postgres
 
 unless DIALECT == :postgres
   # The SQLite text form the Loco side writes (six digits), as the other corpus apps do.
   module ActiveRecord::ConnectionAdapters::Quoting
     def quoted_date(value)
-      value = value.getutc if value.acts_like?(:time) && !value.utc?
+      value = (LOCAL ? value.getlocal : value.getutc) if value.acts_like?(:time)
       result = value.to_fs(:db)
       value.respond_to?(:usec) ? result << "." << format("%06d", value.usec) : result
     end
@@ -59,7 +63,8 @@ end
 
 def at_s(s) = Time.iso8601(s)
 
-def tm(t) = t.nil? ? nil : t.utc.strftime("%H:%M:%S.%6N")
+# A time of day is wall time on both sides: no zone conversion (`time` columns are not zone-converted).
+def tm(t) = t.nil? ? nil : (LOCAL ? t : t.utc).strftime("%H:%M:%S.%6N")
 
 STEPS = {}
 
@@ -181,6 +186,25 @@ end
 
 STEPS["TK16"] = lambda do
   { events: Event.count, projects: Project.count, tasks: Task.count, comments: Comment.count, logs: Log.count }
+end
+
+STEPS["TK17"] = lambda do
+  winter = Event.create!(name: "tz-winter", starts_at: at_s("2026-01-15T12:00:00Z"), starts_at0: at_s("2026-01-15T12:00:00Z"))
+  summer = Event.create!(name: "tz-summer", starts_at: at_s("2026-07-15T12:00:00.250000Z"), starts_at0: at_s("2026-07-15T12:00:00Z"))
+  [winter, summer].map do |e|
+    text = DIALECT == :postgres ? nil : Event.connection.select_value("SELECT starts_at FROM events WHERE id = #{e.id}")
+    { read: ts(Event.find(e.id).starts_at), stored: text }
+  end
+end
+
+STEPS["TK18"] = lambda do
+  next "sqlite only" if DIALECT == :postgres
+
+  [["tz-plain", "2026-01-15 07:00:00.000000"], ["tz-gap", "2026-03-08 02:30:00.000000"], ["tz-fold", "2026-11-01 01:30:00.000000"]].map do |name, text|
+    e = Event.create!(name: name, starts_at: at_s("2026-01-01T00:00:00Z"), starts_at0: at_s("2026-01-01T00:00:00Z"))
+    Event.connection.execute("UPDATE events SET starts_at = '#{text}' WHERE id = #{e.id}")
+    [name, ts(Event.find(e.id).starts_at)]
+  end
 end
 
 STEPS.sort_by { |id, _| id }.each do |id, f|

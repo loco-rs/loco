@@ -317,6 +317,8 @@ pub struct ColumnBuilder {
     pub(crate) def: ColumnDef,
     index: bool,
     typed: bool,
+    /// `null()` or `not_null()` was called (a `change_column` leaves nullability alone otherwise).
+    null_given: bool,
     errors: Vec<String>,
 }
 
@@ -456,6 +458,7 @@ impl ColumnBuilder {
             def: ColumnDef::new(name, ty),
             index: false,
             typed: true,
+            null_given: false,
             errors: Vec::new(),
         }
     }
@@ -522,6 +525,15 @@ impl ColumnBuilder {
     /// Accept NULL (columns are NOT NULL by default).
     pub const fn null(&mut self) -> &mut Self {
         self.def.null = true;
+        self.null_given = true;
+        self
+    }
+
+    /// Refuse NULL (Rails `null: false`): the default of `create_table` and `add_column`, and what
+    /// `change_column` needs to set it (without it a `change_column` keeps the column's nullability).
+    pub const fn not_null(&mut self) -> &mut Self {
+        self.def.null = false;
+        self.null_given = true;
         self
     }
 
@@ -3198,7 +3210,8 @@ impl ChangeColumnBuilder {
     }
 
     fn op(&self, errors: &mut Vec<String>) -> Op {
-        let (to, _) = self.to.finish(&self.table, errors);
+        let (mut to, _) = self.to.finish(&self.table, errors);
+        to.keep_null = !self.to.null_given;
         let target = format!("{}.{}", self.table, to.name);
         let from = self
             .from

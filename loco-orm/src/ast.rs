@@ -1309,6 +1309,9 @@ pub struct Statement {
     /// What the statement is for, as the model and verb Rails puts in `payload[:name]`
     /// (`Book Load`, `Book Exists?`); `None` for statements no model owns.
     pub label: Option<&'static Label>,
+    /// The pool's `default_timezone(Local)` (D1849): set when the statement is sent, read by the
+    /// driver to write and read `timestamp` text as local wall time.
+    pub local: bool,
 }
 
 /// The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,

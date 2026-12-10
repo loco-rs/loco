@@ -65,6 +65,8 @@ pub struct PoolConfig {
     pub shared_cache: bool,
     /// Prepared statements cached per connection (LRU).
     pub statement_cache_capacity: usize,
+    /// `DefaultTimezone::Local` (D1849): PostgreSQL keeps the server's session time zone.
+    pub local_timezone: bool,
     /// PostgreSQL: a plain multi-row `INSERT` of at least this many rows is sent as `COPY`.
     pub copy_threshold: Option<usize>,
     /// PostgreSQL: a statement round-trip that takes longer than this fails with
@@ -1119,7 +1121,7 @@ pub enum RowInner {
 ///
 /// A row straight from the driver is owned (no allocation beyond the driver's own); the
 /// query cache turns the rows it keeps into shared ones, the only place a row is cloned.
-pub struct Row(Repr);
+pub struct Row(Repr, bool);
 
 enum Repr {
     Owned(RowInner),
@@ -1128,7 +1130,13 @@ enum Repr {
 
 impl Row {
     pub(crate) const fn new(inner: RowInner) -> Self {
-        Self(Repr::Owned(inner))
+        Self(Repr::Owned(inner), false)
+    }
+
+    /// The row came from a pool with `default_timezone(Local)`: SQLite `timestamp` text is local wall time.
+    pub(crate) const fn with_local(mut self, local: bool) -> Self {
+        self.1 = local;
+        self
     }
 
     fn inner(&self) -> &RowInner {
@@ -1139,16 +1147,17 @@ impl Row {
     }
 
     /// The row's inner value, shareable (what the query cache keeps).
-    pub(crate) fn into_shared(self) -> std::sync::Arc<RowInner> {
+    pub(crate) fn into_shared(self) -> (std::sync::Arc<RowInner>, bool) {
+        let local = self.1;
         match self.0 {
-            Repr::Owned(inner) => std::sync::Arc::new(inner),
-            Repr::Shared(inner) => inner,
+            Repr::Owned(inner) => (std::sync::Arc::new(inner), local),
+            Repr::Shared(inner) => (inner, local),
         }
     }
 
     /// A row over a shared inner value.
-    pub(crate) const fn from_shared(inner: std::sync::Arc<RowInner>) -> Self {
-        Self(Repr::Shared(inner))
+    pub(crate) const fn from_shared(inner: std::sync::Arc<RowInner>, local: bool) -> Self {
+        Self(Repr::Shared(inner), local)
     }
 }
 
@@ -1189,6 +1198,19 @@ impl Row {
     }
 }
 
+impl Row {
+    /// A `timestamp` at `index`. A SQLite row from a `default_timezone(Local)` pool holds local wall time.
+    #[doc(hidden)]
+    pub fn get_timestamp(&self, index: usize) -> Result<Option<Timestamp>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_timestamp(row, index, self.1),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_timestamp(row, index),
+        }
+    }
+}
+
 macro_rules! getters {
     ($($name:ident -> $t:ty;)+) => {
         impl Row {
@@ -1216,7 +1238,6 @@ getters! {
     get_f64 -> f64;
     get_string -> String;
     get_bytes -> Vec<u8>;
-    get_timestamp -> Timestamp;
     get_naive_datetime -> NaiveDateTime;
     get_date -> Date;
     get_time -> Time;

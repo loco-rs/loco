@@ -1496,6 +1496,7 @@ fn find_statement<M: Keyed>(
     binds.extend(key_binds);
     binds.extend_from_slice(&entry.1[n..]);
     Ok(Some(crate::ast::Statement {
+        local: false,
         sql: entry.0.clone(),
         binds,
         reports: Vec::new(),
