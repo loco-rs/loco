@@ -1852,7 +1852,7 @@ impl Db {
     /// [`Callbacks`](crate::Callbacks) have run. A callback is last in the chain; setting a name again replaces it
     /// (which also turns a skipped one back on). `on` limits it to one operation. Nothing is paid for until a
     /// callback is set: a write asks the registry once.
-    pub fn set_callback<M: crate::model::Model>(
+    pub fn set_callback<M: Send + Sync + 'static>(
         &self,
         phase: CallbackPhase,
         name: &str,
@@ -1874,7 +1874,7 @@ impl Db {
 
     /// Rails' `skip_callback(:commit, :after, name)`: the named runtime callback stays in the chain but does not
     /// run until [`set_callback`](Self::set_callback) names it again.
-    pub fn skip_callback<M: crate::model::Model>(&self, phase: CallbackPhase, name: &str) {
+    pub fn skip_callback<M: 'static>(&self, phase: CallbackPhase, name: &str) {
         self.inner
             .hooks
             .dynamic
