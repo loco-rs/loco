@@ -1874,6 +1874,20 @@ pub fn check_unordered<T: Ser + ?Sized>(key: &str, value: &T) {
     verify_as(key, &value.ser(), "value", true);
 }
 
+/// `result` is the failure of a `loco_orm::query_assertions::check_*` call: Rails' `assert_raises(Minitest::Assertion)`
+/// (`oracle/mappings.toml` maps it to the label `failed`, D1957). The message is compared by [`check_match`].
+///
+/// # Panics
+/// When `result` is `Ok` (the assertion held), or Rails raised something else at `key`.
+#[track_caller]
+pub fn check_failed<T: std::fmt::Debug>(key: &str, result: &Result<T, String>) {
+    let actual = match result {
+        Err(message) => json!({ "__exception": "failed", "message": message }),
+        Ok(v) => json!({ "__ok": format!("{v:?}") }),
+    };
+    verify(key, &actual, "error");
+}
+
 /// `result` must be the error Rails raised at `key` (mapped through
 /// `oracle/mappings.toml`).
 ///
