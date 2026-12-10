@@ -462,7 +462,7 @@ async fn cursor_sql(db: &Db) -> Result<()> {
         _ => format!("${n}"),
     };
     let want = format!(
-        r#"WHERE "bx_books"."author_id" > {} OR ("bx_books"."author_id" = {} AND "bx_books"."id" < {}) ORDER BY "bx_books"."author_id" ASC, "bx_books"."id" DESC LIMIT {}"#,
+        r#"WHERE ("bx_books"."author_id" > {} OR ("bx_books"."author_id" = {} AND "bx_books"."id" < {})) ORDER BY "bx_books"."author_id" ASC, "bx_books"."id" DESC LIMIT {}"#,
         p(1),
         p(2),
         p(3),

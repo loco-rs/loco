@@ -86,6 +86,87 @@ pub trait SecurePassword: Column<Type = String> {
     }
 }
 
+/// A `#[column(secure_password)]` column that has a reset token (every one, unless it says
+/// `reset_token = false`; Rails `has_secure_password reset_token: ..`).
+pub trait ResetsPassword: SecurePassword {
+    /// The token's purpose (`password_reset`; `<attribute>_reset`).
+    const RESET_NAME: &'static str;
+
+    /// The token's life in seconds (`reset_token(expires_in = secs)`; Rails default 15 minutes).
+    const RESET_EXPIRES_IN: u64;
+
+    /// Rails `record.password_reset_token`.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when no message verifier is set.
+    fn reset_token<E: crate::exec::Executor>(
+        self,
+        record: &Self::Model,
+        db: &E,
+    ) -> crate::error::Result<String>
+    where
+        Self: 'static,
+        Self::Model: crate::model::Keyed + crate::model::GeneratesTokens,
+        <Self::Model as crate::model::Keyed>::Key: serde::Serialize + serde::de::DeserializeOwned,
+    {
+        crate::model::GeneratesTokens::generate_token_for::<ResetToken<Self>, E>(record, db)
+    }
+
+    /// Rails `Model.find_by_password_reset_token(token)`: the record, or `None` for a bad,
+    /// expired or superseded token (the password changed).
+    fn find_by_reset_token<E: crate::exec::Executor>(
+        self,
+        token: &str,
+        db: &E,
+    ) -> impl std::future::Future<Output = crate::error::Result<Option<Self::Model>>> + Send
+    where
+        Self: 'static,
+        Self::Model: crate::model::Keyed + crate::model::GeneratesTokens,
+        <Self::Model as crate::model::Keyed>::Key: serde::Serialize + serde::de::DeserializeOwned,
+    {
+        <Self::Model as crate::model::GeneratesTokens>::find_by_token_for::<ResetToken<Self>, E>(
+            token, db,
+        )
+    }
+
+    /// Rails `Model.find_by_password_reset_token!(token)`.
+    fn find_by_reset_token_or_fail<E: crate::exec::Executor>(
+        self,
+        token: &str,
+        db: &E,
+    ) -> impl std::future::Future<Output = crate::error::Result<Self::Model>> + Send
+    where
+        Self: 'static,
+        Self::Model: crate::model::Keyed + crate::model::GeneratesTokens,
+        <Self::Model as crate::model::Keyed>::Key: serde::Serialize + serde::de::DeserializeOwned,
+    {
+        <Self::Model as crate::model::GeneratesTokens>::find_by_token_for_or_fail::<
+            ResetToken<Self>,
+            E,
+        >(token, db)
+    }
+}
+
+/// The password-reset token of a [`ResetsPassword`] column: a signed token that carries the last ten
+/// characters of the digest's salt, so changing the password ends it. Also usable as a token
+/// purpose: `user.generate_token_for::<ResetToken<User::password_digest>, _>(db)`.
+pub struct ResetToken<C>(std::marker::PhantomData<fn() -> C>);
+
+impl<C: ResetsPassword> crate::model::TokenFor<C::Model> for ResetToken<C>
+where
+    C: 'static,
+    C::Model: crate::model::Keyed,
+{
+    const NAME: &'static str = C::RESET_NAME;
+    const EXPIRES_IN: Option<std::time::Duration> =
+        Some(std::time::Duration::from_secs(C::RESET_EXPIRES_IN));
+    type Data = Option<String>;
+    fn data(record: &C::Model) -> Option<String> {
+        // `password_salt.last(10)`: the salt is the first 29 characters of a bcrypt digest.
+        stored_digest::<C>(record).and_then(|d| d.get(19..29).map(str::to_owned))
+    }
+}
+
 fn stored_digest<C: Column>(record: &C::Model) -> Option<String> {
     let at = <C::Model as Model>::COLUMNS
         .iter()

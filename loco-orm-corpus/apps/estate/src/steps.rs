@@ -52,8 +52,8 @@ fn outcome(r: Result<()>) -> Value {
     match r {
         Ok(()) => json!("destroyed"),
         Err(Error::ForeignKeyViolation(_)) => json!("restrict_with_exception"),
-        Err(Error::Aborted { .. }) => json!("aborted"),
-        Err(Error::NotDestroyed { .. }) => json!("not_destroyed"),
+        // A destroy a `before_destroy` halted: Rails `destroy` answers false, here `Aborted` or `NotDestroyed`.
+        Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => json!("aborted"),
         Err(e) => json!(format!("{e:?}")),
     }
 }

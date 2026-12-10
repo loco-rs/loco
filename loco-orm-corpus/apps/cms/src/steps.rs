@@ -1138,7 +1138,6 @@ async fn s35(db: &Db) -> Value {
             Post::filter(Post::id.eq(Id::<Post>::new(post)))
                 .change()
                 .comments_count(cnt as i32)
-                .no_touch()
                 .update_all(tx)
                 .await?;
             let cc = Post::find(Id::<Post>::new(post), tx).await?.comments_count;
@@ -1585,7 +1584,6 @@ async fn s42(db: &Db) -> Value {
                 Redirect::filter(Redirect::id.eq(id))
                     .change()
                     .last_hit_at(Some(now()))
-                    .no_touch()
                     .update_all(db)
                     .await?;
                 Ok(())

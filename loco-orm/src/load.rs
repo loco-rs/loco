@@ -5406,9 +5406,47 @@ pub fn morph_hop<S: Keyed, P: MorphTo<S>>(_field: P) -> Hop {
 }
 
 /// [`morph_hop`] for an STI subtype `S` of the base `B`: the reference stores the base class name
-/// (Rails `polymorphic_name` is `base_class.name`), and the rows are `S`'s.
+/// (Rails `polymorphic_name` is `base_class.name`), and the rows are `S`'s. The `#[morph_to]`
+/// field may name the base `B` or the subtype `S` itself (its stored name is the base's either
+/// way). Generated code calls `MorphProbe::<S, B, _>::new(field).hop()` with [`MorphProbeSub`] in
+/// scope: the inherent `hop` serves a field that names the base (preferred when it names both),
+/// and method resolution falls back to the trait's when only the subtype is named.
 #[doc(hidden)]
-pub fn morph_hop_base<S: Keyed, B: Keyed, P: MorphTo<B>>(_field: P) -> Hop {
+pub struct MorphProbe<S, B, P> {
+    field: P,
+    _kinds: PhantomData<fn() -> (S, B)>,
+}
+
+impl<S, B, P> MorphProbe<S, B, P> {
+    #[doc(hidden)]
+    pub const fn new(field: P) -> Self {
+        Self {
+            field,
+            _kinds: PhantomData,
+        }
+    }
+}
+
+impl<S: Keyed, B: Keyed, P: MorphTo<B>> MorphProbe<S, B, P> {
+    #[doc(hidden)]
+    pub fn hop(self) -> Hop {
+        morph_hop_of::<S, B, P>(self.field)
+    }
+}
+
+/// The fallback of [`MorphProbe::hop`]: a field that names the subtype itself.
+#[doc(hidden)]
+pub trait MorphProbeSub {
+    fn hop(self) -> Hop;
+}
+
+impl<S: Keyed, B, P: MorphTo<S>> MorphProbeSub for MorphProbe<S, B, P> {
+    fn hop(self) -> Hop {
+        morph_hop_of::<S, S, P>(self.field)
+    }
+}
+
+fn morph_hop_of<S: Keyed, K: Keyed, P: MorphTo<K>>(_field: P) -> Hop {
     assert!(
         P::ID_COLUMNS.len() == 1,
         "a `has_many(as = ..)` over a composite-key `#[morph_to(.., id = (..))]` is not built yet (D410 gap: morph-composite-has-many)"

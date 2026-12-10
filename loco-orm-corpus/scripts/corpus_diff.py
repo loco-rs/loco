@@ -78,6 +78,7 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         "encrypt": ({f"EN{i:02}" for i in range(1, 16)}, {"people": ["bio", "note", "original_email"]}),
         "tokens": ({f"T{i:02}" for i in range(1, 19)}, {"users": ["token", "auth_token", "password_digest", "recovery_password_digest"]}),  # D1868: random tokens and bcrypt salts differ on every run
         "tokensx2": ({f"X{i:02}" for i in range(1, 10)}, {"users": ["token", "init_token"]}),  # D2100: random secure tokens differ on every run
+        "securepass2": ({f"P{i:02}" for i in range(1, 8)}, {"users": ["password_digest", "recovery_password_digest", "pin_digest"]}),  # D2107: bcrypt salts differ on every run
         "vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id", "id"]}),
@@ -267,8 +268,9 @@ def main_pg(a, app_dir, exe, steps, wd):
 
 # Steps known to differ until a named decision merges. A listed step that differs is printed as XDIFF and does not fail
 # the run; once it matches, the run fails (XPASS) so the entry is removed and the step becomes a normal gate.
-EXPECTED_DIFF = {# XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
-                 ("timestampsx", "table:entries"): "D2300: insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
+EXPECTED_DIFF = {("normalizesx", "table:users"): "D1118: HKDF vs PBKDF2 key derivation, the stored ssn ciphertext differs by design; the steps compare the plain values",
+                 # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
+                 ("timestampsx", "table:entries"): "D1943 (accepted, ctx.clock): insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
                  ("pgtypes", "T10"): "D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
                  ("pgtypes", "table:inet_masks"): "D1881: the table T10 writes"}
 PG_RUN = False
@@ -278,10 +280,13 @@ def _exp(app, key):
     why = EXPECTED_DIFF.get((app, key))
     if why and why.startswith("sqlite: "):
         return None if PG_RUN else why[len("sqlite: "):]
+    if why and why.startswith("pg: "):
+        return why[len("pg: "):] if PG_RUN else None
     return why
 
 # XG/D1838 (encrypt previous-key schemes, commerce decimal read): secrets and EN15 now agree.
 EXPECTED_DIFF.update({("commerce", "40"): "sqlite: D1838: Rails reads a SQLite decimal(12,2) REAL through BigDecimal(float, 12), 20000000000.00 for 19999999999.98; Loco returns the stored value (decimal precision on read)"})
+EXPECTED_DIFF.update({("migrationsx", s): "pg: D1861 (queue 49): t.timestamps is timestamptz here, Rails' datetime_type is timestamp without time zone" for s in ("M14", "M16")})
 
 # D1831: values in step OUTPUT that are derived from ids handed out after a racy step. commerce
 # 21-23 burn a scheduling-dependent number of order sequence values (D1360), so the order number

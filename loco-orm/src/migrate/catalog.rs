@@ -2,7 +2,6 @@
 //! SQLite needs it to rebuild a table (§10.6): the new table is the old definition
 //! with the change applied, and the old definition is only known from the migrations.
 
-use super::schema::fk_name;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::ddl::{
@@ -396,12 +395,9 @@ impl Catalog {
                             index.name = derived_name(index);
                         }
                     }
+                    // A foreign key keeps its name through a rename: Rails hashes it when it is made.
                     for fk in &mut table.def.foreign_keys {
-                        let derived = fk.name == fk_name(from, &fk.columns);
                         to.clone_into(&mut fk.table);
-                        if derived {
-                            fk.name = fk_name(to, &fk.columns);
-                        }
                     }
                     // A derived check name (`ck_<table>_<name>`) follows the table too,
                     // as the derived index names do.
@@ -463,12 +459,7 @@ impl Catalog {
                     }
                     rename_in(&mut t.def.primary_key, from, to);
                     for fk in &mut t.def.foreign_keys {
-                        let derived =
-                            fk.columns.contains(from) && fk.name == fk_name(&fk.table, &fk.columns);
                         rename_in(&mut fk.columns, from, to);
-                        if derived {
-                            fk.name = fk_name(&fk.table, &fk.columns);
-                        }
                     }
                     for unique in &mut t.uniques {
                         rename_in(&mut unique.columns, from, to);
@@ -514,10 +505,13 @@ impl Catalog {
                 if let Some(t) = self.table_mut(table)
                     && let Some(old) = t.def.columns.iter_mut().find(|c| c.name == column.name)
                 {
-                    let kept = old.null;
+                    let (kept, kept_default) = (old.null, old.default.clone());
                     *old = column.clone();
                     if column.keep_null {
                         old.null = kept;
+                    }
+                    if column.keep_default {
+                        old.default = kept_default;
                     }
                 }
             }
@@ -736,6 +730,32 @@ impl Catalog {
         }
         let Some(op) = self.checked(op)? else {
             return Ok(Vec::new());
+        };
+        // Rails' SQLite `change_column` redefines the column from the given options alone
+        // (`sqlite3/schema_definitions.rb`: `@columns_hash[name] = nil; column(name, type, **options)`): without
+        // `null:` it is nullable, without `default:` it has none. PostgreSQL leaves both alone.
+        let op = match op {
+            DdlOp::ChangeColumn {
+                table,
+                column,
+                using,
+            } if dialect == Dialect::Sqlite && (column.keep_null || column.keep_default) => {
+                let mut column = column.clone();
+                if column.keep_null {
+                    column.null = true;
+                }
+                if column.keep_default {
+                    column.default = None;
+                }
+                column.keep_null = false;
+                column.keep_default = false;
+                DdlOp::ChangeColumn {
+                    table: table.clone(),
+                    column,
+                    using: using.clone(),
+                }
+            }
+            other => other.clone(),
         };
         let op = &op;
         let renamed = match op {

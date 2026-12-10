@@ -178,7 +178,6 @@ async fn no_touch_checks(db: &Db) -> Result<()> {
     let rows = Gadget::filter(Gadget::id.eq(gadget.id))
         .change()
         .stock(9)
-        .no_touch()
         .update_all(db)
         .await?;
     assert_eq!(rows, 1);

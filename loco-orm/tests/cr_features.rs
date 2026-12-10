@@ -194,7 +194,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     assert_eq!(
         sent[1],
         format!(
-            r#"SELECT "cr_items"."id", "cr_items"."shop_id", "cr_items"."order_id", "cr_items"."name", "cr_items"."shop_id", "cr_items"."order_id" FROM "cr_items" WHERE ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}) OR ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}) OR ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {})"#,
+            r#"SELECT "cr_items"."id", "cr_items"."shop_id", "cr_items"."order_id", "cr_items"."name", "cr_items"."shop_id", "cr_items"."order_id" FROM "cr_items" WHERE (("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}) OR ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}) OR ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}))"#,
             ph(1),
             ph(2),
             ph(3),
@@ -523,6 +523,27 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     Ok(())
 }
 
+/// The checks are one long async fn, whose unoptimized future is larger than a test thread's default
+/// stack in a debug build (D771, D2104): run it on a thread with room for it.
+fn on_big_stack<F, Fut>(make: F) -> Result<()>
+where
+    F: FnOnce() -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = Result<()>>,
+{
+    std::thread::Builder::new()
+        .stack_size(256 * 1024 * 1024)
+        .spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime")
+                .block_on(make())
+        })
+        .expect("thread")
+        .join()
+        .expect("the checks panicked")
+}
+
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
@@ -530,8 +551,12 @@ async fn sqlite() -> Result<()> {
     Box::pin(guide_composite_relations(&db, &SQLITE_DDL, Dialect::Sqlite)).await
 }
 
-#[tokio::test]
-async fn postgres() -> Result<()> {
+#[test]
+fn postgres() -> Result<()> {
+    on_big_stack(postgres_run)
+}
+
+async fn postgres_run() -> Result<()> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("cr_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());

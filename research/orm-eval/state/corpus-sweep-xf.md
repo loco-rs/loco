@@ -216,3 +216,68 @@ Covers the writing database against its lagging replica, a write in the reading 
 up to the SQL), `prevent_writes` / `while_preventing_writes`, reading then writing, prevention switched off inside prevention,
 shards with their replicas, the role and prevention each block sees (`reading` implies preventing writes on both sides), and the
 replica catching up.
+
+## Rerun on the merged tip (base af2be74af + XF), SQLite and PG
+
+All 33 of my apps rerun: 31 clean. Harness fixes after base changes (not library bugs):
+- `update_all` no longer stamps `updated_at` (D1835): saas (5 sites) and social (2) pass `.updated_at(now())` where the Ruby twin
+  writes it explicitly.
+- `insert_all` refuses rows with different keys (Rails' ArgumentError): stockroom and telemetry give every row the same keys.
+- SQLite `like` is the database's own (D1908): rentals sets `PRAGMA case_sensitive_like = ON` on its SQLite connections, as the
+  Ruby twin does around its `like` steps.
+- `time` columns: Loco now writes SQLite `time` as Rails does (`2000-01-01 hh:mm:ss`), so shapes' Ruby twin inserts typed values.
+Open: nullrel NR03 / NR06 (statement text; ruling asked) and shapes, table `nums` row 14 on SQLite only: Rails rounds a decimal
+assignment to the column scale (0.0000005 to 0.000001) and Loco stores 5e-07 (the model field declares no `decimal(18, 6)`; SPEC
+rounds half-even when it does). Step output H07 matches; only the stored value differs.
+
+## readonlyx findings (D2502; the app is XH's, D1898)
+
+XF's first version of this app overwrote XH's `apps/readonlyx` by mistake (same name; restored from XH's commit, 4 steps, 0 diffs on
+SQLite and PG). What the XF version found is kept as two library changes:
+- **`readonly!` had no Loco form.** New `Record::readonly(self) -> Readonly<Self>`.
+- **`Readonly::into_writable` claimed to be Rails' `dup`.** Rails' `dup` of a readonly record is still readonly (the instance
+  variable is copied); `Readonly<T>: Clone` is the `dup`, `into_writable` is the explicit `readonly(false)` escape. Docs fixed.
+Rails quirk, for the record: `increment!` on a readonly record is a class-level `update_counters` and writes; Loco's keyed
+`counters` API likewise (a `Readonly<T>` has no `increment` of its own).
+
+## Queue 137 (lms JSON key order, rentals LIKE)
+
+Checked on the merged tip. rentals.02 was the `like` change of D1908 (SQLite's own LIKE): the app sets `PRAGMA case_sensitive_like`
+on its SQLite connections like its Ruby twin does around its `like` steps; 0 diffs both dialects. lms `quiz_attempts` was a
+harness order: the Loco step wrote its JSON literal with `meta` first and its nested keys sorted, the Ruby twin `q1..q3` then
+`meta` with `secs` before `flags`; the text of a `json` column keeps the written order on both sides, so the Loco literal now
+matches the Ruby one. 14 steps, 0 diffs on SQLite and PG. No library change.
+
+## Queue 138: decimal rounding (D2503)
+
+`shapes`, SQLite table `nums` row 14: AR rounds an assigned decimal to the column scale (`0.0000005` to `0.000001`), Loco stored `5e-07`.
+`#[column(decimal(p, s))]` was parsed and ignored; it is now a normalizer (`types::round_decimal`) rounding half away from zero on create,
+update and `insert_many`; shapes declares `decimal(18, 6)` / `decimal(28, 10)`. 14 steps, 0 diffs on SQLite and PG; `xf_decimal_scale.rs`.
+
+## cachekeyx (D2504, queue 157)
+
+7 steps (CK01..CK07), 0 diffs on SQLite and PostgreSQL, no Loco change. Record keys (`usec` stamp, `cache_timestamp_format :number`,
+`cache_versioning`, a `docs/notes` key), `touch(time:)` and update moving them, and the collection keys, whose md5 is over the SQL
+text, so equal keys mean equal SQL: `all`, `where`, `order`, `limit` / `offset` / `distinct` (derived table), `joins`, `select`, an
+explicit timestamp column (`cache_key(:edited_at)` against `cache_key_with(Note::edited_at, db)`), an empty collection, an
+all-NULL timestamp column, and `collection_cache_versioning`.
+A row whose `updated_at` is NULL (Rails' `notes/5` with no stamp) is in the seed, now that a managed timestamp may be `Option<Timestamp>` (D2505).
+
+## Queue 162: managed timestamps as `Option<Timestamp>` (D2505)
+
+A field named `created_at` / `updated_at` is managed when it is `Option<Timestamp>` too (it was refused with "must be `Timestamp`; add
+`#[timestamp(none)]`"). Create stamps it, update and `touch` / `touch_all` stamp `updated_at` (a NULL one included), `insert_many` stamps
+it, and the cache key of a NULL-stamped row has no timestamp (`notes/5`). `xf_managed_option.rs` on SQLite and PG; cachekeyx now
+seeds a NULL `updated_at` row: 7 steps, 0 diffs on both dialects.
+
+## Queue 163: aggregatesx (D2506)
+
+New corpus app `aggregatesx` (7 steps AG01-AG07 + table): average/minimum/maximum over integer, decimal, float, date and string columns; `sum` of columns and of `qty * price`; `count(:all)` vs `count(col)` over NULLs; `distinct` count/sum/average; group + having; group by two columns; every aggregate on an empty set; per-group average/min/max/sum. SQLite and PostgreSQL: 0 differences, no Loco change needed.
+
+Notes: Loco `t.float` is `real` (f32) by design (D-float, `t.double` is f64), where Rails' PG `t.float` is `double precision`; the app declares `t.double`. Rails' `sum` of an empty set is 0, Loco's is `None`; the step maps `unwrap_or(0)` (the typed API keeps the distinction on purpose).
+
+## Queue 164: selectx (D2507)
+
+New corpus app `selectx` (6 steps SX01-SX06 + table): aliases read back (`price * pages AS total`, `upper(title) AS shout`, grouped `COUNT(*) AS n`), select across a join, `from(subquery)` (rows, count, sum), PG `DISTINCT ON` (SQLite: `{"unsupported":true}` on both sides), `annotate` (repeats dropped, order of comments) with `optimizer_hints` (`SELECT /*+ .. */`), `select` + `count`/`size`/limit/distinct. SQLite and PostgreSQL: 0 differences, no Loco change.
+
+Not mirrored on purpose: Rails' `select(:id, :title).count` and `select("x AS t").count` send `COUNT(id, title)` / `COUNT(x AS t)`, a SQL error on both databases; Loco's `Select::count` counts the rows of the select.

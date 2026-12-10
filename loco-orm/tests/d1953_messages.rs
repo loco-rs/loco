@@ -20,9 +20,16 @@ fn catalog_names_values_and_record_invalid() {
     let errors = Post::new().title("").views(-4).validate().unwrap_err();
     let messages = Messages::new()
         .attribute_name(Post::title, "Headline")
-        .attribute_message(Post::views, &ErrorKind::GreaterThan { count: String::new() }, "%{attribute} (%{value}) must exceed %{count}")
+        .attribute_message(
+            Post::views,
+            &ErrorKind::GreaterThan {
+                count: String::new(),
+            },
+            "%{attribute} (%{value}) must exceed %{count}",
+        )
         .record_invalid("Oops: %{errors}");
-    let translated = messages.translate_with_values::<Post>(&errors, |c| (c == "views").then(|| "-4".to_owned()));
+    let translated = messages
+        .translate_with_values::<Post>(&errors, |c| (c == "views").then(|| "-4".to_owned()));
     assert_eq!(
         messages.full_messages::<Post>(&translated),
         ["Headline can't be blank", "Views Views (-4) must exceed 0"]

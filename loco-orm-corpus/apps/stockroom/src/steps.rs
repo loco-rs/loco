@@ -247,9 +247,9 @@ async fn i05(db: &Db) -> Value {
                     .delta(i.qty)
                     .unit_cost(i.price * Decimal::new(6, 1))
                     .moved_at(now());
-                // Rails `insert_all` takes rows with the same keys: `meta` is always there.
+                // The same keys in every row (Rails' `insert_all`): the others carry an explicit NULL.
                 if n == 1 {
-                    m.meta(Json(json!({"po":"P9","batch":{"id":9,"ok":false}})))
+                    m.meta(Some(Json(json!({"po":"P9","batch":{"id":9,"ok":false}}))))
                 } else {
                     m.meta(None)
                 }

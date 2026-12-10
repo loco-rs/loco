@@ -78,7 +78,7 @@ fn snapshots() {
     for d in [Dialect::Sqlite, Dialect::Postgres] {
         let some = q((Some(3), Id::from(4)), d);
         assert!(
-            some.ends_with(r#"WHERE "ar_ks_items"."rank" > 3 OR "ar_ks_items"."rank" IS NULL OR ("ar_ks_items"."rank" = 3 AND "ar_ks_items"."id" > 4) ORDER BY "ar_ks_items"."rank" ASC NULLS LAST, "ar_ks_items"."id" ASC"#),
+            some.ends_with(r#"WHERE ("ar_ks_items"."rank" > 3 OR "ar_ks_items"."rank" IS NULL OR ("ar_ks_items"."rank" = 3 AND "ar_ks_items"."id" > 4)) ORDER BY "ar_ks_items"."rank" ASC NULLS LAST, "ar_ks_items"."id" ASC"#),
             "{some}"
         );
         let none = q((None, Id::from(4)), d);
@@ -95,7 +95,7 @@ fn snapshots() {
         .to_sql_inline(Dialect::Postgres)
         .unwrap();
     assert!(
-        text.ends_with(r#"WHERE "ar_ks_items"."rank" IS NOT NULL OR ("ar_ks_items"."rank" IS NULL AND "ar_ks_items"."id" > 4) ORDER BY "ar_ks_items"."rank" DESC NULLS FIRST, "ar_ks_items"."id" ASC"#),
+        text.ends_with(r#"WHERE ("ar_ks_items"."rank" IS NOT NULL OR ("ar_ks_items"."rank" IS NULL AND "ar_ks_items"."id" > 4)) ORDER BY "ar_ks_items"."rank" DESC NULLS FIRST, "ar_ks_items"."id" ASC"#),
         "{text}"
     );
 }

@@ -89,7 +89,7 @@ pub use integration::{
     parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam,
 };
 pub use model::{bind_is_blank, secure_token, SecureToken};
-pub use password::{password, Passwords, SecurePassword};
+pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePassword};
 pub mod locale;
 pub mod messages;
 pub mod types;
@@ -162,7 +162,7 @@ pub use types::{
     CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid, Value,
 };
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
-pub use write::callbacks::{Chain, Pending};
+pub use write::callbacks::{Chain, Pending, Point, SavedChanges};
 pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Attached, Collection, CounterCache, Counters, Dependent, Destroy, Graph, InnerError,
@@ -266,13 +266,13 @@ pub mod __private {
         association_primary_key_of, chain_of, check_inverse, check_single, check_through,
         check_through_morph, column_name, counter_column, decode_key, default_hop_scope,
         first_last, foreign_key_column, habtm_join_table, hops_of, link_scope_ast, load_by_column,
-        load_by_keys, load_by_keys_scoped, morph_hop, morph_hop_base, morph_id_column,
-        morph_source_hop, morph_type_column, owner_only_last, same_str, scope_last, scope_link,
-        through_owner_scope, uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName,
-        Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include,
-        InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope,
-        Load, LoadSet, LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphTarget,
-        MorphVariant, MorphView, MorphWith, NPlusOneMark, NoInverse, One, OptionalOne,
+        load_by_keys, load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop,
+        morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
+        uses_inside, uses_of_type, Adopt, AdoptHead, Cardinality, CountName, Counted, CountedAs,
+        Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
+        InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet,
+        LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphProbe, MorphProbeSub,
+        MorphTarget, MorphVariant, MorphView, MorphWith, NPlusOneMark, NoInverse, One, OptionalOne,
         PolymorphicInverse, Preload, Reached, Reflected, RelColumn, Relation, RelationInfo,
         SameSet, Seeded, SingleCard, StrictMark, There, ThroughScope, Under, UnderSet, ViaKeyed,
         ViaNone, With, WithCount,
@@ -285,7 +285,7 @@ pub mod __private {
         require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed,
         Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable,
     };
-    pub use crate::password::SecurePassword;
+    pub use crate::password::{ResetsPassword, SecurePassword};
     pub use crate::query::LazyReads;
     pub use crate::query::Lockable;
     pub use crate::query::Readonly;
@@ -305,6 +305,7 @@ pub mod __private {
         ChildCheck, ContextName, ModelValidator, Valid, ValidationContext, Validator, CONTEXT,
     };
     pub use crate::write::callbacks::Chain;
+    pub use crate::write::delete_target;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::normalize_binds;
     pub use crate::write::touch_parent_cols;

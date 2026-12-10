@@ -102,7 +102,7 @@ async fn t02(db: &Db) -> Value {
                 .metric("humidity")
                 .value(Decimal::new(41_500 + n, 3))
                 .recorded_at(now() + Duration::minutes(n + 1));
-            // Rails `insert_all` takes rows with the same keys: the payload key is always there.
+            // Rails' `insert_all` wants the same keys in every row: the missing payload is an explicit NULL.
             if n % 3 == 0 {
                 r.payload(None)
             } else {

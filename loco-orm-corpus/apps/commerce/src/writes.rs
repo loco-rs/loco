@@ -1100,14 +1100,12 @@ pub async fn s36(db: &Db) -> Value {
             Order::filter(Order::customer_id.eq(Id::new(4)))
                 .change()
                 .customer_id(Id::new(3))
-                .no_touch()
                 .keep_version()
                 .update_all(tx)
                 .await?;
             Address::filter(Address::customer_id.eq(Id::new(4)))
                 .change()
                 .customer_id(Id::new(3))
-                .no_touch()
                 .update_all(tx)
                 .await?;
             let mine = || Order::filter(Order::customer_id.eq(Id::new(3)));
@@ -1405,7 +1403,6 @@ pub async fn s45(db: &Db) -> Value {
             .change()
             .orders_count(n as i32)
             .total_spent(t)
-            .no_touch()
             .update_all(db)
             .await
             .unwrap();

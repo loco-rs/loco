@@ -53,12 +53,9 @@ pub(crate) fn merge_terms(left: Option<Node>, other: Option<Node>) -> Option<Nod
 }
 
 /// Rails `WhereClause#or`: the terms both sides share stay, the rest are `OR`ed.
-/// Rails `or`: a `none` side adds nothing (`none.or(x)` is `x`, `x.or(none)` is `x`; query_methods.rb
-/// `other.spawn`), and the result is `none` only when both sides are (D279).
+/// Rails `or`: `none.or(x)` is `x` (`NullRelation#or` answers `other.spawn`), but `x.or(none)` is a real
+/// `(x OR 1=0)` that still runs (D1943); the result is `none` only when both sides are (D279).
 fn or_into(ast: &mut SelectAst, other: &SelectAst) {
-    if other.none && !ast.none {
-        return;
-    }
     if ast.none && !other.none {
         ast.filter = other.filter.clone();
         ast.having = other.having.clone();

@@ -152,9 +152,14 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
             .idle_timeout(config.idle_timeout)
             .max_lifetime(config.max_lifetime);
     }
-    pool.connect_with(options)
-        .await
-        .map_err(|e| translate(e, Dialect::Sqlite))
+    let started = std::time::Instant::now();
+    pool.connect_with(options).await.map_err(|e| {
+        super::with_wait(
+            translate(e, Dialect::Sqlite),
+            config.acquire_timeout,
+            started.elapsed(),
+        )
+    })
 }
 
 type Query = sqlx::query::Query<'static, sqlx::Sqlite, <sqlx::Sqlite as sqlx::Database>::Arguments>;

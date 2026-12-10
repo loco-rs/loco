@@ -21,7 +21,11 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 fn broken(title: &str, views: i32) -> ValidationErrors {
-    Post::new().title(title).views(views).validate().unwrap_err()
+    Post::new()
+        .title(title)
+        .views(views)
+        .validate()
+        .unwrap_err()
 }
 
 fn on<C: loco_orm::error::ErrorKey>(errors: &ValidationErrors, column: C) -> Vec<String> {
@@ -45,7 +49,12 @@ async fn e02(_db: &Db) -> Value {
     let messages = Messages::new()
         .attribute_message(Post::title, &ErrorKind::Blank, "needs a headline")
         .model_message::<Post>(&ErrorKind::TooShort { count: 0 }, "short at %{count}")
-        .message(&ErrorKind::GreaterThan { count: String::new() }, "needs more than %{count}")
+        .message(
+            &ErrorKind::GreaterThan {
+                count: String::new(),
+            },
+            "needs more than %{count}",
+        )
         .default_message(&ErrorKind::NotANumber { value: None }, "is not numeric");
     let p = messages.translate::<Post>(&broken("", -1));
     let q = messages.translate::<Post>(&broken("ab", 0));
@@ -72,8 +81,18 @@ async fn e04(_db: &Db) -> Value {
 async fn e05(_db: &Db) -> Value {
     let messages = Messages::new()
         .attribute_name(Post::title, "Headline")
-        .attribute_message(Post::title, &ErrorKind::TooShort { count: 0 }, "%{attribute} has under %{count} letters")
-        .attribute_message(Post::views, &ErrorKind::GreaterThan { count: String::new() }, "%{attribute} (%{value}) must exceed %{count}");
+        .attribute_message(
+            Post::title,
+            &ErrorKind::TooShort { count: 0 },
+            "%{attribute} has under %{count} letters",
+        )
+        .attribute_message(
+            Post::views,
+            &ErrorKind::GreaterThan {
+                count: String::new(),
+            },
+            "%{attribute} (%{value}) must exceed %{count}",
+        );
     let p = messages.translate_with_values::<Post>(&broken("abc", -4), |column| {
         (column == "views").then(|| "-4".to_owned())
     });
