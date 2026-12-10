@@ -1,0 +1,976 @@
+{
+  "file": "test/cases/adapters/postgresql/interval_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/interval_test.rb::PostgresqlIntervalTest#test_average_interval_type",
+      "class": "PostgresqlIntervalTest",
+      "name": "test_average_interval_type",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"interval_data_types\" (\"id\" bigserial primary key, \"maximum_term\" interval, \"minimum_term\" interval(3), \"default_term\" interval DEFAULT 'P3Y', \"all_terms\" interval[], \"legacy_term\" interval)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__duration": "P3Y2M"
+          },
+          "value": {
+            "__duration": "P3Y2M"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"interval_data_types\" (\"maximum_term\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlIntervalTest::IntervalDataType Create",
+              "binds": [
+                "P6Y"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"interval_data_types\" (\"maximum_term\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlIntervalTest::IntervalDataType Create",
+              "binds": [
+                "P4M"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT AVG(\"interval_data_types\".\"maximum_term\") FROM \"interval_data_types\"",
+              "name": "PostgresqlIntervalTest::IntervalDataType Average"
+            }
+          ]
+        },
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "ActiveSupport::Duration"
+          },
+          "value": {
+            "__class": "ActiveSupport::Duration"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/interval_test.rb::PostgresqlIntervalTest#test_column",
+      "class": "PostgresqlIntervalTest",
+      "name": "test_column",
+      "line": 36,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"interval_data_types\" (\"id\" bigserial primary key, \"maximum_term\" interval, \"minimum_term\" interval(3), \"default_term\" interval DEFAULT 'P3Y', \"all_terms\" interval[], \"legacy_term\" interval)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "interval"
+          },
+          "value": {
+            "__sym": "interval"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "interval"
+          },
+          "value": {
+            "__sym": "interval"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "interval",
+          "value": "interval",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "interval(3)",
+          "value": "interval(3)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/interval_test.rb::PostgresqlIntervalTest#test_interval_type",
+      "class": "PostgresqlIntervalTest",
+      "name": "test_interval_type",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"interval_data_types\" (\"id\" bigserial primary key, \"maximum_term\" interval, \"minimum_term\" interval(3), \"default_term\" interval DEFAULT 'P3Y', \"all_terms\" interval[], \"legacy_term\" interval)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "P6Y5M4DT3H2M1S",
+          "value": "P6Y5M4DT3H2M1S",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"interval_data_types\" (\"maximum_term\", \"minimum_term\", \"all_terms\", \"legacy_term\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "PostgresqlIntervalTest::IntervalDataType Create",
+              "binds": [
+                "P6Y5M4DT3H2M1S",
+                "P1Y2M3DT4H5M6.235S",
+                "{P1M,P1Y,PT1H}",
+                "33 years"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"interval_data_types\".* FROM \"interval_data_types\" ORDER BY \"interval_data_types\".\"id\" DESC LIMIT $1",
+              "name": "PostgresqlIntervalTest::IntervalDataType Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "P1Y2M3DT4H5M6.235S",
+          "value": "P1Y2M3DT4H5M6.235S",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "P3Y",
+          "value": "P3Y",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "P1M",
+            "P1Y",
+            "PT1H"
+          ],
+          "value": [
+            "P1M",
+            "P1Y",
+            "PT1H"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "P33Y",
+          "value": "P33Y",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/interval_test.rb::PostgresqlIntervalTest#test_interval_type_cast_from_invalid_string",
+      "class": "PostgresqlIntervalTest",
+      "name": "test_interval_type_cast_from_invalid_string",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"interval_data_types\" (\"id\" bigserial primary key, \"maximum_term\" interval, \"minimum_term\" interval(3), \"default_term\" interval DEFAULT 'P3Y', \"all_terms\" interval[], \"legacy_term\" interval)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"interval_data_types\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlIntervalTest::IntervalDataType Create"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"interval_data_types\".* FROM \"interval_data_types\" WHERE \"interval_data_types\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlIntervalTest::IntervalDataType Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/interval_test.rb::PostgresqlIntervalTest#test_interval_type_cast_from_numeric",
+      "class": "PostgresqlIntervalTest",
+      "name": "test_interval_type_cast_from_numeric",
+      "line": 64,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"interval_data_types\" (\"id\" bigserial primary key, \"maximum_term\" interval, \"minimum_term\" interval(3), \"default_term\" interval DEFAULT 'P3Y', \"all_terms\" interval[], \"legacy_term\" interval)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "PT10H",
+          "value": "PT10H",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"interval_data_types\" (\"minimum_term\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlIntervalTest::IntervalDataType Create",
+              "binds": [
+                "PT10H"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"interval_data_types\".* FROM \"interval_data_types\" WHERE \"interval_data_types\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlIntervalTest::IntervalDataType Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/interval_test.rb::PostgresqlIntervalTest#test_interval_type_cast_string_and_numeric_from_user",
+      "class": "PostgresqlIntervalTest",
+      "name": "test_interval_type_cast_string_and_numeric_from_user",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"interval_data_types\" (\"id\" bigserial primary key, \"maximum_term\" interval, \"minimum_term\" interval(3), \"default_term\" interval DEFAULT 'P3Y', \"all_terms\" interval[], \"legacy_term\" interval)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "P1YT2M",
+          "value": "P1YT2M",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "PT10H",
+          "value": "PT10H",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "P1DT1H",
+          "value": "P1DT1H",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/interval_test.rb::PostgresqlIntervalTest#test_schema_dump_with_default_value",
+      "class": "PostgresqlIntervalTest",
+      "name": "test_schema_dump_with_default_value",
+      "line": 87,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"interval_data_types\" (\"id\" bigserial primary key, \"maximum_term\" interval, \"minimum_term\" interval(3), \"default_term\" interval DEFAULT 'P3Y', \"all_terms\" interval[], \"legacy_term\" interval)",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.interval \"default_term\", default: \"P3Y\""
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"interval_data_types\", force: :cascade do |t|\n    t.interval \"maximum_term\"\n    t.interval \"minimum_term\", precision: 3\n    t.interval \"default_term\", default: \"P3Y\"\n    t.interval \"all_terms\", array: true\n    t.interval \"legacy_term\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1079
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 22
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}
