@@ -57,20 +57,26 @@ macro_rules! scheme {
     };
 }
 
+#[rustfmt::skip]
 scheme!(Rand, lenient());
+#[rustfmt::skip]
 scheme!(Strict, strict());
+#[rustfmt::skip]
 scheme!(Det, lenient(), const DETERMINISTIC: bool = true;);
+#[rustfmt::skip]
 scheme!(DetStrict, strict(), const DETERMINISTIC: bool = true;);
+#[rustfmt::skip]
 scheme!(
     DetDown,
     lenient(),
-    const DETERMINISTIC: bool = true;,
+    const DETERMINISTIC: bool = true;
     const DOWNCASE: bool = true;
 );
+#[rustfmt::skip]
 scheme!(
     DetDownStrict,
     strict(),
-    const DETERMINISTIC: bool = true;,
+    const DETERMINISTIC: bool = true;
     const DOWNCASE: bool = true;
 );
 
@@ -78,6 +84,7 @@ static BODY_PROV: OnceLock<StaticKeyProvider> = OnceLock::new();
 fn body_provider() -> &'static StaticKeyProvider {
     BODY_PROV.get_or_init(|| provider("my post body secret!"))
 }
+#[rustfmt::skip]
 scheme!(
     BodyOwn,
     lenient(),
@@ -85,6 +92,7 @@ scheme!(
         Some(body_provider())
     }
 );
+#[rustfmt::skip]
 scheme!(
     BodyOwnStrict,
     strict(),
@@ -97,6 +105,7 @@ static WRONG: OnceLock<StaticKeyProvider> = OnceLock::new();
 fn wrong_provider() -> &'static StaticKeyProvider {
     WRONG.get_or_init(|| provider("a different secret"))
 }
+#[rustfmt::skip]
 scheme!(
     BodyWrong,
     strict(),
@@ -109,6 +118,7 @@ static AUTHOR_KEY: OnceLock<StaticKeyProvider> = OnceLock::new();
 fn author_provider() -> &'static StaticKeyProvider {
     AUTHOR_KEY.get_or_init(|| provider("some test key"))
 }
+#[rustfmt::skip]
 scheme!(
     AuthorOwn,
     lenient(),
@@ -128,10 +138,11 @@ impl KeyProvider for FailingProvider {
     }
 }
 static FAILING: FailingProvider = FailingProvider;
+#[rustfmt::skip]
 scheme!(
     Failing,
     lenient(),
-    const DETERMINISTIC: bool = true;,
+    const DETERMINISTIC: bool = true;
     fn key_provider() -> Option<&'static dyn KeyProvider> {
         Some(&FAILING)
     }
@@ -150,6 +161,7 @@ static TAGGING: OnceLock<Encryptor> = OnceLock::new();
 fn tagging() -> &'static Encryptor {
     TAGGING.get_or_init(|| rails_encryptor(true).with_compressor::<Tagging>(true))
 }
+#[rustfmt::skip]
 scheme!(Compress, tagging());
 
 /// The keys of `ActiveRecord::Encryption.configure primary_key: "the primary key", ..` with each digest.
@@ -183,7 +195,9 @@ fn sha1_previous() -> &'static [Previous] {
     }];
     &P
 }
+#[rustfmt::skip]
 scheme!(Sha1Title, sha1());
+#[rustfmt::skip]
 scheme!(
     Sha256Title,
     sha256(),
@@ -301,6 +315,7 @@ pub struct BookDisk {
     pub logo: Option<Vec<u8>>,
     pub format: Option<String>,
 }
+#[rustfmt::skip]
 scheme!(Original, lenient());
 #[model(table = "encrypted_books")]
 pub struct BookIgnoresCase {
@@ -309,6 +324,7 @@ pub struct BookIgnoresCase {
     pub original_name: Option<Encrypted<Original>>,
 }
 type Ignore = IgnoreCase<DetDown, Original>;
+#[rustfmt::skip]
 scheme!(DetDownStrictOrig, strict());
 #[model(table = "encrypted_books")]
 pub struct BookIgnoresCaseStrict {
