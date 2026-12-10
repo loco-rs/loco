@@ -81,3 +81,54 @@ pub struct BookDisk {
     pub id: Id<BookDisk, i32>,
     pub name: Option<String>,
 }
+
+/// `encrypts :name, deterministic: true, downcase: true` (the queryable half of `ignore_case: true`).
+pub struct DetDown;
+impl Scheme for DetDown {
+    const DETERMINISTIC: bool = true;
+    const DOWNCASE: bool = true;
+    fn encryptor() -> &'static Encryptor {
+        lenient()
+    }
+}
+
+/// `encrypts :name, previous: { deterministic: true }` (`EncryptedAuthor`).
+pub struct Auth;
+impl Scheme for Auth {
+    fn previous() -> &'static [loco_orm::encryption::Previous] {
+        &[loco_orm::encryption::Previous { encryptor: lenient, deterministic: true, downcase: false }]
+    }
+    fn encryptor() -> &'static Encryptor {
+        lenient()
+    }
+}
+
+/// `Post` itself: no encrypted attribute.
+#[model(table = "posts")]
+pub struct PlainPost {
+    pub id: Id<PlainPost>,
+    pub title: String,
+    pub body: String,
+}
+
+#[model(table = "authors")]
+pub struct EncAuthor {
+    pub id: Id<EncAuthor>,
+    pub name: Encrypted<Auth>,
+}
+
+#[model(table = "authors")]
+pub struct AuthorDisk {
+    pub id: Id<AuthorDisk>,
+    pub name: String,
+}
+
+/// `EncryptedBookThatIgnoresCase`: a deterministic downcased `name` and the `original_name` that keeps the case.
+#[model(table = "encrypted_books")]
+pub struct IcBook {
+    pub id: Id<IcBook, i32>,
+    pub name: Option<Encrypted<DetDown>>,
+    pub original_name: Option<Encrypted<Plain>>,
+}
+
+pub type IcName = loco_orm::IgnoreCase<DetDown, Plain>;

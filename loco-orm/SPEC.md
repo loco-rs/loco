@@ -3733,3 +3733,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 
 - D2124 (XB): encryption ports group 4 (contexts, 9 rows -> port); database ports use `tests/encryption/models.rs` over the conformance `posts` and `encrypted_books`.
 - D2212 (XC): `StatementEvent::allow_retry` is false for a read that carries a raw SQL fragment or a non-aggregate SQL function (Rails `payload[:allow_retry]`); `raw::condition(..).retryable()` is `Arel.sql(.., retryable: true)`.
+
+- D2125 (XB): encryption ports group 5 (encryptable_record_api, 19 rows -> port).

@@ -2708,3 +2708,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2123 | XB | encryption ports group 3 (key providers; 18 rows -> port); key_id = SHA-1 first 4 hex as Rails | decisions/D2123.md |
 | D2124 | XB | encryption ports group 4: contexts (9 rows -> port) | decisions/D2124.md |
 | D2212 | XC | allow_retry follows the query: a raw SQL fragment or a non-aggregate function is not retryable (Rails payload[:allow_retry]); raw::condition(..).retryable() | decisions/D2212.md |
+| D2125 | XB | encryption ports group 5: encryptable_record_api (19 rows -> port) | decisions/D2125.md |
