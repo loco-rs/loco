@@ -84,6 +84,10 @@ pub(crate) trait SlotConn: Send + 'static {
     fn ping(&mut self) -> Fut<'_, bool>;
     /// Close it (Rails `disconnect!`).
     fn close(self) -> Fut<'static, ()>;
+    /// The server's process number for this connection, where the server has one (PostgreSQL).
+    fn backend_pid(&mut self) -> Fut<'_, Option<i64>> {
+        Box::pin(async { None })
+    }
 }
 
 /// How a slot opens its connection.
@@ -148,6 +152,15 @@ pub(crate) struct Stat {
     pub idle: usize,
     pub waiting: usize,
     pub checkout_timeout: Duration,
+}
+
+/// A bookkeeping field of a slot a test may set (Rails `instance_variable_set`).
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Tweak {
+    IdleSince(f64),
+    LastActivity(f64),
+    ConnectedSince(f64),
+    Jitter(f64),
 }
 
 /// What the pool knows of one slot.
@@ -426,6 +439,22 @@ impl<C: SlotConn> SlotPool<C> {
             .iter()
             .filter(|m| m.connected_since.is_some())
             .count()
+    }
+
+    /// Set a bookkeeping field of slot `id`.
+    pub(crate) fn tweak(&self, id: u64, what: Tweak) {
+        if let Some(m) = lock(&self.inner.state)
+            .metas
+            .iter_mut()
+            .find(|m| m.id == id)
+        {
+            match what {
+                Tweak::IdleSince(t) => m.idle_since = t,
+                Tweak::LastActivity(t) => m.last_activity = Some(t),
+                Tweak::ConnectedSince(t) => m.connected_since = Some(t),
+                Tweak::Jitter(j) => m.jitter = j,
+            }
+        }
     }
 
     /// Set what a test needs to age a slot (Rails `idle_since` is writable through `instance_variable_set`).
@@ -1164,6 +1193,7 @@ pub(crate) trait PoolOps: Send + Sync {
     fn activate(&self);
     fn activated(&self) -> bool;
     fn set_idle_since(&self, id: u64, at: f64);
+    fn tweak(&self, id: u64, what: Tweak);
     fn set_clock(&self, clock: Clock);
     fn now(&self) -> f64;
     fn checkout(&self) -> Fut<'_, Result<Box<dyn LeaseOps>>>;
@@ -1216,6 +1246,9 @@ impl<C: SlotConn> PoolOps for SlotPool<C> {
     fn set_idle_since(&self, id: u64, at: f64) {
         Self::set_idle_since(self, id, at);
     }
+    fn tweak(&self, id: u64, what: Tweak) {
+        Self::tweak(self, id, what);
+    }
     fn set_clock(&self, clock: Clock) {
         *lock(&self.inner.clock) = clock;
     }
@@ -1245,6 +1278,8 @@ pub(crate) trait LeaseOps: Send {
     fn connected(&self) -> bool;
     fn discard(&mut self);
     fn info(&self) -> Option<SlotInfo>;
+    fn ping(&mut self) -> Fut<'_, bool>;
+    fn backend_pid(&mut self) -> Fut<'_, Option<i64>>;
 }
 
 impl<C: SlotConn> LeaseOps for Lease<C> {
@@ -1262,5 +1297,21 @@ impl<C: SlotConn> LeaseOps for Lease<C> {
     }
     fn info(&self) -> Option<SlotInfo> {
         self.pool.slots().into_iter().find(|s| s.id == self.id)
+    }
+    fn ping(&mut self) -> Fut<'_, bool> {
+        Box::pin(async move {
+            match self.conn.as_mut() {
+                Some(c) => c.ping().await,
+                None => false,
+            }
+        })
+    }
+    fn backend_pid(&mut self) -> Fut<'_, Option<i64>> {
+        Box::pin(async move {
+            match self.conn.as_mut() {
+                Some(c) => c.backend_pid().await,
+                None => None,
+            }
+        })
     }
 }

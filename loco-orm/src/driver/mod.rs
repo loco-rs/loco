@@ -80,6 +80,15 @@ impl slots::SlotConn for sqlx::PgConnection {
             let _ = sqlx::Connection::close(self).await;
         })
     }
+    fn backend_pid(&mut self) -> slots::Fut<'_, Option<i64>> {
+        Box::pin(async move {
+            sqlx::query_scalar::<_, i32>("SELECT pg_backend_pid()")
+                .fetch_one(&mut *self)
+                .await
+                .ok()
+                .map(i64::from)
+        })
+    }
 }
 
 /// What the driver needs to open a pool.

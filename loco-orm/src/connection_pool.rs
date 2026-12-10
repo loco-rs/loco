@@ -12,7 +12,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::driver::slots::{Clock, LeaseOps, PoolOps};
+use crate::driver::slots::{Clock, LeaseOps, PoolOps, Tweak};
 use crate::error::Result;
 
 /// One slot of the pool (Rails: one connection of `pool.connections`).
@@ -204,6 +204,21 @@ impl PoolHandle {
         self.ops().set_clock(clock);
     }
 
+    /// Set when slot `id` last talked to the server (Rails `instance_variable_set(:@last_activity, ..)`).
+    pub fn set_last_activity(&self, id: u64, at: f64) {
+        self.ops().tweak(id, Tweak::LastActivity(at));
+    }
+
+    /// Set when slot `id` connected (Rails `@connected_since`).
+    pub fn set_connected_since(&self, id: u64, at: f64) {
+        self.ops().tweak(id, Tweak::ConnectedSince(at));
+    }
+
+    /// Set slot `id`'s jitter (Rails `@pool_jitter`).
+    pub fn set_pool_jitter(&self, id: u64, jitter: f64) {
+        self.ops().tweak(id, Tweak::Jitter(jitter));
+    }
+
     /// Set when slot `id` was last returned, in the pool's clock (Rails `instance_variable_set(:@idle_since, ..)`).
     pub fn set_idle_since(&self, id: u64, at: f64) {
         self.ops().set_idle_since(id, at);
@@ -258,6 +273,25 @@ impl PoolConnection {
     #[must_use]
     pub fn allow_preconnect(&self) -> bool {
         self.info().is_some_and(|i| i.allow_preconnect)
+    }
+
+    /// Rails `active?`: the connection answers a ping. A slot that is not connected is not active.
+    pub async fn active(&mut self) -> bool {
+        self.lease
+            .as_mut()
+            .expect("a pool connection holds its lease until it is dropped")
+            .ping()
+            .await
+    }
+
+    /// The server's process number for the connection (PostgreSQL `pg_backend_pid()`); `None` where the
+    /// server has none or the slot is not connected.
+    pub async fn backend_pid(&mut self) -> Option<i64> {
+        self.lease
+            .as_mut()
+            .expect("a pool connection holds its lease until it is dropped")
+            .backend_pid()
+            .await
     }
 
     /// The slot as the pool lists it now.
