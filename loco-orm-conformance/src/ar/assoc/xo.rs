@@ -133,7 +133,6 @@ crate::ser_model!(Matey);
 pub struct Developer {
     pub id: Id<Developer>,
     pub name: Option<String>,
-    pub first_name: Option<String>,
     #[column(default)]
     pub salary: Option<i32>,
     pub firm_id: Option<i64>,
