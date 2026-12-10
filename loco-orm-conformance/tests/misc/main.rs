@@ -42,3 +42,4 @@ mod sqlite_transaction;
 mod xm_inspect;
 mod xm_multiple_db;
 mod xo_foxy;
+mod xq_inspect;

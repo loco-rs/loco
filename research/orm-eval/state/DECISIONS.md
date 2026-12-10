@@ -4,6 +4,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3602 | XQ | `Relation#inspect` / `#pretty_print` (`Query::inspect`, `Query::pretty_print`, `inspect::relation`, sti_enum dispatch); 9 relations_test rows ported | decisions/D3602.md |
+| D3601 | XQ | Rails inspect completed: `attributes_for_inspect`, `pretty_print`, `Model::inspect_class`, `Partial::inspect`, `#[model(inspect)]` + `Inspect` overrides; 13 core_test rows ported, 2 compile-fail, singleton stays R09 | decisions/D3601.md |
 | D1967 | coord | layers.py: `inspect` module ranked 6 (recorded after XM changed it in a merge commit) | decisions/D1967.md |
 | D2711 | XH | five database_selector resolver rows ported through `DatabaseSelector` + `Registry`; D2708's ConnectionNotDefined lines checked | decisions/D2711.md |
 | D3301 | XN | `array-cast` equivalence reason (column CAST before @>, <@, && unwrapped; with bind-vs-literal); 3 arel array rows | decisions/D3301.md |
