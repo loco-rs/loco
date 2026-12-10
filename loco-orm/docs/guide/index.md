@@ -389,3 +389,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 543 | [`decimal(p, s)` rounds on assignment (XF, D2503)](models-and-types.md#543-decimalp-s-rounds-on-assignment-xf-d2503) | models-and-types |
 | 544 | [Rollback callbacks run once per row (XB, D2105)](callbacks-and-validations.md#544-rollback-callbacks-run-once-per-row-xb-d2105) | callbacks-and-validations |
 | 545 | [The password reset token (XB, D2107)](models-and-types.md#545-the-password-reset-token-xb-d2107) | models-and-types |
+| 546 | [Booleans in DDL, and comments on SQLite (XC, D2206)](migrations.md#546-booleans-in-ddl-and-comments-on-sqlite-xc-d2206) | migrations |

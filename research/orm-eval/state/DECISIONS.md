@@ -2606,3 +2606,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2105 | XB | txcallbacksx2 corpus app (7 steps, 0 diffs): rollback callbacks run once per row in first-seen order | decisions/D2105.md |
 | D2106 | XB | scopingx corpus app (8 steps, 0 diffs): default scope all_queries, scoping, unscope in scopes; hidden-record writes are NotFound (Rust-forced), guide sentence corrected | decisions/D2106.md |
 | D2107 | XB | securepass2 corpus app (7 steps, 0 diffs): Rails 8 password reset token built (ResetsPassword, ResetToken, reset_token options); bcrypt in the AR Gemfile | decisions/D2107.md |
+| D2206 | XC | migrationsx2 corpus app (8 steps, 0 diffs): boolean DDL defaults are TRUE/FALSE on SQLite, change_column_comment / change_table_comment raise on SQLite (Rails NotImplementedError) | decisions/D2206.md |

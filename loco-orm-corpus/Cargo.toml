@@ -568,3 +568,7 @@ path = "apps/securepass2/src/main.rs"
 [[bin]]
 name = "autosavex"
 path = "apps/autosavex/src/main.rs"
+
+[[bin]]
+name = "migrationsx2"
+path = "apps/migrationsx2/src/main.rs"
