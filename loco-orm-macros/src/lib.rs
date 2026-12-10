@@ -1817,6 +1817,9 @@ struct FieldInfo {
     /// Marked `#[key]` (not only named `id`).
     key_attr: bool,
     has_default: bool,
+    /// `#[column(default_function)]`: the database fills the column with a function or a sequence
+    /// (a nil assigned to it is no change and is left out of the `INSERT`).
+    default_function: bool,
     managed: bool,
     /// The managed timestamp this field is, when it is one.
     stamp: Option<Stamp>,
@@ -2764,6 +2767,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut column = name.clone();
     let mut key_attr = false;
     let mut has_default = false;
+    let mut default_function = false;
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
     let mut normalize_nil = false;
@@ -2795,6 +2799,10 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     .unwrap_or_default();
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
+                    ("default_function", Meta::Path(_)) => {
+                        has_default = true;
+                        default_function = true;
+                    }
                     ("readonly", Meta::Path(_)) => readonly = true,
                     ("generated", Meta::Path(_)) => gen_col = true,
                     ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
@@ -3172,6 +3180,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         key: key_attr || name == "id",
         key_attr,
         has_default: has_default || lock_version || gen_col,
+        default_function,
         managed,
         stamp,
         lock_version,
@@ -9460,7 +9469,19 @@ impl<'a> Generator<'a> {
                 }
             })
         });
-        let generated: Vec<Tokens> = generated.chain(tokens).collect();
+        // Rails' partial inserts: a `#[column(default_function)]` column holds nil until it is given a
+        // value, so assigning nil is no change and the column is left out of the `INSERT` (the
+        // database's function or sequence fills it, `RETURNING` reads it back).
+        let nil_left_out = self.fields.iter().filter_map(|f| {
+            if !(f.default_function && f.nullable && matches!(f.kind, FieldKind::Plain)) {
+                return None;
+            }
+            let column = &f.column;
+            Some(quote! {
+                values.retain(|(__n, __b)| !(*__n == #column && ::core::matches!(__b, #p::Bind::Null(_))));
+            })
+        });
+        let generated: Vec<Tokens> = generated.chain(tokens).chain(nil_left_out).collect();
         let normalizes = self.fields.iter().any(|f| f.normalize.is_some());
         let normalized_values =
             normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });

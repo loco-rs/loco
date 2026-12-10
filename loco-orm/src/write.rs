@@ -1357,8 +1357,15 @@ where
             for child in &children {
                 // Rails sets `destroyed_by_association` for a has_one / has_many dependent only; a
                 // belongs_to `dependent: :destroy` destroys its target as itself (belongs_to_association.rb).
-                delete_mode::<R::Target, E>(child, db, really, Some(R::KIND != "belongs_to"))
-                    .await?;
+                // Boxed: a cascade is recursive (owner, children, grandchildren), and in a debug build
+                // each level's inline future outgrew a 2 MB stack (D2305).
+                Box::pin(delete_mode::<R::Target, E>(
+                    child,
+                    db,
+                    really,
+                    Some(R::KIND != "belongs_to"),
+                ))
+                .await?;
             }
             for child in &children {
                 graph::after_remove::<R>(source, Member::Stored(child))?;
@@ -3241,6 +3248,8 @@ fn forcing<E: Executor>(db: &E) -> bool {
     })
 }
 
+// Each step of a delete is boxed: a `dependent` cascade runs `delete_mode` -> `delete_in` -> `delete_body` once per
+// level of the model graph, and in a debug build the inline futures of five levels outgrow a 2 MB test stack (D2004).
 async fn delete_mode<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
@@ -3249,7 +3258,7 @@ async fn delete_mode<M: Keyed, E: Executor>(
 ) -> Result<()> {
     match pool_of::<M, E>(db) {
         Some(pool) => {
-            pool.transaction(async |tx| delete_in::<M, _>(record, tx, force, assoc).await)
+            pool.transaction(async |tx| Box::pin(delete_in::<M, _>(record, tx, force, assoc)).await)
                 .await
         }
         // A delete that runs dependents is several statements: inside an open transaction it
@@ -3257,7 +3266,7 @@ async fn delete_mode<M: Keyed, E: Executor>(
         // (Rails' `destroy` returns false and leaves every row as it was).
         None if M::DEPENDENTS || M::DEPENDENTS_AFTER => match db.__savepoint().await? {
             Some(savepoint) => {
-                let outcome = delete_in::<M, _>(record, &savepoint, force, assoc).await;
+                let outcome = Box::pin(delete_in::<M, _>(record, &savepoint, force, assoc)).await;
                 if outcome.is_ok() {
                     savepoint.commit().await?;
                 } else {
@@ -3266,9 +3275,9 @@ async fn delete_mode<M: Keyed, E: Executor>(
                 }
                 outcome
             }
-            None => delete_in::<M, E>(record, db, force, assoc).await,
+            None => Box::pin(delete_in::<M, E>(record, db, force, assoc)).await,
         },
-        None => delete_in::<M, E>(record, db, force, assoc).await,
+        None => Box::pin(delete_in::<M, E>(record, db, force, assoc)).await,
     }
 }
 
@@ -3279,7 +3288,13 @@ async fn delete_in<M: Keyed, E: Executor>(
     assoc: Option<bool>,
 ) -> Result<()> {
     let Some(rows) = db.__deleting() else {
-        return delete_body::<M, E>(record, db, force, assoc.unwrap_or(false)).await;
+        return Box::pin(delete_body::<M, E>(
+            record,
+            db,
+            force,
+            assoc.unwrap_or(false),
+        ))
+        .await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
@@ -3301,7 +3316,7 @@ async fn delete_in<M: Keyed, E: Executor>(
     if really {
         lock().push((FORCING, String::new()));
     }
-    let done = delete_body::<M, E>(record, db, force, by_association).await;
+    let done = Box::pin(delete_body::<M, E>(record, db, force, by_association)).await;
     if really {
         lock().pop();
     }
