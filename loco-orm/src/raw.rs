@@ -964,6 +964,14 @@ impl RawCond {
         self
     }
 
+    /// Bind the next `?` to NULL (Rails `where("a = ?", nil)`, written `NULL`).
+    #[must_use]
+    pub fn bind_null(mut self) -> Self {
+        self.pieces
+            .push(Piece::One(Bind::Null(crate::types::LogicalType::Text)));
+        self
+    }
+
     /// Bind the next `?` to a list: it becomes `?,?,?` (Rails `where("id IN (?)", [1, 2, 3])`,
     /// written `1,2,3`); an empty list is `NULL`.
     #[must_use]
@@ -980,6 +988,16 @@ impl RawCond {
     pub fn bind_named<T: SqlType>(mut self, name: &str, value: T) -> Self {
         self.named
             .push((name.to_owned(), Piece::One(value.to_bind())));
+        self
+    }
+
+    /// Bind the marker `:name` to NULL.
+    #[must_use]
+    pub fn bind_named_null(mut self, name: &str) -> Self {
+        self.named.push((
+            name.to_owned(),
+            Piece::One(Bind::Null(crate::types::LogicalType::Text)),
+        ));
         self
     }
 

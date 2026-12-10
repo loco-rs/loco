@@ -97,7 +97,7 @@ async fn s06(db: &Db) -> Value {
     json!({
         "plain": text(raw::condition("a = ? AND b = ?").bind("x'y".to_owned()).bind(1_i32), db),
         "list": text(raw::condition("id IN (?)").bind_list([1_i32, 2]), db),
-        "named_nil": text(raw::condition("a = :a").bind_named("a", None::<i32>), db),
+        "named_nil": text(raw::condition("a = :a").bind_named_null("a"), db),
         "cast": text(raw::condition("a::text = :a").bind_named("a", "v".to_owned()), db),
     })
 }
@@ -126,7 +126,7 @@ async fn s09(db: &Db) -> Value {
         "time": text(raw::condition("?").bind(chrono::DateTime::from_timestamp(1_772_366_400, 0).unwrap()), d),
         "true": text(raw::condition("?").bind(true), d),
         "false": text(raw::condition("?").bind(false), d),
-        "nil": text(raw::condition("?").bind(None::<i32>), d),
+        "nil": text(raw::condition("?").bind_null(), d),
         "float": text(raw::condition("?").bind(1.5_f64), d),
         "decimal": text(raw::condition("?").bind(Decimal::new(1250, 2)), d),
         "int": text(raw::condition("?").bind(-7_i64), d),
