@@ -3592,3 +3592,5 @@ Encryption compile_fail rows (RF, D980): seven impossible-by-type rows are `test
 Encrypted string attribute names (RF, D981): `Model::column_named(name)` returns a `DynColumn` whose `eq`/`eq_text` apply deterministic encryption.
 Encryption declaration listeners (RF, D981): `on_encrypted_attribute_declared` fires once per encrypted column when first registered.
 Encrypted dump/load (RF, D981): `Encrypted<S>` serializes its ciphertext and deserializes by decrypting.
+Encrypted clean-text candidate (RF, D985): on a `DOWNCASE` scheme `Encrypted::candidates` downcases the plaintext candidate like Rails' clean-text previous type.
+Vault corpus app (RF, D985): `loco-orm-corpus/apps/vault` runs 11 encrypted-attribute steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL.

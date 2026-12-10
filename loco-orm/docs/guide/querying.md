@@ -8591,3 +8591,13 @@ use loco_orm::raw::quoting::{quote, quote_integer};
 assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
 assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
 ```
+
+## §313 Looking up legacy plaintext on a downcasing scheme
+
+`Encrypted::<S>::candidates(plain)` lists every stored form a lookup should match. On a `DOWNCASE` scheme the
+clean-text (not yet encrypted) candidate is downcased as well, exactly like Rails' clean-text "previous type":
+a legacy row stored as `dune` is found by `"DUNE"`, a legacy row stored as `Arrakis` is not.
+
+```rust,ignore
+let rows = Member::filter(Member::email.in_list(Encrypted::<EmailFolded>::candidates("DUNE"))).all(&db).await?;
+```

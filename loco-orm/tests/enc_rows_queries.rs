@@ -752,6 +752,19 @@ both!(
     downcased
 );
 
+/// Rails' clean-text "previous type" downcases like the scheme: a lowercase legacy plaintext row
+/// is found by a mixed-case query, a mixed-case legacy row is not (D985).
+async fn downcased_clean_text(db: &Db) {
+    unencrypted_book(db, "dune").await;
+    unencrypted_book(db, "Arrakis").await;
+    assert!(finds!(DowncaseBook, BookDown, db, "DUNE").0);
+    assert!(!finds!(DowncaseBook, BookDown, db, "Arrakis").0);
+}
+both!(
+    encryption__extended_deterministic_queries__test_downcased_clean_text_candidate,
+    downcased_clean_text
+);
+
 async fn find_or_create(db: &Db) {
     for _ in 0..2 {
         let cond = EncryptedBook::name.in_list(Encrypted::<BookDet>::candidates("Dune"));

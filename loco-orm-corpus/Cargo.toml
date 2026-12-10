@@ -131,3 +131,6 @@ path = "apps/auditlog/src/main.rs"
 name = "payments"
 path = "apps/payments/src/main.rs"
 
+[[bin]]
+name = "vault"
+path = "apps/vault/src/main.rs"
