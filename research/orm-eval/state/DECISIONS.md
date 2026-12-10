@@ -7,6 +7,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2309 | XD | verify 127 red slice: arel equivalence entries follow D2303/D1943, guide examples, migration ports follow D1934/D2201/D2202, whole decimals exact on SQLite (D1883 regression) | decisions/D2309.md |
 | D3201 | XM | adapter truncate / truncate_tables / reset_pk_sequence / disable_referential_integrity rows ported against traces (5 rows) | decisions/D3201.md |
 | D3202 | XM | inherited_test filter_attributes rows ported (2 rows); gaps_be stubs removed | decisions/D3202.md |
+| D1954 | coord | StandardError also maps to Error::TransactionIsolation (SQLite read_uncommitted) | decisions/D1954.md |
 | D1953 | coord | query_assertions ranks with the API layer in layers.py | decisions/D1953.md |
 | D1952 | coord | XC's 5 adapter_test.rb ports set to port; SQLite3::ConstraintException maps to the constraint variants | decisions/D1952.md |
 | D1951 | coord | StandardError maps to Error::Database or Error::NotFound; every unit may record the Rails files in its own scope (extends D1948) | decisions/D1951.md |
