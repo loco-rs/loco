@@ -9,16 +9,126 @@ const AGENTS: &[(i64, &str)] = &[(1, "ana"), (2, "ben"), (3, "caro")];
 
 /// (id, agent, title, city, kind, beds, price in cents, lat, lon, status)
 const LISTINGS: &[(i64, i64, &str, &str, &str, i32, i64, f64, f64, &str)] = &[
-    (1, 1, "Harbour Loft", "Lisbon", "apartment", 2, 45_000_000, 38.7060, -9.1450, "active"),
-    (2, 1, "Alfama Flat", "Lisbon", "apartment", 1, 28_000_000, 38.7110, -9.1290, "active"),
-    (3, 2, "Belem House", "Lisbon", "house", 4, 98_000_000, 38.6970, -9.2060, "active"),
-    (4, 2, "Gracia Studio", "Barcelona", "apartment", 0, 21_000_000, 41.4030, 2.1560, "active"),
-    (5, 2, "Eixample 3BR", "Barcelona", "apartment", 3, 61_000_000, 41.3920, 2.1640, "active"),
-    (6, 3, "Sitges Villa", "Barcelona", "house", 5, 145_000_000, 41.2370, 1.8050, "sold"),
-    (7, 3, "Porto Ribeira", "Porto", "apartment", 2, 32_000_000, 41.1400, -8.6110, "active"),
-    (8, 3, "Foz Duplex", "Porto", "house", 3, 52_000_000, 41.1500, -8.6770, "active"),
-    (9, 1, "Mouraria Room", "Lisbon", "apartment", 1, 19_000_000, 38.7160, -9.1350, "withdrawn"),
-    (10, 3, "Boavista Flat", "Porto", "apartment", 2, 30_500_000, 41.1580, -8.6290, "active"),
+    (
+        1,
+        1,
+        "Harbour Loft",
+        "Lisbon",
+        "apartment",
+        2,
+        45_000_000,
+        38.7060,
+        -9.1450,
+        "active",
+    ),
+    (
+        2,
+        1,
+        "Alfama Flat",
+        "Lisbon",
+        "apartment",
+        1,
+        28_000_000,
+        38.7110,
+        -9.1290,
+        "active",
+    ),
+    (
+        3,
+        2,
+        "Belem House",
+        "Lisbon",
+        "house",
+        4,
+        98_000_000,
+        38.6970,
+        -9.2060,
+        "active",
+    ),
+    (
+        4,
+        2,
+        "Gracia Studio",
+        "Barcelona",
+        "apartment",
+        0,
+        21_000_000,
+        41.4030,
+        2.1560,
+        "active",
+    ),
+    (
+        5,
+        2,
+        "Eixample 3BR",
+        "Barcelona",
+        "apartment",
+        3,
+        61_000_000,
+        41.3920,
+        2.1640,
+        "active",
+    ),
+    (
+        6,
+        3,
+        "Sitges Villa",
+        "Barcelona",
+        "house",
+        5,
+        145_000_000,
+        41.2370,
+        1.8050,
+        "sold",
+    ),
+    (
+        7,
+        3,
+        "Porto Ribeira",
+        "Porto",
+        "apartment",
+        2,
+        32_000_000,
+        41.1400,
+        -8.6110,
+        "active",
+    ),
+    (
+        8,
+        3,
+        "Foz Duplex",
+        "Porto",
+        "house",
+        3,
+        52_000_000,
+        41.1500,
+        -8.6770,
+        "active",
+    ),
+    (
+        9,
+        1,
+        "Mouraria Room",
+        "Lisbon",
+        "apartment",
+        1,
+        19_000_000,
+        38.7160,
+        -9.1350,
+        "withdrawn",
+    ),
+    (
+        10,
+        3,
+        "Boavista Flat",
+        "Porto",
+        "apartment",
+        2,
+        30_500_000,
+        41.1580,
+        -8.6290,
+        "active",
+    ),
 ];
 
 /// (id, listing, price, changed_at)
@@ -38,15 +148,32 @@ const HISTORY: &[(i64, i64, i64, &str)] = &[
 
 /// (id, owner, name, criteria)
 const SEARCHES: &[(i64, &str, &str, &str)] = &[
-    (1, "ines", "lisbon-cheap", r#"{"city":"Lisbon","max_price":30000000,"min_beds":1}"#),
+    (
+        1,
+        "ines",
+        "lisbon-cheap",
+        r#"{"city":"Lisbon","max_price":30000000,"min_beds":1}"#,
+    ),
     (2, "ines", "any-house", r#"{"kind":"house"}"#),
-    (3, "joao", "porto-2bed", r#"{"city":"Porto","min_beds":2,"tags":["balcony","lift"]}"#),
-    (4, "kim", "barcelona", r#"{"city":"Barcelona","max_price":70000000}"#),
+    (
+        3,
+        "joao",
+        "porto-2bed",
+        r#"{"city":"Porto","min_beds":2,"tags":["balcony","lift"]}"#,
+    ),
+    (
+        4,
+        "kim",
+        "barcelona",
+        r#"{"city":"Barcelona","max_price":70000000}"#,
+    ),
 ];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, name) in AGENTS {
         sqlx::query("INSERT INTO agents (id, name) VALUES (?, ?)")

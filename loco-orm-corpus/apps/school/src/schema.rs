@@ -57,7 +57,10 @@ impl Change for CreateSchool {
                 "chk_enroll_status",
                 "status IN ('enrolled','waitlisted','dropped','completed')",
             );
-            t.check("chk_enroll_grade", "grade IS NULL OR (grade >= 0 AND grade <= 4)");
+            t.check(
+                "chk_enroll_grade",
+                "grade IS NULL OR (grade >= 0 AND grade <= 4)",
+            );
         });
     }
 }

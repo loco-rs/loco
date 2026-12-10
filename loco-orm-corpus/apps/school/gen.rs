@@ -74,7 +74,9 @@ pub async fn seed_with(
     shapes: &[String],
 ) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     let now = db_ts(NOW);
     let scale = i64::from(scale.max(1));
@@ -91,13 +93,22 @@ pub async fn seed_with(
             .bind(100 + k).bind(format!("G{:04}", k)).bind(format!("Generated {k}")).bind(1 + k % 4).bind(10 + k % 7)
             .bind(&now).bind(&now).execute(&mut *tx).await?;
         if k % 10 != 0 {
-            sqlx::query("INSERT INTO prerequisites (course_id, required_id, min_grade) VALUES (?,?,'1.00')")
-                .bind(100 + k).bind(99 + k).execute(&mut *tx).await?;
+            sqlx::query(
+                "INSERT INTO prerequisites (course_id, required_id, min_grade) VALUES (?,?,'1.00')",
+            )
+            .bind(100 + k)
+            .bind(99 + k)
+            .execute(&mut *tx)
+            .await?;
         }
     }
     for (c, r, g) in PREREQS {
         sqlx::query("INSERT INTO prerequisites (course_id, required_id, min_grade) VALUES (?,?,?)")
-            .bind(c).bind(r).bind(g).execute(&mut *tx).await?;
+            .bind(c)
+            .bind(r)
+            .bind(g)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, email, name, standing) in STUDENTS {
         sqlx::query("INSERT INTO students (id, email, name, standing, created_at, updated_at) VALUES (?,?,?,?,?,?)")
