@@ -5623,6 +5623,16 @@ pub trait Counted: Relation {
     /// The count column on the owner.
     #[doc(hidden)]
     fn counter() -> &'static str;
+    /// The rows `reset_counters` counts for the owner with `key`: the relation's own, or, for a
+    /// `has_many through`, those of its through association (Rails `reset_counters(id, :tags)` counts
+    /// `through_reflection` records and writes that association's counter column).
+    #[doc(hidden)]
+    fn live_count<E: Executor>(
+        key: &Self::Key,
+        db: &E,
+    ) -> impl Future<Output = Result<i64>> + Send {
+        async move { Ok(crate::query::related_query::<Self>(key).count(db).await?) }
+    }
 }
 
 /// The column a `counter_cache` names, checked to be a column of `T`.

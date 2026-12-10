@@ -3667,3 +3667,4 @@ Callback order and reads (XI, D1925): `dependent: :destroy` children are destroy
 - D2101 (XB): a block nested in a transaction or savepoint boxes its future, so nesting depth does not grow the stack frame of the outer blocks (debug builds, 2 MB threads).
 - `#[validate(.., when = f | unless = f)]` and `numericality(in_range = a..=b)`; numericality checks run in Rails' order (D2200).
 - D2901 (XJ): habtm `set_ids` keeps a repeated id (Rails `collection_singular_ids=`). Corpus app `habtmx2`.
+- D2902 (XJ): `counters(..).reset(rel)` accepts a `has_many through` whose through association has `counter_cache` (Rails `reset_counters(id, :tags)`). Corpus app `countersx2`.

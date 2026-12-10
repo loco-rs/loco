@@ -7050,6 +7050,29 @@ impl<'a> Generator<'a> {
                         }
                     }
                 },
+                // `has_many :tags, through: :post_tags`, the through association counted: the reset
+                // counts that association's rows and writes its counter column (Rails `reset_counters`).
+                (None, true) if relation.through.as_ref().is_some_and(|through| {
+                    self.relations
+                        .iter()
+                        .any(|r| &r.name == through && r.counter_cache.is_some() && r.kind == RelationKind::HasMany)
+                }) => {
+                    let through = relation.through.as_ref();
+                    quote! {
+                        impl #p::Counted for #name {
+                            const ACTIVE: bool = <#through as #p::Counted>::ACTIVE;
+                            fn counter() -> &'static str {
+                                <#through as #p::Counted>::counter()
+                            }
+                            fn live_count<E: #p::Executor>(
+                                key: &Self::Key,
+                                db: &E,
+                            ) -> impl ::core::future::Future<Output = #p::Result<i64>> + ::core::marker::Send {
+                                <#through as #p::Counted>::live_count(key, db)
+                            }
+                        }
+                    }
+                }
                 _ => quote! {},
             };
             items.push(quote! {

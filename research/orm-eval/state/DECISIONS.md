@@ -2593,3 +2593,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1943 | coord | rulings: nullrel NR03/NR06 Rails wins (no or-folding, parenthesised OR); insert_all stamps with ctx.clock (accepted divergence); SQLite DDL text Rails order (queue 125); throughx scope | decisions/D1943.md |
 | D2200 | XC | corpus app `validationsx2` (10 steps, 0 differences SQLite+PG): numericality order and `in_range`, `when`/`unless` on a field, length/format options | decisions/D2200.md |
 | D2901 | XJ | corpus app habtmx2: 9 steps; habtm set_ids keeps a repeated id | decisions/D2901.md |
+| D2902 | XJ | corpus app countersx2: 11 steps; reset_counters through a has_many through | decisions/D2902.md |

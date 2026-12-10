@@ -548,3 +548,7 @@ path = "apps/arrayjson/src/main.rs"
 [[bin]]
 name = "habtmx2"
 path = "apps/habtmx2/src/main.rs"
+
+[[bin]]
+name = "countersx2"
+path = "apps/countersx2/src/main.rs"

@@ -47,7 +47,7 @@ where
     const ACTIVE: bool = true;
     async fn counts<E: Executor>(&self, key: &M::Key, db: &E) -> Result<Vec<(&'static str, i64)>> {
         let column = R::counter();
-        let n = crate::query::related_query::<R>(key).count(db).await?;
+        let n = R::live_count(key, db).await?;
         Ok(vec![(column, n)])
     }
 }
