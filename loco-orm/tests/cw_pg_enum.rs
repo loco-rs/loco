@@ -2,12 +2,8 @@
 //! the rows expressible with today's API. PostgreSQL only (SQLite has no enum types): runs when
 //! `ORM_PG_URL` is set, else prints a skip.
 //!
-//! Not expressible yet (no `#[db_enum(native = "..")]`, macros TODO spec 2.4): a typed read of a
-//! non-null native-enum value (`test_enum_mapping`, `test_works_with_activerecord_enum`) and an
-//! explicit typed `None` write (the rest of `test_assigning_enum_to_nil`). A `#[db_enum]` text
-//! enum binds as `text` (PG 42804 on insert) and decodes only from a text type (Decode error on a
-//! non-null `cw_*` enum value). `drop_enum`, schema scoping and the migrations are
-//! `pg_enum_ddl.rs`.
+//! The typed rows use `#[db_enum(native = "..")]` (IN D782): writes cast to the type, reads
+//! decode the label. `drop_enum`, schema scoping and the migrations are `pg_enum_ddl.rs`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::migrate::reflect::DbDefault;
@@ -26,10 +22,27 @@ pub enum Mood {
     Happy,
 }
 
+/// The same enum on a native PostgreSQL `CREATE TYPE cw_mood_typed AS ENUM`.
+#[db_enum(native = "cw_mood_typed")]
+pub enum NativeMood {
+    #[stored("sad")]
+    Sad,
+    #[stored("ok")]
+    Okay,
+    #[stored("happy")]
+    Happy,
+}
+
 #[model(table = "cw_pg_enum_nil")]
 pub struct NilMood {
     pub id: Id<NilMood>,
     pub current_mood: Option<Mood>,
+}
+
+#[model(table = "cw_pg_enum_typed")]
+pub struct Typed {
+    pub id: Id<Typed>,
+    pub current_mood: Option<NativeMood>,
 }
 
 macro_rules! pg_db {
@@ -165,4 +178,62 @@ async fn test_assigning_enum_to_nil() {
     );
     exec(&db, "DROP TABLE cw_pg_enum_nil").await;
     exec(&db, "DROP TYPE cw_mood_nil").await;
+}
+
+/// Rails `test_enum_mapping` (`enum_test.rb:55`) and `test_works_with_activerecord_enum`
+/// (`enum_test.rb:97`): a typed write casts to the native type and a typed read decodes the label
+/// (`okay` is stored `ok`); an explicit `None` writes NULL (`test_assigning_enum_to_nil`); `eq` and
+/// `in_list` filters bind the type.
+#[tokio::test]
+async fn test_native_enum_typed_read_write() {
+    let db = pg_db!();
+    setup(&db, "cw_pg_enum_typed", "cw_mood_typed").await;
+    let okay = Typed::new()
+        .current_mood(Some(NativeMood::Okay))
+        .create(&db)
+        .await
+        .unwrap();
+    let stored: Vec<String> =
+        raw::query::<(String,)>("SELECT current_mood::text FROM cw_pg_enum_typed")
+            .all(&db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|r| r.0)
+            .collect();
+    assert_eq!(stored, ["ok"]);
+    assert_eq!(
+        Typed::find(okay.id, &db).await.unwrap().current_mood,
+        Some(NativeMood::Okay)
+    );
+
+    exec(
+        &db,
+        "INSERT INTO cw_pg_enum_typed (current_mood) VALUES ('happy')",
+    )
+    .await;
+    let happy = Typed::filter(Typed::current_mood.eq(NativeMood::Happy))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(happy.len(), 1);
+    let either = Typed::filter(Typed::current_mood.in_list([NativeMood::Okay, NativeMood::Happy]))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(either.len(), 2);
+
+    let nil = Typed::new().current_mood(None).create(&db).await.unwrap();
+    assert_eq!(nil.current_mood, None);
+    let updated = Typed::find(okay.id, &db)
+        .await
+        .unwrap()
+        .change()
+        .current_mood(None)
+        .update(&db)
+        .await
+        .unwrap();
+    assert_eq!(updated.current_mood, None);
+    exec(&db, "DROP TABLE cw_pg_enum_typed").await;
+    exec(&db, "DROP TYPE cw_mood_typed").await;
 }
