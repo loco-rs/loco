@@ -90,6 +90,9 @@ pub(super) fn bind_text(bind: &Bind) -> String {
     }
 }
 
+/// A `reject_if` predicate over the nested params.
+pub type RejectFn<P> = fn(&P) -> bool;
+
 /// What a relation says about its nested attributes (the `nested(..)` option).
 #[doc(hidden)]
 pub trait NestedRel: Relation
@@ -105,7 +108,7 @@ where
     /// `limit = n`.
     const LIMIT: Option<usize>;
     /// `reject_if = f` (or `reject_all_blank`).
-    const REJECT: Option<fn(&<Self::Target as NestedModel>::Params) -> bool>;
+    const REJECT: Option<RejectFn<<Self::Target as NestedModel>::Params>>;
     /// The relation's `dependent`: what happens to a `has_one` a new record replaces.
     const REPLACE: Option<Dependent>;
 }
@@ -822,7 +825,11 @@ where
                     values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 }
                 Op::Destroy(record) => {
-                    values.extend(hop.from_cols().into_iter().map(|c| (c, null_bind::<M>(c))));
+                    values.extend(
+                        hop.source_cols()
+                            .into_iter()
+                            .map(|c| (c, null_bind::<M>(c))),
+                    );
                     self.doomed = Some(record);
                 }
             }

@@ -126,11 +126,7 @@ impl<S> Cond<S> {
                 negated: false,
             });
         }
-        Self::from_node(
-            conditions
-                .into_iter()
-                .fold(Node::Const(false), |acc, c| acc.or(c.node)),
-        )
+        Self::from_node(conditions.fold(Node::Const(false), |acc, c| acc.or(c.node)))
     }
 }
 
@@ -274,6 +270,46 @@ where
     type Out = (X::Scope, S);
     fn comparand_node(self) -> Fragment {
         Fragment(self.node)
+    }
+}
+
+/// Witness: an integer expression or column of another width compared with an integer one.
+#[doc(hidden)]
+pub struct IntWidened;
+
+/// Two distinct integer widths, which SQL compares as numbers (`i16`, `i32`, `i64`). The
+/// implementations are the six ordered pairs: a type is never its own widening, so the
+/// plain [`Operand`] path and this one never both apply (D1156).
+#[doc(hidden)]
+pub trait WidensTo<To> {}
+macro_rules! widens {
+    ($($a:ty => $($b:ty),+;)+) => { $($(impl WidensTo<$b> for $a {})+)+ };
+}
+widens! { i16 => i32, i64; i32 => i16, i64; i64 => i16, i32; }
+
+/// An integer expression of another width: the database compares the two as numbers.
+impl<X, S, T, N> Comparand<X, IntWidened> for Expr<S, T, N>
+where
+    X: IntoExpr,
+    T: WidensTo<X::Type>,
+    N: Nullability,
+{
+    type Out = (X::Scope, S);
+    fn comparand_node(self) -> Fragment {
+        Fragment(self.node)
+    }
+}
+
+/// An integer column of another width.
+impl<X, C> Comparand<X, IntWidened> for C
+where
+    X: IntoExpr,
+    C: Column,
+    C::Type: WidensTo<X::Type>,
+{
+    type Out = (X::Scope, C::Model);
+    fn comparand_node(self) -> Fragment {
+        Fragment(self.into_node())
     }
 }
 
@@ -503,12 +539,25 @@ impl<X, T, M, K> Present<X, T> for Id<M, K> {}
 impl<X, T, M, K> Present<X, T> for &Id<M, K> {}
 impl<X, T, U> Present<X, T> for Json<U> {}
 
+/// `Self` is accepted where a `T` is expected: itself, and an integer where a decimal or a
+/// `f64` is (the database promotes it, as Rails does: `unit_cost * on_hand`, D1156). The
+/// other direction is not promoted. Integers of different widths are compared by
+/// [`Comparand`], which is not an operand, so `set` never narrows.
+#[doc(hidden)]
+pub trait PromoteTo<T> {}
+impl<T> PromoteTo<T> for T {}
+macro_rules! promote_to {
+    ($($to:ty => $($from:ty),+;)+) => { $($(impl PromoteTo<$to> for $from {})+)+ };
+}
+promote_to! { Decimal => i16, i32, i64; f64 => i16, i32, i64; }
+
 /// A column of the same type is an operand; the condition reads both tables.
 #[diagnostic::do_not_recommend]
-impl<X, C> Operand<X, C::Type> for C
+impl<X, C, T> Operand<X, T> for C
 where
     C: Column,
-    X: IntoExpr<Type = C::Type>,
+    C::Type: PromoteTo<T>,
+    X: IntoExpr<Type = T>,
 {
     type Out = (X::Scope, C::Model);
     type Null = C::Null;
@@ -517,9 +566,10 @@ where
     }
 }
 
-impl<X, S, T, N> Operand<X, T> for Expr<S, T, N>
+impl<X, S, U, T, N> Operand<X, T> for Expr<S, U, N>
 where
     T: SqlType,
+    U: PromoteTo<T>,
     N: Nullability,
     X: IntoExpr<Type = T>,
 {
@@ -615,13 +665,19 @@ impl<X: IntoExpr, V: Value<X, X::Type>> NullSafe<X, Optional> for Option<V> {
     }
 }
 
-/// An `ORDER BY` term over scope `S`.
-pub struct Sort<S> {
+/// An `ORDER BY` term over scope `S`. `K` is `(type, nullability)` of the ordered expression
+/// (what a keyset cursor reads); an order that was not made from an expression has `()`.
+pub struct Sort<S, K = ()> {
     ast: OrderAst,
-    _marker: PhantomData<fn() -> S>,
+    _marker: PhantomData<fn() -> (S, K)>,
 }
 
-impl<S> Sort<S> {
+impl<S, K> Sort<S, K> {
+    #[must_use]
+    pub(crate) fn into_order(self) -> OrderAst {
+        self.ast
+    }
+
     /// NULLs first.
     #[must_use]
     pub const fn nulls_first(mut self) -> Self {
@@ -637,7 +693,7 @@ impl<S> Sort<S> {
     }
 }
 
-impl<S> Clone for Sort<S> {
+impl<S, K> Clone for Sort<S, K> {
     fn clone(&self) -> Self {
         Self {
             ast: self.ast.clone(),
@@ -648,6 +704,11 @@ impl<S> Clone for Sort<S> {
 
 /// Something accepted by `order_by`: an expression (ascending), a [`Sort`], or a
 /// tuple of those.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot order a `{S}` query",
+    note = "`order_by` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those",
+    note = "guide: querying §4 (ordering)"
+)]
 #[doc(hidden)]
 pub trait IntoOrder<S, I> {
     #[doc(hidden)]
@@ -678,7 +739,7 @@ where
     }
 }
 
-impl<S, I, T: Within<S, I>> IntoOrder<S, BySort<I>> for Sort<T> {
+impl<S, I, T: Within<S, I>, K> IntoOrder<S, BySort<I>> for Sort<T, K> {
     fn into_orders(self, out: &mut Vec<OrderAst>) {
         out.push(self.ast);
     }
@@ -730,6 +791,20 @@ pub trait Compare: IntoExpr {
     /// `self = v`.
     fn eq<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
         Cond::from_node(self.into_node().binary(BinOp::Eq, v.operand_node().0))
+    }
+
+    /// `self = v` for a value that may be absent: `Some(v)` is `self = v`, `None` is
+    /// `self IS NULL` (Rails `where(title: nil)`). Use it where a plain `eq` of `None` would
+    /// compare to NULL and match nothing.
+    #[allow(clippy::wrong_self_convention)]
+    fn is<V>(self, v: Option<V>) -> Cond<Self::Scope>
+    where
+        V: Operand<Self, Self::Type, Out = Self::Scope>,
+    {
+        match v {
+            Some(v) => self.eq(v),
+            None => self.is_null(),
+        }
     }
 
     /// `self <> v`.
@@ -841,7 +916,7 @@ pub trait Compare: IntoExpr {
     }
 
     /// Ascending order.
-    fn asc(self) -> Sort<Self::Scope> {
+    fn asc(self) -> Sort<Self::Scope, (Self::Type, Self::Null)> {
         Sort {
             ast: OrderAst {
                 expr: self.into_node(),
@@ -853,7 +928,7 @@ pub trait Compare: IntoExpr {
     }
 
     /// Descending order.
-    fn desc(self) -> Sort<Self::Scope> {
+    fn desc(self) -> Sort<Self::Scope, (Self::Type, Self::Null)> {
         Sort {
             ast: OrderAst {
                 expr: self.into_node(),
@@ -2140,9 +2215,16 @@ where
     ))
 }
 
+/// The expression `coalesce_of(X, Y)` builds.
+pub type Coalesced<X, Y> = Expr<
+    (<X as IntoExpr>::Scope, <Y as IntoExpr>::Scope),
+    <X as IntoExpr>::Type,
+    <Y as IntoExpr>::Null,
+>;
+
 /// `COALESCE(a, b)` of two expressions: `a` unless it is NULL, else `b` (the fallback is an
 /// expression, possibly of another table).
-pub fn coalesce_of<X, Y>(first: X, fallback: Y) -> Expr<(X::Scope, Y::Scope), X::Type, Y::Null>
+pub fn coalesce_of<X, Y>(first: X, fallback: Y) -> Coalesced<X, Y>
 where
     X: IntoExpr,
     Y: IntoExpr<Type = X::Type>,
@@ -2235,7 +2317,7 @@ pub fn add_days<X: IntoExpr<Type = Date>>(expr: X, days: i32) -> Expr<X::Scope, 
 }
 
 /// Whole seconds from `earlier` to `later` (D947): `CAST((julianday(later) - julianday(earlier))
-/// * 86400 AS INTEGER)` on SQLite (floating, truncating toward zero), `CAST(FLOOR(EXTRACT(EPOCH
+/// times 86400 AS INTEGER)` on SQLite (floating, truncating toward zero), `CAST(FLOOR(EXTRACT(EPOCH
 /// FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
 pub fn seconds_between<A, B>(later: A, earlier: B) -> Expr<(A::Scope, B::Scope), i64, Nullable>
 where
@@ -2576,6 +2658,26 @@ pub trait RowCompare: Sized {
                 negated: false,
             }),
         }
+    }
+
+    /// `(a, b) > (1, 2)`: the row-value comparison keyset pagination is built on (D1155).
+    fn gt(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Gt, Self::values_node(values)))
+    }
+
+    /// `(a, b) >= (1, 2)` (D1155).
+    fn ge(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Ge, Self::values_node(values)))
+    }
+
+    /// `(a, b) < (1, 2)` (D1155).
+    fn lt(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Lt, Self::values_node(values)))
+    }
+
+    /// `(a, b) <= (1, 2)` (D1155).
+    fn le(self, values: Self::Values) -> Cond<Self::Scope> {
+        Cond::from_node(self.row_node().binary(BinOp::Le, Self::values_node(values)))
     }
 
     /// `(a, b) NOT IN ((1, 2), ..)`. An empty list matches every row. One tuple is

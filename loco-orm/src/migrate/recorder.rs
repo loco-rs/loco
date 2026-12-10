@@ -28,6 +28,7 @@ fn fold(recorded: RecordedOp, inverse: RecordedOp, target: &str, ops: &[Op]) -> 
         inverse: undo.map(|undo| (inverse, undo.concat())),
         irreversible: false,
         only: None,
+        data: ops.iter().flat_map(|op| op.data.clone()).collect(),
     }
 }
 
@@ -165,7 +166,10 @@ impl<'s, C: Fn(&mut ColumnBuilder)> JoinTable<'s, C> {
         let mut inner = Schema::new();
         inner.create_table(&name, |t| {
             for table in [a, b] {
-                let key = t.big_integer(&format!("{}_id", singular(table)));
+                let key = t.big_integer(&format!(
+                    "{}_id",
+                    singular(table.rsplit('.').next().unwrap_or(table).trim_matches('"'))
+                ));
                 key.def.ty = crate::ast::ddl::ColType::JoinKey;
                 (self.columns)(key);
             }

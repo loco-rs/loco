@@ -7,13 +7,11 @@
 //! queries" is `na`. Whole-record values carry sequence ids and are not compared: the ports
 //! check the scalar lines.
 #![allow(non_snake_case)]
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::a5::*;
 use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
-const HAS_ONE: &[&str] = &["companies", "accounts"];
 const BELONGS_TO: &[&str] = &["companies", "posts", "tags", "taggings"];
 const HAS_MANY: &[&str] = &["companies", "developers"];
 
@@ -382,7 +380,7 @@ async fn autosave_association__test_invalid_build() {
 async fn autosave_association__test_adding_before_save() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
-    let (firms_before, clients_before) = (firms(&tx).await, clients(&tx).await);
+    let (_firms_before, clients_before) = (firms(&tx).await, clients(&tx).await);
     let graph = Graph::create(Firm::new().type_("Firm").name("A New Firm, Inc"))
         .has_many(Firm::clients_of_firm, client!("Natural Company"))
         .has_many(Firm::clients_of_firm, client!("Apple"));
@@ -1358,4 +1356,39 @@ async fn autosave_association__test_build_and_then_save_parent_should_not_reload
     let (firm, sql) = capture(async { saved.parent(Client::firm).cloned() }).await;
     drop(firm);
     check("L541", &sql.statements.len());
+}
+
+/// `@pirate.parrots.each(&:mark_for_destruction); @pirate.save`, then a second `save` inside
+/// `assert_no_queries`: the unlinked rows are gone from the graph, so nothing is sent twice.
+#[tokio::test]
+async fn autosave_association__test_a_child_marked_for_destruction_should_not_be_destroyed_twice_while_saving_habtm(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let pirate = pirate(&tx).await;
+    let parrot = pirate
+        .assoc(Pirate::parrots)
+        .create(Parrot::new().name("parrots_1"), &tx)
+        .await
+        .unwrap();
+    let first = Graph::of(&pirate)
+        .habtm(Pirate::parrots, Destroy(parrot))
+        .save(&tx)
+        .await;
+    check("L1607", &first.is_ok());
+    let (second, sql) = capture(Graph::of(&pirate).save(&tx)).await;
+    second.unwrap();
+    check("L1610", &sql.statements.len());
+}
+
+/// `tagging.reset_tag; assert_no_queries { tagging.save! }`: a graph with nothing attached and
+/// nothing changed sends no statement, and nothing is loaded to find out.
+#[tokio::test]
+async fn autosave_association__test_should_not_load_the_associated_model_2() {
+    let cx = Cx::new(BELONGS_TO).await;
+    let tx = cx.tx().await;
+    let tagging = Tagging::find(1, &tx).await.unwrap();
+    let (saved, sql) = capture(Graph::of(&tagging).save(&tx)).await;
+    saved.unwrap();
+    check("L578", &sql.statements.len());
 }

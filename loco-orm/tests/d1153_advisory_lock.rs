@@ -2,7 +2,6 @@
 //! on a pinned connection, shows in `pg_locks`, releases, and a lock not held releases false.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-use loco_orm::prelude::*;
 use loco_orm::raw;
 
 #[path = "w4_support/common.rs"]
@@ -15,7 +14,7 @@ async fn get_and_release_advisory_lock() {
     };
     let id: i64 = 5_295_901_941_911_233_559;
     let conn = db.acquire().await.unwrap();
-    assert!(raw::try_advisory_lock(&conn, id).await.unwrap());
+    assert!(conn.advisory_lock(id).await.unwrap());
 
     // The lock shows in pg_locks as (classid << 32) | objid.
     let (n,): (i64,) = raw::query::<(i64,)>(
@@ -30,11 +29,11 @@ async fn get_and_release_advisory_lock() {
 
     // A second session cannot take it while it is held.
     let other = db.acquire().await.unwrap();
-    assert!(!raw::try_advisory_lock(&other, id).await.unwrap());
+    assert!(!other.advisory_lock(id).await.unwrap());
 
-    assert!(raw::advisory_unlock(&conn, id).await.unwrap());
-    assert!(raw::try_advisory_lock(&other, id).await.unwrap());
-    assert!(raw::advisory_unlock(&other, id).await.unwrap());
+    assert!(conn.release_advisory_lock(id).await.unwrap());
+    assert!(other.advisory_lock(id).await.unwrap());
+    assert!(other.release_advisory_lock(id).await.unwrap());
 }
 
 #[tokio::test]
@@ -43,12 +42,12 @@ async fn release_non_existent_advisory_lock_is_false() {
         return;
     };
     let conn = db.acquire().await.unwrap();
-    assert!(!raw::advisory_unlock(&conn, 29_618_374).await.unwrap());
+    assert!(!conn.release_advisory_lock(29_618_374).await.unwrap());
 }
 
 #[tokio::test]
 async fn advisory_locks_are_pg_only() {
     let lite = common::sqlite().await;
     let conn = lite.acquire().await.unwrap();
-    assert!(raw::try_advisory_lock(&conn, 1).await.is_err());
+    assert!(conn.advisory_lock(1).await.is_err());
 }

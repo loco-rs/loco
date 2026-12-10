@@ -159,6 +159,10 @@ where
         ))
     }
     /// `isempty(self)`: the range holds no point.
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "consumes the expression like every operator here"
+    )]
     fn is_empty(self) -> Cond<Self::Scope> {
         Cond::from_node(Node::Func(Func::Pg("isempty"), vec![self.into_node()]))
     }
@@ -1075,6 +1079,31 @@ impl crate::expr::Summable for Money {
     const CAST: Option<crate::types::LogicalType> = None;
 }
 
+/// `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting;
+/// the value is `false` when another session holds it (D1064). The pinned-`Connection`
+/// helpers over raw SQL are D1153 (`raw::try_advisory_lock`); this is the typed expression form. Run it with
+/// [`select`](crate::query::select) on one connection: the lock belongs to that
+/// session. PostgreSQL only.
+pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(
+    key: X,
+) -> Expr<X::Scope, bool, crate::types::NotNull> {
+    Expr::from_node(Node::Func(
+        Func::Pg("pg_try_advisory_lock"),
+        vec![key.into_node()],
+    ))
+}
+
+/// `pg_advisory_unlock(key)`: release a session-level advisory lock taken on this session;
+/// `false` when the session did not hold it (D1064). PostgreSQL only.
+pub fn advisory_unlock<X: IntoExpr<Type = i64>>(
+    key: X,
+) -> Expr<X::Scope, bool, crate::types::NotNull> {
+    Expr::from_node(Node::Func(
+        Func::Pg("pg_advisory_unlock"),
+        vec![key.into_node()],
+    ))
+}
+
 #[doc(hidden)]
 pub trait LtreeType: SqlType {}
 impl LtreeType for Ltree {}
@@ -1303,5 +1332,42 @@ pub(crate) fn read_node(node: Node, logical: crate::types::LogicalType) -> Node 
         crate::ast::Node::Func(crate::ast::Func::MultirangeRead, vec![node])
     } else {
         node
+    }
+}
+
+impl crate::exec::Connection {
+    /// Try to take the session-level advisory lock `key` without waiting; `false` when another
+    /// session holds it (Rails `get_advisory_lock`). PostgreSQL only: `Error::Unsupported`
+    /// elsewhere. The lock belongs to this connection: [`Self::release_advisory_lock`] or closing
+    /// it frees it. Runs [`try_advisory_lock`] through `select`.
+    pub async fn advisory_lock(&self, key: i64) -> crate::error::Result<bool> {
+        self.advisory_call(false, key).await
+    }
+
+    /// Release a session-level advisory lock taken on this connection; `false` when this
+    /// connection did not hold it (Rails `release_advisory_lock`). PostgreSQL only.
+    pub async fn release_advisory_lock(&self, key: i64) -> crate::error::Result<bool> {
+        self.advisory_call(true, key).await
+    }
+
+    async fn advisory_call(&self, unlock: bool, key: i64) -> crate::error::Result<bool> {
+        use crate::exec::Executor;
+        use crate::expr::val;
+        if self.dialect() != crate::error::Dialect::Postgres {
+            return Err(crate::error::Error::Unsupported {
+                feature: "advisory_lock",
+                dialect: self.dialect(),
+            });
+        }
+        let (held,) = if unlock {
+            crate::query::select((advisory_unlock(val(key)),))
+                .one(self)
+                .await?
+        } else {
+            crate::query::select((try_advisory_lock(val(key)),))
+                .one(self)
+                .await?
+        };
+        Ok(held)
     }
 }

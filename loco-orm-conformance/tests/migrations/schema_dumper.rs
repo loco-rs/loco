@@ -471,7 +471,7 @@ async fn schema_dumper__test_schema_dump_includes_decimal_options() {
     let cx = Cx::new(&[]).await;
     let out = dump_all(
         &cx,
-        DumpOptions::new().ignore_where(|n| n.starts_with('n') == false),
+        DumpOptions::new().ignore_where(|n| !n.starts_with('n')),
     )
     .await;
     check_match(
@@ -1008,12 +1008,9 @@ async fn schema_dumper__test_schema_dump_interval_type() {
     }
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["postgresql_times"]).await;
-    // The DSL has no `interval`: the column is added to the table by an `ALTER TABLE`.
-    check_match(
-        "L390",
-        &out,
-        r#"ADD COLUMN \\"time_interval\\" interval(?: NOT NULL)?""#,
-    );
+    // `t.interval` writes the plain column; a scaled one (`interval(6)`) still has
+    // no DSL spelling and is added by an `ALTER TABLE`.
+    check_match("L390", &out, r#"t\.interval\("time_interval"\)"#);
     check_match(
         "L391",
         &out,

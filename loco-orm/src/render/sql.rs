@@ -411,6 +411,10 @@ fn array_type(element: Element) -> &'static str {
         Element::Double => "double precision[]",
         Element::Text => "text[]",
         Element::Uuid => "uuid[]",
+        Element::NaiveDateTime => "timestamp[]",
+        Element::Timestamp => "timestamptz[]",
+        Element::Decimal => "numeric[]",
+        Element::Json => "jsonb[]",
     }
 }
 
@@ -434,6 +438,20 @@ fn array_literal(items: &[Bind]) -> Result<String> {
             }
             Bind::F64(v) => write!(out, "{v:?}"),
             Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
+            Bind::Decimal(v) => write!(out, "{v}"),
+            Bind::NaiveDateTime(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f")),
+            Bind::Timestamp(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f+00")),
+            Bind::Json(v) => {
+                out.push('"');
+                for c in v.to_string().chars() {
+                    if matches!(c, '"' | '\\') {
+                        out.push('\\');
+                    }
+                    out.push(c);
+                }
+                out.push('"');
+                Ok(())
+            }
             Bind::Text(v) => {
                 out.push('"');
                 for c in v.chars() {

@@ -3,7 +3,6 @@
 //! `Error::Suppressed` (Rails answers the unsaved record). The guard is a value; code that does
 //! not go through it is not suppressed.
 use loco_orm_conformance::ar::rr::{RrNotification, RrUser, RrUserWithNotification};
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 const NO_FIXTURES: &[&str] = &[];

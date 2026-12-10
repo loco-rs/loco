@@ -7,7 +7,7 @@
 //! `build`, `delete`, `destroy`) has no counterpart: a relation is a query, and a count or an
 //! existence check is always its own statement (R01, GAPS-PP `collection-proxy`). Association
 //! scopes with a `where("...")` string are typed `.filter(..)` / `.order_by(..)` (D66).
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Contract, Post};
@@ -1242,7 +1242,6 @@ async fn associations__has_many_associations__test_delete_all_with_option_nullif
 // is the typed `!collection().is_loaded()`. `<<` is `push` of a stored child; `Client.new(..) <<`
 // is a create followed by `push`. `find_each` / `find_in_batches` are `Query` batching in key
 // order. Counts of statements are `capture(..)` without the fixture lookups.
-use loco_orm_conformance::ar::assoc::c1::*;
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_each() {
@@ -2328,7 +2327,7 @@ async fn associations__has_many_associations__test_find_ids_and_inverse_of() {
     // own statement and returns the record (a `Vec` for the id list).
     let loaded = firm.assoc(CFirm::clients_of_firm).load(&tx).await.unwrap();
     check("L817", &loaded.is_loaded());
-    let client = firm
+    let _client = firm
         .related(CFirm::clients_of_firm)
         .find(3, &tx)
         .await
@@ -2388,23 +2387,288 @@ async fn associations__has_many_associations__test_association_with_rewhere_does
     check("L2738", &ids);
 }
 
-/// `company.contract_ids = [a.id, b.id]` on a new company, then `save!`: the ids are applied
-/// when the row is written (`Graph::create(..).set_ids(..)`), so both contracts point at the
-/// saved company. The reads before the save (L2207, L2208) have no typed spelling: a new record
-/// holds no collection to read.
+/// `firm.accounts.open` / `.available`: a class method named like a private Kernel method is
+/// still the association scope (`open` = `where firm_name = '37signals'`; `available` = `open`).
+#[tokio::test]
+async fn associations__has_many_associations__test_collection_association_with_private_kernel_method(
+) {
+    use loco_orm_conformance::ar::assoc::a5::{Account, Firm};
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let firm = Firm::find(1, &tx).await.unwrap();
+    let open = || {
+        firm.related(Firm::accounts)
+            .filter(Account::firm_name.eq("37signals"))
+    };
+    check("L2725", &relation("Account", &open().all(&tx).await));
+    check("L2726", &relation("Account", &open().all(&tx).await));
+}
+
+// ---- unsaved owners (D1350): a relation read from a record that is not stored ------------------
+//
+// `Model::new()` is a create shape (SPEC §12.7), and `shape.related(Rel)` reads what the database
+// holds for the values the shape sets: one statement when the link's key is set, none when it is
+// not (the null relation, `WHERE key IS NULL AND 1=0`). The collection proxy's `loaded?` has no
+// counterpart (a relation is a query), so `refute_predicate loaded?` is not compared.
+
+/// `Subscriber.new(nick: "webster132").subscriptions.size` is one `COUNT`, not a load.
+#[tokio::test]
+async fn associations__has_many_associations__test_custom_primary_key_on_new_record_should_fetch_with_query(
+) {
+    use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&["subscribers", "subscriptions", "books"]).await;
+    let tx = cx.tx().await;
+    let subscriber = Subscriber::new().nick("webster132");
+    let (size, sql, control) = capture_counted(async {
+        subscriber
+            .related(Subscriber::subscriptions)
+            .count(&tx)
+            .await
+    })
+    .await;
+    check("L68/0:assert_equal", &size.unwrap());
+    check(
+        "L68/3:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+    let all = Subscription::filter(Subscription::subscriber_id.eq("webster132".to_owned()))
+        .order_by(Subscription::id)
+        .all(&tx)
+        .await
+        .unwrap();
+    // This model carries columns Rails' fixture class does not show.
+    let mut shown = relation(
+        "Subscription",
+        &Ok(all.iter().map(AsRails).collect::<Vec<_>>()),
+    );
+    if let Some(records) = shown["records"].as_array_mut() {
+        for record in records {
+            // This class has neither virtual column in Rails.
+            if let Some(attributes) = record["attributes"].as_object_mut() {
+                attributes.remove("metadata");
+                attributes.remove("status");
+            }
+        }
+    }
+    check("L72", &shown);
+}
+
+/// `Author.new(name: "David").essays.size` is one `COUNT` over the author's `name`, the
+/// `primary_key` the polymorphic `has_many` reads (`writer_id = 'David' AND writer_type =
+/// 'Author'`); the relation then holds the one essay.
+#[tokio::test]
+async fn associations__has_many_associations__test_association_primary_key_on_new_record_should_fetch_with_query(
+) {
+    use loco_orm_conformance::ar::assoc::ag::{AgAuthor, AgEssay};
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&["authors", "essays", "categories"]).await;
+    let tx = cx.tx().await;
+    let author = AgAuthor::new().name("David");
+    let (size, sql, control) =
+        capture_counted(async { author.clone().related(AgAuthor::essays).count(&tx).await }).await;
+    check("L79/0:assert_equal", &size.unwrap());
+    check(
+        "L79/3:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+    let essays: Vec<AgEssay> = author
+        .clone()
+        .related(AgAuthor::essays)
+        .all(&tx)
+        .await
+        .unwrap();
+    // This model carries columns Rails' fixture class does not show.
+    let mut shown = relation("Essay", &Ok(essays.iter().map(AsRails).collect::<Vec<_>>()));
+    if let Some(records) = shown["records"].as_array_mut() {
+        for record in records {
+            // This class has neither virtual column in Rails.
+            if let Some(attributes) = record["attributes"].as_object_mut() {
+                attributes.remove("metadata");
+                attributes.remove("status");
+            }
+        }
+    }
+    check("L83", &shown);
+}
+
+/// `Author.new.essays.size` sends nothing: the author has no `name`, so the relation is the null
+/// relation.
+#[tokio::test]
+async fn associations__has_many_associations__test_blank_custom_primary_key_on_new_record_should_not_run_queries(
+) {
+    use loco_orm_conformance::ar::assoc::ag::AgAuthor;
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&["authors", "essays", "categories"]).await;
+    let tx = cx.tx().await;
+    let author = AgAuthor::new();
+    let (size, sql, control) =
+        capture_counted(async { author.clone().related(AgAuthor::essays).count(&tx).await }).await;
+    check("L114/0:assert_equal", &size.unwrap());
+    check(
+        "L114/3:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+}
+
+/// `Client.new.firm` is nil: the foreign key is unset, so nothing is read.
+#[tokio::test]
+async fn associations__has_many_associations__test_belongs_to_with_new_object() {
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let client = Client::new();
+    let (firm, sql, control) =
+        capture_counted(async { client.related(Client::firm).first(&tx).await }).await;
+    check("L779", &firm.unwrap().as_ref().map(AsRails));
+    check("L779/0:assert", &(sql.statements.len() + control == 0));
+}
+
+/// `firm.clients_of_firm.concat(Client.new(..))` on a firm that is not stored sends nothing:
+/// the client is attached to the graph and written with the owner.
+#[tokio::test]
+async fn associations__has_many_associations__test_transactions_when_adding_to_new_record() {
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&["companies"]).await;
+    let _tx = cx.tx().await;
+    let (graph, sql, control) = capture_counted(async {
+        Graph::create(Company::new()).has_many(
+            Company::clients_of_firm,
+            Client::new().name("Natural Company"),
+        )
+    })
+    .await;
+    check(
+        "L1111/1:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+    check(
+        "L1111/2:assert",
+        &(graph.attached(Company::clients_of_firm) == 1),
+    );
+}
+
+/// `firm.clients_of_firm << client; firm.clients_of_firm.destroy(client)` on a firm that is not
+/// stored: the record leaves the graph and nothing is sent.
+#[tokio::test]
+async fn associations__has_many_associations__test_transaction_when_deleting_new_record() {
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&["companies"]).await;
+    let _tx = cx.tx().await;
+    let (graph, sql, control) = capture_counted(async {
+        Graph::create(Company::new())
+            .has_many(Company::clients_of_firm, Client::new().name("New Client"))
+            .detach(Company::clients_of_firm, Client::new().name("New Client"))
+    })
+    .await;
+    check(
+        "L1594/1:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+    check(
+        "L1594/2:assert",
+        &(graph.attached(Company::clients_of_firm) == 0),
+    );
+}
+
+/// `firm.clients_of_firm = [Client.new(..)]` on a firm that is not stored sends nothing.
+#[tokio::test]
+async fn associations__has_many_associations__test_transactions_when_replacing_on_new_record() {
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&["companies"]).await;
+    let _tx = cx.tx().await;
+    let (graph, sql, control) = capture_counted(async {
+        Graph::create(Company::new())
+            .has_many(Company::clients_of_firm, Client::new().name("New Client"))
+    })
+    .await;
+    check(
+        "L2138/1:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+    check(
+        "L2138/2:assert",
+        &(graph.attached(Company::clients_of_firm) == 1),
+    );
+}
+
+/// `Firm.new.clients_of_firm.include?(client)` is false for a client that belongs to no firm:
+/// a firm that is not stored has no clients, and reads none.
+#[tokio::test]
+async fn associations__has_many_associations__test_included_in_collection_for_new_records() {
+    let cx = Cx::new(&["companies"]).await;
+    let tx = cx.tx().await;
+    let client = Client::new().name("Persisted").create(&tx).await.unwrap();
+    check("L2062", &client.client_of.map(|id| *id.get()));
+    let held = Company::new()
+        .related(Company::clients_of_firm)
+        .filter(Client::id.eq(client.id))
+        .exists(&tx)
+        .await
+        .unwrap();
+    check("L2063", &held);
+}
+
+/// `Company.new.contract_ids` reads nothing and is empty.
+#[tokio::test]
+async fn associations__has_many_associations__test_get_ids_for_association_on_new_record_does_not_try_to_find_records(
+) {
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&["companies"]).await;
+    let _tx = cx.tx().await;
+    let (ids, sql, control) =
+        capture_counted(async { Graph::create(Company::new()).ids(Company::contracts) }).await;
+    check(
+        "L2193/1:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+    check(
+        "L2197",
+        &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>(),
+    );
+}
+
+/// `company.contract_ids = [a, b]` on a company that is not stored: the ids read back as given,
+/// and the save links both contracts to the new company.
 #[tokio::test]
 async fn associations__has_many_associations__test_set_ids_for_association_on_new_record_applies_association_correctly(
 ) {
-    let cx = Cx::new(FIXTURES).await;
+    use loco_orm_conformance::ar::assoc::Contract;
+    let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let contract_a = Contract::new().create(&tx).await.unwrap();
     let contract_b = Contract::new().create(&tx).await.unwrap();
     Contract::new().create(&tx).await.unwrap();
-    let company = Graph::create(Company::new().name("Some Company"))
-        .set_ids(Company::contracts, [contract_a.id, contract_b.id])
-        .save(&tx)
+    let graph = Graph::create(Company::new().name("Some Company"))
+        .set_ids(Company::contracts, [contract_a.id, contract_b.id]);
+    let ids = graph.ids(Company::contracts);
+    check(
+        "L2207",
+        &ids.iter().map(|id| *id.get()).collect::<Vec<i64>>(),
+    );
+    let held: Vec<_> = Contract::filter(Contract::id.in_list(ids))
+        .order_by(Contract::id)
+        .all(&tx)
         .await
         .unwrap();
+    // Rails' `Contract` shows its `store :metadata` hash; the column here is text.
+    let rows: Vec<_> = held
+        .iter()
+        .map(|c| {
+            let mut v = loco_orm_conformance::ser::Ser::ser(&AsRails(c));
+            v["attributes"]["metadata"] =
+                serde_json::json!({"code": null, "company_id": null, "developer_id": null});
+            if let Some(attributes) = v["attributes"].as_object_mut() {
+                attributes.remove("status");
+            }
+            v
+        })
+        .collect();
+    check(
+        "L2208",
+        &serde_json::json!({"__relation": "Contract", "records": rows}),
+    );
+    graph.save(&tx).await.unwrap();
     let a = Contract::find(contract_a.id, &tx).await.unwrap();
     let b = Contract::find(contract_b.id, &tx).await.unwrap();
     check(
@@ -2427,22 +2691,100 @@ async fn associations__has_many_associations__test_set_ids_for_association_on_ne
                 .unwrap(),
         ),
     );
-    let _ = company;
 }
 
-/// `firm.accounts.open` / `.available`: a class method named like a private Kernel method is
-/// still the association scope (`open` = `where firm_name = '37signals'`; `available` = `open`).
+/// `Firm.new.clients.first / second / last` send nothing.
 #[tokio::test]
-async fn associations__has_many_associations__test_collection_association_with_private_kernel_method(
+async fn associations__has_many_associations__test_calling_first_nth_or_last_on_new_record_should_not_run_queries(
 ) {
-    use loco_orm_conformance::ar::assoc::a5::{Account, Firm};
-    let cx = Cx::new(FIXTURES).await;
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
-    let firm = Firm::find(1, &tx).await.unwrap();
-    let open = || {
-        firm.related(Firm::accounts)
-            .filter(Account::firm_name.eq("37signals"))
-    };
-    check("L2725", &relation("Account", &open().all(&tx).await));
-    check("L2726", &relation("Account", &open().all(&tx).await));
+    let firm = Company::new();
+    let (_, sql, control) = capture_counted(async {
+        let _ = firm.clone().related(Company::clients).first(&tx).await;
+        let _ = firm
+            .clone()
+            .related(Company::clients)
+            .order_by(Client::id)
+            .offset(1)
+            .first(&tx)
+            .await;
+        let _ = firm
+            .related(Company::clients)
+            .order_by(Client::id.desc())
+            .first(&tx)
+            .await;
+    })
+    .await;
+    check(
+        "L2358/1:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+}
+
+/// A `has_many` of a `Post` that is not stored is the null relation: `IS NULL AND (1=0)`, empty,
+/// and nothing is sent.
+#[tokio::test]
+async fn associations__has_many_associations__test_has_many_associations_on_new_records_use_null_relations(
+) {
+    use loco_orm_conformance::sql::{capture_counted, Sql};
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let post = Post::new();
+    let d = cx.db().dialect();
+    check(
+        "L2787/0:assert_equal",
+        &serde_json::json!({"__relation": "Comment", "unloaded_sql": star(&Sql::of(&post.clone().related(Post::comments), d))}),
+    );
+    check(
+        "L2787/2:assert_equal",
+        &serde_json::json!({"__relation": "Comment", "unloaded_sql": star(&Sql::of(&post
+                .clone()
+                .related(Post::comments)
+                .filter(Comment::body.eq("omg")), d))}),
+    );
+    let (out, sql, control) = capture_counted(async {
+        let all = post.clone().related(Post::comments).all(&tx).await.unwrap();
+        let omg = post
+            .clone()
+            .related(Post::comments)
+            .filter(Comment::body.eq("omg"))
+            .all(&tx)
+            .await
+            .unwrap();
+        let bodies: Vec<String> = all.iter().map(|c| c.body.clone()).collect();
+        let sum: Option<i64> = None.or(all.iter().map(|c| *c.id.get()).reduce(|a, b| a + b));
+        let count = post
+            .clone()
+            .related(Post::comments)
+            .count(&tx)
+            .await
+            .unwrap();
+        (all.len() + omg.len(), bodies, sum, count)
+    })
+    .await;
+    check("L2787/5:assert", &(out.0 == 0));
+    check("L2787/4:assert_equal", &out.1);
+    check("L2787/6:assert_equal", &out.2.unwrap_or(0));
+    check("L2787/8:assert_equal", &out.3);
+    check(
+        "L2787/11:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+}
+
+/// Rails' `to_sql` selects `"table".*`; the relation here lists its columns. The tail is what differs
+/// between a null relation and a plain one, so compare from `FROM`.
+fn star(sql: &Sql) -> String {
+    let text = &sql.statements[0];
+    let table = text
+        .split(" FROM ")
+        .nth(1)
+        .map_or("", |t| t.split(' ').next().unwrap_or(""));
+    // Rails prints the one bound value inline.
+    let tail = text[text.find(" FROM ").unwrap_or(0)..]
+        .replace("= ?", "= 'omg'")
+        .replace("= $1", "= 'omg'");
+    format!("SELECT {table}.*{tail}")
 }

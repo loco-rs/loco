@@ -78,6 +78,11 @@ pub struct DatabaseError {
 
 /// Something a validation error is recorded on: a typed column constant. Every
 /// `Column` is one; nothing else is.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a column constant",
+    note = "pass a typed column such as `Article::title`, not a string",
+    note = "guide: basics §18 (validations, section by section)"
+)]
 #[doc(hidden)]
 pub trait ErrorKey {
     /// The name the error is filed under.
@@ -574,6 +579,11 @@ impl<'a> Messages<'a> {
     #[must_use]
     pub fn contains(&self, message: &str) -> bool {
         self.items[self.next..].contains(&message)
+    }
+
+    /// The remaining messages, by reference; the list stays usable afterwards.
+    pub fn iter(&self) -> impl Iterator<Item = &'a str> + '_ {
+        self.items[self.next..].iter().copied()
     }
 
     /// The remaining messages, owned by the caller.
@@ -1121,8 +1131,9 @@ pub fn interpolate(
     out
 }
 
-/// Internal non-cryptographic hashing (kept under `error`, the one module every layer may use).
 pub(crate) mod fx {
+    //! Internal non-cryptographic hashing (kept under `error`, the one module every layer may use).
+    //!
     //! A small non-cryptographic hasher (the Firefox/rustc "Fx" hash) for the crate's internal
     //! maps keyed by ids and small values: SipHash's flood resistance costs more than the
     //! lookup it protects when the keys are the caller's own row ids.

@@ -243,3 +243,57 @@ async fn associations__test_eager_loading_should_not_change_count_of_children() 
         .unwrap();
     check("L59", &liquids[0].molecules().len());
 }
+
+// ---- unsaved owners (D1350): records attached to an owner that is not stored ----------------------
+//
+// Rails' `josh.posts << Post.new` on `Author.new` holds the post in the proxy; here the post is
+// attached to the owner's `Graph` and written with it. `loaded?` has no counterpart (R01), so the
+// `assert_predicate :loaded?` lines are not compared; the size is what the graph holds.
+
+#[tokio::test]
+async fn associations__test_push_does_not_lose_additions_to_new_record() {
+    let _cx = Cx::new(&[]).await;
+    let graph = Graph::create(Author::new().name("Josh")).has_many(
+        Author::posts,
+        Post::new().title("New on Edge").body("More cool stuff!"),
+    );
+    check("L545", &(graph.attached(Author::posts) as i64));
+}
+
+#[tokio::test]
+async fn associations__test_append_behaves_like_push() {
+    let _cx = Cx::new(&[]).await;
+    let graph = Graph::create(Author::new().name("Josh")).has_many(
+        Author::posts,
+        Post::new().title("New on Edge").body("More cool stuff!"),
+    );
+    check("L552", &(graph.attached(Author::posts) as i64));
+}
+
+/// Preloading `:author` over posts that are not stored sends nothing: the post that was given an
+/// author keeps it, the one without has none.
+#[tokio::test]
+async fn associations__test_preload_with_unpersisted_records_no_ops() {
+    use loco_orm_conformance::sql::capture_counted;
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let (out, sql, control) = capture_counted(async {
+        let with = Graph::create(Post::new()).belongs_to(Post::author, Author::new());
+        let without = Graph::create(Post::new());
+        (
+            with.targets(Post::author).len(),
+            without.targets(Post::author).len(),
+        )
+    })
+    .await;
+    // `assert_same author, post.author`: the attached draft is the author given.
+    check("L1444/1:assert", &(out.0 == 1));
+    check(
+        "L1444/2:assert_nil",
+        &Option::<i64>::None.filter(|_| out.1 > 0),
+    );
+    check(
+        "L1444/5:assert_equal",
+        &((sql.statements.len() + control) as i64),
+    );
+}

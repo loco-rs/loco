@@ -4,7 +4,6 @@
 use super::t3::{as_class, topic_row, yaml_scalar, Topic};
 use crate::ser::Ser;
 use loco_orm::prelude::*;
-use loco_orm::Model;
 use serde_json::Value;
 
 topic_row! {

@@ -172,7 +172,9 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
 
     // `tags = [rust]`: the others leave, `rust` joins.
     take(&log);
-    post.assoc(Post::tags).replace(&[rust.clone()], db).await?;
+    post.assoc(Post::tags)
+        .replace(std::slice::from_ref(&rust), db)
+        .await?;
     let ph3 = format!("{} AND \"ck_post_tags\".\"post_id\" = {}", ph(1), ph(2));
     let sent = take(&log);
     assert_eq!(

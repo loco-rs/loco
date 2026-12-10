@@ -79,12 +79,38 @@ async fn sqlite() -> Result<()> {
     for statement in SQLITE_DDL {
         raw::execute(statement).run(&db).await?;
     }
-    // The statement is the Rails text; SQLite has no EXTRACT and says so.
-    let out = Event::query()
+    // SQLite has no EXTRACT: it reads each field with strftime (D956), same values as PostgreSQL.
+    raw::execute("INSERT INTO cwx_events (at) VALUES ('2024-03-05 14:30:15.000000')")
+        .run(&db)
+        .await?;
+    raw::execute("INSERT INTO cwx_events (at) VALUES (NULL)")
+        .run(&db)
+        .await?;
+    guide_extract(&db).await?;
+    for (part, expected) in [
+        (DatePart::Month, 3),
+        (DatePart::Day, 5),
+        (DatePart::Hour, 14),
+        (DatePart::Minute, 30),
+        (DatePart::Second, 15),
+        (DatePart::DayOfWeek, 2),
+        (DatePart::DayOfYear, 65),
+    ] {
+        let got: Option<i64> = Event::query()
+            .filter(Event::at.is_not_null())
+            .select(extract(part, Event::at))
+            .first(&db)
+            .await?
+            .flatten();
+        assert_eq!(got, Some(expected), "{part:?}");
+    }
+    let nulls: Option<i64> = Event::query()
+        .filter(Event::at.is_null())
         .select(extract(DatePart::Year, Event::at))
         .first(&db)
-        .await;
-    assert!(out.is_err(), "SQLite has no EXTRACT");
+        .await?
+        .flatten();
+    assert_eq!(nulls, None);
     Ok(())
 }
 

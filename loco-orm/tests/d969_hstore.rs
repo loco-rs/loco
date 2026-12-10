@@ -99,16 +99,10 @@ async fn key_tests_and_edits() -> Result<()> {
         let db = &db;
         async move { Store::query().filter(c).count(db).await }
     };
-    assert_eq!(
-        count(Store::attrs.has_all_keys(&["a", "b"]).into()).await?,
-        1
-    );
-    assert_eq!(
-        count(Store::attrs.has_any_key(&["b", "c"]).into()).await?,
-        2
-    );
-    assert_eq!(count(Store::attrs.has_all_keys(&[]).into()).await?, 3);
-    assert_eq!(count(Store::attrs.has_any_key(&[]).into()).await?, 0);
+    assert_eq!(count(Store::attrs.has_all_keys(&["a", "b"])).await?, 1);
+    assert_eq!(count(Store::attrs.has_any_key(&["b", "c"])).await?, 2);
+    assert_eq!(count(Store::attrs.has_all_keys(&[])).await?, 3);
+    assert_eq!(count(Store::attrs.has_any_key(&[])).await?, 0);
 
     // Edit keys in place with update_all.
     let n = Store::filter(Store::name.eq("a"))
@@ -127,5 +121,9 @@ async fn key_tests_and_edits() -> Result<()> {
     let ab = Store::filter(Store::name.eq("ab")).one(&db).await?;
     assert!(!ab.attrs.unwrap().contains_key("b"));
     raw::execute("DROP TABLE d969_stores").run(&db).await?;
+    // Leave the shared database as found: the schema-dump tests expect no extensions.
+    raw::execute("DROP EXTENSION IF EXISTS hstore")
+        .run(&db)
+        .await?;
     Ok(())
 }
