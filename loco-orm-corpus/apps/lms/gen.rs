@@ -88,15 +88,24 @@ const ATTEMPTS: &[(i64, i64, i64, &str, i32)] = &[
     (1, 2, 1, r#"{"q1":"a","q2":"c"}"#, 1),
     (2, 2, 1, r#"{"q1":"b","q2":"c"}"#, 2),
     (3, 2, 2, r#"{"q1":"b","q2":"x","note":null}"#, 1),
-    (4, 4, 1, r#"{"q1":"b","q2":"c","meta":{"secs":42,"tags":["fast","é"]}}"#, 2),
+    (
+        4,
+        4,
+        1,
+        r#"{"q1":"b","q2":"c","meta":{"secs":42,"tags":["fast","é"]}}"#,
+        2,
+    ),
 ];
 
 /// (id, enrollment, code)
-const CERTIFICATES: &[(i64, i64, &str)] = &[(1, 1, "CERT-1-1"), (2, 3, "CERT-1-3"), (3, 6, "CERT-2-1")];
+const CERTIFICATES: &[(i64, i64, &str)] =
+    &[(1, 1, "CERT-1-1"), (2, 3, "CERT-1-3"), (3, 6, "CERT-2-1")];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, name) in USERS {
         sqlx::query("INSERT INTO users (id, name, email) VALUES (?, ?, ?)")
@@ -108,13 +117,17 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     }
     for (id, slug, title, level, _) in COURSES {
         sqlx::query("INSERT INTO courses (id, slug, title, level) VALUES (?, ?, ?, ?)")
-            .bind(id).bind(slug).bind(title).bind(level)
+            .bind(id)
+            .bind(slug)
+            .bind(title)
+            .bind(level)
             .execute(&mut *tx)
             .await?;
     }
     for (id, _, _, _, pre) in COURSES {
         sqlx::query("UPDATE courses SET prerequisite_id = ? WHERE id = ?")
-            .bind(pre).bind(id)
+            .bind(pre)
+            .bind(id)
             .execute(&mut *tx)
             .await?;
     }
@@ -143,10 +156,15 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
             .await?;
     }
     for (id, e, code) in CERTIFICATES {
-        sqlx::query("INSERT INTO certificates (id, enrollment_id, code, issued_at) VALUES (?, ?, ?, ?)")
-            .bind(id).bind(e).bind(code).bind(NOW)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "INSERT INTO certificates (id, enrollment_id, code, issued_at) VALUES (?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(e)
+        .bind(code)
+        .bind(NOW)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await
 }
