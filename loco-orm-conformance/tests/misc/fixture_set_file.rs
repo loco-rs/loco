@@ -1,0 +1,107 @@
+//! `fixture_set/file_test.rb` (unit XN, D3300). `FixtureSet::File.open(path).to_a` is
+//! `Fixtures::table_file` plus its labels and raw row values; the YAML files are Rails' own
+//! (`tests/fixture_files/`). `FixtureSet::File` is `Fixtures` here, so a file that is not in
+//! fixture format is an `Error::Configuration` (Rails `Fixture::FormatError`). The
+//! `assert_includes` of `test_wrong_config_row` (L78, the message) and the render-context rows
+//! (Ruby constants and helper methods) have no counterpart.
+use std::path::PathBuf;
+
+use loco_orm::fixtures::Fixtures;
+use loco_orm_conformance::models::{Account, Developer, Post};
+use loco_orm_conformance::oracle;
+use loco_orm_conformance::prelude::*;
+
+fn file(name: &str) -> PathBuf {
+    oracle::root().join("tests/fixture_files").join(name)
+}
+
+fn accounts() -> Fixtures {
+    Fixtures::new().table_file::<Account>(file("accounts.yml")).unwrap()
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_open() {
+    let _cx = Cx::new(&[]).await;
+    check("L11", &accounts().labels::<Account>().len());
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_open_with_block() {
+    let _cx = Cx::new(&[]).await;
+    // The block runs once and `called` is true (L20): there is no block form to call.
+    check("L18", &accounts().labels::<Account>().len());
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_names() {
+    let _cx = Cx::new(&[]).await;
+    let fx = accounts();
+    let mut names: Vec<String> = fx.labels::<Account>().iter().map(ToString::to_string).collect();
+    names.sort();
+    check("L25", &names);
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_values() {
+    let _cx = Cx::new(&[]).await;
+    let fx = accounts();
+    let mut ids: Vec<i64> = fx
+        .labels::<Account>()
+        .iter()
+        .filter_map(|l| fx.raw_value::<Account>(l, "id")?.as_i64())
+        .collect();
+    ids.sort_unstable();
+    check("L36", &ids);
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_erb_processing() {
+    let _cx = Cx::new(&[]).await;
+    let fx = Fixtures::new().table_file::<Developer>(file("developers.yml")).unwrap();
+    let names = fx.labels::<Developer>();
+    let missing: Vec<String> = (0..8)
+        .map(|i| format!("dev_{}", i + 3))
+        .filter(|d| !names.contains(&d.as_str()))
+        .collect();
+    check("L45", &missing);
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_empty_file() {
+    let _cx = Cx::new(&[]).await;
+    let fx = Fixtures::new().table::<Account>("").unwrap();
+    check("L51", &fx.labels::<Account>());
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_wrong_fixture_format_string() {
+    let _cx = Cx::new(&[]).await;
+    check_err("L59", &Fixtures::new().table::<Account>("qwerty").map(|_| ()));
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_wrong_fixture_format_nested() {
+    let _cx = Cx::new(&[]).await;
+    check_err("L67", &Fixtures::new().table::<Account>("one: two").map(|_| ()));
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_wrong_config_row() {
+    let _cx = Cx::new(&[]).await;
+    let yaml = "---\n_fixture:\n  class_name: Foo\n";
+    check_err("L75", &Fixtures::new().table::<Account>(yaml).map(|_| ()));
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_removes_fixture_config_row() {
+    let _cx = Cx::new(&[]).await;
+    let fx = Fixtures::new().table_file::<Post>(file("other_posts.yml")).unwrap();
+    check("L139", &fx.labels::<Post>());
+}
+
+#[tokio::test]
+async fn fixture_set__file__test_extracts_model_class_from_config_row() {
+    let _cx = Cx::new(&[]).await;
+    let fx = Fixtures::new().table_file::<Post>(file("other_posts.yml")).unwrap();
+    check("L145", &fx.config_model_class::<Post>());
+}
