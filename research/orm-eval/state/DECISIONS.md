@@ -2254,3 +2254,5 @@ D1501 (CW, KPI 9 tasks 11-20). 7/10 first try, 9/10 after one edit; four guide-g
 | D981 | RF | Encryption string attribute names (`Model::column_named`/`DynColumn`), declaration listeners, `Encrypted<S>` serde dump/load; coordinator ruling class C | decisions/D981.md |
 | D982 | RF | Encryption rows ruled n/a by coordinator (forced_encoding x7, validate_column_sizes) reported, not edited | decisions/D982.md |
 | D1046 | BE | `missing()` over a `through` chain follows Rails (left join along the chain, nested EXISTS); 1/2/3-hop tests; C07 uses missing() directly | decisions/D1046.md |
+| D787 | IN | StatementEvent::allow_retry | decisions/D787.md |
+| D788 | IN | text/binary limit check, table_alias_for, NaN dirty | decisions/D788.md |
