@@ -4749,15 +4749,23 @@ where
         let width = target_slot::<R>(hops[last].to_table, hops[last].to_col)
             .unwrap_or(<R::Target as Model>::COLUMNS.len());
         let mut finals: crate::error::fx::FxHashMap<String, Vec<R::Target>> = Default::default();
+        // The position of each target in the final statement's rows: Rails sorts an owner's targets by it when the association's
+        // scope orders them (`preload_index`), whatever order the middle rows came in.
+        let mut position: crate::error::fx::FxHashMap<String, usize> = Default::default();
         for row in fetched.rows(&stage_select::<R>(&hops, last, None)) {
             if let Some(key) = decode_last(row, width)? {
+                let name = format!("{key:?}");
+                let next = position.len();
+                position.entry(name.clone()).or_insert(next);
                 finals
-                    .entry(format!("{key:?}"))
+                    .entry(name)
                     .or_default()
                     .push(<R::Target as Model>::__found(row, 0)?);
             }
         }
         let pooled = self.pool_by_key(&hops[last]);
+        // The final statement orders its rows when the include or the association's scope names an order.
+        let ordered = !self.order.is_empty() || !hops[last].scope.order.is_empty();
         let maps: Vec<crate::error::fx::FxHashMap<String, Vec<Bind>>> = levels
             .into_iter()
             .map(|pairs| {
@@ -4784,13 +4792,24 @@ where
                     .flat_map(|b| map.get(&format!("{b:?}")).cloned().unwrap_or_default())
                     .collect();
             }
+            let from = rows.len();
+            let mut order: Vec<usize> = Vec::new();
             for b in at {
                 let name = format!("{b:?}");
                 if let Some(row) = pooled.get(&name) {
                     rows.push((row.clone(), Some(key.clone())));
+                    order.push(position.get(&name).copied().unwrap_or(usize::MAX));
                 } else if let Some(list) = finals.get(&name) {
+                    let at = position.get(&name).copied().unwrap_or(usize::MAX);
                     rows.extend(list.iter().cloned().map(|row| (row, Some(key.clone()))));
+                    order.extend(std::iter::repeat_n(at, list.len()));
                 }
+            }
+            if ordered {
+                let mut tagged: Vec<(usize, (R::Target, Option<R::Key>))> =
+                    order.into_iter().zip(rows.split_off(from)).collect();
+                tagged.sort_by_key(|(at, _)| *at);
+                rows.extend(tagged.into_iter().map(|(_, row)| row));
             }
         }
         Ok(rows)
