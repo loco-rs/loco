@@ -88,6 +88,9 @@ pub struct Hooks {
     dep_config: RwLock<DeprecatedAssociations>,
     /// `ActiveRecord.error_on_ignored_order`: a batch walk over an ordered query fails.
     error_on_ignored_order: std::sync::atomic::AtomicBool,
+    /// `ActiveRecord.run_after_transaction_callbacks_in_order_defined` is true unless this is set
+    /// (stored inverted so the `Default` is the new-app value).
+    commit_reverse: std::sync::atomic::AtomicBool,
     /// Upsert conflict targets already checked against the table's unique indexes (D220):
     /// a target is read once per pool, and only a target that passed is kept.
     verified_targets: std::sync::Mutex<std::collections::HashSet<String>>,
@@ -138,6 +141,19 @@ impl Hooks {
             Ok(slot) => slot.clone(),
             Err(poisoned) => poisoned.into_inner().clone(),
         }
+    }
+
+    /// Whether `after_commit` / `after_rollback` callbacks of one event run in the order they were
+    /// written (Rails `run_after_transaction_callbacks_in_order_defined`).
+    pub fn commit_in_order(&self) -> bool {
+        !self
+            .commit_reverse
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub fn set_commit_in_order(&self, on: bool) {
+        self.commit_reverse
+            .store(!on, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn error_on_ignored_order(&self) -> bool {

@@ -207,6 +207,7 @@ pub struct ConnectOptions {
     hooks: Vec<StatementHook>,
     query_logs: Option<crate::query_logs::QueryLogs>,
     verifiers: MessageVerifiers,
+    commit_in_order: bool,
 }
 
 impl ConnectOptions {
@@ -245,6 +246,7 @@ impl ConnectOptions {
             hooks: Vec::new(),
             query_logs: None,
             verifiers: MessageVerifiers::none(),
+            commit_in_order: true,
         }
     }
 
@@ -566,6 +568,17 @@ impl ConnectOptions {
     #[must_use]
     pub fn query_logs(mut self, logs: crate::query_logs::QueryLogs) -> Self {
         self.query_logs = Some(logs);
+        self
+    }
+
+    /// `ActiveRecord.run_after_transaction_callbacks_in_order_defined`: the `after_commit` and
+    /// `after_rollback` callbacks of one event run in the order they were written (`true`, the
+    /// default, as in every new Rails 8.1 app) or in reverse (`false`, ActiveRecord's own default
+    /// without `load_defaults 7.1`). A chain's `commit_in_definition_order()` or
+    /// `commit_in_reverse_order()` wins over it.
+    #[must_use]
+    pub const fn run_after_transaction_callbacks_in_order_defined(mut self, on: bool) -> Self {
+        self.commit_in_order = on;
         self
     }
 
@@ -1542,6 +1555,7 @@ impl Db {
         }
         hooks.set_query_logs(options.query_logs);
         hooks.set_verifiers(options.verifiers);
+        hooks.set_commit_in_order(options.commit_in_order);
         Ok(Self {
             default_isolation: options.default_isolation,
             query_context: None,
@@ -1690,6 +1704,13 @@ impl Db {
     /// `Warn` without a backtrace.
     pub fn set_deprecated_associations(&self, config: DeprecatedAssociations) {
         self.inner.hooks.set_deprecation_config(config);
+    }
+
+    /// `ActiveRecord.run_after_transaction_callbacks_in_order_defined =` (see
+    /// [`ConnectOptions::run_after_transaction_callbacks_in_order_defined`]); every handle on the
+    /// pool sees it.
+    pub fn set_run_after_transaction_callbacks_in_order_defined(&self, on: bool) {
+        self.inner.hooks.set_commit_in_order(on);
     }
 
     /// `ActiveRecord.action_on_strict_loading_violation =` (D1907): `Raise` (the default) makes a lazy

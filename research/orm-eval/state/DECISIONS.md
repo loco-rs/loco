@@ -2629,3 +2629,9 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2903 | XJ | corpus app uuidx2: 9 steps; uuid keys under polymorphic, batches, implicit order; no diffs | decisions/D2903.md |
 | D2107 | XB | securepass2 corpus app (7 steps, 0 diffs): Rails 8 password reset token built (ResetsPassword, ResetToken, reset_token options); bcrypt in the AR Gemfile | decisions/D2107.md |
 | D2904 | XJ | corpus app cpkx2: 10 steps over composite keys; no diffs | decisions/D2904.md |
+| D2108 | XB | run_after_transaction_callbacks_in_order_defined on ConnectOptions/Db, default true (written order); chain commit_in_reverse_order; corpus Ruby true, conformance false | decisions/D2108.md |
+| D2801 | XI | enumprefix corpus app (16 steps, 0 diffs): `#[label("red")]` for a text enum whose Rails key is not its stored text | decisions/D2801.md |
+| D2206 | XC | migrationsx2 corpus app (8 steps, 0 diffs): boolean DDL defaults are TRUE/FALSE on SQLite, change_column_comment / change_table_comment raise on SQLite (Rails NotImplementedError) | decisions/D2206.md |
+| D2109 | XB | associationsx3 corpus app (6 steps, 0 diffs): custom primary/foreign keys, optional belongs_to, inverse_of, has_one order/scope, collection reload/reset; no library change | decisions/D2109.md |
+| D2110 | XB | asyncx2 corpus app (6 steps, 0 diffs); Loading::then (Rails Promise#then) | decisions/D2110.md |
+| D2111 | XB | nplusonex corpus app (6 steps, 0 diffs): reload keeps the strict_loading mark; strict_loading!(false) and the class-level mode reported as not built | decisions/D2111.md |

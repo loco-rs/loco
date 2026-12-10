@@ -5761,16 +5761,16 @@ impl<'a> Generator<'a> {
                     }
                     ::core::result::Result::Ok(())
                 }
-                fn __after_commit(&self, op: #p::Op) -> #p::Result<()> {
+                fn __after_commit(&self, op: #p::Op, in_order: bool) -> #p::Result<()> {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
-                        chain.__committed(self, op)?;
+                        chain.__committed(self, op, in_order)?;
                     }
                     <Self as #p::Callbacks>::after_commit(self, op);
                     ::core::result::Result::Ok(())
                 }
-                fn __after_rollback(&self, op: #p::Op) -> #p::Result<()> {
+                fn __after_rollback(&self, op: #p::Op, in_order: bool) -> #p::Result<()> {
                     let chained = if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
-                        chain.__rolled_back(self, op)
+                        chain.__rolled_back(self, op, in_order)
                     } else {
                         ::core::result::Result::Ok(())
                     };
@@ -11161,6 +11161,19 @@ impl<'a> Generator<'a> {
 
                 #(#accessors)*
             }
+
+            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                /// Rails `reload`: the row read again. The strict-loading mark stays and what was
+                /// preloaded goes (Rails clears the association cache), so the record comes back
+                /// strict with nothing loaded.
+                pub async fn reload<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
+                    let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
+                    ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
+                }
+            }
         }
     }
 
@@ -11387,12 +11400,18 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut labels = Vec::new();
     for variant in &item.variants {
         let mut text = None;
+        let mut renamed = None;
         for attr in &variant.attrs {
             if !by_name && attr.path().is_ident("stored") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 text = Some(lit.value());
             }
+            if !by_name && attr.path().is_ident("label") {
+                let lit: syn::LitStr = attr.parse_args()?;
+                renamed = Some(lit.value());
+            }
         }
+        let text = renamed.or(text);
         idents.push(variant.ident.clone());
         labels.push(text.unwrap_or_else(|| snake_case(&variant.ident.to_string())));
     }
@@ -11475,6 +11494,9 @@ fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
             if attr.path().is_ident("stored") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 text = Some(lit.value());
+            } else if attr.path().is_ident("label") {
+                // `#[label("red")]`: the Rails key of the variant (read by `EnumLabels`), not the stored text.
+                let _: syn::LitStr = attr.parse_args()?;
             } else if attr.path().is_ident("also") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 also_text.push(lit.value());

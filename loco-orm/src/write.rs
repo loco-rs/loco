@@ -1695,10 +1695,11 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()
     let shared = std::sync::Arc::new(record.clone());
     let (committed, undone) = (shared.clone(), shared.clone());
     let identity = record.__key_bind().map(|(_, key)| format!("{key:?}"));
+    let in_order = db.__hooks().is_none_or(|h| h.commit_in_order());
     let mut deferred = Deferred::new(
         op,
-        move |op| committed.__after_commit(op),
-        move |op| undone.__after_rollback(op),
+        move |op| committed.__after_commit(op, in_order),
+        move |op| undone.__after_rollback(op, in_order),
     );
     if let Some(key) = identity {
         deferred = deferred.of(std::any::TypeId::of::<M>(), key);
