@@ -38,7 +38,8 @@ area = "adapters"
 ruby = "test_find"
 class = "MultipleDbTest"
 kind = "def"
-status = "deferred(multi-database)"
+status = "port"
+decision = "D3211"
 
 [[test]]
 id = "multiple_db__test_associations"
@@ -47,7 +48,8 @@ area = "adapters"
 ruby = "test_associations"
 class = "MultipleDbTest"
 kind = "def"
-status = "deferred(multi-database)"
+status = "port"
+decision = "D3211"
 
 [[test]]
 id = "multiple_db__test_course_connection_should_survive_reloads"
@@ -65,7 +67,8 @@ area = "adapters"
 ruby = "test_transactions_across_databases"
 class = "MultipleDbTest"
 kind = "def"
-status = "deferred(multi-database)"
+status = "port"
+decision = "D3211"
 
 [[test]]
 id = "multiple_db__test_connection"
@@ -83,7 +86,8 @@ area = "adapters"
 ruby = "test_count_on_custom_connection"
 class = "MultipleDbTest"
 kind = "def"
-status = "deferred(multi-database)"
+status = "port"
+decision = "D3211"
 
 [[test]]
 id = "multiple_db__test_associations_should_work_when_model_has_no_connection"
@@ -92,7 +96,8 @@ area = "adapters"
 ruby = "test_associations_should_work_when_model_has_no_connection"
 class = "MultipleDbTest"
 kind = "def"
-status = "deferred(multi-database)"
+status = "port"
+decision = "D3211"
 
 [[test]]
 id = "multiple_db__test_exception_contains_connection_pool"

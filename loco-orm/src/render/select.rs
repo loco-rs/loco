@@ -88,6 +88,7 @@ fn column<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push(" AS ");
             out.ident(name);
         }
+        Node::Fragment { text, binds, .. } => crate::render::expr::fragment_bare(text, binds, out)?,
         other => expr::<D, S>(other, out)?,
     }
     Ok(())

@@ -66,3 +66,29 @@ pub async fn captured_warnings<T>(f: impl std::future::Future<Output = T>) -> (T
     let text = sink.lock().unwrap().clone();
     (out, text)
 }
+
+/// A connection to the test's own database, opened with `options` applied to its URL.
+pub async fn connect_same_db(
+    admin: &Db,
+    options: impl FnOnce(loco_orm::ConnectOptions) -> loco_orm::ConnectOptions,
+) -> Db {
+    let name = raw::query::<(String,)>("SELECT current_database()")
+        .one(admin)
+        .await
+        .unwrap()
+        .0;
+    let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
+    let (scheme, rest) = url.split_once("://").unwrap();
+    let (auth, host) = rest.rsplit_once('@').map_or(("", rest), |(a, h)| (a, h));
+    let host = host.split_once('/').map_or(host, |(h, _)| h);
+    let at = if auth.is_empty() {
+        String::new()
+    } else {
+        format!("{auth}@")
+    };
+    Db::connect_with(options(loco_orm::ConnectOptions::new(format!(
+        "{scheme}://{at}{host}/{name}"
+    ))))
+    .await
+    .unwrap()
+}
