@@ -106,6 +106,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     guide_group_by_relation(db).await?;
     guide_self_join_limit(db).await?;
     guide_order_by_aggregate(db).await?;
+    circular_join(db).await?;
     // A condition narrows the rows that are counted.
     let only = Item::filter(Item::name.eq("Mug"))
         .group_by_relation(Item::shop, db)
@@ -197,4 +198,27 @@ async fn postgres() -> Result<()> {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())
+}
+
+/// `Shop.joins(items: :shop)` and `Shop.joins(:parent)`: a join back to the query's own table
+/// is read under Rails' alias, so the statement is valid and counts the same rows.
+async fn circular_join(db: &Db) -> Result<()> {
+    let back = Shop::join(Shop::items).join(Item::shop).count(db).await?;
+    assert_eq!(back, 3);
+    let with_parent = Shop::join(Shop::parent).count(db).await?;
+    assert_eq!(with_parent, 1);
+    let outer = Shop::left_join(Shop::parent).count(db).await?;
+    assert_eq!(outer, 2);
+    Ok(())
+}
+
+#[test]
+fn circular_join_snapshots() {
+    for d in [Dialect::Sqlite, Dialect::Postgres] {
+        let sql = Shop::join(Shop::items).join(Item::shop).to_sql(d).unwrap();
+        assert!(
+            sql.contains(r#"INNER JOIN "ea_shops" AS "ea_shops_1" ON "ea_shops_1"."id" = "ea_items"."shop_id""#),
+            "{sql}"
+        );
+    }
 }

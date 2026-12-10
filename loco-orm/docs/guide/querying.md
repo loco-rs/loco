@@ -8108,3 +8108,26 @@ let rails = amount.round_dp_with_strategy(2, MidpointAwayFromZero);
 Round once, at the end: summing rounded values is not the rounded sum. A `decimal(10, 2)`
 column stores the value as the database rounds it on write (PostgreSQL rounds half away from
 zero), so round in Rust first when the stored number must match what was shown.
+
+## 234. Joining back to the table you started from
+
+`Author.joins(books: :author)` and `Employee.joins(:manager)` read a table twice. Rails names
+the second read for you; so does `join`: it is read under an alias (`<table>_1`), so the statement
+is valid and the join still narrows the rows.
+
+```rust
+# use loco_orm::guide::bookstore::*;
+# use loco_orm::prelude::*;
+# use loco_orm::Dialect;
+# fn main() -> Result<()> {
+let sql = Employee::join(Employee::manager).to_sql(Dialect::Sqlite)?;
+# assert!(sql.contains(r#"INNER JOIN "employees" AS "employees_1""#), "{sql}");
+let back = Author::join(Author::books).join(Book::author).to_sql(Dialect::Sqlite)?;
+# assert!(back.contains(r#"AS "authors_1""#), "{back}");
+# Ok(())
+# }
+```
+
+Typed columns name the table the query started from, so a condition on `Employee::name` reads the
+employee, not the manager. To filter on the aliased read, join it under an alias you choose with
+`join_alias` (§5.1).
