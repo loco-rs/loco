@@ -8380,7 +8380,7 @@ table and a child table (with a nullable column) are seeded; each random tree is
 (comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
 Rust oracle for:
 
-```rust
+```rust,ignore
 Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
 exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
 Parent::kids.any(cond)
