@@ -413,11 +413,13 @@ pub trait PreloadArg<M: Model, L, I> {
 #[doc(hidden)]
 pub struct PreloadOne;
 
-impl<M: Model, L, P: Preload<M>> PreloadArg<M, L, PreloadOne> for P {
-    type Out = (P::Spec, L);
+impl<M: Model, L: crate::load::Adopt<M, P::Spec>, P: Preload<M>> PreloadArg<M, L, PreloadOne>
+    for P
+{
+    type Out = (<L as crate::load::Adopt<M, P::Spec>>::Out, L);
 
-    fn add(self, loads: L) -> (P::Spec, L) {
-        (self.into_load(), loads)
+    fn add(self, loads: L) -> Self::Out {
+        (loads.adopt(self.into_load()), loads)
     }
 }
 
@@ -1255,7 +1257,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// strict, and its `related(..)` / `related_unscoped(..)` / `related_through(..)` fail with
     /// [`Error::StrictLoading`] while what the query preloaded with `with(..)` reads as usual.
     /// The mark propagates into the includes the query holds when it is called (Rails marks the
-    /// preloaded records too, D1343): call it after the `with(..)`s. A relation loaded by
+    /// preloaded records too, D1343), including includes added after the call (D1346). A relation loaded by
     /// `with(Rel.strict_loading())` marks its rows in turn.
     pub fn strict_loading(self) -> Query<M, S, (crate::load::StrictMark, L::Out)>
     where

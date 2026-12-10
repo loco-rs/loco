@@ -9059,9 +9059,23 @@ marks none. A single-row `all()` counts as alone, as in Rails. The record-level 
 
 **Propagation.** `Query::strict_loading()` and `strict_loading_n_plus_one()` also mark the nested includes the
 query holds, so `Author::query().with(Author::books.with(Book::reviews)).strict_loading()` makes the books and
-the reviews strict too (Rails propagates the mark to the preloaded records). The mark reaches only the includes
-already on the query, so call it after the `with(..)`s: `.strict_loading().with(..)` leaves the later include
-plain. A polymorphic nested include (`MorphWith`) is not rewritten.
+the reviews strict too (Rails propagates the mark to the preloaded records). Call order does not matter
+(D1346): an include added after the mark, `.strict_loading().with(..)`, adopts it, and so does one nested after
+`Include::strict_loading()`. The mark also goes below a polymorphic reference: what `under::<T, _>(..)` loads
+for each target model is marked, in either order. The rows of the reference itself are plain `T` records with
+no load list, so they carry no mark; mark the model with `strict_loading_by_default` (section 353) to cover
+those.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+let authors = Author::query()
+    .strict_loading()                                // before the with(..): still reaches it
+    .with(Author::books.with(Book::reviews))
+    .all(db).await?;
+assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
+# Ok(()) }
+```
 
 **Assoc writers.** Not built, and nothing to build: `create`, `build` and `<<` on an association do not read
 the association first, so a strict row has no lazy read to refuse (Rails does not raise there either).

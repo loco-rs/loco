@@ -7350,6 +7350,16 @@ impl<'a> Generator<'a> {
                 type Step<S: #p::ScopeOf> = S;
             }
 
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #optional_ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #optional_ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
+
+
             impl #p::Load<#model> for #optional_ident {
                 type Value = ::core::option::Option<#record_enum>;
 
@@ -7615,6 +7625,26 @@ impl<'a> Generator<'a> {
                     type Step<S: #p::ScopeOf> = S;
                 }
 
+                impl<__Mk, #(#gens),*> #p::MarkHead<#model, __Mk> for #nested<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    type Out = Self;
+                    fn mark_head(self, _mark: &__Mk) -> Self {
+                        self
+                    }
+                }
+
+                impl<__X: #p::Load<#model>, #(#gens),*> #p::AdoptHead<#model, __X> for #nested<#(#gens),*>
+                where
+                    #(#bounds,)*
+                {
+                    type Out = __X;
+                    fn adopt(&self, added: __X) -> __X {
+                        added
+                    }
+                }
+
                 impl<#(#gens),*> #p::Load<#model> for #nested<#(#gens),*>
                 where
                     #(#bounds,)*
@@ -7743,6 +7773,16 @@ impl<'a> Generator<'a> {
                     #p::MorphWith::__new(self).under(__preload)
                 }
             }
+
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
+
 
             impl #p::Load<#model> for #ident {
                 type Value = #value_ty;

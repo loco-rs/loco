@@ -2228,17 +2228,160 @@ where
     }
 }
 
-/// A polymorphic reference loads rows of several models; their nested loads are not rewritten.
+/// A polymorphic reference loads rows of several models: the mark reaches what is loaded under
+/// each of them (`under`), D1346. The reference's own rows are `T` records without a load list,
+/// so they carry no mark.
 impl<M, B, N, Mk> MarkHead<M, Mk> for MorphWith<B, N>
 where
     M: Model,
     B: Load<M>,
     B::Value: Sync,
+    N: UnderSet<B::Value> + MarkUnders<Mk>,
+    N::Out: UnderSet<B::Value>,
+{
+    type Out = MorphWith<B, N::Out>;
+    fn mark_head(self, mark: &Mk) -> Self::Out {
+        MorphWith {
+            base: self.base,
+            nested: self.nested.mark_unders(mark),
+        }
+    }
+}
+
+/// The `under` list of a polymorphic preload with the mark added below each target model.
+#[doc(hidden)]
+pub trait MarkUnders<Mk> {
+    /// The list after the rewrite.
+    type Out;
+    #[doc(hidden)]
+    fn mark_unders(self, mark: &Mk) -> Self::Out;
+}
+
+impl<Mk> MarkUnders<Mk> for () {
+    type Out = ();
+    fn mark_unders(self, _mark: &Mk) {}
+}
+
+impl<Mk, T, L, Rest> MarkUnders<Mk> for (Under<T, L>, Rest)
+where
+    T: Model,
+    L: MarkHead<T, Mk>,
+    Rest: MarkUnders<Mk>,
+{
+    type Out = (Under<T, L::Out>, Rest::Out);
+    fn mark_unders(self, mark: &Mk) -> Self::Out {
+        (
+            Under {
+                load: self.0.load.mark_head(mark),
+                _target: PhantomData,
+            },
+            self.1.mark_unders(mark),
+        )
+    }
+}
+
+/// What a head of a load list does to an include added after it (D1346): a strict mark marks
+/// it, so a mark called before `with(..)` reaches the include too; any other head leaves it.
+#[doc(hidden)]
+pub trait AdoptHead<M: Model, X: Load<M>>: Load<M> {
+    /// The added head after this one has been through it.
+    type Out: Load<M>;
+    #[doc(hidden)]
+    fn adopt(&self, added: X) -> Self::Out;
+}
+
+impl<M: Model, X: MarkHead<M, StrictMark>> AdoptHead<M, X> for StrictMark {
+    type Out = X::Out;
+    fn adopt(&self, added: X) -> X::Out {
+        added.mark_head(&StrictMark)
+    }
+}
+
+impl<M: Model, X: MarkHead<M, NPlusOneMark>> AdoptHead<M, X> for NPlusOneMark {
+    type Out = X::Out;
+    fn adopt(&self, added: X) -> X::Out {
+        added.mark_head(&NPlusOneMark)
+    }
+}
+
+impl<R: Relation, N, X: Load<R::Source>> AdoptHead<R::Source, X> for Include<R, N>
+where
+    Include<R, N>: Load<R::Source>,
+{
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<R: Relation, N, X: Load<R::Source>> AdoptHead<R::Source, X> for JoinedNested<Include<R, N>>
+where
+    JoinedNested<Include<R, N>>: Load<R::Source>,
+{
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<R: Relation, X: Load<R::Source>> AdoptHead<R::Source, X> for WithCount<R> {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<I: Relation, X: Load<I::Source>> AdoptHead<I::Source, X> for Seeded<I> {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<M, B, N, X> AdoptHead<M, X> for MorphWith<B, N>
+where
+    M: Model,
+    X: Load<M>,
+    B: Load<M>,
+    B::Value: Sync,
     N: UnderSet<B::Value>,
 {
-    type Out = Self;
-    fn mark_head(self, _mark: &Mk) -> Self {
-        self
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+/// The head `X` after the load list `L` of `M` has marked it.
+#[doc(hidden)]
+pub type Adopted<M, L, X> = <L as Adopt<M, X>>::Out;
+
+/// A load list that a head added later goes through: each strict mark in it marks the head.
+#[doc(hidden)]
+pub trait Adopt<M: Model, X: Load<M>>: LoadSet<M> {
+    /// The added head after the list's marks.
+    type Out: Load<M>;
+    #[doc(hidden)]
+    fn adopt(&self, added: X) -> Self::Out;
+}
+
+impl<M: Model, X: Load<M>> Adopt<M, X> for () {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<M, X, H, T> Adopt<M, X> for (H, T)
+where
+    M: Model,
+    X: Load<M>,
+    H: AdoptHead<M, X>,
+    T: Adopt<M, H::Out>,
+{
+    type Out = T::Out;
+    fn adopt(&self, added: X) -> T::Out {
+        self.1.adopt(self.0.adopt(added))
     }
 }
 
@@ -3196,9 +3339,16 @@ impl<R: Relation, N> Include<R, N> {
     }
 
     /// Also load a relation of the target rows.
-    pub fn with<P: Preload<R::Target>>(self, preload: P) -> Include<R, (P::Spec, N)> {
+    #[allow(clippy::type_complexity)]
+    pub fn with<P: Preload<R::Target>>(
+        self,
+        preload: P,
+    ) -> Include<R, (Adopted<R::Target, N, P::Spec>, N)>
+    where
+        N: Adopt<R::Target, P::Spec>,
+    {
         Include {
-            nested: (preload.into_load(), self.nested),
+            nested: (self.nested.adopt(preload.into_load()), self.nested),
             deleted: self.deleted,
             filter: self.filter,
             order: self.order,
