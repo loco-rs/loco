@@ -578,7 +578,9 @@ area = "adapters"
 ruby = "test_raises_warnings_when_behavior_raise"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2704"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_reports_when_behavior_report"
@@ -618,7 +620,9 @@ area = "adapters"
 ruby = "test_clears_warnings_after_non_execute_warning_action_raises"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2704"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_handles_warnings_after_non_execute_query_raises"
@@ -638,7 +642,9 @@ area = "adapters"
 ruby = "test_warning_action_does_not_hide_non_execute_query_error"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2704"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_allowlist_of_warnings_to_ignore"
