@@ -14517,3 +14517,11 @@ pub enum Kind {
 ```
 
 `loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
+
+## 530. The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)
+
+`db.columns_hash("items")` (Rails `schema_cache.columns_hash`) reads a table's columns once and keeps them: name, SQL type, nullability, default text, primary-key flag. `db.column_names("items")` is the names. A column added behind the cache's back (`ALTER TABLE .. ADD COLUMN` through `raw::execute`) does not show until `db.reset_column_information("items")` (Rails `Model.reset_column_information`) or `db.clear_schema_cache()`. A migration run through `Migrator::up` clears the whole cache, as `db:migrate` does.
+
+`db.add_all_to_schema_cache().await?` reads every table (what Rails' `dump_to` does first); `db.dump_schema_cache()` then holds the columns beside the indexes and defaults, and `load_schema_cache` on a fresh pool answers `column_names` for those tables without a statement. `#[model(ignored_columns = ["secret"])]` leaves `secret` out of `Model::COLUMNS`, of the read SQL (columns are listed, not `*`) and of an INSERT, as in Rails; `Model::IGNORED_COLUMN_NAMES` lists them.
+
+`loco-orm-corpus/apps/schemacache` runs all of it against ActiveRecord on SQLite and Postgres (0 differences); `loco-orm/tests/d1906_columns_hash.rs` pins the API.

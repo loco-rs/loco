@@ -255,3 +255,7 @@ path = "apps/lifecycle/src/main.rs"
 [[bin]]
 name = "statements"
 path = "apps/statements/src/main.rs"
+
+[[bin]]
+name = "schemacache"
+path = "apps/schemacache/src/main.rs"

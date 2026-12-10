@@ -57,6 +57,19 @@ impl DeprecatedAssociations {
     }
 }
 
+/// One column of `schema_cache.columns_hash`, as [`Db::columns_hash`](crate::exec::Db::columns_hash)
+/// returns it and a schema cache dump keeps it.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CachedColumn {
+    pub name: String,
+    /// The declared type text (`INTEGER`, `character varying(255)`).
+    pub sql_type: String,
+    pub null: bool,
+    /// The default's text; `None` for no default.
+    pub default: Option<String>,
+    pub primary_key: bool,
+}
+
 /// The hooks of one `Db`, shared by every executor it hands out.
 #[derive(Default)]
 pub struct Hooks {
@@ -81,6 +94,10 @@ pub struct Hooks {
     /// Rails' `schema_cache.columns_hash` reduced to what `unsaved` reads: each column's
     /// literal default text, per table (D403).
     default_cache: std::sync::Mutex<std::collections::HashMap<String, ColumnTexts>>,
+    /// Rails' `schema_cache.columns_hash`: a table's columns as the pool last read them, kept
+    /// until `reset_column_information`, a `create_table` / `drop_table` / `rename_table`, or
+    /// `clear_schema_cache` (an `add_column` does not clear it, as in Rails).
+    column_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<CachedColumn>>>>,
     /// The pool's signing verifiers (D241).
     verifiers: RwLock<Arc<super::MessageVerifiers>>,
     /// The statements the pool has sent, least recently used first (Rails' adapter
@@ -159,6 +176,37 @@ impl Hooks {
             Ok(mut map) => map.insert(table.to_owned(), defaults),
             Err(poisoned) => poisoned.into_inner().insert(table.to_owned(), defaults),
         };
+    }
+
+    pub fn cached_columns(&self, table: &str) -> Option<Arc<Vec<CachedColumn>>> {
+        self.column_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(table)
+            .cloned()
+    }
+
+    pub fn store_columns(&self, table: &str, columns: Arc<Vec<CachedColumn>>) {
+        self.column_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(table.to_owned(), columns);
+    }
+
+    /// Rails `schema_cache.clear_data_source_cache!(table)`: what the pool read of one table.
+    pub fn forget_table(&self, table: &str) {
+        self.column_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(table);
+        self.default_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(table);
+        self.index_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(table);
     }
 
     pub fn store_indexes(&self, table: &str, indexes: Arc<Vec<Vec<String>>>) {
@@ -272,6 +320,10 @@ impl Hooks {
             let map = self.default_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             map.iter().map(|(t, v)| (t.clone(), v.as_ref().clone())).collect()
         };
+        let columns: std::collections::BTreeMap<String, Vec<CachedColumn>> = {
+            let map = self.column_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            map.iter().map(|(t, v)| (t.clone(), v.as_ref().clone())).collect()
+        };
         let targets: std::collections::BTreeSet<String> = self
             .verified_targets
             .lock()
@@ -279,7 +331,7 @@ impl Hooks {
             .iter()
             .cloned()
             .collect();
-        serde_json::json!({"indexes": indexes, "defaults": defaults, "verified_targets": targets})
+        serde_json::json!({"indexes": indexes, "defaults": defaults, "columns": columns, "verified_targets": targets})
             .to_string()
     }
 
@@ -291,6 +343,8 @@ impl Hooks {
             indexes: std::collections::BTreeMap<String, Vec<Vec<String>>>,
             defaults: std::collections::BTreeMap<String, Vec<(String, String)>>,
             #[serde(default)]
+            columns: std::collections::BTreeMap<String, Vec<CachedColumn>>,
+            #[serde(default)]
             verified_targets: Vec<String>,
         }
         let dump: Dump = serde_json::from_str(text)
@@ -300,6 +354,9 @@ impl Hooks {
         }
         for (table, defaults) in dump.defaults {
             self.store_defaults(&table, Arc::new(defaults));
+        }
+        for (table, columns) in dump.columns {
+            self.store_columns(&table, Arc::new(columns));
         }
         self.verified_targets
             .lock()
@@ -322,6 +379,10 @@ impl Hooks {
             Ok(mut map) => map.clear(),
             Err(poisoned) => poisoned.into_inner().clear(),
         }
+        self.column_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
     }
 
     pub fn add(&self, hook: Hook) {
