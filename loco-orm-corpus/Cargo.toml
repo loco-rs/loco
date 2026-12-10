@@ -207,6 +207,8 @@ path = "apps/pagination/src/main.rs"
 [[bin]]
 name = "persistx"
 path = "apps/persistx/src/main.rs"
+
+[[bin]]
 name = "geodata"
 path = "apps/geodata/src/main.rs"
 
