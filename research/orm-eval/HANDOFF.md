@@ -456,3 +456,14 @@ Start from `claude/zen-cerf-rrf4oa`. Your session develops on its own `claude/..
 - 09:35 Verify 102 GREEN: IN D417/D417a, D426, SR D420, AG D416, D428 (V3 fails on an aborted perturbation binary). KPI1 met; KPI2 sqlite 4803/5000 (96.1%), pg 4971/5163 (96.3%); KPI4 0 of 5051; KPI5 299/299. Next: verify 103 with AG 4ecbecf0, AH D415 893ffc81, IN D425 e7a0d17df, D433 (pre-merged wt94).
 - 11:40 Verify 104 GREEN (103 failed V3 on a D415 guide doctest, fixed with rust,ignore): AH D432 N1/D436, AG D434/D440/D438b, QR D422/D439, SR D429(1,2), BE D411, D443. KPI1 met; KPI2 sqlite 4821/4999 (96.4%), pg 4988/5162 (96.6%); KPI4 0 of 5050; KPI5 303/303. Owner ruling D452: push after targeted verify, full verify every ~3 h.
 - state/deferred-audit.md is stale: prevent-writes and native PG enum are built (BE check, 06:31).
+
+## Handoff to the next developer (2026-12-10 ~06:45 UTC)
+
+The coordinator stopped all unit sessions at the owner's request. There are no open assignments.
+- Integration branch: claude/zen-cerf-rrf4oa. b159 is merged (3335f9a9d). b160 is NOT merged.
+- b160: SR was merging the tips in the queue table above. Check origin/claude/orm-unit-sr* for SR's last push (WIP or GREEN). Tips accepted for b160: AR 1418bdaff, BE eb68e4066, AH 46b97ba60, AG fd09ac885, BK e3196a2f2, CW 34aa62404, CM 1b525acf1. CO ae6045388 still needs its duplicate-code check.
+- b160 merge rulings: BE's ddl.rs and index probes win; keep `adapters.get(other)` in DatabaseUrl::parse_with; run in_quoting on SQLite and PG; re-bless ui stderr on rustc 1.98 ONLY (the stderr files match 1.98; 1.97 prints different wording).
+- Verify 118 was stopped partway through V3 (V0-V2 passed). Log: state/verify/118-partial/verify.log. Re-run verify after b160 lands.
+- Each unit pushed its last state to claude/orm-unit-<x>. A "WIP" commit message marks unfinished work. The "Next" column in the unit table is what each one was doing.
+- Parked, waiting for owner permission: re-recording the oracle and recording new traces. EN is blocked on push permission to claude/orm-unit-en2.
+- state/deferred-audit.md is stale. Prevent-writes and native PG enum are built.
