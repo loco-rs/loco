@@ -11188,12 +11188,18 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut labels = Vec::new();
     for variant in &item.variants {
         let mut text = None;
+        let mut renamed = None;
         for attr in &variant.attrs {
             if !by_name && attr.path().is_ident("stored") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 text = Some(lit.value());
             }
+            if !by_name && attr.path().is_ident("label") {
+                let lit: syn::LitStr = attr.parse_args()?;
+                renamed = Some(lit.value());
+            }
         }
+        let text = renamed.or(text);
         idents.push(variant.ident.clone());
         labels.push(text.unwrap_or_else(|| snake_case(&variant.ident.to_string())));
     }
@@ -11276,6 +11282,9 @@ fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
             if attr.path().is_ident("stored") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 text = Some(lit.value());
+            } else if attr.path().is_ident("label") {
+                // `#[label("red")]`: the Rails key of the variant (read by `EnumLabels`), not the stored text.
+                let _: syn::LitStr = attr.parse_args()?;
             } else if attr.path().is_ident("also") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 also_text.push(lit.value());
