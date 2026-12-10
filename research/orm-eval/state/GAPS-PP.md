@@ -801,3 +801,7 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 The `x1_features::postgres` dump check failed whenever another test left an extension (`postgres_fdw`, from `pg_foreign_table`) in the shared test database, because the dump lists the database's extensions. The test now creates and drops its own database (`DatabaseTasks::create`/`drop`). Test-only change; 3 consecutive runs 7/7.
 | pg-schema-qualified | EA | BUILT (D694): quoted parts, qualified rename_table, join tables, index/FK ops; statuses stay deferred(pg-schema-qualified) per D960 | D694 |
 | pg-session-variables, pg-deferred-constraints | BK | no traces yet; library support tested (D889); rows stay deferred | D1450 |
+| pg-extensions | SA | CLOSED (D953): schema-qualified enable/disable, extensions() reflection, extension_enabled; manifest statuses stay deferred(pg-extensions) per D960 | D953 |
+| pg-foreign-table | SA | CLOSED (D954): foreign_tables / foreign_table_exists reflection, data_source_exists includes them; manifest statuses stay deferred(pg-foreign-table) per D960 | D954 |
+| pg-enum-ddl | SA | CLOSED (D955): drop_enum_if_exists, schema-qualified table_exists, reversible enum steps tested; manifest statuses stay deferred(pg-enum-ddl) per D960 | D955 |
+| sqlite-extract | SA | CLOSED (D956): extract on SQLite via strftime/date; found by the library workload | D956 |

@@ -56,6 +56,9 @@ pub enum Reflect {
     HasTable,
     /// One row when the named view exists. Bind: the view.
     HasView,
+    /// PostgreSQL only: one row when the table exists in the named schema. Binds: the schema,
+    /// then the table.
+    HasTableIn,
     /// PostgreSQL: foreign tables (`relkind = 'f'`), by name. `None` on SQLite.
     ForeignTables,
     /// PostgreSQL: one row when the bound name is a foreign table. `None` on SQLite.
@@ -257,6 +260,18 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              WHERE table_schema = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
              AND table_name = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)"
         }
+        Reflect::HasTableIn => {
+            "SELECT 1 FROM information_schema.tables WHERE table_schema = $1::text \
+             AND table_type = 'BASE TABLE' AND table_name = $2::text"
+        }
+        Reflect::ForeignTables => {
+            "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = current_schema() AND c.relkind = 'f' ORDER BY c.relname"
+        }
+        Reflect::HasForeignTable => {
+            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = current_schema() AND c.relkind = 'f' AND c.relname = $1::text"
+        }
         Reflect::HasIndex => {
             "SELECT 1 FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \
@@ -344,7 +359,10 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
              AND (SELECT group_concat(name, ',') FROM \
                   (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
         }
-        Reflect::Extensions
+        Reflect::HasTableIn
+        | Reflect::ForeignTables
+        | Reflect::HasForeignTable
+        | Reflect::Extensions
         | Reflect::Enums
         | Reflect::Schemas
         | Reflect::Uniques

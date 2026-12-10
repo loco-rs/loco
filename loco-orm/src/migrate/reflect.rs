@@ -505,6 +505,13 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `table_exists?`.
     pub async fn table_exists(&self, table: &str) -> Result<bool> {
+        // `schema.table` (PostgreSQL) names the schema instead of the current one.
+        if let (true, Some((schema, name))) = (self.postgres(), table.split_once('.')) {
+            return Ok(!self
+                .rows(Read::HasTableIn, &[Some(schema), Some(name)])
+                .await?
+                .is_empty());
+        }
         Ok(!self.rows(Read::HasTable, &[Some(table)]).await?.is_empty())
     }
 

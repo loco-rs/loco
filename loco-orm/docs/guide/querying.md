@@ -6975,8 +6975,8 @@ let years = Event::query()
 ```
 
 Rails' Arel `Arel::Nodes::Extract` (`attr.extract("year")`, `.as("y")`). `extract(DatePart::Year, col)` renders
-`EXTRACT(YEAR FROM "events"."at")` on every dialect, the text Arel's ToSql writes. PostgreSQL runs it; SQLite has no
-`EXTRACT` and rejects the statement when it runs, as it does in Rails. The part is a closed enum (`Year`, `Month`,
+`EXTRACT(YEAR FROM "events"."at")` on PostgreSQL, the text Arel's ToSql writes. SQLite has no `EXTRACT`, so there the
+part is read with `strftime` (see "Portable date parts, SQLite extract (SA, D956)"). The part is a closed enum (`Year`, `Month`,
 `Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`, `DayOfYear`, `Epoch`, `Date`), never a string. The expression is `i64`
 and nullable, as sent: PostgreSQL 14+ answers `numeric`, so wrap it in `cast::<i64, _>(..)` when you read it into an
 integer.
@@ -7319,7 +7319,7 @@ let buckets: Vec<(Timestamp, i64)> = Event::query()
 `date_trunc(unit, expr)` cuts a timestamp to the start of its `Hour`, `Day`, `Month` or `Year` and reads back as a
 `Timestamp`. It renders `date_trunc('hour', x)` on PostgreSQL and `strftime('%Y-%m-%d %H:00:00', x)` on SQLite. The
 cut is made on the stored (UTC) value, so a local-time bucket needs the bounds computed in the application. NULL in,
-NULL out. (`extract` is Arel's `EXTRACT` and SQLite rejects it; use `date_trunc` or `date` for SQLite buckets.)
+NULL out. (`extract` reads one part as an integer on both dialects; see "Portable date parts, SQLite extract (SA, D956)".)
 
 ## 205. Read a JSON key (SA, D945)
 
@@ -7659,6 +7659,15 @@ every idle connection each `reaping_frequency` and closes the dead ones, so a co
 The stored case is kept on read. PostgreSQL only.
 
 ## 214. Generated columns, stored and virtual (SA, D951)
+## Collections of an unsaved owner (SA, D950)
+
+Rails lets `Firm.new.clients` hold records before the firm exists. Here the draft owner is a `Graph::create(..)`: the collection lives in the graph and nothing is sent until `save`.
+
+- `.has_many(Firm::clients, child)` is `push`/`<<`/`concat`, `attached(Firm::clients)` is `size`, `detach(Firm::clients, shape)` is `destroy` of a built child, and rebuilding the graph is `= [..]`. None of these sends a statement.
+- `graph.includes(Firm::clients, &stored)` is `include?`: false until `stored` is attached, true after. It compares keys in the graph and sends no statement.
+- A draft that already holds the key a relation links by reads by that key with one statement: `Firm::new().name("David").related(Firm::essays)` (a custom `primary_key`). A blank key reads nothing and sends none, and `Client::new().related(Client::firm)` is `None` without a statement.
+
+## Generated columns, stored and virtual (SA, D951)
 
 `t.integer("total").generated("qty * price")` is a stored generated column; `t.string("lower_name").virtual_as("LOWER(name)")` is a virtual one (Rails `t.virtual .., as: .., stored: false`), computed when read. Both work in `create_table` and `change_table`. SQLite has both; PostgreSQL has stored columns, and virtual ones from PostgreSQL 18.
 
@@ -7677,6 +7686,38 @@ pub struct Person {
 ```
 
 ## 215. hstore keys and edits (RF, D969)
+## Database error classes (SA, D952)
+
+A database failure that a program handles differently from "it broke" has its own `Error` variant, so match on it rather than on message text.
+
+| Rails | `loco_orm::Error` | Retry? |
+|---|---|---|
+| `SerializationFailure` | `SerializationFailure` | yes |
+| `Deadlocked` | `Deadlock` | yes |
+| `LockWaitTimeout` | `LockTimeout` | yes |
+| `QueryCanceled` (statement timeout, `pg_cancel_backend`) | `StatementTimeout { by: Server }` | no |
+
+`Error::is_retryable()` says which; `TxOptions::retry(..)` retries them. Inside a savepoint (`tx.transaction(..)`) a failure rolls back to the savepoint only, so the outer block can handle it and go on:
+
+```rust,ignore
+let inner: Result<()> = tx.transaction(async |sp| { /* conflicting write */ Ok(()) }).await;
+if let Err(Error::SerializationFailure) = inner { /* parent transaction is still usable */ }
+```
+
+SQLite has no row locks or serializable conflicts; a busy database is `LockTimeout`.
+
+## PostgreSQL extensions (SA, D953)
+
+In a migration, `s.enable_extension("hstore")` is `CREATE EXTENSION IF NOT EXISTS`, `s.disable_extension("hstore")` is `DROP EXTENSION IF EXISTS`, and `s.disable_extension_cascade("hstore")` adds `CASCADE` (Rails `force: :cascade`). Without the cascade, an extension that a column depends on cannot be dropped and the migration fails with PostgreSQL's message. A name with a schema, `s.enable_extension("other_schema.hstore")`, installs it into that schema.
+
+```rust,ignore
+let schema = db.schema();
+schema.extension_enabled("hstore").await?;      // true / false
+schema.extensions().await?;                     // ["hstore", "other_schema.citext"]
+```
+
+`extensions()` lists every installed extension but `plpgsql`; one outside the current schema is named `schema.name`, and `dump_schema` writes it that way. On SQLite the list is empty and `enable_extension` is `Error::Unsupported`. Rails: `enable_extension`, `disable_extension`, `extensions`, `extension_enabled?`.
+## hstore keys and edits (RF, D969)
 
 On top of `contains`, `contained_by`, `has_key` and `value`, an `hstore` column has `has_all_keys(&[..])`
 (`?&`), `has_any_key(&[..])` (`?|`), `merge(other)` (`||`) and `without_key(k)` (`- k`). The last two give
@@ -7693,6 +7734,26 @@ Store::filter(Store::name.eq("a")).change()
 ```
 
 ## SQLite connection settings (RF, D970)
+## PostgreSQL foreign tables (SA, D954)
+
+A foreign table (`CREATE FOREIGN TABLE`, for example over `postgres_fdw`) is a data source but not a table. `db.schema()` reports it that way, and a model over it reads and writes like any other. The wrapper, server, user mapping and the foreign table itself are DDL you run (`raw::execute`); there is no typed form for them.
+
+```rust
+let schema = db.schema();
+schema.table_exists("foreign_professors").await?;          // false
+schema.data_source_exists("foreign_professors").await?;     // true
+schema.foreign_tables().await?;                             // ["foreign_professors"]
+schema.foreign_table_exists("foreign_professors").await?;   // true
+
+#[model(table = "foreign_professors", key = none)]          // Rails: primary_key is nil
+pub struct ForeignProfessor { pub id: i32, pub name: String }
+
+#[model(table = "foreign_professors")]                      // Rails: self.primary_key = "id"
+pub struct ForeignProfessorWithPk { #[key] pub id: i32, pub name: String }
+```
+
+`tables()` leaves foreign tables out; `data_sources()` lists tables, views, then foreign tables. A model with a declared key can `find`, `create` (with an explicit `id`, since the remote default is not reachable through the wrapper), `change().update` and `delete`. On SQLite `foreign_tables()` is empty and `foreign_table_exists` is `false`. Rails: `foreign_tables`, `foreign_table_exists?`, `data_source_exists?`.
+## SQLite shared cache and read uncommitted (RF, D970)
 
 `ConnectOptions` carries the SQLite settings Rails' `database.yml` has: `shared_cache`, `read_only`,
 `journal_mode`, `synchronous`, `pragma`, `lock_timeout` (SQLite `busy_timeout`) and `strict_strings`
@@ -7868,3 +7929,33 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
+## PostgreSQL enum type DDL (SA, D955)
+
+`create_enum`, `drop_enum` and `rename_enum_value` are reversible migration steps, and the type name may carry a schema. `drop_enum_if_exists` does nothing when the type is gone; plain `drop_enum` of a missing type is an error. An empty value list is allowed. On SQLite no enum type exists, so these steps send nothing.
+
+```rust
+s.create_enum("color", ["blue", "green"]);
+s.create_table("enums", |t| { t.id(); t.enum_native("best_color", "color").default("blue"); });
+s.rename_enum_value("color", "blue", "red");          // reverts to "blue"
+s.drop_enum_if_exists("color", ["blue", "green"]);    // reverts to create_enum
+s.create_enum("other.mood", ["sad", "ok"]);           // schema-qualified; so is the column type
+db.schema().enums().await?;                           // [("color", ["blue", "green"])]
+db.schema().table_exists("other.moods").await?;       // schema-qualified table names work
+```
+
+`enums()` lists the current schema's types. Rails: `create_enum`, `drop_enum(.., if_exists:)`, `rename_enum_value`, `enum_types`, `table_exists?("schema.table")`.
+
+## Portable date parts, SQLite extract (SA, D956)
+
+`extract(DatePart::Month, Loan::due_on)` runs on both dialects. PostgreSQL gets `EXTRACT(MONTH FROM x)`. SQLite has no
+`EXTRACT`, so it gets `CAST(strftime('%m', x) AS INTEGER)`; `Year`, `Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`
+(`%w`, Sunday 0, as PostgreSQL's `dow`), `DayOfYear` (`%j`) and `Epoch` (`%s`) map the same way, and `Date` is `date(x)`.
+The value stays `Option<i64>` (NULL in, NULL out). Earlier text said SQLite rejects `extract`; that was wrong, and it was
+the cause of a failure the first workload found ("near FROM: syntax error"). `tests/cw_extract.rs` runs the same
+values on both dialects.
+
+Maturity-round notes (a library workload found it; `loco-orm-corpus/apps/clinic`, 16 steps, 0 differences on SQLite and PG, now covers it):
+one Loco defect (this one), one Ruby-side artifact (ActiveRecord `upsert_all` stamps `updated_at` from the database clock
+unless it is set explicitly), no spec ambiguity. Friction, not bugs: a foreign-key column is a plain `i64` while a
+primary key is `Id<Model>`, so `in_query`/`not_in_query` and joins compare against `Model::id.raw()`; and
+`Model::find(key, db)` answers `NotFound` as an error, so use `Model::filter(..).first(db)` when absence is expected.

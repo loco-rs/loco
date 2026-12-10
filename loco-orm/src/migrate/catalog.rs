@@ -597,7 +597,7 @@ impl Catalog {
             DdlOp::CreateEnum { name, values } => {
                 self.enums.insert(name.clone(), values.clone());
             }
-            DdlOp::DropEnum { name } => {
+            DdlOp::DropEnum { name, .. } => {
                 self.enums.remove(name);
             }
             // Composite types are not tracked: no table rebuild depends on them.

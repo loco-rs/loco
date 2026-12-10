@@ -2102,3 +2102,13 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1452 | BK | KPI 16 round: warehouse/inventory app, 20 steps agree PG+SQLite (also large shape, racers x3); 0 loco-orm bugs, 3 Ruby-mirror harness fixes | decisions/D1452.md |
 | D1349 | AR | crypto: `{}` (nil payload, no headers) round-trips through JsonSerializer; ErrorKind::ForbiddenClass removed (cannot happen with typed columns) | decisions/D1349.md |
 | D1305 | AR | KPI 16 round: billing corpus app (31 steps, SQLite and PG clean vs ActiveRecord; 0 loco-orm bugs; 3 spec gaps, 1 guide defect fixed) | decisions/D1305.md |
+| D952 | SA | Database error classes: all nine PG transaction rows driven (serialization failure, deadlock, lock timeout, statement timeout, user cancel, each plain and in a savepoint, savepoint recovery); no new variants; tests/db_error_classes.rs; statuses stay per D960 | decisions/D952.md |
+| D953 | SA | PG extensions: `schema.name` in enable/disable_extension, `extensions()` names a non-current schema, `schema().extension_enabled(..)`; tests/pg_extensions.rs; statuses stay per D960 | decisions/D953.md |
+| D969 | RF | hstore key tests and edits: has_all_keys, has_any_key, merge, without_key | decisions/D969.md |
+| D954 | SA | PG foreign tables: `schema().foreign_tables()` / `foreign_table_exists`, data sources include them, tables do not; model read/write over a foreign table; tests/pg_foreign_table.rs; statuses stay per D960 | decisions/D954.md |
+| D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |
+| D955 | SA | PG enum DDL: `drop_enum_if_exists`, schema-qualified `table_exists`; create/drop/rename-value revert, qualified and search_path-scoped enums; tests/pg_enum_ddl.rs; statuses stay per D960 | decisions/D955.md |
+| D956 | SA | Maturity round: clinic schedule app (C01-C16, 0 diffs SQLite+PG); SQLite `extract` renders strftime (was invalid EXTRACT); cw_extract now runs both dialects | decisions/D956.md |
+| D975 | RF | pre-verify sweep: CTE delete_all stays UnfilteredWrite (test follows D925); p3 diagnostic shortened via do_not_recommend | decisions/D975.md |
+| D957 | SA | KPI 15 fault injection on clinic: kill mid-transaction, failed commit, pool timeout; invariants hold on SQLite+PG; no defect found (`clinic faults`) | decisions/D957.md |
+| D958 | SA | KPI 16 round on payroll (P01-P15: decimal rounding, recursive/plain CTEs, windows, period-close locking, savepoints; 0 diffs SQLite+PG); no defect found | decisions/D958.md |
