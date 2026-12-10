@@ -59,6 +59,25 @@ async fn reads_are_retryable_unless_they_carry_raw_sql() {
     })
     .await;
     assert_eq!(function, [false]);
+    // A raw select list is written as given, and is not retryable either; a bare column name is.
+    let raw_list = flags(&db, async {
+        Post::query()
+            .select(loco_orm::sql::raw_expr::<String>("title AS custom_title"))
+            .first(&db)
+            .await
+            .unwrap();
+    })
+    .await;
+    assert_eq!(raw_list, [false]);
+    let bare = flags(&db, async {
+        Post::query()
+            .select(loco_orm::sql::unqualified_column::<String>("title"))
+            .first(&db)
+            .await
+            .unwrap();
+    })
+    .await;
+    assert_eq!(bare, [true]);
     let aggregate = flags(&db, async {
         Post::query().count(&db).await.unwrap();
     })
