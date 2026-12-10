@@ -1966,6 +1966,11 @@ D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING
 D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
 D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; corpus_diff normalises zero-fraction timestamps; 18/19 agree (G13 deferred)
 | D634 | HP | au_features runs on a 64 MiB thread (default 2 MiB stack passes); features_* tags; report.py ignores the implicit E.none pair of fault-less F (1-way 55/303, 2-way 174/7650) | decisions/D634.md |
+| D880 | BK | corpus app booking: 43/43 steps agree with ActiveRecord (reads, writes, concurrency B40-B43); no loco-orm bug found | decisions/D880.md |
+| D885 | BK | deferred(database-tasks) 36 and deferred(structure-dump) 24: none of the 60 rows has a recorded Ruby trace (sqlite_rake, postgresql_rake, active_schema, postgresql_adapter absent from oracle/traces), so none can be ported; ST's D1003-D1005 API and tests (st_structure, st_database_tasks) already cover the behaviour. Merged orm-unit-st; its guide sections renumbered 179-181 | decisions/D885.md |
+| D872 | AH | R01 re-triage batch 2: autosave 575/1603/2163 and has_many 3166 ported (3166 as the stored-state core); inverse 611/619 already deferred (D110), 1062 na(R09); nested 1108/1114 proposed to stay na(R01) | decisions/D872.md |
+| D1250 | AH | tsvector and domain columns built in loco-orm (3 tests, SQLite+PG); no oracle trace so manifest statuses unchanged (D885) | decisions/D1250.md |
+| D1251 | AH | join_model 679/691 ported (3-type morph fixture); 2163 habtm variants via oracle::use_class; habtm L2168 count excludes Graph join-row probes; inverse 611/619 stay deferred | decisions/D1251.md |
 | D649 | SX | deferred(fixtures) 95 rows: all scope=out with no trace, so none ported; added composite_identify and PG serial reset to the fixtures loader | decisions/D649.md |
 | D650 | SX | fixtures loader: FK-violation check after load, record_timestamps=false honoured, !omap files; SQLite+PG tests; rows stay deferred(fixtures) | decisions/D650.md |
 | D886 | BK | cms.36-45 typed rewrite (no raw SQL, no loco-orm change); Ruby runner now runs steps in numeric order like Rust; cms 45/45 0 diffs | decisions/D886.md |
@@ -2109,3 +2114,5 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D975 | RF | pre-verify sweep: CTE delete_all stays UnfilteredWrite (test follows D925); p3 diagnostic shortened via do_not_recommend | decisions/D975.md |
 | D957 | SA | KPI 15 fault injection on clinic: kill mid-transaction, failed commit, pool timeout; invariants hold on SQLite+PG; no defect found (`clinic faults`) | decisions/D957.md |
 | D958 | SA | KPI 16 round on payroll (P01-P15: decimal rounding, recursive/plain CTEs, windows, period-close locking, savepoints; 0 diffs SQLite+PG); no defect found | decisions/D958.md |
+| D1252 | AH | 2-row buckets: Oid type + t.oid, SchemaReader pk_and_sequence_for/set_pk_sequence/reset_pk_sequence, constraint-DDL invertibility test; no-trace rows stay deferred (D885); inherited rows stay deferred (D800) | decisions/D1252.md |
+| D1253 | AH | filter_attributes spliced from a typed parent trait (`[..Base::defaults("car")]`), `Model::filter_attributes()` names; inherited_test 33/37 rows left deferred (no oracle Car/Computer tables) | decisions/D1253.md |
