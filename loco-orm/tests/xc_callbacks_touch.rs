@@ -71,5 +71,8 @@ async fn postgres_touch_commit_order() {
         ],
     )
     .await;
-    raw::execute("DROP TABLE xc_ct_posts").run(&db).await.unwrap();
+    raw::execute("DROP TABLE xc_ct_posts")
+        .run(&db)
+        .await
+        .unwrap();
 }

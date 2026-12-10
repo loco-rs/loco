@@ -483,9 +483,11 @@ where
     }
 
     fn check_limit(&self) -> Result<()> {
-        let limit = R::LIMIT
-            .or_else(|| R::LIMIT_FN.map(|f| f()))
-            .or_else(|| R::LIMIT_OF.zip(self.owner.as_ref()).map(|(f, owner)| f(owner)));
+        let limit = R::LIMIT.or_else(|| R::LIMIT_FN.map(|f| f())).or_else(|| {
+            R::LIMIT_OF
+                .zip(self.owner.as_ref())
+                .map(|(f, owner)| f(owner))
+        });
         match limit {
             Some(limit) if self.entries.len() > limit => Err(Error::TooManyRecords {
                 relation: R::NAME,
@@ -655,12 +657,7 @@ where
 
     /// The nested attributes inside entry `index`, for the record it became. A failure is filed
     /// under this relation (`birds[1].parts.name`, with `index_errors`).
-    async fn children<E: Executor>(
-        &self,
-        index: usize,
-        saved: &R::Target,
-        db: &E,
-    ) -> Result<()> {
+    async fn children<E: Executor>(&self, index: usize, saved: &R::Target, db: &E) -> Result<()> {
         let Some(params) = self.entries.get(index) else {
             return Ok(());
         };
@@ -1085,7 +1082,8 @@ pub fn __validate_entries<R: NestedRel>(
     }
     for (index, params) in entries.iter().enumerate() {
         let blank_id = params.__id().is_none_or(|b| bind_blank(&b));
-        let rejected = (R::ALLOW_DESTROY && params.__destroy()) || R::REJECT.is_some_and(|f| f(params));
+        let rejected =
+            (R::ALLOW_DESTROY && params.__destroy()) || R::REJECT.is_some_and(|f| f(params));
         if !blank_id || rejected {
             continue;
         }

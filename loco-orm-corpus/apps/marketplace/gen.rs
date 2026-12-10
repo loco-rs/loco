@@ -5,7 +5,11 @@ use sqlx::{Connection, SqliteConnection};
 
 pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
 
-const SELLERS: &[(&str, &str)] = &[("acme", "0.0275"), ("globex", "0.0500"), ("initech", "0.0125")];
+const SELLERS: &[(&str, &str)] = &[
+    ("acme", "0.0275"),
+    ("globex", "0.0500"),
+    ("initech", "0.0125"),
+];
 
 // (seller_id, title, price, weight, tax_rate, stock)
 const LISTINGS: &[(i64, &str, &str, &str, &str, i32)] = &[

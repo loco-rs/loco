@@ -31,7 +31,11 @@ fn label<T>(r: &Result<T>) -> Value {
 }
 
 async fn post(db: &Db, title: &str) -> Post {
-    Post::filter(Post::title.eq(title)).first(db).await.unwrap().unwrap()
+    Post::filter(Post::title.eq(title))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
 }
 
 async fn titles(db: &Db) -> Vec<String> {
@@ -89,7 +93,11 @@ async fn c05(db: &Db) -> Value {
 
 async fn halted(db: &Db, stage: &str) -> Value {
     take_log();
-    let r = Post::new().title(format!("halt:{stage}")).hits(0).create(db).await;
+    let r = Post::new()
+        .title(format!("halt:{stage}"))
+        .hits(0)
+        .create(db)
+        .await;
     let log = take_log();
     json!({"log": log, "failed": r.is_err(), "stored": titles(db).await.iter().any(|t| t.starts_with("halt:"))})
 }
@@ -140,7 +148,10 @@ async fn c11(db: &Db) -> Value {
         .update_all(db)
         .await
         .unwrap();
-    let d = Post::filter(Post::title.eq("eleven")).delete_all(db).await.unwrap();
+    let d = Post::filter(Post::title.eq("eleven"))
+        .delete_all(db)
+        .await
+        .unwrap();
     json!({"log": take_log(), "updated": n, "deleted": d})
 }
 
@@ -179,10 +190,18 @@ async fn c13(db: &Db) -> Value {
 async fn c14(db: &Db) -> Value {
     let r: Result<()> = db
         .transaction(async |tx| {
-            Post::new().title("fourteen-outer").hits(0).create(tx).await?;
+            Post::new()
+                .title("fourteen-outer")
+                .hits(0)
+                .create(tx)
+                .await?;
             let inner: Result<()> = tx
                 .transaction(async |sp| {
-                    Post::new().title("fourteen-inner").hits(0).create(sp).await?;
+                    Post::new()
+                        .title("fourteen-inner")
+                        .hits(0)
+                        .create(sp)
+                        .await?;
                     Err(Error::Configuration("inner".into()))
                 })
                 .await;
@@ -231,7 +250,12 @@ async fn c18(db: &Db) -> Value {
         })
         .await;
     let after_fail = Entry::query().count(db).await.unwrap();
-    Post::new().title("eighteen-b").hits(0).create(db).await.unwrap();
+    Post::new()
+        .title("eighteen-b")
+        .hits(0)
+        .create(db)
+        .await
+        .unwrap();
     let msgs: Vec<String> = Entry::query()
         .order_by(Entry::id)
         .all(db)

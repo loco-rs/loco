@@ -17,6 +17,7 @@ pub use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
 
+mod async_destroy;
 mod cache;
 mod explain;
 mod guard;
@@ -33,7 +34,9 @@ pub use log::MASK as LOG_MASK;
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
 mod tx_options;
+pub(crate) use async_destroy::enqueue_after_commit;
 #[doc(hidden)]
+pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
@@ -167,7 +170,7 @@ pub struct ConnectOptions {
     copy_threshold: Option<Option<usize>>,
     client_timeout: Option<Duration>,
     replica_url: Option<String>,
-    async_destroyer: Option<Arc<dyn crate::async_destroy::AsyncDestroyer>>,
+    async_destroyer: Option<Arc<dyn AsyncDestroyer>>,
     replica_max_connections: Option<u32>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
@@ -536,10 +539,7 @@ impl ConnectOptions {
     /// Where `dependent: :destroy_async` jobs go once the owner's transaction commits (Rails' Active
     /// Job queue adapter). Without one the job runs at once, in process, after the commit.
     #[must_use]
-    pub fn async_destroyer(
-        mut self,
-        destroyer: Arc<dyn crate::async_destroy::AsyncDestroyer>,
-    ) -> Self {
+    pub fn async_destroyer(mut self, destroyer: Arc<dyn AsyncDestroyer>) -> Self {
         self.async_destroyer = Some(destroyer);
         self
     }
@@ -1024,7 +1024,7 @@ struct DbInner {
     /// The pool `Replica` reads from; `None` reads the primary.
     replica: Option<driver::Pool>,
     /// Where `destroy_async` jobs go; `None` runs them in process after the commit.
-    async_destroyer: Option<Arc<dyn crate::async_destroy::AsyncDestroyer>>,
+    async_destroyer: Option<Arc<dyn AsyncDestroyer>>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     hooks: Arc<Hooks>,
@@ -1621,7 +1621,7 @@ impl Db {
 
     /// The registered [`AsyncDestroyer`](crate::AsyncDestroyer), if any.
     #[must_use]
-    pub fn async_destroyer(&self) -> Option<Arc<dyn crate::async_destroy::AsyncDestroyer>> {
+    pub fn async_destroyer(&self) -> Option<Arc<dyn AsyncDestroyer>> {
         self.inner.async_destroyer.clone()
     }
 

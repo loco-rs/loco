@@ -10,7 +10,15 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, Graph};
 
 fn limit_of(owner: &Captain) -> usize {
-    if owner.name.as_deref().is_some_and(|n| n.starts_with("Tight")) { 1 } else { 3 }
+    if owner
+        .name
+        .as_deref()
+        .is_some_and(|n| n.starts_with("Tight"))
+    {
+        1
+    } else {
+        3
+    }
 }
 fn reject_of(owner: &Captain, charm: &CharmParams) -> bool {
     charm.name.clone().flatten() == owner.name
@@ -47,17 +55,56 @@ async fn run(db: &Db, ddl: &[&str]) {
     }
     let tight = Captain::new().name("Tight").create(db).await.unwrap();
     let roomy = Captain::new().name("Roomy").create(db).await.unwrap();
-    let charms = |names: &[&str]| names.iter().map(|n| CharmParams::new().name(*n)).collect::<Vec<_>>();
+    let charms = |names: &[&str]| {
+        names
+            .iter()
+            .map(|n| CharmParams::new().name(*n))
+            .collect::<Vec<_>>()
+    };
 
     // `limit: :method`: the owner decides (one for "Tight", three otherwise).
-    let out = Graph::of(&tight).nested(Captain::charms, charms(&["a", "b"])).save(db).await;
-    assert!(matches!(out, Err(Error::TooManyRecords { limit: 1, given: 2, .. })), "{out:?}");
-    Graph::of(&roomy).nested(Captain::charms, charms(&["a", "b"])).save(db).await.unwrap();
-    let out = Graph::of(&roomy).nested(Captain::charms, charms(&["a", "b", "c", "d"])).save(db).await;
-    assert!(matches!(out, Err(Error::TooManyRecords { limit: 3, given: 4, .. })), "{out:?}");
+    let out = Graph::of(&tight)
+        .nested(Captain::charms, charms(&["a", "b"]))
+        .save(db)
+        .await;
+    assert!(
+        matches!(
+            out,
+            Err(Error::TooManyRecords {
+                limit: 1,
+                given: 2,
+                ..
+            })
+        ),
+        "{out:?}"
+    );
+    Graph::of(&roomy)
+        .nested(Captain::charms, charms(&["a", "b"]))
+        .save(db)
+        .await
+        .unwrap();
+    let out = Graph::of(&roomy)
+        .nested(Captain::charms, charms(&["a", "b", "c", "d"]))
+        .save(db)
+        .await;
+    assert!(
+        matches!(
+            out,
+            Err(Error::TooManyRecords {
+                limit: 3,
+                given: 4,
+                ..
+            })
+        ),
+        "{out:?}"
+    );
 
     // `reject_if: :method`: a charm named like its owner is skipped.
-    Graph::of(&roomy).nested(Captain::charms, charms(&["Roomy", "lucky"])).save(db).await.unwrap();
+    Graph::of(&roomy)
+        .nested(Captain::charms, charms(&["Roomy", "lucky"]))
+        .save(db)
+        .await
+        .unwrap();
     let names: Vec<_> = Charm::filter(Charm::captain_id.eq(roomy.id))
         .order_by(Charm::id)
         .all(db)
@@ -69,10 +116,24 @@ async fn run(db: &Db, ddl: &[&str]) {
     assert_eq!(names, ["a", "b", "lucky"]);
 
     // `limit: -> { 2 }`.
-    let amulets = |n: usize| (0..n).map(|i| AmuletParams::new().name(format!("m{i}"))).collect::<Vec<_>>();
-    let out = Graph::of(&roomy).nested(Captain::amulets, amulets(3)).save(db).await;
-    assert!(matches!(out, Err(Error::TooManyRecords { limit: 2, .. })), "{out:?}");
-    Graph::of(&roomy).nested(Captain::amulets, amulets(2)).save(db).await.unwrap();
+    let amulets = |n: usize| {
+        (0..n)
+            .map(|i| AmuletParams::new().name(format!("m{i}")))
+            .collect::<Vec<_>>()
+    };
+    let out = Graph::of(&roomy)
+        .nested(Captain::amulets, amulets(3))
+        .save(db)
+        .await;
+    assert!(
+        matches!(out, Err(Error::TooManyRecords { limit: 2, .. })),
+        "{out:?}"
+    );
+    Graph::of(&roomy)
+        .nested(Captain::amulets, amulets(2))
+        .save(db)
+        .await
+        .unwrap();
     assert_eq!(Amulet::query().count(db).await.unwrap(), 2);
 }
 
@@ -107,5 +168,8 @@ async fn postgres_limits() {
         ],
     )
     .await;
-    raw::execute("DROP TABLE xc_nl_charms, xc_nl_amulets, xc_nl_captains").run(&db).await.unwrap();
+    raw::execute("DROP TABLE xc_nl_charms, xc_nl_amulets, xc_nl_captains")
+        .run(&db)
+        .await
+        .unwrap();
 }

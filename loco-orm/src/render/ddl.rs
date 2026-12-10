@@ -805,13 +805,17 @@ fn index_ref(table: &str, name: &str) -> String {
 fn drop_index_target(index: &IndexDef, dialect: Dialect) -> Result<String> {
     // A name Loco derived from the table and columns (`index_s.things_on_name`) is not one the
     // caller qualified: Rails reads a schema only from an explicit `name:`.
-    let derived = index.name.starts_with(&format!("index_{}_on_", index.table));
+    let derived = index
+        .name
+        .starts_with(&format!("index_{}_on_", index.table));
     if dialect != Dialect::Postgres || derived {
         return Ok(index_ref(&index.table, &index.name));
     }
-    let Some((schema, bare)) = index.name.split_once('.').filter(|(s, b)| {
-        !s.is_empty() && !b.is_empty() && !s.contains('"') && !b.contains('"')
-    }) else {
+    let Some((schema, bare)) = index
+        .name
+        .split_once('.')
+        .filter(|(s, b)| !s.is_empty() && !b.is_empty() && !s.contains('"') && !b.contains('"'))
+    else {
         return Ok(index_ref(&index.table, &index.name));
     };
     if let Some((table_schema, _)) = index.table.split_once('.') {

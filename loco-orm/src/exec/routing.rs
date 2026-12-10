@@ -320,11 +320,7 @@ impl Routed {
     {
         let tx = self
             .db
-            .begin_planned_on(
-                &super::TxOptions::new(),
-                true,
-                self.role == Role::Reading,
-            )
+            .begin_planned_on(&super::TxOptions::new(), true, self.role == Role::Reading)
             .await?;
         let outcome = {
             let guard = super::guard::PreventWrites::over_if(&tx, self.is_preventing_writes());
@@ -423,7 +419,9 @@ impl DatabaseSelector {
     #[must_use]
     pub fn scope(&self, now: Timestamp, read_request: bool) -> Scope {
         let role = self.role(now, read_request);
-        Scope::new().role(role).preventing_writes(role == Role::Reading)
+        Scope::new()
+            .role(role)
+            .preventing_writes(role == Role::Reading)
     }
 }
 

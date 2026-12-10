@@ -9,14 +9,26 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     let mut tx = c.begin().await?;
     for name in ["plain", "locked", "docked", "empty"] {
-        sqlx::query("INSERT INTO yards (name) VALUES (?)").bind(name).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO yards (name) VALUES (?)")
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
-    for (table, yards) in [("sheds", [1]), ("bins", [1]), ("tags", [1]), ("locks", [2]), ("docks", [3]), ("pegs", [4])] {
+    for (table, yards) in [
+        ("sheds", [1]),
+        ("bins", [1]),
+        ("tags", [1]),
+        ("locks", [2]),
+        ("docks", [3]),
+        ("pegs", [4]),
+    ] {
         for y in yards {
-            sqlx::query(sqlx::AssertSqlSafe(format!("INSERT INTO {table} (name, yard_id) VALUES ('{table}-{y}', ?)")))
-                .bind(y)
-                .execute(&mut *tx)
-                .await?;
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "INSERT INTO {table} (name, yard_id) VALUES ('{table}-{y}', ?)"
+            )))
+            .bind(y)
+            .execute(&mut *tx)
+            .await?;
         }
     }
     tx.commit().await

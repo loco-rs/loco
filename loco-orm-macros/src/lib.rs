@@ -4702,6 +4702,10 @@ impl<'a> Generator<'a> {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
                     },
+                    None if how.to_string() == "destroy_async" => quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                        #p::run_dependent_async::<#module::#name, E>(self, db).await?;
+                    },
                     None => quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
@@ -6774,15 +6778,21 @@ impl<'a> Generator<'a> {
                 };
                 let owner_ty = quote!(<#name as #p::Relation>::Source);
                 let limit_fn = match &nested.limit_fn {
-                    Some(f) => quote!(const LIMIT_FN: ::core::option::Option<fn() -> usize> = ::core::option::Option::Some(#f);),
+                    Some(f) => {
+                        quote!(const LIMIT_FN: ::core::option::Option<fn() -> usize> = ::core::option::Option::Some(#f);)
+                    }
                     None => quote!(),
                 };
                 let limit_of = match &nested.limit_of {
-                    Some(f) => quote!(const LIMIT_OF: ::core::option::Option<fn(&#owner_ty) -> usize> = ::core::option::Option::Some(#f);),
+                    Some(f) => {
+                        quote!(const LIMIT_OF: ::core::option::Option<fn(&#owner_ty) -> usize> = ::core::option::Option::Some(#f);)
+                    }
                     None => quote!(),
                 };
                 let reject_of = match &nested.reject_of {
-                    Some(f) => quote!(const REJECT_OF: ::core::option::Option<fn(&#owner_ty, &#params) -> bool> = ::core::option::Option::Some(#f);),
+                    Some(f) => {
+                        quote!(const REJECT_OF: ::core::option::Option<fn(&#owner_ty, &#params) -> bool> = ::core::option::Option::Some(#f);)
+                    }
                     None => quote!(),
                 };
                 // A new `has_one` replaces the old: `restrict` cannot apply, the old one is set free.

@@ -9,7 +9,8 @@ use loco_orm::Graph;
 use serde_json::{json, Value};
 
 use crate::schema::{
-    Bird, BirdParams, Bin, Captain, CaptainParams, Part, PartParams, Amulet, AmuletParams, Charm, CharmParams, Peg, Dock, Lock, Shed, Ship, ShipParams, Tag, Toy, ToyParams, Yard,
+    Amulet, AmuletParams, Bin, Bird, BirdParams, Captain, CaptainParams, Charm, CharmParams, Dock,
+    Lock, Part, PartParams, Peg, Shed, Ship, ShipParams, Tag, Toy, ToyParams, Yard,
 };
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
@@ -30,8 +31,15 @@ steps! {
 }
 
 async fn birds(db: &Db, captain: Id<Captain>) -> Value {
-    let rows = Bird::filter(Bird::captain_id.eq(captain)).order_by(Bird::id).all(db).await.unwrap();
-    json!(rows.iter().map(|b| json!([b.name, b.color])).collect::<Vec<_>>())
+    let rows = Bird::filter(Bird::captain_id.eq(captain))
+        .order_by(Bird::id)
+        .all(db)
+        .await
+        .unwrap();
+    json!(rows
+        .iter()
+        .map(|b| json!([b.name, b.color]))
+        .collect::<Vec<_>>())
 }
 
 fn label(e: &Error) -> String {
@@ -60,7 +68,10 @@ async fn captain(db: &Db, name: &str) -> Captain {
 /// N01 `Captain.create!(birds_attributes: [..])`: the nested records are created with the owner.
 async fn n01(db: &Db) -> Value {
     let made = Graph::create(Captain::new().name("Hook"))
-        .nested(Captain::birds, vec![bird("Polly", "green"), bird("Kea", "gray")])
+        .nested(
+            Captain::birds,
+            vec![bird("Polly", "green"), bird("Kea", "gray")],
+        )
         .save(db)
         .await
         .unwrap();
@@ -69,41 +80,80 @@ async fn n01(db: &Db) -> Value {
 
 /// N02 an update: one bird renamed by `id`, one destroyed with `_destroy` (`allow_destroy`), one new.
 async fn n02(db: &Db) -> Value {
-    let c = Captain::filter(Captain::name.eq("Hook")).first(db).await.unwrap().unwrap();
-    let all = Bird::filter(Bird::captain_id.eq(c.id)).order_by(Bird::id).all(db).await.unwrap();
+    let c = Captain::filter(Captain::name.eq("Hook"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let all = Bird::filter(Bird::captain_id.eq(c.id))
+        .order_by(Bird::id)
+        .all(db)
+        .await
+        .unwrap();
     let params = vec![
         BirdParams::new().id(all[0].id).name("Polly II"),
         BirdParams::new().id(all[1].id).destroy(),
         bird("Zed", "blue"),
     ];
-    Graph::of(&c).nested(Captain::birds, params).save(db).await.unwrap();
+    Graph::of(&c)
+        .nested(Captain::birds, params)
+        .save(db)
+        .await
+        .unwrap();
     json!({"birds": birds(db, c.id).await})
 }
 
 /// N03 `reject_if: :all_blank`: a blank record is skipped, the next one is saved.
 async fn n03(db: &Db) -> Value {
-    let c = Captain::filter(Captain::name.eq("Hook")).first(db).await.unwrap().unwrap();
+    let c = Captain::filter(Captain::name.eq("Hook"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let params = vec![bird("", ""), bird("Kiwi", "brown")];
-    Graph::of(&c).nested(Captain::birds, params).save(db).await.unwrap();
+    Graph::of(&c)
+        .nested(Captain::birds, params)
+        .save(db)
+        .await
+        .unwrap();
     json!({"birds": birds(db, c.id).await})
 }
 
 /// N04 `limit: 3`: four records are refused before anything is written.
 async fn n04(db: &Db) -> Value {
-    let c = Captain::filter(Captain::name.eq("Hook")).first(db).await.unwrap().unwrap();
+    let c = Captain::filter(Captain::name.eq("Hook"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let before = Bird::query().count(db).await.unwrap();
-    let params = (0..4).map(|n| bird(&format!("lim{n}"), "red")).collect::<Vec<_>>();
+    let params = (0..4)
+        .map(|n| bird(&format!("lim{n}"), "red"))
+        .collect::<Vec<_>>();
     let r = Graph::of(&c).nested(Captain::birds, params).save(db).await;
     json!({"error": r.err().map(|e| label(&e)), "added": Bird::query().count(db).await.unwrap() - before})
 }
 
 /// N05 an `id` the owner does not have: not found, nothing written.
 async fn n05(db: &Db) -> Value {
-    let c = Captain::filter(Captain::name.eq("Hook")).first(db).await.unwrap().unwrap();
+    let c = Captain::filter(Captain::name.eq("Hook"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let other = captain(db, "Other").await;
-    let theirs = Bird::new().name("Theirs").color("red").captain_id(other.id).create(db).await.unwrap();
+    let theirs = Bird::new()
+        .name("Theirs")
+        .color("red")
+        .captain_id(other.id)
+        .create(db)
+        .await
+        .unwrap();
     let r = Graph::of(&c)
-        .nested(Captain::birds, vec![BirdParams::new().id(theirs.id).name("Stolen")])
+        .nested(
+            Captain::birds,
+            vec![BirdParams::new().id(theirs.id).name("Stolen")],
+        )
         .save(db)
         .await;
     let name = Bird::find(theirs.id, db).await.unwrap().name;
@@ -126,7 +176,10 @@ async fn n06(db: &Db) -> Value {
 /// N07 the same without `index_errors` (`toys`): the attribute is `toys.name`.
 async fn n07(db: &Db) -> Value {
     let r = Graph::create(Captain::new().name("BadToys"))
-        .nested(Captain::toys, vec![ToyParams::new().name("fine"), ToyParams::new().name("")])
+        .nested(
+            Captain::toys,
+            vec![ToyParams::new().name("fine"), ToyParams::new().name("")],
+        )
         .save(db)
         .await;
     json!({"errors": r.err().map(|e| errors(&e))})
@@ -135,14 +188,29 @@ async fn n07(db: &Db) -> Value {
 /// N08 `has_one` with `update_only: true`: the current ship is updated whatever `id` says.
 async fn n08(db: &Db) -> Value {
     let c = captain(db, "Skipper").await;
-    Graph::of(&c).nested(Captain::ship, ShipParams::new().name("Revenge")).save(db).await.unwrap();
-    let first = Ship::filter(Ship::captain_id.eq(c.id)).first(db).await.unwrap().unwrap();
     Graph::of(&c)
-        .nested(Captain::ship, ShipParams::new().id(Id::new(9999)).name("Renamed"))
+        .nested(Captain::ship, ShipParams::new().name("Revenge"))
         .save(db)
         .await
         .unwrap();
-    let ships = Ship::filter(Ship::captain_id.eq(c.id)).order_by(Ship::id).all(db).await.unwrap();
+    let first = Ship::filter(Ship::captain_id.eq(c.id))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    Graph::of(&c)
+        .nested(
+            Captain::ship,
+            ShipParams::new().id(Id::new(9999)).name("Renamed"),
+        )
+        .save(db)
+        .await
+        .unwrap();
+    let ships = Ship::filter(Ship::captain_id.eq(c.id))
+        .order_by(Ship::id)
+        .all(db)
+        .await
+        .unwrap();
     json!({"count": ships.len(), "name": ships[0].name, "same_row": ships[0].id == first.id})
 }
 
@@ -150,7 +218,10 @@ async fn n08(db: &Db) -> Value {
 async fn n09(db: &Db) -> Value {
     let c = captain(db, "Toyman").await;
     Graph::of(&c)
-        .nested(Captain::toys, vec![ToyParams::new().name("skip"), ToyParams::new().name("keep")])
+        .nested(
+            Captain::toys,
+            vec![ToyParams::new().name("skip"), ToyParams::new().name("keep")],
+        )
         .save(db)
         .await
         .unwrap();
@@ -161,17 +232,32 @@ async fn n09(db: &Db) -> Value {
 /// N10 `_destroy` without `allow_destroy` (`toys`) is ignored: a new toy is created, an existing one
 /// kept and updated.
 async fn n10(db: &Db) -> Value {
-    let c = Captain::filter(Captain::name.eq("Toyman")).first(db).await.unwrap().unwrap();
-    let keep = Toy::filter(Toy::captain_id.eq(c.id)).first(db).await.unwrap().unwrap();
+    let c = Captain::filter(Captain::name.eq("Toyman"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let keep = Toy::filter(Toy::captain_id.eq(c.id))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     Graph::of(&c)
         .nested(
             Captain::toys,
-            vec![ToyParams::new().id(keep.id).name("kept").destroy(), ToyParams::new().name("new").destroy()],
+            vec![
+                ToyParams::new().id(keep.id).name("kept").destroy(),
+                ToyParams::new().name("new").destroy(),
+            ],
         )
         .save(db)
         .await
         .unwrap();
-    let toys = Toy::filter(Toy::captain_id.eq(c.id)).order_by(Toy::id).all(db).await.unwrap();
+    let toys = Toy::filter(Toy::captain_id.eq(c.id))
+        .order_by(Toy::id)
+        .all(db)
+        .await
+        .unwrap();
     json!(toys.iter().map(|t| t.name.clone()).collect::<Vec<_>>())
 }
 
@@ -182,7 +268,11 @@ async fn counts(db: &Db) -> Value {
 }
 
 async fn yard(db: &Db, name: &str) -> Yard {
-    Yard::filter(Yard::name.eq(name)).first(db).await.unwrap().unwrap()
+    Yard::filter(Yard::name.eq(name))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
 }
 
 /// N11 destroy an owner: `dependent: :destroy` sheds go, `:delete_all` bins go, `:nullify` tags stay
@@ -200,7 +290,10 @@ async fn n12(db: &Db) -> Value {
     let y = yard(db, "locked").await;
     let ok = y.try_delete(db).await.unwrap();
     let why = match y.delete(db).await {
-        Err(Error::Validation(v)) => v.iter().map(|(a, m)| format!("{a}: {m}")).collect::<Vec<_>>(),
+        Err(Error::Validation(v)) => v
+            .iter()
+            .map(|(a, m)| format!("{a}: {m}"))
+            .collect::<Vec<_>>(),
         _ => vec![],
     };
     json!({"destroyed": ok, "errors": why, "yard": Yard::filter(Yard::name.eq("locked")).exists(db).await.unwrap(),
@@ -227,7 +320,10 @@ async fn n14(db: &Db) -> Value {
 
 /// N15 take the restricting children away, then the owner goes.
 async fn n15(db: &Db) -> Value {
-    Lock::filter(Lock::id.gt(Id::new(0))).delete_all(db).await.unwrap();
+    Lock::filter(Lock::id.gt(Id::new(0)))
+        .delete_all(db)
+        .await
+        .unwrap();
     let r = yard(db, "locked").await.delete(db).await;
     json!({"destroyed": r.is_ok()})
 }
@@ -246,31 +342,56 @@ async fn n16(db: &Db) -> Value {
 /// N17 exactly `limit` records are allowed.
 async fn n17(db: &Db) -> Value {
     let c = captain(db, "Limit").await;
-    let params = (0..3).map(|n| bird(&format!("ok{n}"), "red")).collect::<Vec<_>>();
+    let params = (0..3)
+        .map(|n| bird(&format!("ok{n}"), "red"))
+        .collect::<Vec<_>>();
     let r = Graph::of(&c).nested(Captain::birds, params).save(db).await;
     json!({"error": r.err().map(|e| label(&e)), "birds": birds(db, c.id).await})
 }
 
 /// N18 `_destroy` as a form sends it: "0" and "false" keep the record, "1" and "true" destroy it.
 async fn n18(db: &Db) -> Value {
-    let c = Captain::filter(Captain::name.eq("Limit")).first(db).await.unwrap().unwrap();
-    let all = Bird::filter(Bird::captain_id.eq(c.id)).order_by(Bird::id).all(db).await.unwrap();
+    let c = Captain::filter(Captain::name.eq("Limit"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let all = Bird::filter(Bird::captain_id.eq(c.id))
+        .order_by(Bird::id)
+        .all(db)
+        .await
+        .unwrap();
     let params: Vec<BirdParams> = serde_json::from_value(json!([
         {"id": all[0].id.get(), "_destroy": "0", "name": "kept0"},
         {"id": all[1].id.get(), "_destroy": "false", "name": "kept1"},
         {"id": all[2].id.get(), "_destroy": "true"},
     ]))
     .unwrap();
-    Graph::of(&c).nested(Captain::birds, params).save(db).await.unwrap();
+    Graph::of(&c)
+        .nested(Captain::birds, params)
+        .save(db)
+        .await
+        .unwrap();
     json!({"birds": birds(db, c.id).await})
 }
 
 async fn parts(db: &Db, captain: Id<Captain>) -> Value {
-    let owned = Bird::filter(Bird::captain_id.eq(captain)).order_by(Bird::id).all(db).await.unwrap();
+    let owned = Bird::filter(Bird::captain_id.eq(captain))
+        .order_by(Bird::id)
+        .all(db)
+        .await
+        .unwrap();
     let mut out = Vec::new();
     for b in owned {
-        let ps = Part::filter(Part::bird_id.eq(b.id)).order_by(Part::id).all(db).await.unwrap();
-        out.push(json!([b.name, ps.iter().map(|p| p.name.clone()).collect::<Vec<_>>()]));
+        let ps = Part::filter(Part::bird_id.eq(b.id))
+            .order_by(Part::id)
+            .all(db)
+            .await
+            .unwrap();
+        out.push(json!([
+            b.name,
+            ps.iter().map(|p| p.name.clone()).collect::<Vec<_>>()
+        ]));
     }
     json!(out)
 }
@@ -297,23 +418,42 @@ async fn n19(db: &Db) -> Value {
 
 /// N20 update at both levels: a grandchild renamed by `id`, one destroyed (`_destroy`), one added.
 async fn n20(db: &Db) -> Value {
-    let c = Captain::filter(Captain::name.eq("Deep")).first(db).await.unwrap().unwrap();
-    let rio = Bird::filter(Bird::name.eq("Rio")).first(db).await.unwrap().unwrap();
-    let ps = Part::filter(Part::bird_id.eq(rio.id)).order_by(Part::id).all(db).await.unwrap();
+    let c = Captain::filter(Captain::name.eq("Deep"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let rio = Bird::filter(Bird::name.eq("Rio"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let ps = Part::filter(Part::bird_id.eq(rio.id))
+        .order_by(Part::id)
+        .all(db)
+        .await
+        .unwrap();
     let params = vec![BirdParams::new().id(rio.id).parts_attributes(vec![
         PartParams::new().id(ps[0].id).name("wing II"),
         PartParams::new().id(ps[1].id).destroy(),
         part("claw"),
     ])];
-    Graph::of(&c).nested(Captain::birds, params).save(db).await.unwrap();
+    Graph::of(&c)
+        .nested(Captain::birds, params)
+        .save(db)
+        .await
+        .unwrap();
     json!({"tree": parts(db, c.id).await})
 }
 
 /// N21 a grandchild that fails validation: filed on the owner with both positions, and nothing is
 /// written, the new owner and bird included.
 async fn n21(db: &Db) -> Value {
-    let before = (Captain::query().count(db).await.unwrap(), Bird::query().count(db).await.unwrap(),
-                  Part::query().count(db).await.unwrap());
+    let before = (
+        Captain::query().count(db).await.unwrap(),
+        Bird::query().count(db).await.unwrap(),
+        Part::query().count(db).await.unwrap(),
+    );
     let r = Graph::create(Captain::new().name("DeepBad"))
         .nested(
             Captain::birds,
@@ -321,8 +461,11 @@ async fn n21(db: &Db) -> Value {
         )
         .save(db)
         .await;
-    let after = (Captain::query().count(db).await.unwrap(), Bird::query().count(db).await.unwrap(),
-                 Part::query().count(db).await.unwrap());
+    let after = (
+        Captain::query().count(db).await.unwrap(),
+        Bird::query().count(db).await.unwrap(),
+        Part::query().count(db).await.unwrap(),
+    );
     json!({"errors": r.err().map(|e| errors(&e)), "unchanged": before == after})
 }
 
@@ -331,30 +474,54 @@ async fn n22(db: &Db) -> Value {
     let tight = captain(db, "Tight").await;
     let roomy = captain(db, "Roomy").await;
     let two = || vec![CharmParams::new().name("a"), CharmParams::new().name("b")];
-    let a = Graph::of(&tight).nested(Captain::charms, two()).save(db).await;
-    let b = Graph::of(&roomy).nested(Captain::charms, two()).save(db).await;
+    let a = Graph::of(&tight)
+        .nested(Captain::charms, two())
+        .save(db)
+        .await;
+    let b = Graph::of(&roomy)
+        .nested(Captain::charms, two())
+        .save(db)
+        .await;
     json!({"tight": a.err().map(|e| label(&e)), "roomy": b.err().map(|e| label(&e)),
            "charms": Charm::query().count(db).await.unwrap()})
 }
 
 /// N23 `reject_if: :reject_charm`, a method on the owner: a charm named like the owner is skipped.
 async fn n23(db: &Db) -> Value {
-    let roomy = Captain::filter(Captain::name.eq("Roomy")).first(db).await.unwrap().unwrap();
+    let roomy = Captain::filter(Captain::name.eq("Roomy"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     Graph::of(&roomy)
-        .nested(Captain::charms, vec![CharmParams::new().name("Roomy"), CharmParams::new().name("lucky")])
+        .nested(
+            Captain::charms,
+            vec![
+                CharmParams::new().name("Roomy"),
+                CharmParams::new().name("lucky"),
+            ],
+        )
         .save(db)
         .await
         .unwrap();
-    let names = Charm::filter(Charm::captain_id.eq(roomy.id)).order_by(Charm::id).all(db).await.unwrap();
+    let names = Charm::filter(Charm::captain_id.eq(roomy.id))
+        .order_by(Charm::id)
+        .all(db)
+        .await
+        .unwrap();
     json!(names.iter().map(|c| c.name.clone()).collect::<Vec<_>>())
 }
 
 /// N24 `limit: -> { 2 }`, a proc: three amulets are refused, two are saved.
 async fn n24(db: &Db) -> Value {
     let c = captain(db, "Amulets").await;
-    let three: Vec<AmuletParams> = (0..3).map(|n| AmuletParams::new().name(format!("m{n}"))).collect();
+    let three: Vec<AmuletParams> = (0..3)
+        .map(|n| AmuletParams::new().name(format!("m{n}")))
+        .collect();
     let a = Graph::of(&c).nested(Captain::amulets, three).save(db).await;
-    let two: Vec<AmuletParams> = (0..2).map(|n| AmuletParams::new().name(format!("k{n}"))).collect();
+    let two: Vec<AmuletParams> = (0..2)
+        .map(|n| AmuletParams::new().name(format!("k{n}")))
+        .collect();
     let b = Graph::of(&c).nested(Captain::amulets, two).save(db).await;
     json!({"three": a.err().map(|e| label(&e)), "two": b.err().map(|e| label(&e)),
            "amulets": Amulet::query().count(db).await.unwrap()})
@@ -364,8 +531,18 @@ async fn n24(db: &Db) -> Value {
 /// owner's transaction has committed.
 async fn n25(db: &Db) -> Value {
     let y = Yard::new().name("async").create(db).await.unwrap();
-    Peg::new().name("a1").yard_id(y.id).create(db).await.unwrap();
-    Peg::new().name("a2").yard_id(y.id).create(db).await.unwrap();
+    Peg::new()
+        .name("a1")
+        .yard_id(y.id)
+        .create(db)
+        .await
+        .unwrap();
+    Peg::new()
+        .name("a2")
+        .yard_id(y.id)
+        .create(db)
+        .await
+        .unwrap();
     let before = Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap();
     y.delete(db).await.unwrap();
     json!({"pegs_before": before, "pegs_after": Peg::filter(Peg::yard_id.eq(y.id)).count(db).await.unwrap(),
@@ -375,8 +552,18 @@ async fn n25(db: &Db) -> Value {
 /// N26 an owner whose destroy is rolled back enqueues nothing: its children stay.
 async fn n26(db: &Db) -> Value {
     let y = Yard::new().name("rolled").create(db).await.unwrap();
-    Peg::new().name("keep-1").yard_id(y.id).create(db).await.unwrap();
-    Peg::new().name("keep-2").yard_id(y.id).create(db).await.unwrap();
+    Peg::new()
+        .name("keep-1")
+        .yard_id(y.id)
+        .create(db)
+        .await
+        .unwrap();
+    Peg::new()
+        .name("keep-2")
+        .yard_id(y.id)
+        .create(db)
+        .await
+        .unwrap();
     let r: Result<()> = db
         .transaction(async |tx| {
             y.delete(tx).await?;

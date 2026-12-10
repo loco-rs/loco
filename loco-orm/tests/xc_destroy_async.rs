@@ -63,11 +63,21 @@ async fn run(url: &str, ddl: &[&str]) {
         .unwrap();
     let y = yard_with_pegs(&db, "queued", 3).await;
     y.delete(&db).await.unwrap();
-    assert!(!Yard::filter(Yard::name.eq("queued")).exists(&db).await.unwrap());
-    assert_eq!(Peg::query().count(&db).await.unwrap(), 3, "children wait for the worker");
+    assert!(!Yard::filter(Yard::name.eq("queued"))
+        .exists(&db)
+        .await
+        .unwrap());
+    assert_eq!(
+        Peg::query().count(&db).await.unwrap(),
+        3,
+        "children wait for the worker"
+    );
     let jobs = std::mem::take(&mut *queue.0.lock().unwrap());
     assert_eq!(jobs.len(), 1);
-    assert_eq!((jobs[0].model(), jobs[0].table(), jobs[0].ids().len()), ("Peg", "xc_da_pegs", 3));
+    assert_eq!(
+        (jobs[0].model(), jobs[0].table(), jobs[0].ids().len()),
+        ("Peg", "xc_da_pegs", 3)
+    );
     for job in jobs {
         assert_eq!(job.run(&db).await.unwrap(), 3);
     }
@@ -88,7 +98,10 @@ async fn run(url: &str, ddl: &[&str]) {
     // One committed transaction, one job per destroyed owner, queued after the commit.
     db.transaction(async |tx| {
         y.delete(tx).await?;
-        assert!(queue.0.lock().unwrap().is_empty(), "nothing is queued before the commit");
+        assert!(
+            queue.0.lock().unwrap().is_empty(),
+            "nothing is queued before the commit"
+        );
         Ok::<_, Error>(())
     })
     .await
@@ -133,5 +146,8 @@ async fn postgres_destroy_async() {
     )
     .await;
     let db = Db::connect(&url).await.unwrap();
-    raw::execute("DROP TABLE xc_da_pegs, xc_da_yards").run(&db).await.unwrap();
+    raw::execute("DROP TABLE xc_da_pegs, xc_da_yards")
+        .run(&db)
+        .await
+        .unwrap();
 }

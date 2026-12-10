@@ -80,7 +80,11 @@ impl Callbacks for Post {
         chain
             .before_validation(|d| {
                 log("before_validation");
-                halt("before_validation", &d.get(Self::title).unwrap_or_default(), Op::Create)
+                halt(
+                    "before_validation",
+                    &d.get(Self::title).unwrap_or_default(),
+                    Op::Create,
+                )
             })
             .before_validation_on(Op::Create, ev!("before_validation_on_create"))
             .before_validation_on(Op::Update, ev!("before_validation_on_update"))
@@ -88,7 +92,11 @@ impl Callbacks for Post {
             .after_validation(ev!("after_validation"))
             .before_save(|d| {
                 log("before_save");
-                halt("before_save", &d.get(Self::title).unwrap_or_default(), Op::Create)
+                halt(
+                    "before_save",
+                    &d.get(Self::title).unwrap_or_default(),
+                    Op::Create,
+                )
             })
             .before_save(|d| {
                 // `before_save :cond, if: -> { title == "cond" }`
@@ -110,7 +118,11 @@ impl Callbacks for Post {
             })
             .before_create(|d| {
                 log("before_create");
-                halt("before_create", &d.get(Self::title).unwrap_or_default(), Op::Create)
+                halt(
+                    "before_create",
+                    &d.get(Self::title).unwrap_or_default(),
+                    Op::Create,
+                )
             })
             .around_create(|_| {
                 log("around_create:before");
@@ -122,7 +134,11 @@ impl Callbacks for Post {
             .after_create(ev!("after_create"))
             .before_update(|d| {
                 log("before_update");
-                halt("before_update", &d.get(Self::title).unwrap_or_default(), Op::Update)
+                halt(
+                    "before_update",
+                    &d.get(Self::title).unwrap_or_default(),
+                    Op::Update,
+                )
             })
             .around_update(|_| {
                 log("around_update:before");

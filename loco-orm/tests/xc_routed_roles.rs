@@ -24,7 +24,9 @@ async fn run(url: &str, ddl: &[&str]) {
         raw::execute(s).run(&setup).await.unwrap();
     }
     setup.close().await;
-    let db = Db::connect_with(ConnectOptions::new(url).replica_url(url)).await.unwrap();
+    let db = Db::connect_with(ConnectOptions::new(url).replica_url(url))
+        .await
+        .unwrap();
     let registry = Registry::new().connect(APP, ShardKey::DEFAULT, db.clone());
     let route = |s: &Scope| registry.route(APP, s).unwrap();
     let reading = route(&Scope::new().role(Role::Reading));
@@ -85,7 +87,11 @@ async fn sqlite_roles() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}/r.sqlite3?mode=rwc", dir.display());
-    run(&url, &["CREATE TABLE xc_rr_things (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)"]).await;
+    run(
+        &url,
+        &["CREATE TABLE xc_rr_things (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)"],
+    )
+    .await;
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -104,5 +110,8 @@ async fn postgres_roles() {
     )
     .await;
     let db = Db::connect(&url).await.unwrap();
-    raw::execute("DROP TABLE xc_rr_things").run(&db).await.unwrap();
+    raw::execute("DROP TABLE xc_rr_things")
+        .run(&db)
+        .await
+        .unwrap();
 }

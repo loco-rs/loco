@@ -57,7 +57,11 @@ async fn run(db: &Db, ddl: &[&str]) {
         .run(db)
         .await
         .unwrap();
-    let row = Member::filter(Member::email.eq("a@x.io")).first(db).await.unwrap().unwrap();
+    let row = Member::filter(Member::email.eq("a@x.io"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!((row.score, row.updated_at), (15, seed));
     // A changed value moves it.
     Member::upsert_many([Member::new().email("a@x.io").score(99).updated_at(seed)])
@@ -96,5 +100,8 @@ async fn postgres_upsert_stamps() {
         ],
     )
     .await;
-    raw::execute("DROP TABLE xc_us_members").run(&db).await.unwrap();
+    raw::execute("DROP TABLE xc_us_members")
+        .run(&db)
+        .await
+        .unwrap();
 }

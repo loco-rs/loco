@@ -1695,9 +1695,9 @@ pub trait Record: Keyed {
                 Ok(()) => Ok(true),
                 Err(Error::Validation(errors))
                     if errors.details().next().is_some()
-                        && errors
-                            .details()
-                            .all(|(_, kind, _)| matches!(kind, crate::error::ErrorKind::Restricted { .. })) =>
+                        && errors.details().all(|(_, kind, _)| {
+                            matches!(kind, crate::error::ErrorKind::Restricted { .. })
+                        }) =>
                 {
                     Ok(false)
                 }

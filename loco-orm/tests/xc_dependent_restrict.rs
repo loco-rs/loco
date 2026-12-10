@@ -51,17 +51,32 @@ async fn run(db: &Db, ddl: &[&str]) {
     assert_eq!(Yard::query().count(db).await.unwrap(), 2);
 
     // restrict_with_exception: an exception, with Rails' own text; `try_delete` does not swallow it.
-    for r in [docked.delete(db).await.map(|()| true), docked.try_delete(db).await] {
+    for r in [
+        docked.delete(db).await.map(|()| true),
+        docked.try_delete(db).await,
+    ] {
         let err = r.unwrap_err();
-        assert!(matches!(err, Error::DeleteRestricted { relation: "docks" }), "{err:?}");
+        assert!(
+            matches!(err, Error::DeleteRestricted { relation: "docks" }),
+            "{err:?}"
+        );
         assert_eq!(err.label(), "delete_restricted");
-        assert_eq!(err.to_string(), "Cannot delete record because of dependent docks");
+        assert_eq!(
+            err.to_string(),
+            "Cannot delete record because of dependent docks"
+        );
     }
     assert_eq!(Yard::query().count(db).await.unwrap(), 2);
 
     // Without the dependents both go.
-    Lock::filter(Lock::id.gt(Id::new(0))).delete_all(db).await.unwrap();
-    Dock::filter(Dock::id.gt(Id::new(0))).delete_all(db).await.unwrap();
+    Lock::filter(Lock::id.gt(Id::new(0)))
+        .delete_all(db)
+        .await
+        .unwrap();
+    Dock::filter(Dock::id.gt(Id::new(0)))
+        .delete_all(db)
+        .await
+        .unwrap();
     assert!(locked.try_delete(db).await.unwrap());
     docked.delete(db).await.unwrap();
     assert_eq!(Yard::query().count(db).await.unwrap(), 0);
@@ -98,5 +113,8 @@ async fn postgres_restrict() {
         ],
     )
     .await;
-    raw::execute("DROP TABLE xc_dr_locks, xc_dr_docks, xc_dr_yards").run(&db).await.unwrap();
+    raw::execute("DROP TABLE xc_dr_locks, xc_dr_docks, xc_dr_yards")
+        .run(&db)
+        .await
+        .unwrap();
 }

@@ -19,8 +19,8 @@ pub use graph::{
     SetIds, Through,
 };
 pub use nested::{
-    __validate_entries, nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
-    NestedParams, NestedRel, ScopedGraph,
+    __validate_entries, nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany,
+    NestedModel, NestedParams, NestedRel, ScopedGraph,
 };
 pub use unsaved::Unsaved;
 pub mod callbacks;
@@ -1317,23 +1317,15 @@ where
             }
             Ok(())
         }
-        Dependent::DestroyAsync => {
-            let children = query.all(db).await?;
-            if children.is_empty() {
-                return Ok(());
-            }
-            let keys = children.iter().map(Keyed::key).collect();
-            crate::async_destroy::enqueue_after_commit(
-                crate::async_destroy::DestroyJob::of::<R::Target>(keys),
-                db,
-            )
-            .await
-        }
+        // `dependent: :destroy_async` goes through `run_dependent_async`, which the model's expansion calls for
+        // that relation alone: the cascade it starts is not part of this function's instantiation, which
+        // a cyclic `dependent` graph would otherwise unroll without end (D1859d).
+        Dependent::DestroyAsync => Err(Error::Configuration(
+            "`dependent: :destroy_async` runs through `run_dependent_async`".to_owned(),
+        )),
         Dependent::RestrictWithException => {
             if query.exists(db).await? {
-                return Err(Error::DeleteRestricted {
-                    relation: R::NAME,
-                });
+                return Err(Error::DeleteRestricted { relation: R::NAME });
             }
             Ok(())
         }
@@ -3549,3 +3541,62 @@ type ConflictFn<'a> =
 type UpdateFuture<'a, M> = std::pin::Pin<
     Box<dyn std::future::Future<Output = Result<(M, Vec<AttributeChange<M>>)>> + Send + 'a>,
 >;
+
+/// `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not destroyed
+/// in its transaction; a [`DestroyJob`](crate::exec::DestroyJob) naming them goes to the pool's destroyer
+/// once that transaction commits (D1859d).
+///
+/// # Errors
+/// A failing read of the children, or a destroyer that refuses the job.
+pub async fn run_dependent_async<R, E>(source: &R::Source, db: &E) -> Result<()>
+where
+    R: crate::load::Relation,
+    R::Target: crate::model::Record + Keyed + Writable,
+    crate::exec::Db: Suits<<R::Target as Model>::Write>,
+    E: Executor,
+{
+    let Some(key) = R::source_key(source) else {
+        return Ok(());
+    };
+    let mut query = crate::query::related_query::<R>(&key);
+    if forcing(db) {
+        query = query.lifted();
+    }
+    let children = query.all(db).await?;
+    if children.is_empty() {
+        return Ok(());
+    }
+    let keys = children.iter().map(Keyed::key).collect();
+    crate::exec::enqueue_after_commit(destroy_job::<R::Target>(keys), db).await
+}
+
+/// The job that destroys `keys` of `T` later (`association_class.where(pk => ids).find_each(&:destroy)`):
+/// each row through its own delete, so callbacks and dependents run; a row already gone is skipped.
+fn destroy_job<T>(keys: Vec<T::Key>) -> crate::exec::DestroyJob
+where
+    T: crate::model::Record + Keyed + Writable + 'static,
+    crate::exec::Db: Suits<T::Write>,
+{
+    let ids = keys.iter().map(|k| format!("{k:?}")).collect();
+    crate::exec::DestroyJob::new(
+        T::NAME,
+        T::TABLE,
+        ids,
+        Box::new(move |db| {
+            Box::pin(async move {
+                let mut destroyed = 0;
+                for key in keys {
+                    match T::find(key, db).await {
+                        Ok(row) => {
+                            crate::model::Record::delete(&row, db).await?;
+                            destroyed += 1;
+                        }
+                        Err(Error::NotFound { .. }) => {}
+                        Err(other) => return Err(other),
+                    }
+                }
+                Ok(destroyed)
+            })
+        }),
+    )
+}

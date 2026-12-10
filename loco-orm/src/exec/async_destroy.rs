@@ -8,14 +8,11 @@
 
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
 
-use crate::error::{Error, Op, Result};
+use crate::error::{Op, Result};
 use crate::exec::{Db, Deferred, Executor};
-use crate::model::{Keyed, Model};
 
-
-type JobBody = Box<
+pub(crate) type JobBody = Box<
     dyn for<'a> FnOnce(&'a Db) -> Pin<Box<dyn Future<Output = Result<u64>> + Send + 'a>> + Send,
 >;
 
@@ -29,30 +26,17 @@ pub struct DestroyJob {
 }
 
 impl DestroyJob {
-    pub(crate) fn of<T: Keyed + 'static>(keys: Vec<T::Key>) -> Self {
-        let ids = keys.iter().map(|k| format!("{k:?}")).collect();
+    pub(crate) fn new(
+        model: &'static str,
+        table: &'static str,
+        ids: Vec<String>,
+        body: JobBody,
+    ) -> Self {
         Self {
-            model: T::NAME,
-            table: T::TABLE,
+            model,
+            table,
             ids,
-            body: Box::new(move |db| {
-                Box::pin(async move {
-                    // `association_class.where(pk => ids).find_each(&:destroy)`: each row through its own
-                    // delete (callbacks and dependents run); a row already gone is skipped.
-                    let mut destroyed = 0;
-                    for key in keys {
-                        match T::find(key, db).await {
-                            Ok(row) => {
-                                crate::write::delete_record::<T, Db>(&row, db).await?;
-                                destroyed += 1;
-                            }
-                            Err(Error::NotFound { .. }) => {}
-                            Err(other) => return Err(other),
-                        }
-                    }
-                    Ok(destroyed)
-                })
-            }),
+            body,
         }
     }
 
@@ -102,16 +86,14 @@ pub(crate) async fn enqueue_after_commit<E: Executor>(job: DestroyJob, db: &E) -
         }
     }
     if db.__in_transaction() {
-        db.__defer(
-            Deferred::new(Op::Delete, |_| Ok(()), |_| Ok(())).writing(
-                |_, _| Box::pin(async { Ok(()) }),
-                move |_, pool| Box::pin(async move { dispatch(job, pool).await }),
-            ),
-        )
+        db.__defer(Deferred::new(Op::Delete, |_| Ok(()), |_| Ok(())).writing(
+            |_, _| Box::pin(async { Ok(()) }),
+            move |_, pool| Box::pin(async move { dispatch(job, pool).await }),
+        ))
     } else if let Some(pool) = db.__pool() {
         dispatch(job, pool).await
     } else {
-        Err(Error::Configuration(
+        Err(crate::error::Error::Configuration(
             "`dependent: :destroy_async` needs a pool or a transaction".to_owned(),
         ))
     }
@@ -125,5 +107,3 @@ impl std::fmt::Debug for DestroyJob {
             .finish()
     }
 }
-
-pub(crate) type Registered = Arc<dyn AsyncDestroyer>;

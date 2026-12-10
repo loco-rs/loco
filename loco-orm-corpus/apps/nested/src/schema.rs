@@ -72,7 +72,15 @@ pub async fn migrate(db: &Db) {
 
 /// `limit: :charm_limit` on the owner: a "Tight" captain takes one charm, any other three.
 pub fn charm_limit(owner: &Captain) -> usize {
-    if owner.name.as_deref().is_some_and(|n| n.starts_with("Tight")) { 1 } else { 3 }
+    if owner
+        .name
+        .as_deref()
+        .is_some_and(|n| n.starts_with("Tight"))
+    {
+        1
+    } else {
+        3
+    }
 }
 
 /// `reject_if: :reject_charm` on the owner: a charm named like the captain is not saved.

@@ -59,8 +59,16 @@ async fn run(db: &Db, ddl: &[&str]) {
     assert_eq!(part_names(db).await, ["wing", "beak", "tail"]);
 
     // An update at both levels, `_destroy` at the inner one.
-    let rio = Bird::filter(Bird::name.eq("Rio")).first(db).await.unwrap().unwrap();
-    let parts = Part::filter(Part::bird_id.eq(rio.id)).order_by(Part::id).all(db).await.unwrap();
+    let rio = Bird::filter(Bird::name.eq("Rio"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    let parts = Part::filter(Part::bird_id.eq(rio.id))
+        .order_by(Part::id)
+        .all(db)
+        .await
+        .unwrap();
     let form: NestedMany<BirdParams> = serde_json::from_value(serde_json::json!([{
         "id": rio.id.get(),
         "parts_attributes": [
@@ -70,15 +78,23 @@ async fn run(db: &Db, ddl: &[&str]) {
         ]
     }]))
     .unwrap();
-    Graph::of(&captain).nested(Captain::birds, form).save(db).await.unwrap();
+    Graph::of(&captain)
+        .nested(Captain::birds, form)
+        .save(db)
+        .await
+        .unwrap();
     assert_eq!(part_names(db).await, ["wing II", "tail", "claw"]);
 
     // A grandchild that fails: the error carries both positions and nothing is written.
     let before = Part::query().count(db).await.unwrap();
-    let bad = BirdParams::new()
-        .name("Bad")
-        .parts_attributes(vec![PartParams::new().name("ok"), PartParams::new().name("")]);
-    let out = Graph::of(&captain).nested(Captain::birds, vec![bad]).save(db).await;
+    let bad = BirdParams::new().name("Bad").parts_attributes(vec![
+        PartParams::new().name("ok"),
+        PartParams::new().name(""),
+    ]);
+    let out = Graph::of(&captain)
+        .nested(Captain::birds, vec![bad])
+        .save(db)
+        .await;
     let Err(Error::Validation(errors)) = out else {
         panic!("{out:?}");
     };
@@ -121,5 +137,8 @@ async fn postgres_deep() {
         ],
     )
     .await;
-    raw::execute("DROP TABLE xc_nd_parts, xc_nd_birds, xc_nd_captains").run(&db).await.unwrap();
+    raw::execute("DROP TABLE xc_nd_parts, xc_nd_birds, xc_nd_captains")
+        .run(&db)
+        .await
+        .unwrap();
 }

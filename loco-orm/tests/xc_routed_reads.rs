@@ -12,19 +12,28 @@ async fn run(url: &str, ddl: &[&str]) {
         raw::execute(s).run(&setup).await.unwrap();
     }
     setup.close().await;
-    let db = Db::connect_with(ConnectOptions::new(url).replica_url(url)).await.unwrap();
+    let db = Db::connect_with(ConnectOptions::new(url).replica_url(url))
+        .await
+        .unwrap();
     let base = Base("primary");
     let registry = Registry::new().connect(base, ShardKey::DEFAULT, db);
-    let reading = registry.route(base, &Scope::new().role(Role::Reading)).unwrap();
+    let reading = registry
+        .route(base, &Scope::new().role(Role::Reading))
+        .unwrap();
     for sql in ["SELECT 1", "EXPLAIN SELECT * FROM xc_rr_items"] {
         raw::execute(sql)
             .run(&reading)
             .await
             .map_or_else(|e| panic!("{sql}: {e:?}"), |_| ());
     }
-    let write = raw::execute("INSERT INTO xc_rr_items (name) VALUES ('x')").run(&reading).await;
+    let write = raw::execute("INSERT INTO xc_rr_items (name) VALUES ('x')")
+        .run(&reading)
+        .await;
     assert!(matches!(write, Err(Error::ReadOnly)), "{write:?}");
-    let (n,): (i64,) = raw::query("SELECT count(*) FROM xc_rr_items").one(&reading).await.unwrap();
+    let (n,): (i64,) = raw::query("SELECT count(*) FROM xc_rr_items")
+        .one(&reading)
+        .await
+        .unwrap();
     assert_eq!(n, 0);
 }
 
@@ -34,7 +43,11 @@ async fn sqlite_reading_role_executes_reads() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let url = format!("sqlite://{}/rr.sqlite3?mode=rwc", dir.display());
-    run(&url, &["CREATE TABLE xc_rr_items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)"]).await;
+    run(
+        &url,
+        &["CREATE TABLE xc_rr_items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)"],
+    )
+    .await;
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -53,5 +66,8 @@ async fn postgres_reading_role_executes_reads() {
     )
     .await;
     let db = Db::connect(&url).await.unwrap();
-    raw::execute("DROP TABLE xc_rr_items").run(&db).await.unwrap();
+    raw::execute("DROP TABLE xc_rr_items")
+        .run(&db)
+        .await
+        .unwrap();
 }

@@ -91,7 +91,14 @@ async fn m01(db: &Db) -> Value {
         .unwrap();
     json!(rows
         .iter()
-        .map(|r| json!([*r.0.get(), r.1, odec(r.2, 2), odec(r.3, 2), odec(r.4, 2), odec(r.5, 4)]))
+        .map(|r| json!([
+            *r.0.get(),
+            r.1,
+            odec(r.2, 2),
+            odec(r.3, 2),
+            odec(r.4, 2),
+            odec(r.5, 4)
+        ]))
         .collect::<Vec<_>>())
 }
 
@@ -126,12 +133,21 @@ async fn m05(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|r| json!([*r.0.get(), dec(r.1, 3)])).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|r| json!([*r.0.get(), dec(r.1, 3)]))
+        .collect::<Vec<_>>())
 }
 
 /// M06 sales per listing: count, sum and avg of the total, sum of the unit prices.
 async fn m06(db: &Db) -> Value {
-    type Row = (Id<Listing>, i64, Option<Decimal>, Option<Decimal>, Option<Decimal>);
+    type Row = (
+        Id<Listing>,
+        i64,
+        Option<Decimal>,
+        Option<Decimal>,
+        Option<Decimal>,
+    );
     let rows: Vec<Row> = Order::query()
         .group_by(Order::listing_id)
         .select((
@@ -161,7 +177,10 @@ async fn m07(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|r| json!([*r.0.get(), odec(r.1, 2)])).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|r| json!([*r.0.get(), odec(r.1, 2)]))
+        .collect::<Vec<_>>())
 }
 
 async fn new_listing(db: &Db, title: &str, price: &str, weight: &str) -> Listing {
@@ -253,19 +272,24 @@ async fn m12(db: &Db) -> Value {
 /// M13 aggregates over no rows: sum, avg, min and max are NULL (a sum prints `0.00`, as
 /// ActiveRecord's `sum` does), count is 0.
 async fn m13(db: &Db) -> Value {
-    let (c, s, a, lo, hi): (i64, Option<Decimal>, Option<Decimal>, Option<Decimal>, Option<Decimal>) =
-        Listing::filter(Listing::id.eq(Id::new(0)))
-            .select((
-                count(),
-                sum(Listing::price),
-                avg_decimal(Listing::price),
-                min(Listing::price),
-                max(Listing::price),
-            ))
-            .first(db)
-            .await
-            .unwrap()
-            .unwrap();
+    let (c, s, a, lo, hi): (
+        i64,
+        Option<Decimal>,
+        Option<Decimal>,
+        Option<Decimal>,
+        Option<Decimal>,
+    ) = Listing::filter(Listing::id.eq(Id::new(0)))
+        .select((
+            count(),
+            sum(Listing::price),
+            avg_decimal(Listing::price),
+            min(Listing::price),
+            max(Listing::price),
+        ))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     json!({"count": c, "sum": dec(s.unwrap_or(Decimal::ZERO), 2), "avg": odec(a, 4),
            "min": odec(lo, 2), "max": odec(hi, 2)})
 }
@@ -286,8 +310,14 @@ async fn m14(db: &Db) -> Value {
         let raw = gross * s.fee_rate;
         let away = raw.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
         let even = raw.round_dp_with_strategy(2, RoundingStrategy::MidpointNearestEven);
-        out.push(json!([s.name, dec(gross, 2), dec(raw, 6), dec(away, 2), dec(even, 2),
-                        dec(gross - away, 2)]));
+        out.push(json!([
+            s.name,
+            dec(gross, 2),
+            dec(raw, 6),
+            dec(away, 2),
+            dec(even, 2),
+            dec(gross - away, 2)
+        ]));
     }
     json!(out)
 }
@@ -301,7 +331,10 @@ async fn m15(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|r| json!([*r.0.get(), dec(r.1, 2)])).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|r| json!([*r.0.get(), dec(r.1, 2)]))
+        .collect::<Vec<_>>())
 }
 
 /// M16 a value that does not fit `decimal(12,2)`: PostgreSQL refuses it, SQLite stores it.
@@ -363,7 +396,10 @@ async fn m19(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(|l| json!([*l.id.get(), dec(l.price, 2)])).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|l| json!([*l.id.get(), dec(l.price, 2)]))
+        .collect::<Vec<_>>())
 }
 
 /// M20 delete the orders under one currency unit and read what is left.
@@ -379,13 +415,17 @@ async fn m20(db: &Db) -> Value {
 
 /// M21 a product of two decimal columns compared with a third: `unit_price * discount < total`, with the product.
 async fn m21(db: &Db) -> Value {
-    let rows: Vec<(Id<Order>, Decimal)> = Order::filter((Order::unit_price * Order::discount).lt(Order::total))
-        .select((Order::id, round(Order::unit_price * Order::discount, 4)))
-        .order_by(Order::id)
-        .all(db)
-        .await
-        .unwrap();
-    json!(rows.iter().map(|r| json!([*r.0.get(), dec(r.1, 4)])).collect::<Vec<_>>())
+    let rows: Vec<(Id<Order>, Decimal)> =
+        Order::filter((Order::unit_price * Order::discount).lt(Order::total))
+            .select((Order::id, round(Order::unit_price * Order::discount, 4)))
+            .order_by(Order::id)
+            .all(db)
+            .await
+            .unwrap();
+    json!(rows
+        .iter()
+        .map(|r| json!([*r.0.get(), dec(r.1, 4)]))
+        .collect::<Vec<_>>())
 }
 
 /// M22 an average that does not terminate (weights, scale 3, over 9+ rows): printed at scale 6.

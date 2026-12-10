@@ -83,7 +83,10 @@ async fn wrap(step: impl Future<Output = Value>, db: &Db) -> Value {
 /// start from the same table (and the corpus dump never holds a database-clock value).
 async fn settle(db: &Db) -> i64 {
     let seed = at("2026-02-01");
-    let moved = Member::filter(Member::updated_at.ne(seed)).count(db).await.unwrap();
+    let moved = Member::filter(Member::updated_at.ne(seed))
+        .count(db)
+        .await
+        .unwrap();
     Member::filter(Member::updated_at.ne(seed))
         .change()
         .updated_at(seed)
@@ -123,7 +126,9 @@ async fn b01(db: &Db) -> Value {
         .await
         .unwrap();
     let seed = at("2026-02-01");
-    let stamped = made.iter().all(|m| m.created_at > seed && m.created_at == m.updated_at);
+    let stamped = made
+        .iter()
+        .all(|m| m.created_at > seed && m.created_at == m.updated_at);
     Member::filter(Member::id.in_list(keys))
         .change()
         .created_at(seed)
@@ -142,7 +147,11 @@ async fn b02(db: &Db) -> Value {
     .run(db)
     .await
     .unwrap();
-    let m = Member::filter(Member::email.eq("m@x.io")).first(db).await.unwrap().unwrap();
+    let m = Member::filter(Member::email.eq("m@x.io"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     json!({"inserted": n, "created": ts(m.created_at), "updated": ts(m.updated_at)})
 }
 
@@ -159,7 +168,11 @@ async fn b03(db: &Db) -> Value {
     .await
     .unwrap();
     let after = Member::query().count(db).await.unwrap();
-    let a = Member::filter(Member::email.eq("a@x.io")).first(db).await.unwrap().unwrap();
+    let a = Member::filter(Member::email.eq("a@x.io"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     json!({"returned": keys.len(), "added": after - before, "ann_score": a.score})
 }
 
@@ -187,7 +200,10 @@ async fn b05(db: &Db) -> Value {
     .returning(db)
     .await
     .unwrap();
-    json!(rows_back.iter().map(|m| json!([m.email, m.name, m.score])).collect::<Vec<_>>())
+    json!(rows_back
+        .iter()
+        .map(|m| json!([m.email, m.name, m.score]))
+        .collect::<Vec<_>>())
 }
 
 /// B06 `upsert_all(unique_by: :email, update_only: [:score])`: only the score of an existing row
@@ -199,18 +215,25 @@ async fn b06(db: &Db) -> Value {
         .run(db)
         .await
         .unwrap();
-    let b = Member::filter(Member::email.eq("b@x.io")).first(db).await.unwrap().unwrap();
+    let b = Member::filter(Member::email.eq("b@x.io"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     json!([b.name, b.score, b.updated_at > at("2026-02-01")])
 }
 
 /// B07 `upsert_all(on_duplicate: Arel.sql("score = members.score + excluded.score"))`.
 async fn b07(db: &Db) -> Value {
-    Member::upsert_many([new_member!(2, "d@x.io", "di", 5), new_member!(2, "e@x.io", "ed", 6)])
-        .on_conflict(Member::email)
-        .set(Member::score, Member::score + excluded(Member::score))
-        .run(db)
-        .await
-        .unwrap();
+    Member::upsert_many([
+        new_member!(2, "d@x.io", "di", 5),
+        new_member!(2, "e@x.io", "ed", 6),
+    ])
+    .on_conflict(Member::email)
+    .set(Member::score, Member::score + excluded(Member::score))
+    .run(db)
+    .await
+    .unwrap();
     rows(db, Member::email.in_list(["d@x.io", "e@x.io"])).await
 }
 
@@ -233,7 +256,10 @@ async fn b09(db: &Db) -> Value {
         .update_all(db)
         .await
         .unwrap();
-    let d = Member::filter(Member::score.gt(10_000)).delete_all(db).await.unwrap();
+    let d = Member::filter(Member::score.gt(10_000))
+        .delete_all(db)
+        .await
+        .unwrap();
     json!({"updated": u, "deleted": d})
 }
 
@@ -289,7 +315,13 @@ async fn b13(db: &Db) -> Value {
 /// stamps `updated_at`.
 async fn b14(db: &Db) -> Value {
     use loco_orm::CounterCache;
-    let id = *Member::filter(Member::email.eq("a@x.io")).first(db).await.unwrap().unwrap().id.get();
+    let id = *Member::filter(Member::email.eq("a@x.io"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .id
+        .get();
     let plain = Member::counters([Id::new(id)])
         .add(Member::visits, 2)
         .add(Member::score, -1)
@@ -310,9 +342,21 @@ async fn b14(db: &Db) -> Value {
 /// B15 `increment!` / `decrement!`: one counter statement each, no validations, no `updated_at`.
 async fn b15(db: &Db) -> Value {
     use loco_orm::CounterCache;
-    let m = Member::filter(Member::email.eq("b@x.io")).first(db).await.unwrap().unwrap();
-    Member::counters([m.id]).add(Member::visits, 3).update(db).await.unwrap();
-    Member::counters([m.id]).add(Member::visits, -1).update(db).await.unwrap();
+    let m = Member::filter(Member::email.eq("b@x.io"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
+    Member::counters([m.id])
+        .add(Member::visits, 3)
+        .update(db)
+        .await
+        .unwrap();
+    Member::counters([m.id])
+        .add(Member::visits, -1)
+        .update(db)
+        .await
+        .unwrap();
     let back = Member::find(m.id, db).await.unwrap();
     json!(back.visits)
 }
@@ -329,7 +373,11 @@ async fn b16(db: &Db) -> Value {
 
 /// B17 `in_batches(of: 2).delete_all` with a condition.
 async fn b17(db: &Db) -> Value {
-    let n = Member::filter(Member::score.eq(7)).in_batches(2).delete_all(db).await.unwrap();
+    let n = Member::filter(Member::score.eq(7))
+        .in_batches(2)
+        .delete_all(db)
+        .await
+        .unwrap();
     json!({"deleted": n, "left": Member::query().count(db).await.unwrap()})
 }
 
@@ -341,7 +389,11 @@ async fn b18(db: &Db) -> Value {
 
 /// B19 `upsert_all` with the values the row already has: nothing changes, `updated_at` stays.
 async fn b19(db: &Db) -> Value {
-    let same = Member::filter(Member::email.eq("a@x.io")).first(db).await.unwrap().unwrap();
+    let same = Member::filter(Member::email.eq("a@x.io"))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     Member::upsert_many([Member::new()
         .team_id(same.team_id)
         .email("a@x.io")
