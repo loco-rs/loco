@@ -126,7 +126,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 |---|---|---|
 | AR | after b159 merge: switch migration__change_table.rs to t.remove_reference; gaps: SQLite remove of missing column succeeds silently, foreign_key_exists/check_constraint_exists not on TableBuilder | D2019+, range D2010-2029 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
-| BE | aab8e0c2c (D1985-D1987: timestamp, text-limit, type_cast probe, Db::warnings per D1819) for b160. Limits: class-level SQLSTATE only, stream_into/COPY not wrapped. Next: free. quoting tz and type_cast rows are already ruled (D205/D255) | D1987+ |
+| BE | 53b57e81b (D1985-D1987: timestamp, text-limit, type_cast probe, Db::warnings per D1819 incl. stream and COPY paths) for b160. Limit: class-level SQLSTATE only (sqlx 0.9.1). Next: free. quoting tz and type_cast rows are already ruled (D205/D255) | D1987+ |
 | AG | PG array rows, then adapter_test 26 | D1373+, then D2030-2039 |
 | HP | SQLite rebuild fallback that reflects tables live when they are not in the migration catalog | D1178 done (526fecaf3); left: convert hp_sqlite_adapter migration-1 workaround tests to raw-SQL setup |
 | SX | standing: keep api_scan at 0 after each batch | D1133+ |
