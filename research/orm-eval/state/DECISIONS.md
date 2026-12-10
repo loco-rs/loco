@@ -2294,6 +2294,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D2002 | XA | corpus app `stinames` (duplicate of 128, kept as a second verified STI app): 14 steps vs custom inheritance column, sti_name/find_sti_class, becomes/becomes!, store_full_sti_class, association to a subtype; 0 diffs, no Loco change | decisions/D2002.md |
 | D2003 | XA | queue 136: va_features::sqlite red was a stale assertion (D1850 validates the whole merged record on update, as Rails); test updated | decisions/D2003.md |
 | D2004 | XA | queue 135: so_features stack overflow — delete_mode/delete_in/delete_body boxed per cascade level (no raised stack) | decisions/D2004.md |
+| D2005 | XA | corpus app `insertallx2` (141): 12 steps vs insert_all!/upsert_all errors, returning, partial unique_by, record_timestamps; adds `target_where_sql`, a given created_at updated on conflict | decisions/D2005.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |

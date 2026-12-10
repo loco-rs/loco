@@ -403,3 +403,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 554 | [A text enum whose key is not its stored text: `#[label]` (XI, D2801)](models-and-types.md#554-a-text-enum-whose-key-is-not-its-stored-text-label-xi-d2801) | models-and-types |
 
 | 555 | [Promises chained with `then` (XB, D2110)](querying.md#555-promises-chained-with-then-xb-d2110) | querying |
+| 561 | [A partial unique index as the upsert target, and a given `created_at` (XA, D2005)](writes.md#561-a-partial-unique-index-as-the-upsert-target-and-a-given-created_at-xa-d2005) | writes |

@@ -1140,3 +1140,7 @@ let (user, created) = User::query().create_or_find_by(User::email.eq("a@x.io"), 
 default shows that default on an unsaved row in Rails (`User.new.logins` is 0); Loco does not read the schema, so the model says it with
 `#[column(default, initial = zero)]`. `tests/xe_find_create.rs` runs the validation and index forms on SQLite and PostgreSQL; the corpus
 app `findcreate` diffs 16 steps against ActiveRecord.
+
+## 561. A partial unique index as the upsert target, and a given `created_at` (XA, D2005)
+
+`upsert_many(..).on_conflict(Item::sku).target_where_sql("active")` is Rails' `upsert_all(rows, unique_by: :index_items_on_sku_active)` over a partial unique index: the SQL text is the index's own predicate (`WHERE active`), which SQLite and PostgreSQL have to find again in the statement. A typed `target_where(cond)` binds its values and only matches an index whose predicate has none. `update_all_columns()` updates the columns the rows give, as Rails' `updatable_columns = keys - readonly - unique_by`: a `created_at` you give (usually with `record_timestamps(false)`) is updated on a conflict; the `created_at` Loco stamps itself is not. Corpus app `insertallx2`.
