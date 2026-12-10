@@ -1404,7 +1404,8 @@ fn find_statement<M: Keyed>(
         reports: Vec::new(),
         skip_cache: false,
         internal: false,
-        label: None,
+        // The first `find` renders the statement with its label; the cached text must keep it.
+        label: Some(crate::ast::Label::new(M::NAME, crate::ast::StatementKind::Load)),
         asynchronous: false,
     }))
 }

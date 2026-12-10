@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1889 | XH | corpus app sqllog: log-line bind rendering as Rails (dates, decimals, booleans, arrays), type_casted_binds, find keeps its label; verbose_query_logs and statement_name not built | decisions/D1889.md |
 | D1884 | XH | corpus app collections: collection API statement counts, through delete/destroy, replace/reset, extensions; 0 diffs | decisions/D1884.md |
 | D1857 | XH | corpus app json: as_json/to_json/serializable_hash; Json<T> Serialize, Rails time/decimal formats, nil include omitted | decisions/D1857.md |
 | D1840 | XH | guide quality: querying.md deduplicated and renumbered (47 reused numbers, 19 empty sections, 3 unclosed fences); tool coord/kit/guide_tidy.py | decisions/D1840.md |
