@@ -609,9 +609,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         db: &E,
     ) -> impl Future<Output = Result<Option<<X::Type as crate::expr::Summable>::Sum>>> + Send
     where
-        X: crate::__private::IntoExpr + Send,
+        X: crate::expr::IntoExpr + Send,
         X::Type: crate::expr::Summable,
-        X::Scope: crate::__private::Within<Self, I>,
+        X::Scope: crate::scope::Within<Self, I>,
         E: Executor,
     {
         async move { Self::query().sum(expr, db).await }
@@ -620,8 +620,8 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// `MIN(expr)` over every row (Rails `minimum(:col)`); `None` over no rows.
     fn minimum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
     where
-        X: crate::__private::IntoExpr + Send,
-        X::Scope: crate::__private::Within<Self, I>,
+        X: crate::expr::IntoExpr + Send,
+        X::Scope: crate::scope::Within<Self, I>,
         E: Executor,
     {
         async move { Self::query().minimum(expr, db).await }
@@ -630,8 +630,8 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// `MAX(expr)` over every row (Rails `maximum(:col)`); `None` over no rows.
     fn maximum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
     where
-        X: crate::__private::IntoExpr + Send,
-        X::Scope: crate::__private::Within<Self, I>,
+        X: crate::expr::IntoExpr + Send,
+        X::Scope: crate::scope::Within<Self, I>,
         E: Executor,
     {
         async move { Self::query().maximum(expr, db).await }
@@ -640,9 +640,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// `AVG(expr)` over every row as a double (Rails `average(:col)`); `None` over no rows.
     fn average<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<f64>>> + Send
     where
-        X: crate::__private::IntoExpr + Send,
+        X: crate::expr::IntoExpr + Send,
         X::Type: crate::expr::Summable,
-        X::Scope: crate::__private::Within<Self, I>,
+        X::Scope: crate::scope::Within<Self, I>,
         E: Executor,
     {
         async move { Self::query().average(expr, db).await }
