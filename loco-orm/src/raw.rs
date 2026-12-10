@@ -800,7 +800,9 @@ impl ExecQuery {
             }
             .run(db)
             .await?;
-            if !is_read {
+            // PostgreSQL answers a `SELECT` with the row count as its command tag (`PG::Result#cmd_tuples`), which
+            // Rails reports as `affected_rows`; SQLite has no count for a read (0).
+            if !is_read || db.dialect() == crate::error::Dialect::Postgres {
                 set.affected_rows = Some(set.rows.len());
             }
             Ok(set)
