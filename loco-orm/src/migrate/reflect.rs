@@ -683,7 +683,13 @@ impl<E: Executor> SchemaReader<'_, E> {
         if !self.postgres() {
             return Ok(false);
         }
-        Ok(name == "plpgsql" || self.extensions().await?.iter().any(|e| e == name))
+        // A schema-qualified entry (`other_schema.hstore`) answers to its bare name too.
+        Ok(name == "plpgsql"
+            || self
+                .extensions()
+                .await?
+                .iter()
+                .any(|e| e == name || e.rsplit_once('.').is_some_and(|(_, ext)| ext == name)))
     }
 
     async fn assemble(&self, filter: Option<&str>) -> Result<Vec<DbTable>> {
