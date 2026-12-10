@@ -125,6 +125,14 @@ path = "apps/aggregatesx/src/main.rs"
 name = "selectx"
 path = "apps/selectx/src/main.rs"
 
+[[bin]]
+name = "wherex"
+path = "apps/wherex/src/main.rs"
+
+[[bin]]
+name = "ordersx"
+path = "apps/ordersx/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
