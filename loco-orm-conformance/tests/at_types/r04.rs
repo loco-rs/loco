@@ -61,8 +61,11 @@ async fn boolean__test_find_by_falsy_boolean_symbol() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `ActiveModel::Type::Boolean::FALSE_VALUES`, each as a value and as a symbol in `find_by`.
+    // `false, 0, "0", :"0", "f", :f, "F", :F, "false", :false, "FALSE", :FALSE, "off", :off, "OFF", :OFF`
+    // as the text `find_by` is given (`value.to_s`).
     for text in [
-        "0", "f", "F", "false", "FALSE", "off", "OFF", "t0", "n", "N", "no", "NO",
+        "false", "0", "0", "0", "f", "f", "F", "F", "false", "false", "FALSE", "FALSE", "off",
+        "off", "OFF", "OFF",
     ] {
         let value = cast::boolean(text);
         let b_false = Boolean::new().value(value).create(&tx).await.unwrap();
@@ -82,7 +85,12 @@ async fn date__test_date_with_time_value() {
     let tx = cx.tx().await;
     // `Time.new(2016, 05, 11, 19, 0, 0)` assigned to a date attribute is the date of the time.
     let day = chrono::NaiveDate::from_ymd_opt(2016, 5, 11).unwrap();
-    let topic = Topic::new().last_read(day).create(&tx).await.unwrap();
+    let topic = Topic::new()
+        .author_email_address("test@test.com".to_owned())
+        .last_read(day)
+        .create(&tx)
+        .await
+        .unwrap();
     check(
         "L10",
         &Topic::find_by(Topic::last_read.eq(day), &tx)
@@ -99,7 +107,12 @@ async fn date__test_date_with_string_value() {
     let tx = cx.tx().await;
     // `"2016-05-11 19:00:00"` cast to a date: the day.
     let day = cast::date("2016-05-11 19:00:00").unwrap();
-    let topic = Topic::new().last_read(day).create(&tx).await.unwrap();
+    let topic = Topic::new()
+        .author_email_address("test@test.com".to_owned())
+        .last_read(day)
+        .create(&tx)
+        .await
+        .unwrap();
     check(
         "L16",
         &Topic::find_by(Topic::last_read.eq(day), &tx)
@@ -150,7 +163,12 @@ async fn date_time__test_date_time_with_string_value_with_subsecond_precision() 
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let at = cast::datetime("2017-07-04 14:19:00.5").unwrap().naive_utc();
-    let topic = Topic::new().written_on(at).create(&tx).await.unwrap();
+    let topic = Topic::new()
+        .author_email_address("test@test.com".to_owned())
+        .written_on(at)
+        .create(&tx)
+        .await
+        .unwrap();
     check(
         "L86",
         &Topic::find_by(Topic::written_on.eq(at), &tx)
@@ -166,7 +184,12 @@ async fn date_time__test_date_time_with_string_value_with_non_iso_format() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let at = cast::datetime("04/07/2017 2:19pm").unwrap().naive_utc();
-    let topic = Topic::new().written_on(at).create(&tx).await.unwrap();
+    let topic = Topic::new()
+        .author_email_address("test@test.com".to_owned())
+        .written_on(at)
+        .create(&tx)
+        .await
+        .unwrap();
     check(
         "L92",
         &Topic::find_by(Topic::written_on.eq(at), &tx)
