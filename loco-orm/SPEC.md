@@ -3614,3 +3614,4 @@ Encrypted clean-text candidate (RF, D985): on a `DOWNCASE` scheme `Encrypted::ca
 Vault corpus app (RF, D985): `loco-orm-corpus/apps/vault` runs 11 encrypted-attribute steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL.
 PG array fix (CW, D1505): `Vec<Box2D>` binds with the `;` element delimiter (`box[]`). NaN dirty-tracking is IN D788.
 PG array rows (CW, D1506): `Vec<Vec<T>>` and `Vec<Option<T>>` carry the Rails multi_dimensional and contains_nils rows; no new API.
+PG partial rows (CW, D1507): reset on a text key, cursors under preventing_writes, Option<Cidr> dirtiness, reflected tsvector/ltree and Infinitable float/datetime update_all are pinned in cw_pg_partials; no new API.
