@@ -1,12 +1,12 @@
-error[E0277]: the select returns `(String, i64)`, but `(i64, String)` is needed here
+error[E0277]: the select returns `(std::string::String, i64)`, but `(i64, std::string::String)` is needed here
   --> tests/ui/ms_derived_wrong_shape.rs:20:37
    |
 20 |     let _ = Query::<Tally>::derived(Thing::query().select((Thing::name, count())));
-   |             ----------------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ returns `(String, i64)`, not `(i64, String)`
+   |             ----------------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ returns `(std::string::String, i64)`, not `(i64, std::string::String)`
    |             |
    |             required by a bound introduced by this call
    |
-   = help: the trait `query::compose::SameRows<(i64, String)>` is not implemented for `(String, i64)`
+   = help: the trait `query::compose::SameRows<(i64, std::string::String)>` is not implemented for `(std::string::String, i64)`
    = note: both sides of a set operation, and a CTE or derived table against its model, must return the same row type
 note: required by a bound in `query::compose::<impl loco_orm::Query<M>>::derived`
   --> src/query/compose.rs

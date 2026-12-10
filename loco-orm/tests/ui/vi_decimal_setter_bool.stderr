@@ -9,11 +9,11 @@ error[E0277]: the trait bound `DecimalInput: From<bool>` is not satisfied
    = help: `DecimalInput` implements trait `From<T>`:
              From<&str>
              From<Option<T>>
-             From<String>
              From<f64>
              From<i32>
              From<i64>
              From<loco_orm::Decimal>
+             From<std::string::String>
    = note: required for `bool` to implement `Into<DecimalInput>`
 note: required by a bound in `NewPrice::<State>::amount`
   --> tests/ui/vi_decimal_setter_bool.rs:4:1

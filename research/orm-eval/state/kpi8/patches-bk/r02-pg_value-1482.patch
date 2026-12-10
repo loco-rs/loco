@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/pg_value.rs b/loco-orm/src/pg_value.rs
+index 4b67caf49..944c273a4 100644
+--- a/loco-orm/src/pg_value.rs
++++ b/loco-orm/src/pg_value.rs
+@@ -1479,7 +1479,7 @@ fn numeric(bytes: &[u8], index: usize) -> Result<Decimal> {
+             }
+         }
+     }
+-    if dscale > 0 {
++    if dscale >= 0 {
+         text.push('.');
+         let mut frac = String::new();
+         let mut i = weight + 1;

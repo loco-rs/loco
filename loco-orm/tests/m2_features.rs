@@ -1129,3 +1129,86 @@ async fn schema_search_path_resolves_unqualified_names() {
         .await
         .unwrap();
 }
+
+/// Rails `schema_test.rb`: index, foreign-key, rename and join-table operations on
+/// schema-qualified and pre-quoted table names.
+#[tokio::test]
+async fn schema_qualified_migration_operations_on_postgres() {
+    use loco_orm::Db;
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return;
+    };
+    let admin = Db::connect(&url).await.unwrap();
+    for sql in [
+        "DROP SCHEMA IF EXISTS ea_q1 CASCADE",
+        "DROP SCHEMA IF EXISTS ea_q2 CASCADE",
+        "CREATE SCHEMA ea_q1",
+        "CREATE SCHEMA ea_q2",
+        r#"CREATE TABLE ea_q1."things.table" (id integer primary key, name varchar(50))"#,
+        r#"CREATE TABLE ea_q1."Things" (id integer primary key, name varchar(50))"#,
+        "CREATE TABLE ea_q1.things (id integer primary key, name varchar(50))",
+        "CREATE TABLE ea_q2.things (id integer primary key, name varchar(50))",
+        "CREATE TABLE ea_q1.posts (id integer primary key)",
+        "CREATE TABLE ea_q1.comments (id integer primary key)",
+        "CREATE TABLE ea_q1.trains (id integer primary key)",
+        "CREATE TABLE ea_q2.trains (id integer primary key)",
+        "CREATE TABLE ea_q1.wagons (id integer primary key, train_id integer)",
+    ] {
+        raw::execute(sql).run(&admin).await.unwrap();
+    }
+    let db = common::pg("m2_qualified_ops").await.unwrap();
+    Migrator::new(
+        &db,
+        Migrations::new().add(
+            1,
+            "qualified",
+            F(|s| {
+                s.add_index("ea_q1.things", "name").name("things_Index");
+                s.add_index(r#"ea_q1."things.table""#, "name");
+                s.add_index(r#"ea_q1."Things""#, "name");
+                s.add_foreign_key("ea_q1.wagons", "train_id", "ea_q1.trains", "id");
+                s.rename_index("ea_q1.things", "things_Index", "things_renamed");
+                s.add_foreign_key("ea_q1.wagons", "train_id", "ea_q2.trains", "id")
+                    .name("fk_other_schema");
+                s.add_index("ea_q2.things", "name").name("things_Index");
+                s.remove_index("ea_q2.things", "name").name("things_Index");
+                s.rename_table("ea_q1.comments", "ea_q1.remarks");
+                s.create_join_table("ea_q1.posts", "ea_q1.remarks", |_| {});
+            }),
+        ),
+    )
+    .up()
+    .await
+    .unwrap();
+    let schema = admin.schema();
+    assert!(schema
+        .index_name_exists("ea_q1.things", "things_renamed")
+        .await
+        .unwrap());
+    assert!(!schema
+        .index_name_exists("ea_q1.things", "things_Index")
+        .await
+        .unwrap());
+    assert!(schema
+        .index_exists(r#"ea_q1."things.table""#, &["name"])
+        .await
+        .unwrap());
+    assert!(schema
+        .index_exists(r#"ea_q1."Things""#, &["name"])
+        .await
+        .unwrap());
+    assert!(schema.table_exists("ea_q1.remarks").await.unwrap());
+    assert!(!schema.table_exists("ea_q1.comments").await.unwrap());
+    assert!(schema
+        .foreign_key_exists("ea_q1.wagons", "ea_q1.trains")
+        .await
+        .unwrap());
+    assert!(schema.table_exists("ea_q1.posts_remarks").await.unwrap());
+    let join = schema.table("ea_q1.posts_remarks").await.unwrap().unwrap();
+    let mut cols: Vec<_> = join.columns.iter().map(|c| c.name.clone()).collect();
+    cols.sort();
+    assert_eq!(cols, ["post_id", "remark_id"]);
+    for sql in ["DROP SCHEMA ea_q1 CASCADE", "DROP SCHEMA ea_q2 CASCADE"] {
+        raw::execute(sql).run(&admin).await.unwrap();
+    }
+}

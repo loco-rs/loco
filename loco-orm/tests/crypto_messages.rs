@@ -190,6 +190,7 @@ fn serializer_detects_random_json_data() {
 }
 
 #[test]
+
 fn serializer_detects_random_json_hashes() {
     for text in [r#"{"some":"hash"}"#, r#"{"a":1,"b":[2]}"#, "{}"] {
         assert_eq!(

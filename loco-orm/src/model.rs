@@ -106,6 +106,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
+    /// Rails `Model.filter_attributes`: the column names or name fragments the model filters, in order
+    /// (its own list, else the process-wide default; a typed pattern or proc has no name and is left out).
+    #[must_use]
+    fn filter_attributes() -> Vec<String> {
+        crate::filter::names_for::<Self>()
+    }
+
     /// The text `Debug` shows for the column's value (Rails `attribute_for_inspect`): `[FILTERED]` when a
     /// `filter_attributes` entry applies, else the value's `Debug` text; `"None"` for NULL.
     #[must_use]
@@ -604,6 +611,75 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Self::query().filter(condition)
     }
 
+    /// `INNER JOIN` the target of a relation (Rails `Order.joins(:customer)`): `Self::query().join(..)`.
+    fn join<J, I>(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads>
+    where
+        J: crate::query::JoinArg<Self, I>,
+    {
+        Self::query().join(relation)
+    }
+
+    /// `LEFT JOIN` the target of a relation (Rails `left_joins`): `Self::query().left_join(..)`.
+    fn left_join<J, I>(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>
+    where
+        J: crate::query::JoinArg<Self, I>,
+    {
+        Self::query().left_join(relation)
+    }
+
+    /// Group the rows (Rails `Order.group(:status)`): `Self::query().group_by(..)`.
+    fn group_by<G, I>(keys: G) -> crate::query::Grouped<Self, Self>
+    where
+        G: crate::query::Projection<Self, I>,
+    {
+        Self::query().group_by(keys)
+    }
+
+    /// `SUM(expr)` over every row (Rails `Order.sum(:total)`); `None` over no rows.
+    fn sum<X, I, E>(
+        expr: X,
+        db: &E,
+    ) -> impl Future<Output = Result<Option<<X::Type as crate::expr::Summable>::Sum>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Type: crate::expr::Summable,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().sum(expr, db).await }
+    }
+
+    /// `MIN(expr)` over every row (Rails `minimum(:col)`); `None` over no rows.
+    fn minimum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().minimum(expr, db).await }
+    }
+
+    /// `MAX(expr)` over every row (Rails `maximum(:col)`); `None` over no rows.
+    fn maximum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().maximum(expr, db).await }
+    }
+
+    /// `AVG(expr)` over every row as a double (Rails `average(:col)`); `None` over no rows.
+    fn average<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<f64>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Type: crate::expr::Summable,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().average(expr, db).await }
+    }
+
     /// A query that matches nothing and sends no SQL.
     #[must_use]
     fn none() -> Query<Self, Self, Self::DefaultLoads> {
@@ -868,7 +944,7 @@ impl<'a, M: Model> Draft<'a, M> {
                         .and_then(|at| self.record.and_then(|r| r.__binds().into_iter().nth(at)));
                     !stored
                         .as_ref()
-                        .is_some_and(|s| crate::write::same_bind(s, bind))
+                        .is_some_and(|s| crate::write::same_value::<M>(name, s, bind))
                 }
                 Some(_) => true,
             },
