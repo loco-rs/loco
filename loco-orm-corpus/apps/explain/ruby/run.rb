@@ -57,7 +57,7 @@ def norm_header(line)
   else
     values = ('[' + binds).scan(/\[(?:"[^"]*"|nil), ((?:"[^"]*")|[^\],]*)\]/).flatten
   end
-  sql = sql.sub(/\ASELECT (DISTINCT )?.*? FROM /, 'SELECT \1* FROM ').gsub("LEFT OUTER JOIN", "LEFT JOIN")
+  sql = sql.sub(/\ASELECT (DISTINCT )?.*? FROM /, 'SELECT \1* FROM ')
   { "clause" => clause, "sql" => sql, "binds" => values }
 end
 

@@ -136,8 +136,8 @@ fn foreign_key_is_the_targets_database_column() {
                 .select(Shop::id)
                 .to_sql(d)
         },
-        r#"SELECT "sa_shops"."id" FROM "sa_shops" LEFT JOIN "sa_items" ON "sa_items"."shop_id" = "sa_shops"."id""#,
-        r#"SELECT "sa_shops"."id" FROM "sa_shops" LEFT JOIN "sa_items" ON "sa_items"."shop_id" = "sa_shops"."id""#,
+        r#"SELECT "sa_shops"."id" FROM "sa_shops" LEFT OUTER JOIN "sa_items" ON "sa_items"."shop_id" = "sa_shops"."id""#,
+        r#"SELECT "sa_shops"."id" FROM "sa_shops" LEFT OUTER JOIN "sa_items" ON "sa_items"."shop_id" = "sa_shops"."id""#,
     );
 }
 

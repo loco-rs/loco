@@ -355,7 +355,7 @@ async fn adapters__postgresql__uuid__test_id_allows_default_override_via_nil() {
     .unwrap();
     let default: (Option<String>,) = raw::query(
         "SELECT pg_get_expr(d.adbin, d.adrelid) FROM pg_attribute a \
-         LEFT JOIN pg_attrdef d ON a.attrelid = d.adrelid AND a.attnum = d.adnum \
+         LEFT OUTER JOIN pg_attrdef d ON a.attrelid = d.adrelid AND a.attnum = d.adnum \
          WHERE a.attname = 'id' AND a.attrelid = 'pg_uuids'::regclass",
     )
     .one(&db)

@@ -130,7 +130,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(
         sql[0],
         fit(
-            r#"SELECT "ef_posts"."id", "ef_posts"."author_id", "ef_posts"."title", "ef_authors"."id", "ef_authors"."name", "ef_authors"."active", "ef_authors"."id" IS NOT NULL FROM "ef_posts" LEFT JOIN "ef_authors" ON "ef_authors"."id" = "ef_posts"."author_id" WHERE "ef_authors"."active" = ? ORDER BY "ef_posts"."id" ASC"#
+            r#"SELECT "ef_posts"."id", "ef_posts"."author_id", "ef_posts"."title", "ef_authors"."id", "ef_authors"."name", "ef_authors"."active", "ef_authors"."id" IS NOT NULL FROM "ef_posts" LEFT OUTER JOIN "ef_authors" ON "ef_authors"."id" = "ef_posts"."author_id" WHERE "ef_authors"."active" = ? ORDER BY "ef_posts"."id" ASC"#
         )
     );
     assert_eq!(

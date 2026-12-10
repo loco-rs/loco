@@ -144,7 +144,7 @@ fn norm_header(line: &str) -> Value {
         }
         None => sql.to_owned(),
     };
-    json!({"clause": clause, "sql": sql.replace("LEFT OUTER JOIN", "LEFT JOIN"), "binds": values})
+    json!({"clause": clause, "sql": sql, "binds": values})
 }
 
 fn shape(dialect: Dialect, text: &str) -> Value {
