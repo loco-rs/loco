@@ -481,4 +481,4 @@ The coordinator stopped all unit sessions at the owner's request. There are no o
 | BK | orm-unit-bk @ b29ada1d9 | WIP | KPI8 bk 18/60 (partial rows state/kpi8/rows-bk-partial.jsonl), 1 survivor without killer test, D1453 unwritten; connection_pool audit (incl. pool-config allow_preconnect/jitter) not started |
 | ST | orm-unit-st @ a1ac132a7 | WIP | D1427 after-run mutation counts (before: 253 mutants, 62 missed), D1427 decision/row/SPEC line, base merge + gates, driver/mod.rs SQLSTATE pass (D1428+) |
 | CW | orm-unit-cw @ 34aa62404 | GREEN | none |
-| CM | orm-unit-cm @ 29d721813 | GREEN | none (D1715 SQLite rebuild replays triggers; supersedes 1b525acf1 for b160) |
+| CM | orm-unit-cm @ 29d721813 | GREEN | KPI12 2-way gaps (FS ~1925, FE ~393, SC, SE); rerun full kpi12 report after D1715 (D1715 SQLite rebuild replays triggers; supersedes 1b525acf1 for b160) |
