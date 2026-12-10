@@ -483,7 +483,7 @@ STEPS["B27"] = lambda do
   ActiveRecord::Base.transaction do
     t = Tenant.live.find(5)
     t.update!(deleted_at: NOW, updated_at: NOW)
-    canceled = Subscription.where(tenant_id: 5).where.not(status: "canceled").update_all(status: "canceled", canceled_at: NOW)
+    canceled = Subscription.where(tenant_id: 5).where.not(status: "canceled").update_all(status: "canceled", canceled_at: NOW, updated_at: NOW)
     voided = Invoice.where(tenant_id: 5, status: %w[draft open]).update_all(status: "void")
   end
   t = Tenant.find(5)

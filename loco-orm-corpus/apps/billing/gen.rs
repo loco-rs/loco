@@ -13,11 +13,21 @@ fn d(y: i32, m: u32, day: u32) -> NaiveDate {
 }
 
 fn cents(c: i64) -> String {
-    format!("{}{}.{:02}", if c < 0 { "-" } else { "" }, c.abs() / 100, c.abs() % 100)
+    format!(
+        "{}{}.{:02}",
+        if c < 0 { "-" } else { "" },
+        c.abs() / 100,
+        c.abs() % 100
+    )
 }
 
 fn milli(q: i64) -> String {
-    format!("{}{}.{:03}", if q < 0 { "-" } else { "" }, q.abs() / 1000, q.abs() % 1000)
+    format!(
+        "{}{}.{:03}",
+        if q < 0 { "-" } else { "" },
+        q.abs() / 1000,
+        q.abs() % 1000
+    )
 }
 
 fn ts(date: NaiveDate, h: u32, mi: u32, s: u32, us: u32) -> String {
@@ -63,7 +73,9 @@ fn e4(v: i64) -> String {
 
 pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     let t0 = "2025-09-01 09:30:00.000000";
 
@@ -80,7 +92,15 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         (1, "acme", "Acme Corp", "active", None, 0, t0),
         (2, "globex", "Globex", "active", None, 0, t0),
         (3, "initech", "Initech", "suspended", None, 0, t0),
-        (4, "umbrella", "Umbrella", "active", Some("2026-02-01 08:00:00.000000"), 1, "2026-02-01 08:00:00.000000"),
+        (
+            4,
+            "umbrella",
+            "Umbrella",
+            "active",
+            Some("2026-02-01 08:00:00.000000"),
+            1,
+            "2026-02-01 08:00:00.000000",
+        ),
         (5, "hooli", "Hooli", "active", None, 0, t0),
     ];
     for (id, slug, name, status, del, lv, upd) in tenants {
@@ -94,9 +114,27 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         (1, 1, 3, "active", 5, d(2026, 3, 1), d(2026, 3, 31), None),
         (2, 2, 2, "active", 3, d(2026, 3, 1), d(2026, 3, 31), None),
         (3, 3, 2, "past_due", 2, d(2026, 3, 1), d(2026, 3, 31), None),
-        (4, 4, 3, "canceled", 4, d(2026, 2, 1), d(2026, 2, 28), Some("2026-02-01 08:00:00.000000")),
+        (
+            4,
+            4,
+            3,
+            "canceled",
+            4,
+            d(2026, 2, 1),
+            d(2026, 2, 28),
+            Some("2026-02-01 08:00:00.000000"),
+        ),
         (5, 5, 4, "active", 10, d(2026, 3, 1), d(2026, 3, 31), None),
-        (6, 1, 2, "canceled", 2, d(2025, 9, 1), d(2025, 9, 30), Some("2025-10-01 00:00:00.000000")),
+        (
+            6,
+            1,
+            2,
+            "canceled",
+            2,
+            d(2025, 9, 1),
+            d(2025, 9, 30),
+            Some("2025-10-01 00:00:00.000000"),
+        ),
     ];
     for (id, t, p, st, seats, a, b, can) in &subs {
         sqlx::query("INSERT INTO subscriptions (id, tenant_id, plan_id, status, seats, period_start, period_end, canceled_at, lock_version, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,0,?,?)")
@@ -105,12 +143,24 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     }
 
     // invoices
-    let months: Vec<(i32, u32)> = vec![(2025, 9), (2025, 10), (2025, 11), (2025, 12), (2026, 1), (2026, 2)];
+    let months: Vec<(i32, u32)> = vec![
+        (2025, 9),
+        (2025, 10),
+        (2025, 11),
+        (2025, 12),
+        (2026, 1),
+        (2026, 2),
+    ];
     let mut inv_id = 0i64;
     let mut item_id = 0i64;
     let mut pay_id = 0i64;
     for t in [1i64, 2, 3, 5] {
-        let sub = match t { 1 => 1, 2 => 2, 3 => 3, _ => 5 };
+        let sub = match t {
+            1 => 1,
+            2 => 2,
+            3 => 3,
+            _ => 5,
+        };
         for (y, m) in &months {
             inv_id += 1;
             let (ny, nm) = if *m == 12 { (*y + 1, 1) } else { (*y, *m + 1) };
@@ -138,10 +188,20 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             } else {
                 "paid"
             };
-            let paid = if status == "paid" { total } else if t == 3 && (*y, *m) == (2026, 1) { 1000 } else { 0 };
+            let paid = if status == "paid" {
+                total
+            } else if t == 3 && (*y, *m) == (2026, 1) {
+                1000
+            } else {
+                0
+            };
             let issued_d = d(ny, nm, 1);
             let issued = if draft { None } else { Some(at(issued_d, 9)) };
-            let due = if draft { None } else { Some(d(ny, nm, 15).to_string()) };
+            let due = if draft {
+                None
+            } else {
+                Some(d(ny, nm, 15).to_string())
+            };
             let created = issued.clone().unwrap_or_else(|| at(issued_d, 9));
             sqlx::query("INSERT INTO invoices (id, tenant_id, subscription_id, number, status, period_start, period_end, subtotal, tax, total, amount_paid, issued_at, due_on, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
                 .bind(inv_id).bind(t).bind(sub).bind(format!("INV-{t}-{y}-{m:02}")).bind(status)
@@ -196,16 +256,30 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
         (5, 2, 10000, "migration", "2026-02-05 00:00:00.000000"),
     ];
     for (id, t, a, r, at_) in credits {
-        sqlx::query("INSERT INTO credits (id, tenant_id, amount, reason, created_at) VALUES (?,?,?,?,?)")
-            .bind(id).bind(t).bind(cents(*a)).bind(r).bind(at_)
-            .execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO credits (id, tenant_id, amount, reason, created_at) VALUES (?,?,?,?,?)",
+        )
+        .bind(id)
+        .bind(t)
+        .bind(cents(*a))
+        .bind(r)
+        .bind(at_)
+        .execute(&mut *tx)
+        .await?;
     }
 
     // usage anchors
     let anchors: &[(i64, i64, i64, i64, &str, Option<&str>)] = &[
         (1, 1, 1, 3000, "2026-01-31 23:59:59.999999", None),
         (2, 1, 1, 5000, "2026-02-01 00:00:00.000000", None),
-        (3, 1, 1, 1000, "2026-03-14 10:00:00.000000", Some("k-existing")),
+        (
+            3,
+            1,
+            1,
+            1000,
+            "2026-03-14 10:00:00.000000",
+            Some("k-existing"),
+        ),
         (4, 2, 2, 7000, "2026-02-28 23:59:59.999999", None),
         (5, 2, 2, 11000, "2026-03-01 00:00:00.000000", None),
         (6, 2, 2, 13000, "2026-03-01 00:00:00.000001", None),
@@ -221,7 +295,11 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut ev = 1000i64;
     let base = [100i64, 250, 50, 100, 500];
     for t in 1i64..=5 {
-        let last = if t == 4 { d(2026, 1, 31) } else { d(2026, 3, 14) };
+        let last = if t == 4 {
+            d(2026, 1, 31)
+        } else {
+            d(2026, 3, 14)
+        };
         let mut day = d(2026, 1, 15);
         let mut idx = 0i64;
         while day <= last {
