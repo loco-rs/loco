@@ -489,15 +489,33 @@ pub trait ArrayItem: SqlType {
     /// Read a whole array at a column position.
     #[doc(hidden)]
     fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>>;
+    /// Read a whole array whose elements may be NULL (`Vec<Option<Self>>`).
+    #[doc(hidden)]
+    fn decode_array_nullable(row: &Row, index: usize) -> Result<Option<Vec<Option<Self>>>>;
+    /// One element from PostgreSQL's binary format, for a multi-dimensional array; `None`
+    /// where the element type has no such reader.
+    #[doc(hidden)]
+    fn from_binary(_bytes: &[u8]) -> Option<Self> {
+        None
+    }
 }
 
 macro_rules! array_item {
-    ($($t:ty, $element:ident, $getter:ident;)+) => {
+    ($($t:ty, $element:ident, $getter:ident, $nullable:ident;)+) => {
         $(
             impl ArrayItem for $t {
                 const ELEMENT: Element = Element::$element;
                 fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>> {
                     row.$getter(index)
+                }
+                fn decode_array_nullable(
+                    row: &Row,
+                    index: usize,
+                ) -> Result<Option<Vec<Option<Self>>>> {
+                    row.$nullable(index)
+                }
+                fn from_binary(bytes: &[u8]) -> Option<Self> {
+                    binary_element::<$t>(bytes)
                 }
             }
         )+
@@ -520,19 +538,53 @@ where
                 .map_err(|e| Error::decode(index, e.to_string())),
         }
     }
+    fn decode_array_nullable(row: &Row, index: usize) -> Result<Option<Vec<Option<Self>>>> {
+        match row.get_array_opt_json(index)? {
+            None => Ok(None),
+            Some(values) => values
+                .into_iter()
+                .map(|v| v.map(|v| serde_json::from_value(v).map(Self)).transpose())
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map(Some)
+                .map_err(|e| Error::decode(index, e.to_string())),
+        }
+    }
+}
+
+/// One array element in PostgreSQL's binary format, for the types with a fixed or text layout.
+fn binary_element<T: 'static>(bytes: &[u8]) -> Option<T> {
+    use std::any::Any;
+    let boxed: Box<dyn Any> = if std::any::TypeId::of::<T>() == std::any::TypeId::of::<bool>() {
+        Box::new(*bytes.first()? != 0)
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<i16>() {
+        Box::new(i16::from_be_bytes(bytes.try_into().ok()?))
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<i32>() {
+        Box::new(i32::from_be_bytes(bytes.try_into().ok()?))
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<i64>() {
+        Box::new(i64::from_be_bytes(bytes.try_into().ok()?))
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<f64>() {
+        Box::new(f64::from_be_bytes(bytes.try_into().ok()?))
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<String>() {
+        Box::new(String::from_utf8(bytes.to_vec()).ok()?)
+    } else if std::any::TypeId::of::<T>() == std::any::TypeId::of::<Uuid>() {
+        Box::new(Uuid::from_slice(bytes).ok()?)
+    } else {
+        return None;
+    };
+    boxed.downcast::<T>().ok().map(|b| *b)
 }
 
 array_item! {
-    bool, Bool, get_array_bool;
-    i16, SmallInt, get_array_i16;
-    i32, Integer, get_array_i32;
-    i64, BigInt, get_array_i64;
-    f64, Double, get_array_f64;
-    String, Text, get_array_string;
-    Uuid, Uuid, get_array_uuid;
-    NaiveDateTime, NaiveDateTime, get_array_naive_datetime;
-    Timestamp, Timestamp, get_array_timestamp;
-    Decimal, Decimal, get_array_decimal;
+    bool, Bool, get_array_bool, get_array_opt_bool;
+    i16, SmallInt, get_array_i16, get_array_opt_i16;
+    i32, Integer, get_array_i32, get_array_opt_i32;
+    i64, BigInt, get_array_i64, get_array_opt_i64;
+    f64, Double, get_array_f64, get_array_opt_f64;
+    String, Text, get_array_string, get_array_opt_string;
+    Uuid, Uuid, get_array_uuid, get_array_opt_uuid;
+    NaiveDateTime, NaiveDateTime, get_array_naive_datetime, get_array_opt_naive_datetime;
+    Timestamp, Timestamp, get_array_timestamp, get_array_opt_timestamp;
+    Decimal, Decimal, get_array_decimal, get_array_opt_decimal;
 }
 
 /// An element of a multi-dimensional array, read from PostgreSQL's binary element encoding.
@@ -718,6 +770,85 @@ impl<T: ArrayItem> SqlType for Vec<T> {
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
             Bind::Array(_, items) => items.iter().map(T::from_bind).collect(),
+            _ => None,
+        }
+    }
+}
+
+/// A PostgreSQL array whose elements may be NULL (Rails `test_contains_nils`).
+impl<T: ArrayItem> SqlType for Vec<Option<T>> {
+    const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
+    fn to_bind(&self) -> Bind {
+        Bind::Array(
+            T::ELEMENT,
+            self.iter()
+                .map(|item| match item {
+                    Some(v) => v.to_bind(),
+                    None => Bind::Null(T::LOGICAL),
+                })
+                .collect(),
+        )
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        T::decode_array_nullable(row, index)
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Array(_, items) => items
+                .iter()
+                .map(|b| match b {
+                    Bind::Null(_) => Some(None),
+                    other => T::from_bind(other).map(Some),
+                })
+                .collect(),
+            _ => None,
+        }
+    }
+}
+
+/// A two-dimensional PostgreSQL array (`integer[][]`, Rails `array: true` with nested values).
+/// Elements are `bool`, `i16`, `i32`, `i64`, `f64`, `String` or `Uuid`; every row must be the
+/// same length, which PostgreSQL checks.
+impl<T: ArrayItem> SqlType for Vec<Vec<T>> {
+    const LOGICAL: LogicalType = LogicalType::Array(T::ELEMENT);
+    fn to_bind(&self) -> Bind {
+        Bind::Array(T::ELEMENT, self.iter().map(SqlType::to_bind).collect())
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        let Some((dims, elements)) = row.get_array_dims(index)? else {
+            return Ok(None);
+        };
+        let bad = |message: String| Error::decode(index, message);
+        let (rows, cols) = match dims.as_slice() {
+            [] => return Ok(Some(Vec::new())),
+            [rows, cols] => (*rows, *cols),
+            other => {
+                return Err(bad(format!(
+                    "encountered an array of {} dimensions; a `Vec<Vec<_>>` column holds two",
+                    other.len()
+                )))
+            }
+        };
+        let mut items = elements.into_iter();
+        let mut out = Vec::with_capacity(rows);
+        for _ in 0..rows {
+            let mut line = Vec::with_capacity(cols);
+            for _ in 0..cols {
+                let value = items
+                    .next()
+                    .flatten()
+                    .ok_or_else(|| bad("a NULL element in a `Vec<Vec<_>>` column".to_owned()))?;
+                line.push(T::from_binary(&value).ok_or_else(|| {
+                    bad("this element type cannot be read from a two-dimensional array".to_owned())
+                })?);
+            }
+            out.push(line);
+        }
+        Ok(Some(out))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Array(_, items) => items.iter().map(<Vec<T>>::from_bind).collect(),
             _ => None,
         }
     }
