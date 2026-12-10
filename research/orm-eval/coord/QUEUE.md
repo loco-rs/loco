@@ -142,6 +142,8 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 118. Corpus app "arrayjson": PG arrays and jsonb in where (contains/overlap/@>, ->> paths), array columns dirty tracking, json column ordering by key, SQLite JSON1 equivalents through where with SQL fragments.
 119. Corpus app "multidb": connects_to with writing/reading roles, connected_to(role:, prevent_writes:), while_preventing_writes errors, replica lag simulation via separate DB files, shard switching with connected_to(shard:).
 120. Corpus app "i18nerr": human_attribute_name, model_name.human, error messages with custom locale keys (activerecord.errors.models.x.attributes.y.blank), full_message format overrides.
+121. Loco flake (XF report): kpi12_sval s_in_cells (find_many([id,id]) returns the row once, the test expects twice) and s_ident_odd fail in some combinations on SQLite. Rails find([1,1]) dedupes ids (find_with_ids uniq), so fix the test expectation if the code dedupes, then find and remove the order/shared-state dependency that makes them flaky.
+122. Loco red test (XF report): render::ddl::golden ddl_text_matches_the_golden_transcript fails on the base. Find the commit that changed the DDL text; re-record the golden only if the new DDL is the Rails-correct one (coordinate with XE items 48/50).
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
