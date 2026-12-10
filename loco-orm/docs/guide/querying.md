@@ -8061,3 +8061,16 @@ assert!(db.pool_status().size >= 3);
 ```
 
 The jitter is drawn once per pool, not per connection. Test: `loco-orm/tests/sr_pool_preconnect.rs`.
+
+## 482. connected_to(role) (SR, D1652)
+
+Rails `connected_to(role: :reading)` as a value: `db.connected_to(Role::Reading)` is an executor
+that reads from the replica pool (the primary when none is configured) and refuses writes.
+`Role::Writing` is the primary. Neither is `Primary`, so typed writes go through the plain `Db`.
+
+```rust
+let reading = db.connected_to(Role::Reading);
+let n = Post::query().count(&reading).await?; // answered by the replica
+```
+
+Test: `loco-orm/tests/sr_connected_to.rs`.

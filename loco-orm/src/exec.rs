@@ -1481,6 +1481,17 @@ impl Db {
         Replica { db: self.clone() }
     }
 
+    /// Rails `connected_to(role:)`: an executor bound to a role. `Role::Writing` is the
+    /// primary; `Role::Reading` is the replica pool (the primary when no `replica_url` was
+    /// given) and refuses every write, as a `connected_to(role: :reading)` block does.
+    #[must_use]
+    pub fn connected_to(&self, role: Role) -> RoleDb {
+        RoleDb {
+            db: self.clone(),
+            role,
+        }
+    }
+
     /// Take one dedicated connection out of the pool.
     pub async fn acquire(&self) -> Result<Connection> {
         let conn = {
@@ -1941,6 +1952,73 @@ impl Executor for Replica {
     fn __execute(&self, _statement: Statement) -> impl Future<Output = Result<u64>> + Send {
         // Nothing that changes rows is sent through a replica.
         async move { Err(Error::ReadOnly) }
+    }
+}
+
+/// A database role (Rails `connected_to(role:)`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Role {
+    /// The primary: reads and writes.
+    Writing,
+    /// The replica: reads only.
+    Reading,
+}
+
+/// An executor bound to a [`Role`]; see [`Db::connected_to`]. It is not `Primary`, so a
+/// typed write needs the plain `Db`; a statement that changes rows sent through the
+/// `Reading` role is `Error::ReadOnly`.
+#[derive(Clone)]
+pub struct RoleDb {
+    db: Db,
+    role: Role,
+}
+
+impl RoleDb {
+    /// The role this executor is bound to.
+    #[must_use]
+    pub const fn role(&self) -> Role {
+        self.role
+    }
+}
+
+impl sealed::Sealed for RoleDb {}
+impl Executor for RoleDb {
+    fn dialect(&self) -> Dialect {
+        self.db.inner.dialect
+    }
+    fn now(&self) -> Timestamp {
+        self.db.now()
+    }
+    fn __report(&self, uses: &[crate::ast::AssociationUse]) -> Result<()> {
+        self.db.inner.hooks.report(uses)
+    }
+    fn __instantiated(&self, model: &'static str, count: usize) {
+        self.db.inner.hooks.instantiated(model, count);
+    }
+    fn __target_verified(&self, key: &str) -> bool {
+        self.db.inner.hooks.target_verified(key)
+    }
+    fn __verified(&self, key: String) {
+        self.db.inner.hooks.verify_target(key);
+    }
+    fn __hooks(&self) -> Option<&Arc<Hooks>> {
+        Some(&self.db.inner.hooks)
+    }
+    fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
+        async move {
+            match self.role {
+                Role::Writing => self.db.__fetch(statement).await,
+                Role::Reading => self.db.replica().__fetch(statement).await,
+            }
+        }
+    }
+    fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
+        async move {
+            match self.role {
+                Role::Writing => self.db.__execute(statement).await,
+                Role::Reading => Err(Error::ReadOnly),
+            }
+        }
     }
 }
 
