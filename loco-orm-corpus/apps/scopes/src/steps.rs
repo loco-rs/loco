@@ -267,7 +267,13 @@ async fn s17(db: &Db) -> Value {
     let b = Article::query()
         .filter(Article::status.eq("draft"))
         .create_with(Article::new().views(7))
-        .create(Article::new().author_id(aid(2)).title("Lima").created_at(now()), db)
+        .create(
+            Article::new()
+                .author_id(aid(2))
+                .title("Lima")
+                .created_at(now()),
+            db,
+        )
         .await
         .unwrap();
     json!({
@@ -291,7 +297,10 @@ async fn s18(db: &Db) -> Value {
         .sum(Article::views, db)
         .await
         .unwrap();
-    let removed = Article::filter(Article::status.eq("draft")).delete_all(db).await.unwrap();
+    let removed = Article::filter(Article::status.eq("draft"))
+        .delete_all(db)
+        .await
+        .unwrap();
     json!({
         "archived": ids(Article::query().filter(Article::views.eq(1)), db).await,
         "deleted_draft_views": deleted_draft_views,

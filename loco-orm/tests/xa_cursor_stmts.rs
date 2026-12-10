@@ -23,7 +23,10 @@ pub struct Person {
 #[tokio::test]
 async fn a_custom_cursor_reads_one_statement_per_batch() {
     for db in common::dbs("xa_cursor_stmts").await {
-        raw::execute("DROP TABLE IF EXISTS xa_people").run(&db).await.unwrap();
+        raw::execute("DROP TABLE IF EXISTS xa_people")
+            .run(&db)
+            .await
+            .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
             "id bigserial PRIMARY KEY"
         } else {
@@ -35,8 +38,21 @@ async fn a_custom_cursor_reads_one_statement_per_batch() {
         .run(&db)
         .await
         .unwrap();
-        for (team, name) in [(2, "a"), (1, "b"), (2, "c"), (1, "d"), (3, "e"), (3, "f"), (1, "g")] {
-            Person::new().team(team).name(name).create(&db).await.unwrap();
+        for (team, name) in [
+            (2, "a"),
+            (1, "b"),
+            (2, "c"),
+            (1, "d"),
+            (3, "e"),
+            (3, "f"),
+            (1, "g"),
+        ] {
+            Person::new()
+                .team(team)
+                .name(name)
+                .create(&db)
+                .await
+                .unwrap();
         }
         let seen = Arc::new(Mutex::new(0_u32));
         let sink = Arc::clone(&seen);
@@ -52,7 +68,10 @@ async fn a_custom_cursor_reads_one_statement_per_batch() {
             })
             .await
             .unwrap();
-        assert_eq!(batches, vec![vec!["b", "d", "g"], vec!["a", "c", "e"], vec!["f"]]);
+        assert_eq!(
+            batches,
+            vec![vec!["b", "d", "g"], vec!["a", "c", "e"], vec!["f"]]
+        );
         // Three batches, three reads: the walk stops after the short batch.
         assert_eq!(*seen.lock().unwrap(), 3);
     }

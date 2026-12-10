@@ -62,8 +62,15 @@ pub struct Item {
 #[tokio::test]
 async fn a_type_decides_what_a_change_is() {
     for db in common::dbs("xa_attrtypes").await {
-        raw::execute("DROP TABLE IF EXISTS xa_attr_items").run(&db).await.unwrap();
-        let id = if db.dialect() == Dialect::Postgres { "id bigserial PRIMARY KEY" } else { "id INTEGER PRIMARY KEY AUTOINCREMENT" };
+        raw::execute("DROP TABLE IF EXISTS xa_attr_items")
+            .run(&db)
+            .await
+            .unwrap();
+        let id = if db.dialect() == Dialect::Postgres {
+            "id bigserial PRIMARY KEY"
+        } else {
+            "id INTEGER PRIMARY KEY AUTOINCREMENT"
+        };
         raw::execute(&format!("CREATE TABLE xa_attr_items ({id}, code varchar(20) NOT NULL, other varchar(20), price bigint NOT NULL)"))
             .run(&db)
             .await
@@ -75,16 +82,30 @@ async fn a_type_decides_what_a_change_is() {
             .await
             .unwrap();
         // Same value in another case: no change (Rails `changed?` of the type).
-        assert!(!item.change().code(Attr("ABC".to_owned())).will_save_change_to(Item::code));
+        assert!(!item
+            .change()
+            .code(Attr("ABC".to_owned()))
+            .will_save_change_to(Item::code));
         assert!(!item.change().code(Attr("ABC".to_owned())).is_changed());
         // A different value is.
-        assert!(item.change().code(Attr("xyz".to_owned())).will_save_change_to(Item::code));
+        assert!(item
+            .change()
+            .code(Attr("xyz".to_owned()))
+            .will_save_change_to(Item::code));
         // NULL to a value, and the default comparison of another type.
-        assert!(item.change().other(Some(Attr("a".to_owned()))).will_save_change_to(Item::other));
+        assert!(item
+            .change()
+            .other(Some(Attr("a".to_owned())))
+            .will_save_change_to(Item::other));
         assert!(!item.change().price(Attr(100)).is_changed());
         assert!(item.change().price(Attr(101)).is_changed());
         // The record is written with what was assigned when it does change.
-        let saved = item.change().code(Attr("XYZ".to_owned())).update(&db).await.unwrap();
+        let saved = item
+            .change()
+            .code(Attr("XYZ".to_owned()))
+            .update(&db)
+            .await
+            .unwrap();
         assert_eq!(saved.code.0, "XYZ");
 
         // An expression read through the attribute type: `price * 2` is a `Cents`.

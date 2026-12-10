@@ -9,8 +9,8 @@ mod common;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::Dialect;
 use loco_orm::types::{Attr, AttributeInput, AttributeType};
+use loco_orm::Dialect;
 
 pub struct Cents;
 
@@ -45,7 +45,10 @@ pub struct Item {
 }
 
 async fn setup(db: &Db) {
-    raw::execute("DROP TABLE IF EXISTS xa_items").run(db).await.unwrap();
+    raw::execute("DROP TABLE IF EXISTS xa_items")
+        .run(db)
+        .await
+        .unwrap();
     let id = if db.dialect() == Dialect::Postgres {
         "id bigserial PRIMARY KEY"
     } else {
@@ -76,7 +79,10 @@ async fn normalized_assignment_equal_to_the_stored_value_is_not_a_change() {
         let other = item.change().name(" Anvil  Pro ");
         assert!(other.will_save_change_to(Item::name));
         let saved = other.update_saved(&db).await.unwrap();
-        assert_eq!(saved.saved_change_to(Item::name), Some((Some("Anvil".to_owned()), Some("Anvil Pro".to_owned()))));
+        assert_eq!(
+            saved.saved_change_to(Item::name),
+            Some((Some("Anvil".to_owned()), Some("Anvil Pro".to_owned())))
+        );
     }
 }
 

@@ -1118,8 +1118,17 @@ pub trait Compare: IntoExpr {
                 }
             }
             (true, true) => is_null(expr),
-            (false, false) => Node::In { expr: Box::new(expr), list, negated: false },
-            (false, true) => Node::In { expr: Box::new(expr.clone()), list, negated: false }.or(is_null(expr)),
+            (false, false) => Node::In {
+                expr: Box::new(expr),
+                list,
+                negated: false,
+            },
+            (false, true) => Node::In {
+                expr: Box::new(expr.clone()),
+                list,
+                negated: false,
+            }
+            .or(is_null(expr)),
         };
         Cond::from_node(node)
     }

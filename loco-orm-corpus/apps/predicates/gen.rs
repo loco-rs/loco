@@ -25,8 +25,12 @@ pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error>
     let mut tx = c.begin().await?;
     for (id, a, b, name) in ITEMS {
         sqlx::query("INSERT INTO items (id, a, b, name) VALUES (?,?,?,?)")
-            .bind(id).bind(a).bind(b).bind(name)
-            .execute(&mut *tx).await?;
+            .bind(id)
+            .bind(a)
+            .bind(b)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     Ok(())

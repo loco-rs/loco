@@ -1,11 +1,11 @@
 //! LMS, Loco side (KPI16, D937). `lms setup <sqlite-path>` runs the migrations and gen.rs;
 //! `lms run <sqlite-path|url> [L01 ..]` prints one `{"step","value"}` line per step.
 
-#[path = "../../stats.rs"]
-mod stats;
 #[path = "../gen.rs"]
 mod r#gen;
 mod schema;
+#[path = "../../stats.rs"]
+mod stats;
 mod steps;
 
 #[tokio::main]

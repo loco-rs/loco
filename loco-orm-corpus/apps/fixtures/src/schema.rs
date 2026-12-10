@@ -108,7 +108,10 @@ fn erb(expr: &str) -> loco_orm::Result<String> {
     }
     for op in ['+', '*'] {
         if let Some((a, b)) = expr.split_once(op) {
-            let (a, b): (i64, i64) = (a.trim().parse().map_err(bad)?, b.trim().parse().map_err(bad)?);
+            let (a, b): (i64, i64) = (
+                a.trim().parse().map_err(bad)?,
+                b.trim().parse().map_err(bad)?,
+            );
             return Ok(if op == '+' { a + b } else { a * b }.to_string());
         }
     }

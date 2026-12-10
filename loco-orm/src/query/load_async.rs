@@ -237,7 +237,11 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
     }
 
     /// Start `MIN(expr)` in the background (Rails `async_minimum`).
-    pub fn minimum_async<'a, X, I, E>(self, expr: X, db: &'a E) -> Result<Loading<'a, Option<X::Type>>>
+    pub fn minimum_async<'a, X, I, E>(
+        self,
+        expr: X,
+        db: &'a E,
+    ) -> Result<Loading<'a, Option<X::Type>>>
     where
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: Send + 'static,
@@ -251,7 +255,11 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
     }
 
     /// Start `MAX(expr)` in the background (Rails `async_maximum`).
-    pub fn maximum_async<'a, X, I, E>(self, expr: X, db: &'a E) -> Result<Loading<'a, Option<X::Type>>>
+    pub fn maximum_async<'a, X, I, E>(
+        self,
+        expr: X,
+        db: &'a E,
+    ) -> Result<Loading<'a, Option<X::Type>>>
     where
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: Send + 'static,
@@ -311,4 +319,3 @@ impl<S: Send + 'static, T: Send + 'static> crate::query::Select<S, T> {
         Ok(spawn_or_lazy!(db, |ex| self.first(ex).await))
     }
 }
-

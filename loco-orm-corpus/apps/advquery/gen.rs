@@ -22,11 +22,16 @@ const EMPLOYEES: &[(i64, i64, &str, &str, i64, Option<i64>, i64)] = &[
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (id, name) in DEPTS {
         sqlx::query("INSERT INTO depts (id, name) VALUES (?,?)")
-            .bind(id).bind(name).execute(&mut *tx).await?;
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
     for (id, dept, name, role, salary, manager, active) in EMPLOYEES {
         sqlx::query("INSERT INTO employees (id, dept_id, name, role, salary, manager_id, active) VALUES (?,?,?,?,?,?,?)")

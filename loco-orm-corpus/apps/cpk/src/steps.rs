@@ -66,7 +66,10 @@ async fn c01(db: &Db) -> Value {
 
 /// C02 find with an array of keys: request order; a missing one raises.
 async fn c02(db: &Db) -> Value {
-    let rows = Order::query().find_many([(1, 1), (2, 2), (1, 3)], db).await.unwrap();
+    let rows = Order::query()
+        .find_many([(1, 1), (2, 2), (1, 3)], db)
+        .await
+        .unwrap();
     let missing = match Order::query().find_many([(1, 1), (9, 9)], db).await {
         Ok(_) => Value::Null,
         Err(e) => json!(e.label()),
@@ -85,7 +88,11 @@ async fn c03(db: &Db) -> Value {
 /// C04 id, to_param and key of a composite-key record; ids.
 async fn c04(db: &Db) -> Value {
     let o = Order::find((2, 1), db).await.unwrap();
-    let ids = Order::query().order_by((Order::shop_id, Order::id)).ids(db).await.unwrap();
+    let ids = Order::query()
+        .order_by((Order::shop_id, Order::id))
+        .ids(db)
+        .await
+        .unwrap();
     json!({
         "id": [o.shop_id, o.id],
         "param": o.to_param(),
@@ -164,7 +171,12 @@ async fn c09(db: &Db) -> Value {
 /// C10 update by key.
 async fn c10(db: &Db) -> Value {
     let o = Order::find((1, 3), db).await.unwrap();
-    o.change().status("paid").total(45).update(db).await.unwrap();
+    o.change()
+        .status("paid")
+        .total(45)
+        .update(db)
+        .await
+        .unwrap();
     let now = Order::find((1, 3), db).await.unwrap();
     json!({
         "now": {"status": now.status, "total": now.total},
@@ -201,7 +213,12 @@ async fn c12(db: &Db) -> Value {
 
 /// C13 destroy by key.
 async fn c13(db: &Db) -> Value {
-    Book::find((13, 1), db).await.unwrap().delete(db).await.unwrap();
+    Book::find((13, 1), db)
+        .await
+        .unwrap()
+        .delete(db)
+        .await
+        .unwrap();
     json!({
         "exists": Book::query().contains((13, 1), db).await.unwrap(),
         "count": Book::query().count(db).await.unwrap(),
@@ -210,7 +227,12 @@ async fn c13(db: &Db) -> Value {
 
 /// C14 dependent delete follows the composite foreign key.
 async fn c14(db: &Db) -> Value {
-    Order::find((1, 1), db).await.unwrap().delete(db).await.unwrap();
+    Order::find((1, 1), db)
+        .await
+        .unwrap()
+        .delete(db)
+        .await
+        .unwrap();
     json!({
         "order": Order::query().contains((1, 1), db).await.unwrap(),
         "books": Book::filter(Book::shop_id.eq(1) & Book::order_id.eq(1)).count(db).await.unwrap(),
@@ -220,7 +242,11 @@ async fn c14(db: &Db) -> Value {
 
 macro_rules! order_row {
     ($shop:expr, $id:expr, $status:expr, $total:expr) => {
-        Order::new().shop_id($shop).id($id).status($status).total($total)
+        Order::new()
+            .shop_id($shop)
+            .id($id)
+            .status($status)
+            .total($total)
     };
 }
 
@@ -265,7 +291,12 @@ async fn c16(db: &Db) -> Value {
 /// C17 query_constraints: the row is addressed by (shop_id, id).
 async fn c17(db: &Db) -> Value {
     let item = Item::find(Id::from(1), db).await.unwrap();
-    Item::filter(Item::id.eq(Id::from(1))).change().shop_id(9).update_all(db).await.unwrap();
+    Item::filter(Item::id.eq(Id::from(1)))
+        .change()
+        .shop_id(9)
+        .update_all(db)
+        .await
+        .unwrap();
     let _ = item.change().name("changed").update(db).await;
     let now = Item::find(Id::from(1), db).await.unwrap();
     json!({
@@ -284,8 +315,10 @@ async fn c18(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let by_shop: serde_json::Map<String, Value> =
-        by_shop.into_iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
+    let by_shop: serde_json::Map<String, Value> = by_shop
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), json!(v)))
+        .collect();
     json!({
         "yes": Order::query().contains((1, 2), db).await.unwrap(),
         "no": Order::query().contains((9, 9), db).await.unwrap(),

@@ -37,10 +37,12 @@ async fn a_signed_id_is_expired_at_its_expiry_instant() {
     )
     .await
     .unwrap();
-    raw::execute("CREATE TABLE xa_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)")
-        .run(&db)
-        .await
-        .unwrap();
+    raw::execute(
+        "CREATE TABLE xa_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)",
+    )
+    .run(&db)
+    .await
+    .unwrap();
     let person = Person::new().name("a").create(&db).await.unwrap();
     let sid = person
         .signed_id_with(&db, Signing::new().expires_in(Duration::from_secs(3600)))
@@ -54,7 +56,11 @@ async fn a_signed_id_is_expired_at_its_expiry_instant() {
 
 #[test]
 fn password_validations_follow_has_secure_password() {
-    let input = |password, confirmation, challenge| PasswordInput { password, confirmation, challenge };
+    let input = |password, confirmation, challenge| PasswordInput {
+        password,
+        confirmation,
+        challenge,
+    };
     // no digest: "can't be blank"
     assert_eq!(
         validate_password(None, None, input(None, None, None)),
@@ -75,9 +81,18 @@ fn password_validations_follow_has_secure_password() {
     );
     // a challenge must match the stored digest
     let stored = loco_orm::password::digest_for_tests("current", 4);
-    assert!(validate_password(Some("d"), Some(&stored), input(Some("new"), None, Some("current"))).is_empty());
+    assert!(validate_password(
+        Some("d"),
+        Some(&stored),
+        input(Some("new"), None, Some("current"))
+    )
+    .is_empty());
     assert_eq!(
-        validate_password(Some("d"), Some(&stored), input(Some("new"), None, Some("wrong"))),
+        validate_password(
+            Some("d"),
+            Some(&stored),
+            input(Some("new"), None, Some("wrong"))
+        ),
         vec![("password_challenge", "is invalid")]
     );
     assert_eq!(

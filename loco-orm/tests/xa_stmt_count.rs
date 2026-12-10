@@ -49,7 +49,10 @@ fn data(seen: &Arc<Mutex<Vec<String>>>) -> Vec<String> {
 #[tokio::test]
 async fn an_in_list_lookup_is_one_statement_and_an_upsert_reflects_once() {
     for db in common::dbs("xa_stmt_counts").await {
-        raw::execute("DROP TABLE IF EXISTS xa_counts").run(&db).await.unwrap();
+        raw::execute("DROP TABLE IF EXISTS xa_counts")
+            .run(&db)
+            .await
+            .unwrap();
         let id = if db.dialect() == Dialect::Postgres {
             "id bigserial PRIMARY KEY"
         } else {
@@ -62,7 +65,12 @@ async fn an_in_list_lookup_is_one_statement_and_an_upsert_reflects_once() {
         .await
         .unwrap();
         for (code, hits) in [("a", 1), ("b", 2), ("c", 3)] {
-            Count::new().code(code).hits(hits).create(&db).await.unwrap();
+            Count::new()
+                .code(code)
+                .hits(hits)
+                .create(&db)
+                .await
+                .unwrap();
         }
         let seen = watch(&db);
         let rows = Count::filter(Count::code.in_list(["a", "c"]))
@@ -80,7 +88,11 @@ async fn an_in_list_lookup_is_one_statement_and_an_upsert_reflects_once() {
             .await
             .unwrap();
         let first = data(&seen);
-        assert_eq!(first.len(), 1, "the first upsert is one data statement: {first:?}");
+        assert_eq!(
+            first.len(),
+            1,
+            "the first upsert is one data statement: {first:?}"
+        );
         let before = seen.lock().unwrap().len();
         Count::upsert(Count::new().code("b").hits(20))
             .on_conflict(Count::code)
@@ -89,6 +101,10 @@ async fn an_in_list_lookup_is_one_statement_and_an_upsert_reflects_once() {
             .await
             .unwrap();
         let after: Vec<String> = seen.lock().unwrap()[before..].to_vec();
-        assert_eq!(after.len(), 1, "the second upsert reflects nothing: {after:?}");
+        assert_eq!(
+            after.len(),
+            1,
+            "the second upsert reflects nothing: {after:?}"
+        );
     }
 }

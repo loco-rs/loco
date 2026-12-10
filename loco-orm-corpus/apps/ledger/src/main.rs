@@ -1,12 +1,12 @@
 //! Ledger, Loco side (PLAN 5A.3). `ledger setup <sqlite-path>` runs the migrations and gen.rs;
 //! `ledger run <sqlite-path> [G01 ..]` prints one `{"step","value"}` line per step.
 
-#[path = "../../stats.rs"]
-mod stats;
 #[path = "../gen.rs"]
 mod r#gen;
 mod posting;
 mod schema;
+#[path = "../../stats.rs"]
+mod stats;
 mod steps;
 mod steps_c;
 
