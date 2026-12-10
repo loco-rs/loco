@@ -301,18 +301,6 @@ async fn h06(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let ext = (
-        base()
-            .filter(Num::tag.eq("big"))
-            .maximum(Num::big, db)
-            .await
-            .unwrap(),
-        base()
-            .filter(Num::tag.eq("big"))
-            .minimum(Num::big, db)
-            .await
-            .unwrap(),
-    );
     let around = base()
         .filter(Num::big.between(i64::MAX - 1, i64::MAX))
         .count(db)
@@ -347,12 +335,79 @@ async fn h06(db: &Db) -> Value {
         .update_all(db)
         .await
         .map_err(err);
-    let after: Vec<(Option<i64>, i16, Option<i32>)> = base()
-        .order_by(Num::id)
-        .select((Num::big, Num::tiny, Num::mid))
+    // SQLite keeps `tiny + 1` = 32768 in a smallint column (Rails reads it back): read the three columns at 64 bits, as a
+    // typed `i16` cannot hold what the database held.
+    let id_list = ids
+        .iter()
+        .map(|i| i.into_inner().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let after: Vec<Value> = if db.dialect() == loco_orm::Dialect::Sqlite {
+        // `big + 1` past `i64::MAX` is a REAL in SQLite; Rails reads the float as an Integer (9223372036854775808), which no `i64`
+        // holds, so a REAL is printed as the integer it is.
+        let rows: Vec<(Option<i64>, i64, Option<i64>, String, Option<f64>)> = raw::query(&format!(
+            "SELECT big, tiny, mid, typeof(big), CAST(big AS REAL) FROM nums WHERE id IN ({id_list}) ORDER BY id"
+        ))
         .all(db)
         .await
         .unwrap();
+        rows.into_iter()
+            .map(|(big, tiny, mid, kind, real)| {
+                let big = match (kind.as_str(), real) {
+                    ("real", Some(f)) => serde_json::from_str::<Value>(&format!("{f:.0}")).unwrap(),
+                    _ => json!(big),
+                };
+                json!([big, tiny, mid])
+            })
+            .collect()
+    } else {
+        let rows: Vec<(Option<i64>, i64, Option<i64>)> = raw::query(&format!(
+            "SELECT big, tiny, mid FROM nums WHERE id IN ({id_list}) ORDER BY id"
+        ))
+        .all(db)
+        .await
+        .unwrap();
+        rows.into_iter().map(|(a, b, c)| json!([a, b, c])).collect()
+    };
+    // The largest `big`: past `i64::MAX` SQLite holds a REAL, which Rails reads as the Integer 9223372036854775808 (no `i64` holds it).
+    let big_ids = ids
+        .iter()
+        .map(|i| i.into_inner().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let (max_big, min_big): (Value, Value) = if db.dialect() != loco_orm::Dialect::Sqlite {
+        (
+            json!(base()
+                .filter(Num::tag.eq("big"))
+                .maximum(Num::big, db)
+                .await
+                .unwrap()),
+            json!(base()
+                .filter(Num::tag.eq("big"))
+                .minimum(Num::big, db)
+                .await
+                .unwrap()),
+        )
+    } else {
+        let rows: Vec<(Option<i64>, Option<String>, Option<f64>)> = raw::query(&format!(
+            "SELECT MAX(big), typeof(MAX(big)), CAST(MAX(big) AS REAL) FROM nums WHERE tag = 'big' AND id IN ({big_ids})"
+        ))
+        .all(db)
+        .await
+        .unwrap();
+        let (v, kind, real) = &rows[0];
+        let max = match (kind.as_deref(), real) {
+            (Some("real"), Some(f)) => serde_json::from_str::<Value>(&format!("{f:.0}")).unwrap(),
+            _ => json!(v),
+        };
+        let min = base()
+            .filter(Num::tag.eq("big"))
+            .minimum(Num::big, db)
+            .await
+            .unwrap();
+        (max, json!(min))
+    };
+    let ext = (max_big, min_big);
     json!({"bigs": bigs_back, "max": ext.0, "min": ext.1, "around": around,
            "pair_sum": pair.map(|v| v.to_string()),
            "over": over.err(), "under": under.err(),

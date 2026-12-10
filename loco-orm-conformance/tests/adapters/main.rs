@@ -10,6 +10,13 @@
     clippy::type_complexity
 )]
 
+mod adapter;
+mod database_statements;
+mod pg_numbers;
+mod pg_quoting;
+mod pg_uuid;
+mod sqlite3_adapter;
+mod sqlite3_adapter_reflect;
 mod sqlite3_quoting;
 mod postgresql_enum;
 mod postgresql_postgresql_adapter;

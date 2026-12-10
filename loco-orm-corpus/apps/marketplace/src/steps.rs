@@ -349,7 +349,7 @@ async fn m16(db: &Db) -> Value {
         .create(db)
         .await;
     match made {
-        Ok(l) => json!({"stored": dec(l.price, 2)}),
+        Ok(l) => json!({"stored": dec(Listing::find(l.id, db).await.unwrap().price, 2)}),
         // The corpus label is `out_of_range`; Loco names the variant `value_out_of_range`.
         Err(e) => json!({"error": e.label().replace("value_out_of_range", "out_of_range")}),
     }

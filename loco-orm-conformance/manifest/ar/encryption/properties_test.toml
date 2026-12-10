@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_behaves_like_a_hash"
 class = "ActiveRecord::EncryptionPropertiesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__properties__test_defines_custom_accessors_for_some_default_properties"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_defines_custom_accessors_for_some_default_properties"
 class = "ActiveRecord::EncryptionPropertiesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__properties__test_raises_encryptedcontentintegrity_when_trying_to_override_properties"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_raises_EncryptedContentIntegrity_when_trying_to_override_properties"
 class = "ActiveRecord::EncryptionPropertiesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__properties__test_add_will_add_all_the_properties_passed"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_add_will_add_all_the_properties_passed"
 class = "ActiveRecord::EncryptionPropertiesTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__properties__test_validate_allowed_types_on_creation"

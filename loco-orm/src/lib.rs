@@ -60,6 +60,7 @@ pub use types::cast;
 pub mod pool_settings;
 pub mod present;
 pub mod query;
+pub mod query_assertions;
 pub mod query_logs;
 pub mod rails_time;
 pub mod raw;

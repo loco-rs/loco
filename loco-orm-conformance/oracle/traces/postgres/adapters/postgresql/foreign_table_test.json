@@ -1,0 +1,759 @@
+{
+  "file": "test/cases/adapters/postgresql/foreign_table_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_attribute_names",
+      "class": "ForeignTableTest",
+      "name": "test_attribute_names",
+      "line": 75,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "id",
+            "name"
+          ],
+          "value": [
+            "id",
+            "name"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"professors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Professor Create",
+              "binds": [
+                "Nicola"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"postgres_fdw\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE USER MAPPING FOR CURRENT_USER\n  SERVER foreign_server\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE FOREIGN TABLE foreign_professors (\n  id    int,\n  name  character varying NOT NULL\n) SERVER foreign_server OPTIONS (\n  table_name 'professors'\n)\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 26
+    },
+    {
+      "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_attributes",
+      "class": "ForeignTableTest",
+      "name": "test_attributes",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "id": 7,
+            "name": "Nicola"
+          },
+          "value": {
+            "id": 7,
+            "name": "Nicola"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"professors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Professor Create",
+              "binds": [
+                "Nicola"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"postgres_fdw\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE USER MAPPING FOR CURRENT_USER\n  SERVER foreign_server\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE FOREIGN TABLE foreign_professors (\n  id    int,\n  name  character varying NOT NULL\n) SERVER foreign_server OPTIONS (\n  table_name 'professors'\n)\n",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"foreign_professors\".* FROM \"foreign_professors\" WHERE \"foreign_professors\".\"id\" = $1 LIMIT $2",
+              "name": "ForeignTableTest::ForeignProfessorWithPk Load",
+              "binds": [
+                7,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected.id",
+            "value.id"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 26
+    },
+    {
+      "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_delete_record",
+      "class": "ForeignTableTest",
+      "name": "test_delete_record",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "ForeignProfessor.count",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"professors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Professor Create",
+              "binds": [
+                "Nicola"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"postgres_fdw\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE USER MAPPING FOR CURRENT_USER\n  SERVER foreign_server\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE FOREIGN TABLE foreign_professors (\n  id    int,\n  name  character varying NOT NULL\n) SERVER foreign_server OPTIONS (\n  table_name 'professors'\n)\n",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"foreign_professors\".* FROM \"foreign_professors\" WHERE \"foreign_professors\".\"id\" = $1 LIMIT $2",
+              "name": "ForeignTableTest::ForeignProfessorWithPk Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"foreign_professors\"",
+              "name": "ForeignTableTest::ForeignProfessor Count"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DELETE FROM \"foreign_professors\" WHERE \"foreign_professors\".\"id\" = $1",
+              "name": "ForeignTableTest::ForeignProfessorWithPk Destroy",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM \"foreign_professors\"",
+              "name": "ForeignTableTest::ForeignProfessor Count"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "inner[1].value"
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 32
+    },
+    {
+      "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_does_not_have_a_primary_key",
+      "class": "ForeignTableTest",
+      "name": "test_does_not_have_a_primary_key",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"professors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Professor Create",
+              "binds": [
+                "Nicola"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"postgres_fdw\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE USER MAPPING FOR CURRENT_USER\n  SERVER foreign_server\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE FOREIGN TABLE foreign_professors (\n  id    int,\n  name  character varying NOT NULL\n) SERVER foreign_server OPTIONS (\n  table_name 'professors'\n)\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 26
+    },
+    {
+      "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_foreign_table_exists",
+      "class": "ForeignTableTest",
+      "name": "test_foreign_table_exists",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"professors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Professor Create",
+              "binds": [
+                "Nicola"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"postgres_fdw\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE USER MAPPING FOR CURRENT_USER\n  SERVER foreign_server\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE FOREIGN TABLE foreign_professors (\n  id    int,\n  name  character varying NOT NULL\n) SERVER foreign_server OPTIONS (\n  table_name 'professors'\n)\n",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 30
+    },
+    {
+      "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_foreign_tables",
+      "class": "ForeignTableTest",
+      "name": "test_foreign_tables",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "foreign_professors"
+          ],
+          "value": [
+            "foreign_professors"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"professors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Professor Create",
+              "binds": [
+                "Nicola"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"postgres_fdw\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE USER MAPPING FOR CURRENT_USER\n  SERVER foreign_server\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE FOREIGN TABLE foreign_professors (\n  id    int,\n  name  character varying NOT NULL\n) SERVER foreign_server OPTIONS (\n  table_name 'professors'\n)\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 27
+    },
+    {
+      "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_foreign_tables_are_valid_data_sources",
+      "class": "ForeignTableTest",
+      "name": "test_foreign_tables_are_valid_data_sources",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"professors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Professor Create",
+              "binds": [
+                "Nicola"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"postgres_fdw\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE USER MAPPING FOR CURRENT_USER\n  SERVER foreign_server\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE FOREIGN TABLE foreign_professors (\n  id    int,\n  name  character varying NOT NULL\n) SERVER foreign_server OPTIONS (\n  table_name 'professors'\n)\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 27
+    },
+    {
+      "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_insert_record",
+      "class": "ForeignTableTest",
+      "name": "test_insert_record",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Leonardo",
+          "value": "Leonardo",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"professors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Professor Create",
+              "binds": [
+                "Nicola"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"postgres_fdw\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE USER MAPPING FOR CURRENT_USER\n  SERVER foreign_server\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE FOREIGN TABLE foreign_professors (\n  id    int,\n  name  character varying NOT NULL\n) SERVER foreign_server OPTIONS (\n  table_name 'professors'\n)\n",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"foreign_professors\" (\"id\", \"name\") VALUES ($1, $2) RETURNING \"id\"",
+              "name": "ForeignTableTest::ForeignProfessorWithPk Create",
+              "binds": [
+                100,
+                "Leonardo"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"foreign_professors\".* FROM \"foreign_professors\" ORDER BY \"foreign_professors\".\"id\" DESC LIMIT $1",
+              "name": "ForeignTableTest::ForeignProfessorWithPk Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 26
+    },
+    {
+      "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_table_exists",
+      "class": "ForeignTableTest",
+      "name": "test_table_exists",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"professors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Professor Create",
+              "binds": [
+                "Nicola"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"postgres_fdw\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE USER MAPPING FOR CURRENT_USER\n  SERVER foreign_server\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE FOREIGN TABLE foreign_professors (\n  id    int,\n  name  character varying NOT NULL\n) SERVER foreign_server OPTIONS (\n  table_name 'professors'\n)\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 27
+    },
+    {
+      "id": "test/cases/adapters/postgresql/foreign_table_test.rb::ForeignTableTest#test_update_record",
+      "class": "ForeignTableTest",
+      "name": "test_update_record",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Albert",
+          "value": "Albert",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"professors\" (\"name\") VALUES ($1) RETURNING \"id\"",
+              "name": "Professor Create",
+              "binds": [
+                "Nicola"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"postgres_fdw\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE SERVER foreign_server\n  FOREIGN DATA WRAPPER postgres_fdw\n  OPTIONS (dbname 'orm_oracle_w1_2')\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE USER MAPPING FOR CURRENT_USER\n  SERVER foreign_server\n",
+              "name": null
+            },
+            {
+              "sql": "CREATE FOREIGN TABLE foreign_professors (\n  id    int,\n  name  character varying NOT NULL\n) SERVER foreign_server OPTIONS (\n  table_name 'professors'\n)\n",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"foreign_professors\".* FROM \"foreign_professors\" WHERE \"foreign_professors\".\"id\" = $1 LIMIT $2",
+              "name": "ForeignTableTest::ForeignProfessorWithPk Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"foreign_professors\" SET \"name\" = $1 WHERE \"foreign_professors\".\"id\" = $2",
+              "name": "ForeignTableTest::ForeignProfessorWithPk Update",
+              "binds": [
+                "Albert",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"foreign_professors\".* FROM \"foreign_professors\" WHERE \"foreign_professors\".\"id\" = $1 LIMIT $2",
+              "name": "ForeignTableTest::ForeignProfessorWithPk Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 26
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

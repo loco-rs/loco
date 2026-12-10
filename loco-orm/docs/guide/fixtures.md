@@ -218,3 +218,26 @@ let per_db: Vec<(&str, usize)> = fx.load_each(&[("main", db_a), ("shard", db_b)]
 already loaded and unchanged; `invalidate()` makes the next load write again. `get_all::<Model, _>(&["david", "steve"], &db)`
 returns several labelled rows in the order given, and `identify_uuid(label)` is Rails' uuid for a
 fixture label on a uuid primary key.
+
+## 571. Asserting on the statements a block sends: `assert_queries_count` (D2702)
+
+Rails' `assert_queries_count`, `assert_no_queries`, `assert_queries_match` and `assert_no_queries_match` are in
+`loco_orm::query_assertions`. Each takes the pool and the block as a future, runs the block and panics, with Rails'
+message, when the statements do not fit: `1 instead of 2 queries were executed.` Query-cache answers and introspection
+(`SCHEMA`) statements are not counted. A `&str` pattern matches as a substring; a closure `|sql: &str| bool` matches
+anything. The `check_*` forms return the failure as a `String` instead of panicking, for a test of the assertion itself.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*, query_assertions::*};
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+# loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?;
+// A read sends one statement.
+assert_queries_count(&db, 1, async { let _ = Book::query().first(&db).await; }).await;
+// Rails `assert_no_queries { .. }`: nothing was sent.
+assert_no_queries(&db, async {}).await;
+// Only the matching statements count.
+assert_queries_match(&db, "SELECT", Some(1), async { let _ = Book::query().first(&db).await; }).await;
+assert_no_queries_match(&db, "ORDER BY title", async { let _ = Book::query().first(&db).await; }).await;
+# Ok(()) }
+```

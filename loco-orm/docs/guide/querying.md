@@ -1941,7 +1941,7 @@ let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
 
 // Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
 let mut posts = Post::filter(Post::author_id.eq(Id::new(1))).load_async(db);
-let mut count = Post::query().count_async(db);
+let mut count = Post::query().count_async(db)?;
 let (rows, count) = tokio::join!(posts.get(), count.get());
 # Ok(()) }
 ```
@@ -2990,8 +2990,8 @@ zero), so round in Rust first when the stored number must match what was shown.
 ## 235. Joining back to the table you started from
 
 `Author.joins(books: :author)` and `Employee.joins(:manager)` read a table twice. Rails names
-the second read for you; so does `join`: it is read under an alias (`<table>_1`), so the statement
-is valid and the join still narrows the rows.
+the second read for you; so does `join`: it is read under the alias Rails gives it (`<association>_<table>`,
+`managers_employees`), so the statement is valid and the join still narrows the rows.
 
 ```rust
 # use loco_orm::guide::bookstore::*;
@@ -2999,9 +2999,9 @@ is valid and the join still narrows the rows.
 # use loco_orm::Dialect;
 # fn main() -> Result<()> {
 let sql = Employee::join(Employee::manager).to_sql(Dialect::Sqlite)?;
-# assert!(sql.contains(r#"INNER JOIN "employees" AS "employees_1""#), "{sql}");
+# assert!(sql.contains(r#"INNER JOIN "employees" AS "managers_employees""#), "{sql}");
 let back = Author::join(Author::books).join(Book::author).to_sql(Dialect::Sqlite)?;
-# assert!(back.contains(r#"AS "authors_1""#), "{back}");
+# assert!(back.contains(r#"AS "authors_books""#), "{back}");
 # Ok(())
 # }
 ```
@@ -3439,116 +3439,6 @@ SQLite and `i64` overflow (documented behaviour, same as Rails): `update_all` wi
 `i64::MAX` stores a REAL and the write reports success; the row reads back clamped, and a `sum` over such
 rows clamps too. PostgreSQL returns `ValueOutOfRange`. To refuse overflow on SQLite, add a `CHECK`
 constraint to the column or use checked math in Rust before the write.
-
-## 522. Lossy plaintext, SQLite pragma values (XB, D1833)
-
-`Encrypted::<S>::from_utf8_lossy(bytes)` builds an encrypted value from bytes that may not be UTF-8:
-invalid sequences become `U+FFFD` before the value is encrypted, which is Rails'
-`forced_encoding_for_deterministic_encryption` (`"Hello \x93\xfa".b` reads back as `"Hello ��"`).
-Rust strings carry no encoding tag, so keeping or forcing a tag has no counterpart.
-
-```rust,ignore
-let book = Book::new()
-    .name(Some(Encrypted::<Det>::from_utf8_lossy(b"Hello \x93\xfa")))
-    .create(&db)
-    .await?;
-```
-
-`ConnectOptions::pragma` checks the values Rails' `SQLite3::Pragmas` setters refuse: `journal_mode` must be
-one of `delete`, `truncate`, `persist`, `memory`, `wal`, `off` (`unrecognized journal_mode false`),
-`synchronous` one of `off`, `normal`, `full`, `extra`, `0`..`3`, and `journal_size_limit`, `mmap_size`
-and `cache_size` an integer. Anything else is `Error::Configuration` when the pool opens.
-
-Every `#[db_enum]` also names its variants by label (Rails' enum keys): `EnumLabels::LABELS`, `State::Archived.label()` is
-`"archived"`, `State::from_label("archived")`. A text or native enum's label is its stored text; an integer or float enum's is the
-`snake_case` variant name. `validate::enum_label::<Review>(Some("bogus"))` is `validate: true`: `Err(ErrorKind::Inclusion)` for text that
-names no variant, where Rails' plain assignment raises `ArgumentError` (`from_label` returning `None`).
-
-`expr::avg_distinct_decimal(col)` is `distinct.average(:col)` of an integer or decimal column as a `Decimal` (`avg_decimal` without
-`distinct`). A SQLite `REAL` read as a `Decimal` keeps 16 significant digits, truncated, like Ruby's `Float#to_d`.
-
-`ExplainOptions` is Rails' `relation.explain(:analyze, :buffers)` / `explain("FORMAT JSON")`: `ExplainOptions::new().analyze().buffers()`, `.json()` or `.word("COSTS OFF")`.
-`Query::explain_with(db, &options)` sends `EXPLAIN (ANALYZE, BUFFERS) <sql>` on PostgreSQL and ignores the options on SQLite (Rails' SQLite adapter does too: `EXPLAIN for:`). For a read that
-sends several statements (`with(..)`, `count`, `first`), collect them on a registry and `explain_collected_with(&registry, db, &options)` writes one `EXPLAIN` entry per statement.
-
-A `#[column(generated)]` field keeps the value the record was loaded with when it is updated (Rails shows the new generated value only after `reload`), and after an insert it reads NULL on SQLite
-(Rails' SQLite adapter does not read it back); PostgreSQL returns it. `Model::find` reads the current value.
-
-On SQLite a `Time` column is stored as Rails writes it, `2000-01-01 12:34:56.789000` (no fraction when the microseconds are zero), so a database both ORMs share reads the same; a bare `12:34:56` written earlier still reads.
-
-`Model::new_from(&record).title("Copy")` changes a required column of the copy (a later setter replaces the copied value). A model with a `#[lock_version]` column starts a new record at version 0, as Rails'
-`column_defaults` does. `becomes_as_changes` also works from a base row whose discriminator is NULL (`kind_change` reads `(None, Some(kind))`).
-
-An aggregate over a limited relation follows Rails: `limit(n)` for n above zero still aggregates every row, but `limit(0)` or any `offset` leaves no row, so `sum` is zero and `maximum`, `minimum` and `average` are `None`. `count` is different: it counts the limited relation (a subquery). Keyset pages are an ordinary `filter(id.gt(last)).order_by(id).limit(n)`; `in_batches(of)` takes `.start`, `.finish` and `.order(BatchOrder::Desc)`, and a limit on the query bounds the total.
-
-## 523. A ledger of text versions (XA, D1832)
-
-`SchemaMigration` is Rails' `ActiveRecord::SchemaMigration`: the `schema_migrations` table as
-`version varchar NOT NULL PRIMARY KEY`. It is a value; every call takes the executor, so a caller can create the
-table and write a version inside its own transaction and have both roll back with it. The `Migrator` keeps its own
-numeric ledger; use this one for tools that read or write versions as text.
-
-```rust,ignore
-use loco_orm::migrate::SchemaMigration;
-
-let ledger = SchemaMigration::new();
-let tx = db.begin().await?;
-ledger.create_table(&tx).await?;
-assert_eq!(ledger.create_version(&tx, "foo").await?, "foo");
-tx.rollback().await?;                        // the table goes with it
-assert!(!ledger.table_exists(&db).await?);
-```
-
-
-## 524. Association corpus findings: guild, estate, archive (XI, D1841)
-
-Three corpus apps (`guild`, `estate`, `archive`, 53 steps in all) run ActiveRecord and Loco on the same database and agree on
-SQLite and PostgreSQL. What they added:
-
-- **A self-referential relation in `exists`, `missing`, `any`.** `Member::filter(Member::apprentices.missing())` (Rails
-  `Member.where.missing(:apprentices)`) reads the target as `members_1` in the correlated subquery, so the outer row keeps
-  the table's own name; a condition written on the target, `Person::reports.any(Person::level.eq(1))`, follows the alias
-  (`tests/xi_self_exists.rs`).
-- **`has_one` assignment of a new row.** `owner.assoc(Owner::badge).set_new(Badge::new().title("x"), db)` is
-  `owner.badge = Badge.new(..)`: the old target leaves as `dependent` says, then the new row is inserted, so a unique index
-  on the key does not refuse the swap. `create` is `create_badge` (save first). A database error from `create` comes back
-  as itself, also on PostgreSQL (`tests/xi_has_one_assign.rs`).
-- **`destroyed_by_association`.** True for the owner's own `dependent: :destroy` and a `has_one` removal; a has_many
-  collection `destroy`, `destroy_all`, `replace_with` is a plain destroy (`tests/xi_destroyed_by_assoc.rs`).
-- **`find_each` and `find_in_batches` with loaded relations.** `Document::query().with(Document::reviews).find_each(500, db,
-  async |doc| ..)` hands over the loaded value, one preload per batch, as Rails' `includes(..).find_each`
-  (`tests/xi_find_each_includes.rs`).
-- **The `strict_loading` option of an association** (section 353): refuses the lazy read of that association, marks
-  nothing (`tests/xi_strict_assoc_option.rs`).
-
-## 525. Time-zone-aware attributes (XG, D1838)
-
-`loco_orm::rails_time::Zone` is Rails' `Time.zone` as a value (no ambient zone). The database keeps the UTC
-instant; the zone converts at the edges, as `time_zone_aware_attributes` does.
-
-```rust
-use loco_orm::rails_time::Zone;
-let pacific = Zone::named("America/Los_Angeles")?;
-let stored = pacific.parse("2016-07-01 10:15:00")?;            // assign: read in the zone, 17:15 UTC
-assert_eq!(pacific.local(stored).to_rfc3339(), "2016-07-01T10:15:00-07:00"); // read: shown in the zone
-# Ok::<(), loco_orm::rails_time::ZoneError>(())
-```
-
-`parse` follows `Time.zone.parse`: a string with its own offset keeps it; a wall time that happens twice is the
-earlier one and one that never happens moves on by the gap. Names are IANA. Tested on SQLite and PostgreSQL (scalar and
-`timestamptz[]`) in `tests/d1838_time_zone.rs`.
-
-## 526. The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)
-
-`db.columns_hash("items")` (Rails `schema_cache.columns_hash`) reads a table's columns once and keeps them: name, SQL type, nullability, default text, primary-key flag. `db.column_names("items")` is the names. A column added behind the cache's back (`ALTER TABLE .. ADD COLUMN` through `raw::execute`) does not show until `db.reset_column_information("items")` (Rails `Model.reset_column_information`) or `db.clear_schema_cache()`. A migration run through `Migrator::up` clears the whole cache, as `db:migrate` does.
-
-`db.add_all_to_schema_cache().await?` reads every table (what Rails' `dump_to` does first); `db.dump_schema_cache()` then holds the columns beside the indexes and defaults, and `load_schema_cache` on a fresh pool answers `column_names` for those tables without a statement. `#[model(ignored_columns = ["secret"])]` leaves `secret` out of `Model::COLUMNS`, of the read SQL (columns are listed, not `*`) and of an INSERT, as in Rails; `Model::IGNORED_COLUMN_NAMES` lists them.
-
-`loco-orm-corpus/apps/schemacache` runs all of it against ActiveRecord on SQLite and Postgres (0 differences); `loco-orm/tests/d1906_columns_hash.rs` pins the API.
-
-## 527. Association extensions through the proxy, `size` of any collection (XG, D1927)
-
-A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size(db)` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.
 
 ## 548. Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)
 

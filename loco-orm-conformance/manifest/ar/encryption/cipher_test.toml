@@ -11,7 +11,7 @@ area = "encryption"
 ruby = "test_encrypts_returns_a_encrypted_test_that_can_be_decrypted_with_the_same_key"
 class = "ActiveRecord::Encryption::CipherTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__test_by_default_encrypts_uses_random_initialization_vectors_for_each_encryption_operation"
@@ -20,7 +20,7 @@ area = "encryption"
 ruby = "test_by_default,_encrypts_uses_random_initialization_vectors_for_each_encryption_operation"
 class = "ActiveRecord::Encryption::CipherTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__test_deterministic_encryption_with_deterministic_param"
@@ -29,7 +29,7 @@ area = "encryption"
 ruby = "test_deterministic_encryption_with_:deterministic_param"
 class = "ActiveRecord::Encryption::CipherTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__test_raises_an_argumenterror_when_provided_a_key_with_the_wrong_length"
@@ -38,7 +38,7 @@ area = "encryption"
 ruby = "test_raises_an_ArgumentError_when_provided_a_key_with_the_wrong_length"
 class = "ActiveRecord::Encryption::CipherTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__test_iv_length_returns_the_iv_length_of_the_cipher"
@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_iv_length_returns_the_iv_length_of_the_cipher"
 class = "ActiveRecord::Encryption::CipherTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__test_generates_different_ciphertexts_on_different_invocations_with_the_same_key_not_deterministic"
@@ -56,7 +56,7 @@ area = "encryption"
 ruby = "test_generates_different_ciphertexts_on_different_invocations_with_the_same_key_(not_deterministic)"
 class = "ActiveRecord::Encryption::CipherTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__test_decrypt_can_work_with_multiple_keys"
@@ -65,7 +65,7 @@ area = "encryption"
 ruby = "test_decrypt_can_work_with_multiple_keys"
 class = "ActiveRecord::Encryption::CipherTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__test_decrypt_will_raise_an_activerecord_encryption_errors_decryption_error_when_none_of_the_keys_works"
@@ -74,7 +74,7 @@ area = "encryption"
 ruby = "test_decrypt_will_raise_an_ActiveRecord::Encryption::Errors::Decryption_error_when_none_of_the_keys_works"
 class = "ActiveRecord::Encryption::CipherTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__test_keep_encoding_from_the_source_string"
@@ -83,7 +83,7 @@ area = "encryption"
 ruby = "test_keep_encoding_from_the_source_string"
 class = "ActiveRecord::Encryption::CipherTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
 
 [[test]]
 id = "encryption__cipher__test_can_encode_unicode_strings_with_emojis"
@@ -92,4 +92,4 @@ area = "encryption"
 ruby = "test_can_encode_unicode_strings_with_emojis"
 class = "ActiveRecord::Encryption::CipherTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "port"
