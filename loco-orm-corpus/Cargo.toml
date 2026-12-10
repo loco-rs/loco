@@ -89,6 +89,10 @@ path = "apps/cachekeyx/src/main.rs"
 name = "aggregatesx"
 path = "apps/aggregatesx/src/main.rs"
 
+[[bin]]
+name = "selectx"
+path = "apps/selectx/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"

@@ -275,3 +275,9 @@ seeds a NULL `updated_at` row: 7 steps, 0 diffs on both dialects.
 New corpus app `aggregatesx` (7 steps AG01-AG07 + table): average/minimum/maximum over integer, decimal, float, date and string columns; `sum` of columns and of `qty * price`; `count(:all)` vs `count(col)` over NULLs; `distinct` count/sum/average; group + having; group by two columns; every aggregate on an empty set; per-group average/min/max/sum. SQLite and PostgreSQL: 0 differences, no Loco change needed.
 
 Notes: Loco `t.float` is `real` (f32) by design (D-float, `t.double` is f64), where Rails' PG `t.float` is `double precision`; the app declares `t.double`. Rails' `sum` of an empty set is 0, Loco's is `None`; the step maps `unwrap_or(0)` (the typed API keeps the distinction on purpose).
+
+## Queue 164: selectx (D2507)
+
+New corpus app `selectx` (6 steps SX01-SX06 + table): aliases read back (`price * pages AS total`, `upper(title) AS shout`, grouped `COUNT(*) AS n`), select across a join, `from(subquery)` (rows, count, sum), PG `DISTINCT ON` (SQLite: `{"unsupported":true}` on both sides), `annotate` (repeats dropped, order of comments) with `optimizer_hints` (`SELECT /*+ .. */`), `select` + `count`/`size`/limit/distinct. SQLite and PostgreSQL: 0 differences, no Loco change.
+
+Not mirrored on purpose: Rails' `select(:id, :title).count` and `select("x AS t").count` send `COUNT(id, title)` / `COUNT(x AS t)`, a SQL error on both databases; Loco's `Select::count` counts the rows of the select.
