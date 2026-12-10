@@ -1184,16 +1184,15 @@ async fn adapters__postgresql__json__test_deserialize_with_array() {
         return;
     }
     let m = table().await;
-    let objects = || {
-        vec![loco_orm::Json(serde_json::json!({"foo": "bar"}))]
-    };
+    let objects = || vec![loco_orm::Json(serde_json::json!({"foo": "bar"}))];
     let read = |objects: &Option<Vec<loco_orm::Json<serde_json::Value>>>| {
         objects
             .as_ref()
             .map(|v| v.iter().map(|j| j.0.clone()).collect::<Vec<_>>())
     };
-    let draft = BmcJsonArrayData::new().objects(Some(objects()));
-    check("L35", &read(&draft.objects));
+    let before = Some(objects());
+    check("L35", &read(&before));
+    let draft = BmcJsonArrayData::new().objects(before);
     let saved = draft
         .create(m.db())
         .await

@@ -15,7 +15,9 @@ pub struct Item {
 }
 
 async fn round_trip(db: &Db, element: &str) -> Result<()> {
-    raw::execute("DROP TABLE IF EXISTS in_ja_items").run(db).await?;
+    raw::execute("DROP TABLE IF EXISTS in_ja_items")
+        .run(db)
+        .await?;
     raw::execute(&format!(
         "CREATE TABLE in_ja_items (id bigserial PRIMARY KEY, objects {element}[])"
     ))
@@ -27,7 +29,11 @@ async fn round_trip(db: &Db, element: &str) -> Result<()> {
     assert_eq!(found.objects, Some(docs.clone()));
     // A document with quotes and backslashes survives; NULL stays `None`.
     let tricky = vec![Json(json!({"q": "a \"b\" \\ c"}))];
-    let updated = found.change().objects(Some(tricky.clone())).update(db).await?;
+    let updated = found
+        .change()
+        .objects(Some(tricky.clone()))
+        .update(db)
+        .await?;
     assert_eq!(Item::find(updated.id, db).await?.objects, Some(tricky));
     let empty = Item::new().create(db).await?;
     assert!(Item::find(empty.id, db).await?.objects.is_none());
