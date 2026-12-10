@@ -267,7 +267,7 @@ impl CustomKey {
              To fix this, change your fixture from\n\n{label}:\n  {key}: {value}\n\nto\n\n\
              {label}:\n  {foreign_key}: **value**\n\n\
              where **value** is the {target_column} value for the\n\
-             associated {target_model} record."
+             associated {target_model} record.\n"
         )
     }
 }
@@ -1329,8 +1329,15 @@ fn parse(
     let mut doc: Yaml =
         serde_yaml::from_str(yaml).map_err(|e| bad(format!("invalid YAML: {e}")))?;
     // `<<: *anchor` merge keys, as Psych resolves them.
-    doc.apply_merge()
-        .map_err(|e| bad(format!("invalid YAML merge key: {e}")))?;
+    // A merged anchor may itself hold `<<` (`PUBLISHED_PAPERBACK` merges `PUBLISHED`), which one
+    // pass leaves in the copy, so merge until none is left.
+    for _ in 0..8 {
+        doc.apply_merge()
+            .map_err(|e| bad(format!("invalid YAML merge key: {e}")))?;
+        if !has_merge_key(&doc) {
+            break;
+        }
+    }
     let map = match doc {
         Yaml::Null => return Ok((Vec::new(), None)),
         Yaml::Mapping(map) => map,
@@ -1440,6 +1447,18 @@ fn parse(
     }
     rows.retain(|row| !ignore.contains(&row.label));
     Ok((rows, model_class))
+}
+
+/// Whether any mapping in `doc` still has a `<<` merge key.
+fn has_merge_key(doc: &Yaml) -> bool {
+    match doc {
+        Yaml::Mapping(map) => map
+            .iter()
+            .any(|(k, v)| k.as_str() == Some("<<") || has_merge_key(v)),
+        Yaml::Sequence(items) => items.iter().any(has_merge_key),
+        Yaml::Tagged(t) => has_merge_key(&t.value),
+        _ => false,
+    }
 }
 
 /// `: <path>` as Rails ends a fixture-file error, nothing for YAML given as text.
@@ -1671,7 +1690,8 @@ impl TableSet {
                 let label =
                     scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
                 if let Some(custom) = self.custom_keys.iter().find(|c| c.key == *key) {
-                    return Err(at(custom.message(&row.label, &label)));
+                    // Rails' `PrimaryKeyError` message is not prefixed with the table and label.
+                    return Err(Error::Configuration(custom.message(&row.label, &label)));
                 }
                 if let [one] = column.as_slice() {
                     given.insert(one, self.id_bind(one, &label));

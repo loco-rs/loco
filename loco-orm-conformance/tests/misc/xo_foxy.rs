@@ -327,21 +327,21 @@ use loco_orm::fixtures::all_table_names;
 use loco_orm_conformance::ar::assoc::xo::{
     Author, Doubloon, Essay, Book, Language, RandomlyNamed,
 };
-use loco_orm_conformance::models::{FkPointingToNonExistentObject, Post};
+use loco_orm_conformance::models::{FkObjectToPointTo, FkPointingToNonExistentObject, Post};
 use serde_json::json;
 
 #[tokio::test]
 async fn fixtures__test_does_not_raise_if_no_fk_violations() {
-    let cx = Cx::new(&["fk_object_to_point_to"]).await;
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
+    // `fixtures :fk_object_to_point_to` (row `first`, id 1), then the file the test writes.
     let loaded = Fixtures::new()
+        .table::<FkObjectToPointTo>("first:\n  id: 1\n")
+        .unwrap()
         .table::<FkPointingToNonExistentObject>("first:\n  fk_object_to_point_to_id: 1\n")
         .unwrap()
         .load(&tx)
         .await;
-    if let Err(e) = &loaded {
-        eprintln!("fk load error: {e:?}");
-    }
     check_holds("L934", loaded.is_ok());
 }
 
