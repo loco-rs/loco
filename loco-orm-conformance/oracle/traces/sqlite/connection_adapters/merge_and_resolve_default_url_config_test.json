@@ -1,0 +1,1812 @@
+{
+  "file": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_blank",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_blank",
+      "line": 223,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 226,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_blank_with_database_url",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_blank_with_database_url",
+      "line": 229,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_blank_with_database_url_with_rack_env",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_blank_with_database_url_with_rack_env",
+      "line": 258,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 270,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_blank_with_database_url_with_rails_env",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_blank_with_database_url_with_rails_env",
+      "line": 243,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_database_url_with_ipv6_host_and_port",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_database_url_with_ipv6_host_and_port",
+      "line": 273,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 285,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "::1",
+            ":port": 5454
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":port": 5454,
+            ":database": "foo",
+            ":host": "::1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_does_not_change_other_environments",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_does_not_change_other_environments",
+      "line": 435,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 440,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":database": "not_foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":database": "not_foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 444,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":host": "localhost",
+            ":database": "foo",
+            ":adapter": "postgresql"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_environment_does_not_exist_in_config_url_does_exist",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_environment_does_not_exist_in_config_url_does_exist",
+      "line": 156,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_hash",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_hash",
+      "line": 217,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 220,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_http_url",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_http_url",
+      "line": 144,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":url": "http://example.com/path"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":url": "http://example.com/path"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_https_url",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_https_url",
+      "line": 150,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":url": "https://example.com"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":url": "https://example.com"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_invalid_string_config",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_invalid_string_config",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::DatabaseConfigurations::InvalidConfigurationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::DatabaseConfigurations::InvalidConfigurationError",
+            "message": "'{ foo => bar }' is not a valid configuration. Expected 'bar' to be a URL string or a Hash."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_invalid_symbol_config",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_invalid_symbol_config",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::DatabaseConfigurations::InvalidConfigurationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::DatabaseConfigurations::InvalidConfigurationError",
+            "message": "'{ foo => bar }' is not a valid configuration. Expected 'bar' to be a URL string or a Hash."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_jdbc_url",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_jdbc_url",
+      "line": 138,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":url": "jdbc:postgres://localhost/foo"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":url": "jdbc:postgres://localhost/foo"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_merge_conflicts_with_database_url",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_merge_conflicts_with_database_url",
+      "line": 338,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 350,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost",
+            ":max_connections": "5"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":max_connections": "5",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_merge_no_conflicts_with_database_url",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_merge_no_conflicts_with_database_url",
+      "line": 323,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 335,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost",
+            ":max_connections": "5"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":max_connections": "5",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_merge_no_conflicts_with_database_url_and_adapter",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_merge_no_conflicts_with_database_url_and_adapter",
+      "line": 353,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 365,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost",
+            ":max_connections": "5"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":max_connections": "5",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_merge_no_conflicts_with_database_url_and_numeric_max_connections",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_merge_no_conflicts_with_database_url_and_numeric_max_connections",
+      "line": 368,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 380,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost",
+            ":max_connections": 5
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":max_connections": 5,
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_no_url_sub_key_with_database_url_doesnt_trample_other_envs",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_no_url_sub_key_with_database_url_doesnt_trample_other_envs",
+      "line": 302,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 319,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":database": "baz",
+            ":adapter": "postgresql",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "baz",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 320,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "bardb",
+            ":host": "foohost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "bardb",
+            ":host": "foohost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_protocol_adapter_mapping_falls_through_if_non_found",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_protocol_adapter_mapping_falls_through_if_non_found",
+      "line": 461,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 468,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "unknown",
+            ":database": "exampledb",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "unknown",
+            ":database": "exampledb",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_protocol_adapter_mapping_handles_sqlite3_file_urls",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_protocol_adapter_mapping_handles_sqlite3_file_urls",
+      "line": 493,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 501,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "sqlite3",
+            ":database": "/path/to/db.sqlite3"
+          },
+          "value": {
+            ":adapter": "sqlite3",
+            ":database": "/path/to/db.sqlite3"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_protocol_adapter_mapping_is_used",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_protocol_adapter_mapping_is_used",
+      "line": 451,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 458,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "mysql2",
+            ":database": "exampledb",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "mysql2",
+            ":database": "exampledb",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_protocol_adapter_mapping_is_used_and_can_be_updated",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_protocol_adapter_mapping_is_used_and_can_be_updated",
+      "line": 471,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 479,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "exampledb",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "exampledb",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_protocol_adapter_mapping_translates_underscores_to_dashes",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_protocol_adapter_mapping_translates_underscores_to_dashes",
+      "line": 482,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 490,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "exampledb",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "exampledb",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_resolver_with_database_uri_and_current_env_symbol_key",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_resolver_with_database_uri_and_current_env_symbol_key",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_resolver_with_database_uri_and_current_env_symbol_key_and_rack_env",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_resolver_with_database_uri_and_current_env_symbol_key_and_rack_env",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_resolver_with_database_uri_and_current_env_symbol_key_and_rails_env",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_resolver_with_database_uri_and_current_env_symbol_key_and_rails_env",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_resolver_with_database_uri_and_known_key",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_resolver_with_database_uri_and_known_key",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":database": "not_foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":database": "not_foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_resolver_with_database_uri_and_multiple_envs",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_resolver_with_database_uri_and_multiple_envs",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 107,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo_test",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo_test",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_resolver_with_database_uri_and_supplied_url",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_resolver_with_database_uri_and_supplied_url",
+      "line": 118,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_resolver_with_database_uri_and_unknown_symbol_key",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_resolver_with_database_uri_and_unknown_symbol_key",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::AdapterNotSpecified"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::AdapterNotSpecified",
+            "message": "The `production` database is not configured for the `default_env` environment.\n\n  Available database configurations are:\n\n  not_production\ndefault_env\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_resolver_with_database_uri_containing_only_database_name",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_resolver_with_database_uri_containing_only_database_name",
+      "line": 127,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgres",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgres",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_resolver_with_nil_database_url_and_current_env",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_resolver_with_nil_database_url_and_current_env",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql"
+          },
+          "value": {
+            ":adapter": "postgresql"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_separate_database_env_vars",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_separate_database_env_vars",
+      "line": 411,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 425,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "primary",
+          "value": "primary",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 429,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "animals",
+          "value": "animals",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_string_connection",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_string_connection",
+      "line": 179,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_tiered_configs_with_database_url",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_tiered_configs_with_database_url",
+      "line": 383,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 402,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost",
+            ":max_connections": 5
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":max_connections": 5,
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 408,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "abstract",
+            ":max_connections": 5
+          },
+          "value": {
+            ":adapter": "abstract",
+            ":max_connections": 5
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_url_removed_from_hash",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_url_removed_from_hash",
+      "line": 203,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 207,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "expected": {
+            "__sym": "url"
+          },
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                ":adapter": "postgresql",
+                ":database": "foo",
+                ":host": "localhost"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_url_sub_key",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_url_sub_key",
+      "line": 191,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 200,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_url_sub_key_with_database_url",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_url_sub_key_with_database_url",
+      "line": 288,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 299,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_url_with_equals_in_query_value",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_url_with_equals_in_query_value",
+      "line": 210,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 214,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":options": "-cmyoption=on",
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "postgresql",
+            ":database": "foo",
+            ":host": "localhost",
+            ":options": "-cmyoption=on"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/merge_and_resolve_default_url_config_test.rb::ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest#test_url_with_hyphenated_scheme",
+      "class": "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest",
+      "name": "test_url_with_hyphenated_scheme",
+      "line": 169,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 176,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":adapter": "ibm_db",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "value": {
+            ":adapter": "ibm_db",
+            ":database": "foo",
+            ":host": "localhost"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

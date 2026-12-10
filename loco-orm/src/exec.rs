@@ -450,6 +450,17 @@ impl ConnectOptions {
         self
     }
 
+    /// The warnings connecting prints (Rails writes them to stderr and carries on): a
+    /// pragma name SQLite does not define is `Unknown SQLite pragma: <name>`, and the pragma is
+    /// not applied. Empty on PostgreSQL.
+    #[must_use]
+    pub fn warnings(&self) -> Vec<String> {
+        self.pragmas
+            .iter()
+            .filter_map(|(name, _)| driver::sqlite_unknown_pragma_warning(name))
+            .collect()
+    }
+
     /// Open the SQLite database read only (Rails `readonly: true`): every write fails in the
     /// database itself. `Error::Unsupported` on PostgreSQL (use `Replica` or `preventing_writes()`).
     #[must_use]

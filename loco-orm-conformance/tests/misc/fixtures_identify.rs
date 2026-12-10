@@ -4,10 +4,14 @@
 use loco_orm::fixtures::{composite_identify, identify, identify_uuid};
 use loco_orm::model::Keyed;
 use loco_orm_conformance::ar::cr::CrOrder as CpkOrder;
+use loco_orm_conformance::oracle;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn fixtures__test_identifies_strings() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     check("L1336", &identify("foo"));
     check("L1337", &identify("FOO"));
@@ -15,12 +19,18 @@ async fn fixtures__test_identifies_strings() {
 
 #[tokio::test]
 async fn fixtures__test_identifies_symbols() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     check("L1341", &identify("foo"));
 }
 
 #[tokio::test]
 async fn fixtures__test_identifies_consistently() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     check("L1345", &identify("ruby"));
     check("L1346", &identify("sapphire_2"));
@@ -30,6 +40,9 @@ async fn fixtures__test_identifies_consistently() {
 
 #[tokio::test]
 async fn fixtures__test_composite_identify_resolves_to_same_values() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     // Rails returns a hash keyed by the names given; here the names are zipped on.
     let names = ["a", "b", "c"];
@@ -43,6 +56,9 @@ async fn fixtures__test_composite_identify_resolves_to_same_values() {
 
 #[tokio::test]
 async fn fixtures__test_composite_identify_returns_hash_with_key_names() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     check("L1847", &CpkOrder::KEY_COLUMNS.to_vec());
 }
@@ -50,6 +66,9 @@ async fn fixtures__test_composite_identify_returns_hash_with_key_names() {
 #[tokio::test]
 async fn fixtures__test_composite_identify_uses_same_hashing_algorithm_as_identify_for_first_attribute(
 ) {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let ids = composite_identify("order", 2);
     check("L1854", &ids[0]);
@@ -59,6 +78,9 @@ async fn fixtures__test_composite_identify_uses_same_hashing_algorithm_as_identi
 #[tokio::test]
 async fn fixtures__test_composite_identify_hashes_one_label_to_same_values_irrespective_of_column_names(
 ) {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     // The values depend only on the label and the width; the key names are the caller's.
     check("L1862", &composite_identify("order", 2));
@@ -67,6 +89,9 @@ async fn fixtures__test_composite_identify_hashes_one_label_to_same_values_irres
 
 #[tokio::test]
 async fn fixtures__test_composite_identify_hashes_to_same_values_based_on_position_in_key() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let two = composite_identify("order", 2);
     let three = composite_identify("order", 3);

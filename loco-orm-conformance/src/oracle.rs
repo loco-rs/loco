@@ -226,8 +226,8 @@ fn trace_file(path: &Path) -> Arc<Value> {
 }
 
 /// Rails exception class -> loco-orm error label, from `oracle/mappings.toml`.
-fn exceptions() -> &'static HashMap<String, String> {
-    static M: OnceLock<HashMap<String, String>> = OnceLock::new();
+fn exceptions() -> &'static HashMap<String, Vec<String>> {
+    static M: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
     M.get_or_init(|| {
         let path = root().join("oracle/mappings.toml");
         let text = std::fs::read_to_string(&path).unwrap_or_default();
@@ -238,7 +238,16 @@ fn exceptions() -> &'static HashMap<String, String> {
             .and_then(toml::Value::as_table)
             .map(|t| {
                 t.iter()
-                    .filter_map(|(k, v)| Some((k.clone(), variant_label(v.as_str()?))))
+                    // A value may name alternatives, `"Error::Database | Error::NotFound"`: a catch-all
+                    // Rails class (`StandardError`) is any of them (D2008).
+                    .filter_map(|(k, v)| {
+                        let labels: Vec<String> = v
+                            .as_str()?
+                            .split('|')
+                            .map(|alt| variant_label(alt.trim()))
+                            .collect();
+                        Some((k.clone(), labels))
+                    })
                     .collect()
             })
             .unwrap_or_default()
@@ -1074,7 +1083,7 @@ fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
             let class = e["__exception"].as_str().unwrap_or("");
             let got = a["__exception"].as_str().unwrap_or("");
             match exceptions().get(class) {
-                Some(label) if label == got => Ok(()),
+                Some(labels) if labels.iter().any(|label| label == got) => Ok(()),
                 Some(_) => fail(),
                 None => Err(format!(
                     "{path} (Rails raised {class}, which oracle/mappings.toml does not map)"
