@@ -5,7 +5,7 @@ use std::pin::Pin;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::ErrorKind;
+use loco_orm::error::{ErrorKind, ValidationErrors};
 use serde_json::{json, Map, Value};
 
 use crate::schema::*;
