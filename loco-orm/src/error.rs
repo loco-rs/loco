@@ -277,7 +277,9 @@ impl ValidationErrors {
     /// Mark every entry added since the set held `from` entries as the failure of a `strict` rule.
     #[doc(hidden)]
     pub fn mark_strict(&mut self, from: usize) {
-        self.strict.get_or_insert_with(Box::default).extend(from..self.errors.len());
+        self.strict
+            .get_or_insert_with(Box::default)
+            .extend(from..self.errors.len());
     }
 
     /// The full message of the first failure a `strict` rule filed: what Rails raises as
