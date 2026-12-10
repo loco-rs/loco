@@ -450,6 +450,17 @@ impl ConnectOptions {
         self
     }
 
+    /// The warnings connecting prints (Rails writes them to stderr and carries on): a
+    /// pragma name SQLite does not define is `Unknown SQLite pragma: <name>`, and the pragma is
+    /// not applied. Empty on PostgreSQL.
+    #[must_use]
+    pub fn warnings(&self) -> Vec<String> {
+        self.pragmas
+            .iter()
+            .filter_map(|(name, _)| driver::sqlite_unknown_pragma_warning(name))
+            .collect()
+    }
+
     /// Open the SQLite database read only (Rails `readonly: true`): every write fails in the
     /// database itself. `Error::Unsupported` on PostgreSQL (use `Replica` or `preventing_writes()`).
     #[must_use]
@@ -1652,6 +1663,23 @@ impl Db {
         F: Fn(&StatementEvent<'_>) + Send + Sync + 'static,
     {
         self.inner.hooks.add(Arc::new(hook));
+    }
+
+    /// Run `fut` with `hook` seeing every statement it sends, then take the hook off again
+    /// (Rails `ActiveSupport::Notifications.subscribed(hook, "sql.active_record") { .. }`).
+    pub async fn subscribed<F, T>(
+        &self,
+        hook: impl Fn(&StatementEvent<'_>) + Send + Sync + 'static,
+        fut: F,
+    ) -> T
+    where
+        F: std::future::Future<Output = T>,
+    {
+        let hook: Arc<dyn Fn(&StatementEvent<'_>) + Send + Sync> = Arc::new(hook);
+        self.inner.hooks.add(Arc::clone(&hook));
+        let out = fut.await;
+        self.inner.hooks.remove(&hook);
+        out
     }
 
     /// Log every statement as Rails does (`Book Load (0.3ms)  SELECT ...  [["id", 1]]`): a
