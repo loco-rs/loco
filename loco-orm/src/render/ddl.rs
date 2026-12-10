@@ -39,7 +39,10 @@ pub fn quote(ident: &str) -> String {
 /// split on the FIRST `.` only (schema, rest), as sea-query's `table_ref` did: `a.b.c` is
 /// `("a", "b.c")`.
 pub fn split_table_name(name: &str) -> (Option<String>, String) {
-    if !name.contains('"') {
+    // A quote that is never closed is a literal character (Rails' scan skips it): `hel"lo.t` is
+    // the unquoted `("hel\"lo", "t")`, and `quote_table` then escapes it (D1364).
+    let balanced = name.chars().filter(|c| *c == '"').count() % 2 == 0;
+    if !name.contains('"') || !balanced {
         return match name.split_once('.') {
             Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
             None => (None, name.to_owned()),
