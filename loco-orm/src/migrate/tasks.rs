@@ -234,6 +234,41 @@ pub struct CreateReport {
     pub warnings: Vec<String>,
 }
 
+/// The databases of each environment (Rails `configurations`): `development` holds its `primary`
+/// and `secondary` ([`DbConfig`]s), `test` its own.
+#[derive(Clone, Debug, Default)]
+pub struct EnvConfigs {
+    envs: Vec<(String, Vec<DbConfig>)>,
+}
+
+impl EnvConfigs {
+    /// No environment yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The databases of environment `name`.
+    #[must_use]
+    pub fn env(mut self, name: &str, databases: Vec<DbConfig>) -> Self {
+        self.envs.retain(|(n, _)| n != name);
+        self.envs.push((name.to_owned(), databases));
+        self
+    }
+
+    /// The databases of `name` that take part in `db:*` tasks (`database_tasks?`), optionally only
+    /// the one called `database`.
+    #[must_use]
+    pub fn for_env(&self, name: &str, database: Option<&str>) -> Vec<&DbConfig> {
+        self.envs
+            .iter()
+            .filter(|(n, _)| n == name)
+            .flat_map(|(_, dbs)| dbs)
+            .filter(|c| c.database_tasks() && database.is_none_or(|d| c.name == d))
+            .collect()
+    }
+}
+
 /// The database tasks of one app: its `db` directory, and the calls that use it.
 #[derive(Clone, Debug)]
 pub struct DatabaseTasks {
@@ -743,6 +778,52 @@ impl DatabaseTasks {
             }
         }
         Ok(names)
+    }
+
+    /// Rails `each_current_configuration`: the environments a task for `environment` covers. In
+    /// `development` the `test` databases come too, unless `skip_test_database` (Rails'
+    /// `SKIP_TEST_DATABASE` or a `DATABASE_URL`) is set.
+    #[must_use]
+    pub fn current_environments(environment: &str, skip_test_database: bool) -> Vec<String> {
+        let mut envs = vec![environment.to_owned()];
+        if environment == "development" && !skip_test_database {
+            envs.push("test".to_owned());
+        }
+        envs
+    }
+
+    /// Rails `create_current(environment)`: create the databases of the current environments.
+    pub async fn create_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+    ) -> Result<CreateReport> {
+        Self::each_current(configs, environment, skip_test_database, true).await
+    }
+
+    /// Rails `drop_current(environment)`.
+    pub async fn drop_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+    ) -> Result<CreateReport> {
+        Self::each_current(configs, environment, skip_test_database, false).await
+    }
+
+    async fn each_current(
+        configs: &EnvConfigs,
+        environment: &str,
+        skip_test_database: bool,
+        create: bool,
+    ) -> Result<CreateReport> {
+        let mut all = CreateReport::default();
+        for env in Self::current_environments(environment, skip_test_database) {
+            let dbs: Vec<DbConfig> = configs.for_env(&env, None).into_iter().cloned().collect();
+            let report = Self::each_local(&dbs, create).await?;
+            all.done.extend(report.done);
+            all.warnings.extend(report.warnings);
+        }
+        Ok(all)
     }
 
     /// Rails `create_all`: create each local database; one on a remote host is left
