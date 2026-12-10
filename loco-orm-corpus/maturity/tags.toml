@@ -686,3 +686,29 @@ test = "kpi12_sets::c_pg_schema"
 D = ["postgres"]
 C = ["pg.schema"]
 F = ["bulk.insert_many", "bulk.upsert", "bulk.upsert_many", "page.keyset"]
+# ---- KPI 12 soft-delete and hook cells (D1703)
+[[tag]]
+test = "kpi12_soft::s_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["soft.delete", "soft.with_deleted", "soft.only_deleted", "soft.restore", "soft.force_delete", "hook.before_write", "hook.after_write", "hook.after_commit"]
+[[tag]]
+test = "kpi12_soft::s_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["soft.delete", "soft.restore", "soft.force_delete", "hook.before_write", "hook.after_write", "hook.after_commit"]
+[[tag]]
+test = "kpi12_soft::s_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = ["soft.delete", "soft.restore", "soft.force_delete", "hook.before_write", "hook.after_write", "hook.after_commit"]
+[[tag]]
+test = "kpi12_soft::s_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["soft.delete", "soft.restore", "soft.force_delete", "hook.before_write", "hook.after_write", "hook.after_commit"]
+[[tag]]
+test = "kpi12_soft::s_pg_schema"
+D = ["postgres"]
+C = ["pg.schema"]
+F = ["soft.delete", "soft.restore", "soft.force_delete", "hook.before_write", "hook.after_write", "hook.after_commit"]
