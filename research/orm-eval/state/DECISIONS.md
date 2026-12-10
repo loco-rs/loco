@@ -2562,3 +2562,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1925 | XI | corpus app callbackscope: Draft::current, dependents before before_destroy hooks, first_or_initialize_with; skip/inherit/saved_change gaps | decisions/D1925.md |
 | D1932 | XB | persistx corpus app (10 steps, 0 diffs): validation failure message is Rails' "Validation failed: Title can't be blank, .." | decisions/D1932.md |
 | D1941 | XB | own transaction control in driver/opentx.rs (no sqlx Transaction): COMMIT/ROLLBACK carry the query-log comment; drop-safe rollback on a task; QL16 equal, EXPECTED_DIFF removed | decisions/D1941.md |
+| D2607 | XG | updated_at regression is update_all going bare (queue 80), not save; corpus Loco sides stamp explicitly | decisions/D2607.md |

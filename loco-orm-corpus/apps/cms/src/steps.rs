@@ -819,7 +819,8 @@ async fn relocate(
             .change()
             .path(new.clone())
             .path_digest(digest(&new))
-            .depth(d);
+            .depth(d)
+            .updated_at(now());
         if t.id == root_id {
             changes
                 .parent_id(parent)
