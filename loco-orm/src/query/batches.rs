@@ -722,7 +722,7 @@ impl<M: Keyed + Writable, S, L, C: Cursor<M>> InBatches<M, S, L, C> {
                     match row.delete(db).await {
                         Ok(()) => total += 1,
                         // `throw :abort` in `before_destroy`: the row stays, uncounted.
-                        Err(Error::Aborted { .. }) => {}
+                        Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
                         Err(other) => return Err(other),
                     }
                 }

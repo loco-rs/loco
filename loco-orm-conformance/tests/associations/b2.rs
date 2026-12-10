@@ -111,7 +111,7 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
     let before = three(&tx).await;
     // `assert_not book.destroy`: the halted author takes the book's delete back.
     let halted = book.delete(&tx).await.unwrap_err();
-    let Error::Aborted { .. } = halted else {
+    let (Error::Aborted { .. } | Error::NotDestroyed { .. }) = halted else {
         panic!("expected the halting dependent, got {halted}");
     };
     let after = three(&tx).await;
@@ -141,7 +141,7 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
         .unwrap();
     let before = three(&tx).await;
     let halted = essay.delete(&tx).await.unwrap_err();
-    let Error::Aborted { .. } = halted else {
+    let (Error::Aborted { .. } | Error::NotDestroyed { .. }) = halted else {
         panic!("expected the halting dependent, got {halted}");
     };
     let after = three(&tx).await;

@@ -4,6 +4,11 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2311 | XD | Codec::NULL_FOR_DEFAULT: NULL for the coder default is the serialize rule only; plain attribute types opt out (rr update_all type casting) | decisions/D2311.md |
+| D2707 | XH | R07 narrowed: pool and reaper rows deferred to XO, 38 typed-multidb rows deferred for a port, 39 ambient rows stay na | decisions/D2707.md |
+| D2706 | XH | test_fixtures_test.rb (14 rows) stays na(R14): the Minitest TestFixtures mixin's class settings | decisions/D2706.md |
+| D2705 | XH | the 12 query_assertions rows ported (`oracle::check_failed`, label `failed`) | decisions/D2705.md |
+| D2704 | XH | three PG SQLWarning rows ported (after D1956); the 20 dbconsole rows stay na(R14) with this decision | decisions/D2704.md |
 | D2310 | XD | compile-fail goal: all 336 rows have a probe that ran green; stale p4_required_set_twice removed (D1916), ab_numericality_text re-blessed, 3 pg-range rows tagged | decisions/D2310.md |
 | D2703 | XH | PG `db_warnings_action` rows ported (6 of postgresql_adapter_test); 3 more wait for a `SQLWarning` mapping in the protected mappings.toml | decisions/D2703.md |
 | D2309 | XD | verify 127 red slice: arel equivalence entries follow D2303/D1943, guide examples, migration ports follow D1934/D2201/D2202, whole decimals exact on SQLite (D1883 regression) | decisions/D2309.md |
@@ -22,6 +27,10 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2702 | XH | item 205 split with XF; `loco_orm::query_assertions` (assert_queries_count / no_queries / queries_match, `Db::subscribed`), R13 rows stay na until the file is recorded (D960); audit of R05/R06/R01/R08/R18/R19 | decisions/D2702.md |
 | D2701 | XH | corpus app `jsonx2` (queue 158): `as_json` keys in `only` / column / `include` order as Rails; 7 steps, 0 diffs SQLite and PG (X01 registered: struct order is a Loco model's column order) | decisions/D2701.md |
 | D3203 | XM | PG connection session variables, advisory lock, oid, quote_rational rows ported against traces (10 rows) | decisions/D3203.md |
+| D3204 | XM | referential_integrity_test rows ported (5): non-superuser role for the failing DISABLE TRIGGER; the warning is Rails' text via tracing (Rails wins: warns on any FK violation in the block, names the cause) | decisions/D3204.md |
+| D3205 | XM | bit_string_test + quote_bit_string ported (6); typed BitString: text that is not bits cannot be sent, the invalid-text rows use the raw escape hatch | decisions/D3205.md |
+| D3206 | XM | domain, ltree and full_text (tsvector) rows ported (7) | decisions/D3206.md |
+| D3207 | XM | deferred_constraints_test rows ported (4) on the Rails schema's own foreign keys | decisions/D3207.md |
 | D3300 | XN | fixtures + pool-config audit: machinery already built; 160 rows wait only for Rails traces (5 test files not in oracle/inscope.tsv; XK to record) | decisions/D3300.md |
 | D2700 | XH | corpus app `errorsapi` (queue 96): `value:` in details for inclusion/exclusion/format/numericality, `%{value}` for every kind, rule messages interpolated, delete keeps values aligned; 7 steps, 0 diffs SQLite and PG | decisions/D2700.md |
 | D2304 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2304.md |
@@ -54,6 +63,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3011 | XK | pg uuid_test: last 5 rows (uuid-keyed models) + oracle::check_passes for volatile asserts | decisions/D3011.md |
 | D3012 | XK | rake traces (pg, sqlite), postgresql_adapter_test re-recorded so L177 passes in Rails | decisions/D3012.md |
 | D3013 | XK | PG range/network/citext/money/interval/infinity/date and test_case_test traces recorded | decisions/D3013.md |
+| D3014 | XK | adapters/postgresql/timestamp_test: 5 infinity/BC rows ported against the PG trace | decisions/D3014.md |
+| D3015 | XK | adapters/postgresql/enum_test: 6 rows ported against the PG trace | decisions/D3015.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
@@ -2702,3 +2713,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2121 | XB | encryption ports group 2 (serializers; 12 rows -> port); `ErrorKind::Encoding` | decisions/D2121.md |
 | D2122 | XB | check_raised reads the Encryption::Errors mappings; ForbiddenClass rows stay typed-away (decision) | decisions/D2122.md |
 | D2123 | XB | encryption ports group 3 (key providers; 18 rows -> port); key_id = SHA-1 first 4 hex as Rails | decisions/D2123.md |
+| D2212 | XC | allow_retry follows the query: a raw SQL fragment or a non-aggregate function is not retryable (Rails payload[:allow_retry]); raw::condition(..).retryable() | decisions/D2212.md |
+| D3100 | XL: conformance fallout (keyless reload, NotDestroyed, through order, habtm validation, stale equivalences) | decisions/D3100.md |

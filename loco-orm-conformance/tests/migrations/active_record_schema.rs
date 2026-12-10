@@ -223,3 +223,92 @@ async fn active_record_schema__test_has_primary_key() {
     let after = count(&m).await;
     check("L31", &(after - before));
 }
+
+// ---- `Schema.define(version: n) { .. }` (queue 205, D2518) -----------------------------------
+//
+// Rails' `ActiveRecord::Schema.define(version: 7)` runs its block as one migration and records version 7 in
+// `schema_migrations`. loco-orm's equivalent is a `Migrator` holding one migration numbered 7 (the schema
+// file `DatabaseTasks` loads is the same thing, D129). `select_all` is written as Rails' result shape.
+
+use loco_orm::migrate::{Migrations, Migrator};
+
+async fn define(
+    m: &Mig,
+    version: i64,
+    f: impl Fn(&mut loco_orm::migrate::Schema) + Send + Sync + 'static,
+) {
+    Migrator::new(
+        m.db(),
+        Migrations::new().add(version, "schema", loco_orm_conformance::mig::Step::new(f)),
+    )
+    .up()
+    .await
+    .unwrap_or_else(|e| panic!("define: {e}"));
+}
+
+/// `connection.select_all("SELECT * FROM <table>")`, in the shape the oracle records. A `schema_migrations` version
+/// is text in Rails (`"7"`); the raw reader may read it as an integer, so every cell is written as its text.
+async fn select_all(m: &Mig, table: &str) -> serde_json::Value {
+    use loco_orm::raw::Cast;
+    // loco-orm's `schema_migrations` keeps more than Rails' single `version` column (name, run time): read the version.
+    let list = if table == "schema_migrations" {
+        "version"
+    } else {
+        "*"
+    };
+    let rs = loco_orm::raw::select_all(&format!("SELECT {list} FROM {table}"))
+        .run(m.db())
+        .await
+        .unwrap();
+    let rows: Vec<Vec<serde_json::Value>> = rs
+        .rows()
+        .iter()
+        .map(|r| {
+            r.iter()
+                .map(|c| match c {
+                    Cast::Null => serde_json::Value::Null,
+                    Cast::Int(i) => serde_json::json!(i.to_string()),
+                    Cast::Float(f) => serde_json::json!(f.to_string()),
+                    Cast::Text(s) => serde_json::json!(s),
+                })
+                .collect()
+        })
+        .collect();
+    serde_json::json!({ "__result": { "columns": rs.columns(), "rows": rows } })
+}
+
+#[tokio::test]
+async fn active_record_schema__test_schema_define() {
+    let m = Mig::new().await;
+    define(&m, 7, |s| {
+        s.create_table("fruits", |t| {
+            t.id();
+            t.string("color").null();
+            t.string("fruit_size").null();
+            t.string("texture").null();
+            t.string("flavor").null();
+        });
+    })
+    .await;
+    check("L61", &select_all(&m, "fruits").await);
+    check("L62", &select_all(&m, "schema_migrations").await);
+    let migrator = Migrator::new(m.db(), Migrations::new());
+    check(
+        "L63",
+        &loco_orm_conformance::mig::current_version(&migrator)
+            .await
+            .unwrap(),
+    );
+}
+
+#[tokio::test]
+async fn active_record_schema__test_schema_subclass() {
+    let m = Mig::new().await;
+    define(&m, 9, |s| {
+        s.create_table("fruits", |t| {
+            t.id();
+        });
+    })
+    .await;
+    check("L99", &select_all(&m, "fruits").await);
+}

@@ -60,3 +60,15 @@ async fn adapters__postgresql__postgresql_adapter__test_database_exists_returns_
     let url = std::env::var("ORM_PG_URL").unwrap();
     check("L185", &Db::database_exists(&url).await.unwrap());
 }
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_database_exists_returns_false_when_the_database_does_not_exist(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let base = std::env::var("ORM_PG_URL").unwrap();
+    let url = format!("{}_non_extant_database", base.trim_end_matches('/'));
+    check("L179", &Db::database_exists(&url).await.unwrap());
+}

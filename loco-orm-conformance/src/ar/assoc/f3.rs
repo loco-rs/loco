@@ -127,7 +127,8 @@ crate::ser_model!(AddressedPost);
 /// `has_many`; the shared `Company` declares the `has_one` over the same key, which reads the
 /// same rows).
 #[model(table = "companies")]
-#[belongs_to(firm: Company, foreign_key = client_of)]
+// `belongs_to :firm` reads the STI class `Firm` (and its subclass `Agency`): a company of another type is no firm.
+#[belongs_to(firm: Company, foreign_key = client_of, scope = |q| q.filter(Company::type_.in_list(["Firm", "Agency"])))]
 #[has_many(accounts: Account, through = firm, source = account)]
 pub struct Client {
     pub id: Id<Client>,

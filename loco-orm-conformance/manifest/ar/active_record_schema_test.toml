@@ -44,8 +44,8 @@ area = "migrations"
 ruby = "test_schema_define"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D2518"
 tags = ["spec-gap:12.24", "spec:12.24"]
 
 [[test]]
@@ -75,8 +75,8 @@ area = "migrations"
 ruby = "test_schema_subclass"
 class = "ActiveRecordSchemaTest"
 kind = "def"
-status = "na(R17)"
-decision = "D205"
+status = "port"
+decision = "D2518"
 tags = ["spec-gap:12.24", "spec:12.24"]
 
 [[test]]
