@@ -712,3 +712,44 @@ test = "kpi12_soft::s_pg_schema"
 D = ["postgres"]
 C = ["pg.schema"]
 F = ["soft.delete", "soft.restore", "soft.force_delete", "hook.before_write", "hook.after_write", "hook.after_commit"]
+# ---- KPI 12 relation, transaction, connection and filter cells (D1704)
+[[tag]]
+test = "kpi12_misc::m_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["rel.poly_has_many", "rel.poly_belongs_to", "rel.poly_has_one", "rel.self_ref", "tx.rollback", "filter.column_cmp", "filter.exists_subquery", "filter.in_subquery", "filter.tuple_in", "filter.raw", "filter.json_path", "rel.touch", "tx.savepoint", "conn.raw_execute", "conn.acquire", "model.check_schema"]
+[[tag]]
+test = "kpi12_misc::m_pool"
+D = ["postgres"]
+C = ["pool"]
+F = ["filter.array_contains"]
+[[tag]]
+test = "kpi12_misc::m_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["rel.poly_has_many", "rel.poly_belongs_to", "rel.poly_has_one", "rel.self_ref", "tx.rollback"]
+[[tag]]
+test = "kpi12_misc::m_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = ["rel.poly_has_many", "rel.poly_belongs_to", "rel.poly_has_one", "rel.self_ref", "tx.rollback"]
+[[tag]]
+test = "kpi12_misc::m_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["rel.poly_has_many", "rel.poly_belongs_to", "rel.poly_has_one", "rel.self_ref", "tx.rollback", "rel.touch", "tx.savepoint", "conn.raw_execute", "conn.acquire", "model.check_schema"]
+[[tag]]
+test = "kpi12_misc::m_pg_schema"
+D = ["postgres"]
+C = ["pg.schema"]
+F = ["rel.poly_has_many", "rel.poly_belongs_to", "rel.poly_has_one", "rel.self_ref", "tx.rollback", "rel.touch", "tx.savepoint", "conn.raw_execute", "conn.acquire", "model.check_schema"]
+[[tag]]
+test = "kpi12_misc::m_isolation"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["rel.poly_has_many", "rel.poly_belongs_to", "rel.poly_has_one", "rel.self_ref", "tx.rollback", "tx.isolation"]
+[[tag]]
+test = "kpi12_misc::m_stmt_timeout"
+D = ["postgres"]
+C = ["pool"]
+F = ["conn.statement_timeout"]
