@@ -2580,3 +2580,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2100 | XB | tokensx2 corpus app (9 steps, 0 diffs): blank secure_token value is generated on create (Rails) | decisions/D2100.md |
 | D2101 | XB | nested transaction blocks box their body: savepoint_d5 runs on the default 2 MB debug stack (queue 123) | decisions/D2101.md |
 | D1942 | coord | mappings.toml: ActiveRecord::IrreversibleOrderError = Error::IrreversibleOrder (D1892 raises the real variant; XA report) | decisions/D1942.md |
+| D1943 | coord | rulings: nullrel NR03/NR06 Rails wins (no or-folding, parenthesised OR); insert_all stamps with ctx.clock (accepted divergence); SQLite DDL text Rails order (queue 125); throughx scope | decisions/D1943.md |
