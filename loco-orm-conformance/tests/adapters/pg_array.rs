@@ -1,0 +1,261 @@
+//! `adapters/postgresql/array_test.rb`, the `deferred(oracle-trace)` rows over one-dimensional
+//! arrays (unit XN, D3300). Left out, each with its reason:
+//! * `test_multi_dimensional_*`, `test_with_multi_dimensional_empty_strings`,
+//!   `test_with_arbitrary_whitespace` (nested `text[][]` / `integer[][]` values: loco-orm reads
+//!   a multi-dimensional array only for `bytea[]`);
+//! * `test_type_cast_array`, `test_encoding_arrays_of_utf8_strings`,
+//!   `test_quoting_non_standard_delimiters` (call Rails' `OID::Array` type object);
+//! * `test_where_by_attribute_with_array` (Rails records the whole `PgArray` record, with the
+//!   `datetimes`, `hstores` and `decimals` columns this model does not map);
+//! * `test_mutate_value_in_array` (`hstore[]`), `test_default*` and `test_column` (column
+//!   metadata objects: `column.array?`, `column_defaults`).
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::NaiveDateTime;
+use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::prelude::*;
+
+#[model(table = "pg_arrays")]
+pub struct PgArray {
+    pub id: Id<PgArray>,
+    pub tags: Option<Vec<Option<String>>>,
+    pub ratings: Option<Vec<i32>>,
+    pub timestamps: Option<Vec<NaiveDateTime>>,
+}
+
+async fn setup(cx: &Cx) {
+    raw::execute(
+        "CREATE TABLE pg_arrays (id bigserial PRIMARY KEY, tags character varying(255)[], \
+         ratings integer[], timestamps timestamp(6)[] DEFAULT '{}')",
+    )
+    .run(cx.db())
+    .await
+    .unwrap();
+}
+
+fn some(items: &[&str]) -> Option<Vec<Option<String>>> {
+    Some(items.iter().map(|s| Some((*s).to_owned())).collect())
+}
+
+/// `assert_cycle(:tags, array)`: create with it, reload; create empty, assign, save, reload.
+async fn cycle_tags(key_a: &str, key_b: &str, array: Option<Vec<Option<String>>>) {
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let x = PgArray::new()
+        .tags(array.clone())
+        .create(cx.db())
+        .await
+        .unwrap();
+    let x = x.reload(cx.db()).await.unwrap();
+    check(key_a, &x.tags);
+    let x = PgArray::new()
+        .tags(some(&[]))
+        .create(cx.db())
+        .await
+        .unwrap();
+    let x = x.change().tags(array).update(cx.db()).await.unwrap();
+    let x = x.reload(cx.db()).await.unwrap();
+    check(key_b, &x.tags);
+}
+
+macro_rules! cycle {
+    ($name:ident, $array:expr) => {
+        #[tokio::test]
+        async fn $name() {
+            if rails_skipped() {
+                return;
+            }
+            cycle_tags("L385", "L392", $array).await;
+        }
+    };
+}
+
+cycle!(
+    adapters__postgresql__array__test_with_empty_strings,
+    some(&["1", "2", "", "4", "", "5"])
+);
+cycle!(
+    adapters__postgresql__array__test_strings_with_quotes,
+    some(&["this has", "some \"s that need to be escaped\""])
+);
+cycle!(
+    adapters__postgresql__array__test_strings_with_commas,
+    some(&["this,has", "many,values"])
+);
+cycle!(
+    adapters__postgresql__array__test_strings_with_array_delimiters,
+    some(&["{", "}"])
+);
+cycle!(
+    adapters__postgresql__array__test_strings_with_null_strings,
+    some(&["NULL", "NULL"])
+);
+cycle!(
+    adapters__postgresql__array__test_contains_nils,
+    Some(vec![Some("1".to_owned()), None, None])
+);
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_select_with_strings() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    raw::execute("insert into pg_arrays (tags) VALUES ('{1,2,3}')")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let x = PgArray::first(cx.db()).await.unwrap().unwrap();
+    check("L170", &x.tags);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_rewrite_with_strings() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    raw::execute("insert into pg_arrays (tags) VALUES ('{1,2,3}')")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let x = PgArray::first(cx.db()).await.unwrap().unwrap();
+    let x = x
+        .change()
+        .tags(some(&["1", "2", "3", "4"]))
+        .update(cx.db())
+        .await
+        .unwrap();
+    check("L178", &x.reload(cx.db()).await.unwrap().tags);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_select_with_integers() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    raw::execute("insert into pg_arrays (ratings) VALUES ('{1,2,3}')")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let x = PgArray::first(cx.db()).await.unwrap().unwrap();
+    check("L184", &x.ratings);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_rewrite_with_integers() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    raw::execute("insert into pg_arrays (ratings) VALUES ('{1,2,3}')")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let x = PgArray::first(cx.db()).await.unwrap().unwrap();
+    // `[2, "3", 4]`: the string is cast to an integer on assignment; typed here.
+    let x = x
+        .change()
+        .ratings(Some(vec![2, 3, 4]))
+        .update(cx.db())
+        .await
+        .unwrap();
+    check("L192", &x.reload(cx.db()).await.unwrap().ratings);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_type_cast_integers() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    // `PgArray.new(ratings: ["1", "2"])`: cast to `[1, 2]` before it is read.
+    let x = PgArray::new()
+        .ratings(Some(vec![1, 2]))
+        .create(cx.db())
+        .await
+        .unwrap();
+    check("L152", &x.ratings);
+    let x = x.reload(cx.db()).await.unwrap();
+    check("L157", &x.ratings);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_insert_fixture() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    raw::execute("INSERT INTO pg_arrays (tags) VALUES (ARRAY['val1','val2','val3_with_''_multiple_quote_''_chars'])")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let last = PgArray::query().last(cx.db()).await.unwrap().unwrap();
+    check("L238", &last.tags);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_escaping() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let tags = some(&["hello_foo\\\",bar,baz,\\"]);
+    let ar = PgArray::new().tags(tags).create(cx.db()).await.unwrap();
+    check("L256", &ar.reload(cx.db()).await.unwrap().tags);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_string_quoting_rules_match_pg_behavior() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let tags = some(&[
+        "", "one{", "two}", "three\"", "four\\", "five ", "six\t", "seven\n", "eight,", "nine",
+        "ten\r", "NULL",
+    ]);
+    let x = PgArray::new().tags(tags).create(cx.db()).await.unwrap();
+    let x = x.reload(cx.db()).await.unwrap();
+    // `assert_not_predicate x, :changed?`: the stored array is the one assigned.
+    check("L264", &!x.change().is_changed());
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_precision_is_respected_on_timestamp_columns() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let time = NaiveDateTime::from_timestamp_micros(1_700_000_000_000_123).unwrap();
+    let record = PgArray::new()
+        .timestamps(Some(vec![time]))
+        .create(cx.db())
+        .await
+        .unwrap();
+    check(
+        "L375",
+        &record
+            .timestamps
+            .as_ref()
+            .map(|t| t[0].and_utc().timestamp_subsec_micros()),
+    );
+    let record = record.reload(cx.db()).await.unwrap();
+    check(
+        "L377",
+        &record
+            .timestamps
+            .as_ref()
+            .map(|t| t[0].and_utc().timestamp_subsec_micros()),
+    );
+}

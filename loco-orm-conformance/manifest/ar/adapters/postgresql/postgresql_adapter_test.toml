@@ -542,7 +542,7 @@ area = "adapters"
 ruby = "test_extensions_omits_current_schema_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_extensions_includes_non_current_schema_name"
@@ -551,7 +551,7 @@ area = "adapters"
 ruby = "test_extensions_includes_non_current_schema_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_ignores_warnings_when_behavior_ignore"
@@ -698,7 +698,7 @@ area = "adapters"
 ruby = "test_disable_extension_with_schema"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_disable_extension_without_schema"
@@ -707,4 +707,4 @@ area = "adapters"
 ruby = "test_disable_extension_without_schema"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"

@@ -223,8 +223,8 @@ area = "migrations"
 ruby = "test_ignores_configurations_without_databases"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
+decision = "D2515"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
@@ -234,8 +234,8 @@ area = "migrations"
 ruby = "test_ignores_remote_databases"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
+decision = "D2515"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
@@ -256,8 +256,8 @@ area = "migrations"
 ruby = "test_creates_configurations_with_local_ip"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
+decision = "D2515"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
@@ -267,8 +267,8 @@ area = "migrations"
 ruby = "test_creates_configurations_with_local_host"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
+decision = "D2515"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
@@ -278,8 +278,8 @@ area = "migrations"
 ruby = "test_creates_configurations_with_blank_hosts"
 class = "ActiveRecord::DatabaseTasksCreateAllTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
+decision = "D2515"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
@@ -421,8 +421,8 @@ area = "migrations"
 ruby = "test_ignores_configurations_without_databases"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
+decision = "D2515"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
@@ -432,8 +432,8 @@ area = "migrations"
 ruby = "test_ignores_remote_databases"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
+decision = "D2515"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
@@ -454,8 +454,8 @@ area = "migrations"
 ruby = "test_drops_configurations_with_local_ip"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
+decision = "D2515"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
@@ -465,8 +465,8 @@ area = "migrations"
 ruby = "test_drops_configurations_with_local_host"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
+decision = "D2515"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]
@@ -476,8 +476,8 @@ area = "migrations"
 ruby = "test_drops_configurations_with_blank_hosts"
 class = "ActiveRecord::DatabaseTasksDropAllTest"
 kind = "def"
-status = "na(R09)"
-decision = "D61"
+status = "port"
+decision = "D2515"
 tags = ["was:na(R14)", "g2:was:deferred(database-tasks)"]
 
 [[test]]

@@ -1,0 +1,185 @@
+//! `adapters/postgresql/bytea_test.rb`, the `deferred(oracle-trace)` rows that loco-orm can ask
+//! (unit XN, D3300). The three `@type.deserialize` rows (`test_type_cast_binary_converts_the_encoding`,
+//! `test_type_cast_binary_value`, `test_type_case_nil`) call Rails' attribute type object, which
+//! has no counterpart: a column's bytes are read through the model.
+use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::prelude::*;
+
+#[model(table = "bytea_data_type")]
+pub struct ByteaDataType {
+    pub id: Id<ByteaDataType>,
+    pub payload: Option<Vec<u8>>,
+    pub serialized: Option<Vec<u8>>,
+}
+
+async fn setup(cx: &Cx) {
+    raw::execute(
+        "CREATE TABLE bytea_data_type (id bigserial PRIMARY KEY, payload bytea, serialized bytea)",
+    )
+    .run(cx.db())
+    .await
+    .unwrap();
+}
+
+/// `column.type`: the Rails symbol of the type the database reports.
+fn column_type(sql_type: &str) -> serde_json::Value {
+    let sym = match sql_type {
+        "bytea" => "binary",
+        other => other,
+    };
+    serde_json::json!({ "__sym": sym })
+}
+
+#[tokio::test]
+async fn adapters__postgresql__bytea__test_column() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("bytea_data_type", |t| {
+            t.binary("payload");
+            t.binary("serialized");
+        });
+    })
+    .await
+    .unwrap();
+    let column = m.catalog().column("bytea_data_type", "payload").await;
+    // `@column.is_a?(PostgreSQLColumn)`: the column exists.
+    check("L30", &column.is_some());
+    check("L31", &column_type(&column.unwrap().sql_type));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__bytea__test_binary_columns_are_limitless_the_upper_limit_is_one_gb()
+{
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("limited", |t| {
+            t.binary("data").limit(100_000);
+        });
+    })
+    .await
+    .unwrap();
+    let column = m.catalog().column("limited", "data").await;
+    check("L35", &column.map(|c| c.sql_type));
+    let r = m
+        .apply(|s| {
+            s.create_table("too_big", |t| {
+                t.binary("data").limit(u32::MAX);
+            });
+        })
+        .await;
+    check_err("L36", &r);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__bytea__test_read_value() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    raw::execute("insert into bytea_data_type (payload) VALUES ('\\x1f')")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let record = ByteaDataType::first(cx.db()).await.unwrap().unwrap();
+    check("L62", &record.payload);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__bytea__test_read_nil_value() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    raw::execute("insert into bytea_data_type (payload) VALUES (null)")
+        .run(cx.db())
+        .await
+        .unwrap();
+    let record = ByteaDataType::first(cx.db()).await.unwrap().unwrap();
+    check("L69", &record.payload);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__bytea__test_write_value() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let record = ByteaDataType::new()
+        .payload(Some(vec![0x1f]))
+        .create(cx.db())
+        .await
+        .unwrap();
+    // `assert_not_predicate record, :new_record?`: the create returned a stored row.
+    check(
+        "L76",
+        &ByteaDataType::find(record.id, cx.db()).await.is_ok(),
+    );
+    check("L77", &record.payload);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__bytea__test_write_binary() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let data = std::fs::read(loco_orm_conformance::oracle::root().join("tests/assets/example.log"))
+        .unwrap();
+    check("L100", &(data.len() > 1));
+    let record = ByteaDataType::new()
+        .payload(Some(data))
+        .create(cx.db())
+        .await
+        .unwrap();
+    check(
+        "L102",
+        &ByteaDataType::find(record.id, cx.db()).await.is_ok(),
+    );
+    check("L103", &record.payload);
+    check(
+        "L104",
+        &ByteaDataType::find(record.id, cx.db())
+            .await
+            .unwrap()
+            .payload,
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__bytea__test_write_nil() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let record = ByteaDataType::new()
+        .payload(None)
+        .create(cx.db())
+        .await
+        .unwrap();
+    check(
+        "L109",
+        &ByteaDataType::find(record.id, cx.db()).await.is_ok(),
+    );
+    check("L110", &record.payload);
+    check(
+        "L111",
+        &ByteaDataType::find(record.id, cx.db())
+            .await
+            .unwrap()
+            .payload,
+    );
+}
