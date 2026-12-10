@@ -890,3 +890,4 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | native-enum-write | EA | BUILT by CW (D1958): `#[db_enum(native = "..")]` casts writes; EA untyped-bind approach dropped (breaks tsvector casts / function args) | D1958 |
 | retry-deadline | EA | deferred (D1957): `Retry` has times+backoff but no total time budget (Rails `retry_deadline`); adapter_test.rb:886 | D1957 |
 | retry-deadline | EA | BUILT (D1959): `Retry::deadline(Duration)`; a retryable failure past the budget surfaces | D1959 |
+| prevent-writes-ambient | EA | deferred (D2041): Rails class-level/ambient `while_preventing_writes` (all connections in a block, `current_preventing_writes`, class reloading); Loco guard is a per-executor value (D1650) | D2041 |

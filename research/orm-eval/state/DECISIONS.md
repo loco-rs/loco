@@ -2414,4 +2414,5 @@ Dup-check vs EA (`origin/claude/orm-unit-ea` 784bb2f5f, D709 ea_pg_range.rs): EA
 | D1958 | EA | native-enum-write superseded by CW native db_enum (D782); EA driver/test duplicates dropped on merge; split_table_name fix kept | decisions/D1958.md |
 | D1957 | EA | adapter_test reconnect/retry rows: 5 pinned in ea_adapter_retry; retry-deadline row deferred (Retry has no time budget) | decisions/D1957.md |
 | D1959 | EA | Retry::deadline (Rails retry_deadline) built; ea_adapter_retry pins adapter_test.rb:886; D1955 native-enum record renumbered D1958 | decisions/D1959.md |
-| D1960 | EA | pool-config bucket (51 rows) mapped by behaviour; new ea_pool_keepalive; cmp_owned clippy fixed in macros; nothing to build | decisions/D1960.md |
+| D2040 | EA | pool-config bucket (51 rows) mapped by behaviour; new ea_pool_keepalive; cmp_owned clippy fixed in macros; nothing to build | decisions/D2040.md |
+| D2041 | EA | prevent-writes bucket mapped by behaviour; new ea_prevent_writes_rows (comments, CTE, sqlite read_only); ambient/class-level rows stay deferred | decisions/D2041.md |

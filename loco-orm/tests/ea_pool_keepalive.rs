@@ -1,4 +1,4 @@
-//! D1960: pool-config rows without a same-named test, mapped by behaviour. Keepalive together
+//! D2040: pool-config rows without a same-named test, mapped by behaviour. Keepalive together
 //! with a jittered `max_age` (`test_keepalive_with_jitter`, `test_keepalive_notices_problems`):
 //! the timer drops a dead connection, the next statement is served by a fresh one; a live
 //! connection is left alone (`test_idle_through_keepalive`).
