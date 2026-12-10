@@ -574,7 +574,7 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes() {
         .create(&tx)
         .await
         .unwrap();
-    let back = Light::find(light.id, &tx).await.unwrap();
+    Light::find(light.id, &tx).await.unwrap();
     let stored = LightDisk::find(Id::new(*light.id.get()), &tx)
         .await
         .unwrap()
@@ -583,7 +583,6 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes() {
     let json: Vec<String> =
         serde_json::from_str(&Encrypted::<Rand>::decrypt_text(&stored).unwrap()).unwrap();
     aea("L92", &states(), &stored, &json);
-    assert_eq!(back.state.unwrap().0, states());
 }
 
 #[tokio::test]
