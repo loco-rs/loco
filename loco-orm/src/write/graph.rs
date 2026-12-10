@@ -1144,7 +1144,16 @@ where
             (Root::Existing(_), MODE_NEW) => return Ok(None),
             _ => {}
         }
-        self.persist_with(inject, skip, db).await.map(Some)
+        let mut this = self;
+        // A stored record attached to another graph with nothing changed is not validated again
+        // (Rails `association_valid?` skips a record that is not `changed_for_autosave?`).
+        if let Root::Existing(changes) = &mut this.root
+            && inject.is_empty()
+            && !changes.is_changed()
+        {
+            *changes = changes.clone().skip_validation();
+        }
+        this.persist_with(inject, skip, db).await.map(Some)
     }
 }
 

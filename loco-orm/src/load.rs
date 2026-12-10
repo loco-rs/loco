@@ -178,9 +178,18 @@ pub struct Fetched {
 
 impl Fetched {
     pub(crate) fn rows(&self, shape: &SelectAst) -> impl Iterator<Item = &crate::driver::Row> {
+        // The statement itself; only when none ran, the twin that reads the same rows with
+        // named columns (see `Plan::add`).
+        let exact = self.entries.iter().any(|(known, _)| known == shape);
         self.entries
             .iter()
-            .filter(move |(known, _)| known == shape || star_twin(known, shape))
+            .filter(move |(known, _)| {
+                if exact {
+                    known == shape
+                } else {
+                    star_twin(known, shape)
+                }
+            })
             .flat_map(|(_, rows)| rows.iter())
     }
 }
@@ -195,10 +204,28 @@ fn star_twin(a: &SelectAst, b: &SelectAst) -> bool {
     if is_star(a) == is_star(b) {
         return false;
     }
-    let (mut a, mut b) = (a.clone(), b.clone());
-    a.columns.clear();
-    b.columns.clear();
-    a == b
+    // The shape of a plain read holds a placeholder key term (`col = 0`) a middle stage's does not.
+    let bare = |ast: &SelectAst| {
+        let mut ast = ast.clone();
+        ast.columns.clear();
+        ast.filter = ast.filter.take().and_then(|filter| {
+            Node::from_terms(
+                filter
+                    .terms()
+                    .into_iter()
+                    .filter(|term| {
+                        !matches!(
+                            term,
+                            Node::Binary(_, BinOp::Eq, right)
+                                if matches!(right.as_ref(), Node::Bind(Bind::I64(0)))
+                        )
+                    })
+                    .collect(),
+            )
+        });
+        ast
+    };
+    bare(a) == bare(b)
 }
 
 /// How many target rows a relation reaches from one source row.
@@ -4787,7 +4814,7 @@ where
         }
         // Rails' `ThroughAssociation` sorts an owner's records by the order the target statement
         // returned them when the scope has an order (`through_association.rb:33`).
-        let ordered = hops.iter().any(|h| !h.scope.order.is_empty());
+        let ordered = hops.last().is_some_and(|h| !h.scope.order.is_empty());
         let pooled = self.pool_by_key(&hops[last]);
         let maps: Vec<crate::error::fx::FxHashMap<String, Vec<Bind>>> = levels
             .into_iter()
