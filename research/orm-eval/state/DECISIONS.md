@@ -2605,3 +2605,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D2064 | BE | merge SR 48f25a9fd; ui suite on 1.98 has one mismatch (be_range_string_needs_custom_type, help list), re-recorded | decisions/D2064.md |
 | D2065 | BE | lib clippy clean on 1.98; parse_with alias lookup restored; D1990-AH removed | decisions/D2065.md |
 | D2066 | BE | render lib tests green at 48f25a9fd: ddl golden (PG NaN/inf literals, schema-qualified sequence rename) and two seeded select digests (ad4fb2e31 text[] cast) re-pinned, no code change | decisions/D2066.md |
+| D2067 | BE | Cursor reads (DECLARE/FETCH/MOVE/CLOSE) pass preventing_writes: test-only, closes last prevent-writes PARTIAL | decisions/D2067.md |
