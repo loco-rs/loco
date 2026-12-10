@@ -47,9 +47,8 @@ No Loco divergence was found in any of the three. Script findings while writing 
 - secrets SC11: Rails' store keeps a Hash's insertion order in a text column. The Loco model uses `IndexMap` (order kept) instead of `BTreeMap`; `indexmap` added to loco-orm-corpus dependencies.
 - corpus_diff.py RACY entry for `secrets` (accounts: token, tier, email, original_email, pin, recovery): random-IV ciphertext (D985) and HKDF vs PBKDF2 key derivation (D1118), the same reason as the existing vault entry. Steps compare decrypted values and lookups.
 
-Update after the XG notice (D1838, HKDF to PBKDF2): `secrets` masks only the random-IV columns permanently; `token`, `tier`
-and `email` (deterministic) stay masked in the table dump only until D1838 merges, and step SC15 compares their stored ciphertext
-in the open. `corpus_diff.py` has `EXPECTED_DIFF = {("secrets","SC15"): "D1838 ..."}`: the step prints `XDIFF` and does not
-fail while it differs, and fails with `XPASS` once it matches. TO FLIP when XG merges: delete the SC15 entry from EXPECTED_DIFF
-and `token`, `tier`, `email` from the `secrets` RACY mask. The vault RACY entry (ssn, email masked) has the same cause and can be
-flipped the same way.
+Update after the XG notice (D1838, HKDF to PBKDF2): the `secrets` mask now covers ONLY the random-IV columns (`original_email`,
+`pin`, `recovery`). The deterministic columns `token`, `tier`, `email` are NOT masked: step SC15 and the `accounts` table dump are
+listed in `corpus_diff.py` `EXPECTED_DIFF` (SC15, `table:accounts`) and print `XDIFF` while they differ; once equal they fail with
+`XPASS`. TO FLIP when XG merges: delete both `secrets` entries from EXPECTED_DIFF. The older vault RACY entry (`ssn`, `email`
+masked) has the same cause and can be unmasked the same way.

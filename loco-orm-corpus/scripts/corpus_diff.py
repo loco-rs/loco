@@ -71,10 +71,9 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
 RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         # XF/D1837: secrets. original_email, pin, recovery are random-IV ciphertext (D985, random in Rails too). token, tier and
-        # email are deterministic: they are masked in the table dump ONLY until D1838 (HKDF -> PBKDF2, supersedes D1118) merges;
-        # step SC15 compares their stored ciphertext in the open (EXPECTED_DIFF below). When D1838 is in: remove the three
-        # deterministic columns from this mask and SC15 from EXPECTED_DIFF.
-        "secrets": ({f"SC{i:02}" for i in range(1, 16)}, {"accounts": ["token", "tier", "email", "original_email", "pin", "recovery"]}),
+        # email are deterministic and NOT masked: until D1838 (HKDF -> PBKDF2, supersedes D1118) merges, SC15 and the accounts
+        # table dump are expected to differ (EXPECTED_DIFF below). When D1838 is in: delete both EXPECTED_DIFF entries.
+        "secrets": ({f"SC{i:02}" for i in range(1, 16)}, {"accounts": ["original_email", "pin", "recovery"]}),
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
@@ -256,7 +255,8 @@ def main_pg(a, app_dir, exe, steps, wd):
 
 # Steps known to differ until a named decision merges. A listed step that differs is printed as XDIFF and does not fail
 # the run; once it matches, the run fails (XPASS) so the entry is removed and the step becomes a normal gate.
-EXPECTED_DIFF = {("secrets", "SC15"): "D1838: deterministic ciphertext (HKDF vs PBKDF2 key derivation)"}
+EXPECTED_DIFF = {("secrets", "SC15"): "D1838: deterministic ciphertext (HKDF vs PBKDF2 key derivation)",
+                 ("secrets", "table:accounts"): "D1838: deterministic ciphertext columns token, tier, email in the table dump"}
 
 
 def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
@@ -275,9 +275,13 @@ def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
         else:
             print(f"ok   {s}" + (f"  {loco.get(s)}" if os.environ.get("CORPUS_DIFF_SHOW") else ""))
     for t in sorted(set(dl) | set(da)):
-        if dl.get(t) != da.get(t):
+        twhy = EXPECTED_DIFF.get((a.app, "table:" + t))
+        if twhy and dl.get(t) == da.get(t):
             bad += 1
-            print(f"DIFF table {t}")
+            print(f"XPASS table {t}: now equal; remove it from EXPECTED_DIFF ({twhy})")
+        if dl.get(t) != da.get(t):
+            bad += 0 if twhy else 1
+            print(f"{'XDIFF' if twhy else 'DIFF'} table {t}" + (f" (expected until {twhy})" if twhy else ""))
             a_rows, b_rows = json.loads(dl.get(t) or "[]"), json.loads(da.get(t) or "[]")
             for i in range(max(len(a_rows), len(b_rows))):
                 x = a_rows[i] if i < len(a_rows) else None
@@ -359,9 +363,13 @@ def main():
     mask = mask if racy & set(steps or list(loco)) else {}
     dl, da = dump(loco_db, un, mask), dump(ar_db, un, mask)
     for t in sorted(set(dl) | set(da)):
-        if dl.get(t) != da.get(t):
+        twhy = EXPECTED_DIFF.get((a.app, "table:" + t))
+        if twhy and dl.get(t) == da.get(t):
             bad += 1
-            print(f"DIFF table {t}")
+            print(f"XPASS table {t}: now equal; remove it from EXPECTED_DIFF ({twhy})")
+        if dl.get(t) != da.get(t):
+            bad += 0 if twhy else 1
+            print(f"{'XDIFF' if twhy else 'DIFF'} table {t}" + (f" (expected until {twhy})" if twhy else ""))
             a_rows, b_rows = json.loads(dl.get(t) or "[]"), json.loads(da.get(t) or "[]")
             for i in range(max(len(a_rows), len(b_rows))):
                 x = a_rows[i] if i < len(a_rows) else None
