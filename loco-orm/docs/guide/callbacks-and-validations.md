@@ -785,7 +785,7 @@ first (Rails `before_destroy ..., prepend: true`).
 
 A row written several times in a transaction (created, updated, destroyed) that rolls back gets its `after_rollback` callbacks once, with the action of its whole life in the transaction: created and updated is a create, created and destroyed is a destroy (Rails `unique_records`). Rows run in the order they were first written, for commit and rollback alike. `loco-orm-corpus/apps/txcallbacksx2` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 546. Callback order that follows declaration order (XE, D1836)
+## 547. Callback order that follows declaration order (XE, D1836)
 
 In Rails `has_many :tasks, dependent: :destroy` and `accepts_nested_attributes_for :tasks` register callbacks
 (a `before_destroy` and an `after_create` / `after_update` autosave) at the line the association is declared, so a

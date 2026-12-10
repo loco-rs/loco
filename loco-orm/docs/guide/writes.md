@@ -1108,7 +1108,7 @@ Like Rails, only an assigned value is normalized: a column the create shape neve
 for NULL. Without `apply_to_nil` a nil is never passed to `f`. A normalizer on an encrypted column takes and returns the column's type
 (`fn(Encrypted<Ssn>) -> Option<Encrypted<Ssn>>`) and the deterministic lookup compares normalized values. Corpus app `normalizesx`.
 
-## 547. `create_or_find_by` and a failed validation (XE, D1893)
+## 548. `create_or_find_by` and a failed validation (XE, D1893)
 
 Rails' `create_or_find_by` is `transaction(requires_new: true) { create(attributes) } rescue RecordNotUnique { find_by!(attributes) }`.
 Only the database's unique violation reads the row back. A model whose `#[validate(unique)]` already says `taken` never reaches the INSERT:

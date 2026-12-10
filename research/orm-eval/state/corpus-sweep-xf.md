@@ -261,5 +261,23 @@ update and `insert_many`; shapes declares `decimal(18, 6)` / `decimal(28, 10)`. 
 text, so equal keys mean equal SQL: `all`, `where`, `order`, `limit` / `offset` / `distinct` (derived table), `joins`, `select`, an
 explicit timestamp column (`cache_key(:edited_at)` against `cache_key_with(Note::edited_at, db)`), an empty collection, an
 all-NULL timestamp column, and `collection_cache_versioning`.
-Not covered, noted: a managed `updated_at` must be a non-null `Timestamp` in Loco, so a row whose `updated_at` is NULL (Rails'
-`notes/5` with no stamp) has no typed form; the app seeds every `updated_at`.
+A row whose `updated_at` is NULL (Rails' `notes/5` with no stamp) is in the seed, now that a managed timestamp may be `Option<Timestamp>` (D2505).
+
+## Queue 162: managed timestamps as `Option<Timestamp>` (D2505)
+
+A field named `created_at` / `updated_at` is managed when it is `Option<Timestamp>` too (it was refused with "must be `Timestamp`; add
+`#[timestamp(none)]`"). Create stamps it, update and `touch` / `touch_all` stamp `updated_at` (a NULL one included), `insert_many` stamps
+it, and the cache key of a NULL-stamped row has no timestamp (`notes/5`). `xf_managed_option.rs` on SQLite and PG; cachekeyx now
+seeds a NULL `updated_at` row: 7 steps, 0 diffs on both dialects.
+
+## Queue 163: aggregatesx (D2506)
+
+New corpus app `aggregatesx` (7 steps AG01-AG07 + table): average/minimum/maximum over integer, decimal, float, date and string columns; `sum` of columns and of `qty * price`; `count(:all)` vs `count(col)` over NULLs; `distinct` count/sum/average; group + having; group by two columns; every aggregate on an empty set; per-group average/min/max/sum. SQLite and PostgreSQL: 0 differences, no Loco change needed.
+
+Notes: Loco `t.float` is `real` (f32) by design (D-float, `t.double` is f64), where Rails' PG `t.float` is `double precision`; the app declares `t.double`. Rails' `sum` of an empty set is 0, Loco's is `None`; the step maps `unwrap_or(0)` (the typed API keeps the distinction on purpose).
+
+## Queue 164: selectx (D2507)
+
+New corpus app `selectx` (6 steps SX01-SX06 + table): aliases read back (`price * pages AS total`, `upper(title) AS shout`, grouped `COUNT(*) AS n`), select across a join, `from(subquery)` (rows, count, sum), PG `DISTINCT ON` (SQLite: `{"unsupported":true}` on both sides), `annotate` (repeats dropped, order of comments) with `optimizer_hints` (`SELECT /*+ .. */`), `select` + `count`/`size`/limit/distinct. SQLite and PostgreSQL: 0 differences, no Loco change.
+
+Not mirrored on purpose: Rails' `select(:id, :title).count` and `select("x AS t").count` send `COUNT(id, title)` / `COUNT(x AS t)`, a SQL error on both databases; Loco's `Select::count` counts the rows of the select.
