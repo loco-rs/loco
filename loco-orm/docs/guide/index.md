@@ -373,10 +373,6 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 533 | [Callback order, `prepend`, and halting (XC, D1917)](callbacks-and-validations.md#533-callback-order-prepend-and-halting-xc-d1917) | callbacks-and-validations |
 | 534 | [`store` over a text column and a NULL `serialize` (XC, D1924)](models-and-types.md#534-store-over-a-text-column-and-a-null-serialize-xc-d1924) | models-and-types |
 
-| 530 | [`serial`, `ltree`, and a schema in an index name (XC, D1834)](migrations.md#530-serial-ltree-and-a-schema-in-an-index-name-xc-d1834) | migrations |
-| 531 | [Roles: `Routed::transaction` and `DatabaseSelector` (XC, D1853)](connections-and-schema.md#531-roles-routedtransaction-and-databaseselector-xc-d1853) | connections-and-schema |
-| 532 | [Callback order, `prepend`, and halting (XC, D1917)](callbacks-and-validations.md#532-callback-order-prepend-and-halting-xc-d1917) | callbacks-and-validations |
-| 533 | [`store` over a text column and a NULL `serialize` (XC, D1924)](models-and-types.md#533-store-over-a-text-column-and-a-null-serialize-xc-d1924) | models-and-types |
-| 534 | [Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)](callbacks-and-validations.md#534-numericality-order-in_range-and-when-unless-on-a-field-xc-d2200) | callbacks-and-validations |
+| 535 | [Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)](callbacks-and-validations.md#535-numericality-order-in_range-and-when-unless-on-a-field-xc-d2200) | callbacks-and-validations |
 
-| 530 | [`default_timezone`: local wall time (XF, D2500)](connections-and-schema.md#530-default_timezone-local-wall-time-xf-d2500) | connections-and-schema |
+| 536 | [`default_timezone`: local wall time (XF, D2500)](connections-and-schema.md#536-default_timezone-local-wall-time-xf-d2500) | connections-and-schema |

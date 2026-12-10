@@ -1605,7 +1605,7 @@ keep (Rails keeps it in a cookie): `after_write(now)` after a write request, the
 is the `Scope` to route with: a read within `delay` of the last write goes to the primary, any other read to
 the replica, a write request to the primary.
 
-## 530. `default_timezone`: local wall time (XF, D2500)
+## 536. `default_timezone`: local wall time (XF, D2500)
 
 Rails' `ActiveRecord.default_timezone = :local` stores and reads `timestamp` values as local wall time instead of UTC. Rails keeps
 the setting in a process global; here it is an option of one connection, `Utc` unless asked:
