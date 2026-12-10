@@ -79,16 +79,9 @@ both, and for a model with a primary key `find`, `find_many` and `ids`.
 Rails `take` (any row, no order) is `.limit(1).all(db)`; Loco has no verb that
 returns an arbitrary row because the answer would differ between dialects.
 
-Composite keys are tuples:
-
-> Not yet implemented — planned (deferred: composite-keys).
-```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db, book: Id<Book>, tag: Id<Tag>) -> Result<()> {
-let tagging: Tagging = Tagging::find((book, tag), db).await?;
-# let _ = tagging;
-# Ok(()) }
-```
+Composite keys are tuples: `Tagging::find((book, tag), db)` is `WHERE book_id = .. AND
+tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key does (§89 and
+`basics.md` §20 declare a composite-key model and run `find`, `find_many` and `filter_keys`).
 
 ### 2.2 Many records in batches
 
