@@ -1603,35 +1603,42 @@ pub fn check_match(key: &str, text: &str, pattern: &str) {
     }
 }
 
-/// Rails' `assert_equal expected, actual` where both sides are computed from a clock reading
-/// (`Time.now`): Rails marks both volatile, so `check` would skip. The recorded row must be an
-/// `assert_equal` that passed; the port's `expected` (built the way Rails builds it, from the
-/// same instant, not through the code under test) must equal `actual` (the code under test).
-/// Perturbed, the requirement flips, so a port that quotes the wrong text fails.
+/// Rails' `assert_equal expected, actual` where both sides come from a clock reading
+/// (`Time.now`): the trace marks them volatile, so `check` skips. The recorded instant is still
+/// in the trace: it is handed to `produce`, which builds the same instant and returns the text
+/// loco-orm writes for it; that text is compared with the recorded `value` on its own key.
+/// Perturbed, the recorded value is corrupted, so a port that quotes the wrong text fails.
 ///
 /// # Panics
-/// When the recorded assertion is not a passing `assert_equal`, or the two texts differ.
+/// When the recorded row is not a passing `assert_equal` of texts, or the produced text differs.
 #[track_caller]
-pub fn check_equal_computed(key: &str, expected: &str, actual: &str) {
+pub fn check_quoted_instant(key: &str, produce: impl FnOnce(&str) -> String) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
         .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
     let rec = lookup(st, key, false);
+    let recorded = rec["value"].as_str().map(str::to_owned);
     assert!(
-        rec["kind"].as_str() == Some("assert_equal") && rec["passed"] != Value::Bool(false),
-        "oracle: `{}`: {key} is a {} in Rails, not a passing assert_equal",
-        st.id,
-        rec["kind"]
+        rec["kind"].as_str() == Some("assert_equal")
+            && rec["passed"] != Value::Bool(false)
+            && recorded.is_some(),
+        "oracle: `{}`: {key} is not a passing assert_equal of a text",
+        st.id
     );
-    let held = expected == actual;
-    let held = if perturb_on() { !held } else { held };
-    if held {
+    let recorded = recorded.unwrap_or_default();
+    let got = produce(&recorded);
+    let want = if perturb_on() {
+        format!("{recorded} PERTURBED")
+    } else {
+        recorded
+    };
+    if got == want {
         st.tally.checks += 1;
     } else {
         let id = st.id.clone();
         drop(guard);
-        panic!("oracle: computed values differ in `{id}` at {key}: {expected:?} / {actual:?}");
+        panic!("oracle: quoted instant differs in `{id}` at {key}: Rails {want:?}, loco-orm {got:?}");
     }
 }
 

@@ -13,7 +13,7 @@ use loco_orm_conformance::ar::assoc::bm_b::{
 };
 use loco_orm_conformance::ar::assoc::sr;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_equal_computed, check_holds, check_instants, check_relation_sql, check_today, Instants};
+use loco_orm_conformance::oracle::{check_quoted_instant, check_holds, check_instants, check_relation_sql, check_today, Instants};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -98,21 +98,24 @@ async fn quoting__test_quoted_date() {
 #[tokio::test]
 async fn quoting__test_quoted_timestamp_utc() {
     let cx = Cx::new(&[]).await;
-    let now =
-        chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0).unwrap_or_default();
-    // `t.getutc.to_fs(:db)`, built from the same instant without the quoting path.
-    let expected = now.format("%Y-%m-%d %H:%M:%S").to_string();
-    check_equal_computed("L62", &expected, &unquoted(&quoted(cx.db(), now), 19));
+    // The recorded instant (`t.getutc.to_fs(:db)`) is written back through loco-orm's quoting.
+    let db = cx.db();
+    check_quoted_instant("L62", |rec| {
+        let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S")
+            .unwrap_or_default()
+            .and_utc();
+        unquoted(&quoted(db, t), 19)
+    });
 }
 
 #[tokio::test]
 async fn quoting__test_quoted_time_utc() {
     let cx = Cx::new(&[]).await;
-    let now =
-        chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0).unwrap_or_default();
-    // `expected.getutc.to_fs(:db).slice(11..-1)`: the time of day of the same instant.
-    let expected = now.format("%H:%M:%S").to_string();
-    check_equal_computed("L80", &expected, &unquoted(&quoted(cx.db(), now.time()), 8));
+    let db = cx.db();
+    check_quoted_instant("L80", |rec| {
+        let t = chrono::NaiveTime::parse_from_str(rec, "%H:%M:%S").unwrap_or_default();
+        unquoted(&quoted(db, t), 8)
+    });
 }
 
 #[tokio::test]
@@ -139,22 +142,22 @@ async fn quoting__test_quoted_time_dst_utc() {
 #[tokio::test]
 async fn quoting__test_quoted_datetime_utc() {
     let cx = Cx::new(&[]).await;
-    let now = chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0)
-        .unwrap_or_default()
-        .naive_utc();
-    let expected = now.format("%Y-%m-%d %H:%M:%S").to_string();
-    check_equal_computed("L124", &expected, &unquoted(&quoted(cx.db(), now), 19));
+    let db = cx.db();
+    check_quoted_instant("L124", |rec| {
+        let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S").unwrap_or_default();
+        unquoted(&quoted(db, t), 19)
+    });
 }
 
 #[tokio::test]
 async fn quoting__test_quoted_datetime_local() {
     let cx = Cx::new(&[]).await;
     // `DateTime` has no `getlocal`: the value is written as it is.
-    let now = chrono::DateTime::from_timestamp(chrono::Utc::now().timestamp(), 0)
-        .unwrap_or_default()
-        .naive_utc();
-    let expected = now.format("%Y-%m-%d %H:%M:%S").to_string();
-    check_equal_computed("L133", &expected, &unquoted(&quoted(cx.db(), now), 19));
+    let db = cx.db();
+    check_quoted_instant("L133", |rec| {
+        let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S").unwrap_or_default();
+        unquoted(&quoted(db, t), 19)
+    });
 }
 
 #[tokio::test]
@@ -168,10 +171,13 @@ async fn quoting__test_type_cast_date() {
 #[tokio::test]
 async fn quoting__test_type_cast_time() {
     let cx = Cx::new(&[]).await;
-    let now = chrono::Utc::now();
-    // `@conn.quoted_date(time)`: `to_fs(:db)` plus the microseconds (SQLite and PostgreSQL).
-    let expected = now.format("%Y-%m-%d %H:%M:%S%.6f").to_string();
-    check_equal_computed("L231", &expected, &unquoted(&quoted(cx.db(), now), 26));
+    let db = cx.db();
+    check_quoted_instant("L231", |rec| {
+        let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S%.f")
+            .unwrap_or_default()
+            .and_utc();
+        unquoted(&quoted(db, t), 26)
+    });
 }
 
 // ---- mixin_test.rb ---------------------------------------------------------------------------
