@@ -868,6 +868,10 @@ impl SchemaDump {
                 let _ = writeln!(out, "    {}", render_foreign_key(fk));
             }
         }
+        // D1366: no blank line before the closing brace (rustfmt strips it from committed dumps).
+        while out.ends_with("\n\n") {
+            out.pop();
+        }
         out.push_str("}\n");
         out
     }
