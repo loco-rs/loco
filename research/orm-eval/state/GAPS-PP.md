@@ -818,3 +818,5 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 - D1612 (CO): the D1611 multirange gap is resolved in `loco-orm/src/render/` (text bind plus range-array read); no sqlx change needed. Raw `raw::query` selecting a bare multirange column still fails in sqlx, by design: use the typed API.
 
 - D1613 (CO): a range with an `infinity` timestamp or date bound (`'[-infinity,infinity]'::tsrange`) reads back as a typed decode error, not a value: `PgRange<T>` holds chrono values, which cannot be infinite. Single infinite instants work through `Infinitable<T>` columns; infinite range bounds are not modelled.
+
+- D1614 (CO): the D1613 infinite-range-bound gap is closed: use `PgRange<Infinitable<T>>`; a finite `PgRange<T>` still errors on an infinite bound.

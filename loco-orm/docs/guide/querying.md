@@ -8263,8 +8263,9 @@ range type, the array type is declared in SQL or the dump). Equality, create and
 array; the bind is cast to the right array type. Discrete ranges (`int4range`, `int8range`,
 `daterange`) read back normalised to `[lower, upper)`, so `(1,5]` reads as `[2,6)`. Timestamp bounds
 keep microseconds, and a `tstzrange` bound is an instant, so an offset given at write time does not
-change what reads back. A range with an infinite timestamp bound is a decode error (chrono cannot
-hold it).
+change what reads back. `PgRange<T>` holds finite bounds; for `infinity`/`-infinity` bounds use
+`PgRange<Infinitable<T>>` (`Date`, `NaiveDateTime`, `Timestamp`), which round-trips them (D1614). Reading
+an infinite bound into a finite `PgRange<T>` is a decode error, never a wrong value.
 
 ```rust,ignore
 Span::new().tzs(vec![PgRange::from(a..b), PgRange::from(c..d)]).create(&db).await?;

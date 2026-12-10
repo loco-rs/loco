@@ -9,7 +9,7 @@ use std::ops::Bound;
 
 use chrono::{FixedOffset, TimeZone};
 use loco_orm::migrate::{Change, Direction, Migrations, Migrator, Schema};
-use loco_orm::pg::PgRange;
+use loco_orm::pg::{Infinitable, PgRange};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
@@ -26,6 +26,8 @@ pub struct Span {
     pub tz: Option<PgRange<Timestamp>>,
     pub tzs: Option<Vec<PgRange<Timestamp>>>,
     pub tss: Option<Vec<PgRange<NaiveDateTime>>>,
+    pub inf: Option<PgRange<Infinitable<Timestamp>>>,
+    pub infd: Option<PgRange<Infinitable<Date>>>,
 }
 
 struct Create;
@@ -94,7 +96,7 @@ async fn range_rows() -> Result<()> {
     raw::execute(
         "CREATE TABLE d1613_spans (id bigserial PRIMARY KEY, name text NOT NULL, r4 int4range, \
          r8 int8range, num numrange, dr daterange, ts tsrange, tz tstzrange, \
-         tzs tstzrange[], tss tsrange[])",
+         tzs tstzrange[], tss tsrange[], inf tstzrange, infd daterange)",
     )
     .run(&db)
     .await?;
@@ -208,9 +210,8 @@ async fn range_rows() -> Result<()> {
         .unwrap();
     assert_eq!(row.r4, Some(PgRange::from(100..200)));
 
-    // Infinite timestamp bounds cannot be held by chrono: reading one is a typed decode error,
-    // not a wrong value (Rails `test_infinity_values` has no typed equivalent; use `Infinitable`
-    // columns for a single instant).
+    // Infinite bounds: a finite-bounded range type refuses them (typed decode error), and an
+    // `Infinitable` range holds them and round-trips (D1614).
     raw::execute(
         "INSERT INTO d1613_spans (name, ts) VALUES ('inf', '[-infinity,infinity]'::tsrange)",
     )
@@ -218,5 +219,32 @@ async fn range_rows() -> Result<()> {
     .await?;
     let read = Span::query().filter(Span::name.eq("inf")).first(&db).await;
     assert!(read.is_err(), "{read:?}");
+    let all = PgRange::new(
+        Bound::Included(Infinitable::NegInfinity),
+        Bound::Excluded(Infinitable::Infinity),
+    );
+    let half = PgRange::new(
+        Bound::Included(Infinitable::Finite(at(1, 5))),
+        Bound::Excluded(Infinitable::Infinity),
+    );
+    let row = Span::new()
+        .name("infinite")
+        .inf(half.clone())
+        .infd(PgRange::new(
+            Bound::Included(Infinitable::Finite(d(2024, 1, 1))),
+            Bound::Excluded(Infinitable::Infinity),
+        ))
+        .create(&db)
+        .await?;
+    let row = Span::find(row.id, &db).await?;
+    assert_eq!(row.inf, Some(half.clone()));
+    assert_eq!(
+        row.infd.as_ref().and_then(|r| r.upper()),
+        Some(&Bound::Excluded(Infinitable::Infinity))
+    );
+    let row = Span::new().name("neg").inf(all.clone()).create(&db).await?;
+    assert_eq!(Span::find(row.id, &db).await?.inf, Some(all));
+    let hit = Span::query().filter(Span::inf.eq(half)).all(&db).await?;
+    assert_eq!(hit.len(), 1);
     Ok(())
 }

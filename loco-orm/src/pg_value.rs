@@ -1932,6 +1932,72 @@ impl RangeBound for Timestamp {
             .ok_or_else(|| bad(index, "tstzrange"))
     }
 }
+/// A range whose bounds may be `infinity` or `-infinity`: `PgRange<Infinitable<Timestamp>>` is a
+/// `tstzrange`, and likewise for `Date` and `NaiveDateTime` (D1614). `PgRange<Timestamp>` holds
+/// finite bounds only; reading an infinite bound into it is a decode error.
+macro_rules! infinitable_bound {
+    ($t:ty, $range:expr, $multi:expr, $what:literal, $text:ident, $int:ty, $width:literal, $min:expr, $max:expr, $conv:ident) => {
+        impl RangeBound for Infinitable<$t> {
+            const RANGE: PgKind = $range;
+            const MULTI: PgKind = $multi;
+            fn text(&self) -> String {
+                match self {
+                    Infinitable::NegInfinity => "-infinity".to_owned(),
+                    Infinitable::Infinity => "infinity".to_owned(),
+                    Infinitable::Finite(x) => $text(x),
+                }
+            }
+            fn read(bytes: &[u8], index: usize) -> Result<Self> {
+                let n = <$int>::from_be_bytes(fixed::<$width>(bytes, index, $what)?);
+                if n == $min {
+                    Ok(Infinitable::NegInfinity)
+                } else if n == $max {
+                    Ok(Infinitable::Infinity)
+                } else {
+                    $conv(n)
+                        .map(Infinitable::Finite)
+                        .ok_or_else(|| bad(index, $what))
+                }
+            }
+        }
+    };
+}
+infinitable_bound!(
+    Date,
+    PgKind::DateRange,
+    PgKind::DateMultirange,
+    "daterange",
+    date_text,
+    i32,
+    4,
+    i32::MIN,
+    i32::MAX,
+    pg_date
+);
+infinitable_bound!(
+    NaiveDateTime,
+    PgKind::TsRange,
+    PgKind::TsMultirange,
+    "tsrange",
+    naive_text,
+    i64,
+    8,
+    i64::MIN,
+    i64::MAX,
+    pg_naive
+);
+infinitable_bound!(
+    Timestamp,
+    PgKind::TstzRange,
+    PgKind::TstzMultirange,
+    "tstzrange",
+    tz_text,
+    i64,
+    8,
+    i64::MIN,
+    i64::MAX,
+    pg_tz
+);
 impl RangeBound for Decimal {
     const RANGE: PgKind = PgKind::NumRange;
     const MULTI: PgKind = PgKind::NumMultirange;
