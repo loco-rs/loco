@@ -252,11 +252,15 @@ pub(crate) fn saved_of_insert<M: Model>(names: &[&'static str], stored: M) -> Sa
         M::COLUMNS
             .iter()
             .zip(now)
-            .filter(|(c, _)| {
-                c.primary_key
-                    || names.contains(&c.name)
-                    || M::CREATED_AT.contains(&c.name)
-                    || M::UPDATED_AT.contains(&c.name)
+            .filter(|(c, bind)| {
+                // A lock column that starts at 0 is no change (Rails' lock type reads NULL as 0).
+                let zero_lock =
+                    M::LOCK_VERSION == Some(c.name) && matches!(bind, Bind::I32(0) | Bind::I64(0));
+                !zero_lock
+                    && (c.primary_key
+                        || names.contains(&c.name)
+                        || M::CREATED_AT.contains(&c.name)
+                        || M::UPDATED_AT.contains(&c.name))
             })
             .map(|(c, bind)| (c.name, Some(bind))),
     );
@@ -851,8 +855,17 @@ pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Re
         let (skip, contexts) = take_marks(row);
         // Rails `InsertAll#verify_attributes` (insert_all.rb:206-210): every row names the
         // same columns as the first (D1838; supersedes D1117's per-row DEFAULT).
-        let keys: std::collections::BTreeSet<&'static str> =
-            row.iter().map(|(name, _)| *name).collect();
+        // A row that leaves out the primary key is Rails' `{ id: nil, .. }`: the database numbers
+        // it (`DEFAULT`), whatever the other rows name, so the key is not compared.
+        let keys: std::collections::BTreeSet<&'static str> = row
+            .iter()
+            .map(|(name, _)| *name)
+            .filter(|name| {
+                !M::COLUMNS
+                    .iter()
+                    .any(|c| c.name == *name && c.primary_key && c.has_default)
+            })
+            .collect();
         match &first {
             None => first = Some(keys),
             Some(expected) if *expected != keys => {
@@ -1672,7 +1685,7 @@ async fn settle_deleted<M: Model, E: Executor>(
     pending: callbacks::Staged<M>,
     deferred: bool,
 ) -> Result<()> {
-    if !M::HOOKED {
+    if !M::HOOKED && !db.__hooks().is_some_and(|h| h.dynamic.any()) {
         return Ok(());
     }
     if !deferred {
@@ -1701,7 +1714,8 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
     pending: callbacks::Staged<M>,
     kids: &mut K,
 ) -> Result<()> {
-    if !M::HOOKED {
+    // A model with no static callbacks still has the runtime ones (`Db::set_callback`).
+    if !M::HOOKED && !db.__hooks().is_some_and(|h| h.dynamic.any()) {
         return Ok(());
     }
     // Queued first: the statement has run, so a failing `after_write` still has the
@@ -1723,6 +1737,15 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
     record.__after_write_in(op, &AsPrimary::over(db)).await
 }
 
+/// Run the runtime callbacks that apply to this write (`on:` filter), after the static ones.
+fn run_dynamic<M: Model>(list: &[crate::exec::DynamicRun], record: &M, op: Op) {
+    for (on, run) in list {
+        if on.is_none_or(|wanted| wanted == op) {
+            run(record, op);
+        }
+    }
+}
+
 /// Queue what a write wants done when its transaction ends: one shared copy of the row for
 /// the commit and rollback callbacks, and a `before_commit` closure only when the chain has one.
 fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()> {
@@ -1730,10 +1753,34 @@ fn defer_settled<M: Model, E: Executor>(record: &M, op: Op, db: &E) -> Result<()
     let (committed, undone) = (shared.clone(), shared.clone());
     let identity = record.__key_bind().map(|(_, key)| format!("{key:?}"));
     let in_order = db.__hooks().is_none_or(|h| h.commit_in_order());
+    // Runtime callbacks (`set_callback`): asked once per write, and only when any was ever set.
+    let (on_commit_dyn, on_rollback_dyn) = match db.__hooks() {
+        Some(h) if h.dynamic.any() => (
+            h.dynamic.resolve(
+                std::any::TypeId::of::<M>(),
+                crate::exec::CallbackPhase::AfterCommit,
+                in_order,
+            ),
+            h.dynamic.resolve(
+                std::any::TypeId::of::<M>(),
+                crate::exec::CallbackPhase::AfterRollback,
+                in_order,
+            ),
+        ),
+        _ => (Vec::new(), Vec::new()),
+    };
     let mut deferred = Deferred::new(
         op,
-        move |op| committed.__after_commit(op, in_order),
-        move |op| undone.__after_rollback(op, in_order),
+        move |op| {
+            committed.__after_commit(op, in_order)?;
+            run_dynamic(&on_commit_dyn, &*committed, op);
+            Ok(())
+        },
+        move |op| {
+            let result = undone.__after_rollback(op, in_order);
+            run_dynamic(&on_rollback_dyn, &*undone, op);
+            result
+        },
     );
     if let Some(key) = identity {
         deferred = deferred.of(std::any::TypeId::of::<M>(), key);

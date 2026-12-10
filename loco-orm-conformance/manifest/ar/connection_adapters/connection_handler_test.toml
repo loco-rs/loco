@@ -12,6 +12,7 @@ ruby = "test_default_env_fall_back_to_default_env_when_rails_env_or_rack_env_is_
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_establish_connection_using_3_levels_config"
@@ -21,6 +22,7 @@ ruby = "test_establish_connection_using_3_levels_config"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_validates_db_configuration_and_raises_on_invalid_adapter"
@@ -39,6 +41,7 @@ ruby = "test_not_setting_writing_role_while_using_another_named_role_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_fixtures_dont_raise_if_theres_no_writing_pool_config"
@@ -48,6 +51,7 @@ ruby = "test_fixtures_dont_raise_if_theres_no_writing_pool_config"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_setting_writing_role_while_using_another_named_role_does_not_raise"
@@ -57,6 +61,7 @@ ruby = "test_setting_writing_role_while_using_another_named_role_does_not_raise"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_establish_connection_with_primary_works_without_deprecation"
@@ -66,6 +71,7 @@ ruby = "test_establish_connection_with_primary_works_without_deprecation"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_establish_connection_using_3_level_config_defaults_to_default_env_primary_db"
@@ -75,6 +81,7 @@ ruby = "test_establish_connection_using_3_level_config_defaults_to_default_env_p
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_establish_connection_using_2_level_config_defaults_to_default_env_primary_db"
@@ -84,6 +91,7 @@ ruby = "test_establish_connection_using_2_level_config_defaults_to_default_env_p
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_establish_connection_using_two_level_configurations"
@@ -93,6 +101,7 @@ ruby = "test_establish_connection_using_two_level_configurations"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_establish_connection_using_top_level_key_in_two_level_config"
@@ -102,6 +111,7 @@ ruby = "test_establish_connection_using_top_level_key_in_two_level_config"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_establish_connection_with_string_owner_name"
@@ -111,6 +121,7 @@ ruby = "test_establish_connection_with_string_owner_name"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_symbolized_configurations_assignment"
@@ -120,6 +131,7 @@ ruby = "test_symbolized_configurations_assignment"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_retrieve_connection"
@@ -129,6 +141,7 @@ ruby = "test_retrieve_connection"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_active_connections"
@@ -138,6 +151,7 @@ ruby = "test_active_connections?"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_retrieve_connection_pool"
@@ -147,6 +161,7 @@ ruby = "test_retrieve_connection_pool"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_retrieve_connection_pool_with_invalid_id"
@@ -156,6 +171,7 @@ ruby = "test_retrieve_connection_pool_with_invalid_id"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_connection_pools"
@@ -165,6 +181,7 @@ ruby = "test_connection_pools"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_a_class_using_custom_pool_and_switching_back_to_primary"
@@ -174,6 +191,7 @@ ruby = "test_a_class_using_custom_pool_and_switching_back_to_primary"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_connection_specification_name_should_fallback_to_parent"
@@ -183,6 +201,7 @@ ruby = "test_connection_specification_name_should_fallback_to_parent"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_remove_connection_should_not_remove_parent"
@@ -192,6 +211,7 @@ ruby = "test_remove_connection_should_not_remove_parent"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_default_handlers_are_writing_and_reading"
@@ -201,6 +221,7 @@ ruby = "test_default_handlers_are_writing_and_reading"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_clean_up_connection_handler_disconnects_pools"
@@ -210,6 +231,7 @@ ruby = "test_clean_up_connection_handler_disconnects_pools"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_connection_pool_per_pid"
@@ -219,6 +241,7 @@ ruby = "test_connection_pool_per_pid"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_forked_child_doesnt_mangle_parent_connection"
@@ -228,6 +251,7 @@ ruby = "test_forked_child_doesnt_mangle_parent_connection"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_forked_child_recovers_from_disconnected_parent"
@@ -237,6 +261,7 @@ ruby = "test_forked_child_recovers_from_disconnected_parent"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_retrieve_connection_pool_copies_schema_cache_from_ancestor_pool"
@@ -255,3 +280,4 @@ ruby = "test_pool_from_any_process_for_uses_most_recent_spec"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlerTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"

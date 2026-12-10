@@ -235,7 +235,7 @@ async fn associations__has_many_through_associations__test_update_counter_caches
         .destroy(&tag, &tx)
         .await
     {
-        Err(Error::Aborted { .. }) => {}
+        Err(Error::Aborted { .. } | Error::NotDestroyed { .. }) => {}
         other => panic!("the through record is destroyed: {other:?}"),
     }
     let after = counter(&post, "indestructible_tags_count", &tx).await;

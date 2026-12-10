@@ -13,6 +13,7 @@
     clippy::type_complexity
 )]
 
+mod finder_zone;
 mod hb;
 mod rr;
 mod s2_gaps;
@@ -37,6 +38,7 @@ mod calculations_in;
 mod calculations_q4;
 mod calculations_q5;
 mod calculations_sr;
+mod calculations_tz;
 mod finder_ep;
 mod finder_fc;
 mod finder_qr;

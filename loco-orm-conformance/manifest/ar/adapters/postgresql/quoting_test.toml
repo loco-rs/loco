@@ -78,7 +78,7 @@ ruby = "test_quote_rational"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
 status = "port"
-decision = "D2516"
+decision = "D3203"
 dialects = ["postgres"]
 
 [[test]]

@@ -78,10 +78,19 @@ fn serializer_round_trip_and_rejections() {
         .unwrap();
     let text = JsonSerializer::dump(&m);
     assert_eq!(JsonSerializer::load(&text).unwrap(), m);
-    for bad in ["not json", "[1]", r#"{"p":"!!"}"#, r#"{"p":1}"#] {
+    for bad in ["[1]", r#"{"p":1}"#] {
         assert_eq!(
             JsonSerializer::load(bad).unwrap_err().kind(),
             ErrorKind::Decryption,
+            "{bad}"
+        );
+    }
+    // Rails `MessageSerializer#load`: text that is not JSON, or a payload that is not base64, is
+    // `Errors::Encoding` (the encryptor turns it into Decryption, D2121).
+    for bad in ["not json", r#"{"p":"!!"}"#] {
+        assert_eq!(
+            JsonSerializer::load(bad).unwrap_err().kind(),
+            ErrorKind::Encoding,
             "{bad}"
         );
     }

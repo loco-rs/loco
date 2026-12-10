@@ -1843,6 +1843,29 @@ pub fn check_passes(key: &str, held: bool) {
     }
 }
 
+/// A test whose Rails body asserts nothing (`with_raw_connection { .. }` must simply not raise): Rails recorded the
+/// outcome `pass`, and the port must have run to its end (`completed`). Perturbed, the requirement flips.
+///
+/// # Panics
+/// When Rails did not pass the test on this dialect, or the port did not complete.
+#[track_caller]
+pub fn check_completes(completed: bool) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let outcome = recorded_on(&st.id, st.dialect).unwrap_or_default();
+    let ok = outcome == "pass" && completed;
+    let ok = if perturb_on() { !ok } else { ok };
+    if ok {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: `{id}`: Rails outcome `{outcome}`, the port completed: {completed}");
+    }
+}
+
 /// `value` must equal what Rails recorded at `key`.
 ///
 /// # Panics
@@ -1872,6 +1895,20 @@ pub fn check_sequence_ids<T: Ser + ?Sized>(key: &str, value: &T, id_attr: &str) 
 #[track_caller]
 pub fn check_unordered<T: Ser + ?Sized>(key: &str, value: &T) {
     verify_as(key, &value.ser(), "value", true);
+}
+
+/// `result` is the failure of a `loco_orm::query_assertions::check_*` call: Rails' `assert_raises(Minitest::Assertion)`
+/// (`oracle/mappings.toml` maps it to the label `failed`, D1957). The message is compared by [`check_match`].
+///
+/// # Panics
+/// When `result` is `Ok` (the assertion held), or Rails raised something else at `key`.
+#[track_caller]
+pub fn check_failed<T: std::fmt::Debug>(key: &str, result: &Result<T, String>) {
+    let actual = match result {
+        Err(message) => json!({ "__exception": "failed", "message": message }),
+        Ok(v) => json!({ "__ok": format!("{v:?}") }),
+    };
+    verify(key, &actual, "error");
 }
 
 /// `result` must be the error Rails raised at `key` (mapped through

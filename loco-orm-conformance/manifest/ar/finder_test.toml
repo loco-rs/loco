@@ -1896,8 +1896,8 @@ area = "querying"
 ruby = "test_condition_utc_time_interpolation_with_default_timezone_local"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D162"
+status = "port"
+decision = "D2519"
 tags = ["spec-gap:12.20", "spec:12.20"]
 
 [[test]]
@@ -1907,8 +1907,8 @@ area = "querying"
 ruby = "test_hash_condition_utc_time_interpolation_with_default_timezone_local"
 class = "FinderTest"
 kind = "def"
-status = "na(R17)"
-decision = "D162"
+status = "port"
+decision = "D2519"
 tags = ["spec-gap:12.20", "spec:12.20"]
 
 [[test]]

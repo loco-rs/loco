@@ -273,7 +273,8 @@ async fn relation__merging__test_merge_doesnt_duplicate_same_clauses() {
     // `Author.where("authors.id IN (?)", david)` is a raw SQL fragment; the typed equivalent
     // is the same condition without Rails' parentheses around the fragment.
     let david = Author::query().find(1, &tx).await.unwrap();
-    let only_david = || Author::filter(Author::id.in_list([david.id]));
+    // `in_list` of one value is `= ?` (Rails' `ArrayHandler`); the raw fragment's `IN (?)` is this form.
+    let only_david = || Author::filter(Author::id.in_list_nullable([Some(david.id)]));
     let (rows, sql) = capture(only_david().merge(only_david()).all(&tx)).await;
     rows.unwrap();
     check_sql("L160", &sql);
