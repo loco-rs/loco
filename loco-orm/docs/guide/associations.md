@@ -400,8 +400,14 @@ type is `Error::Decode`.
 
 ### 4.2 Composite primary keys
 
-> Not yet implemented — planned (deferred: composite-keys).
-```rust,ignore
+A foreign key of several columns is a tuple, in the key's order (Rails `foreign_key: [:shop_id, :invoice_number]`).
+On a `belongs_to` the fields are the model's own and map onto the target's key; on a `has_many` / `has_one` they are
+columns of the target and map onto this model's key. The number of fields must equal the width of the key and each
+field must have the key component's type, or the model does not compile. A nullable component makes the relation
+optional, and a row with any NULL component belongs to nobody.
+
+```rust
+# fn main() {}
 use loco_orm::prelude::*;
 
 #[model(key = (shop_id, number))]
@@ -426,13 +432,16 @@ pub async fn lines(db: &Db) -> Result<()> {
     let invoice = Invoice::find((3, 1042), db).await?;
     let lines = invoice.related(Invoice::lines).all(db).await?;
     let both = Invoice::query().with(Invoice::lines).all(db).await?;
-    let _ = (lines, both);
+    let owner = InvoiceLine::query().join(InvoiceLine::invoice).all(db).await?;
+    let _ = (lines, both, owner);
     Ok(())
 }
 ```
 
-Find, preload, join and `in_list` on key tuples all work with composite keys; SQL
-row values are used where the dialect has them.
+Find, preload, join, `exists` and `in_list` on key tuples all work with composite keys. A composite key is never
+compared as a row value (`(a, b) IN (..)`): a join is `ON t.a = o.a AND t.b = o.b`, a preload is
+`(a = ? AND b = ?) OR (..)` in chunks, so SQLite and PostgreSQL send the same text. `querying.md` §108 lists the
+writers, `primary_key = (a, b)`, `touch` and `counter_cache` over a composite link.
 
 ### 4.3 Self joins
 
