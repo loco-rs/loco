@@ -391,7 +391,9 @@ area = "encryption"
 ruby = "test_can_dump_and_load_records_that_use_encryption"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R17)"
+decision = "D1815"
+tags = ["d1815:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__encryptable_record__test_supports_decrypting_data_encrypted_non_deterministically_with_sha1_when_digest_class_is_sha256"
@@ -454,7 +456,9 @@ area = "encryption"
 ruby = "test_type_method_returns_cast_type"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R17)"
+decision = "D1815"
+tags = ["d1815:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__encryptable_record__test_encrypts_normalized_data"
