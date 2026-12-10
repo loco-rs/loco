@@ -2069,3 +2069,5 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D980 | RF | Encryption impossible-by-type rows ported as trybuild compile_fail probes (7), coordinator ruling class A | decisions/D980.md |
 | D981 | RF | Encryption string attribute names (`Model::column_named`/`DynColumn`), declaration listeners, `Encrypted<S>` serde dump/load; coordinator ruling class C | decisions/D981.md |
 | D982 | RF | Encryption rows ruled n/a by coordinator (forced_encoding x7, validate_column_sizes) reported, not edited | decisions/D982.md |
+| D983 | RF | encryption type_method row ported: encrypted attribute cast type is the declared LogicalType (Text) | decisions/D983.md |
+| D984 | RF | q_bits_on_text.stderr blessed (more bit_and providers); proof_pg spec check normalises std::string::String | decisions/D984.md |

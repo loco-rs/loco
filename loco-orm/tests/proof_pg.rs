@@ -83,6 +83,9 @@ fn first_diagnostic(stderr: &str) -> (String, usize) {
         Some((level, rest)) if level.starts_with("error") => rest.to_string(),
         _ => head.to_string(),
     };
+    // Newer rustc spells `String` as `std::string::String` inside `on_unimplemented`
+    // messages; the spec's wording is toolchain-neutral.
+    let message = message.replace("std::string::String", "String");
     let mut count = 1;
     for line in lines {
         if line.starts_with("error") {
