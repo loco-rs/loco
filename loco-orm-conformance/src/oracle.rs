@@ -1679,11 +1679,10 @@ pub fn check_equals_recorded_expected(key: &str, actual: &str) {
     }
 }
 
-/// Rails' truthiness assertions whose value Rails could only record as opaque (`assert
-/// found_migration_proxy`, `assert_nothing_raised { .. }` returning an `IndexDefinition`):
-/// `check` skips them. The recorded row must be a passing `assert` / `assert_nothing_raised`
-/// (`held` must be true) or `refute` / `assert_not` (`held` must be false). Perturbed, the
-/// requirement flips. `refute_empty` / `refute_nil` want `held` ("something was found").
+/// `assert_nothing_raised { .. }` whose block value Rails could only record as opaque (an
+/// `IndexDefinition`): `check` skips it. The recorded row must be a passing
+/// `assert_nothing_raised` and `held` (the step returned `Ok`) must be true. Perturbed, the
+/// requirement flips.
 ///
 /// # Panics
 /// When the recorded assertion is another kind, or `held` is not what Rails asserted.
@@ -1695,14 +1694,12 @@ pub fn check_holds(key: &str, held: bool) {
         .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
     let rec = lookup(st, key, false);
     let kind = rec["kind"].as_str().unwrap_or("").to_owned();
-    let want = match kind.as_str() {
-        "assert" | "assert_nothing_raised" | "refute_empty" | "refute_nil" => true,
-        "refute" | "assert_not" => false,
-        _ => panic!(
-            "oracle: `{}`: {key} is a {kind} in Rails, not a truthiness assertion",
-            st.id
-        ),
-    };
+    assert!(
+        kind == "assert_nothing_raised",
+        "oracle: `{}`: {key} is a {kind} in Rails, not an assert_nothing_raised",
+        st.id
+    );
+    let want = true;
     assert!(
         rec["passed"] != Value::Bool(false),
         "oracle: `{}`: {key}: the Rails assertion itself failed",

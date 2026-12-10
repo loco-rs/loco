@@ -759,8 +759,8 @@ async fn migration__columns__test_rename_column_with_multi_column_index() {
 
 #[tokio::test]
 async fn migration__columns__test_remove_column_with_multi_column_index() {
-    // Rails' SQLite `copy_table_indexes` keeps the index on the columns that are left, under its
-    // old name; PostgreSQL drops it with the column (`columns_test.rb:147`). Both asserted below.
+    // The SQLite behaviour (index kept on the columns left, Rails sqlite3_adapter.rb:683-705) is
+    // built by unit XD, D1835; PostgreSQL drops the index (L151), SQLite keeps it (L153).
     let mut m = Mig::new().await;
     m.test_models().await;
     hat_index(&mut m).await;

@@ -774,33 +774,6 @@ impl Catalog {
         Ok(out)
     }
 
-    /// The indexes of `table` that name `column` and still have another key column once it is
-    /// gone, cut down to those columns (Rails' SQLite `copy_table_indexes`). A partial or
-    /// expression index that reads the column does not survive: SQLite could not build it.
-    fn indexes_left_without(&self, table: &str, column: &str) -> Vec<IndexDef> {
-        let Some(t) = self.tables.get(table) else {
-            return Vec::new();
-        };
-        t.indexes
-            .iter()
-            .filter(|i| i.columns.iter().any(|c| c == column))
-            .filter(|i| i.columns.len() > 1)
-            .filter(|i| {
-                !i.expression.as_deref().is_some_and(|e| mentions(e, column))
-                    && !i.where_.as_deref().is_some_and(|w| mentions(w, column))
-            })
-            .map(|i| {
-                let mut kept = i.clone();
-                kept.columns.retain(|c| c != column);
-                kept.include.retain(|c| c != column);
-                kept.desc.retain(|c| c != column);
-                kept.opclass.retain(|(c, _)| c != column);
-                kept.lengths.retain(|(c, _)| c != column);
-                kept
-            })
-            .collect()
-    }
-
     /// The names of a table's checks and foreign keys, in their order.
     fn constraint_names(&self, table: &str) -> Vec<String> {
         self.tables.get(table).map_or_else(Vec::new, |t| {
@@ -1081,18 +1054,7 @@ impl Catalog {
         if let Some(table) = rebuild_table {
             let table = table.clone();
             let before = self.known(&table)?.def.clone();
-            // Rails' SQLite `copy_table_indexes`: an index on a dropped column keeps the
-            // columns that are left, under its old name (an index with none left goes).
-            let kept = match op {
-                DdlOp::RemoveColumn { table, name, .. } => self.indexes_left_without(table, name),
-                _ => Vec::new(),
-            };
             self.apply(op);
-            if !kept.is_empty()
-                && let Some(t) = self.tables.get_mut(&table)
-            {
-                t.indexes.extend(kept);
-            }
             return self.rebuild(&table, &before);
         }
         if let DdlOp::AddEnumValue { name, .. } = op {

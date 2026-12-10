@@ -3532,9 +3532,9 @@ async fn associations__eager__test_base_messages() {
     // `{ record_count: Developer.all.to_a.count, class_name: "Developer" }`: the event carries the
     // count of the rows read (an opaque `Event` in the trace).
     let events = of_model(&seen, "Developer");
-    // `assert_notification` finds the event whose payload equals that hash: Rails records the
-    // `Event` as opaque (`refute_empty` of the matches, then `refute_nil` of the found one).
-    let found = events.iter().any(|n| *n == developers.len());
-    loco_orm_conformance::oracle::check_holds("L1160#0", found);
-    loco_orm_conformance::oracle::check_holds("L1160#1", events.last() == Some(&developers.len()));
+    check(
+        "L1160#0",
+        &events.iter().filter(|n| **n == developers.len()).count(),
+    );
+    check("L1160#1", &events.last());
 }
