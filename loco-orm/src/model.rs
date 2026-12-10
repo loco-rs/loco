@@ -1892,7 +1892,8 @@ where
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::Cardinality;
+    use crate::load::{Cardinality, Inverse};
+    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
     let query = match R::source_key(model) {
         Some(key) => crate::query::related_query_of::<R>(model, &key),
         None => Query::<R::Target>::new().none(),
@@ -1915,7 +1916,8 @@ where
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::Cardinality;
+    use crate::load::{Cardinality, Inverse};
+    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
     let query = match R::source_key(model) {
         Some(key) => crate::query::related_query_of::<R>(model, &key).unscoped_default(),
         None => Query::<R::Target>::new().none(),

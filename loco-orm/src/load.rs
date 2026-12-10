@@ -1824,6 +1824,13 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     fn declared() -> bool {
         Self::info().is_some()
     }
+    /// Whether a lazy read of this relation (`record.related(rel)`) is refused whatever the record
+    /// says: the relation was written `strict_loading` (Rails `has_many :x, strict_loading: true`,
+    /// `Association#violates_strict_loading?`: `reflection.strict_loading?` decides when the
+    /// option is given).
+    fn strict_lazy() -> bool {
+        false
+    }
 }
 
 /// The inverse of an `as =` relation (Rails finds it automatically: the target's
@@ -1945,10 +1952,16 @@ where
     fn declared() -> bool {
         I::declared()
     }
+    fn strict_lazy() -> bool {
+        I::strict_lazy()
+    }
 }
 
 /// [`Declared`] for a relation written `strict_loading` (Rails `has_many :x, strict_loading:
-/// true`, D1345): the rows it reaches, by preload or by `related`, carry the [`StrictMark`].
+/// true`): a lazy read of the relation, `record.related(rel)`, is refused with
+/// `Error::StrictLoading` whatever the record says. The rows a preload reads are not marked
+/// (Rails `Association#violates_strict_loading?` answers `reflection.strict_loading?` for the
+/// association itself and leaves the loaded records alone).
 #[doc(hidden)]
 pub struct DeclaredStrict<I>(PhantomData<fn() -> I>);
 
@@ -1957,25 +1970,25 @@ where
     R: Relation,
     I: Inverse<R>,
 {
-    type Set<N: LoadSet<R::Target>> = (StrictMark, <R::Target as Model>::ByDefault<I::Set<N>>);
+    type Set<N: LoadSet<R::Target>> = <R::Target as Model>::ByDefault<I::Set<N>>;
     fn values<N: LoadSet<R::Target>>(
         owner: &R::Source,
         nested: N::Values,
     ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
-        (
-            (),
-            <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested)),
-        )
+        <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
     }
-    type Lazy<L: LoadSet<R::Target>> = (StrictMark, I::Lazy<L>);
+    type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
     fn lazy<L: LoadSet<R::Target>>(loads: L) -> Self::Lazy<L> {
-        (StrictMark, I::lazy(loads))
+        I::lazy(loads)
     }
     fn info() -> Option<RelationInfo> {
         I::info()
     }
     fn declared() -> bool {
         I::declared()
+    }
+    fn strict_lazy() -> bool {
+        true
     }
 }
 

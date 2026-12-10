@@ -11363,10 +11363,12 @@ assert!(!books[0].is_strict_loading());
 The `mode: :n_plus_one_only` form and the propagation of the query mark into nested includes are
 section 358.
 
-Declared on the association (Rails `has_many :books, strict_loading: true`) or on the model
-(`self.strict_loading_by_default = true`), the mark needs no call site: every row read for that
-relation, by a preload or by `related`, is strict, and so is every row of a model declared
-`strict_loading_by_default` (D1345).
+Declared on the model (`self.strict_loading_by_default = true`), every row of the model is strict, however it was
+loaded. Declared on one association (Rails `has_many :books, strict_loading: true`, D1345, corrected in D1841), it
+is the association that is strict, not the rows: reading it lazily, `author.related(Author::books)`, is refused with
+`Error::StrictLoading` and sends no statement, whatever the owner says (Rails' `Association#violates_strict_loading?`
+answers `reflection.strict_loading?` when the option is given). A preload still reads it, and the rows it reads are
+not marked.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -11382,10 +11384,13 @@ pub struct Book { pub id: Id<Book>, pub author_id: Id<Author>, pub title: String
 #[model(table = "sd_doc_tags", strict_loading_by_default)]
 pub struct Tag { pub id: Id<Tag>, pub label: String }
 
-# async fn f(db: &Db) -> Result<(), Error> {
+# async fn f(db: &Db, author: Author) -> Result<(), Error> {
+assert!(matches!(
+    author.related(Author::books).all(db).await,
+    Err(Error::StrictLoading { .. })
+));
 let authors = Author::query().with(Author::books).all(db).await?;
-assert!(!authors[0].is_strict_loading());
-assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
+assert!(!authors[0].books()[0].is_strict_loading());
 let tags = Tag::query().all(db).await?;
 assert!(tags.iter().all(|t| t.is_strict_loading()));
 # Ok(()) }
@@ -14350,3 +14355,25 @@ s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
 `opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
 reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
 `.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.
+
+
+## 503. Association corpus findings: guild, estate, archive (XI, D1841)
+
+Three corpus apps (`guild`, `estate`, `archive`, 53 steps in all) run ActiveRecord and Loco on the same database and agree on
+SQLite and PostgreSQL. What they added:
+
+- **A self-referential relation in `exists`, `missing`, `any`.** `Member::filter(Member::apprentices.missing())` (Rails
+  `Member.where.missing(:apprentices)`) reads the target as `members_1` in the correlated subquery, so the outer row keeps
+  the table's own name; a condition written on the target, `Person::reports.any(Person::level.eq(1))`, follows the alias
+  (`tests/xi_self_exists.rs`).
+- **`has_one` assignment of a new row.** `owner.assoc(Owner::badge).set_new(Badge::new().title("x"), db)` is
+  `owner.badge = Badge.new(..)`: the old target leaves as `dependent` says, then the new row is inserted, so a unique index
+  on the key does not refuse the swap. `create` is `create_badge` (save first). A database error from `create` comes back
+  as itself, also on PostgreSQL (`tests/xi_has_one_assign.rs`).
+- **`destroyed_by_association`.** True for the owner's own `dependent: :destroy` and a `has_one` removal; a has_many
+  collection `destroy`, `destroy_all`, `replace_with` is a plain destroy (`tests/xi_destroyed_by_assoc.rs`).
+- **`find_each` and `find_in_batches` with loaded relations.** `Document::query().with(Document::reviews).find_each(500, db,
+  async |doc| ..)` hands over the loaded value, one preload per batch, as Rails' `includes(..).find_each`
+  (`tests/xi_find_each_includes.rs`).
+- **The `strict_loading` option of an association** (section 353): refuses the lazy read of that association, marks
+  nothing (`tests/xi_strict_assoc_option.rs`).
