@@ -516,6 +516,9 @@ fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Token
         Some("restrict_with_error") if restrict_word == "Restrict" => {
             quote!(::core::option::Option::Some(#p::Dependent::RestrictWithError))
         }
+        Some("restrict_with_exception") if restrict_word == "Restrict" => {
+            quote!(::core::option::Option::Some(#p::Dependent::RestrictWithException))
+        }
         Some(_) => quote!(::core::option::Option::Some(#p::Dependent::#other)),
         None => quote!(::core::option::Option::None),
     }
@@ -1353,13 +1356,13 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                         "a `belongs_to` `dependent` is `delete` (through the target's own delete) or `delete_all` (one DELETE), run after the owner's DELETE",
                     ));
                 }
-                if !["delete", "delete_all", "nullify", "restrict", "restrict_with_error"]
+                if !["delete", "delete_all", "nullify", "restrict", "restrict_with_error", "restrict_with_exception"]
                     .contains(&how.to_string().as_str())
                 {
                     return Err(Error::new(
                         how.span(),
                         "`dependent` is `delete` (each row through its own delete), `delete_all` \
-                         (one DELETE), `nullify`, `restrict` or `restrict_with_error`",
+                         (one DELETE), `nullify`, `restrict`, `restrict_with_error` or `restrict_with_exception`",
                     ));
                 }
                 decl.dependent = Some(how);
@@ -4670,6 +4673,7 @@ impl<'a> Generator<'a> {
                     "delete_all" => quote!(DeleteAll),
                     "nullify" => quote!(Nullify),
                     "restrict_with_error" => quote!(RestrictWithError),
+                    "restrict_with_exception" => quote!(RestrictWithException),
                     _ => quote!(Restrict),
                 };
                 let module = &self.module;

@@ -733,6 +733,10 @@ pub enum Error {
         model: &'static str,
         table: &'static str,
     },
+    /// `dependent: :restrict_with_exception`: the record still has `relation` rows
+    /// (Rails `ActiveRecord::DeleteRestrictionError`, "Cannot delete record because of dependent
+    /// `relation`"); the delete did not happen.
+    DeleteRestricted { relation: &'static str },
     /// Nested attributes named an id the owner does not have (Rails `RecordNotFound`:
     /// "Couldn't find Ship with ID=1 for Pirate with ID=2").
     NestedNotFound {
@@ -913,6 +917,7 @@ impl Error {
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
             Self::InvalidSignature(_) => "invalid_signature",
             Self::NestedNotFound { .. } => "not_found",
+            Self::DeleteRestricted { .. } => "delete_restricted",
             Self::Unsupported { .. } => "unsupported",
             Self::Irreversible { .. } => "irreversible",
             Self::MigrationLocked => "migration_locked",
@@ -1030,6 +1035,9 @@ impl fmt::Display for Error {
                 f,
                 "Maximum {limit} records are allowed in `{relation}`. Got {given} records instead."
             ),
+            Self::DeleteRestricted { relation } => {
+                write!(f, "Cannot delete record because of dependent {relation}")
+            }
             Self::NestedNotFound {
                 model,
                 id,

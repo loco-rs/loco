@@ -1260,6 +1260,9 @@ pub enum Dependent {
     /// `Error::Validation` with a `base` error naming the dependents (Rails
     /// `restrict_with_error`); the delete does not happen.
     RestrictWithError,
+    /// `Error::DeleteRestricted` when a row depends on the record (Rails `restrict_with_exception`,
+    /// `ActiveRecord::DeleteRestrictionError`); the delete does not happen.
+    RestrictWithException,
 }
 
 /// Run one `dependent` option of the relation `R` for `source` (SPEC §6.6).
@@ -1308,6 +1311,14 @@ where
                         <R::Target as Model>::NAME
                     ),
                 }));
+            }
+            Ok(())
+        }
+        Dependent::RestrictWithException => {
+            if query.exists(db).await? {
+                return Err(Error::DeleteRestricted {
+                    relation: R::NAME,
+                });
             }
             Ok(())
         }
@@ -1431,7 +1442,10 @@ where
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
-    if matches!(how, Dependent::Restrict | Dependent::RestrictWithError) {
+    if matches!(
+        how,
+        Dependent::Restrict | Dependent::RestrictWithError | Dependent::RestrictWithException
+    ) {
         return run_dependent::<R, E>(how, source, db).await;
     }
     let through = T::hops();

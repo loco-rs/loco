@@ -194,17 +194,28 @@ async fn n11(db: &Db) -> Value {
            "yard": Yard::filter(Yard::name.eq("plain")).exists(db).await.unwrap()})
 }
 
-/// N12 `dependent: :restrict_with_error`: the destroy is refused and the owner stays.
+/// N12 `dependent: :restrict_with_error`: `destroy` is false, a base error names the relation, the
+/// owner stays.
 async fn n12(db: &Db) -> Value {
-    let r = yard(db, "locked").await.delete(db).await;
-    json!({"refused": r.is_err(), "yard": Yard::filter(Yard::name.eq("locked")).exists(db).await.unwrap(),
+    let y = yard(db, "locked").await;
+    let ok = y.try_delete(db).await.unwrap();
+    let why = match y.delete(db).await {
+        Err(Error::Validation(v)) => v.iter().map(|(a, m)| format!("{a}: {m}")).collect::<Vec<_>>(),
+        _ => vec![],
+    };
+    json!({"destroyed": ok, "errors": why, "yard": Yard::filter(Yard::name.eq("locked")).exists(db).await.unwrap(),
            "locks": Lock::query().count(db).await.unwrap()})
 }
 
-/// N13 `dependent: :restrict_with_exception`: raises, the owner stays.
+/// N13 `dependent: :restrict_with_exception`: raises `DeleteRestrictionError`, the owner stays.
 async fn n13(db: &Db) -> Value {
     let r = yard(db, "docked").await.delete(db).await;
-    json!({"refused": r.is_err(), "yard": Yard::filter(Yard::name.eq("docked")).exists(db).await.unwrap(),
+    let (refused, message) = match &r {
+        Err(e @ Error::DeleteRestricted { .. }) => (true, e.to_string()),
+        _ => (false, String::new()),
+    };
+    json!({"refused": refused, "message": message,
+           "yard": Yard::filter(Yard::name.eq("docked")).exists(db).await.unwrap(),
            "docks": Dock::query().count(db).await.unwrap()})
 }
 

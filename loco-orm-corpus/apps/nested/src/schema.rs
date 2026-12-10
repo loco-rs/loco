@@ -101,7 +101,7 @@ pub struct Ship {
 #[has_many(bins: Bin, foreign_key = yard_id, dependent = delete_all)]
 #[has_many(tags: Tag, foreign_key = yard_id, dependent = nullify)]
 #[has_many(locks: Lock, foreign_key = yard_id, dependent = restrict_with_error)]
-#[has_many(docks: Dock, foreign_key = yard_id, dependent = restrict)]
+#[has_many(docks: Dock, foreign_key = yard_id, dependent = restrict_with_exception)]
 pub struct Yard {
     pub id: Id<Yard>,
     pub name: String,

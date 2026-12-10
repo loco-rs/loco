@@ -145,18 +145,22 @@ STEPS["N11"] = lambda do
 end
 
 STEPS["N12"] = lambda do
-  r = yard("locked").destroy
-  { "refused" => !r, "yard" => Yard.exists?(name: "locked"), "locks" => Lock.count }
+  y = yard("locked")
+  ok = y.destroy
+  { "destroyed" => !!ok, "errors" => y.errors.map { |e| "#{e.attribute}: #{e.message}" },
+    "yard" => Yard.exists?(name: "locked"), "locks" => Lock.count }
 end
 
 STEPS["N13"] = lambda do
-  r = begin
+  message = nil
+  refused = begin
     yard("docked").destroy
     false
-  rescue ActiveRecord::DeleteRestrictionError
+  rescue ActiveRecord::DeleteRestrictionError => e
+    message = e.message
     true
   end
-  { "refused" => r, "yard" => Yard.exists?(name: "docked"), "docks" => Dock.count }
+  { "refused" => refused, "message" => message.to_s, "yard" => Yard.exists?(name: "docked"), "docks" => Dock.count }
 end
 
 STEPS["N14"] = lambda do
