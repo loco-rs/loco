@@ -9725,6 +9725,28 @@ Each method returns a typed expression (`Expr`) or a condition (`Cond`), so the 
 `select` or `order_by` like any column. `translated_by` takes a `Point`; `ratio` is `money / money` as a
 double, `divided_by` is `money / f64` as `money`.
 
+`RangePointOps`, on every `PgRange<T>` column, is the half of the range operators that names the
+range's *element*. `contains_value(v)` is `range @> v` (the value lies in the range), and `lower_bound()` /
+`upper_bound()` are `lower(range)` / `upper(range)`, typed as the element and nullable (an unbounded or empty
+range has no bound). `RangeOps` (§201) compares a range with a range.
+
+```rust
+# use loco_orm::{prelude::*, Dialect};
+# use loco_orm::pg::*;
+# #[model(table = "spans")]
+# pub struct Span { pub id: Id<Span>, pub r: Option<PgRange<i32>> }
+# fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
+let q = Span::query().filter(Span::r.contains_value(5));
+let sql = q.select(Span::id).to_sql(Dialect::Postgres)?;
+assert!(sql.contains("@>"), "{sql}");
+
+let q = Span::query().order_by(Span::r.lower_bound().asc());
+let sql = q.select(Span::id).to_sql(Dialect::Postgres)?;
+assert!(sql.contains("lower("), "{sql}");
+# Ok(())
+# }
+```
+
 ```rust
 # use loco_orm::{prelude::*, Dialect};
 # use loco_orm::pg::*;

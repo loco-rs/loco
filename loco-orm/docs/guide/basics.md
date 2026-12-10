@@ -1913,12 +1913,24 @@ on both databases.
 
 **Database tasks.** `Db::create_database` (`rails db:create`) answers `true` when it created the database and `false`
 when it already existed; `Db::drop_database` (`rails db:drop`) answers `true` when it dropped one. SQLite removes the file
-and its `-wal` / `-shm` files; PostgreSQL needs no other session on it. After inserting rows with explicit keys,
+and its `-wal` / `-shm` files; PostgreSQL needs no other session on it. `Db::drop_database_forced(url)` is the same drop for a PostgreSQL database other sessions still hold open: it ends them first (`DROP DATABASE .. WITH (FORCE)`, what Rails' `purge` does) and answers `true` when it dropped one. After inserting rows with explicit keys,
 `Db::reset_key_sequence` moves a PostgreSQL key sequence to `MAX(key)` so the next default insert does not collide (SQLite
 does nothing). `Db::supports_concurrent_connections` says whether statements can run on more than one connection at once
 (false for a pool of one or an in-memory SQLite database). `Db::deprecated_associations` reads the current
 `deprecated_associations_options`, whose `DeprecatedAssociations::backtrace` is Rails' `backtrace` flag.
 `ConnectOptions::query_logs` writes query-log comments from the first statement.
+
+```rust,no_run
+# use loco_orm::prelude::*;
+# async fn f() -> Result<()> {
+let url = "postgres://localhost/app_test";
+// A pool the app still holds would make `drop_database` fail; the forced form ends it.
+let dropped = Db::drop_database_forced(url).await?;
+Db::create_database(url, None).await?;
+# let _ = dropped;
+# Ok(())
+# }
+```
 
 **Retrying a transaction.** A `Db::transaction_with` block's error type implements `AsDbError` to say whether it carries a
 database error that may be retried: `as_db_error` answers that error, if any. The loco-orm `Error` already does.
