@@ -52,7 +52,9 @@ def norm(v):
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
 SCHED_IDS = {("cms", "cms.37"): ["taggings"],
              # D976: which of the 32 racing tasks gets which surrogate id depends on scheduling.
-             ("social", "social.32"): ["likes", "notifications"]}
+             ("social", "social.32"): ["likes", "notifications"],
+             # PG: two concurrent backfills split the visits between them; ids follow the split.
+             ("analytics", "A39"): ["goal_conversions"]}
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
