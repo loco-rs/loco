@@ -487,23 +487,29 @@ impl<C: SlotConn> SlotPool<C> {
 
     pub(crate) async fn checkout_within(&self, timeout: Duration) -> Result<Lease<C>> {
         let started = Instant::now();
+        let mut lease = self.checkout_lazy_within(timeout, started).await?;
+        lease.connect_within(Wait { timeout, started }).await?;
+        Ok(lease)
+    }
+
+    /// Rails `pool.checkout`: the slot, not yet connected (Rails' `clean!`); [`Lease::connect`] connects it.
+    pub(crate) async fn checkout_lazy(&self) -> Result<Lease<C>> {
+        let timeout = self.inner.settings().checkout_timeout;
+        self.checkout_lazy_within(timeout, Instant::now()).await
+    }
+
+    async fn checkout_lazy_within(&self, timeout: Duration, started: Instant) -> Result<Lease<C>> {
         let grant = self.acquire(timeout, started).await?;
-        let wait = Wait { timeout, started };
-        // A checkout dropped before it has its lease (its caller timed out or gave up) takes the
-        // slot it was given out of the pool again: nothing else would ever return it.
-        let mut held = Held {
-            pool: self,
-            id: match &grant {
-                Grant::Slot(id, _) | Grant::Room(id) => *id,
-            },
-            armed: true,
+        let (id, raw) = match grant {
+            Grant::Slot(id, raw) => (id, raw),
+            Grant::Room(id) => (id, None),
         };
-        let out = match grant {
-            Grant::Slot(id, raw) => self.verify(id, raw, wait).await,
-            Grant::Room(id) => self.verify(id, None, wait).await,
-        };
-        held.armed = false;
-        out
+        Ok(Lease {
+            pool: self.clone(),
+            id,
+            conn: raw,
+            discard: false,
+        })
     }
 
     fn timeout_error(timeout: Duration, started: Instant) -> Error {
@@ -591,7 +597,7 @@ impl<C: SlotConn> SlotPool<C> {
 
     /// Rails `checkout_and_verify`: a connected slot is pinged when it was idle a while, an
     /// unconnected one connects.
-    async fn verify(&self, id: u64, raw: Option<C>, wait: Wait) -> Result<Lease<C>> {
+    async fn verify_raw(&self, id: u64, raw: Option<C>, wait: Wait) -> Result<Option<C>> {
         let mut raw = raw;
         let (idle_for, too_old) = {
             let max_age = self.inner.settings().max_age.map(|d| d.as_secs_f64());
@@ -655,12 +661,7 @@ impl<C: SlotConn> SlotPool<C> {
             m.last_activity = Some(now);
             m.verified = true;
         }
-        Ok(Lease {
-            pool: self.clone(),
-            id,
-            conn: raw,
-            discard: false,
-        })
+        Ok(raw)
     }
 
     /// Rails `pool.remove`: forget a slot, and give a waiter room for a new one.
@@ -1045,6 +1046,30 @@ impl<C: SlotConn> Lease<C> {
 
     pub(crate) fn pool(&self) -> &SlotPool<C> {
         &self.pool
+    }
+
+    /// Rails `verify!`: connect the slot if it is not connected, ping it if it was idle a while, and
+    /// replace it if it is past `max_age`.
+    pub(crate) async fn connect(&mut self) -> Result<()> {
+        let timeout = self.pool.inner.settings().checkout_timeout;
+        self.connect_within(Wait {
+            timeout,
+            started: Instant::now(),
+        })
+        .await
+    }
+
+    async fn connect_within(&mut self, wait: Wait) -> Result<()> {
+        let raw = self.conn.take();
+        let id = self.id;
+        // The pool is told the slot is checked out: a cancelled connect leaves it returned, not lost.
+        self.conn = self.pool.verify_raw(id, raw, wait).await?;
+        Ok(())
+    }
+
+    /// Whether the slot holds a live connection (Rails `connected?`).
+    pub(crate) fn connected(&self) -> bool {
+        self.conn.is_some()
     }
 
     /// Give the slot up instead of returning it: a connection that is known dead (sqlx `detach`,
