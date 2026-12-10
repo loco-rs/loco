@@ -61,7 +61,16 @@ RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "membersh
         "ledger": ({"G37", "G38", "G39", "G40", "G41", "G46"},
                    {"journals": ["id"], "entries": ["id", "journal_id", "account_id"], "holds": ["id", "reference"],
                     # G38: which joint wallet wins the write skew is scheduling dependent.
-                    "accounts": ["balance", "entries_count", "lock_version"]})}
+                    "accounts": ["balance", "entries_count", "lock_version"]}),
+        # D1359: social 32-34/45 race N likers; which user takes which like/notification id is scheduling.
+        "social": ({"32", "33", "34", "45"}, {"likes": ["id", "user_id"], "notifications": ["id", "actor_id"],
+                                                     # 34: the mutual follow's two rows take ids by arrival.
+                                                     "follows": ["id", "follower_id", "followee_id"]}),
+        # D1360: commerce 21-23 race guest checkouts for scarce stock; which racers win, and how many
+        # sequence values the losers burn, decide the order/line item ids and numbers that follow.
+        "commerce": ({"21", "22", "23"}, {"orders": ["id", "number", "email", "idempotency_key"],
+                                          "line_items": ["id", "order_id"], "order_discounts": ["order_id"],
+                                          "stock_movements": ["order_id"]})}
 
 
 def dump(path, unordered=(), mask=None):
