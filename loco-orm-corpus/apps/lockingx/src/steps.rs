@@ -162,12 +162,23 @@ async fn l06(db: &Db) -> Value {
 async fn l07(db: &Db) -> Value {
     let a = Item::new().name("g").create(db).await.unwrap();
     let id = a.id;
-    let cols = a.clone().change().balance(5).update_columns(db).await.unwrap();
+    let cols = a
+        .clone()
+        .change()
+        .balance(5)
+        .update_columns(db)
+        .await
+        .unwrap();
     let after_cols = Item::find(id, db).await.unwrap();
     // The copy `a` still holds rev 0: `update_columns` did not bump, so the optimistic write is fresh.
     let fresh = a.clone().change().balance(6).update(db).await.unwrap();
     let after_update = Item::find(id, db).await.unwrap();
-    let all = Item::filter(Item::id.eq(id)).change().balance(7).update_all(db).await.unwrap();
+    let all = Item::filter(Item::id.eq(id))
+        .change()
+        .balance(7)
+        .update_all(db)
+        .await
+        .unwrap();
     let after_all = Item::find(id, db).await.unwrap();
     // `a` is now stale (rev 0 against 1).
     let stale = a.change().balance(8).update(db).await;
@@ -185,10 +196,24 @@ async fn l08(db: &Db) -> Value {
     let id = a.id;
     let other = Item::find(id, db).await.unwrap();
     other.change().balance(11).update(db).await.unwrap();
-    let stale = a.clone().change().balance(12).update(db).await.err().map(|e| e.label().to_owned());
+    let stale = a
+        .clone()
+        .change()
+        .balance(12)
+        .update(db)
+        .await
+        .err()
+        .map(|e| e.label().to_owned());
     let fresh = a.reload(db).await.unwrap();
     let now = fresh.clone().change().balance(13).update(db).await.unwrap();
-    let again = fresh.clone().change().balance(14).update(db).await.err().map(|e| e.label().to_owned());
+    let again = fresh
+        .clone()
+        .change()
+        .balance(14)
+        .update(db)
+        .await
+        .err()
+        .map(|e| e.label().to_owned());
     let stored = Item::find(id, db).await.unwrap();
     json!({"stale": stale, "reloaded": [fresh_rev(&now), now.balance], "again": again, "stored": [stored.balance, stored.rev]})
 }

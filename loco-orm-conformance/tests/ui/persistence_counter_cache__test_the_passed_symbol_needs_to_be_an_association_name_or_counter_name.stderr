@@ -33,11 +33,22 @@ error[E0599]: the method `update` exists for struct `Counters<Topic, topic::repl
 15 |     Topic::counters([Id::<Topic>::new(1)]).reset(Topic::replies_count).update(db).await
    |                                                                        ^^^^^^ method cannot be called on `Counters<Topic, topic::replies_count>` due to unsatisfied trait bounds
    |
+  ::: $WORKSPACE/loco-orm/src/write/counters.rs
+   |
+   | pub struct Counters<M: Keyed, Rs = ()> {
+   | -------------------------------------- doesn't satisfy `Counters<Topic, topic::replies_count>: Model` or `_: RailsMethods`
+   |
    = note: the following trait bounds were not satisfied:
            `topic::replies_count: Counted`
            which is required by `topic::replies_count: CounterReset<Topic>`
            `topic::replies_count: Relation`
            which is required by `topic::replies_count: CounterReset<Topic>`
+           `Counters<Topic, topic::replies_count>: Model`
+           which is required by `Counters<Topic, topic::replies_count>: loco_orm::model::hints::RailsMethods`
+           `&Counters<Topic, topic::replies_count>: Model`
+           which is required by `&Counters<Topic, topic::replies_count>: loco_orm::model::hints::RailsMethods`
+           `&mut Counters<Topic, topic::replies_count>: Model`
+           which is required by `&mut Counters<Topic, topic::replies_count>: loco_orm::model::hints::RailsMethods`
 note: the traits `Counted` and `Relation` must be implemented
   --> $WORKSPACE/loco-orm/src/load.rs
    |
