@@ -100,14 +100,18 @@ pub fn schema(s: &mut Schema) {
 "#;
 
 async fn dump_text(db: &Db) -> Result<String> {
-    Ok(db.dump_schema(&only()).await?.render())
+    let mut dump = db.dump_schema(&only()).await?;
+    // Extensions are database-wide and other tests install them; this test is about tables.
+    dump.extensions.clear();
+    Ok(dump.render())
 }
 
 /// The guide's example: read a database back as migration source.
 async fn guide_dump(db: &Db) -> Result<String> {
-    let dump = db
+    let mut dump = db
         .dump_schema(&DumpOptions::new().ignore("audit_log"))
         .await?;
+    dump.extensions.clear();
     Ok(dump.render())
 }
 

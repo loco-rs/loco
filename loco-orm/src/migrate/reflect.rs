@@ -683,7 +683,12 @@ impl<E: Executor> SchemaReader<'_, E> {
         if !self.postgres() {
             return Ok(false);
         }
-        Ok(name == "plpgsql" || self.extensions().await?.iter().any(|e| e == name))
+        // A schema-qualified name (`schema.ext`) matches the extension in that schema; a bare
+        // one matches it wherever it is installed.
+        Ok(name == "plpgsql"
+            || self.extensions().await?.iter().any(|e| {
+                e == name || e.rsplit_once('.').is_some_and(|(_, ext)| ext == name)
+            }))
     }
 
     async fn assemble(&self, filter: Option<&str>) -> Result<Vec<DbTable>> {
@@ -736,9 +741,12 @@ impl<E: Executor> SchemaReader<'_, E> {
             }
         }
         let mut tables: Vec<DbTable> = tables.into_values().collect();
+        // One read for every key, whatever the data: a whole-schema read sends a fixed
+        // statement per kind of object, never one per table (D1068).
+        let mut keys = self.primary_keys(filter).await?;
         for t in &mut tables {
             if t.columns.iter().filter(|c| c.primary_key).count() > 1 {
-                t.key_order = self.primary_key(&t.name).await?;
+                t.key_order = keys.remove(&t.name).unwrap_or_default();
             }
         }
         Ok(tables)
@@ -849,12 +857,23 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// The primary key's columns in key order; empty for a table or view without one.
     pub async fn primary_key(&self, table: &str) -> Result<Vec<String>> {
-        let mut out = Vec::new();
-        for r in self.rows(Read::PrimaryKeys, &[Some(table)]).await? {
+        Ok(self
+            .primary_keys(Some(table))
+            .await?
+            .into_values()
+            .flatten()
+            .collect())
+    }
+
+    /// Every primary key (one table's when `filter` names it), by table, in key order.
+    async fn primary_keys(&self, filter: Option<&str>) -> Result<BTreeMap<String, Vec<String>>> {
+        let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for r in self.rows(Read::PrimaryKeys, &[filter]).await? {
+            let entry = out.entry(st(&r, 0)?).or_default();
             if self.postgres() {
-                out.extend(r.get_array_string(1)?.unwrap_or_default());
+                entry.extend(r.get_array_string(1)?.unwrap_or_default());
             } else {
-                out.push(st(&r, 1)?);
+                entry.push(st(&r, 1)?);
             }
         }
         Ok(out)

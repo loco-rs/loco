@@ -4,6 +4,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1068 | QR | PG failures: primary keys read once per schema; `extension_enabled` bare-name match and the dump `.collation(..)` restored after merges; shared-DB tests (rename, x1, rq CTE delete, pool age, rr stack) made order-independent | decisions/D1068.md |
+| D1065 | QR | workspace `clippy -D warnings` clean: type aliases, `Hop::source_*`, dead code, unknown-lint removal; no blanket allows | decisions/D1065.md |
 | D1062 | QR | advisory locks (`Connection::advisory_lock`); row-named ports of session-variable and deferred-constraint rows over D889 | decisions/D1062.md |
 | D1063 | QR | qr_virtual_column models use `id: i64` to match `t.id()`; qr_pg_interval moved to `Vec<PgInterval>` after the base merge | decisions/D1063.md |
 | D1064 | QR | typed advisory lock: `pg::try_advisory_lock` / `advisory_unlock` over `Func::Pg`; Connection methods use `select`; D1062 raw-SQL gap closed | decisions/D1064.md |
@@ -1979,7 +1981,6 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D792 | SR | text forms (FromStr) for geometric and network value types; ParseError, parse_blank_as_none | decisions/D792.md |
 | D793 | SR | arrays of geometric/network/interval types; schema dump keeps PostgreSQL value types | decisions/D793.md |
 | D1030 | BE | pg-hstore/pg-citext/pg-bit-string: `HstoreArray`, `Citext`, `BitString` typed values and migration columns | decisions/D1030.md |
-| D1065 | QR | workspace `clippy -D warnings` clean: type aliases, `Hop::source_*`, dead code, unknown-lint removal; no blanket allows | decisions/D1065.md |
 | D894 | BK | S.tree/large/time shapes for cms and booking (tree/ties/composite2 already base) | decisions/D894.md |
 | D895 | BK | booking PG tier: schema command + Ruby dialect switch; 43/43 on PG | decisions/D895.md |
 | D951 | SA | Generated columns: `virtual_as(..)` beside `generated(..)` in the DSL (SQLite, PG18 virtual); reflection and dump carry stored/virtual and the SQLite expression; `#[column(generated)]` model attribute (no setter, not required, skipped by new_from); tests/generated_columns.rs; statuses stay per D960 | decisions/D951.md |

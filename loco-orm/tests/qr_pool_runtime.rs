@@ -195,8 +195,17 @@ async fn connection_pool__test_max_age() {
         .unwrap();
     drop(conn);
     assert!(marker(&db).await, "the connection is kept inside its age");
-    tokio::time::sleep(Duration::from_millis(600)).await;
-    assert!(!marker(&db).await, "the connection outlived max_lifetime");
+    // The pool retires an aged connection lazily, on its own timer: poll rather than guess a
+    // sleep, which a loaded machine overruns.
+    let mut retired = false;
+    for _ in 0..50 {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        if !marker(&db).await {
+            retired = true;
+            break;
+        }
+    }
+    assert!(retired, "the connection outlived max_lifetime");
 }
 
 #[tokio::test]

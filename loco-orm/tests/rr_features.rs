@@ -456,8 +456,26 @@ async fn guide_record_page(db: &Db) -> Result<()> {
     Ok(())
 }
 
-#[tokio::test]
-async fn sqlite_then_postgres() -> Result<()> {
+/// The guide page is one very large future; a debug build nests it deeper than the 2 MiB a test
+/// thread gets, so it runs on a thread with room.
+#[test]
+fn sqlite_then_postgres() {
+    std::thread::Builder::new()
+        .stack_size(64 * 1024 * 1024)
+        .spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(sqlite_then_postgres_run())
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+        .unwrap();
+}
+
+async fn sqlite_then_postgres_run() -> Result<()> {
     let db = connect("sqlite::memory:").await?;
     seed(&db, &SQLITE_DDL).await?;
     guide_record_page(&db).await?;
