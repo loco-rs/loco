@@ -336,7 +336,7 @@ impl Pool {
             Self::Sqlite(pool) => sqlite::fetch(pool, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
-                let mut conn = pg_acquire(pool, &o).await?;
+                let mut conn = pg_acquire(pool, o).await?;
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
@@ -365,7 +365,7 @@ impl Pool {
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
-                let mut conn = pg_acquire(pool, &o).await?;
+                let mut conn = pg_acquire(pool, o).await?;
                 let waited = started.elapsed();
                 let out = bounded(
                     o.timeout,
@@ -385,7 +385,7 @@ impl Pool {
             Self::Sqlite(pool) => sqlite::fetch_first(pool, statement).await,
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
-                let mut conn = pg_acquire(pool, &o).await?;
+                let mut conn = pg_acquire(pool, o).await?;
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
@@ -415,7 +415,7 @@ impl Pool {
                     .await?
                 }
                 None => {
-                    let mut conn = pg_acquire(pool, &copy_at).await?;
+                    let mut conn = pg_acquire(pool, copy_at).await?;
                     let out = bounded(
                         copy_at.timeout,
                         Phase::AutocommitWrite,
@@ -439,7 +439,7 @@ impl Pool {
             )),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
-                Some(pg_acquire(pool, &copy_at).await?),
+                Some(pg_acquire(pool, copy_at).await?),
                 copy_at.clone(),
             )),
         }

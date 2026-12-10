@@ -2,7 +2,6 @@
 #![allow(missing_docs)]
 
 use super::n1::Category;
-use crate::ser::Ser;
 use chrono::NaiveDateTime;
 use loco_orm::prelude::*;
 

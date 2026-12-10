@@ -17,7 +17,7 @@ use loco_orm_conformance::fixtures;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::int_enums::enum_name;
 use loco_orm_conformance::models::{Book, Club, CpkBook, CpkChapter, Having, Post, T1NeedQuoting};
-use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{rails_skipped, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -43,11 +43,6 @@ fn first_bind() -> &'static str {
         OracleDialect::Postgres => "$1",
         OracleDialect::Sqlite => "?",
     }
-}
-
-/// A row loco-orm cannot express yet: the report records the gap on whichever dialect runs.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
 /// The class names the `Client` subclasses store in `companies.type`.
@@ -651,7 +646,7 @@ async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_s
 async fn calculations__test_select_avg_with_group_by_as_virtual_attribute_with_ar() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rails_core = Id::<DependentFirm>::new(fixtures::companies::RAILS_CORE);
+    let _rails_core = Id::<DependentFirm>::new(fixtures::companies::RAILS_CORE);
     // `select(:firm_id, "AVG(credit_limit) AS avg_credit_limit").where(firm: rails_core).group(:firm_id).take!`
     let row = Account::filter(Account::firm_id.eq(fixtures::companies::RAILS_CORE))
         .group_by(Account::firm_id)

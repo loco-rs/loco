@@ -301,6 +301,10 @@ pub struct EncryptedColumn {
     /// Reads the plaintext of a stored value (the current scheme, then each previous one).
     #[doc(hidden)]
     pub open: fn(&str) -> Option<String>,
+    /// Every text the plaintext may be stored as (current and previous schemes, clear text when
+    /// supported): what a uniqueness check compares against.
+    #[doc(hidden)]
+    pub stored_forms: fn(&str) -> Vec<String>,
 }
 
 impl PartialEq for EncryptedColumn {
@@ -1257,7 +1261,7 @@ pub fn pad_char<const N: u32>(value: String) -> String {
         value
     } else {
         let mut out = value;
-        out.extend(std::iter::repeat(' ').take(width - have));
+        out.extend(std::iter::repeat_n(' ', width - have));
         out
     }
 }
@@ -1366,7 +1370,6 @@ pub struct Attr<T: AttributeType>(pub T::Value);
 
 impl<T: AttributeType> Attr<T> {
     /// The value an assignment of `input` makes (Rails `cast`); `None` for nil.
-    #[must_use]
     pub fn cast(input: impl Into<AttributeInput>) -> Result<Option<Self>> {
         Ok(T::cast(input.into())?.map(Self))
     }

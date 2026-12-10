@@ -238,17 +238,17 @@ fn with_digits(base: &str, digits: Option<u32>) -> String {
 pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
     // Rails raises `ArgumentError` for a precision no timestamp type has (D266).
-    if let Precision::Digits(n @ 7..) = precision {
-        if matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime) {
-            return Err(Error::Configuration(format!(
-                "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
-                match (ty, pg) {
-                    (ColType::Time, _) => "time",
-                    (_, true) => "timestamp",
-                    (_, false) => "datetime",
-                }
-            )));
-        }
+    if let Precision::Digits(n @ 7..) = precision
+        && matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime)
+    {
+        return Err(Error::Configuration(format!(
+            "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
+            match (ty, pg) {
+                (ColType::Time, _) => "time",
+                (_, true) => "timestamp",
+                (_, false) => "datetime",
+            }
+        )));
     }
     let digits = |default: Option<u32>| match precision {
         Precision::Default => default,
@@ -956,7 +956,12 @@ fn change_column(
             let _ = write!(ty_clause, " USING {c}::{ty}");
         }
     }
-    let mut out = vec![ty_clause];
+    // The old default goes first: PostgreSQL casts it with the column, and refuses when it
+    // has no automatic cast (`'3'::varchar` to `integer`). The new one is set below.
+    let mut out = vec![
+        format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"),
+        ty_clause,
+    ];
     out.push(format!(
         "ALTER TABLE {t} ALTER COLUMN {c} {}",
         if column.null {
@@ -1307,6 +1312,13 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::CreateSchema { .. } => return Err(unsupported("create_schema", dialect)),
         DdlOp::DropSchema { .. } => return Err(unsupported("drop_schema", dialect)),
         DdlOp::RenameSchema { .. } => return Err(unsupported("rename_schema", dialect)),
+        DdlOp::RenameConstraint { table, from, to } if pg => vec![format!(
+            "ALTER TABLE {} RENAME CONSTRAINT {} TO {}",
+            quote_table(table),
+            quote(from),
+            quote(to)
+        )],
+        DdlOp::RenameConstraint { .. } => return Err(unsupported("rename_constraint", dialect)),
         DdlOp::RenameEnum { from, to } if pg => vec![format!(
             "ALTER TYPE {} RENAME TO {}",
             quote_table(from),
@@ -1340,6 +1352,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::DropView { name } => vec![format!("DROP VIEW {}", quote(name))],
         DdlOp::Execute(sql) => vec![sql.clone()],
+        DdlOp::Data { .. } => Vec::new(),
         DdlOp::Rebuild { def, indexes, copy } => rebuild(def, indexes, copy, dialect)?,
     })
 }

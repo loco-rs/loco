@@ -126,11 +126,7 @@ impl<S> Cond<S> {
                 negated: false,
             });
         }
-        Self::from_node(
-            conditions
-                .into_iter()
-                .fold(Node::Const(false), |acc, c| acc.or(c.node)),
-        )
+        Self::from_node(conditions.fold(Node::Const(false), |acc, c| acc.or(c.node)))
     }
 }
 
@@ -274,6 +270,46 @@ where
     type Out = (X::Scope, S);
     fn comparand_node(self) -> Fragment {
         Fragment(self.node)
+    }
+}
+
+/// Witness: an integer expression or column of another width compared with an integer one.
+#[doc(hidden)]
+pub struct IntWidened;
+
+/// Two distinct integer widths, which SQL compares as numbers (`i16`, `i32`, `i64`). The
+/// implementations are the six ordered pairs: a type is never its own widening, so the
+/// plain [`Operand`] path and this one never both apply (D1156).
+#[doc(hidden)]
+pub trait WidensTo<To> {}
+macro_rules! widens {
+    ($($a:ty => $($b:ty),+;)+) => { $($(impl WidensTo<$b> for $a {})+)+ };
+}
+widens! { i16 => i32, i64; i32 => i16, i64; i64 => i16, i32; }
+
+/// An integer expression of another width: the database compares the two as numbers.
+impl<X, S, T, N> Comparand<X, IntWidened> for Expr<S, T, N>
+where
+    X: IntoExpr,
+    T: WidensTo<X::Type>,
+    N: Nullability,
+{
+    type Out = (X::Scope, S);
+    fn comparand_node(self) -> Fragment {
+        Fragment(self.node)
+    }
+}
+
+/// An integer column of another width.
+impl<X, C> Comparand<X, IntWidened> for C
+where
+    X: IntoExpr,
+    C: Column,
+    C::Type: WidensTo<X::Type>,
+{
+    type Out = (X::Scope, C::Model);
+    fn comparand_node(self) -> Fragment {
+        Fragment(self.into_node())
     }
 }
 
@@ -503,12 +539,25 @@ impl<X, T, M, K> Present<X, T> for Id<M, K> {}
 impl<X, T, M, K> Present<X, T> for &Id<M, K> {}
 impl<X, T, U> Present<X, T> for Json<U> {}
 
+/// `Self` is accepted where a `T` is expected: itself, and an integer where a decimal or a
+/// `f64` is (the database promotes it, as Rails does: `unit_cost * on_hand`, D1156). The
+/// other direction is not promoted. Integers of different widths are compared by
+/// [`Comparand`], which is not an operand, so `set` never narrows.
+#[doc(hidden)]
+pub trait PromoteTo<T> {}
+impl<T> PromoteTo<T> for T {}
+macro_rules! promote_to {
+    ($($to:ty => $($from:ty),+;)+) => { $($(impl PromoteTo<$to> for $from {})+)+ };
+}
+promote_to! { Decimal => i16, i32, i64; f64 => i16, i32, i64; }
+
 /// A column of the same type is an operand; the condition reads both tables.
 #[diagnostic::do_not_recommend]
-impl<X, C> Operand<X, C::Type> for C
+impl<X, C, T> Operand<X, T> for C
 where
     C: Column,
-    X: IntoExpr<Type = C::Type>,
+    C::Type: PromoteTo<T>,
+    X: IntoExpr<Type = T>,
 {
     type Out = (X::Scope, C::Model);
     type Null = C::Null;
@@ -517,9 +566,10 @@ where
     }
 }
 
-impl<X, S, T, N> Operand<X, T> for Expr<S, T, N>
+impl<X, S, U, T, N> Operand<X, T> for Expr<S, U, N>
 where
     T: SqlType,
+    U: PromoteTo<T>,
     N: Nullability,
     X: IntoExpr<Type = T>,
 {
@@ -741,6 +791,20 @@ pub trait Compare: IntoExpr {
     /// `self = v`.
     fn eq<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
         Cond::from_node(self.into_node().binary(BinOp::Eq, v.operand_node().0))
+    }
+
+    /// `self = v` for a value that may be absent: `Some(v)` is `self = v`, `None` is
+    /// `self IS NULL` (Rails `where(title: nil)`). Use it where a plain `eq` of `None` would
+    /// compare to NULL and match nothing.
+    #[allow(clippy::wrong_self_convention)]
+    fn is<V>(self, v: Option<V>) -> Cond<Self::Scope>
+    where
+        V: Operand<Self, Self::Type, Out = Self::Scope>,
+    {
+        match v {
+            Some(v) => self.eq(v),
+            None => self.is_null(),
+        }
     }
 
     /// `self <> v`.
@@ -2165,9 +2229,16 @@ where
     ))
 }
 
+/// The expression `coalesce_of(X, Y)` builds.
+pub type Coalesced<X, Y> = Expr<
+    (<X as IntoExpr>::Scope, <Y as IntoExpr>::Scope),
+    <X as IntoExpr>::Type,
+    <Y as IntoExpr>::Null,
+>;
+
 /// `COALESCE(a, b)` of two expressions: `a` unless it is NULL, else `b` (the fallback is an
 /// expression, possibly of another table).
-pub fn coalesce_of<X, Y>(first: X, fallback: Y) -> Expr<(X::Scope, Y::Scope), X::Type, Y::Null>
+pub fn coalesce_of<X, Y>(first: X, fallback: Y) -> Coalesced<X, Y>
 where
     X: IntoExpr,
     Y: IntoExpr<Type = X::Type>,
@@ -2260,7 +2331,7 @@ pub fn add_days<X: IntoExpr<Type = Date>>(expr: X, days: i32) -> Expr<X::Scope, 
 }
 
 /// Whole seconds from `earlier` to `later` (D947): `CAST((julianday(later) - julianday(earlier))
-/// * 86400 AS INTEGER)` on SQLite (floating, truncating toward zero), `CAST(FLOOR(EXTRACT(EPOCH
+/// times 86400 AS INTEGER)` on SQLite (floating, truncating toward zero), `CAST(FLOOR(EXTRACT(EPOCH
 /// FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
 pub fn seconds_between<A, B>(later: A, earlier: B) -> Expr<(A::Scope, B::Scope), i64, Nullable>
 where

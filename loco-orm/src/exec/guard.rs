@@ -359,6 +359,14 @@ impl<'a, E: Executor> PreventWrites<'a, E> {
     pub(crate) const fn over(inner: &'a E) -> Self {
         Self { inner }
     }
+
+    /// Rails `while_preventing_writes(false) { .. }` nested in a `while_preventing_writes`
+    /// block: the executor under the guard, on which writes go through again. The guard itself
+    /// stays in force for everything still sent through it.
+    #[must_use]
+    pub const fn allowing_writes(&self) -> &'a E {
+        self.inner
+    }
 }
 
 impl<E: Executor> sealed::Sealed for PreventWrites<'_, E> {}

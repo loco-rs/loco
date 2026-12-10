@@ -10,7 +10,7 @@
 
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::models::People;
-use loco_orm_conformance::oracle::{check_instants, Dialect as OracleDialect, Instants};
+use loco_orm_conformance::oracle::{check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["people"];

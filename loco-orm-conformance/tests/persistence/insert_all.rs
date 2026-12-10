@@ -12,7 +12,6 @@
 use chrono::{Datelike, Timelike};
 use loco_orm_conformance::ar::assoc::p1::{StampedBook, StampedShip};
 use loco_orm_conformance::models::Book;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["books"];
@@ -466,10 +465,6 @@ async fn insert_all__test_upsert_all_does_nothing_with_on_duplicate_skip() {
 }
 
 // Rows loco-orm cannot express (see `GAPS-PP.md`): the port stops on both dialects.
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 #[tokio::test]
 async fn insert_all__test_insert_all_and_upsert_all_works_with_composite_primary_keys_when_unique_by_is_provided(

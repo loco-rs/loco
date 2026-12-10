@@ -7,7 +7,7 @@ use loco_orm_conformance::ar::assoc::h1::select_all;
 use loco_orm_conformance::ar::assoc::t1::Club;
 use loco_orm_conformance::ar::au::{
     take_cb_log, AuAccount, AuAuthor, AuLoadedFirm, AuRichPerson, AuTreasure, CbAuthor, CbParrot,
-    CbPirate, CbPost, CbTreasure, InvalidOwner, TouchPet,
+    CbPirate, CbPost, CbTreasure,
 };
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;

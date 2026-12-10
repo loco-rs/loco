@@ -11,7 +11,6 @@ use loco_orm_conformance::ar::assoc::t2::{
     AnyCompany, Cabbage, Client, Company, Firm, GreenCabbage, KingCole, NamespacedCompany,
     SpecialClient, Vegetable, VerySpecialClient, WhichCompany,
 };
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
@@ -20,10 +19,6 @@ loco_orm::alias!(
     /// Rails' `firms_accounts`: the second read of `companies` in `joins(account: :firm)`.
     pub FirmsAccounts = Company as "firms_accounts"
 );
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
 
 /// `assert_equal Firm, firm.class`: the class of the row the model read or wrote.
 fn class<M: Model>(_row: &M) -> Value {
@@ -456,6 +451,10 @@ pub struct DefaultedClient {
 }
 
 /// `Company.new` answers the class its `type` names.
+#[allow(
+    dead_code,
+    reason = "the enum is matched on its variant; the payload rows are never read"
+)]
 #[sti_enum(base = DefaultedCompany, kind = DefaultedKind, column = type_)]
 pub enum DefaultedAny {
     #[base]
@@ -543,6 +542,10 @@ pub struct Empire {
     pub type_: StartupKind,
 }
 
+#[allow(
+    dead_code,
+    reason = "the enum is matched on its variant; the payload rows are never read"
+)]
 #[sti_enum(base = StartupCompany, kind = StartupKind, column = type_)]
 pub enum StartupAny {
     #[base]

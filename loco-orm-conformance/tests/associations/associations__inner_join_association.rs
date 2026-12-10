@@ -3,7 +3,7 @@
 //! Rails names the second read of a table itself (`welcome_posts_authors`, `agents_people_2`);
 //! here the alias is a type (`alias!`), named as Rails names it, so the statement is compared with
 //! Rails' own (`join-alias-name` where the names differ).
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::t3::{Post as StiPost, SpecialComment, WhichComment};
 use loco_orm_conformance::ar::cr::{ShBlogPost, ShComment};
 use loco_orm_conformance::ar::ij::{

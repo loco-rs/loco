@@ -69,7 +69,6 @@ where
 
     // Header inspection only — see `extractor/auth.rs` for why the `async fn`
     // shape stays anyway.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Error> {
         Ok(Self(respond_to_of(parts)))
     }
@@ -82,7 +81,6 @@ where
     type Rejection = Error;
 
     // As above.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Error> {
         Ok(respond_to_of(parts))
     }

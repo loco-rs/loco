@@ -350,8 +350,6 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
                   (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
         }
         Reflect::HasTableIn
-        | Reflect::ForeignTables
-        | Reflect::HasForeignTable
         | Reflect::Extensions
         | Reflect::Enums
         | Reflect::Schemas

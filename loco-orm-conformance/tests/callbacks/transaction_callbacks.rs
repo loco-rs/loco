@@ -626,7 +626,7 @@ use loco_orm_conformance::ar::be::{
 async fn transaction_callbacks__test_save_in_after_create_commit_wont_invoke_extra_after_create_commit(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    take_commits();
+    let _ = take_commits();
     BeCommitTopic::new().create(cx.db()).await.unwrap();
     let history: Vec<Sym> = take_commits().iter().map(|n| Sym::new(n)).collect();
     check("L221", &history);
@@ -638,7 +638,7 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_s
 ) {
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
-    take_valid_outcomes();
+    let _ = take_valid_outcomes();
     let first = BeValidTopic::new().title("foo").create(db).await.unwrap();
     // The hook ran, its update failed validation, and the committed row keeps its title.
     let outcomes = take_valid_outcomes();
@@ -678,7 +678,7 @@ use loco_orm_conformance::ar::tx::{take_history, TopicWithTitleHistory};
 async fn transaction_callbacks__test_created_callback_called_on_last_to_save_of_separate_instances_in_a_transaction(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    take_history();
+    let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let topic = TopicWithTitleHistory::new().title("A").create(tx).await?;
@@ -700,7 +700,7 @@ async fn transaction_callbacks__test_updated_callback_called_on_last_to_save_of_
         .create(cx.db())
         .await
         .unwrap();
-    take_history();
+    let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let id = *topic.id.get();
@@ -732,7 +732,7 @@ async fn transaction_callbacks__test_destroyed_callback_called_on_destroyed_inst
         .create(cx.db())
         .await
         .unwrap();
-    take_history();
+    let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             let id = *topic.id.get();
@@ -762,7 +762,7 @@ async fn transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_ins
         .create(cx.db())
         .await
         .unwrap();
-    take_history();
+    let _ = take_history();
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
             TopicWithTitleHistory::find(*topic.id.get(), tx)

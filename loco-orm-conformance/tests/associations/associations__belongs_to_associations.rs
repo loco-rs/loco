@@ -3,8 +3,8 @@
 //! `create_firm` / `create_account!` on a belongs_to are the child create plus the owner's
 //! key set (`SPEC` 5.2: no second way to write the insert). `Client` is a `companies` row.
 //! A whole `Company` record is compared through `AsRails` (enum `status`, virtual `metadata`).
-use crate::common::{gap, relation};
-use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhMember, AhStrComment, AhStrCommentRaw};
+use crate::common::relation;
+use loco_orm_conformance::ar::assoc::ah::{AhMember, AhStrComment, AhStrCommentRaw};
 use loco_orm_conformance::ar::assoc::b2::{BReply, BTopic};
 use loco_orm_conformance::ar::assoc::e3::{self, EAddress, EAuthor, PkAuthor, PkClient, PkReply};
 use loco_orm_conformance::ar::assoc::i2::{Reply, SillyReply, Topic};
@@ -652,7 +652,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_ass
         .await
         .unwrap();
     check("L663", &reply.parent_id.map(|p| *p.get()));
-    check("L664", &*topic2.id.get());
+    check("L664", topic2.id.get());
     check("L666", &replies_count(topic.id, &tx).await);
     check("L667", &replies_count(topic2.id, &tx).await);
 }
@@ -1354,7 +1354,7 @@ async fn associations__belongs_to_associations__test_clearing_optional_cpk_belon
 ) {
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
-    let book = CrBook::new()
+    let _book = CrBook::new()
         .author_id(Id::new(1))
         .id(2)
         .title("The Well-Grounded Rubyist")
@@ -1373,16 +1373,16 @@ async fn associations__belongs_to_associations__test_clearing_optional_cpk_belon
     check("L415", &found);
     check(
         "L416",
-        &vec![i64::from(*chapter.author_id.get()), i64::from(chapter.id)],
+        &vec![(*chapter.author_id.get()), i64::from(chapter.id)],
     );
     let chapter = chapter.assoc(CrChapter::book).clear(&tx).await.unwrap();
     let chapter = chapter.reload(&tx).await.unwrap();
     check(
         "L420",
-        &vec![i64::from(*chapter.author_id.get()), i64::from(chapter.id)],
+        &vec![(*chapter.author_id.get()), i64::from(chapter.id)],
     );
     check("L421", &chapter.book_id);
-    check("L422", &i64::from(*chapter.author_id.get()));
+    check("L422", chapter.author_id.get());
 }
 
 #[tokio::test]
@@ -1524,7 +1524,7 @@ async fn associations__belongs_to_associations__test_attributes_are_being_set_wh
 async fn associations__belongs_to_associations__test_attributes_are_set_without_error_when_initialized_from_belongs_to_association_with_array_in_where_clause(
 ) {
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _tx = cx.tx().await;
     // `Account.where(credit_limit: [50, 60]).new`: an array is no default for the new row.
     let new_account =
         Account::filter(Account::credit_limit.in_list([50, 60])).build(Account::new());
@@ -1583,11 +1583,11 @@ async fn associations__belongs_to_associations__test_async_load_belongs_to() {
     let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
     let seen = std::sync::Arc::clone(&events);
     db.on_statement(move |event| {
-        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"")
+        if event.operation() == loco_orm::Operation::Select
+            && event.sql().contains("\"companies\"")
+            && let Ok(mut list) = seen.lock()
         {
-            if let Ok(mut list) = seen.lock() {
-                list.push(event.is_async());
-            }
+            list.push(event.is_async());
         }
     });
     let mut loading = client.related(Client::firm).load_async(db);

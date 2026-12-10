@@ -84,9 +84,10 @@ impl<D: SqlDialect> SqlBuf<D> {
 
     /// A buffer that writes `IN` lists as literals.
     pub fn inlining() -> Self {
-        let mut buf = Self::default();
-        buf.inline = true;
-        buf
+        Self {
+            inline: true,
+            ..Self::default()
+        }
     }
 
     /// How many binds the statement has so far.
@@ -151,6 +152,14 @@ impl<D: SqlDialect> SqlBuf<D> {
                 self.sql.push_str("CAST(CAST(");
                 D::placeholder(&mut self.sql, n);
                 self.sql.push_str(" AS numeric) AS money)");
+            }
+            // sqlx cannot describe a multirange type, so the text goes in as `text` (D1611).
+            Some(ty) if ty.ends_with("multirange") => {
+                self.sql.push_str("CAST(CAST(");
+                D::placeholder(&mut self.sql, n);
+                self.sql.push_str(" AS text) AS ");
+                self.sql.push_str(ty);
+                self.sql.push(')');
             }
             Some(ty) => {
                 self.sql.push_str("CAST(");
