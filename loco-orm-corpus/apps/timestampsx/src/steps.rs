@@ -43,14 +43,24 @@ async fn at(mins: i64) -> Db {
 fn row(e: &Entry) -> Value {
     let t = |t: &Option<Timestamp>| t.map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string());
     let d = |d: &Option<Date>| d.map(|d| d.to_string());
-    json!([
-        e.title,
-        e.hits,
-        t(&e.created_at),
-        t(&e.updated_at),
-        d(&e.created_on),
-        d(&e.updated_on)
-    ])
+    json!([e.title, e.hits, t(&e.created_at), t(&e.updated_at), d(&e.created_on), d(&e.updated_on)])
+}
+
+/// A row whose `stamped` columns (0-based among the four managed ones) were written by a bulk write:
+/// Rails' `insert_all` / `upsert_all` stamp with the database clock (`CURRENT_TIMESTAMP`,
+/// insert_all.rb), Loco with the pool's clock, so the value is "stamped", not an instant. `same` says
+/// whether `updated_at` equals `created_at`.
+fn bulk_row(e: &Entry, stamped: &[usize]) -> Value {
+    let mut v = row(e);
+    for i in stamped {
+        if !v[2 + i].is_null() {
+            v[2 + i] = json!("stamped");
+        }
+    }
+    let same = e.created_at.is_some() && e.created_at == e.updated_at;
+    let mut a = v.as_array().unwrap().clone();
+    a.push(json!(same));
+    json!(a)
 }
 
 async fn by_title(db: &Db, title: &str) -> Entry {
@@ -59,12 +69,7 @@ async fn by_title(db: &Db, title: &str) -> Entry {
 
 /// S01 create stamps the four managed columns.
 async fn s01(db: &Db) -> Value {
-    let e = Entry::new()
-        .title("third")
-        .hits(0)
-        .create(db)
-        .await
-        .unwrap();
+    let e = Entry::new().title("third").hits(0).create(db).await.unwrap();
     json!({"created": row(&e), "reloaded": row(&by_title(db, "third").await)})
 }
 
@@ -117,7 +122,7 @@ async fn s05(_: &Db) -> Value {
     .unwrap();
     let mut out = Vec::new();
     for t in ["a", "b", "c", "d"] {
-        out.push(row(&by_title(&later, t).await));
+        out.push(bulk_row(&by_title(&later, t).await, &[0, 1, 2, 3]));
     }
     json!(out)
 }
@@ -136,18 +141,21 @@ async fn s06(_: &Db) -> Value {
     .await
     .unwrap();
     let mut out = Vec::new();
-    for t in ["first", "second", "fifth"] {
-        out.push(row(&by_title(&later, t).await));
+    for (t, stamped) in [("first", vec![1, 3]), ("second", vec![]), ("fifth", vec![0, 1, 2, 3])] {
+        out.push(bulk_row(&by_title(&later, t).await, &stamped));
     }
     json!(out)
 }
 
 /// S07 every row, in id order.
 async fn s07(db: &Db) -> Value {
-    let rows = Entry::query()
-        .order_by(Entry::id.asc())
-        .all(db)
-        .await
-        .unwrap();
-    json!(rows.iter().map(row).collect::<Vec<_>>())
+    let rows = Entry::query().order_by(Entry::id.asc()).all(db).await.unwrap();
+    json!(rows
+        .iter()
+        .map(|e| match e.title.as_str() {
+            "a" | "b" | "fifth" => bulk_row(e, &[0, 1, 2, 3]),
+            "first" => bulk_row(e, &[1, 3]),
+            _ => bulk_row(e, &[]),
+        })
+        .collect::<Vec<_>>())
 }
