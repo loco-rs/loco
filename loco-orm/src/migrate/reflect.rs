@@ -247,6 +247,23 @@ pub struct DbVirtualTable {
     pub values: Vec<String>,
 }
 
+/// A view read back: the name and the `SELECT` it is defined by.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DbView {
+    pub name: String,
+    /// The defining query, without a trailing `;`.
+    pub sql: String,
+    /// A PostgreSQL materialized view (`CREATE MATERIALIZED VIEW`).
+    pub materialized: bool,
+}
+
+/// `CREATE VIEW "name" AS SELECT ..` (SQLite keeps the statement as written): the `SELECT`.
+fn view_select(sql: &str) -> String {
+    let lower = sql.to_ascii_lowercase();
+    let from = lower.find(" as ").map_or(0, |i| i + 4);
+    sql[from..].trim().trim_end_matches(';').trim().to_owned()
+}
+
 /// `CREATE VIRTUAL TABLE "name" USING fts5(a, b UNINDEXED)` read back.
 fn parse_virtual_table(name: &str, sql: &str) -> Option<DbVirtualTable> {
     let (_, rest) = sql.split_once(" USING ")?;
@@ -587,6 +604,20 @@ impl<E: Executor> SchemaReader<'_, E> {
                 })
             })
             .collect()
+    }
+
+    /// Every view with its defining query, by name; PostgreSQL's materialized views are marked.
+    pub async fn view_definitions(&self) -> Result<Vec<DbView>> {
+        let mut out = Vec::new();
+        for r in self.rows(Read::ViewDefs, &[]).await? {
+            let (name, sql, kind) = (st(&r, 0)?, st(&r, 1)?, st(&r, 2)?);
+            out.push(DbView {
+                name,
+                sql: view_select(&sql),
+                materialized: kind == "m",
+            });
+        }
+        Ok(out)
     }
 
     /// The virtual tables (SQLite; empty elsewhere), by name: Rails' `virtual_tables`.

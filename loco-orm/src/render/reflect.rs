@@ -46,6 +46,9 @@ pub enum Reflect {
     Extensions,
     /// SQLite only: `(name, sql)` of each `CREATE VIRTUAL TABLE`.
     VirtualTables,
+    /// `(name, sql, kind)` of every view, `kind` being `v` (view) or `m` (PostgreSQL materialized
+    /// view): `sql` is the `SELECT` the view is defined by.
+    ViewDefs,
     /// PostgreSQL only: `(type, labels[])`.
     Enums,
     /// PostgreSQL only: `(schema)` of every user-visible schema.
@@ -121,8 +124,9 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              ORDER BY c.relname"
         }
         Reflect::Views => {
-            "SELECT table_name::text FROM information_schema.views \
-             WHERE table_schema = current_schema() ORDER BY 1"
+            // Rails' `views`: relkind v and m (a materialized view is a view to `views`).
+            "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = current_schema() AND c.relkind IN ('v', 'm') ORDER BY 1"
         }
         Reflect::Columns => {
             concat!(pg_columns!(), " ORDER BY c.relname, a.attnum")
@@ -257,9 +261,9 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
              WHERE n.nspname = current_schema() AND c.relkind = 'f' AND c.relname = $1::text"
         }
         Reflect::HasView => {
-            "SELECT 1 FROM information_schema.views \
-             WHERE table_schema = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
-             AND table_name = COALESCE(substring($1::text from '\\.(.*)$'), $1::text)"
+            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+             WHERE n.nspname = COALESCE(substring($1::text from '^([^.]*)\\.'), current_schema()) \
+             AND c.relname = COALESCE(substring($1::text from '\\.(.*)$'), $1::text) AND c.relkind IN ('v', 'm')"
         }
         Reflect::HasTableIn => {
             "SELECT 1 FROM information_schema.tables WHERE table_schema = $1::text \
@@ -284,6 +288,12 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
                          WHERE pg_get_indexdef(ix.indexrelid, k.n::int, true) ~ '[( ]')"
         }
         Reflect::VirtualTables => return None,
+        Reflect::ViewDefs => {
+            "SELECT viewname::text, definition, 'v' FROM pg_views WHERE schemaname = current_schema() \
+             UNION ALL \
+             SELECT matviewname::text, definition, 'm' FROM pg_matviews WHERE schemaname = current_schema() \
+             ORDER BY 1"
+        }
     })
 }
 
@@ -304,6 +314,9 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
              AND sql LIKE 'CREATE VIRTUAL TABLE%' ORDER BY name"
         }
         Reflect::ForeignTables | Reflect::HasForeignTable => return None,
+        Reflect::ViewDefs => {
+            "SELECT name, sql, 'v' FROM sqlite_master WHERE type = 'view' ORDER BY name"
+        }
         Reflect::Views => "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name",
         Reflect::Columns => concat!(sqlite_columns!(), " ORDER BY m.name, p.cid"),
         Reflect::OneColumn => {

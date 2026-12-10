@@ -2509,3 +2509,5 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1508 | CW | in_native_enum: the array test gets its own PG type (in_mood_set) so the two tests no longer race | decisions/D1508.md |
 | D1509 | CW | pg_parallel.sh 3 full run: 7 red binaries, cw_pg_partials fixed, 5 owned, kpi15_faults2 load flake reported | decisions/D1509.md |
 | D1842 | XJ | newcomer trial: tracker app from the guide alone; habtm join rows survive a soft delete; guide fixes, §517; ranked leftovers | decisions/D1842.md |
+| D1852 | XJ | corpus app inheritance: 18 steps, STI custom column, abstract via trait, becomes, delegated_type, polymorphic over STI; optional morph preload | decisions/D1852.md |
+| D1880 | XJ | corpus app views: 12 steps; materialized views (PG), refresh, schema dump of views, views() counts matviews | decisions/D1880.md |
