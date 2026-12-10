@@ -589,7 +589,7 @@ area = "adapters"
 ruby = "test_reports_when_behavior_report"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_warnings_behavior_can_be_customized_with_a_proc"
