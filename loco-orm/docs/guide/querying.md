@@ -8564,3 +8564,22 @@ query too, as Rails' `extract_schema_qualified_name` keeps it: `table = "app.\"Ã
 `has_and_belongs_to_many(.., join_table = "app.devs_projects")` joins work through the same path. The 22
 `deferred(pg-schema-qualified)` rows have no trace (D960), so they stay deferred; `tests/st_pg_schema_rows.rs` (PostgreSQL)
 covers the model side and EA's `m2_features` / D694 tests cover the migration side.
+
+## 306. Corpus app `newsdesk`: multi-schema, collation, generated columns, error classes (ST, D1411)
+
+`loco-orm-corpus/apps/newsdesk` runs ten steps against ActiveRecord with 0 diffs on SQLite and PostgreSQL. It uses only
+the typed surface that already exists: `sql::collate(col, Collation::Binary)`, `#[column(generated)]` columns read back
+after `create`/`update_all`, `#[model(table = "editorial.bylines")]` qualified models, `Error::label()` for the
+`unique_violation`/`foreign_key_violation`/`not_null_violation`/`check_violation` classes, `deadlock` from two
+transactions locking rows in opposite order, and `TxOptions::new().statement_timeout(d)` (label `statement_timeout`,
+`is_retryable() == false`).
+
+```rust,ignore
+let r = db.transaction_with(TxOptions::new().statement_timeout(Duration::from_millis(150)), async |tx| {
+    tx.execute_raw("SELECT pg_sleep(3)").await
+}).await;
+assert_eq!(r.unwrap_err().label(), "statement_timeout");
+```
+
+A `timestamp(6)` column (no zone) maps to `chrono::NaiveDateTime`; `Timestamp` is `timestamptz` and fails to decode a
+zoneless column. No library change was needed.
