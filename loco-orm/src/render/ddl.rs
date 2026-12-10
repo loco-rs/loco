@@ -61,6 +61,14 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
             }
         }
     }
+    if quoted {
+        // An unterminated quote is not a pre-quoted part: a stray `"` inside a name
+        // (`hel"lo.wol\d`) is an ordinary character, escaped when the name is quoted.
+        return match name.split_once('.') {
+            Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
+            None => (None, name.to_owned()),
+        };
+    }
     if parts.len() == 1 {
         return (None, parts.remove(0));
     }
