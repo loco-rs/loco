@@ -47,7 +47,8 @@ area = "adapters"
 ruby = "test_oid_values"
 class = "PostgresqlDataTypeTest"
 kind = "def"
-status = "deferred(pg-oid)"
+status = "port"
+decision = "D3203"
 
 [[test]]
 id = "adapters__postgresql__datatype__test_update_oid"
@@ -56,7 +57,8 @@ area = "adapters"
 ruby = "test_update_oid"
 class = "PostgresqlDataTypeTest"
 kind = "def"
-status = "deferred(pg-oid)"
+status = "port"
+decision = "D3203"
 
 [[test]]
 id = "adapters__postgresql__datatype__test_text_columns_are_limitless_the_upper_limit_is_one_gb"

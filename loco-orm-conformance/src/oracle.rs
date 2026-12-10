@@ -1806,6 +1806,40 @@ pub fn check_held(key: &str, kinds: &[&str], held: bool) {
     }
 }
 
+/// An `assert`, `assert_equal` or `assert_empty` whose recorded operands are random ids (volatile,
+/// so `check` would skip them): the recorded assertion must have passed, and the port's own
+/// equivalent statement, `held`, must be true. Perturbed, the requirement flips.
+///
+/// # Panics
+/// When the recorded assertion is another kind or failed in Rails, or `held` is false.
+#[track_caller]
+pub fn check_passes(key: &str, held: bool) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let rec = lookup(st, key, false);
+    let kind = rec["kind"].as_str().unwrap_or("").to_owned();
+    assert!(
+        matches!(kind.as_str(), "assert" | "assert_equal" | "assert_empty"),
+        "oracle: `{}`: {key} is a {kind} in Rails, not an assert/assert_equal/assert_empty",
+        st.id
+    );
+    assert!(
+        rec["passed"] != Value::Bool(false),
+        "oracle: `{}`: {key}: the Rails assertion itself failed",
+        st.id
+    );
+    let ok = if perturb_on() { !held } else { held };
+    if ok {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: `{id}` at {key}: Rails asserted {kind}, the port held {held}");
+    }
+}
+
 /// `value` must equal what Rails recorded at `key`.
 ///
 /// # Panics

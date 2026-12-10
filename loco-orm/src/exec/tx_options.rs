@@ -258,6 +258,7 @@ impl TxOptions {
         default: Option<Isolation>,
         lazy: bool,
         shared_cache: bool,
+        read_uncommitted: bool,
     ) -> Result<BeginPlan> {
         let isolation = self.isolation.or(default);
         let lazy = self.lazy.unwrap_or(lazy);
@@ -268,7 +269,10 @@ impl TxOptions {
                     None => (Vec::new(), Vec::new()),
                     Some(Isolation::ReadUncommitted) if shared_cache => (
                         vec!["PRAGMA read_uncommitted = 1".to_owned()],
-                        vec!["PRAGMA read_uncommitted = 0".to_owned()],
+                        vec![format!(
+                            "PRAGMA read_uncommitted = {}",
+                            u8::from(read_uncommitted)
+                        )],
                     ),
                     Some(Isolation::ReadUncommitted) => {
                         return Err(Error::TransactionIsolation(
@@ -292,7 +296,9 @@ impl TxOptions {
                     }
                 }
                 Ok(BeginPlan {
-                    sql: if self.deferred {
+                    // Rails: an isolated transaction is `BEGIN DEFERRED` (`begin_isolated_db_transaction`);
+                    // only the plain one is `BEGIN IMMEDIATE`.
+                    sql: if self.deferred || isolation.is_some() {
                         "BEGIN"
                     } else {
                         "BEGIN IMMEDIATE"

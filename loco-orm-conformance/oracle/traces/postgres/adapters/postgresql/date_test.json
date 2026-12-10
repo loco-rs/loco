@@ -1,0 +1,421 @@
+{
+  "file": "test/cases/adapters/postgresql/date_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/date_test.rb::PostgresqlDateTest#test_bc_date",
+      "class": "PostgresqlDateTest",
+      "name": "test_bc_date",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "-0001-12-25",
+          "value": "-0001-12-25",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"author_email_address\", \"written_on\", \"last_read\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "test@test.com",
+                "2026-12-10 21:16:44.700479",
+                "0002-12-25 BC",
+                "2026-12-10 21:16:44.700462",
+                "2026-12-10 21:16:44.700462"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/date_test.rb::PostgresqlDateTest#test_bc_date_leap_year",
+      "class": "PostgresqlDateTest",
+      "name": "test_bc_date_leap_year",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "-0004-03-02",
+          "value": "-0004-03-02",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"author_email_address\", \"written_on\", \"last_read\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "test@test.com",
+                "2026-12-10 21:16:44.603168",
+                "0005-03-02 BC",
+                "2026-12-10 21:16:44.603149",
+                "2026-12-10 21:16:44.603149"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/date_test.rb::PostgresqlDateTest#test_bc_date_year_zero",
+      "class": "PostgresqlDateTest",
+      "name": "test_bc_date_year_zero",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "0000-04-09",
+          "value": "0000-04-09",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"author_email_address\", \"written_on\", \"last_read\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "test@test.com",
+                "2026-12-10 21:16:44.542038",
+                "0001-04-09 BC",
+                "2026-12-10 21:16:44.541985",
+                "2026-12-10 21:16:44.541985"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"topics\".* FROM \"topics\" WHERE \"topics\".\"id\" = $1 LIMIT $2",
+              "name": "Topic Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/adapters/postgresql/date_test.rb::PostgresqlDateTest#test_load_infinity_and_beyond",
+      "class": "PostgresqlDateTest",
+      "name": "test_load_infinity_and_beyond",
+      "line": 7,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 9,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "infinite?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 'infinity'::date AS last_read",
+              "name": "Topic Load"
+            }
+          ]
+        },
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": {
+            "__float": "Infinity"
+          },
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "infinite?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": -1
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT '-infinity'::date AS last_read",
+              "name": "Topic Load"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": {
+            "__float": "-Infinity"
+          },
+          "expected": [
+            {
+              "__sym": "<"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/date_test.rb::PostgresqlDateTest#test_save_infinity_and_beyond",
+      "class": "PostgresqlDateTest",
+      "name": "test_save_infinity_and_beyond",
+      "line": 17,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"author_email_address\", \"written_on\", \"last_read\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "test@test.com",
+                "2026-12-10 21:16:44.651800",
+                {
+                  "__float": "Infinity"
+                },
+                "2026-12-10 21:16:44.651782",
+                "2026-12-10 21:16:44.651782"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "-Infinity"
+          },
+          "value": {
+            "__float": "-Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"topics\" (\"author_email_address\", \"written_on\", \"last_read\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4, $5) RETURNING \"id\"",
+              "name": "Topic Create",
+              "binds": [
+                "test@test.com",
+                "2026-12-10 21:16:44.653448",
+                {
+                  "__float": "-Infinity"
+                },
+                "2026-12-10 21:16:44.653434",
+                "2026-12-10 21:16:44.653434"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

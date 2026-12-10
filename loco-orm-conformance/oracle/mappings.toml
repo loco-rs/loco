@@ -81,7 +81,8 @@ Hash = "serde_json::Value | Json<T>"
 "" = "Error::Configuration"
 "ActiveRecord::Tasks::DatabaseNotSupported" = "Error::Configuration"
 # D1951: a bare StandardError is a catch-all; a missing fixture (fixtures_test.rb test_nil_raises) answers NotFound.
-"StandardError" = "Error::Database | Error::NotFound"
+# D1954: also SQLite read_uncommitted without shared cache (sqlite3 transaction_test.rb L38).
+"StandardError" = "Error::Database | Error::NotFound | Error::TransactionIsolation"
 # D3300: resolver_test.rb: an unknown URL scheme and a URL without a scheme are rejected as configuration errors.
 "ActiveRecord::AdapterNotFound" = "Error::Configuration"
 "ActiveRecord::DatabaseConfigurations::InvalidConfigurationError" = "Error::Configuration"
