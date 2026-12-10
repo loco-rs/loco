@@ -247,6 +247,12 @@ pub struct Tagging {
 }
 ```
 
+A `has_many` finds the child's key by the owner's name (`User` has `documents` ⇒ `Document::user_id`).
+When the child's one `belongs_to` to that owner is named differently (`#[belongs_to(owner: User)]`
+stores `owner_id`), `Document::user_id` is an alias of that column, so the plain
+`#[has_many(documents: Document)]` works. With two `belongs_to` to the same parent the owner must
+say which: `#[has_many(documents: Document, foreign_key = owner_id)]`, as `Employee` does above.
+
 A model is ordinary data. It can be built with a struct literal in a unit test,
 cloned, compared and pattern-matched; it carries no connection and no hidden state.
 
@@ -438,9 +444,9 @@ The same `.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Bot
 checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (the default moves the stamp,
 `.no_touch()` leaves it).
 
-`change()` takes the record by value, and `update` returns the new one. Read any field of
-the old record you still need (a `created_at` to compare against, say) before calling it, or
-`clone()` the record first.
+`change()` borrows the record (the changeset keeps its own copy), so the old values stay
+readable in the same expression, `book.change().year_published(book.year_published + 1)`, and
+`update` returns the new record.
 
 Prelude names such as `Page`, `Query`, `Cond` and `Expr` are loco-orm types. A model of your
 own with one of those names collides with the prelude (E0659 "ambiguous"): import yours
@@ -642,8 +648,8 @@ not given a body (`on_conflict(..).run(db)`) does not compile.
 
 ### 5.4 Delete
 
-`delete` takes the record by value, so it is gone afterwards. Copy `record.id` (an `Id` is
-`Copy`) first when you still need it, for example to check that `find` now answers not-found.
+`delete` borrows the record, so `record.id` is still readable afterwards, for example to
+check that `find` now answers not-found.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1993,6 +1999,9 @@ Each block below is compiled by `cargo test --doc --features guide`. They are th
 first program most often trips on; each states what the compiler would otherwise say.
 
 **Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_int` return an
+**`Graph` and `NestedMany` are in the prelude.** Nested creation (`Graph::create(..)`, `.nested(Owner::children, NestedMany(..))`) needs no extra `use` beyond `loco_orm::prelude::*`; see querying (nested attributes) and associations for compiled examples.
+
+**Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_db` return an
 `Option` (no row is not an error); `find` returns `Err(Error::NotFound { .. })`.
 
 ```rust
@@ -2002,6 +2011,8 @@ let maybe: Option<Book> = Book::find_by(Book::isbn.eq("978-0"), db).await?;
 let title = maybe.map(|b| b.title).unwrap_or_default();     // not `maybe.title`
 let state: Option<ReviewState> = ReviewState::from_int(2);
 let state = state.ok_or(Error::not_found("ReviewState"))?;   // `?` on an Option needs this
+let state: Option<OrderStatus> = OrderStatus::from_db("shipped");
+let state = state.ok_or(Error::not_found("OrderStatus"))?;   // `?` on an Option needs this
 # let _ = (title, state);
 # Ok(()) }
 ```
@@ -2035,18 +2046,23 @@ if let Error::Validation(errors) = err {
 # }
 ```
 
-**`delete` and `change` take the record by value.** Copy what you still need first.
+**`delete` and `change` borrow the record.** Its fields stay readable afterwards, and
+`account.change().balance(account.balance - amount)` is one expression.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db, book: Book, books: Vec<Book>) -> Result<()> {
-let (id, created) = (book.id, book.created_at);   // `Id` and `Timestamp` are `Copy`
-book.delete(db).await?;
-let again = Book::find_by(Book::id.eq(id), db).await?;
-let renamed = books[0].clone().change().title("New").update(db).await?;  // a Vec element: clone it
-# let _ = (again, renamed, created);
+# async fn run(db: &Db, book: Book, other: Book) -> Result<()> {
+let book = book.change().year_published(book.year_published + 1).update(db).await?;
+let gone = other.id;
+other.delete(db).await?;                         // `other` is still readable here
+let again = Book::find_by(Book::id.eq(gone), db).await?;
+# let _ = (book, again);
 # Ok(()) }
 ```
+
+A column typed `Id<Transfer>` compares with an `Id<Transfer>`, not an `Option`: write
+`Entry::transfer_id.eq(transfer.id)`, not `.eq(Some(transfer.id))` (E0277). Only a nullable
+column (`Option<Id<..>>`) takes `Some(..)`.
 
 **`#[db_enum]` already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`**; do not add your own
 `#[derive]` for those (E0119). The stored values come from the traits the prelude carries.
@@ -2056,6 +2072,9 @@ let renamed = books[0].clone().change().title("New").update(db).await?;  // a Ve
 let stored: i32 = ReviewState::Hidden.as_int();
 assert_eq!(ReviewState::from_int(stored), Some(ReviewState::Hidden));
 assert!(ReviewState::Hidden == ReviewState::Hidden && format!("{:?}", ReviewState::Hidden) == "Hidden");
+let stored: &str = OrderStatus::Shipped.as_db();
+assert_eq!(OrderStatus::from_db(stored), Some(OrderStatus::Shipped));
+assert!(OrderStatus::Shipped == OrderStatus::Shipped && format!("{:?}", OrderStatus::Shipped) == "Shipped");
 ```
 
 **`group_by` → `having` → `select`, in that order.**

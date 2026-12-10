@@ -8070,9 +8070,53 @@ impl<'a> Generator<'a> {
                 }
             }
         });
-        let consts = names.map(|name| {
-            quote! { pub const #name: #module::#name = #module::#name; }
-        });
+        let mut taken: ::std::collections::HashSet<String> = self
+            .fields
+            .iter()
+            .map(|f| &f.ident)
+            .chain(self.transients.iter().map(|f| &f.ident))
+            .chain(self.relations.iter().map(|r| &r.name))
+            .map(|i| i.unraw().to_string())
+            .collect();
+        let mut consts: Vec<Tokens> = names
+            .map(|name| quote! { pub const #name: #module::#name = #module::#name; })
+            .collect();
+        // A `has_many` on the parent that names no `foreign_key` looks for `<parent>_id` on this
+        // model (Rails' `User.has_many :documents` reads `documents.user_id`). When this model's
+        // own `belongs_to(owner: User)` keeps the key under another name (`owner_id`), that
+        // conventional name is an alias of the same column, so the link resolves without a
+        // `foreign_key = owner_id` on the parent. Never over a name this model already has.
+        for relation in self
+            .relations
+            .iter()
+            .filter(|r| r.kind == RelationKind::BelongsTo && r.foreign_key_rest.is_empty())
+        {
+            let Type::Path(target) = &relation.target else { continue };
+            let Some(last) = target.path.segments.last() else { continue };
+            let alias = format!("{}_id", snake_case(&last.ident.to_string()));
+            // Two `belongs_to` of the same parent are ambiguous: the parent must name its key.
+            let same = self
+                .relations
+                .iter()
+                .filter(|r| r.kind == RelationKind::BelongsTo && r.target == relation.target)
+                .count();
+            if same > 1 {
+                continue;
+            }
+            let own = relation
+                .foreign_key
+                .clone()
+                .unwrap_or_else(|| format_ident!("{}_id", relation.name));
+            if own.unraw().to_string() == alias
+                || taken.contains(&alias)
+                || !self.fields.iter().any(|f| f.ident == own)
+            {
+                continue;
+            }
+            taken.insert(alias.clone());
+            let alias = format_ident!("{}", alias);
+            consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
+        }
         let relation_infos = self.relations.iter().map(|r| {
             let name = &r.name;
             quote! { #krate::RelationInfo::describe(Self::#name) }

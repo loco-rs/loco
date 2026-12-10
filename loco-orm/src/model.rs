@@ -1607,22 +1607,23 @@ pub trait Record: Keyed {
         crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
     }
 
-    /// Start a changeset for this record. Takes the record by value: `update` returns the
-    /// new one, so read any field you still need from the old record first (or `clone()` it).
-    fn change(self) -> Self::Changes<OneRow>
+    /// Start a changeset for this record. Borrows the record (the changeset keeps its own
+    /// copy as the baseline), so `product.change().stock(product.stock - n)` reads the old
+    /// value in the same expression; `update` returns the new record.
+    fn change(&self) -> Self::Changes<OneRow>
     where
         Self: Writable,
     {
-        Changes::for_record(self).into()
+        Changes::for_record(self.clone()).into()
     }
 
-    /// Delete this row. Takes the record by value: copy its `id` first if you still need it.
-    fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
+    /// Delete this row. Borrows the record, so its `id` is still readable afterwards.
+    fn delete<E>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,
     {
-        async move { crate::write::delete_record::<Self, E>(&self, db).await }
+        async move { crate::write::delete_record::<Self, E>(self, db).await }
     }
 
     /// Set `updated_at` (when the model has one) to the clock with one `UPDATE`, and
