@@ -94,7 +94,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
   - run `ORM_PG_URL=postgres://orm:orm@localhost/orm_test CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 nohup timeout 7000 bash scripts/orm/verify.sh 118`;
   - add state/verify/118/ to .git/info/exclude while it runs;
   - commit the verify dir and rebuild the board (`python3 kit/build_status.py ../state/verify/118` in coord/).
-- **b159** in progress at SR: worktree /home/user/loco-b159, branch claude/orm-unit-sr-b159 (not pushed yet).
+- **b159** pushed at claude/orm-unit-sr ab16408c6; cargo check 0 errors and fast gates ok, but not GREEN yet (--no-run, guide doctests and corpus still pending). Divergences: AG typed CreateDatabase (ENCODING first), AR create_database_options, ST database_url expectations, D780/D781 SqlType impls kept, IN IndexDef opclass.
 - **b159 queue** (latest tips; SR has every update):
 
 | Unit | Tip | Notes |
