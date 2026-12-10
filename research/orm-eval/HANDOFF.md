@@ -461,7 +461,7 @@ Start from `claude/zen-cerf-rrf4oa`. Your session develops on its own `claude/..
 
 The coordinator stopped all unit sessions at the owner's request. There are no open assignments.
 - Integration branch: claude/zen-cerf-rrf4oa. b159 is merged (3335f9a9d). b160 is NOT merged.
-- b160: SR was merging the tips in the queue table above. Check origin/claude/orm-unit-sr* for SR's last push (WIP or GREEN). Tips accepted for b160: AR 1418bdaff, BE eb68e4066, AH 46b97ba60, AG fd09ac885, BK e3196a2f2, CW 34aa62404, CM 1b525acf1. CO ae6045388 still needs its duplicate-code check.
+- b160: SR was merging the tips in the queue table above. Check origin/claude/orm-unit-sr* for SR's last push (WIP or GREEN). Tips accepted for b160: AR 1418bdaff, BE eb68e4066, AH 46b97ba60, AG fd09ac885, BK e3196a2f2, CW 34aa62404, CM 29d721813. CO ae6045388 still needs its duplicate-code check.
 - b160 merge rulings: BE's ddl.rs and index probes win; keep `adapters.get(other)` in DatabaseUrl::parse_with; run in_quoting on SQLite and PG; re-bless ui stderr on rustc 1.98 ONLY (the stderr files match 1.98; 1.97 prints different wording).
 - Verify 118 was stopped partway through V3 (V0-V2 passed). Log: state/verify/118-partial/verify.log. Re-run verify after b160 lands.
 - Each unit pushed its last state to claude/orm-unit-<x>. A "WIP" commit message marks unfinished work. The "Next" column in the unit table is what each one was doing.
@@ -481,3 +481,4 @@ The coordinator stopped all unit sessions at the owner's request. There are no o
 | BK | orm-unit-bk @ b29ada1d9 | WIP | KPI8 bk 18/60 (partial rows state/kpi8/rows-bk-partial.jsonl), 1 survivor without killer test, D1453 unwritten; connection_pool audit (incl. pool-config allow_preconnect/jitter) not started |
 | ST | orm-unit-st @ a1ac132a7 | WIP | D1427 after-run mutation counts (before: 253 mutants, 62 missed), D1427 decision/row/SPEC line, base merge + gates, driver/mod.rs SQLSTATE pass (D1428+) |
 | CW | orm-unit-cw @ 34aa62404 | GREEN | none |
+| CM | orm-unit-cm @ 29d721813 | GREEN | none (D1715 SQLite rebuild replays triggers; supersedes 1b525acf1 for b160) |

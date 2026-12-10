@@ -14,7 +14,7 @@ Where things stand:
   - AG fd09ac885
   - BK e3196a2f2
   - CW 34aa62404
-  - CM 1b525acf1
+  - CM 29d721813
   - CO only after its duplicate-code check
 - After b160 lands, run verify:
   `RUSTUP_TOOLCHAIN=1.98 ORM_PG_URL=postgres://orm:orm@localhost/orm_test CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 bash scripts/orm/verify.sh <N>`
