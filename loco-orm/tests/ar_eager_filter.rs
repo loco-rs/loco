@@ -173,7 +173,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     let sql = take(&seen);
     assert_eq!(sql.len(), 1, "{sql:?}");
-    assert_eq!(sql[0].matches("LEFT JOIN").count(), 2, "{}", sql[0]);
+    assert_eq!(sql[0].matches("LEFT OUTER JOIN").count(), 2, "{}", sql[0]);
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0].body, "b");
     assert_eq!(notes[0].topic().label, "sql");
