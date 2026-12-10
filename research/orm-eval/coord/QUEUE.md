@@ -31,7 +31,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 19. [CLAIMED XH 14:53, D1857] Corpus app "json": as_json/to_json/serializable_hash options (only/except/methods/include), JSON columns round trip, ActiveModel::Serializers equivalents in Loco.
 20. [CLAIMED XC 14:52, D1856] Corpus app "counters": counter_cache on create/destroy/reassign/polymorphic, reset_counters, counter_cache with touch, custom counter column names.
 21. Guide claims audit (was item 8): every "Unlike Rails"/"Things that look wrong" sentence checked against Rails; coordinate text edits with XH.
-22. Corpus app "nested": accepts_nested_attributes_for (allow_destroy, reject_if, limit, update_only), autosave on has_many/has_one/belongs_to, dependent: destroy/delete_all/nullify/restrict_with_error/restrict_with_exception/destroy_async.
+22. [CLAIMED XC 14:54, D1859] Corpus app "nested": accepts_nested_attributes_for (allow_destroy, reject_if, limit, update_only), autosave on has_many/has_one/belongs_to, dependent: destroy/delete_all/nullify/restrict_with_error/restrict_with_exception/destroy_async.
 23. Corpus app "preload": includes/preload/eager_load choice, strict_loading (model, association, n_plus_one_only), preload of polymorphic + through, query counts asserted per step.
 24. Corpus app "advquery": with/with_recursive CTEs, subqueries in where/from, group/having/count by multiple columns, pluck/pick/ids, find_each/find_in_batches order + cursor, explain output shape.
 25. Corpus app "txn": nested transactions (requires_new, joinable: false), after_commit/after_rollback ordering across nesting, rollback via raise ActiveRecord::Rollback, isolation levels, transaction callbacks on touch.
