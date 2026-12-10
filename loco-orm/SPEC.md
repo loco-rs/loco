@@ -3699,3 +3699,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - `#[label("red")]` on a text enum variant (D2801, guide §554): the Rails key (`label()`, `from_label`, `LABELS`) differs from the stored text (`#[stored("r")]`).
 - D2110 (XB): `Loading::then(f)` (Rails `Promise#then`): the mapped handle of a background query; `f` runs at the read and not at all when the query failed; guide §554.
 - D2111 (XB): `reload` of a strict-loading loaded record answers a strict record with nothing preloaded (Rails keeps `strict_loading?` across `reload`); guide §556.
+- D2904 (XJ): the strict-row `reload` (D2111) is emitted only for a model with a key; a `key = none` model broke the conformance and stockroom builds.
