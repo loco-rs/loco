@@ -892,3 +892,4 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | retry-deadline | EA | BUILT (D1959): `Retry::deadline(Duration)`; a retryable failure past the budget surfaces | D1959 |
 | prevent-writes-ambient | EA | deferred (D2041): Rails class-level/ambient `while_preventing_writes` (all connections in a block, `current_preventing_writes`, class reloading); Loco guard is a per-executor value (D1650) | D2041 |
 | strict-strings-default | EA | deferred (D2043): process-wide `strict_strings_by_default` toggle; only per-ConnectOptions `strict_strings` exists | D2043 |
+| encryption-ruby-class-checks | EA | deferred (D2044): ForbiddenClass / non-string decrypt / Properties allowed types / msgpack on text column are inexpressible in the typed API; 7 rows, listed in enc_rows_ea.impossible.txt | D2044 |
