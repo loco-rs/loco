@@ -443,7 +443,7 @@ async fn calculations__test_calculation_with_query_cache() {
     let first = tx
         .cached(async |cache| {
             let count = ShipPart::query().count(cache).await?;
-            let asked = ShipPart::query().count_async(cache).wait().await?;
+            let asked = ShipPart::query().count_async(cache).unwrap().wait().await?;
             Ok::<_, loco_orm::Error>((count, asked))
         })
         .await;
@@ -455,9 +455,9 @@ async fn calculations__test_calculation_with_query_cache() {
     // `count = ShipPart.async_count; assert_async_equal count.value, ShipPart.async_count`
     let second = tx
         .cached(async |cache| {
-            let started = ShipPart::query().count_async(cache);
+            let started = ShipPart::query().count_async(cache).unwrap();
             let value = started.wait().await?;
-            let asked = ShipPart::query().count_async(cache).wait().await?;
+            let asked = ShipPart::query().count_async(cache).unwrap().wait().await?;
             Ok::<_, loco_orm::Error>((value, asked))
         })
         .await;

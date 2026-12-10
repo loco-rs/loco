@@ -1,0 +1,16 @@
+error[E0599]: no associated function or constant named `find_by_title` found for struct `Post` in the current scope
+ --> tests/ui/xa_02_dynamic_finder.rs:6:19
+  |
+6 |     let _ = Post::find_by_title("x", db).await;
+  |                   ^^^^^^^^^^^^^ associated function or constant not found in `Post`
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | --------------- associated function or constant `find_by_title` not found for this struct
+  |
+help: there is an associated function `find_by` with a similar name
+  |
+6 -     let _ = Post::find_by_title("x", db).await;
+6 +     let _ = Post::find_by("x", db).await;
+  |

@@ -53,22 +53,14 @@ pub fn old() -> &'static Encryptor {
     OLD.get_or_init(|| build("encrypt-old", "encrypt-old"))
 }
 
-/// Rails ignores `key:` for a DETERMINISTIC attribute (the deterministic key always applies): a previous
-/// `{ deterministic: true, key: "encrypt-old" }` serializes to the current ciphertext, so the deterministic
-/// previous schemes here use the current encryptor. Only a random scheme (`note`) rotates with `key:`.
+/// A previous scheme with `key:` reads and (for a deterministic attribute, `serialize_with_oldest`) writes
+/// with the key derived from it: `Scheme#key_provider` tries `key_provider_from_key` before the
+/// deterministic key (`scheme.rb:58`). Keys derive by PBKDF2 like Rails (D1838).
 fn prev(det: bool, down: bool) -> Previous {
-    if det {
-        Previous {
-            encryptor: current,
-            deterministic: true,
-            downcase: down,
-        }
-    } else {
-        Previous {
-            encryptor: old,
-            deterministic: false,
-            downcase: down,
-        }
+    Previous {
+        encryptor: old,
+        deterministic: det,
+        downcase: down,
     }
 }
 

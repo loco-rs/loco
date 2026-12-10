@@ -20,7 +20,7 @@ fn base(s: &mut Schema) {
     });
     s.create_table("posts", |t| {
         t.id();
-        t.references("author_id", "authors");
+        t.references("author_id", "authors").foreign_key(true);
         t.string("title");
         t.text("body").null();
     });

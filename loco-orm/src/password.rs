@@ -265,3 +265,60 @@ mod equal_work_tests {
         }
     }
 }
+
+/// What an assignment of the virtual `password`, `password_confirmation` and `password_challenge`
+/// attributes of Rails' `has_secure_password` carries (`None`: not assigned).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PasswordInput<'a> {
+    /// `password=`.
+    pub password: Option<&'a str>,
+    /// `password_confirmation=`.
+    pub confirmation: Option<&'a str>,
+    /// `password_challenge=`: the current password, asked for before a change.
+    pub challenge: Option<&'a str>,
+}
+
+/// Rails' `has_secure_password` validations (D1868), as `(attribute, message)` pairs in Rails' order.
+/// `digest` is the digest the record would be saved with, `digest_was` the stored one:
+/// - `password` "can't be blank" when `digest` is missing or empty;
+/// - `password_challenge` "is invalid" when a challenge is given and the stored digest does not match it;
+/// - `password` "is too long" past 72 bytes;
+/// - `password_confirmation` "doesn't match Password" when a confirmation is given and differs.
+#[must_use]
+pub fn validate_password(
+    digest: Option<&str>,
+    digest_was: Option<&str>,
+    input: PasswordInput<'_>,
+) -> Vec<(&'static str, &'static str)> {
+    let mut errors = Vec::new();
+    if digest.is_none_or(str::is_empty) {
+        errors.push(("password", "can't be blank"));
+    }
+    if let Some(challenge) = input.challenge
+        && !digest_was.is_some_and(|stored| !stored.is_empty() && verify(stored, challenge))
+    {
+        errors.push(("password_challenge", "is invalid"));
+    }
+    if input
+        .password
+        .is_some_and(|p| !p.is_empty() && p.len() > MAX_PASSWORD_BYTES)
+    {
+        errors.push(("password", "is too long"));
+    }
+    if let (Some(password), Some(confirmation)) = (input.password, input.confirmation)
+        && password != confirmation
+    {
+        errors.push(("password_confirmation", "doesn't match Password"));
+    }
+    errors
+}
+
+/// A bcrypt digest of `plain` at `cost`, for tests of code that reads stored digests.
+///
+/// # Panics
+/// When bcrypt refuses the cost.
+#[doc(hidden)]
+#[must_use]
+pub fn digest_for_tests(plain: &str, cost: u32) -> String {
+    bcrypt::hash(plain, cost).expect("bcrypt cost")
+}

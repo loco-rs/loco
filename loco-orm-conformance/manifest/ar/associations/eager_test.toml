@@ -1848,7 +1848,7 @@ area = "associations"
 ruby = "test_preloading_a_regular_association_with_a_typo_through_a_polymorphic_association_still_raises"
 class = "EagerAssociationTest"
 kind = "test"
-status = "port"
+status = "compile-fail"
 tags = ["d212:was:compile-fail", "gap:morph-nested-preload"]
 
 [[test]]

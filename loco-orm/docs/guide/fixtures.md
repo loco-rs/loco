@@ -30,11 +30,13 @@ let fx = Fixtures::new()
 
 ```yaml
 # authors.yml
-DEFAULTS:            # merged under every row of the file
+DEFAULTS: &DEFAULTS  # ignored as a row; rows merge it with `<<: *DEFAULTS` (Rails)
   active: true
 david:
+  <<: *DEFAULTS
   name: David
 mary:
+  <<: *DEFAULTS
   name: Mary
   active: false
 ```

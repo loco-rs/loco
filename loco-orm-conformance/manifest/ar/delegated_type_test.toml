@@ -122,6 +122,7 @@ ruby = "test_association_uuid"
 class = "DelegatedTypeTest"
 kind = "test"
 status = "port"
+dialects = ["postgres"]
 decision = "D235"
 tags = ["was:na(R17)", "dt:was:deferred(delegated-type)", "dt:was:port"]
 

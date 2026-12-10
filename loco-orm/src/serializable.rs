@@ -32,6 +32,65 @@
 //! loaded relation), which `serde_json::Value` cannot, so the text is filtered structurally.
 
 use std::marker::PhantomData;
+use std::sync::Arc;
+
+/// `#[serde(serialize_with = "loco_orm::serializable::timestamp")]`: a `Timestamp` the way Rails'
+/// `as_json` writes a time, ISO 8601 UTC with three fraction digits (`2026-03-01T12:00:00.000Z`,
+/// `ActiveSupport::JSON::Encoding.time_precision`).
+///
+/// # Errors
+/// The serializer's own error.
+pub fn timestamp<S: serde::Serializer>(
+    value: &crate::types::Timestamp,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    serializer.serialize_str(&value.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
+}
+
+/// `#[serde(serialize_with = "loco_orm::serializable::decimal_opt")]`: a decimal the way Rails'
+/// `as_json` writes a `BigDecimal`, a string without trailing zeros but with at least one fraction
+/// digit (`12.50` is `"12.5"`, `100.00` is `"100.0"`).
+///
+/// # Errors
+/// The serializer's own error.
+pub fn decimal<S: serde::Serializer>(
+    value: &crate::types::Decimal,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    let mut text = value.normalize().to_string();
+    if !text.contains('.') {
+        text.push_str(".0");
+    }
+    serializer.serialize_str(&text)
+}
+
+/// [`decimal`] for an optional column (`None` is `null`).
+///
+/// # Errors
+/// The serializer's own error.
+pub fn decimal_opt<S: serde::Serializer>(
+    value: &Option<crate::types::Decimal>,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    match value {
+        Some(d) => decimal(d, serializer),
+        None => serializer.serialize_none(),
+    }
+}
+
+/// [`timestamp`] for an optional column (`None` is `null`).
+///
+/// # Errors
+/// The serializer's own error.
+pub fn timestamp_opt<S: serde::Serializer>(
+    value: &Option<crate::types::Timestamp>,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    match value {
+        Some(t) => timestamp(t, serializer),
+        None => serializer.serialize_none(),
+    }
+}
 
 use serde::Serialize;
 
@@ -45,7 +104,19 @@ pub struct Spec<M: Model> {
     only: Vec<&'static str>,
     except: Vec<&'static str>,
     include: Vec<(&'static str, Spec2)>,
+    methods: Vec<(String, MethodFn)>,
     _model: PhantomData<fn() -> M>,
+}
+
+/// A `methods:` entry of a nested level: reads the level's unfiltered object back into its model
+/// and answers the JSON text of the computed value.
+#[derive(Clone)]
+struct MethodFn(Arc<dyn Fn(&str) -> Option<String> + Send + Sync>);
+
+impl std::fmt::Debug for MethodFn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("MethodFn")
+    }
 }
 
 /// A [`Spec`] without its model, the form a nested level is stored in.
@@ -54,6 +125,7 @@ struct Spec2 {
     only: Vec<&'static str>,
     except: Vec<&'static str>,
     include: Vec<(&'static str, Spec2)>,
+    methods: Vec<(String, MethodFn)>,
     /// The inheritance column of the level's model, left out by default.
     hidden: Option<&'static str>,
 }
@@ -72,8 +144,33 @@ impl<M: Model> Spec<M> {
             only: Vec::new(),
             except: Vec::new(),
             include: Vec::new(),
+            methods: Vec::new(),
             _model: PhantomData,
         }
+    }
+
+    /// A computed key on this level (Rails `include: { rel: { methods: [:name] } }`): `compute`
+    /// runs on each record of the level, which is read back from its serialized object (so the
+    /// model needs `serde::Deserialize` as well as `Serialize`), and its serialized result is
+    /// written under `name`, after the columns and before the included relations. `only` and
+    /// `except` do not filter it.
+    #[must_use]
+    pub fn method<V: Serialize>(
+        mut self,
+        name: &str,
+        compute: impl Fn(&M) -> V + Send + Sync + 'static,
+    ) -> Self
+    where
+        M: serde::de::DeserializeOwned,
+    {
+        self.methods.push((
+            format!("\"{name}\""),
+            MethodFn(Arc::new(move |text| {
+                let record: M = serde_json::from_str(text).ok()?;
+                serde_json::to_string(&compute(&record)).ok()
+            })),
+        ));
+        self
     }
 
     /// Keep this column (`only: [..]`; call once per column). Beats `except`.
@@ -102,6 +199,7 @@ impl<M: Model> Spec<M> {
             only: self.only,
             except: self.except,
             include: self.include,
+            methods: self.methods,
             hidden: M::__sti_default().map(|(column, _)| column),
         }
     }
@@ -323,6 +421,16 @@ fn filter(node: &mut Node, spec: &Spec2) {
             }
         }
         Node::Object(entries) => {
+            let computed: Vec<(String, Node)> = if spec.methods.is_empty() {
+                Vec::new()
+            } else {
+                let mut text = String::new();
+                Node::Object(entries.clone()).write(&mut text);
+                spec.methods
+                    .iter()
+                    .filter_map(|(name, f)| Some((name.clone(), parse(&(f.0)(&text)?)?)))
+                    .collect()
+            };
             let columns_kept = |key: &str| {
                 let name = key.trim_matches('"');
                 if !spec.only.is_empty() {
@@ -341,8 +449,32 @@ fn filter(node: &mut Node, spec: &Spec2) {
                     filter(value, nested);
                 }
             }
+            // `serializable_add_includes` skips an association that reads `nil` (activemodel
+            // serialization.rb:194): an included relation with no record has no key at all.
+            // An empty collection is not nil and stays `[]`.
+            entries.retain(|(key, value)| {
+                let unquoted = key.trim_matches('"');
+                let included = spec.include.iter().any(|(rel, _)| *rel == unquoted);
+                !(included && matches!(value, Node::Scalar(s) if s == "null"))
+            });
+            insert_at_includes(entries, &spec.include, computed);
         }
         Node::Scalar(_) => {}
+    }
+}
+
+/// Write computed keys after the columns and before the first included relation.
+fn insert_at_includes(
+    entries: &mut Vec<(String, Node)>,
+    include: &[(&'static str, Spec2)],
+    computed: Vec<(String, Node)>,
+) {
+    let at = entries
+        .iter()
+        .position(|(key, _)| include.iter().any(|(rel, _)| *rel == key.trim_matches('"')))
+        .unwrap_or(entries.len());
+    for (offset, item) in computed.into_iter().enumerate() {
+        entries.insert(at + offset, item);
     }
 }
 

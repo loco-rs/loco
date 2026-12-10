@@ -101,9 +101,9 @@ Items 2 and 3 are design decisions older than this unit; item 1 is a plain diver
 ## findcreate (D1893)
 
 findcreate: 16 steps, 0 differences (SQLite and PostgreSQL). One Loco divergence fixed: `create_or_find_by` / `find_or_create_by` read the row back
-after a failed `unique` validation, where Rails returns the invalid record (`xe_find_create.rs`, guide §522). `Select::exactly_one` added.
+after a failed `unique` validation, where Rails returns the invalid record (`xe_find_create.rs`, guide §532). `Select::exactly_one` added.
 
 ## attrassign (D1915)
 
 attrassign: 14 steps, 0 differences (SQLite and PostgreSQL). Fixed: MissingAttributeError message (Rails wording), the key as a nil attribute on a
-partial record, `Partial::read` / `Partial::present` (`xe_partial_attrs.rs`, guide §523). Stringly assignment forms recorded as not representable in D1915.
+partial record, `Partial::read` / `Partial::present` (`xe_partial_attrs.rs`, guide §533). Stringly assignment forms recorded as not representable in D1915.

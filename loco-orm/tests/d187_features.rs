@@ -214,10 +214,10 @@ async fn guide_composite_keys(db: &Db) -> Result<()> {
         Book::find((2, 2), db).await,
         Err(Error::NotFound { .. })
     ));
-    // `find_many`: in the order given, a duplicate gives the row twice, a missing key is NotFound.
+    // `find_many`: in the order given, a repeated key is one row (Rails ids.uniq), a missing key is NotFound.
     let many = Book::find_many([(2, 1), (1, 1), (2, 1)], db).await?;
     let titles: Vec<&str> = many.iter().map(|b| b.title.as_str()).collect();
-    assert_eq!(titles, ["Gamma", "Alpha", "Gamma"]);
+    assert_eq!(titles, ["Gamma", "Alpha"]);
     assert!(matches!(
         Book::find_many([(1, 1), (9, 9)], db).await,
         Err(Error::NotFound { .. })

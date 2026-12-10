@@ -93,6 +93,9 @@ pub struct Chain<M: Model> {
     after_commit: Vec<(Vec<Op>, Settled<M>)>,
     after_rollback: Vec<(Vec<Op>, Settled<M>)>,
     commit_in_order: bool,
+    /// `before_destroy` callbacks run before the `dependent` cascade (see
+    /// [`Chain::destroy_hooks_before_dependents`]).
+    hooks_before_dependents: bool,
     /// Where `autosave(relation)` was written: the number of callbacks registered before it.
     marks_create: Vec<(usize, &'static str)>,
     marks_update: Vec<(usize, &'static str)>,
@@ -151,6 +154,7 @@ impl<M: Model> Default for Chain<M> {
             after_commit: Vec::new(),
             after_rollback: Vec::new(),
             commit_in_order: false,
+            hooks_before_dependents: false,
             marks_create: Vec::new(),
             marks_update: Vec::new(),
             dependents_at: None,
@@ -322,6 +326,21 @@ impl<M: Model> Chain<M> {
         after_touch: after_touch, &M;
         /// `after_destroy`: the row that was deleted.
         after_destroy: after_destroy, &M;
+    }
+
+    /// Run the `before_destroy` callbacks before the `dependent` cascade. The default is Rails'
+    /// with the associations declared first: `dependent: :destroy` children go first, then the
+    /// owner's own `before_destroy` callbacks run (a callback that halts takes them back). Rails
+    /// `before_destroy ..., prepend: true` (or a callback declared above the association) is this.
+    pub fn destroy_hooks_before_dependents(&mut self) -> &mut Self {
+        self.hooks_before_dependents = true;
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn hooks_before_dependents(&self) -> bool {
+        self.hooks_before_dependents
     }
 
     /// `before_destroy`.

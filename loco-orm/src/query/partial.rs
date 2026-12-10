@@ -121,7 +121,11 @@ fn one<C: Column>(
     index: &mut usize,
     out: &mut Vec<(&'static str, Option<Bind>)>,
 ) -> Result<()> {
-    let value = <C::Type as SqlType>::decode(row, *index)?;
+    let value = if <C::Null as Nullability>::NULLABLE {
+        <C::Type as SqlType>::decode_optional(row, *index)?
+    } else {
+        <C::Type as SqlType>::decode(row, *index)?
+    };
     *index += 1;
     out.push((C::NAME, value.map(|v| v.to_bind())));
     Ok(())

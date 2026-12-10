@@ -1,0 +1,15 @@
+error[E0061]: this function takes 1 argument but 0 arguments were supplied
+ --> tests/ui/xa_11_all_without_executor.rs:6:13
+  |
+6 |     let _ = Post::all().await;
+  |             ^^^^^^^^^-- argument #1 of type `&_` is missing
+  |
+note: associated function defined here
+ --> src/model.rs
+  |
+  |     fn all<E: Executor>(db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send {
+  |        ^^^
+help: provide the argument
+  |
+6 |     let _ = Post::all(/* db */).await;
+  |                       ++++++++

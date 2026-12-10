@@ -182,7 +182,8 @@ async fn racer(db: Db, gate: std::sync::Arc<tokio::sync::Barrier>, sid: i64, cid
                 if (l == "busy"
                     || l == "deadlock"
                     || l == "serialization_failure"
-                    || l == "lock_timeout")
+                    || l == "lock_timeout"
+                    || l == "statement_timeout")
                     && tries < 8 =>
             {
                 tries += 1

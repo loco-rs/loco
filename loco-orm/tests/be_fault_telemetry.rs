@@ -458,7 +458,7 @@ async fn pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing() {
     }
     for w in waiters {
         let err = w.await.unwrap().unwrap_err();
-        assert!(matches!(err, Error::PoolTimeout), "{err:?}");
+        assert!(matches!(err, Error::PoolTimeout { .. }), "{err:?}");
         assert!(err.is_retryable());
     }
     assert!(started.elapsed() < Duration::from_secs(5), "hung");

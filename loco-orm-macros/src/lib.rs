@@ -2063,6 +2063,13 @@ fn parse_validate(
                     }
                     None => quote! { __e.add_kind(#col, #p::error::ErrorKind::Taken); },
                 };
+                // Rails' `errors.details` carries the refused value (`{error: :taken, value: ..}`).
+                let add = quote! {
+                    #add
+                    if let ::core::option::Option::Some(__v) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                        __e.with_last_value(__v);
+                    }
+                };
                 quote! {
                     let __spec = #p::validate::UniqueSpec {
                         column: #p::validate::column_name(#col),
@@ -3713,10 +3720,23 @@ impl<'a> Generator<'a> {
             sti,
             filter: args.filter.clone(),
             extras: args.extras.clone(),
+            // `base = Base` (D1836) names the model the polymorphic reference stores; it is the first
+            // widening target, as `within = [Base, ..]` would say.
             sti_within: args
                 .sti
                 .as_ref()
-                .map(|s| s.within.clone())
+                .map(|s| {
+                    let mut within = s.within.clone();
+                    if let Some(base) = &s.base {
+                        if !within
+                            .iter()
+                            .any(|w| quote!(#w).to_string() == quote!(#base).to_string())
+                        {
+                            within.insert(0, base.clone());
+                        }
+                    }
+                    within
+                })
                 .unwrap_or_default(),
             sti_base: args.sti.as_ref().and_then(|s| s.base.clone()),
             sti_default: args.sti.as_ref().and_then(|s| s.default.clone()),
@@ -4028,6 +4048,7 @@ impl<'a> Generator<'a> {
                             readonly: #readonly_col,
                             generated: #generated_col,
                             encryption: <#ty as #p::SqlType>::ENCRYPTION,
+                            changed: <#ty as #p::SqlType>::CHANGED,
                         }
                     });
                     let post: ::core::option::Option<Tokens> = if field.char_len.is_some() {
@@ -4056,14 +4077,24 @@ impl<'a> Generator<'a> {
                         },
                     });
                     if nullable {
+                        // The discriminator of an STI family stays strict: an unknown class name is
+                        // an error (Rails `SubclassNotFound`), not NULL.
+                        let reader = if self
+                            .sti
+                            .is_some_and(|(sti_column, _)| *sti_column == field.ident)
+                        {
+                            quote!(decode_nullable_strict)
+                        } else {
+                            quote!(decode_nullable)
+                        };
                         decodes.push(if trimmed {
                             quote! {
-                                #ident: #p::decode_nullable::<#ty>(row, start + #offset, #model_name, #column)?
+                                #ident: #p::#reader::<#ty>(row, start + #offset, #model_name, #column)?
                                     .map(#post)
                             }
                         } else {
                             quote! {
-                                #ident: #p::decode_nullable::<#ty>(row, start + #offset, #model_name, #column)?
+                                #ident: #p::#reader::<#ty>(row, start + #offset, #model_name, #column)?
                             }
                         });
                         binds.push(quote! {
@@ -4110,6 +4141,7 @@ impl<'a> Generator<'a> {
                                 readonly: false,
                                 generated: false,
                                 encryption: ::core::option::Option::None,
+                                changed: ::core::option::Option::None,
                             }
                         });
                         let mask = morph.shared_mask();
@@ -4128,6 +4160,7 @@ impl<'a> Generator<'a> {
                                     readonly: false,
                                     generated: false,
                                     encryption: ::core::option::Option::None,
+                                changed: ::core::option::Option::None,
                                 }
                             });
                         }
@@ -5370,8 +5403,17 @@ impl<'a> Generator<'a> {
                 .fields
                 .iter()
                 .filter_map(|f| {
-                    let path = f.initial.as_ref()?;
                     let column = &f.column;
+                    let Some(path) = f.initial.as_ref() else {
+                        // A new record starts at version 0; a draft that holds it has not changed it.
+                        return f.lock_version.then(|| {
+                            if f.ty.to_token_stream().to_string().contains("i64") {
+                                quote! { (#column, #p::Bind::I64(0)) }
+                            } else {
+                                quote! { (#column, #p::Bind::I32(0)) }
+                            }
+                        });
+                    };
                     Some(quote! { (#column, #p::SqlType::to_bind(&#path())) })
                 })
                 .collect();
@@ -6081,7 +6123,21 @@ impl<'a> Generator<'a> {
                     if !field.nullable {
                         let has = format_ident!("__has_{}", ident.unraw());
                         let optional_ident = format_ident!("{}_optional", ident.unraw());
+                        let seeded_ident = format_ident!("{}_seeded", ident.unraw());
                         let record = &morph.record_enum;
+                        items.push(quote! {
+                            impl<T> #has<#p::Here> for (#seeded_ident, T)
+                            where
+                                T: #p::LoadSet<#model>,
+                            {
+                                type Item = #record;
+                                fn __get(
+                                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
+                                    &__values.0
+                                }
+                            }
+                        });
                         items.push(quote! {
                             impl<T> #has<#p::Here> for (#optional_ident, T)
                             where
@@ -6640,10 +6696,18 @@ impl<'a> Generator<'a> {
                                 .as_ref()
                                 .is_some_and(|d| d == "nullify")
                                 .then(|| quote!(#p::require_optional_morph(<#target>::#field);));
+                            // An STI subtype reads the reference by the base class name, as Rails'
+                            // `polymorphic_name` does (`Dog.toys` asks `owner_type = 'Animal'`).
+                            let hop = match self.sti_within.first() {
+                                Some(base) => {
+                                    quote!(#p::morph_hop_base::<#model, #base, _>(<#target>::#field))
+                                }
+                                None => quote!(#p::morph_hop::<#model, _>(<#target>::#field)),
+                            };
                             quote! {
                                 {
                                     #nullifies
-                                    ::std::vec![#p::morph_hop::<#morph_owner, _>(<#target>::#field)]
+                                    ::std::vec![#hop]
                                 }
                             }
                         } else {
@@ -7685,10 +7749,49 @@ impl<'a> Generator<'a> {
                 }
             }
         };
+        let seeded_ident = format_ident!("{}_seeded", ident.unraw());
         let optional_items = if nullable {
             quote!()
         } else {
             quote! {
+            /// The reference answered from a record in hand (Rails `inverse_of` on a polymorphic
+            /// `has_many as:`): `Query::with_seeded(Comment::subject.seeded(record))` hands every
+            /// row that record as its reference, with no statement (D1838).
+            #[derive(Clone, Debug)]
+            pub struct #seeded_ident(#record_enum);
+
+            impl #ident {
+                /// The reference of every row of a `related` read is `record`.
+                #[must_use]
+                pub const fn seeded(self, record: #record_enum) -> #seeded_ident {
+                    #seeded_ident(record)
+                }
+            }
+
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #seeded_ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #seeded_ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
+
+            impl #p::Load<#model> for #seeded_ident {
+                type Value = #record_enum;
+
+                fn load<E: #p::Executor>(
+                    &self,
+                    __parents: &[#model],
+                    __db: &E,
+                ) -> impl #p::Future<Output = #p::Result<::std::vec::Vec<#record_enum>>> + ::core::marker::Send
+                {
+                    let __value = self.0.clone();
+                    let __count = __parents.len();
+                    async move { ::core::result::Result::Ok(::std::vec![__value; __count]) }
+                }
+            }
+
             /// The preload of the same reference that tolerates a target that is gone:
             /// the accessor answers `None` for it (D170).
             #[derive(Clone, Copy, Debug)]
@@ -8566,6 +8669,15 @@ impl<'a> Generator<'a> {
                 if let Some(path) = &f.initial {
                     return Some(quote! { (#column, #p::SqlType::to_bind(&#path())) });
                 }
+                // A new record starts at version 0 (Rails `column_defaults["lock_version"]`).
+                if f.lock_version {
+                    let wide = f.ty.to_token_stream().to_string().contains("i64");
+                    return Some(if wide {
+                        quote! { (#column, #p::Bind::I64(0)) }
+                    } else {
+                        quote! { (#column, #p::Bind::I32(0)) }
+                    });
+                }
                 if !f.secure_initialize {
                     return None;
                 }
@@ -9050,6 +9162,37 @@ impl<'a> Generator<'a> {
                     #push
                 }
             });
+            // A required column that is already set (a `new_from` copy, or a second call) takes a
+            // new value: Rails' `dup` then `title = ..`. The earlier value is replaced.
+            if matches!(field.kind, FieldKind::Plain) {
+                let column = &field.column;
+                let already: Vec<Tokens> = slots
+                    .iter()
+                    .enumerate()
+                    .map(|(i, slot)| {
+                        if i == position {
+                            quote!(#p::Set)
+                        } else {
+                            quote!(#slot)
+                        }
+                    })
+                    .collect();
+                impls.push(quote! {
+                    impl<#(#others,)*> #new_shape<(#(#already,)*)> {
+                        pub fn #ident(
+                            mut self,
+                            value: impl #p::Value<#module::#ident, #ty>,
+                        ) -> #new_shape<(#(#already,)*)> {
+                            self.values.retain(|(name, _)| *name != #column);
+                            self.values.push((
+                                #column,
+                                #p::Value::<#module::#ident, #ty>::into_bind(value),
+                            ));
+                            #new_shape { values: self.values, state: ::core::marker::PhantomData }
+                        }
+                    }
+                });
+            }
         }
 
         let mut optional = Vec::new();
@@ -9879,6 +10022,13 @@ impl<'a> Generator<'a> {
                     pub fn keep_version(self) -> Self {
                         Self(self.0.keep_version())
                     }
+
+                    /// Also stamp every `#[timestamp(updated)]` column in this `update_all`
+                    /// (Rails `update_columns(.., touch: true)`); `update_all` alone is a bare UPDATE.
+                    #[must_use]
+                    pub fn touch(self) -> Self {
+                        Self(self.0.touch())
+                    }
                 }
             }
         });
@@ -10309,6 +10459,16 @@ impl<'a> Generator<'a> {
                 }
             }
 
+            impl<L: #p::LoadSet<#model>> #p::LazyReads for #loaded<L> {
+                type Model = #model;
+                fn __model(&self) -> &#model {
+                    &self.model
+                }
+                fn __strict(&self) -> bool {
+                    <L as #p::LoadSet<#model>>::strict_in(&self.values)
+                }
+            }
+
             const _: () = {
                 use #p::serde::ser::SerializeMap as _;
 
@@ -10606,6 +10766,61 @@ fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
 }
 
 fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+    // The Rails keys of the enum (`EnumLabels`): the stored text for a text or native enum, the
+    // `snake_case` variant name for an integer or float one.
+    let item: ItemEnum = syn::parse2(input.clone())?;
+    let mut by_name = false;
+    let mut krate_path = None;
+    if !args.is_empty() {
+        for meta in &syn::parse::Parser::parse2(
+            Punctuated::<Meta, Token![,]>::parse_terminated,
+            args.clone(),
+        )? {
+            match meta {
+                Meta::Path(path) if path.is_ident("int") || path.is_ident("float") => {
+                    by_name = true
+                }
+                Meta::NameValue(pair) if pair.path.is_ident("crate") => {
+                    krate_path = Some(crate_path(&pair.value)?);
+                }
+                _ => {}
+            }
+        }
+    }
+    let core = db_enum_core(args, input)?;
+    let krate = crate_tokens(krate_path.as_ref());
+    let name = &item.ident;
+    let mut idents = Vec::new();
+    let mut labels = Vec::new();
+    for variant in &item.variants {
+        let mut text = None;
+        for attr in &variant.attrs {
+            if !by_name && attr.path().is_ident("stored") {
+                let lit: syn::LitStr = attr.parse_args()?;
+                text = Some(lit.value());
+            }
+        }
+        idents.push(variant.ident.clone());
+        labels.push(text.unwrap_or_else(|| snake_case(&variant.ident.to_string())));
+    }
+    Ok(quote! {
+        #core
+        impl #krate::__private::EnumLabels for #name {
+            const LABELS: &'static [&'static str] = &[#(#labels),*];
+            fn label(&self) -> &'static str {
+                match self { #(#name::#idents => #labels,)* }
+            }
+            fn from_label(label: &str) -> ::core::option::Option<Self> {
+                match label {
+                    #(#labels => ::core::option::Option::Some(#name::#idents),)*
+                    _ => ::core::option::Option::None,
+                }
+            }
+        }
+    })
+}
+
+fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
     let mut int = false;
     let mut float = false;
@@ -10746,6 +10961,9 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
 
         impl #p::SqlType for #name {
+            fn decode_optional(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
+                #p::unknown_enum_is_null(<Self as #p::SqlType>::decode(row, index))
+            }
             const LOGICAL: #p::LogicalType = #logical;
             fn to_bind(&self) -> #p::Bind {
                 #to_bind
@@ -10848,6 +11066,9 @@ fn db_enum_int(item: ItemEnum, p: &Tokens) -> Result<Tokens> {
         }
 
         impl #p::SqlType for #name {
+            fn decode_optional(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
+                #p::unknown_enum_is_null(<Self as #p::SqlType>::decode(row, index))
+            }
             const LOGICAL: #p::LogicalType = #p::LogicalType::Integer;
             fn to_bind(&self) -> #p::Bind {
                 #p::Bind::I32(#p::DbIntEnum::as_int(self))
@@ -10959,6 +11180,9 @@ fn db_enum_float(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
         }
 
         impl #p::SqlType for #name {
+            fn decode_optional(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
+                #p::unknown_enum_is_null(<Self as #p::SqlType>::decode(row, index))
+            }
             const LOGICAL: #p::LogicalType = #p::LogicalType::Double;
             fn to_bind(&self) -> #p::Bind {
                 #p::Bind::F64(#p::DbFloatEnum::as_float(self))

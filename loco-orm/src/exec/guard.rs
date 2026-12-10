@@ -388,7 +388,7 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
         let refused = !is_read_statement(statement.sql.as_str());
         async move {
             if refused {
-                return Err(Error::ReadOnly);
+                return Err(Error::read_only(statement.sql.as_str()));
             }
             self.inner.__fetch(statement).await
         }
@@ -397,7 +397,7 @@ impl<E: Executor> Executor for PreventWrites<'_, E> {
         let refused = !is_read_statement(statement.sql.as_str());
         async move {
             if refused {
-                return Err(Error::ReadOnly);
+                return Err(Error::read_only(statement.sql.as_str()));
             }
             self.inner.__execute(statement).await
         }
