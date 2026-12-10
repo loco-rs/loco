@@ -2601,9 +2601,6 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
 pub(crate) fn same_bind(a: &Bind, b: &Bind) -> bool {
     match (a, b) {
         (Bind::Null(_), Bind::Null(_)) => true,
-        // NaN is the same value as NaN here (Rails: reassigning NaN is not a change).
-        (Bind::F64(x), Bind::F64(y)) => x == y || (x.is_nan() && y.is_nan()),
-        (Bind::F32(x), Bind::F32(y)) => x == y || (x.is_nan() && y.is_nan()),
         _ => a == b,
     }
 }

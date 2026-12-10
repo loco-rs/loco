@@ -3589,4 +3589,4 @@ Protected mode (RF, D979): `protecting_encrypted_data` refuses writes that set a
 Encrypted unique (RF, D979): unique validation on a deterministic encrypted column matches current, previous-scheme and clear-text stored forms (`IN` over `EncryptedColumn::stored_forms`).
 Custom codecs (RF, D979): `TextCodec` (`Scheme::codec`, `previous_codecs`, `FIXED`) and `ContentCodec` replace the content encryptor; `Encrypted::previous_scheme_count`.
 Encryption row ports (RF, D979): `tests/enc_rows_*.rs` name one test per manifest id; impossible-by-type rows are in `tests/enc_rows_*.impossible.txt`.
-PG array and NaN fixes (CW, D1505): `Vec<Box2D>` binds with the `;` element delimiter (`box[]`); `same_bind` treats NaN as equal to NaN, so reassigning NaN is not a change.
+PG array fix (CW, D1505): `Vec<Box2D>` binds with the `;` element delimiter (`box[]`). NaN dirty-tracking is IN D788.
