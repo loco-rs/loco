@@ -779,6 +779,12 @@ let any_review = Book::filter(Book::reviews.exists()).all(db).await?;
 # Ok(()) }
 ```
 
+`missing()` and `exists()` are `NOT EXISTS` / `EXISTS`. Rails' `where.missing` is a `LEFT JOIN .. IS NULL`, which
+agrees with it on a direct relation but not on a nested `has_many … through`: the join multiplies rows, so
+`Conference.where.missing(:talks)` also reports a conference that has one talk-less track next to tracks with talks.
+For that answer write the join: `Conference::query().left_join(Conference::talks).filter(Talk::id.is_null()).distinct()`.
+(Corpus app `conference`, step C07.)
+
 ## 14. Eager loading
 
 The N+1 problem in Rails:
