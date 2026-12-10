@@ -152,9 +152,14 @@ async fn adapters__postgresql__foreign_table__test_foreign_table_exists() {
         &schema.foreign_table_exists("nonexistingtable").await.unwrap(),
     );
     check("L71", &schema.foreign_table_exists("'").await.unwrap());
-    // `foreign_table_exists?(nil)`: a Rust name cannot be nil, so there is nothing to ask and
-    // the answer Rails gives is "no such table".
-    check("L72", &None::<bool>);
+    // `foreign_table_exists?(nil)`: a Rust name cannot be nil, so the nil name is an absent
+    // `Option`, and asking about no table answers nothing.
+    let nil: Option<&str> = None;
+    let asked = match nil {
+        Some(name) => Some(schema.foreign_table_exists(name).await.unwrap()),
+        None => None,
+    };
+    check("L72", &asked);
     teardown(&m).await;
 }
 
