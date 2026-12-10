@@ -275,3 +275,38 @@ test = "kpi12_ctx::tz_non_utc"
 D = ["postgres"]
 C = ["tz.non_utc"]
 F = ["find.by", "find.pluck", "find.or_create", "find.create_or_find", "write.create", "write.update", "write.update_all"]
+[[tag]]
+test = "kpi12_rel::rel_pool"
+D = ["sqlite", "postgres"]
+C = ["pool"]
+F = ["rel.belongs_to", "rel.has_one", "rel.has_many", "rel.has_many_through", "rel.has_one_through", "rel.many_to_many", "rel.where_has", "rel.create_child", "rel.attach", "rel.detach", "rel.counter_cache", "rel.dependent_delete", "rel.dependent_nullify"]
+[[tag]]
+test = "kpi12_rel::rel_tx"
+D = ["sqlite", "postgres"]
+C = ["tx"]
+F = ["rel.belongs_to", "rel.has_one", "rel.has_many", "rel.has_many_through", "rel.has_one_through", "rel.many_to_many", "rel.create_child", "rel.attach", "rel.detach", "rel.counter_cache", "rel.dependent_delete", "rel.dependent_nullify"]
+[[tag]]
+test = "kpi12_rel::rel_savepoint_d1"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d1"]
+F = ["rel.belongs_to", "rel.has_one", "rel.has_many", "rel.has_many_through", "rel.has_one_through", "rel.many_to_many", "rel.create_child", "rel.attach", "rel.detach", "rel.counter_cache", "rel.dependent_delete", "rel.dependent_nullify"]
+[[tag]]
+test = "kpi12_rel::rel_savepoint_d2"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d2"]
+F = ["rel.belongs_to", "rel.has_one", "rel.has_many", "rel.has_many_through", "rel.has_one_through", "rel.many_to_many", "rel.create_child", "rel.attach", "rel.detach", "rel.counter_cache", "rel.dependent_delete", "rel.dependent_nullify"]
+[[tag]]
+test = "kpi12_rel::rel_savepoint_d5"
+D = ["sqlite", "postgres"]
+C = ["savepoint.d5"]
+F = ["rel.belongs_to", "rel.has_one", "rel.has_many", "rel.has_many_through", "rel.has_one_through", "rel.many_to_many", "rel.create_child", "rel.attach", "rel.detach", "rel.counter_cache", "rel.dependent_delete", "rel.dependent_nullify"]
+[[tag]]
+test = "kpi12_rel::rel_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["pool_size_1"]
+F = ["rel.belongs_to", "rel.has_one", "rel.has_many", "rel.has_many_through", "rel.has_one_through", "rel.many_to_many", "rel.create_child", "rel.attach", "rel.detach", "rel.counter_cache", "rel.dependent_delete", "rel.dependent_nullify"]
+[[tag]]
+test = "kpi12_rel::rel_rt_current_thread"
+D = ["sqlite", "postgres"]
+C = ["rt.current_thread"]
+F = ["rel.belongs_to", "rel.has_one", "rel.has_many", "rel.has_many_through", "rel.has_one_through", "rel.many_to_many", "rel.create_child", "rel.attach", "rel.detach", "rel.counter_cache", "rel.dependent_delete", "rel.dependent_nullify"]
