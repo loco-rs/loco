@@ -23,3 +23,4 @@ mod quoting;
 mod r10;
 mod resolver;
 mod small;
+mod xo_foxy;

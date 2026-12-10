@@ -238,7 +238,13 @@ fn exceptions() -> &'static HashMap<String, String> {
             .and_then(toml::Value::as_table)
             .map(|t| {
                 t.iter()
-                    .filter_map(|(k, v)| Some((k.clone(), variant_label(v.as_str()?))))
+                    .filter_map(|(k, v)| {
+                        // `"Error::A | Error::B"`: Rails' class is generic and either variant
+                        // stands for it (`StandardError`).
+                        let labels: Vec<String> =
+                            v.as_str()?.split('|').map(|s| variant_label(s.trim())).collect();
+                        Some((k.clone(), labels.join("|")))
+                    })
                     .collect()
             })
             .unwrap_or_default()
@@ -1068,7 +1074,7 @@ fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
             let class = e["__exception"].as_str().unwrap_or("");
             let got = a["__exception"].as_str().unwrap_or("");
             match exceptions().get(class) {
-                Some(label) if label == got => Ok(()),
+                Some(label) if label.split('|').any(|l| l == got) => Ok(()),
                 Some(_) => fail(),
                 None => Err(format!(
                     "{path} (Rails raised {class}, which oracle/mappings.toml does not map)"
