@@ -1806,6 +1806,16 @@ pub trait Record: Keyed {
         }
     }
 
+    /// Rails `readonly!`: this loaded record as a readonly row. [`Readonly`](crate::Readonly) has no
+    /// `change`, `delete`, `touch` or `update_column(s)`, so a write through it does not compile
+    /// (Rails raises `ReadOnlyRecord`); [`into_writable`](crate::Readonly::into_writable) is `dup`.
+    fn readonly(self) -> crate::query::Readonly<Self>
+    where
+        Self: Sized,
+    {
+        crate::query::Readonly::new(self)
+    }
+
     /// Set `updated_at` (when the model has one) to the clock with one `UPDATE`, and
     /// return the row as stored. A model without a timestamp sends nothing. On a
     /// `#[lock_version]` model the version is checked and bumped, as for `update`.
