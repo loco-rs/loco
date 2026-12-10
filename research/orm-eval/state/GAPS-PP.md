@@ -862,3 +862,6 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 - D1614 (CO): the D1613 infinite-range-bound gap is closed: use `PgRange<Infinitable<T>>`; a finite `PgRange<T>` still errors on an infinite bound.
 
 - D1616 (CO): range/multirange queue closed. Residual deferred(pg-range) rows (tz-aware range attributes, Ruby-literal schema dumps, Ruby string coercion) are Ruby-layer semantics with no typed analogue; coordinator may mark them `n/a` in the manifest (not done here per D960).
+
+## CO: loco-orm tests failing on the zen-cerf base (2a6a856ee), not from the clippy work
+Measured on a clean worktree of 2a6a856ee, then again on `claude/orm-unit-co`; the two sets match: `in_quoting::quoting_surface` (D694 pre-quoted table names split `hel"lo.wol\d` as one quoted part, the D778 test expects two), `proof_pg`, `qr_pg_rename_table` (uuid pk index rename), `rf_reflect_roundtrip` (schema_sqlite dump drift), `so_features`, and `ui` (11 of 303 trybuild snapshots). Deferred; owners are the units that own those tests.
