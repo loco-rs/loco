@@ -74,7 +74,14 @@ async fn x05(db: &Db) -> Value {
         .await
         .unwrap();
     let inner: Vec<String> = Author::query()
-        .filter(Author::id.in_query(Post::query().published().cheap(Some(9)).select(Post::author_id)))
+        .filter(
+            Author::id.in_query(
+                Post::query()
+                    .published()
+                    .cheap(Some(9))
+                    .select(Post::author_id),
+            ),
+        )
         .order_by(Author::name)
         .select(Author::name)
         .all(db)
@@ -85,7 +92,12 @@ async fn x05(db: &Db) -> Value {
 
 /// X06 preloaded association order.
 async fn x06(db: &Db) -> Value {
-    let authors = Author::query().with(Author::posts).order_by(Author::id).all(db).await.unwrap();
+    let authors = Author::query()
+        .with(Author::posts)
+        .order_by(Author::id)
+        .all(db)
+        .await
+        .unwrap();
     let mut out = serde_json::Map::new();
     for a in authors {
         let t: Vec<String> = a.posts().iter().map(|p| p.title.clone()).collect();

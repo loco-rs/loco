@@ -12,8 +12,13 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
         (4, "delta", 0, None, 0.0),
     ] {
         sqlx::query("INSERT INTO items (id, name, qty, note, price) VALUES (?,?,?,?,?)")
-            .bind(id).bind(name).bind(qty).bind(note).bind(price)
-            .execute(&mut *tx).await?;
+            .bind(id)
+            .bind(name)
+            .bind(qty)
+            .bind(note)
+            .bind(price)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     Ok(())

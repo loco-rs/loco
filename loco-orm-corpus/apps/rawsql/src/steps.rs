@@ -40,7 +40,10 @@ async fn r01(db: &Db) -> Value {
             .all(db)
             .await
             .unwrap();
-    json!(rows.into_iter().map(|(i, n)| json!([i, n])).collect::<Vec<_>>())
+    json!(rows
+        .into_iter()
+        .map(|(i, n)| json!([i, n]))
+        .collect::<Vec<_>>())
 }
 
 /// R02 `select_all`.
@@ -49,14 +52,24 @@ async fn r02(db: &Db) -> Value {
         .run(db)
         .await
         .unwrap();
-    let rows: Vec<Vec<Value>> = rs.rows().iter().map(|r| r.iter().map(cell).collect()).collect();
+    let rows: Vec<Vec<Value>> = rs
+        .rows()
+        .iter()
+        .map(|r| r.iter().map(cell).collect())
+        .collect();
     json!({"columns": rs.columns(), "rows": rows})
 }
 
 /// R03 `select_value`, `select_values`, `select_rows`.
 async fn r03(db: &Db) -> Value {
-    let count = raw::select_all("SELECT COUNT(*) FROM items").run(db).await.unwrap();
-    let names = raw::select_all("SELECT name FROM items ORDER BY id").run(db).await.unwrap();
+    let count = raw::select_all("SELECT COUNT(*) FROM items")
+        .run(db)
+        .await
+        .unwrap();
+    let names = raw::select_all("SELECT name FROM items ORDER BY id")
+        .run(db)
+        .await
+        .unwrap();
     let rows = raw::select_all("SELECT id, qty FROM items WHERE qty > 0 ORDER BY id")
         .run(db)
         .await
@@ -70,7 +83,10 @@ async fn r03(db: &Db) -> Value {
 
 /// R04 an empty `exec_query` keeps its columns.
 async fn r04(db: &Db) -> Value {
-    let rs = raw::exec_query("SELECT id, name FROM items WHERE 1 = 0").run(db).await.unwrap();
+    let rs = raw::exec_query("SELECT id, name FROM items WHERE 1 = 0")
+        .run(db)
+        .await
+        .unwrap();
     json!({"columns": rs.columns(), "rows": rs.rows().len()})
 }
 
@@ -110,8 +126,14 @@ async fn r06(db: &Db) -> Value {
 
 /// R07 `exec_update`, `exec_delete`, `insert`.
 async fn r07(db: &Db) -> Value {
-    let updated = raw::execute("UPDATE items SET qty = qty + 1 WHERE qty > 5").run(db).await.unwrap();
-    let deleted = raw::execute("DELETE FROM items WHERE qty = 0").run(db).await.unwrap();
+    let updated = raw::execute("UPDATE items SET qty = qty + 1 WHERE qty > 5")
+        .run(db)
+        .await
+        .unwrap();
+    let deleted = raw::execute("DELETE FROM items WHERE qty = 0")
+        .run(db)
+        .await
+        .unwrap();
     // Rails `connection.insert(sql, nil, "id")` is `INSERT .. RETURNING "id"` on SQLite and PostgreSQL alike;
     // `read_back` is `insert_returning: false` and reads the counter of whichever connection answers.
     let id = raw::insert("INSERT INTO items (name, qty) VALUES ('omega', 9)").returning("id");

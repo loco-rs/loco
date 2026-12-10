@@ -25,10 +25,15 @@ async fn checkout_timeout_message_is_rails() {
     assert!(matches!(err, Error::PoolTimeout { .. }), "{err:?}");
     let text = err.to_string();
     assert!(
-        text.starts_with("could not obtain a connection from the pool within 0.200 seconds (waited 0."),
+        text.starts_with(
+            "could not obtain a connection from the pool within 0.200 seconds (waited 0."
+        ),
         "{text}"
     );
-    assert!(text.ends_with("seconds); all pooled connections were in use"), "{text}");
+    assert!(
+        text.ends_with("seconds); all pooled connections were in use"),
+        "{text}"
+    );
 }
 
 #[tokio::test]

@@ -65,7 +65,8 @@ macro_rules! inversion {
 inversion!(create_table, |s| {
     s.create_table("comments", |t| {
         t.id();
-        t.references("post_id", "posts").foreign_key(true)
+        t.references("post_id", "posts")
+            .foreign_key(true)
             .on_delete(OnDelete::Cascade);
         t.text("body");
         t.enum_text("state", ["draft", "live"]).default("draft");
@@ -200,7 +201,8 @@ inversion!(add_reference, |s| {
 });
 
 inversion!(remove_reference, |s| {
-    s.remove_reference("posts", "author_id", "authors").foreign_key(true);
+    s.remove_reference("posts", "author_id", "authors")
+        .foreign_key(true);
 });
 
 inversion!(add_check, |s| s.add_check(

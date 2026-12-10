@@ -24,7 +24,11 @@ impl Change for CreateAssociationcache {
 pub async fn migrate(db: &Db) {
     Migrator::new(
         db,
-        Migrations::new().add(20260301000001, "create_associationcache", CreateAssociationcache),
+        Migrations::new().add(
+            20260301000001,
+            "create_associationcache",
+            CreateAssociationcache,
+        ),
     )
     .up()
     .await

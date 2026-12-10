@@ -193,8 +193,12 @@ fn three(s: &mut Schema) {
     });
     s.add_index("things", ["a", "b"]).unique();
     s.add_index("things", ["b"]).name("ix_b_only");
-    s.add_index("things", ["a"]).name("ix_a_where_b").where_("b > 0");
-    s.add_index("things", "a").name("ix_expr_b").expression("(b + 1)");
+    s.add_index("things", ["a"])
+        .name("ix_a_where_b")
+        .where_("b > 0");
+    s.add_index("things", "a")
+        .name("ix_expr_b")
+        .expression("(b + 1)");
 }
 
 fn drop_b(s: &mut Schema) {

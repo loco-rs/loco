@@ -271,7 +271,10 @@ async fn server_restart_recovers_within_five_seconds() {
         .unwrap_err();
     assert!(started.elapsed() < BOUND, "hung");
     assert!(
-        matches!(err, Error::ConnectionLost { .. } | Error::PoolTimeout { .. }),
+        matches!(
+            err,
+            Error::ConnectionLost { .. } | Error::PoolTimeout { .. }
+        ),
         "{err:?}"
     );
     assert!(err.is_retryable());

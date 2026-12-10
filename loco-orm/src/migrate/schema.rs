@@ -2291,9 +2291,7 @@ impl TableBuilder {
         for item in &self.items {
             let option = match item {
                 TableItem::Reference(i) if self.references[*i].if_exists => "if_not_exists",
-                TableItem::RemoveReference(i) if self.references[*i].if_exists => {
-                    "if_exists"
-                }
+                TableItem::RemoveReference(i) if self.references[*i].if_exists => "if_exists",
                 TableItem::Index(i) if self.indexes[*i].def.if_exists => "if_not_exists",
                 TableItem::RemoveIndex(i) if self.indexes[*i].def.if_exists => "if_exists",
                 TableItem::ForeignKey(i) if self.foreign_keys[*i].def.if_exists => "if_not_exists",
@@ -2302,7 +2300,11 @@ impl TableBuilder {
                 }
                 _ => continue,
             };
-            let conditional = if option == "if_exists" { "if" } else { "unless" };
+            let conditional = if option == "if_exists" {
+                "if"
+            } else {
+                "unless"
+            };
             errors.push(format!(
                 "change_table {}: Option {option} will be ignored. If you are calling an \
                  expression like `t.column(.., {option}: true)` from inside a change_table \

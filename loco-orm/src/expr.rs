@@ -1988,10 +1988,7 @@ where
 
     /// `cardinality(self)`: the number of elements (0 for an empty array).
     fn cardinality(self) -> Expr<Self::Scope, i32, Self::Null> {
-        Expr::from_node(Node::Func(
-            Func::Pg("cardinality"),
-            vec![self.into_node()],
-        ))
+        Expr::from_node(Node::Func(Func::Pg("cardinality"), vec![self.into_node()]))
     }
 }
 

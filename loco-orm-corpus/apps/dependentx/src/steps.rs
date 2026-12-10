@@ -20,15 +20,29 @@ pub const ALL: &[(&str, Step)] = &[
 ];
 
 async fn count(table: &str, db: &Db) -> i64 {
-    let (n,): (i64,) = raw::query(&format!("SELECT COUNT(*) FROM {table}")).one(db).await.unwrap();
+    let (n,): (i64,) = raw::query(&format!("SELECT COUNT(*) FROM {table}"))
+        .one(db)
+        .await
+        .unwrap();
     n
 }
 
 async fn left(db: &Db) -> Value {
     let mut out = serde_json::Map::new();
     for table in [
-        "companies", "employees", "logos", "notes", "memos", "locks", "guards", "projects", "tasks",
-        "subtasks", "skills", "assignments", "badges",
+        "companies",
+        "employees",
+        "logos",
+        "notes",
+        "memos",
+        "locks",
+        "guards",
+        "projects",
+        "tasks",
+        "subtasks",
+        "skills",
+        "assignments",
+        "badges",
     ] {
         out.insert(table.to_owned(), json!(count(table, db).await));
     }
@@ -38,7 +52,12 @@ async fn left(db: &Db) -> Value {
 /// D01 destroy a company with every kind of dependent.
 async fn d01(db: &Db) -> Value {
     take_history();
-    Company::find(1, db).await.unwrap().delete(db).await.unwrap();
+    Company::find(1, db)
+        .await
+        .unwrap()
+        .delete(db)
+        .await
+        .unwrap();
     let log = take_history();
     let nullified: Vec<(i64,)> = raw::query("SELECT COUNT(*) FROM memos WHERE company_id IS NULL")
         .all(db)
@@ -92,8 +111,18 @@ async fn d05(db: &Db) -> Value {
 /// D06 destroying a record directly, then a tree through its owner.
 async fn d06(db: &Db) -> Value {
     take_history();
-    Employee::find(3, db).await.unwrap().delete(db).await.unwrap();
+    Employee::find(3, db)
+        .await
+        .unwrap()
+        .delete(db)
+        .await
+        .unwrap();
     let direct = take_history();
-    Company::find(5, db).await.unwrap().delete(db).await.unwrap();
+    Company::find(5, db)
+        .await
+        .unwrap()
+        .delete(db)
+        .await
+        .unwrap();
     json!({"direct": direct, "by_company": take_history(), "left": left(db).await})
 }

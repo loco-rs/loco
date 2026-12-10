@@ -326,7 +326,8 @@ async fn migration__compatibility__test_change_table_allows_if_exists_option_on_
 async fn migration__compatibility__test_add_reference_allows_if_exists_option_on_7_0() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_reference("testings", "widget_id", "widgets").foreign_key(true)
+        s.add_reference("testings", "widget_id", "widgets")
+            .foreign_key(true)
             .foreign_key(false)
             .if_not_exists();
     })

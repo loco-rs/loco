@@ -1351,13 +1351,8 @@ where
             for child in &children {
                 // Rails sets `destroyed_by_association` for a has_one / has_many dependent only; a
                 // belongs_to `dependent: :destroy` destroys its target as itself (belongs_to_association.rb).
-                delete_mode::<R::Target, E>(
-                    child,
-                    db,
-                    really,
-                    Some(R::KIND != "belongs_to"),
-                )
-                .await?;
+                delete_mode::<R::Target, E>(child, db, really, Some(R::KIND != "belongs_to"))
+                    .await?;
             }
             for child in &children {
                 graph::after_remove::<R>(source, Member::Stored(child))?;

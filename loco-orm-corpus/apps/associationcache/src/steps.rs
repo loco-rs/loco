@@ -25,7 +25,12 @@ static HOOK: Once = Once::new();
 fn watch(db: &Db) {
     HOOK.call_once(|| {
         db.on_statement(|event| {
-            if event.sql().trim_start().to_ascii_uppercase().starts_with("SELECT") {
+            if event
+                .sql()
+                .trim_start()
+                .to_ascii_uppercase()
+                .starts_with("SELECT")
+            {
                 SELECTS.fetch_add(1, Ordering::SeqCst);
             }
         });

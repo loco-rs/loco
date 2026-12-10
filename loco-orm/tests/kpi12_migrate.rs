@@ -75,7 +75,8 @@ fn all() -> Migrations {
             6,
             "reference_author",
             F(|s| {
-                s.add_reference("km_posts", "author_id", "km_authors").foreign_key(true)
+                s.add_reference("km_posts", "author_id", "km_authors")
+                    .foreign_key(true)
                     .null();
             }),
         )

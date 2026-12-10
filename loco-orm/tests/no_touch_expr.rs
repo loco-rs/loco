@@ -62,7 +62,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(still.sign_in_count, 3);
     assert_eq!(still.updated_at, Some(old));
     // `touch_all` is the explicit stamp.
-    Visitor::filter(Visitor::id.eq(id)).change().touch_all(None, db).await?;
+    Visitor::filter(Visitor::id.eq(id))
+        .change()
+        .touch_all(None, db)
+        .await?;
     let loud = Visitor::find(id, db).await?;
     assert!(loud.updated_at > Some(old));
     Ok(())

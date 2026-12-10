@@ -32,8 +32,14 @@ async fn counters(db: &Db) -> (Value, Value) {
         .await
         .unwrap();
     (
-        json!(posts.into_iter().map(|(i, a, b)| json!([i64::from(*i.get()), a, b])).collect::<Vec<_>>()),
-        json!(tags.into_iter().map(|(i, a)| json!([i64::from(*i.get()), a])).collect::<Vec<_>>()),
+        json!(posts
+            .into_iter()
+            .map(|(i, a, b)| json!([i64::from(*i.get()), a, b]))
+            .collect::<Vec<_>>()),
+        json!(tags
+            .into_iter()
+            .map(|(i, a)| json!([i64::from(*i.get()), a]))
+            .collect::<Vec<_>>()),
     )
 }
 
@@ -60,12 +66,23 @@ async fn m01(db: &Db) -> Value {
 /// M02 destroy, `delete` (no callbacks) and `delete_all`.
 async fn m02(db: &Db) -> Value {
     let mut out = Vec::new();
-    Tagging::find(1, db).await.unwrap().delete(db).await.unwrap();
+    Tagging::find(1, db)
+        .await
+        .unwrap()
+        .delete(db)
+        .await
+        .unwrap();
     out.push(snapshot("destroy", db).await);
     // Rails `delete`: the row goes without its callbacks, so the counters stay.
-    Tagging::filter(Tagging::id.eq(Id::new(2))).delete_all(db).await.unwrap();
+    Tagging::filter(Tagging::id.eq(Id::new(2)))
+        .delete_all(db)
+        .await
+        .unwrap();
     out.push(snapshot("delete", db).await);
-    Tagging::filter(Tagging::post_id.eq(Id::new(2))).delete_all(db).await.unwrap();
+    Tagging::filter(Tagging::post_id.eq(Id::new(2)))
+        .delete_all(db)
+        .await
+        .unwrap();
     out.push(snapshot("delete_all", db).await);
     Value::Array(out)
 }
@@ -95,25 +112,49 @@ async fn m04(db: &Db) -> Value {
         .await
         .unwrap();
     let c = counters(db).await;
-    Tag::counters([Id::new(1)]).add(Tag::uses, 98).update(db).await.unwrap();
+    Tag::counters([Id::new(1)])
+        .add(Tag::uses, 98)
+        .update(db)
+        .await
+        .unwrap();
     let corrupted = {
         let (posts, tags) = counters(db).await;
         let _ = c;
         json!({"posts": posts, "tags": tags})
     };
-    Post::counters([Id::new(1)]).reset(Post::taggings).update(db).await.unwrap();
-    Tag::counters([Id::new(1)]).reset(Tag::taggings).update(db).await.unwrap();
+    Post::counters([Id::new(1)])
+        .reset(Post::taggings)
+        .update(db)
+        .await
+        .unwrap();
+    Tag::counters([Id::new(1)])
+        .reset(Tag::taggings)
+        .update(db)
+        .await
+        .unwrap();
     let (posts, tags) = counters(db).await;
     json!({"corrupted": corrupted, "after_reset": {"posts": posts, "tags": tags}})
 }
 
 /// M05 `update_counters`, `increment_counter`, `decrement_counter`.
 async fn m05(db: &Db) -> Value {
-    Post::counters([Id::new(1)]).add(Post::taggings_count, 5).update(db).await.unwrap();
+    Post::counters([Id::new(1)])
+        .add(Post::taggings_count, 5)
+        .update(db)
+        .await
+        .unwrap();
     let (p, t) = counters(db).await;
     let after_update = json!({"posts": p, "tags": t});
-    Post::counters([Id::new(2)]).add(Post::taggings_count, 1).update(db).await.unwrap();
-    Post::counters([Id::new(2)]).add(Post::taggings_count, -3).update(db).await.unwrap();
+    Post::counters([Id::new(2)])
+        .add(Post::taggings_count, 1)
+        .update(db)
+        .await
+        .unwrap();
+    Post::counters([Id::new(2)])
+        .add(Post::taggings_count, -3)
+        .update(db)
+        .await
+        .unwrap();
     let (p, t) = counters(db).await;
     json!({"after_update": after_update, "after_inc_dec": {"posts": p, "tags": t}})
 }
