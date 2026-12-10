@@ -19,7 +19,7 @@ impl Change for CreateAuditlog {
             t.big_integer("stream_id");
             t.integer("seq");
             t.string("kind").limit(16);
-            t.json("payload");
+            t.jsonb("payload");
             t.big_integer("caused_by").null();
             t.string("actor").limit(32);
             t.timestamp("occurred_at");

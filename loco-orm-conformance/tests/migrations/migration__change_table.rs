@@ -229,8 +229,8 @@ async fn migration__change_table__test_json_creates_json_column() {
     mock.expect("add_column", "delete_me", "foo")
         .expect("add_column", "delete_me", "bar");
     let ops = mig::change_table("delete_me", |t| {
-        t.json("foo").null();
-        t.json("bar").null();
+        t.jsonb("foo").null();
+        t.jsonb("bar").null();
     });
     check("L13", &mock.verify(&ops));
 }

@@ -26,7 +26,7 @@ impl Change for CreateTelemetry {
             t.string("metric").limit(30);
             t.decimal("value", 12, 3);
             t.timestamp("recorded_at");
-            t.json("payload").null();
+            t.jsonb("payload").null();
             t.timestamp("created_at");
             t.unique(&["device_id", "metric", "recorded_at"][..]);
             t.index(&["device_id", "recorded_at"][..]);

@@ -105,7 +105,7 @@ impl Change for CreateAnalytics {
             t.small_integer("scroll_depth").null();
             t.decimal("revenue", 14, 4).null();
             t.big_integer("value_int").null();
-            t.json("properties").null();
+            t.jsonb("properties").null();
             t.boolean("is_bot").default(false);
             t.index(&["property_id", "occurred_at", "id"][..]);
             t.index(&["visit_id", "occurred_at", "id"][..]);

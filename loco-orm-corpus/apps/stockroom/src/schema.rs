@@ -23,7 +23,7 @@ impl Change for CreateStockroom {
             t.enum_text("kind", ["tool", "part", "fluid", "packaging"]);
             t.decimal("price", 10, 2);
             t.integer("qty");
-            t.json("attrs");
+            t.jsonb("attrs");
             t.timestamp("created_at");
             t.timestamp("updated_at");
             t.unique("sku");
@@ -34,7 +34,7 @@ impl Change for CreateStockroom {
             t.big_integer("location_id");
             t.integer("delta");
             t.decimal("unit_cost", 12, 4);
-            t.json("meta").null();
+            t.jsonb("meta").null();
             t.timestamp("moved_at");
             t.index(&["item_id"][..]);
             t.foreign_key("item_id", "items", "id");

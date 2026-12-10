@@ -175,6 +175,8 @@ enum Step {
     Kids(usize),
     Around(usize),
     After(usize),
+    /// Where `dependents()` stood: the `dependent` cascades run here (D1836).
+    Dependents,
 }
 
 /// The callbacks of one model, built once by [`Callbacks::callbacks`](crate::model::Callbacks::callbacks).
@@ -324,6 +326,17 @@ impl<M: Model> Chain<M> {
         self
     }
 
+    /// Where the `dependent` cascades of the relations run among the `before_destroy` callbacks (D1836).
+    ///
+    /// Rails registers `has_many :tasks, dependent: :destroy` as a `before_destroy` callback at the
+    /// position the association is declared: a `before_destroy` registered before this call runs
+    /// before the dependents are destroyed, one registered after it runs after them. Without the
+    /// marker the cascade runs before every `before_destroy` callback (D1925).
+    pub fn dependents(&mut self) -> &mut Self {
+        self.destroy_order.push(Step::Dependents);
+        self
+    }
+
     /// `before_*(prepend: true)`, `around_*(prepend: true)` and `validate(prepend: true)`: what `register` adds
     /// goes in front of everything registered so far, in the order it is written inside `register`
     /// (two `prepend: true` statements in Rails put the later one first; call `prepend` twice for that).
@@ -350,6 +363,7 @@ impl<M: Model> Chain<M> {
                     Step::Around(i) => Step::Around(i + by[1]),
                     Step::After(i) => Step::After(i + by[2]),
                     Step::Kids(i) => Step::Kids(i + kids),
+                    Step::Dependents => Step::Dependents,
                 })
                 .collect()
         };
@@ -1106,7 +1120,7 @@ impl<M: Model> Chain<M> {
                 Step::Before(i) => self.before_save[i](draft)?,
                 Step::Kids(i) => self.before_save_kids[i](draft, &mut pending.built)?,
                 Step::Around(i) => pending.save[i] = Some(self.around_save[i](draft)?),
-                Step::After(_) => {}
+                Step::After(_) | Step::Dependents => {}
             }
         }
         if op == Op::Create {
@@ -1115,7 +1129,7 @@ impl<M: Model> Chain<M> {
                     Step::Before(i) => self.before_create[i](draft)?,
                     Step::Kids(i) => self.before_create_kids[i](draft, &mut pending.built)?,
                     Step::Around(i) => pending.write.push(Some(self.around_create[i](draft)?)),
-                    Step::After(_) => {}
+                    Step::After(_) | Step::Dependents => {}
                 }
             }
         } else {
@@ -1123,7 +1137,7 @@ impl<M: Model> Chain<M> {
                 match *step {
                     Step::Before(i) => self.before_update[i](draft)?,
                     Step::Around(i) => pending.write.push(Some(self.around_update[i](draft)?)),
-                    Step::Kids(_) | Step::After(_) => {}
+                    Step::Kids(_) | Step::After(_) | Step::Dependents => {}
                 }
             }
         }
@@ -1180,7 +1194,7 @@ impl<M: Model> Chain<M> {
                     }
                 }
                 Step::After(i) => self.after_save[i](row, &saved)?,
-                Step::Before(_) | Step::Kids(_) => {}
+                Step::Before(_) | Step::Kids(_) | Step::Dependents => {}
             }
         }
         Ok(())
@@ -1205,20 +1219,70 @@ impl<M: Model> Chain<M> {
         pending
             .write
             .resize_with(self.around_destroy.len(), || None);
-        for step in &self.destroy_order {
+        self.run_destroy_steps(&self.destroy_order, row, by_association, &mut pending)?;
+        Ok(pending)
+    }
+
+    /// Where `dependents()` was written among the destroy callbacks, if it was.
+    pub(crate) fn dependents_mark(&self) -> Option<usize> {
+        self.destroy_order
+            .iter()
+            .position(|step| matches!(step, Step::Dependents))
+    }
+
+    /// The destroy callbacks before the `dependents()` marker at `at`; what they began is handed on.
+    pub(crate) fn before_destroy_until(
+        &self,
+        row: &M,
+        by_association: bool,
+        at: usize,
+    ) -> Result<Staged<M>> {
+        let mut pending = Staged::none();
+        pending
+            .write
+            .resize_with(self.around_destroy.len(), || None);
+        self.run_destroy_steps(&self.destroy_order[..at], row, by_association, &mut pending)?;
+        Ok(pending)
+    }
+
+    /// The destroy callbacks after the marker at `at`, continuing `pending` from [`before_destroy_until`](Self::before_destroy_until).
+    pub(crate) fn begin_destroy_from(
+        &self,
+        row: &M,
+        by_association: bool,
+        at: usize,
+        mut pending: Staged<M>,
+    ) -> Result<Staged<M>> {
+        self.run_destroy_steps(
+            &self.destroy_order[at + 1..],
+            row,
+            by_association,
+            &mut pending,
+        )?;
+        Ok(pending)
+    }
+
+    fn run_destroy_steps(
+        &self,
+        steps: &[Step],
+        row: &M,
+        by_association: bool,
+        pending: &mut Staged<M>,
+    ) -> Result<()> {
+        for step in steps {
             let began = match *step {
                 Step::Before(i) => self.before_destroy[i](row, by_association),
                 Step::Around(i) => {
                     self.around_destroy[i](row).map(|finish| pending.write[i] = Some(finish))
                 }
-                Step::Kids(_) | Step::After(_) => Ok(()),
+                Step::Kids(_) | Step::After(_) | Step::Dependents => Ok(()),
             };
             if let Err(error) = began {
-                self.unwind_destroy(&mut pending);
+                self.unwind_destroy(pending);
                 return Err(error);
             }
         }
-        Ok(pending)
+        Ok(())
     }
 
     /// The after halves of the destroy arounds that began, innermost first, with no deleted row.
@@ -1242,7 +1306,7 @@ impl<M: Model> Chain<M> {
                     }
                 }
                 Step::After(i) => self.after_destroy[i](row)?,
-                Step::Before(_) | Step::Kids(_) => {}
+                Step::Before(_) | Step::Kids(_) | Step::Dependents => {}
             }
         }
         Ok(())
