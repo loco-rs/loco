@@ -2689,10 +2689,6 @@ async fn associations__has_many_associations__test_set_ids_for_association_on_ne
     assert_eq!(a.company_id, Some(company.id));
 }
 
-/// `firm.accounts.open` / `.available`: a class method named like a private Kernel method is
-/// still the association scope (`open` = `where firm_name = '37signals'`; `available` = `open`).
-#[tokio::test]
-async fn associations__has_many_associations__test_collection_association_with_private_kernel_method(
 /// `Firm.new.clients.first / second / last` send nothing.
 #[tokio::test]
 async fn associations__has_many_associations__test_calling_first_nth_or_last_on_new_record_should_not_run_queries(
