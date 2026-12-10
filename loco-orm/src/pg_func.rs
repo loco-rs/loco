@@ -601,6 +601,109 @@ where
 impl<X: IntoExpr> MoneyOps for X where X::Type: MoneyType {}
 
 #[doc(hidden)]
+pub trait BitType: SqlType {}
+impl BitType for BitString {}
+
+/// Bit-string operators and functions of a `bit` / `bit varying` expression. PostgreSQL only.
+/// `&`, `|` and `#` need operands of equal length, as PostgreSQL does.
+pub trait BitOps: IntoExpr
+where
+    Self::Type: BitType,
+{
+    /// `self & other`.
+    fn bit_and<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("&"), other.operand_node().0),
+        )
+    }
+    /// `self | other`.
+    fn bit_or<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("|"), other.operand_node().0),
+        )
+    }
+    /// `self # other`: exclusive or.
+    fn bit_xor<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("#"), other.operand_node().0),
+        )
+    }
+    /// `~ self`: every bit flipped.
+    fn bit_not(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("~"), vec![self.into_node()]))
+    }
+    /// `self << n`: shifted left, the length kept.
+    fn shift_left<V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>>(
+        self,
+        n: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(self.into_node().binary(BinOp::Pg("<<"), n.operand_node().0))
+    }
+    /// `self >> n`: shifted right, the length kept.
+    fn shift_right<V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>>(
+        self,
+        n: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(self.into_node().binary(BinOp::Pg(">>"), n.operand_node().0))
+    }
+    /// `self || other`: concatenated.
+    fn concat_bits<V: Operand<Self, Self::Type>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("||"), other.operand_node().0),
+        )
+    }
+    /// `bit_length(self)`: the number of bits.
+    fn bit_length(self) -> Expr<Self::Scope, i32, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("bit_length"), vec![self.into_node()]))
+    }
+    /// `bit_count(self)`: the number of set bits (PostgreSQL 14 and later).
+    fn bit_count(self) -> Expr<Self::Scope, i64, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("bit_count"), vec![self.into_node()]))
+    }
+    /// `get_bit(self, n)`: bit `n` (counted from the left, from 0) as 0 or 1.
+    fn get_bit<V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>>(
+        self,
+        n: V,
+    ) -> Expr<V::Out, i32, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("get_bit"),
+            vec![self.into_node(), n.operand_node().0],
+        ))
+    }
+    /// `set_bit(self, n, value)`: a copy with bit `n` set to 0 or 1.
+    fn set_bit<
+        N: Operand<Expr<Self::Scope, i32, Self::Null>, i32>,
+        B: Operand<Expr<Self::Scope, i32, Self::Null>, i32>,
+    >(
+        self,
+        n: N,
+        value: B,
+    ) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("set_bit"),
+            vec![self.into_node(), n.operand_node().0, value.operand_node().0],
+        ))
+    }
+}
+impl<X: IntoExpr> BitOps for X where X::Type: BitType {}
+
+#[doc(hidden)]
 pub trait MacType: SqlType {}
 impl MacType for MacAddr {}
 

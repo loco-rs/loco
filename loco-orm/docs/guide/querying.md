@@ -8203,3 +8203,14 @@ Price::query().select((Price::cost.plus(Money::from("1.00")), Price::cost.times(
 Price::query().select((Price::cost.ratio(Money::from("2.50")),));   // money / money -> f64
 Price::query().select((Price::cost.cash_words(),));                 // "Two dollars and ..."
 ```
+
+## 325. Bit-string operators (CO, D1608)
+
+`BitString` columns (`bit(n)`, `bit varying(n)`) get `BitOps` (PostgreSQL only; SQLite returns
+`Unsupported`). `bit_and`, `bit_or` and `bit_xor` need operands of equal length, as PostgreSQL does.
+
+```rust,ignore
+Flag::query().filter(Flag::mask.bit_and(BitString::parse("0011").unwrap()).ne(zero));
+Flag::query().filter(Flag::mask.get_bit(2i32).eq(1i32));
+Flag::query().select((Flag::mask.shift_left(1i32), Flag::mask.bit_count(), Flag::mask.bit_length()));
+```
