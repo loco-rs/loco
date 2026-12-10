@@ -207,7 +207,6 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
         .unwrap();
     let child = human
         .related(Human::interests)
-        .with_owner(Interest::human, &human)
         .find(interest.id, &tx)
         .await
         .unwrap();
@@ -234,7 +233,6 @@ async fn associations__inverse_associations__test_find_on_child_instances_with_i
     }
     let children = human
         .related(Human::interests)
-        .with_owner(Interest::human, &human)
         .find_many(ids, &tx)
         .await
         .unwrap();

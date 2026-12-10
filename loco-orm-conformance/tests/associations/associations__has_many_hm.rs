@@ -1117,7 +1117,7 @@ async fn associations__has_many_associations__test_with_polymorphic_has_many_wit
         .unwrap();
     check(
         "L2642",
-        &serde_json::json!({ "__relation": "Image", "records": held.ser() }),
+        &serde_json::json!({ "__relation": "Image", "records": crate::common::models_of(held).ser() }),
     );
     let image = hc::Image::query()
         .with(hc::Image::imageable)

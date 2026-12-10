@@ -389,8 +389,6 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 543 | [`decimal(p, s)` rounds on assignment (XF, D2503)](models-and-types.md#543-decimalp-s-rounds-on-assignment-xf-d2503) | models-and-types |
 | 544 | [Rollback callbacks run once per row (XB, D2105)](callbacks-and-validations.md#544-rollback-callbacks-run-once-per-row-xb-d2105) | callbacks-and-validations |
 | 545 | [The password reset token (XB, D2107)](models-and-types.md#545-the-password-reset-token-xb-d2107) | models-and-types |
-
-
 | 550 | [Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)](associations-loading.md#550-polymorphic-hasmany-on-a-single-table-inheritance-subtype-xe-d1836) | associations-loading |
 | 546 | [Callback order that follows declaration order (XE, D1836)](callbacks-and-validations.md#546-callback-order-that-follows-declaration-order-xe-d1836) | callbacks-and-validations |
 | 547 | [`create_or_find_by` and a failed validation (XE, D1893)](writes.md#547-createorfindby-and-a-failed-validation-xe-d1893) | writes |
@@ -398,3 +396,26 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 549 | [`has_many :through` writes and `source_type` as Rails (XE, D1929)](associations-loading.md#549-hasmany-through-writes-and-sourcetype-as-rails-xe-d1929) | associations-loading |
 
 | 551 | [Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names (XI, D2800)](callbacks-and-validations.md#551-message-catalogs-formats-value-model-scopes-and-plural-names-xi-d2800) | callbacks-and-validations |
+
+| 552 | [Booleans in DDL, and comments on SQLite (XC, D2206)](migrations.md#552-booleans-in-ddl-and-comments-on-sqlite-xc-d2206) | migrations |
+
+| 553 | [Commit callback order: `run_after_transaction_callbacks_in_order_defined` (XB, D2108)](callbacks-and-validations.md#553-commit-callback-order-run_after_transaction_callbacks_in_order_defined-xb-d2108) | callbacks-and-validations |
+| 554 | [A text enum whose key is not its stored text: `#[label]` (XI, D2801)](models-and-types.md#554-a-text-enum-whose-key-is-not-its-stored-text-label-xi-d2801) | models-and-types |
+
+| 555 | [Promises chained with `then` (XB, D2110)](querying.md#555-promises-chained-with-then-xb-d2110) | querying |
+| 565 | [A partial unique index as the upsert target, and a given `created_at` (XA, D2005)](writes.md#565-a-partial-unique-index-as-the-upsert-target-and-a-given-created_at-xa-d2005) | writes |
+| 556 | [`reload` keeps strict loading (XB, D2111)](associations-loading.md#556-reload-keeps-strict-loading-xb-d2111) | associations-loading |
+| 557 | [`clear_changes()`: Rails' `clear_changes_information` (XI, D2802)](writes.md#557-clear_changes-rails-clear_changes_information-xi-d2802) | writes |
+| 558 | [A store that clears to NULL: `AsText<Serialized<T>>` (XB, D2113)](models-and-types.md#558-a-store-that-clears-to-null-astextserializedt-xb-d2113) | models-and-types |
+
+| 559 | [An around callback that does not yield, and when a parent is touched (XC, D2207)](callbacks-and-validations.md#559-an-around-callback-that-does-not-yield-and-when-a-parent-is-touched-xc-d2207) | callbacks-and-validations |
+| 560 | [Turning strict loading off, and `strict_loading_mode` (XB, D2114)](associations-loading.md#560-turning-strict-loading-off-and-strict_loading_mode-xb-d2114) | associations-loading |
+| 561 | [`stored_attributes` and reading a store by key (XB, D2115)](models-and-types.md#561-stored_attributes-and-reading-a-store-by-key-xb-d2115) | models-and-types |
+| 562 | [Nested transactions and failing callbacks (XB, D2116)](writes.md#562-nested-transactions-and-failing-callbacks-xb-d2116) | writes |
+| 563 | [Grouped `offset` and calculations over joins and eager loads (XB, D2117)](querying.md#563-grouped-offset-and-calculations-over-joins-and-eager-loads-xb-d2117) | querying |
+| 564 | [`DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names (XI, D2803)](models-and-types.md#564-decimalattr-booleanattr-dateattr-jsonattr-the-types-rails-names-xi-d2803) | models-and-types |
+| 566 | [A coded column writes NULL for its default (XB, D2118)](models-and-types.md#566-a-coded-column-writes-null-for-its-default-xb-d2118) | models-and-types |
+
+| 567 | [`counter_cache` with `touch` touches in the counter's `UPDATE` (XC, D2208)](associations-loading.md#567-countercache-with-touch-touches-in-the-counters-update-xc-d2208) | associations-loading |
+
+| 568 | [Decimals: projections take the column's scale, `numericality` takes a `Decimal` (XI, D2804)](models-and-types.md#568-decimals-projections-take-the-columns-scale-numericality-takes-a-decimal-xi-d2804) | models-and-types |

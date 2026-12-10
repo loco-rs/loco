@@ -378,12 +378,16 @@ pub enum DdlOp {
         table: String,
         ops: Vec<DdlOp>,
     },
-    /// `COMMENT ON TABLE .. IS ..`; `None` is `IS NULL` (PostgreSQL; nothing on SQLite).
+    /// `COMMENT ON TABLE .. IS ..`; `None` is `IS NULL`. PostgreSQL. SQLite has no comments:
+    /// the comment of a `create_table` is left out there, and `change_table_comment`
+    /// (`alter`) raises as Rails' `NotImplementedError` does.
     SetTableComment {
         table: String,
         comment: Option<String>,
+        alter: bool,
     },
-    /// `COMMENT ON COLUMN .. IS ..`; `None` is `IS NULL` (PostgreSQL; nothing on SQLite).
+    /// `COMMENT ON COLUMN .. IS ..`; `None` is `IS NULL` (PostgreSQL; SQLite has no
+    /// comments, and `change_column_comment` raises there as in Rails).
     SetColumnComment {
         table: String,
         column: String,

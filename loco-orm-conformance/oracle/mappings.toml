@@ -78,3 +78,7 @@ Hash = "serde_json::Value | Json<T>"
 "" = "Error::Configuration"
 "ActiveRecord::Tasks::DatabaseNotSupported" = "Error::Configuration"
 "StandardError" = "Error::Database"
+# D3300: resolver_test.rb: an unknown URL scheme and a URL without a scheme are rejected as configuration errors.
+"ActiveRecord::AdapterNotFound" = "Error::Configuration"
+"ActiveRecord::DatabaseConfigurations::InvalidConfigurationError" = "Error::Configuration"
+"ActiveRecord::Fixture::FormatError" = "Error::Configuration"

@@ -95,7 +95,7 @@ the five single-purpose functions, `Callbacks::callbacks` registers any number o
 point, in Rails' order: `before_validation`, the rules and `validate`, `after_validation`,
 `before_save`, `around_save`, `before_create` / `before_update`, the statement, the after
 halves, `after_create` / `after_update`, `after_save`, and once the transaction commits
-`after_commit` (last registered first; `commit_in_definition_order()` turns that off). A
+`after_commit` (in the order written, as a new Rails 8.1 app runs them; `ConnectOptions::run_after_transaction_callbacks_in_order_defined(false)` or a chain's `commit_in_reverse_order()` gives ActiveRecord's own reverse). A
 callback halts the write by returning `Err` (`Error::aborted::<Note>(Op::Create)` is Rails'
 `throw :abort`). An `around_*` callback is the `yield` split in two: it runs its before half and
 returns the closure that is the after half. `Graph::save` is atomic (a savepoint inside an open
@@ -845,3 +845,29 @@ A typed-API difference, intentional: Rails finds `lookup_ancestors` from the cla
 its base once in the catalog (`inherits`).
 
 `loco-orm/tests/xi_i18n_messages.rs` runs this page on SQLite and Postgres.
+
+## 553. Commit callback order: `run_after_transaction_callbacks_in_order_defined` (XB, D2108)
+
+`after_commit` and `after_rollback` callbacks of one event run in the order they were written, as in a new Rails 8.1 app (`load_defaults 7.1` sets `run_after_transaction_callbacks_in_order_defined = true`); `after_commit_prepend` still puts one first. `ConnectOptions::new(url).run_after_transaction_callbacks_in_order_defined(false)` (or `db.set_run_after_transaction_callbacks_in_order_defined(false)`) gives ActiveRecord's own reverse order for every model of the pool; a chain's `commit_in_definition_order()` / `commit_in_reverse_order()` decides for one model and wins. `loco-orm-corpus/apps/txcallbacksx2` and `txcallbacks` match ActiveRecord with the setting true on both sides.
+
+## 559. An around callback that does not yield, and when a parent is touched (XC, D2207)
+
+`around_save`, `around_create`, `around_update` and `around_destroy` have `_or_skip` forms whose callback returns
+`Yield::Run(after)` (what `around_*` does) or `Yield::Skip(after)`: Rails' `blk.call unless x`. A skip leaves the callbacks
+after it and the statement out, still runs its own after half and the outer ones (with no row), and ends the write as a halt
+does not halt: nothing is written, the after halves and `after_save` / `after_destroy` still run on the stored row, an
+`around_save` makes the update `false` (`Aborted`) while an `around_update` leaves it a success, and a destroy is
+`NotDestroyed` with the row kept. A create has no record before its INSERT (the key is assigned by it), so a skipped create
+runs the after halves only and ends as a halt (`Aborted`).
+
+```rust
+chain.around_save_or_skip(|d| {
+    let finish: Finish<Note> = Box::new(|_row| Ok(()));
+    Ok(if d.get(Note::title).unwrap_or_default() == "skip" { Yield::Skip(finish) } else { Yield::Run(finish) })
+});
+```
+
+`belongs_to .. touch` is Rails' `after_create` / `after_update` / `after_destroy` / `after_touch` callback, declared before the
+model's own, with the parent's `touch_later` sent at the commit. So the model's own `after_*` and `after_touch` callbacks run
+first, then the parent's `after_touch` (and its parent's), and a parent the running delete is destroying (the `dependent` cascade
+that reached this child) is not touched at all.

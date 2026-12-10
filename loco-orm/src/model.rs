@@ -404,11 +404,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Ok(())
     }
     #[doc(hidden)]
-    fn __after_commit(&self, _op: Op) -> Result<()> {
+    fn __after_commit(&self, _op: Op, _in_order: bool) -> Result<()> {
         Ok(())
     }
     #[doc(hidden)]
-    fn __after_rollback(&self, _op: Op) -> Result<()> {
+    fn __after_rollback(&self, _op: Op, _in_order: bool) -> Result<()> {
         Ok(())
     }
 
@@ -469,9 +469,19 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const DEPENDENTS: bool = false;
 
-    /// Run the `dependent` options of the relations, before the record's own `DELETE`.
+    /// `#[model(strict_loading_by_default)]` (Rails `strict_loading_by_default = true`, D1907): every
+    /// record of the model is strict, however it was read (`find` answers the plain record).
     #[doc(hidden)]
-    fn __dependents<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
+    const STRICT_BY_DEFAULT: bool = false;
+
+    /// Run the `dependent` options of the relations, before the record's own `DELETE`.
+    /// `force` is false for a soft delete: a `has_and_belongs_to_many` join row stays.
+    #[doc(hidden)]
+    fn __dependents<E: Executor>(
+        &self,
+        _db: &E,
+        _force: bool,
+    ) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }
     }
 
@@ -1654,6 +1664,12 @@ pub trait Column: Copy + Send + Sync + 'static {
     type Null: crate::types::Nullability;
     /// Column name in the database.
     const NAME: &'static str;
+    /// What reading the column through a projection (`select(col)`, a `group_by` tuple) does to the stored value: a
+    /// `#[column(decimal(p, s))]` column casts to its scale, as Rails' column type does for a plucked value.
+    #[doc(hidden)]
+    fn post(value: Self::Type) -> Self::Type {
+        value
+    }
 }
 
 impl<C: Column> crate::error::ErrorKey for C {
@@ -2035,7 +2051,7 @@ pub trait Record: Keyed {
     where
         R: Relation<Source = Self>,
     {
-        related_of(self, relation, false)
+        related_of(self, relation, Self::STRICT_BY_DEFAULT)
     }
 
     /// [`Record::related`] of a `through` relation, typed over the tables the read joins: the middle
@@ -2057,7 +2073,7 @@ pub trait Record: Keyed {
     where
         R: Relation<Source = Self>,
     {
-        related_unscoped_of(self, relation, false)
+        related_unscoped_of(self, relation, Self::STRICT_BY_DEFAULT)
     }
 
     /// This record marked `strict_loading` (Rails `strict_loading!`, D1326): it comes back as the
@@ -2068,10 +2084,63 @@ pub trait Record: Keyed {
         Self::__loaded::<(crate::load::StrictMark, ())>(self, ((), ()))
     }
 
+    /// This record with strict loading switched off (Rails `strict_loading!(false)`, D2114): it comes
+    /// back as the loaded form carrying [`crate::load::LooseMark`], whose `related(..)` reads like a plain
+    /// record's, even for a model that is strict by default.
+    fn strict_loading_off(self) -> Self::Loaded<(crate::load::LooseMark, ())> {
+        Self::__loaded::<(crate::load::LooseMark, ())>(self, ((), ()))
+    }
+
+    /// This record in `strict_loading!(mode: :n_plus_one_only)` (D1907): see [`NPlusOneRecord`].
+    fn strict_loading_n_plus_one(self) -> NPlusOneRecord<Self::Loaded<()>> {
+        NPlusOneRecord(Self::__loaded::<()>(self, ()))
+    }
+
     /// Whether the record is strict-loading (Rails `strict_loading?`): never a plain record;
     /// the loaded form answers for the mark it carries.
     fn is_strict_loading(&self) -> bool {
-        false
+        Self::STRICT_BY_DEFAULT
+    }
+}
+
+/// A record in Rails' `strict_loading!(mode: :n_plus_one_only)` (D1907). It may lazy-load any
+/// association; the rows a lazily read `has_many` returns come back strict, so the N+1 one level down
+/// (reading an association of each of them) is the violation. Rails has no query-level form of this
+/// mode. Reads like the record it wraps (`Deref`), and answers `is_strict_loading()` `true`.
+#[derive(Clone, Debug)]
+pub struct NPlusOneRecord<T>(pub T);
+
+impl<T> std::ops::Deref for NPlusOneRecord<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T, M> NPlusOneRecord<T>
+where
+    T: std::ops::Deref<Target = M>,
+    M: Model,
+{
+    /// The record is strict-loading (Rails `strict_loading?`) though its own reads are allowed.
+    #[must_use]
+    pub const fn is_strict_loading(&self) -> bool {
+        true
+    }
+
+    /// [`Record::related`] for this mode: a collection comes back with every row strict.
+    pub fn related<R>(&self, relation: R) -> <R::Card as crate::load::Cardinality>::RowsInN<R>
+    where
+        R: Relation<Source = M>,
+    {
+        use crate::load::Cardinality;
+        let model: &M = &self.0;
+        let query = match R::source_key(model) {
+            Some(key) => crate::query::related_query_of::<R>(model, &key),
+            None => Query::<R::Target>::new().none(),
+        };
+        let _ = relation;
+        R::Card::rows_in_n::<R>(query, Some(model))
     }
 }
 
@@ -2092,11 +2161,14 @@ where
         Some(key) => crate::query::related_query_of::<R>(model, &key),
         None => Query::<R::Target>::new().none(),
     };
-    R::Card::rows_in::<R>(if strict {
-        query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
-    } else {
-        query
-    })
+    R::Card::rows_in::<R>(
+        if strict || R::STRICT_LAZY {
+            query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
+        } else {
+            query
+        },
+        Some(model),
+    )
 }
 
 /// [`Record::related_unscoped`], refusing to run when `strict`.
@@ -2116,11 +2188,14 @@ where
         Some(key) => crate::query::related_query_of::<R>(model, &key).unscoped_default(),
         None => Query::<R::Target>::new().none(),
     };
-    R::Card::rows_in::<R>(if strict {
-        query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
-    } else {
-        query
-    })
+    R::Card::rows_in::<R>(
+        if strict || R::STRICT_LAZY {
+            query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
+        } else {
+            query
+        },
+        Some(model),
+    )
 }
 
 /// [`Record::related_through`], refusing to run when `strict`.

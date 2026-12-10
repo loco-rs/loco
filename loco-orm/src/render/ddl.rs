@@ -230,8 +230,8 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
     Ok(match bind {
         Bind::Null(_) => "NULL".to_owned(),
         Bind::Bool(v) => match (sqlite, *v) {
-            (true, true) => "TRUE".to_owned(),
-            (true, false) => "FALSE".to_owned(),
+            (true, true) => "1".to_owned(),
+            (true, false) => "0".to_owned(),
             (false, true) => "TRUE".to_owned(),
             (false, false) => "FALSE".to_owned(),
         },
@@ -298,9 +298,20 @@ fn nonfinite_literal(v: f64) -> String {
     }
 }
 
+/// A value in a migration's DDL or backfill: Rails writes it with `quote`, and a boolean is
+/// `TRUE`/`FALSE` there on SQLite too (`DEFAULT TRUE`), where a query's value is `1`/`0`
+/// (`abstract/quoting.rb` `quoted_true`; `unquoted_true` is for binds).
+fn ddl_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    Ok(match bind {
+        Bind::Bool(true) => "TRUE".to_owned(),
+        Bind::Bool(false) => "FALSE".to_owned(),
+        _ => literal(bind, dialect)?,
+    })
+}
+
 fn default_sql(default: &DefaultDef, dialect: Dialect) -> Result<String> {
     Ok(match default {
-        DefaultDef::Value(bind) => literal(bind, dialect)?,
+        DefaultDef::Value(bind) => ddl_literal(bind, dialect)?,
         DefaultDef::Sql(sql) => format!("({sql})"),
     })
 }
@@ -1237,7 +1248,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         } => vec![format!(
             "UPDATE {} SET {c} = {} WHERE {c} IS NULL",
             quote_table(table),
-            literal(value, dialect)?,
+            ddl_literal(value, dialect)?,
             c = quote(column)
         )],
         DdlOp::AddIndex(index) => create_index_with_comment(index, dialect, index.if_exists)?,
@@ -1260,13 +1271,20 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             vec![drop_constraint(&fk.table, &fk.name)]
         }
         DdlOp::Bulk { table, ops } => render_bulk(table, ops, dialect)?,
-        DdlOp::SetTableComment { table, comment } => {
+        DdlOp::SetTableComment {
+            table,
+            comment,
+            alter,
+        } => {
             if pg {
                 vec![format!(
                     "COMMENT ON TABLE {} IS {}",
                     quote_table(table),
                     comment_literal(comment.as_deref())
                 )]
+            } else if *alter {
+                // Rails: "SQLite3Adapter does not support changing table comments".
+                return Err(unsupported("change_table_comment", dialect));
             } else {
                 Vec::new()
             }
@@ -1284,7 +1302,8 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                     comment_literal(comment.as_deref())
                 )]
             } else {
-                Vec::new()
+                // Rails: "SQLite3Adapter does not support changing column comments".
+                return Err(unsupported("change_column_comment", dialect));
             }
         }
         DdlOp::ValidateForeignKey(fk) => validate_constraint(&fk.table, &fk.name, dialect),
@@ -2691,6 +2710,7 @@ mod golden {
                 &DdlOp::SetTableComment {
                     table: s("s.t"),
                     comment: comment.clone(),
+                    alter: true,
                 },
             );
             one(

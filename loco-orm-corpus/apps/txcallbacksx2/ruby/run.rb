@@ -9,8 +9,7 @@ NOW = Time.utc(2026, 3, 1, 12, 0, 0)
 path, *wanted = ARGV
 require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path)
-# The ActiveRecord default (false: reverse order); a Rails app gets true from load_defaults 7.1 (see SPEC.md).
-ActiveRecord.run_after_transaction_callbacks_in_order_defined = false
+ActiveRecord.run_after_transaction_callbacks_in_order_defined = true # Rails 8.1 new-app default; loco-orm's pool default (D2108)
 
 LOG = []
 

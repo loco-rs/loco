@@ -122,7 +122,13 @@ warn "models not loadable: #{pending.map { |m| m.delete_prefix(MODELS_ROOT + "/"
 def read_table(conn, table)
   cols = conn.columns(table)
   pk = Array(conn.primary_key(table))
-  order = (pk.empty? ? cols.map(&:name) : pk).map { |c| conn.quote_column_name(c) }.join(", ")
+  # D3001: a table without a primary key keeps its physical insertion order (Rails'
+  # unordered selects, e.g. a habtm preload, return it); sorting by every column hid it.
+  order = if pk.empty?
+            conn.adapter_name =~ /sqlite/i ? "rowid" : cols.map { |c| conn.quote_column_name(c.name) }.join(", ")
+          else
+            pk.map { |c| conn.quote_column_name(c) }.join(", ")
+          end
   rows = conn.select_rows("SELECT #{cols.map { |c| conn.quote_column_name(c.name) }.join(", ")} FROM #{conn.quote_table_name(table)} ORDER BY #{order}")
   types = cols.map { |c| c.fetch_cast_type(conn) }
   {

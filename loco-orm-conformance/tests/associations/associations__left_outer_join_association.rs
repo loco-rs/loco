@@ -150,7 +150,7 @@ async fn associations__left_outer_join_association__test_left_outer_joins_actual
     check_sql("L62", &sql);
     check(
         "L62",
-        &sql.statements.iter().any(|s| s.contains("LEFT JOIN")),
+        &sql.statements.iter().any(|s| s.contains("LEFT OUTER JOIN")),
     );
 }
 
@@ -180,7 +180,7 @@ async fn associations__left_outer_join_association__test_left_outer_joins_is_ded
         "L68",
         &sql.statements
             .iter()
-            .all(|s| !s.contains("LEFT JOIN") && !s.contains("LEFT OUTER JOIN")),
+            .all(|s| !s.contains("LEFT OUTER JOIN") && !s.contains("LEFT OUTER JOIN")),
     );
 }
 

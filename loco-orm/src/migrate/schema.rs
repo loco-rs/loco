@@ -3526,6 +3526,7 @@ impl Schema {
         let comment = t.comment.clone().map(|text| DdlOp::SetTableComment {
             table: name.to_owned(),
             comment: Some(text),
+            alter: false,
         });
         self.push(Op::new(
             RecordedOp::CreateTable(TableSpec {
@@ -3946,6 +3947,7 @@ impl Schema {
             vec![DdlOp::SetTableComment {
                 table: table.to_owned(),
                 comment: comment.map(str::to_owned),
+                alter: true,
             }]
         };
         let recorded = |from: Option<&str>, to: Option<&str>| RecordedOp::ChangeTableComment {
@@ -4419,6 +4421,29 @@ impl Schema {
     /// Drop a view (give its SQL); inverse `create_view`.
     pub fn drop_view(&mut self, name: &str, sql: &str) {
         self.push(view_op(name, sql, false));
+    }
+
+    /// `CREATE MATERIALIZED VIEW name AS sql` (PostgreSQL only: SQLite has none, so the operation
+    /// is left out there; write a plain `create_view` in an `s.on(Dialect::Sqlite, ..)` branch when
+    /// both databases need the name). Inverse `drop_materialized_view`. The view holds the rows of
+    /// the moment it was created; `Db::refresh_materialized_view::<Model>(..)` brings it up to date.
+    pub fn create_materialized_view(&mut self, name: &str, sql: &str) {
+        self.on(Dialect::Postgres, |s| {
+            s.execute_with_down(
+                &format!("CREATE MATERIALIZED VIEW \"{name}\" AS {sql}"),
+                &format!("DROP MATERIALIZED VIEW \"{name}\""),
+            );
+        });
+    }
+
+    /// Drop a materialized view (give its SQL); inverse `create_materialized_view`. PostgreSQL only.
+    pub fn drop_materialized_view(&mut self, name: &str, sql: &str) {
+        self.on(Dialect::Postgres, |s| {
+            s.execute_with_down(
+                &format!("DROP MATERIALIZED VIEW \"{name}\""),
+                &format!("CREATE MATERIALIZED VIEW \"{name}\" AS {sql}"),
+            );
+        });
     }
 
     /// `SET search_path TO ..` (PostgreSQL) for the connection the migration runs on, the
