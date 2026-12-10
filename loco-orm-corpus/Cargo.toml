@@ -748,3 +748,7 @@ path = "apps/calcx3/src/main.rs"
 [[bin]]
 name = "attrtypes2"
 path = "apps/attrtypes2/src/main.rs"
+
+[[bin]]
+name = "findersx2"
+path = "apps/findersx2/src/main.rs"
