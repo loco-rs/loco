@@ -198,3 +198,7 @@ path = "apps/nplusone/src/main.rs"
 [[bin]]
 name = "inverses"
 path = "apps/inverses/src/main.rs"
+
+[[bin]]
+name = "hasone"
+path = "apps/hasone/src/main.rs"

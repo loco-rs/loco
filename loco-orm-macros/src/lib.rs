@@ -4954,7 +4954,12 @@ impl<'a> Generator<'a> {
                 let always = r.required == Some(true);
                 let target = &r.target;
                 let name = r.name.to_string();
-                let columns = r.foreign_key.iter().chain(r.foreign_key_rest.iter());
+                // The key the link names, else `<name>_id` as Rails derives it (a `required` with no
+                // `foreign_key` checked no column at all, so it never failed).
+                let default_key = format_ident!("{}_id", r.name);
+                let columns = Some(r.foreign_key.as_ref().unwrap_or(&default_key))
+                    .into_iter()
+                    .chain(r.foreign_key_rest.iter());
                 let scope = r.scope.as_ref().map_or_else(
                     || quote! { ::core::option::Option::None },
                     |scope| {
