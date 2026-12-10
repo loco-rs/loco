@@ -116,14 +116,15 @@ shape and is not compiled; `find_each` bounds memory today:
 
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
-# use futures_util::TryStreamExt;
 # async fn run(db: &Db) -> Result<()> {
-let mut rows = std::pin::pin!(Book::query().order_by(Book::id).stream(db));
-while let Some(book) = rows.try_next().await? {
+let mut rows = Book::query().order_by(Book::id).stream(db).await?;
+while let Some(book) = rows.next().await? {
     println!("{},{}", book.isbn, book.title);
 }
 # Ok(()) }
 ```
+
+See §330 for what the cursor holds while it is open.
 
 ## 3. Conditions
 
@@ -9130,3 +9131,32 @@ Migrations::new().add(7, "s7", Step::AddCheck(table, "gk3", "c1", "c1 >= 0"))
 Rollback of `remove_column` on a NOT NULL column without a default cannot restore rows (Rails fails
 the same way), so the generator only removes such a column from an empty table.
 Run: `QGEN_SEED=<n> QGEN_STEPS=1500 cargo test -p loco-orm --test qgen_kpi14d -- --test-threads=1`.
+## 330. A row stream over a driver cursor, `stream(db)` (CM, D927)
+
+`Query::stream(db)` is the typed cursor: one statement, rows decoded as they arrive, no `LIMIT` batching
+(Rails' `find_each` without the batches). It returns a `RowStream<M>` with `next()` (`Result<Option<M>>`) and
+`each(async |row| ..)` (rows seen). Soft-delete scopes, `readonly` narrowing and in-memory overlays apply as for `all`.
+
+```rust,ignore
+let mut rows = Note::filter(Note::owner.eq("ann")).order_by(Note::qty).stream(&db).await?;
+while let Some(note) = rows.next().await? {
+    // another statement on `&db` is fine while the stream is open
+    let again = Note::find(note.id, &db).await?;
+}
+```
+
+- On a `Db` or `Replica` the stream owns one pooled connection until it is drained or dropped; a driver task
+  reads ahead at most 16 rows. Dropping the stream half read cancels the task and returns the connection.
+- With a pool of one connection, a second pool call while the stream is open (and the read-ahead is full) fails
+  `Error::PoolTimeout`; it does not hang. A second `stream` fails at the call.
+- On a `Transaction` or `Savepoint` one connection cannot serve two statements, so the rows are read first and then
+  iterated; writes made on the transaction inside the loop work.
+
+## 331. Row locks and optimistic locking across contexts (CM, D928)
+
+`for_update()`, `for_share()`, `.skip_locked()` and `.nowait()` run the same on a `Db`, a transaction, a savepoint and a
+pool of one connection. On PostgreSQL a second session that meets a held row gets `Error::LockTimeout` from
+`nowait`, steps over it with `skip_locked`, and two claimers using `skip_locked` never take the same row. SQLite has
+no row locks: it renders no lock clause (as Rails does), so the same reads answer the same rows, and the write
+transaction itself serialises writers. `#[lock_version]` behaves alike on both dialects: the loser of a race on one
+row gets `Error::Stale` from `update` and from `delete`.

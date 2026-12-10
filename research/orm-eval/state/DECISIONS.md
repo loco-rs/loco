@@ -2208,3 +2208,8 @@ Attempted a typed `PgMultirange<T>` (PgKind, binary decoder, migration DSL, ops)
 | D1039 | BE | Locale switching for validation/error messages: `Locales` registry, per-call `in_locale`/`translate_in`, per-scope `with_locale`, parent fallback, `UnknownLocale`; SQLite+PG; guide §490; statuses unchanged | decisions/D1039.md |
 | D1040 | BE | KPI 17 recruiting round: new corpus app (habtm, counter_cache + reset, window rank, group/having, find_or_create_by, through distinct, nulls last, upsert, subquery update_all, joined sums); corpus_diff SQLite + PG 0 differences; no code change; statuses unchanged | decisions/D1040.md |
 | D1041 | BE | layers.py: `locale` rank 6 + `task_local!` allowed in `locale` (own commit 6c73703ac, split out of D1039) | decisions/D1041.md |
+| D924 | CM | KPI 12 relation battery (belongs_to/has_one/has_many/through/counter_cache/dependent/attach/detach) across pool, tx, savepoints, pool_size_1, current_thread on SQLite and PG | decisions/D924.md |
+| D925 | CM | KPI 12 stream.interleaved: batch iterators with inner operations on the same executor, the pool and a one-connection pool, SQLite and PG | decisions/D925.md |
+| D926 | CM | KPI 12 aggregate battery (count_distinct/sum/avg/min/max/group_by/having) across pool, tx, savepoints, pool_size_1, current_thread on SQLite and PG; no src change | decisions/D926.md |
+| D927 | CM | Query::stream(db): typed row stream over a driver cursor (SQLite + PG), bounded read-ahead, drop cancels; stream.interleaved cursor battery | decisions/D927.md |
+| D928 | CM | KPI 12 lock cells (for_update/for_share/skip_locked/nowait/lock_version) across pool, tx, savepoints, pool_size_1, current_thread plus PG contention; stmt_timeout test made deterministic | decisions/D928.md |

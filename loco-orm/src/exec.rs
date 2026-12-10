@@ -12,7 +12,7 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 
 use crate::ast::Statement;
-use crate::driver::{self, JournalMode, PoolConfig, Row, Synchronous};
+use crate::driver::{self, JournalMode, PoolConfig, Row, RowCursor, Synchronous};
 pub use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
@@ -582,6 +582,12 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// Run a statement that returns rows.
     #[doc(hidden)]
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send;
+    /// Run a statement that returns rows and hand them over one at a time. A pool keeps a
+    /// connection for the cursor; a transaction has one connection, so its rows are read first.
+    #[doc(hidden)]
+    fn __stream(&self, statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
+        async move { Ok(RowCursor::buffered(self.__fetch(statement).await?)) }
+    }
     /// Run a statement that returns at most one row and hand that row back.
     #[doc(hidden)]
     fn __fetch_first(
@@ -1926,6 +1932,18 @@ impl Executor for Db {
             instrument::executed(traced, self.inner.pool.execute(statement).await)
         }
     }
+    fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
+        async move {
+            if self.default_isolation.is_some() && writes(&statement.sql) {
+                return Ok(RowCursor::buffered(self.__fetch(statement).await?));
+            }
+            self.inner.hooks.report(&statement.reports)?;
+            self.inner
+                .hooks
+                .tag(&mut statement, self.query_context.as_deref());
+            self.inner.pool.stream(statement).await
+        }
+    }
     fn __pool(&self) -> Option<&Db> {
         Some(self)
     }
@@ -1972,6 +1990,21 @@ impl Executor for Replica {
             let traced = inner.hooks.start(&statement, inner.dialect);
             let pool = inner.replica.as_ref().unwrap_or(&inner.pool);
             instrument::fetched(traced, pool.fetch(statement).await)
+        }
+    }
+    fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
+        async move {
+            let inner = &self.db.inner;
+            inner.hooks.report(&statement.reports)?;
+            inner
+                .hooks
+                .tag(&mut statement, self.db.query_context.as_deref());
+            inner
+                .replica
+                .as_ref()
+                .unwrap_or(&inner.pool)
+                .stream(statement)
+                .await
         }
     }
     fn __execute(&self, _statement: Statement) -> impl Future<Output = Result<u64>> + Send {
