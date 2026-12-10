@@ -940,6 +940,14 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         db.transaction(async move |tx| self.checked(tx).await).await
     }
 
+    /// [`save`](Self::save) inside the transaction `db` already is (nested attributes of nested
+    /// attributes: the grandchildren are saved with the child, in the graph's own transaction).
+    #[doc(hidden)]
+    pub async fn __save_in<E: Executor>(self, db: &E) -> Result<M> {
+        self.kids.__precheck()?;
+        self.checked(db).await.map(Saved::into_record)
+    }
+
     /// Validate the owner and what is attached (reading what the attached records need), then
     /// write. Nothing is written before every failure is known.
     async fn checked<E: Executor>(mut self, db: &E) -> Result<Saved<M>> {
@@ -2612,3 +2620,13 @@ impl<'a, R: Relation> NestedError<'a, R> {
 
 /// A [`Graph`] of `M` with the link `A` prepended to its chain `K`.
 pub type Linked<M, A, K> = Graph<M, (A, K)>;
+
+impl<M: Keyed + Writable, K> Graph<M, K> {
+    /// The stored owner the graph updates (`None` for a new record).
+    pub(super) fn __owner(&self) -> Option<&M> {
+        match &self.root {
+            Root::Existing(changes) => changes.__record(),
+            Root::New(_) => None,
+        }
+    }
+}

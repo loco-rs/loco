@@ -47,7 +47,9 @@ STEPS["R07"] = lambda do
   updated = conn.exec_update("UPDATE items SET qty = qty + 1 WHERE qty > 5")
   deleted = conn.exec_delete("DELETE FROM items WHERE qty = 0")
   id = conn.insert("INSERT INTO items (name, qty) VALUES ('omega', 9)", nil, "id")
-  { updated: updated, deleted: deleted, insert_id: id }
+  # `insert_returning: false` still answers the new id (a pool must not lose it).
+  read = conn.insert("INSERT INTO items (name, qty) VALUES ('sigma', 3)", nil, "id")
+  { updated: updated, deleted: deleted, insert_id: id, read_back_id: read }
 end
 
 STEPS.sort_by { |id, _| id }.each do |id, f|

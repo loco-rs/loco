@@ -996,3 +996,19 @@ The `n_plus_one_only` mode and propagation into nested includes are querying.md 
 | `Model::query().with(R).preload(rows, db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
 | `record.assoc(R).push(&target, db)`, `.delete(&target, db)`, `.replace(&targets, db)`, `.set_ids(ids, db)` | write a habtm or a `through` over a pure join model |
 | `Query::<M>::ancestors_of(key, parent, root)`, `descendants_of(..)` | recursive queries on a self-relation (§4.3) |
+
+### 8.3 `restrict_with_error` and `restrict_with_exception` (XC, D1859)
+
+`dependent = restrict_with_error` refuses the delete and files a `base` error ("Cannot delete record because
+dependent locks exist"): `delete` returns it as `Error::Validation`, and `try_delete` answers `Ok(false)` as
+Rails' `destroy` returns false. `dependent = restrict_with_exception` is `Error::DeleteRestricted`
+(label `delete_restricted`, "Cannot delete record because of dependent docks"), Rails' `DeleteRestrictionError`;
+`try_delete` does not swallow it. `dependent = restrict` keeps answering a foreign-key violation.
+
+### 8.4 `dependent = destroy_async` (XC, D1859)
+
+Rails' `dependent: :destroy_async`: destroying the owner does not destroy its children in the same transaction.
+Once that transaction commits, a `DestroyJob` (the children's model, table and keys; `job.run(&db)` destroys them,
+each through its own `delete`) goes to the pool's `AsyncDestroyer`. An app registers one with
+`ConnectOptions::async_destroyer(Arc<dyn AsyncDestroyer>)` and puts the job on its background queue; with none, the job
+runs at once, in process, after the commit (Rails with the `:inline` adapter). A rolled back owner enqueues nothing.

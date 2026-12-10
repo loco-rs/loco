@@ -593,9 +593,9 @@ crate::ser_model!(AroundPerson);
 impl Callbacks for AroundPerson {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.around_create(|_| {
-            Ok(Box::new(|stored: &AroundPerson| {
+            Ok(Box::new(|stored: Option<&AroundPerson>| {
                 // `raise "id_in_database should not be nil"`: the stored row is the written one.
-                if stored.first_name.is_empty() {
+                if stored.is_none_or(|stored| stored.first_name.is_empty()) {
                     return Err(Error::aborted::<AroundPerson>(Op::Create));
                 }
                 Ok(())
