@@ -1841,28 +1841,48 @@ fn expand_template(
 fn loop_header(code: &str, vars: &[(String, i64)]) -> Option<(String, Vec<i64>)> {
     let value = |s: &str| -> Option<i64> {
         let s = s.trim();
-        s.parse().ok().or_else(|| vars.iter().rev().find(|(n, _)| n == s).map(|(_, v)| *v))
+        s.parse()
+            .ok()
+            .or_else(|| vars.iter().rev().find(|(n, _)| n == s).map(|(_, v)| *v))
     };
     let (head, var) = code.rsplit_once("do")?;
-    let var = var.trim().strip_prefix('|')?.strip_suffix('|')?.trim().to_string();
+    let var = var
+        .trim()
+        .strip_prefix('|')?
+        .strip_suffix('|')?
+        .trim()
+        .to_string();
     let head = head.trim();
     if let Some(n) = head.strip_suffix(".times") {
         return Some((var, (0..value(n)?).collect()));
     }
-    let range = head.strip_suffix(".each")?.trim().strip_prefix('(')?.strip_suffix(')')?;
+    let range = head
+        .strip_suffix(".each")?
+        .trim()
+        .strip_prefix('(')?
+        .strip_suffix(')')?;
     let (a, b, exclusive) = range
         .split_once("...")
         .map(|(a, b)| (a, b, true))
         .or_else(|| range.split_once("..").map(|(a, b)| (a, b, false)))?;
     let (a, b) = (value(a)?, value(b)?);
-    Some((var, if exclusive { (a..b).collect() } else { (a..=b).collect() }))
+    Some((
+        var,
+        if exclusive {
+            (a..b).collect()
+        } else {
+            (a..=b).collect()
+        },
+    ))
 }
 
 /// `var`, `var + 1`, `var - 1`, `var * 2`, or an integer: the value of a loop expression.
 fn loop_expr(expr: &str, vars: &[(String, i64)]) -> Option<i64> {
     let atom = |s: &str| -> Option<i64> {
         let s = s.trim();
-        s.parse().ok().or_else(|| vars.iter().rev().find(|(n, _)| n == s).map(|(_, v)| *v))
+        s.parse()
+            .ok()
+            .or_else(|| vars.iter().rev().find(|(n, _)| n == s).map(|(_, v)| *v))
     };
     if let Some(v) = atom(expr) {
         return Some(v);

@@ -48,7 +48,8 @@ async fn fixtures__test_composite_identify_returns_hash_with_key_names() {
 }
 
 #[tokio::test]
-async fn fixtures__test_composite_identify_uses_same_hashing_algorithm_as_identify_for_first_attribute() {
+async fn fixtures__test_composite_identify_uses_same_hashing_algorithm_as_identify_for_first_attribute(
+) {
     let _cx = Cx::new(&[]).await;
     let ids = composite_identify("order", 2);
     check("L1854", &ids[0]);
@@ -56,7 +57,8 @@ async fn fixtures__test_composite_identify_uses_same_hashing_algorithm_as_identi
 }
 
 #[tokio::test]
-async fn fixtures__test_composite_identify_hashes_one_label_to_same_values_irrespective_of_column_names() {
+async fn fixtures__test_composite_identify_hashes_one_label_to_same_values_irrespective_of_column_names(
+) {
     let _cx = Cx::new(&[]).await;
     // The values depend only on the label and the width; the key names are the caller's.
     check("L1862", &composite_identify("order", 2));

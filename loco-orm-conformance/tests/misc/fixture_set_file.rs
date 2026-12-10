@@ -16,7 +16,9 @@ fn file(name: &str) -> PathBuf {
 }
 
 fn accounts() -> Fixtures {
-    Fixtures::new().table_file::<Account>(file("accounts.yml")).unwrap()
+    Fixtures::new()
+        .table_file::<Account>(file("accounts.yml"))
+        .unwrap()
 }
 
 #[tokio::test]
@@ -36,7 +38,11 @@ async fn fixture_set__file__test_open_with_block() {
 async fn fixture_set__file__test_names() {
     let _cx = Cx::new(&[]).await;
     let fx = accounts();
-    let mut names: Vec<String> = fx.labels::<Account>().iter().map(ToString::to_string).collect();
+    let mut names: Vec<String> = fx
+        .labels::<Account>()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     names.sort();
     check("L25", &names);
 }
@@ -57,7 +63,9 @@ async fn fixture_set__file__test_values() {
 #[tokio::test]
 async fn fixture_set__file__test_erb_processing() {
     let _cx = Cx::new(&[]).await;
-    let fx = Fixtures::new().table_file::<Developer>(file("developers.yml")).unwrap();
+    let fx = Fixtures::new()
+        .table_file::<Developer>(file("developers.yml"))
+        .unwrap();
     let names = fx.labels::<Developer>();
     let missing: Vec<String> = (0..8)
         .map(|i| format!("dev_{}", i + 3))
@@ -76,13 +84,19 @@ async fn fixture_set__file__test_empty_file() {
 #[tokio::test]
 async fn fixture_set__file__test_wrong_fixture_format_string() {
     let _cx = Cx::new(&[]).await;
-    check_err("L59", &Fixtures::new().table::<Account>("qwerty").map(|_| ()));
+    check_err(
+        "L59",
+        &Fixtures::new().table::<Account>("qwerty").map(|_| ()),
+    );
 }
 
 #[tokio::test]
 async fn fixture_set__file__test_wrong_fixture_format_nested() {
     let _cx = Cx::new(&[]).await;
-    check_err("L67", &Fixtures::new().table::<Account>("one: two").map(|_| ()));
+    check_err(
+        "L67",
+        &Fixtures::new().table::<Account>("one: two").map(|_| ()),
+    );
 }
 
 #[tokio::test]
@@ -95,13 +109,17 @@ async fn fixture_set__file__test_wrong_config_row() {
 #[tokio::test]
 async fn fixture_set__file__test_removes_fixture_config_row() {
     let _cx = Cx::new(&[]).await;
-    let fx = Fixtures::new().table_file::<Post>(file("other_posts.yml")).unwrap();
+    let fx = Fixtures::new()
+        .table_file::<Post>(file("other_posts.yml"))
+        .unwrap();
     check("L139", &fx.labels::<Post>());
 }
 
 #[tokio::test]
 async fn fixture_set__file__test_extracts_model_class_from_config_row() {
     let _cx = Cx::new(&[]).await;
-    let fx = Fixtures::new().table_file::<Post>(file("other_posts.yml")).unwrap();
+    let fx = Fixtures::new()
+        .table_file::<Post>(file("other_posts.yml"))
+        .unwrap();
     check("L145", &fx.config_model_class::<Post>());
 }

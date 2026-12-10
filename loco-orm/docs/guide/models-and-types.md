@@ -1824,11 +1824,11 @@ equal values are not a change (as before).
 Not mirrored: Rails' `:date` returns an Integer assigned to it unchanged (`born = 20260304`); a typed `Date` cannot hold it.
 `loco-orm/tests/xi_attr_builtin.rs` runs this on SQLite and Postgres; the corpus app `attrtypes2` (12 steps) diffs it against ActiveRecord.
 
-## 565. A coded column writes NULL for its default (XB, D2118)
+## 566. A coded column writes NULL for its default (XB, D2118)
 
 Rails' `serialize` writes NULL for a value equal to what the coder loads from NULL (`Type::Serialized#serialize`: `return if default_value?(value)`): an empty `Hash` for a JSON coder, and for a custom coder whatever `load(nil)` answers (`[]` for a CSV coder is NULL, not `""`). `Coded<C>` follows: a value whose `dump` equals the dump of `C::load(None)` is bound as NULL, so a cleared column and a never-set one are the same row. A stored document of the wrong type fails the read, a plain model over the table reads the stored text, `update_all` and `select(col)` go through the coder. `loco-orm-corpus/apps/serializex2` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 565. Decimals: projections take the column's scale, `numericality` takes a `Decimal` (XI, D2804)
+## 568. Decimals: projections take the column's scale, `numericality` takes a `Decimal` (XI, D2804)
 
 A `#[column(decimal(p, s))]` column casts what a projection reads to its scale, as Rails casts a plucked value with the column type:
 `Line::query().select(Line::price)` and a `group_by` tuple read `19.995` (which SQLite keeps when an expression wrote it) as `19.99`
