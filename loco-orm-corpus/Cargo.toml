@@ -186,3 +186,7 @@ path = "apps/advquery/src/main.rs"
 [[bin]]
 name = "cpk"
 path = "apps/cpk/src/main.rs"
+
+[[bin]]
+name = "tokens"
+path = "apps/tokens/src/main.rs"

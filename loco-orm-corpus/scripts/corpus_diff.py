@@ -69,7 +69,8 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 # D1118: Loco derives encryption keys with HKDF, Rails with PBKDF2, so the stored ssn ciphertext differs by
 # design (loco-orm/src/encryption.rs). Steps compare the decrypted values and the lookups; only the raw column is masked.
 MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
-RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
+RACY = {"tokens": ({f"T{i:02}" for i in range(1, 19)}, {"users": ["token", "auth_token", "password_digest", "recovery_password_digest"]}),  # D1868: random tokens and bcrypt salts differ on every run
+        "vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
