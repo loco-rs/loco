@@ -74,3 +74,7 @@ rust_decimal = { version = "1.43.0", default-features = false, features = ["std"
 [[bin]]
 name = "logistics"
 path = "apps/logistics/src/main.rs"
+
+[[bin]]
+name = "warehouse"
+path = "apps/warehouse/src/main.rs"

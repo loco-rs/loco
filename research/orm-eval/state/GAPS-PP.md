@@ -748,6 +748,8 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | pg-schema-qualified | EA | D693: schema_search_path= built (ConnectOptions::schema_search_path, Schema::set_schema_search_path); qualified column keys already render for typed columns. The 33 schema_test rows stay deferred only for lack of oracle/traces/postgres/schema_test.json |
 | shapes-gaps | BK | booking has no PG tier; cms S.rows.empty crashes both engines on missing anchors; large/tree/time shapes not applied (D892) | D892 |
 | shapes-gaps | BK | cms S.rows.empty crash CLOSED (D893); booking PG tier and S.tree/large/time shapes still open | D893 |
+| shapes-gaps | BK | S.tree/large/time shapes applied (D894); booking PG tier still open | D894 |
+| shapes-gaps | BK | booking PG tier CLOSED (D895); all three D893 gaps closed | D895 |
 | statement-timeout | SA | CLOSED, no new code (D949 not needed): the typed knob already exists (`ConnectOptions::statement_timeout`, `TxOptions::statement_timeout`, `Error::StatementTimeout`; PG enforced, `Error::Unsupported` on SQLite); analytics.19 runs on SQLite where neither side has a timeout | kpi15_faults.rs |
 | unsaved-owner | SA | CLOSED (D950): `Graph::includes` built; the other ten behaviours already had typed spellings (`has_many`, `attached`, `detach`, `related`); statuses stay deferred(unsaved-owner) per D960 | D950 |
 | generated-columns | SA | CLOSED (D951): virtual and stored generated columns in the migration DSL, reflected, dumped, read-only on write; manifest statuses stay deferred(generated-columns) per D960 | D951 |
@@ -793,3 +795,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 ## D936 (CO): x1_features postgres isolation
 The `x1_features::postgres` dump check failed whenever another test left an extension (`postgres_fdw`, from `pg_foreign_table`) in the shared test database, because the dump lists the database's extensions. The test now creates and drops its own database (`DatabaseTasks::create`/`drop`). Test-only change; 3 consecutive runs 7/7.
 | pg-schema-qualified | EA | BUILT (D694): quoted parts, qualified rename_table, join tables, index/FK ops; statuses stay deferred(pg-schema-qualified) per D960 | D694 |
+| pg-session-variables, pg-deferred-constraints | BK | no traces yet; library support tested (D889); rows stay deferred | D1450 |
