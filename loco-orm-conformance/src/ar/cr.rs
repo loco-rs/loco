@@ -173,6 +173,7 @@ use crate::ar::assoc::t4::Author as T4Author;
 #[has_many(tags_using_author_id: CrTag, through = taggings_using_author_id, source = tag)]
 #[has_many(standard_categorizations: CrCategorization, foreign_key = post_id)]
 #[has_many(author_using_custom_pk: T4Author, through = standard_categorizations, source = author_using_custom_pk)]
+#[has_many(authors_using_custom_pk: T4Author, through = standard_categorizations, source = authors_using_custom_pk)]
 pub struct CrPost {
     pub id: Id<CrPost>,
     pub author_id: Option<i64>,
@@ -223,6 +224,7 @@ crate::ser_model!(CrTag);
 /// :author_id, primary_key: :author_address_extra_id`.
 #[model(table = "categorizations")]
 #[belongs_to(author_using_custom_pk: T4Author, foreign_key = author_id, primary_key = author_address_extra_id)]
+#[has_many(authors_using_custom_pk: T4Author, foreign_key = id, primary_key = category_id)]
 pub struct CrCategorization {
     pub id: Id<CrCategorization>,
     pub category_id: Option<i64>,

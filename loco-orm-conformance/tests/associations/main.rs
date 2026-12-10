@@ -27,6 +27,7 @@ mod associations__eager;
 mod associations__has_many_h3;
 mod associations__has_many_h4;
 mod associations__has_many_hm;
+mod associations__sx_unsaved;
 mod associations_a6;
 mod associations_a6_gaps;
 mod associations_as;
