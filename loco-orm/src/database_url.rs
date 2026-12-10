@@ -71,6 +71,14 @@ impl DatabaseUrl {
     /// # Errors
     /// `Error::Configuration` for a missing scheme, an unknown adapter or a bad port.
     pub fn parse(url: &str) -> Result<Self> {
+        Self::parse_with(url, &Adapters::default())
+    }
+
+    /// [`DatabaseUrl::parse`] that also knows the scheme aliases of `adapters`.
+    ///
+    /// # Errors
+    /// As [`DatabaseUrl::parse`].
+    pub fn parse_with(url: &str, adapters: &Adapters) -> Result<Self> {
         let (scheme, rest) = url
             .split_once(':')
             .filter(|(s, _)| {
@@ -92,9 +100,13 @@ impl DatabaseUrl {
             "postgres" | "postgresql" => Dialect::Postgres,
             "sqlite" | "sqlite3" => Dialect::Sqlite,
             other => {
-                return Err(bad(format!(
-                    "database configuration specifies nonexistent '{other}' adapter; available adapters are: postgresql, sqlite3"
-                )))
+                if let Some(aliased) = adapters.get(other) {
+                    aliased
+                } else {
+                    return Err(bad(format!(
+                        "database configuration specifies nonexistent '{other}' adapter; available adapters are: postgresql, sqlite3"
+                    )));
+                }
             }
         };
         let (rest, query) = rest.split_once('?').map_or((rest, ""), |(a, b)| (a, b));
@@ -203,6 +215,37 @@ impl DatabaseUrl {
             .iter()
             .find(|(k, _)| k == key)
             .map(|(_, v)| v.as_str())
+    }
+}
+
+/// Extra URL schemes that stand for a built-in adapter (Rails `register` of an adapter name),
+/// e.g. `postgres-extended` for PostgreSQL. Matching ignores case.
+#[derive(Clone, Debug, Default)]
+pub struct Adapters {
+    aliases: Vec<(String, Dialect)>,
+}
+
+impl Adapters {
+    /// No aliases: only the built-in schemes.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Let `scheme` stand for `dialect`.
+    #[must_use]
+    pub fn alias(mut self, scheme: &str, dialect: Dialect) -> Self {
+        let scheme = scheme.to_ascii_lowercase();
+        self.aliases.retain(|(s, _)| *s != scheme);
+        self.aliases.push((scheme, dialect));
+        self
+    }
+
+    fn get(&self, scheme: &str) -> Option<Dialect> {
+        self.aliases
+            .iter()
+            .find(|(s, _)| s.eq_ignore_ascii_case(scheme))
+            .map(|(_, d)| *d)
     }
 }
 

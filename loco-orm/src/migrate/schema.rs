@@ -226,6 +226,8 @@ pub struct ColumnBuilder {
     pub(crate) def: ColumnDef,
     index: bool,
     typed: bool,
+    /// `if_not_exists`: skip the add when the column is already there (`change_table`).
+    skip_if_present: bool,
     errors: Vec<String>,
 }
 
@@ -342,6 +344,7 @@ impl ColumnBuilder {
             def: ColumnDef::new(name, ty),
             index: false,
             typed: true,
+            skip_if_present: false,
             errors: Vec::new(),
         }
     }
@@ -350,6 +353,13 @@ impl ColumnBuilder {
         let mut column = Self::new(name, ColType::Text);
         column.typed = false;
         column
+    }
+
+    /// `if_not_exists: true` on a `change_table` column: does nothing when the column is
+    /// already there (PostgreSQL `ADD COLUMN IF NOT EXISTS`), and so does its inverse then.
+    pub const fn if_not_exists(&mut self) -> &mut Self {
+        self.skip_if_present = true;
+        self
     }
 
     fn set_type(&mut self, ty: ColType) -> &mut Self {
@@ -1398,7 +1408,7 @@ enum TableItem {
     RemoveMorph(usize),
     RemoveReference(usize),
     RemoveTimestamps(usize),
-    Remove(String),
+    Remove(String, bool),
     Rename(String, String),
     RenameIndex(String, String),
     Change(usize),
@@ -1549,7 +1559,7 @@ impl TableBuilder {
                     set.remove(&m.kind.def.name);
                     set.remove(&m.id.def.name);
                 }
-                TableItem::Remove(name) => {
+                TableItem::Remove(name, _) => {
                     set.remove(name);
                 }
                 TableItem::Rename(from, to) => {
@@ -1992,7 +2002,13 @@ impl TableBuilder {
 
     /// `change_table` only: remove a column (irreversible).
     pub fn remove(&mut self, name: &str) {
-        self.items.push(TableItem::Remove(name.to_owned()));
+        self.items.push(TableItem::Remove(name.to_owned(), false));
+    }
+
+    /// `change_table` only: remove a column if it exists (Rails `t.remove(.., if_exists: true)`);
+    /// does nothing when it is not there. Irreversible.
+    pub fn remove_if_exists(&mut self, name: &str) {
+        self.items.push(TableItem::Remove(name.to_owned(), true));
     }
 
     /// `change_table` only: rename a column.
@@ -2110,7 +2126,7 @@ impl TableBuilder {
                 | TableItem::RemoveMorph(_)
                 | TableItem::RemoveReference(_)
                 | TableItem::RemoveTimestamps(_)
-                | TableItem::Remove(_)
+                | TableItem::Remove(..)
                 | TableItem::Rename(..)
                 | TableItem::RenameIndex(..)
                 | TableItem::Change(_)
@@ -2201,8 +2217,9 @@ impl TableBuilder {
                     exclusion_op(&self.exclusions[*i], *add, *by_name)
                 }
                 TableItem::Column(i) => {
+                    let skip = self.columns[*i].skip_if_present;
                     let (column, index) = self.columns[*i].finish(table, errors);
-                    add_column_op(table, column, index, false)
+                    add_column_op(table, column, index, skip)
                 }
                 TableItem::Reference(i) => {
                     let reference = &self.references[*i];
@@ -2226,7 +2243,7 @@ impl TableBuilder {
                 }
                 TableItem::ValidateCheck(name) => validate_check_op(table, name),
                 TableItem::ValidateConstraint(name) => validate_constraint_op(table, name),
-                TableItem::Remove(name) => remove_column_op(table, name, false),
+                TableItem::Remove(name, skip) => remove_column_op(table, name, *skip),
                 TableItem::Rename(from, to) => rename_column_op(table, from, to),
                 TableItem::RenameIndex(from, to) => rename_index_op(table, from, to),
                 TableItem::Change(i) => self.changes[*i].op(errors),
