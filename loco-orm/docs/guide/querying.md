@@ -10082,3 +10082,18 @@ Post::query().distinct_on(Post::author).order_by(Post::score.desc()).all(&db).aw
 ## 428. Range text and time zones (EA, D712-D714)
 
 `PgRange<T>` parses and prints PostgreSQL range text: `"[1,10)".parse::<PgRange<i32>>()`. An empty string is `PgRange::Empty`; malformed text and an excluded lower bound are a typed `ParseError`; quoted bounds follow PostgreSQL. `PgRange<DateTime<FixedOffset>>` is a `tstzrange` and reads back at offset zero (the instant is kept). A typed range default dumps as `default_sql("'[1,10)'")` and round-trips.
+
+## §312 Encrypted attributes by name, listeners and dump/load
+
+```rust
+// look an encrypted column up by name; deterministic encryption is applied to the comparison
+let col = Book::column_named("name").expect("column");
+let rows = Book::query().filter(col.eq_text("Dune")).all(&db).await?;
+
+// be told when a model's encrypted attributes are first declared
+loco_orm::encryption::on_encrypted_attribute_declared(|table, column| println!("{table}.{column}"));
+
+// a record round-trips through serde with encrypted attributes still encrypted
+let dump = serde_json::to_string(&record)?;
+let loaded: Record = serde_json::from_str(&dump)?;
+```

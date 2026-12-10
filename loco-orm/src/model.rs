@@ -5,12 +5,12 @@ use std::fmt::Debug;
 use std::future::Future;
 use std::hash::Hash;
 
-use crate::ast::Node;
+use crate::ast::{BinOp, Node};
 use crate::driver::Row;
 pub use crate::error::Op;
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Primary, Suits, WriteKind};
-use crate::expr::IntoCond;
+use crate::expr::{Cond, IntoCond};
 use crate::load::{LoadSet, Relation};
 use crate::query::{Lockable, Page, Query};
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
@@ -569,6 +569,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The current value of every column, in `COLUMNS` order.
     #[doc(hidden)]
     fn __binds(&self) -> Vec<Bind>;
+
+    /// The column called `name`, looked up at run time (Rails `find_by("name" => ..)`); see
+    /// [`DynColumn`].
+    #[must_use]
+    fn column_named(name: &str) -> Option<DynColumn<Self>> {
+        DynColumn::named(name)
+    }
 
     /// The names of the encrypted columns (Rails `encrypted_attributes`).
     #[must_use]
@@ -2018,4 +2025,87 @@ where
         joinable,
     )
     .await
+}
+
+// ---- A column looked up by name at run time (D981) ----
+//
+// Rails `find_by("name" => ..)`: the one string-keyed door into the typed query API. An encrypted
+// column is compared with every form the value may be stored in (current scheme, previous schemes,
+// clear text), as Rails' `ExtendedDeterministicQueries`.
+
+/// One column of `M`, found by its name.
+pub struct DynColumn<M: Model> {
+    info: &'static ColumnInfo,
+    _model: std::marker::PhantomData<fn() -> M>,
+}
+
+impl<M: Model> Clone for DynColumn<M> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<M: Model> Copy for DynColumn<M> {}
+
+impl<M: Model> std::fmt::Debug for DynColumn<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "DynColumn({}.{})", M::TABLE, self.info.name)
+    }
+}
+
+impl<M: Model> DynColumn<M> {
+    /// The column named `name` (its database name or its field name), or `None`.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        M::COLUMNS
+            .iter()
+            .find(|c| c.name == name || c.field == name)
+            .map(|info| Self {
+                info,
+                _model: std::marker::PhantomData,
+            })
+    }
+
+    /// The column's database name.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        self.info.name
+    }
+
+    /// What is known about the column.
+    #[must_use]
+    pub fn info(&self) -> &'static ColumnInfo {
+        self.info
+    }
+
+    /// `column = value` for a text value, as `find_by("name" => "Dune")` writes it.
+    #[must_use]
+    pub fn eq_text(self, value: &str) -> Cond<M> {
+        self.eq(value.to_owned())
+    }
+
+    /// `column = value`. On an encrypted column `value` is the plaintext and the condition matches
+    /// every stored form of it.
+    #[must_use]
+    pub fn eq<V: SqlType>(self, value: V) -> Cond<M> {
+        let column = Node::column(M::TABLE, self.info.name);
+        let bind = value.to_bind();
+        if let (Some(encrypted), Bind::Text(plain)) = (self.info.encryption, &bind) {
+            let mut forms = (encrypted.stored_forms)(plain);
+            return match forms.len() {
+                0 => Cond::never(),
+                1 => Cond::from_node(
+                    column.binary(BinOp::Eq, Node::Bind(Bind::Text(forms.remove(0)))),
+                ),
+                _ => Cond::from_node(Node::In {
+                    expr: Box::new(column),
+                    list: forms
+                        .into_iter()
+                        .map(|t| Node::Bind(Bind::Text(t)))
+                        .collect(),
+                    negated: false,
+                }),
+            };
+        }
+        Cond::from_node(column.binary(BinOp::Eq, Node::Bind(bind)))
+    }
 }

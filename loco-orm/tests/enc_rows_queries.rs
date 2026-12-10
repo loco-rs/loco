@@ -718,6 +718,27 @@ both!(
     finds_encrypted
 );
 
+/// `find_by("name" => "Dune")`: the column is looked up by its name (coordinator ruling, D980).
+async fn string_attribute_names(db: &Db) {
+    unencrypted_book(db, "Dune").await;
+    encrypted_book(db, "Dune").await;
+    let name = EncryptedBook::column_named("name").expect("a column called name");
+    let found = EncryptedBook::filter(name.eq_text("Dune"))
+        .all(db)
+        .await
+        .unwrap();
+    assert_eq!(found.len(), 2);
+    assert!(EncryptedBook::column_named("nope").is_none());
+    assert!(EncryptedBook::find_by(name.eq_text("Other"), db)
+        .await
+        .unwrap()
+        .is_none());
+}
+both!(
+    encryption__extended_deterministic_queries__test_works_well_with_string_attribute_names,
+    string_attribute_names
+);
+
 async fn downcased(db: &Db) {
     DowncaseBook::new()
         .name(Some(Encrypted::new("Dune")))
@@ -861,3 +882,30 @@ both!(
     encryption__extended_deterministic_queries__test_if_support_unencrypted_data_config_is_disabled_but_support_unencrypted_data_is_opted_in_at_an_attribute_level_can_find_encrypted_data,
     cfg_off_opted_in_finds_encrypted
 );
+
+#[model(table = "er_queries_listener_books")]
+pub struct ListenerBook {
+    pub id: Id<ListenerBook>,
+    pub isbn: Option<Encrypted<BookDet>>,
+}
+
+static DECLARED: std::sync::Mutex<Vec<(&'static str, &'static str)>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// A listener hears each encrypted column of a model once, when the model is registered
+/// (coordinator ruling, D980).
+#[test]
+fn encryption__configurable__test_can_add_listeners_that_will_get_invoked_when_declaring_encrypted_attributes(
+) {
+    loco_orm::encryption::on_encrypted_attribute_declared(|table, attribute| {
+        DECLARED.lock().unwrap().push((table, attribute));
+    });
+    loco_orm::encryption::declare_encrypted_attributes::<ListenerBook>();
+    loco_orm::encryption::declare_encrypted_attributes::<ListenerBook>();
+    let heard = DECLARED.lock().unwrap();
+    let mine: Vec<_> = heard
+        .iter()
+        .filter(|(t, _)| *t == "er_queries_listener_books")
+        .collect();
+    assert_eq!(mine, vec![&("er_queries_listener_books", "isbn")]);
+}

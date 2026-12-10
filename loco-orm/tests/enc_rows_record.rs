@@ -1411,3 +1411,32 @@ async fn encryption__encryptable_record__test_encrypts_attribute_data() {
     })
     .await;
 }
+
+/// Rails `Marshal.load(Marshal.dump(book)) == book`: here the record's encrypted attributes go
+/// through serde, stay ciphertext in the dump, and decrypt again on load (coordinator ruling,
+/// D980).
+#[test]
+fn encryption__encryptable_record__test_can_dump_and_load_records_that_use_encryption() {
+    #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq)]
+    struct Dumped {
+        id: i64,
+        name: Encrypted<Det>,
+        body: Option<Encrypted<Rand>>,
+    }
+    let book = Dumped {
+        id: 1,
+        name: Encrypted::new("Dune"),
+        body: Some(Encrypted::new("a long body")),
+    };
+    let dump = serde_json::to_string(&book).unwrap();
+    assert!(!dump.contains("Dune") && !dump.contains("a long body"));
+    assert!(Encrypted::<Det>::is_encrypted(
+        serde_json::from_str::<serde_json::Value>(&dump).unwrap()["name"]
+            .as_str()
+            .unwrap()
+    ));
+    assert_eq!(serde_json::from_str::<Dumped>(&dump).unwrap(), book);
+    // A dump whose ciphertext was tampered with does not load.
+    let broken = dump.replacen("\"name\":\"", "\"name\":\"x", 1);
+    assert!(serde_json::from_str::<Dumped>(&broken).is_err());
+}
