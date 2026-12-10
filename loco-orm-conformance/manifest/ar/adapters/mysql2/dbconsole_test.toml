@@ -12,6 +12,7 @@ ruby = "test_mysql"
 class = "ActiveRecord::ConnectionAdapters::Mysql2DbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__mysql2__dbconsole__test_mysql_full"
@@ -21,6 +22,7 @@ ruby = "test_mysql_full"
 class = "ActiveRecord::ConnectionAdapters::Mysql2DbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__mysql2__dbconsole__test_mysql_include_password"
@@ -30,6 +32,7 @@ ruby = "test_mysql_include_password"
 class = "ActiveRecord::ConnectionAdapters::Mysql2DbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"
 
 [[test]]
 id = "adapters__mysql2__dbconsole__test_mysql_can_use_alternative_cli"
@@ -39,3 +42,4 @@ ruby = "test_mysql_can_use_alternative_cli"
 class = "ActiveRecord::ConnectionAdapters::Mysql2DbConsoleTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2704"

@@ -463,7 +463,7 @@ area = "fixtures"
 ruby = "test_resets_to_min_pk_with_specified_pk_and_sequence"
 class = "FixturesResetPkSequenceTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_resets_to_min_pk_with_default_pk_and_sequence"
@@ -472,7 +472,7 @@ area = "fixtures"
 ruby = "test_resets_to_min_pk_with_default_pk_and_sequence"
 class = "FixturesResetPkSequenceTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_create_fixtures_resets_sequences_when_not_cached"
@@ -886,7 +886,7 @@ area = "fixtures"
 ruby = "test_populates_timestamp_columns"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_does_not_populate_timestamp_columns_if_model_has_set_record_timestamps_to_false"
@@ -895,7 +895,7 @@ area = "fixtures"
 ruby = "test_does_not_populate_timestamp_columns_if_model_has_set_record_timestamps_to_false"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_populates_all_columns_with_the_same_time"
@@ -904,7 +904,7 @@ area = "fixtures"
 ruby = "test_populates_all_columns_with_the_same_time"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_only_populates_columns_that_exist"
@@ -913,7 +913,7 @@ area = "fixtures"
 ruby = "test_only_populates_columns_that_exist"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_preserves_existing_fixture_data"
@@ -931,7 +931,7 @@ area = "fixtures"
 ruby = "test_generates_unique_ids"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_automatically_sets_primary_key"
@@ -940,7 +940,7 @@ area = "fixtures"
 ruby = "test_automatically_sets_primary_key"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_preserves_existing_primary_key"
@@ -958,7 +958,7 @@ area = "fixtures"
 ruby = "test_resolves_belongs_to_symbols"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_ignores_belongs_to_symbols_if_association_and_foreign_key_are_named_the_same"
@@ -967,7 +967,7 @@ area = "fixtures"
 ruby = "test_ignores_belongs_to_symbols_if_association_and_foreign_key_are_named_the_same"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_supports_join_tables"
@@ -976,7 +976,7 @@ area = "fixtures"
 ruby = "test_supports_join_tables"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_supports_timestamps_in_join_tables"
@@ -985,7 +985,7 @@ area = "fixtures"
 ruby = "test_supports_timestamps_in_join_tables"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_supports_inline_habtm"
@@ -994,7 +994,7 @@ area = "fixtures"
 ruby = "test_supports_inline_habtm"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_supports_inline_habtm_with_specified_id"
@@ -1003,7 +1003,7 @@ area = "fixtures"
 ruby = "test_supports_inline_habtm_with_specified_id"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_supports_yaml_arrays"
@@ -1012,7 +1012,7 @@ area = "fixtures"
 ruby = "test_supports_yaml_arrays"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_strips_defaults_key"
@@ -1021,7 +1021,7 @@ area = "fixtures"
 ruby = "test_strips_DEFAULTS_key"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_supports_label_interpolation"
@@ -1030,7 +1030,7 @@ area = "fixtures"
 ruby = "test_supports_label_interpolation"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_supports_label_string_interpolation"
@@ -1039,7 +1039,7 @@ area = "fixtures"
 ruby = "test_supports_label_string_interpolation"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_supports_label_interpolation_for_integer_label"
@@ -1048,7 +1048,7 @@ area = "fixtures"
 ruby = "test_supports_label_interpolation_for_integer_label"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_supports_polymorphic_belongs_to"
@@ -1057,7 +1057,7 @@ area = "fixtures"
 ruby = "test_supports_polymorphic_belongs_to"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_only_generates_a_pk_if_necessary"
@@ -1066,7 +1066,7 @@ area = "fixtures"
 ruby = "test_only_generates_a_pk_if_necessary"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_supports_sti"

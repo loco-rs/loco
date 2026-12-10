@@ -32,17 +32,11 @@ async fn adapters__postgresql__enum__test_drop_enum() {
     let first = m
         .apply(|s| s.drop_enum("unused", Vec::<String>::new()))
         .await;
-    check(
-        "L180",
-        &mig::returned(first.is_ok(), empty_result()),
-    );
+    check("L180", &mig::returned(first.is_ok(), empty_result()));
     let second = m
         .apply(|s| s.drop_enum_if_exists("unused", Vec::<String>::new()))
         .await;
-    check(
-        "L184",
-        &mig::returned(second.is_ok(), empty_result()),
-    );
+    check("L184", &mig::returned(second.is_ok(), empty_result()));
     let third = m
         .apply(|s| s.drop_enum("unused", Vec::<String>::new()))
         .await;
@@ -98,7 +92,7 @@ async fn adapters__postgresql__enum__test_enum_type_explicit_schema() {
         s.create_schema("test_schema");
         s.create_enum("test_schema.mood_in_other_schema", ["sad", "ok", "happy"]);
         s.create_table("test_schema.postgresql_enums_in_other_schema", |t| {
-                t.id();
+            t.id();
             t.enum_native("current_mood", "test_schema.mood_in_other_schema");
         });
     })
@@ -116,9 +110,6 @@ async fn adapters__postgresql__enum__test_enum_type_explicit_schema() {
             s.drop_enum("test_schema.mood_in_other_schema", ["sad", "ok", "happy"]);
         })
         .await;
-    check(
-        "L231",
-        &mig::returned(dropped.is_ok(), empty_result()),
-    );
+    check("L231", &mig::returned(dropped.is_ok(), empty_result()));
     clean(&m).await;
 }

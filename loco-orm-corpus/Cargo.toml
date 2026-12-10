@@ -805,7 +805,6 @@ path = "apps/dependentx2/src/main.rs"
 name = "decimalx"
 path = "apps/decimalx/src/main.rs"
 
-
 [[bin]]
 name = "validatesx3"
 path = "apps/validatesx3/src/main.rs"
