@@ -33,3 +33,4 @@ mod sqlite3_virtual_column;
 mod postgresql_invertible_migration;
 mod postgresql_extension_migration;
 mod postgresql_change_schema;
+mod postgresql_schema;
