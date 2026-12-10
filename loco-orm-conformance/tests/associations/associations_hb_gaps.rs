@@ -284,7 +284,7 @@ async fn associations__join_model__test_create_associate_when_adding_to_has_many
     async fn wrong(tx: &Transaction<'_>) -> (Option<Id<Tag>>, Option<Id<PostTagging>>) {
         let post = Post::find(2, tx).await.unwrap();
         let tags = post.related(Post::tags).all(tx).await.unwrap();
-        let taggings: Vec<PostTagging> = post.related(Post::taggings).all(tx).await.unwrap();
+        let taggings = crate::common::models_of(post.related(Post::taggings).all(tx).await.unwrap());
         (
             tags.iter().find(|t| *t.id.get() <= 0).map(|t| t.id),
             taggings.iter().find(|t| *t.id.get() <= 0).map(|t| t.id),

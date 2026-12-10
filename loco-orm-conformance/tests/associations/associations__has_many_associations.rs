@@ -2136,7 +2136,10 @@ mod sti {
             .await
             .unwrap();
         let rows = post.related(SubStiPost::taggings).all(&tx).await;
-        check("L2633", &relation("Tagging", &rows));
+        check(
+            "L2633",
+            &relation("Tagging", &rows.map(crate::common::models_of)),
+        );
     }
 
     /// `Namespaced::Firm.joins(:clients).group(..).select(.. COUNT(clients.id) AS num_clients)`;

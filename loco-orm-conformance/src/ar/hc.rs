@@ -94,7 +94,7 @@ impl From<Id<crate::ar::assoc::t1::Author>> for Thing {
 
 /// The polymorphic kind is the struct's name (`Post`), so these two live in their own module.
 pub mod img {
-    use super::{Reader, Tagging};
+    use super::{tagging, Reader, Tagging};
     use loco_orm::prelude::*;
 
     /// `Image`: `belongs_to :imageable, polymorphic: true, foreign_key: :imageable_identifier,

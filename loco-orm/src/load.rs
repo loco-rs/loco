@@ -2573,6 +2573,13 @@ impl<R: Relation, A: 'static, X: Load<R::Source>> AdoptHead<R::Source, X> for Wi
     }
 }
 
+impl<P: MorphSeed<S>, S: Model, X: Load<P::Target>> AdoptHead<P::Target, X> for SeededMorph<P, S> {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
 impl<I: Relation, X: Load<I::Source>> AdoptHead<I::Source, X> for Seeded<I> {
     type Out = X;
     fn adopt(&self, added: X) -> X {

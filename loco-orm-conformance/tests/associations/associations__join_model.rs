@@ -415,7 +415,7 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let tagging = welcome.related(Post::tagging).first(&tx).await.unwrap();
-    check("L211", &tagging);
+    check("L211", &tagging.clone().map(crate::common::model_of));
     let stored = Tagging::find(tagging.unwrap().id.into_inner(), &tx)
         .await
         .unwrap();
@@ -430,7 +430,12 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_destroy(
     check("L217", &Tagging::query().count(&tx).await.unwrap());
     check(
         "L219",
-        &welcome.related(Post::tagging).first(&tx).await.unwrap(),
+        &welcome
+            .related(Post::tagging)
+            .first(&tx)
+            .await
+            .unwrap()
+            .map(crate::common::model_of),
     );
 }
 #[tokio::test]
@@ -794,7 +799,11 @@ async fn associations__join_model__test_has_many_through_join_model_with_conditi
         "L352",
         &relation(
             "Tagging",
-            &welcome.related(Post::invalid_taggings).all(&tx).await,
+            &welcome
+                .related(Post::invalid_taggings)
+                .all(&tx)
+                .await
+                .map(crate::common::models_of),
         ),
     );
     check(
@@ -1210,7 +1219,7 @@ async fn associations__join_model__test_polymorphic_belongs_to() {
         .await
         .unwrap()
         .unwrap();
-    no_queries!("L667", post.taggings().first().map(|t| t.taggable()));
+    no_queries!("L667", post.taggings().first().map(|t| t.taggable::<loco_orm::__private::Here, _>()));
 }
 
 // `Tagging.all.merge!(includes: :taggable, where: ["taggable_type != ?", "FakeModel"])`: the

@@ -816,6 +816,13 @@ pub fn scoped<M: Model, S>(
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
+    /// The same query without its load list: what is read comes back as plain records, without
+    /// the owner a relation's inverse would have seeded.
+    #[must_use]
+    pub fn unloaded(self) -> Query<M, S, ()> {
+        Query { ast: self.ast, loads: (), create_with: self.create_with, _marker: PhantomData }
+    }
+
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast
     }
@@ -3500,6 +3507,23 @@ impl<M: Writable, S> Query<M, S, ()> {
     }
 }
 
+impl<M: Writable + Keyed, S, L> Query<M, S, L> {
+    /// The first matching row, or the row `new` creates through this query; `true` when
+    /// it was created (Rails `first_or_create`, `find_or_create_by`). The row is the record
+    /// itself, whatever the query was set to load.
+    pub async fn first_or_create<E, N>(self, new: N, db: &E) -> Result<(M, bool)>
+    where
+        E: Executor + Suits<M::Write>,
+        N: PartialRow<M>,
+    {
+        let this = self.unloaded();
+        match this.clone().first(db).await? {
+            Some(found) => Ok((found, false)),
+            None => this.create(new, db).await.map(|made| (made, true)),
+        }
+    }
+}
+
 impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// Load the matching rows and update each one through its own `update`, callbacks
     /// included (Rails `relation.update(attrs)`); `change` receives each row's changeset and
@@ -3550,19 +3574,6 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
             stored.push(changes.update(db).await?);
         }
         Ok(stored)
-    }
-
-    /// The first matching row, or the row `new` creates through this query; `true` when
-    /// it was created (Rails `first_or_create`, `find_or_create_by`).
-    pub async fn first_or_create<E, N>(self, new: N, db: &E) -> Result<(M, bool)>
-    where
-        E: Executor + Suits<M::Write>,
-        N: PartialRow<M>,
-    {
-        match self.clone().first(db).await? {
-            Some(found) => Ok((found, false)),
-            None => self.create(new, db).await.map(|made| (made, true)),
-        }
     }
 
     /// The first row matching `condition`, else a row created from `new` (the scope of
