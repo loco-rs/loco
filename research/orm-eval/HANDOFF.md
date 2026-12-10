@@ -108,7 +108,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | CB | 7663beebb | |
 | AH | c81b37f04 | |
 | QR | 67998f905 | adds tools/shard.sh |
-| CO | bc861ba5f | |
+| CO | ae6045388, pending dup-check (D1622-D1624: char(n) statement-cache fix in driver/postgres.rs, commerce race ids masked, so_features stack overflow; social flake under investigation) | |
 | MG | latest | |
 | CW | 8e367b74d (b159); 34aa62404 D1510 kpi15 settle fix for b160 | |
 | CM | f5001847a (b159); 2ba0fae04 KPI12 2-way 2414/7650, 3-way 356/4140, M40 mask fix, for b160 | |
