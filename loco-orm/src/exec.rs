@@ -200,6 +200,7 @@ pub struct ConnectOptions {
     shared_cache: bool,
     statement_cache_capacity: usize,
     row_buffer_size: Option<usize>,
+    lazy_pool: bool,
     copy_threshold: Option<Option<usize>>,
     client_timeout: Option<Duration>,
     replica_url: Option<String>,
@@ -240,6 +241,7 @@ impl ConnectOptions {
             shared_cache: false,
             statement_cache_capacity: 100,
             row_buffer_size: None,
+            lazy_pool: false,
             copy_threshold: None,
             client_timeout: None,
             replica_url: None,
@@ -547,6 +549,15 @@ impl ConnectOptions {
         } else if self.statement_cache_capacity == 0 {
             self.statement_cache_capacity = 100;
         }
+        self
+    }
+
+    /// Build the pool as Rails does: no connection is kept open after the first check and the pool
+    /// is not active, so `min_connections` slots are made only by `connection_pool().prepopulate()`
+    /// once it is (`activate`), as Rails' reaper does. Default off: connecting opens the minimum at once.
+    #[must_use]
+    pub const fn lazy_pool(mut self, on: bool) -> Self {
+        self.lazy_pool = on;
         self
     }
 
@@ -1578,6 +1589,7 @@ impl Db {
             row_buffer_size: options.row_buffer_size.unwrap_or(50),
             copy_threshold: options.copy_threshold.unwrap_or(Some(5000)),
             client_timeout: options.client_timeout,
+            lazy: options.lazy_pool,
         };
         if let Some(age) = config.max_lifetime {
             config.max_lifetime = Some(jittered(age, options.max_age_jitter));

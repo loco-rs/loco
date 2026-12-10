@@ -121,6 +121,8 @@ pub struct PoolConfig {
     pub client_timeout: Option<Duration>,
     /// SQLite: rows buffered between a connection's worker thread and the caller.
     pub row_buffer_size: usize,
+    /// Rails' pool: nothing kept open after the first check, not active (see `ConnectOptions::lazy_pool`).
+    pub lazy: bool,
 }
 
 /// SQLite `journal_mode`.
