@@ -649,11 +649,17 @@ fn create_table(
         items.push(inline_foreign_key(fk, dialect)?);
     }
     for check in &def.checks {
-        items.push(format!(
-            "CONSTRAINT {} CHECK ({})",
-            quote(&check.name),
-            check.sql
-        ));
+        // Rails' sqlite3 adapter reads a check back from the table's SQL with
+        // `CONSTRAINT\s+(?<name>\w+)\s+CHECK`, so it writes (and must find) the name unquoted.
+        let name = if dialect == Dialect::Sqlite
+            && !check.name.is_empty()
+            && check.name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
+            check.name.clone()
+        } else {
+            quote(&check.name)
+        };
+        items.push(format!("CONSTRAINT {name} CHECK ({})", check.sql));
     }
     if !inline.is_empty() && items.is_empty() {
         // No parenthesised body to put the clause in.
@@ -1703,7 +1709,8 @@ mod tests {
             pg.contains(r#"CONSTRAINT "posts_user_fk" FOREIGN KEY"#),
             "{pg}"
         );
-        assert!(sqlite.contains(r#"CONSTRAINT "posts_ck" CHECK (user_id > 0)"#));
+        // Rails' sqlite3 adapter writes (and reads back) a check name unquoted.
+        assert!(sqlite.contains("CONSTRAINT posts_ck CHECK (user_id > 0)"));
         assert!(pg.contains(r#"CONSTRAINT "posts_ck" CHECK (user_id > 0)"#));
     }
 

@@ -749,3 +749,6 @@ path = "apps/calcx3/src/main.rs"
 name = "attrtypes2"
 path = "apps/attrtypes2/src/main.rs"
 
+[[bin]]
+name = "schemadumpx"
+path = "apps/schemadumpx/src/main.rs"

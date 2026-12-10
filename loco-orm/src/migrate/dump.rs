@@ -813,6 +813,9 @@ impl DumpColumn {
         let mut tail = String::new();
         let mut call = match &self.ty {
             DumpType::Boolean => format!("t.boolean({n})"),
+            // Rails' sqlite3 adapter reads a `smallint` column as a plain `integer` (no limit), so its
+            // `schema.rb` says `t.integer`; PostgreSQL keeps `limit: 2`.
+            DumpType::SmallInt if dialect == Dialect::Sqlite => format!("t.integer({n})"),
             DumpType::SmallInt => format!("t.small_integer({n})"),
             DumpType::Integer(None)
                 if dialect == Dialect::Sqlite
