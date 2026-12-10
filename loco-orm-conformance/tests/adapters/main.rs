@@ -19,6 +19,7 @@ mod pg_connection;
 mod pg_datatype;
 mod pg_numbers;
 mod pg_quoting;
+mod pg_quoting_names;
 mod pg_uuid;
 mod postgresql_array;
 mod postgresql_enum;

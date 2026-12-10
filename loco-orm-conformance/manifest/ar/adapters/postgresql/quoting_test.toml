@@ -77,7 +77,9 @@ area = "adapters"
 ruby = "test_quote_rational"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+decision = "D2516"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_range"
@@ -107,7 +109,9 @@ area = "adapters"
 ruby = "test_quote_table_name_with_spaces"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+decision = "D2516"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_string"
@@ -127,7 +131,9 @@ area = "adapters"
 ruby = "test_quote_column_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+decision = "D2516"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_table_name"
@@ -136,7 +142,9 @@ area = "adapters"
 ruby = "test_quote_table_name"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "na(R15)"
+status = "port"
+decision = "D2516"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_raise_when_int_is_wider_than_64bit"

@@ -132,6 +132,7 @@ const NAMES: &[Names] = &[
     ),
     ("comments", "label", &[(0, "default"), (1, "child")]),
     ("companies", "status", &[(0, "active"), (1, "suspended")]),
+    ("parrots", "breed", &[(0, "african"), (1, "australian")]),
 ];
 
 /// `enum :col, { label: nil }`: the label Rails prints for a NULL column (`book.rb`:

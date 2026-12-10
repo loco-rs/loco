@@ -5,10 +5,12 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | # | Decision | Reason |
 |---|---|---|
 | D2704 | XH | three PG SQLWarning rows ported (after D1956); the 20 dbconsole rows stay na(R14) with this decision | decisions/D2704.md |
+| D2310 | XD | compile-fail goal: all 336 rows have a probe that ran green; stale p4_required_set_twice removed (D1916), ab_numericality_text re-blessed, 3 pg-range rows tagged | decisions/D2310.md |
 | D2703 | XH | PG `db_warnings_action` rows ported (6 of postgresql_adapter_test); 3 more wait for a `SQLWarning` mapping in the protected mappings.toml | decisions/D2703.md |
 | D2309 | XD | verify 127 red slice: arel equivalence entries follow D2303/D1943, guide examples, migration ports follow D1934/D2201/D2202, whole decimals exact on SQLite (D1883 regression) | decisions/D2309.md |
 | D3201 | XM | adapter truncate / truncate_tables / reset_pk_sequence / disable_referential_integrity rows ported against traces (5 rows) | decisions/D3201.md |
 | D3202 | XM | inherited_test filter_attributes rows ported (2 rows); gaps_be stubs removed | decisions/D3202.md |
+| D1958 | coord | array_text ranks with pg_value in layers.py | decisions/D1958.md |
 | D1957 | coord | Minitest::Assertion maps to a failed query_assertions check (label failed) | decisions/D1957.md |
 | D1956 | coord | ActiveRecord::SQLWarning maps to Error::Warning | decisions/D1956.md |
 | D1955 | coord | map PG driver error classes (unique, not-null, FK, truncation, out of range) | decisions/D1955.md |
