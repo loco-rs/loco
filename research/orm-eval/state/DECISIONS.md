@@ -2296,3 +2296,9 @@ New app `loco-orm-corpus/apps/fleet` (dup-check: no `fleet` app existed). 12 ste
 ## D1619 (CO): custom ranges are `SqlType` and `RangeOps` columns
 `RangeSubtype` now requires `SqlType`, and `CustomRange<R>` implements `SqlType` by delegating to its subtype and joins the `column_values!` list, so `contains_value`, `lower_bound` and friends work on `PgRange<CustomRange<R>>` columns, not only the built-in subtypes. Test: `d1617_fleet_ops.rs`.
 | D979 | RF | Encryption deferred bucket ported as verbatim-id per-row tests (enc_rows_*.rs); protected mode, TextCodec/ContentCodec, stored_forms unique check; impossible-by-type rows listed not marked | decisions/D979.md |
+
+## D1620 (CO): lms quiz_attempts key-order diff was the Ruby literal, not the encoder
+The L06 document on the AR side listed `meta` first, while the Loco `json!` writes `q1,q2,q3,meta`. With D1036 (`preserve_order`) both sides keep insertion order, so the encoder was right; the Ruby step was reordered to match. No corpus-side compare hack.
+
+## D1621 (CO): workspace clippy `--all-targets --all-features -D warnings` is 0
+Fixed in code (type aliases for `type_complexity`, let-chains, dead code removed, redundant clones dropped). Only allows: `wrong_self_convention` on the `PathOps`/`XmlText` predicate-style DSL traits in `pg_func.rs` (public names `is_closed`, `is_open`, `is_well_formed_xml`) and `result_large_err` on two test handlers (`http_error_derive.rs`, `controller/middlewares.rs`), each with a reason comment. No crate-level allows.
