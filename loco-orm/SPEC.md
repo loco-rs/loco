@@ -3597,3 +3597,8 @@ Encryption compile_fail rows (RF, D980): seven impossible-by-type rows are `test
 Encrypted string attribute names (RF, D981): `Model::column_named(name)` returns a `DynColumn` whose `eq`/`eq_text` apply deterministic encryption.
 Encryption declaration listeners (RF, D981): `on_encrypted_attribute_declared` fires once per encrypted column when first registered.
 Encrypted dump/load (RF, D981): `Encrypted<S>` serializes its ciphertext and deserializes by decrypting.
+Structure dump (ST, D1414): `StructureDump::{search_path,all_schemas,driver_flags}`, `StructureLoad::driver_flags` (flag maps keyed by `Dialect`).
+
+Distinct order columns (ST, D1417): on PostgreSQL a `distinct()` select appends every order expression missing from its select list as `alias_N` (Rails `columns_for_distinct`).
+Truncate (ST, D1418): `DatabaseTasks::{truncate, truncate_tables, truncate_model::<M>}` empty and restart identity for chosen tables.
+- D1420 (ST): array mutation is copy, edit, set: `row.change().tags(edited_copy).update(&db)` is dirty-checked against the record and persisted; `<<` on an attribute stays R17.

@@ -118,6 +118,7 @@ pub use exec::{
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
+pub use exec::{Base, On, Registry, Routed, Scope, ShardKey};
 pub use expr::{
     sanitize_like, Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern,
     RawKey, RowCompare, Sort, Text, Window,

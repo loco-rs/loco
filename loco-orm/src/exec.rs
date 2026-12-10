@@ -20,6 +20,7 @@ use crate::types::{truncate_micros, Timestamp};
 mod cache;
 mod explain;
 mod guard;
+mod routing;
 pub use explain::{
     exec_explain, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload,
     ExplainRegistry, IGNORED_NAMES,
@@ -42,6 +43,7 @@ pub use instrument::{
     TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
+pub use routing::{Base, On, Registry, Routed, Scope, ShardKey};
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
 

@@ -4,6 +4,13 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1419 | ST | pg-bit-string quote row + bad-prepare row pinned (st_pg_bit_prepare) | decisions/D1419.md |
+| D1418 | ST | truncate(table), truncate_tables, truncate_model on DatabaseTasks | decisions/D1418.md |
+| D1417 | ST | SELECT DISTINCT + ORDER BY outside select list: PG adds alias_N columns (columns_for_distinct) | decisions/D1417.md |
+| D1416 | ST | Deferred-backlog audit: deferred-audit.md | decisions/D1416.md |
+| D1415 | ST | pg-geometric bucket is 1 row (hash assignment); typed form is Point's field literal, test only | decisions/D1415.md |
+| D1414 | ST | Structure dump/load: schema_search_path/dump_schemas and per-driver flag maps; the rest was already built (D1003, D890) | decisions/D1414.md |
+| D1413 | ST | Typed role/shard registry: Registry, Scope (nested/per-base role, shard, prevent_writes), Routed; reading implies preventing_writes; no second pool layer | decisions/D1413.md |
 | D1412 | ST | PG stress tests (N+1 count, EXPLAIN, deadlock retry, counters, unique race, lock_version, write skew, cancelled tx); 11 green, no library bug | decisions/D1412.md |
 | D1411 | ST | corpus app `newsdesk` (newsroom name taken): multi-schema, collation, generated cols, deadlock/statement_timeout, error classes; 10 steps 0 diffs sqlite+pg | decisions/D1411.md |
 | D1410 | ST | pg-schema-qualified: model/query table names keep pre-quoted parts whole (`render::expr::table_ref` uses `split_table_name`); qualified habtm + non-ASCII table test; rows stay deferred | decisions/D1410.md |
@@ -1209,6 +1216,7 @@ Done in `loco-orm/src/driver/*` (plus `ConnectOptions` in `exec.rs`, new `driver
 
 | step | sqlite b1 | b2 | b3 | b4 | b5 | pg b1 | b2 | b3 | b4 | b5 |
 |---|---|---|---|---|---|---|---|---|---|---|
+| D1420 | ST | In-place array mutation (`<<`, `[0]=`) has no form; copy-edit-set through the changeset is detected dirty and persisted (test added); `hstore[]` columns unbuilt | decisions/D1420.md |
 | baseline | 83 | 443 | 367 | 358 | 5011 | 120 | 262 | 468 | 440 | 5224 |
 | 1 `test_before_acquire` off | 61 | 429 | 355 | 352 | 5833 | 82 | 224 | 435 | 413 | 5071 |
 | 2 SQLite WAL + NORMAL + Rails pragmas | 62 | 450 | 134 | 79 | 5944 | 80 | 248 | 465 | 416 | 5427 |

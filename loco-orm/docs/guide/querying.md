@@ -10733,6 +10733,7 @@ Three things to know when the column text must equal Rails':
 - Names ending `-sis` pluralize as `-ses` (`Diagnosis` reads `diagnoses`), as in Rails.
 
 Encrypted values compare equal as plaintext only: the stored ciphertext differs from Rails' because the keys are derived with HKDF, not PBKDF2.
+
 ## 304. Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge (ST, D1408)
 
 Rails' `sqlite_rake_test`, `postgresql_rake_test`, `postgresql/active_schema_test` and the two
@@ -11058,3 +11059,88 @@ depth (statements are 1 + relations x depths, not one per node), soft-deleted ro
 paging, joins and unique indexes, a 119-column model, schema drift under `check_schema`, and DDL on
 populated tables. The SQLite migrator refuses to rebuild a table that a raw `execute()` changed
 (`Error::Unsupported`), so order raw triggers after column rebuilds.
+
+## 308. Roles and shards (ST, D1413)
+
+Rails' `connects_to` + `connected_to(role:, shard:)` as values. A `Registry` maps a `Base` (the family of models
+that share a `connects_to`) and a `ShardKey` to a `Db`; the `Db` already owns the writing pool and, with
+`replica_url`, the reading pool, so there is no extra pool layer. A `Scope` is an immutable stack of swaps; each
+call returns a new scope, so nesting is just building on an outer value and nothing needs restoring.
+
+```rust,ignore
+const PRIMARY: Base = Base("primary");
+const SECONDARY: Base = Base("secondary");
+let registry = Registry::new()
+    .connect(PRIMARY, ShardKey::DEFAULT, primary_db)
+    .connect(PRIMARY, ShardKey("one"), primary_one_db)
+    .connect(SECONDARY, ShardKey::DEFAULT, secondary_db);
+
+let scope = Scope::new().role(Role::Writing);                     // everything
+let scope = scope.on(&[PRIMARY]).connected_to(Role::Reading, ShardKey("one")); // one base
+let users = registry.route(PRIMARY, &scope)?;     // Routed: reads the shard-one replica
+User::query().all(&users).await?;                 // fine
+User::new().name("x").create(&users).await;       // Err(Error::ReadOnly): reading implies preventing_writes
+let audit = registry.route(SECONDARY, &scope)?;   // still writing on its default shard
+```
+
+`on(&[A, B])` is `connected_to_many`; `role_preventing(role, bool)` is `connected_to(prevent_writes:)`;
+`prohibit_shard_swapping()` makes a later shard swap on those bases `Error::Configuration("cannot swap ..")`.
+Per-model swapping is choosing which `Routed` you pass to a call. `tests/st_roles.rs` runs the
+`connection_swapping_nested_test` scenarios on SQLite and PostgreSQL.
+
+## 309. Structure dump: schema selection and per-driver flags (ST, D1414)
+
+`structure::dump` / `load_with` take typed options instead of Rails' `ENV` and hashes. Rails' `schema_search_path`
+and `dump_schemas` are `search_path` and `all_schemas`; the hash form of `structure_dump_flags` is `driver_flags`,
+keyed by `Dialect`, where only the entry for the database in use is passed on and another driver's is ignored.
+
+```rust,ignore
+let options = StructureDump {
+    search_path: vec!["public".into(), "audit".into()], // pg_dump -n public -n audit
+    driver_flags: vec![
+        (Dialect::Postgres, vec!["--no-comments".into()]),
+        (Dialect::Sqlite, vec![]),                         // ignored on PostgreSQL
+    ],
+    ..StructureDump::default()
+};
+structure::dump(&url, &path, &options).await?;
+// `schemas: vec![..]` wins over `search_path`; `all_schemas: true` ignores both.
+```
+
+`tests/st_structure_flags.rs` runs the `postgresql_rake_test` flag rows on both dialects; SQLite ignores every
+PostgreSQL-only option.
+
+## §510 DISTINCT with ORDER BY on another column
+
+PostgreSQL refuses `SELECT DISTINCT title ... ORDER BY updater_id`. The renderer adds the order column to the select
+list as `alias_N` (as Rails' `columns_for_distinct` does); decoding ignores the extra column.
+
+```rust
+let titles: Vec<String> = Post::query().distinct().select(Post::title)
+    .order_by(Post::updater_id.desc()).all(&db).await?;
+```
+
+Note that the extra column takes part in the distinct, as it does in Rails.
+
+## §511 Truncating tables
+
+```rust
+DatabaseTasks::truncate_model::<Post>(&db).await?;               // one model's table
+DatabaseTasks::truncate_tables(&db, &["posts", "comments"]).await?; // several at once
+```
+
+PostgreSQL truncates in one statement with `RESTART IDENTITY CASCADE`; SQLite deletes the rows and clears the
+`AUTOINCREMENT` counters. A table with a text primary key just empties.
+
+## 512. Editing an array column (ST, D1420)
+
+Rails' `x.tags << "three"; x.save!` changes the array in place. A record here never changes, so copy the array, edit
+the copy and set it on a changeset; the changeset compares it with the stored row and updates only if it differs.
+
+```rust
+let mut tags = x.tags.clone();
+tags.push("three".to_string());
+let change = x.change().tags(tags);
+assert!(change.is_changed());
+let x = change.update(&db).await?;
+```

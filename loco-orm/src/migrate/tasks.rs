@@ -636,6 +636,29 @@ impl DatabaseTasks {
             .into_iter()
             .filter(|n| n != "schema_migrations" && n != "ar_internal_metadata")
             .collect();
+        Self::truncate_names(db, names).await
+    }
+
+    /// Rails `truncate(table)`: empty one table and reset its identity counter.
+    pub async fn truncate(db: &Db, table: &str) -> Result<()> {
+        Self::truncate_names(db, vec![table.to_owned()])
+            .await
+            .map(drop)
+    }
+
+    /// Rails `truncate_tables(a, b, c)`: empty the named tables together (PostgreSQL in one
+    /// statement, so tables that reference each other do not need an order).
+    pub async fn truncate_tables(db: &Db, tables: &[&str]) -> Result<()> {
+        let names = tables.iter().map(|t| (*t).to_owned()).collect();
+        Self::truncate_names(db, names).await.map(drop)
+    }
+
+    /// The typed form of `truncate(table)`: the model's own table.
+    pub async fn truncate_model<M: crate::model::Model>(db: &Db) -> Result<()> {
+        Self::truncate(db, M::TABLE).await
+    }
+
+    async fn truncate_names(db: &Db, names: Vec<String>) -> Result<Vec<String>> {
         if names.is_empty() {
             return Ok(names);
         }
