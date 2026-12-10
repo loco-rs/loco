@@ -147,7 +147,11 @@ async fn sx05(db: &Db) -> Value {
 
 /// SX06: `select` with `count`.
 async fn sx06(db: &Db) -> Value {
-    let label = Book::query().select(Book::label).count_values(db).await.unwrap();
+    let label = Book::query()
+        .select(Book::label)
+        .count_values(db)
+        .await
+        .unwrap();
     let rows = Book::query().select(Book::label).count(db).await.unwrap();
     let distinct = Book::query()
         .distinct()
@@ -161,7 +165,16 @@ async fn sx06(db: &Db) -> Value {
         .count_values(db)
         .await
         .unwrap();
-    let size = Book::query().select((Book::id, Book::title)).size(db).await.unwrap();
-    let limited = Book::query().select(Book::title).limit(3).count(db).await.unwrap();
+    let size = Book::query()
+        .select((Book::id, Book::title))
+        .size(db)
+        .await
+        .unwrap();
+    let limited = Book::query()
+        .select(Book::title)
+        .limit(3)
+        .count(db)
+        .await
+        .unwrap();
     json!({"size": size, "limited": limited, "label": label, "rows": rows, "distinct_author": distinct, "distinct_label": distinct_label})
 }

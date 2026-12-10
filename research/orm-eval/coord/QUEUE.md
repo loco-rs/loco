@@ -169,8 +169,8 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 143. [DONE] Corpus app "habtmx2": custom join_table, association_foreign_key, delete/destroy/clear on habtm, `<<` duplicates, collection_singular_ids=, habtm with a scope.
 144. [DONE XD, D2308] Corpus app "pluckx": pluck several columns, pick, ids, pluck of an SQL fragment, pluck across a join, typecast of pluck results per adapter, pluck after select / distinct.
 145. [ASSIGNED XJ] Corpus app "countersx2": counter_cache: custom column, reset_counters with touch, update_counters with touch:, counter cache on a polymorphic belongs_to, counter on has_many through.
-146. [ASSIGNED XC] Corpus app "autosavex": autosave: true on has_many/has_one/belongs_to, marked_for_destruction, index_errors: true error keys, validation of autosaved children, autosave on a new parent.
-147. [ASSIGNED XC] Corpus app "nestedx2": accepts_nested_attributes_for limit:, reject_if: :all_blank and a proc, allow_destroy, update_only on has_one, nested ids of another parent (RecordNotFound).
+146. [DONE XC, D2205] Corpus app "autosavex": autosave: true on has_many/has_one/belongs_to, marked_for_destruction, index_errors: true error keys, validation of autosaved children, autosave on a new parent.
+147. [CLOSED XC: covered by the nested app (D1859 N01-N26)] Corpus app "nestedx2": accepts_nested_attributes_for limit:, reject_if: :all_blank and a proc, allow_destroy, update_only on has_one, nested ids of another parent (RecordNotFound).
 148. [ASSIGNED XG] Corpus app "querymethodsx2": in_order_of, excluding, invert_where, rewhere, unscope(where: :col), reorder, regroup, extending, only/except on a relation.
 149. [ASSIGNED XI] Corpus app "enumprefix": enum prefix/suffix (true and named), scopes: false, validate: true (Rails 7.1), default:, instance_methods: false, enum on a string column.
 150. [DONE XB, D2105] Corpus app "txcallbacksx2": after_commit on: [:create, :update], after_save_commit vs after_create_commit ordering, after_rollback, requires_new with callbacks, ActiveRecord::Rollback inside nested blocks, transaction return values.
@@ -187,9 +187,13 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 161. [ASSIGNED XB] Rails wins (XB D2105 finding): `run_after_transaction_callbacks_in_order_defined` (Rails load_defaults 7.1+, true in every new Rails 8.1 app). Add the setting on ConnectOptions/Db; default it to the new-app value (defined order); the corpus Ruby side and conformance set it explicitly so both sides agree. Guide note.
 162. [DONE XF, D2505] Missing feature (XF D2504 finding): a managed `#[timestamp(updated)]`/`created` column may be `Option<Timestamp>` (Rails allows NULL updated_at: cache_key "notes/5" without a stamp); stamping, touch, cache_key and dirty tracking work with it.
 163. [DONE XF, D2506] Corpus app "aggregatesx": average/minimum/maximum over decimals, dates and strings per adapter (result types), calculate with distinct, count(:all) vs count(col) with group + having, sum of an expression, maximum on an empty set, group by two columns.
-164. [ASSIGNED XF] Corpus app "selectx": select with aliases read back as attributes, select across a join exposing extra columns, from(subquery), PG DISTINCT ON, annotate, optimizer_hints, select + count interaction.
+164. [DONE XF, D2507] Corpus app "selectx": select with aliases read back as attributes, select across a join exposing extra columns, from(subquery), PG DISTINCT ON, annotate, optimizer_hints, select + count interaction.
 165. [ASSIGNED XB] Corpus app "associationsx3": has_many with a custom primary_key:, foreign_key on a non-id column, inverse_of on a custom key, belongs_to optional with a custom primary key, has_one with order and scope, collection.reload/reset.
 166. [ASSIGNED XB] Corpus app "asyncx2": load_async with includes, async_count/async_sum/async_pluck/async_pick, load_async in a transaction (sync fallback), promises chained.
+167. [ASSIGNED XC] Corpus app "migrationsx2": change_table bulk: true, rename_index, add_index algorithm: :concurrently (PG), if_not_exists/if_exists on create/drop/add/remove, add_column comment:, reversible blocks and revert of an earlier migration.
+168. [ASSIGNED XC] Corpus app "callbacksx3": halting inside around_* (no yield), after_initialize and after_find order on load/includes, after_touch chains, callbacks with if:/unless: arrays and procs, throw(:abort) in before_destroy with dependent children.
+169. [ASSIGNED XF] Corpus app "wherex": endless/beginless ranges, arrays containing nil, hash conditions keyed by joined table names, where.not over several keys (NAND), where with an enum label, missing/associated with several associations.
+170. [ASSIGNED XF] Corpus app "ordersx": nulls_first/nulls_last, order by hash with direction, order by an association column, in_order_of with nil and filter: false, reverse_order over SQL fragments (IrreversibleOrderError), order by a function.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
