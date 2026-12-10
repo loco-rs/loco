@@ -186,8 +186,9 @@ async fn associated_validation(db: &Db) -> Result<()> {
         .skip_validation()
         .create(db)
         .await?;
-    // A changeset checks the changed columns only; `valid()` checks them all.
-    assert!(bad.clone().change().shop("s").validate().is_ok());
+    // An update validates the whole merged record (D1850, Rails `valid?` on update): the stored
+    // bad `note` fails a changeset that only touches `shop`, as `valid()` does.
+    assert!(bad.clone().change().shop("s").validate().is_err());
     let errors = bad.valid().unwrap_err();
     assert_eq!(
         errors.on(Booking::note).collect::<Vec<_>>(),
