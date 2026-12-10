@@ -124,7 +124,22 @@ type Query =
     sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
 
 fn prepare(statement: Statement) -> Result<Query> {
-    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(statement.sql.shared()));
+    // sqlx caches a prepared statement per connection by its SQL text, so the same text must not
+    // be prepared once with a `text` parameter and again with an untyped one: the cached `text`
+    // statement would be reused for the padded value and never match a `char(n)` column. A
+    // statement with an untyped parameter therefore gets its own text.
+    let untyped = statement
+        .binds
+        .iter()
+        .any(|b| matches!(b, Bind::Text(v) if v.ends_with(' ')));
+    let mut query: Query = if untyped {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "{} /* untyped-params */",
+            statement.sql.shared()
+        )))
+    } else {
+        sqlx::query(sqlx::AssertSqlSafe(statement.sql.shared()))
+    };
     for bind in statement.binds {
         query = match bind {
             Bind::Null(kind) => match kind {

@@ -2302,3 +2302,6 @@ The L06 document on the AR side listed `meta` first, while the Loco `json!` writ
 
 ## D1621 (CO): workspace clippy `--all-targets --all-features -D warnings` is 0
 Fixed in code (type aliases for `type_complexity`, let-chains, dead code removed, redundant clones dropped). Only allows: `wrong_self_convention` on the `PathOps`/`XmlText` predicate-style DSL traits in `pg_func.rs` (public names `is_closed`, `is_open`, `is_well_formed_xml`) and `result_large_err` on two test handlers (`http_error_derive.rs`, `controller/middlewares.rs`), each with a reason comment. No crate-level allows.
+
+## D1622 (CO): corpus apps' ruby/loco JSON key order and steps aligned; D1623 (CO): untyped-bind statements get their own cache text
+D1623: sqlx caches prepared statements per connection by SQL text. A `char(n)` key finder bound `text` for a full-width key and untyped (OID 0) for a blank-padded one, so on a pool of several connections the text-typed statement could be reused for the padded value and miss (the PG-tier `legacy` flake, 3/3 sweep runs). `driver/postgres.rs::prepare` appends `/* untyped-params */` to a statement carrying an untyped bind. Test: `sr_char::postgres` (`mixed_widths`) fails without it. `legacy` on PG: 8/8 clean.
