@@ -3059,8 +3059,13 @@ The rules are Rails' (`assign_nested_attributes_for_*`):
   `Graph::validate()` reports the owner and the new records together, an update by id is read
   at `save`;
 
-Not provided: nested attributes on `has_and_belongs_to_many` (H1), nested attributes of nested
-attributes (`parts_attributes: [{trinkets_attributes: ..}]`), a `limit` that is a method or a
+Attributes of nested attributes work to any depth: a `has_many` / `has_one` with `nested(..)` on the child
+model adds `<relation>_attributes` to the child's params (`BirdParams::new().parts_attributes(vec![..])`, or
+`"parts_attributes": {"0": {..}}` in the form, `_destroy` at each level). The grandchildren are saved right
+after their parent in the same transaction; a failure is filed on the owner with both positions
+(`birds[0].parts[1].name`) and nothing is written.
+
+Not provided: nested attributes on `has_and_belongs_to_many` (H1), a `limit` that is a method or a
 proc, and `reject_if` that reads the owner (its parameter is the record's params).
 
 ## 61. Single-table inheritance, second pass: associations, `widen`, bulk writes

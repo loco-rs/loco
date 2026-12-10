@@ -9340,6 +9340,56 @@ impl<'a> Generator<'a> {
                 });
             }
         }
+        // The record's own nested relations: `<relation>_attributes`, saved right after the record
+        // (`accepts_nested_attributes_for` inside `accepts_nested_attributes_for`).
+        let mut child_fields = Vec::new();
+        let mut child_setters = Vec::new();
+        let mut child_saves = Vec::new();
+        for relation in self.relations.iter().filter(|r| {
+            r.nested.is_some() && matches!(r.kind, RelationKind::HasMany | RelationKind::HasOne)
+        }) {
+            let rel = &relation.name;
+            let target = &relation.target;
+            let field = format_ident!("{}_attributes", rel);
+            let many = quote!(#p::NestedMany<<#target as #p::NestedModel>::Params>);
+            let key = format!("{}_attributes", rel.unraw());
+            child_fields.push(quote! {
+                #[serde(default, rename = #key)]
+                pub #field: ::core::option::Option<#many>,
+            });
+            child_setters.push(quote! {
+                /// Nested attributes of this relation, inside this record's attributes.
+                #[must_use]
+                pub fn #field(mut self, entries: impl ::core::convert::Into<#many>) -> Self {
+                    self.#field = ::core::option::Option::Some(entries.into());
+                    self
+                }
+            });
+            child_saves.push(quote! {
+                if let ::core::option::Option::Some(entries) = &params.#field {
+                    #p::Graph::of(saved)
+                        .nested(<#model>::#rel, entries.clone())
+                        .__save_in(db)
+                        .await?;
+                }
+            });
+        }
+        let children_fn = if child_saves.is_empty() {
+            quote! {}
+        } else {
+            quote! {
+                fn __children<E: #p::Executor>(
+                    params: &Self::Params,
+                    saved: &Self,
+                    db: &E,
+                ) -> impl ::core::future::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    async move {
+                        #(#child_saves)*
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        };
         quote! {
             /// One nested record as it arrives from a form or JSON: its `id` (an existing
             /// record), `_destroy`, and the columns to set. Unknown keys are an error.
@@ -9351,6 +9401,7 @@ impl<'a> Generator<'a> {
                 #[serde(default, rename = "_destroy", deserialize_with = #nested_flag)]
                 pub destroy: ::core::option::Option<bool>,
                 #(#fields)*
+                #(#child_fields)*
             }
 
             impl #name {
@@ -9375,6 +9426,7 @@ impl<'a> Generator<'a> {
                 }
 
                 #(#setters)*
+                #(#child_setters)*
             }
 
             impl #p::NestedParams for #name {
@@ -9395,6 +9447,7 @@ impl<'a> Generator<'a> {
 
             impl #p::NestedModel for #model {
                 type Params = #name;
+                #children_fn
             }
         }
     }

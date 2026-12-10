@@ -19,6 +19,12 @@ impl Change for CreateNested {
             t.big_integer("captain_id").null();
             t.index("captain_id");
         });
+        s.create_table("parts", |t| {
+            t.id();
+            t.string("name").limit(30).null();
+            t.big_integer("bird_id").null();
+            t.index("bird_id");
+        });
         s.create_table("toys", |t| {
             t.id();
             t.string("name").limit(30).null();
@@ -72,12 +78,21 @@ pub struct Captain {
 }
 
 #[model(table = "birds", params)]
+#[has_many(parts: Part, foreign_key = bird_id, nested(allow_destroy, index_errors))]
 pub struct Bird {
     pub id: Id<Bird>,
     #[validate(presence)]
     pub name: Option<String>,
     pub color: String,
     pub captain_id: Option<Id<Captain>>,
+}
+
+#[model(table = "parts", params)]
+pub struct Part {
+    pub id: Id<Part>,
+    #[validate(presence)]
+    pub name: Option<String>,
+    pub bird_id: Option<Id<Bird>>,
 }
 
 #[model(table = "toys", params)]

@@ -9,7 +9,7 @@ use loco_orm::Graph;
 use serde_json::{json, Value};
 
 use crate::schema::{
-    Bird, BirdParams, Bin, Captain, CaptainParams, Dock, Lock, Shed, Ship, ShipParams, Tag, Toy, ToyParams, Yard,
+    Bird, BirdParams, Bin, Captain, CaptainParams, Part, PartParams, Dock, Lock, Shed, Ship, ShipParams, Tag, Toy, ToyParams, Yard,
 };
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
@@ -26,7 +26,7 @@ macro_rules! steps {
 steps! {
     "N01" => n01, "N02" => n02, "N03" => n03, "N04" => n04, "N05" => n05, "N06" => n06,
     "N07" => n07, "N08" => n08, "N09" => n09, "N10" => n10, "N11" => n11, "N12" => n12,
-    "N13" => n13, "N14" => n14, "N15" => n15, "N16" => n16, "N17" => n17, "N18" => n18,
+    "N13" => n13, "N14" => n14, "N15" => n15, "N16" => n16, "N17" => n17, "N18" => n18, "N19" => n19, "N20" => n20, "N21" => n21,
 }
 
 async fn birds(db: &Db, captain: Id<Captain>) -> Value {
@@ -263,4 +263,65 @@ async fn n18(db: &Db) -> Value {
     .unwrap();
     Graph::of(&c).nested(Captain::birds, params).save(db).await.unwrap();
     json!({"birds": birds(db, c.id).await})
+}
+
+async fn parts(db: &Db, captain: Id<Captain>) -> Value {
+    let owned = Bird::filter(Bird::captain_id.eq(captain)).order_by(Bird::id).all(db).await.unwrap();
+    let mut out = Vec::new();
+    for b in owned {
+        let ps = Part::filter(Part::bird_id.eq(b.id)).order_by(Part::id).all(db).await.unwrap();
+        out.push(json!([b.name, ps.iter().map(|p| p.name.clone()).collect::<Vec<_>>()]));
+    }
+    json!(out)
+}
+
+fn part(name: &str) -> PartParams {
+    PartParams::new().name(name)
+}
+
+/// N19 attributes of nested attributes: `birds_attributes: [{ parts_attributes: [..] }]`, one transaction.
+async fn n19(db: &Db) -> Value {
+    let made = Graph::create(Captain::new().name("Deep"))
+        .nested(
+            Captain::birds,
+            vec![
+                bird("Rio", "blue").parts_attributes(vec![part("wing"), part("beak")]),
+                bird("Zazu", "red").parts_attributes(vec![part("tail")]),
+            ],
+        )
+        .save(db)
+        .await
+        .unwrap();
+    json!({"tree": parts(db, made.id).await})
+}
+
+/// N20 update at both levels: a grandchild renamed by `id`, one destroyed (`_destroy`), one added.
+async fn n20(db: &Db) -> Value {
+    let c = Captain::filter(Captain::name.eq("Deep")).first(db).await.unwrap().unwrap();
+    let rio = Bird::filter(Bird::name.eq("Rio")).first(db).await.unwrap().unwrap();
+    let ps = Part::filter(Part::bird_id.eq(rio.id)).order_by(Part::id).all(db).await.unwrap();
+    let params = vec![BirdParams::new().id(rio.id).parts_attributes(vec![
+        PartParams::new().id(ps[0].id).name("wing II"),
+        PartParams::new().id(ps[1].id).destroy(),
+        part("claw"),
+    ])];
+    Graph::of(&c).nested(Captain::birds, params).save(db).await.unwrap();
+    json!({"tree": parts(db, c.id).await})
+}
+
+/// N21 a grandchild that fails validation: filed on the owner with both positions, and nothing is
+/// written, the new owner and bird included.
+async fn n21(db: &Db) -> Value {
+    let before = (Captain::query().count(db).await.unwrap(), Bird::query().count(db).await.unwrap(),
+                  Part::query().count(db).await.unwrap());
+    let r = Graph::create(Captain::new().name("DeepBad"))
+        .nested(
+            Captain::birds,
+            vec![bird("Ok", "red").parts_attributes(vec![part("fine"), part("")])],
+        )
+        .save(db)
+        .await;
+    let after = (Captain::query().count(db).await.unwrap(), Bird::query().count(db).await.unwrap(),
+                 Part::query().count(db).await.unwrap());
+    json!({"errors": r.err().map(|e| errors(&e)), "unchanged": before == after})
 }

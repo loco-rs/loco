@@ -44,6 +44,20 @@ use crate::types::{Bind, SqlType};
 pub trait NestedModel: Keyed + Writable {
     /// The serde shape of one nested record.
     type Params: NestedParams;
+
+    /// Nested attributes of this record's own nested relations (`parts_attributes` inside a
+    /// `birds_attributes` entry): saved right after the record, in the same transaction. Failures
+    /// are filed under the parent relation by the caller. Generated for a model whose relations
+    /// declare `nested(..)`; nothing to do otherwise.
+    #[doc(hidden)]
+    fn __children<E: Executor>(
+        params: &Self::Params,
+        saved: &Self,
+        db: &E,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
+        let _ = (params, saved, db);
+        async move { Ok(()) }
+    }
 }
 
 /// One nested record's attributes (generated).
@@ -605,6 +619,28 @@ where
         self.resolve_one(owner_key, parent_ast, db).await
     }
 
+    /// The nested attributes inside entry `index`, for the record it became. A failure is filed
+    /// under this relation (`birds[1].parts.name`, with `index_errors`).
+    async fn children<E: Executor>(
+        &self,
+        index: usize,
+        saved: &R::Target,
+        db: &E,
+    ) -> Result<()> {
+        let Some(params) = self.entries.get(index) else {
+            return Ok(());
+        };
+        match <R::Target as NestedModel>::__children(params, saved, db).await {
+            Err(Error::Validation(own)) => {
+                let mut errors = ValidationErrors::new();
+                let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(index);
+                errors.nest(R::NAME, at, &own);
+                Err(Error::Validation(errors))
+            }
+            other => other,
+        }
+    }
+
     async fn write_has<E: Executor>(
         &self,
         owner: &R::Source,
@@ -631,7 +667,7 @@ where
                 }
             }
         }
-        for (_, op) in rest {
+        for (index, op) in rest {
             match op {
                 Op::Create(mut values) => {
                     values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
@@ -652,10 +688,12 @@ where
                     if let Some((hops, link_owner)) = join {
                         habtm_link(hops, link_owner, vec![saved.key().to_bind()], db).await?;
                     }
+                    self.children(index, &saved, db).await?;
                 }
                 Op::Update(record, mut values) => {
                     values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
-                    write_columns::<R::Target, E>(&record, values, skip, db).await?;
+                    let saved = write_columns::<R::Target, E>(&record, values, skip, db).await?;
+                    self.children(index, &saved, db).await?;
                 }
                 Op::Destroy(_) => {}
             }

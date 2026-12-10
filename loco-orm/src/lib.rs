@@ -312,7 +312,7 @@ pub mod __private {
         ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, Unset, SKIP_VALIDATION,
     };
     pub use crate::write::{
-        nested_flag, nested_key, nested_nullable, NestedModel, NestedParams, NestedRel,
+        nested_flag, nested_key, nested_nullable, NestedMany, NestedModel, NestedParams, NestedRel,
     };
     pub use serde;
     pub use std::future::Future;

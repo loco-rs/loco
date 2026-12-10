@@ -16,8 +16,15 @@ class Captain < ActiveRecord::Base
   accepts_nested_attributes_for :ship, update_only: true
 end
 
+class Part < ActiveRecord::Base
+  belongs_to :bird, optional: true
+  validates :name, presence: true
+end
+
 class Bird < ActiveRecord::Base
   belongs_to :captain, optional: true
+  has_many :parts, index_errors: true
+  accepts_nested_attributes_for :parts, allow_destroy: true
   validates :name, presence: true
 end
 
@@ -197,6 +204,36 @@ STEPS["N18"] = lambda do
                                { id: all[1].id, _destroy: "false", name: "kept1" },
                                { id: all[2].id, _destroy: "true" }])
   { "birds" => birds(c.id) }
+end
+
+def tree(cid)
+  Bird.where(captain_id: cid).order(:id).map { |b| [b.name, Part.where(bird_id: b.id).order(:id).map(&:name)] }
+end
+
+STEPS["N19"] = lambda do
+  c = Captain.create!(name: "Deep", birds_attributes: [
+    { name: "Rio", color: "blue", parts_attributes: [{ name: "wing" }, { name: "beak" }] },
+    { name: "Zazu", color: "red", parts_attributes: [{ name: "tail" }] }
+  ])
+  { "tree" => tree(c.id) }
+end
+
+STEPS["N20"] = lambda do
+  c = Captain.find_by(name: "Deep")
+  rio = Bird.find_by(name: "Rio")
+  ps = Part.where(bird_id: rio.id).order(:id).to_a
+  c.update!(birds_attributes: [{ id: rio.id, parts_attributes: [
+    { id: ps[0].id, name: "wing II" }, { id: ps[1].id, _destroy: "1" }, { name: "claw" }
+  ] }])
+  { "tree" => tree(c.id) }
+end
+
+STEPS["N21"] = lambda do
+  before = [Captain.count, Bird.count, Part.count]
+  c = Captain.new(name: "DeepBad", birds_attributes: [{ name: "Ok", color: "red", parts_attributes: [{ name: "fine" }, { name: "" }] }])
+  ok = c.save
+  errs = c.errors.map { |e| [e.attribute.to_s, e.message] }
+  { "errors" => ok ? nil : errs, "unchanged" => before == [Captain.count, Bird.count, Part.count] }
 end
 
 (wanted.empty? ? STEPS.keys : wanted).each do |id|
