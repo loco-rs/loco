@@ -1,4 +1,4 @@
-error[E0277]: the trait bound `(post::title, &str): loco_orm::expr::IntoOrder<Post, _>` is not satisfied
+error[E0277]: `(post::title, &str)` cannot order a `Post` query
   --> tests/ui/relation_unsafe_raw_sql__test_order_disallows_invalid_direction.rs:21:28
    |
 21 |     Post::query().order_by((Post::title, "foo"))
@@ -6,6 +6,8 @@ error[E0277]: the trait bound `(post::title, &str): loco_orm::expr::IntoOrder<Po
    |                   |
    |                   required by a bound introduced by this call
    |
+   = note: `order_by` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those
+   = note: guide: querying §4 (ordering)
    = help: the following other types implement trait `loco_orm::expr::IntoOrder<S, I>`:
              `()` implements `loco_orm::expr::IntoOrder<S, ()>`
              `(O1, O2, O3, O4, O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I1, I2, I3, I4, I5, I6, I7, I8)>`
