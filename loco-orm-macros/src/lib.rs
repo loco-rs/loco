@@ -10816,6 +10816,13 @@ impl<'a> Generator<'a> {
                         Self(self.0.clear_change(column))
                     }
 
+                    /// Keep every value in memory and drop all pending writes
+                    /// (`clear_changes_information`).
+                    #[must_use]
+                    pub fn clear_changes(self) -> Self {
+                        Self(self.0.clear_changes())
+                    }
+
                     /// Drop every pending change (`restore_attributes`).
                     #[must_use]
                     pub fn restore_all(self) -> Self {
