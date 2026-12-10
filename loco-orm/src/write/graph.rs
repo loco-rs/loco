@@ -1148,8 +1148,16 @@ where
         // A stored record attached to another graph with nothing changed is not validated again
         // (Rails `association_valid?` skips a record that is not `changed_for_autosave?`).
         if let Root::Existing(changes) = &mut this.root
-            && inject.is_empty()
             && !changes.is_changed()
+            && let Some(record) = changes.__record()
+            && inject.iter().all(|(name, bind)| {
+                let stored = record.__binds();
+                M::COLUMNS
+                    .iter()
+                    .position(|c| c.name == *name)
+                    .and_then(|at| stored.get(at))
+                    .is_some_and(|was| crate::write::same_value::<M>(name, was, bind))
+            })
         {
             *changes = changes.clone().skip_validation();
         }
