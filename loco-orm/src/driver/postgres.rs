@@ -124,7 +124,27 @@ type Query =
     sqlx::query::Query<'static, sqlx::Postgres, <sqlx::Postgres as sqlx::Database>::Arguments>;
 
 fn prepare(statement: Statement) -> Result<Query> {
-    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(statement.sql.shared()));
+    // Which parameters go untyped (see the `Text` arm); the statement text is tagged with them.
+    let untyped: Vec<usize> = statement
+        .binds
+        .iter()
+        .enumerate()
+        .filter(|(_, bind)| matches!(bind, Bind::Text(v) if v.ends_with(' ')))
+        .map(|(i, _)| i + 1)
+        .collect();
+    let sql = statement.sql.shared();
+    // The driver's prepared-statement cache is keyed by the SQL text and keeps the parameter types
+    // of the first call. The same `char(n)` finder runs padded (untyped) for a short key and
+    // unpadded (`text`) for a full-width one, so whichever shape ran first would decide the type
+    // for the other and a padded key then matches nothing. A comment naming the untyped
+    // parameters gives each shape its own cache entry (D1361).
+    let sql: std::sync::Arc<str> = if untyped.is_empty() {
+        sql
+    } else {
+        let tag: Vec<String> = untyped.iter().map(ToString::to_string).collect();
+        format!("{sql} /* untyped:{} */", tag.join(",")).into()
+    };
+    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(sql));
     for bind in statement.binds {
         query = match bind {
             Bind::Null(kind) => match kind {
