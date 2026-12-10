@@ -105,10 +105,6 @@ async fn remove_if_exists_and_add_if_not_exists_in_a_change_table_block() {
         // Without `if_exists`, removing a missing column fails (below).
     }
     for db in dbs("ar_change_table_strict").await {
-        // SQLite rebuilds the table, which does not look at what it drops.
-        if db.dialect() != loco_orm::Dialect::Postgres {
-            continue;
-        }
         Migrator::new(&db, two(F(base), F(strict)))
             .up_to(1)
             .await

@@ -1605,10 +1605,8 @@ impl TableBuilder {
                 TableItem::Remove(name, _) => {
                     set.remove(name);
                 }
-                TableItem::Rename(from, to) => {
-                    if set.remove(from) {
-                        set.insert(to.clone());
-                    }
+                TableItem::Rename(from, to) if set.remove(from) => {
+                    set.insert(to.clone());
                 }
                 _ => {}
             }
@@ -1624,7 +1622,14 @@ impl TableBuilder {
             |t| {
                 let columns = probe.columns(t)?;
                 let indexes = probe.indexes(t)?;
-                Some(super::probe::TableState { columns, indexes })
+                let foreign_keys = probe.foreign_keys(t)?;
+                let checks = probe.checks(t)?;
+                Some(super::probe::TableState {
+                    columns,
+                    indexes,
+                    foreign_keys,
+                    checks,
+                })
             },
             &self.prior,
         )
@@ -1654,6 +1659,90 @@ impl TableBuilder {
             }
         }
         list.contains(&wanted)
+    }
+
+    /// `change_table` only: Rails `t.foreign_key_exists?(to_table)`; see
+    /// [`TableBuilder::column_exists`]. Foreign keys added or removed above this call count.
+    #[must_use]
+    pub fn foreign_key_exists(&self, to_table: &str) -> bool {
+        self.foreign_keys_now()
+            .iter()
+            .any(|k| self.is_table(&k.to_table, to_table))
+    }
+
+    /// `change_table` only: Rails `t.foreign_key_exists?(column: ..)`, a key on exactly
+    /// this one column.
+    #[must_use]
+    pub fn foreign_key_exists_on(&self, column: &str) -> bool {
+        self.foreign_keys_now()
+            .iter()
+            .any(|k| k.columns.len() == 1 && k.columns[0] == column)
+    }
+
+    /// `change_table` only: Rails `t.check_constraint_exists?(name: ..)`; `name` is the
+    /// one given to `t.check(..)` (the table's `ck_<table>_` prefix is added here).
+    #[must_use]
+    pub fn check_constraint_exists(&self, name: &str) -> bool {
+        let wanted = check_name(&self.name, name);
+        let mut list = self.base().map(|b| b.checks).unwrap_or_default();
+        for item in &self.items {
+            match item {
+                TableItem::Check(n, _) | TableItem::CheckNotValid(n, _) => {
+                    list.push(check_name(&self.name, n));
+                }
+                TableItem::RemoveCheck(n, _) => {
+                    let gone = check_name(&self.name, n);
+                    list.retain(|c| *c != gone);
+                }
+                _ => {}
+            }
+        }
+        list.contains(&wanted)
+    }
+
+    fn is_table(&self, stored: &str, asked: &str) -> bool {
+        stored == asked || *stored == self.probe.real(asked)
+    }
+
+    fn foreign_keys_now(&self) -> Vec<super::probe::FkState> {
+        let mut list = self.base().map(|b| b.foreign_keys).unwrap_or_default();
+        let mut errors = Vec::new();
+        for item in &self.items {
+            match item {
+                TableItem::ForeignKey(i) => {
+                    let d = self.foreign_keys[*i].finish(&mut errors);
+                    list.push(super::probe::FkState {
+                        name: (!d.name.is_empty()).then_some(d.name),
+                        to_table: d.ref_table,
+                        columns: d.columns,
+                    });
+                }
+                TableItem::Reference(i) => {
+                    let (_, _, fk) = self.references[*i].finish(&mut errors);
+                    list.extend(fk.map(|d| super::probe::FkState {
+                        name: (!d.name.is_empty()).then_some(d.name),
+                        to_table: d.ref_table,
+                        columns: d.columns,
+                    }));
+                }
+                TableItem::RemoveForeignKey(i) => {
+                    let d = self.foreign_keys[*i].finish(&mut errors);
+                    if let Some(at) = list.iter().position(|k| {
+                        (!d.name.is_empty() && k.name.as_deref() == Some(d.name.as_str()))
+                            || (self.is_table(&k.to_table, &d.ref_table)
+                                && (d.columns.is_empty() || k.columns == d.columns))
+                    }) {
+                        list.remove(at);
+                    }
+                }
+                TableItem::RemoveReference(i) => {
+                    let gone = &self.references[*i].column.def.name;
+                    list.retain(|k| !k.columns.contains(gone));
+                }
+                _ => {}
+            }
+        }
+        list
     }
 
     /// `create_table(.., temporary: true)`: `CREATE TEMPORARY TABLE`. Temporary wins over
@@ -3209,7 +3298,14 @@ impl Schema {
             |t| {
                 let columns = probe.columns(t)?;
                 let indexes = probe.indexes(t)?;
-                Some(super::probe::TableState { columns, indexes })
+                let foreign_keys = probe.foreign_keys(t)?;
+                let checks = probe.checks(t)?;
+                Some(super::probe::TableState {
+                    columns,
+                    indexes,
+                    foreign_keys,
+                    checks,
+                })
             },
             &ops,
         )

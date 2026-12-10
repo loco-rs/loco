@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use loco_orm::prelude::*;
-use loco_orm::{raw, ConnectOptions};
+use loco_orm::{raw, ConnectOptions, Isolation, TxOptions};
 
 #[model(table = "ks_docs", callbacks)]
 pub struct Doc {
@@ -303,11 +303,13 @@ async fn each_db(
     let dir = std::env::temp_dir().join(format!("kpi12s_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&dir);
     let url = format!("sqlite://{}?mode=rwc", dir.display());
-    let db = Db::connect_with(opts(ConnectOptions::new(&url)))
-        .await
-        .unwrap();
-    setup(&db, &SQLITE_DDL).await;
-    out.push(("sqlite", db));
+    if name != "stmt" && name != "tz" {
+        let db = Db::connect_with(opts(ConnectOptions::new(&url)))
+            .await
+            .unwrap();
+        setup(&db, &SQLITE_DDL).await;
+        out.push(("sqlite", db));
+    }
     if let Ok(pg_url) = std::env::var("ORM_PG_URL") {
         let admin = Db::connect(&pg_url).await.unwrap();
         let schema = format!("ks_{name}");
@@ -375,4 +377,148 @@ async fn s_pg_schema() {
     };
     setup(&db, &PG_DDL).await;
     battery(&db).await.unwrap();
+}
+
+// ---- the remaining contexts of the maturity space (D2026)
+
+#[tokio::test]
+async fn s_savepoint_d2() {
+    let tag = tag_test("kssp2_");
+    for (_, db) in each_db("sp2", |o| o).await {
+        nest!(&db; t s1 s2).unwrap();
+    }
+    check_commits(&tag);
+}
+
+#[tokio::test]
+async fn s_savepoint_d5() {
+    let tag = tag_test("kssp5_");
+    for (_, db) in each_db("sp5", |o| o).await {
+        nest!(&db; t s1 s2 s3 s4 s5).unwrap();
+    }
+    check_commits(&tag);
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn s_rt_current_thread() {
+    let tag = tag_test("ksrt_");
+    for (_, db) in each_db("rtc", |o| o).await {
+        battery(&db).await.unwrap();
+        nest!(&db; t s1).unwrap();
+    }
+    check_commits(&tag);
+}
+
+async fn at_isolation(tag: &str, name: &str, level: Isolation) {
+    if std::env::var("ORM_PG_URL").is_err() {
+        return;
+    }
+    let tag = tag_test(tag);
+    for (d, db) in each_db(name, |o| o).await {
+        if d != "postgres" {
+            continue;
+        }
+        db.transaction_with(
+            TxOptions::new().isolation(level),
+            async |tx| -> Result<()> { battery(tx).await },
+        )
+        .await
+        .unwrap();
+    }
+    check_commits(&tag);
+}
+
+#[tokio::test]
+async fn s_tx_repeatable_read() {
+    at_isolation("ksrr_", "rr", Isolation::RepeatableRead).await;
+}
+
+#[tokio::test]
+async fn s_tx_serializable() {
+    at_isolation("ksser_", "ser", Isolation::Serializable).await;
+}
+
+#[tokio::test]
+async fn s_stmt_timeout() {
+    if std::env::var("ORM_PG_URL").is_err() {
+        return;
+    }
+    let tag = tag_test("kssto_");
+    let opts = |o: ConnectOptions| o.statement_timeout(Some(std::time::Duration::from_secs(20)));
+    for (d, db) in each_db("stmt", opts).await {
+        if d != "postgres" {
+            continue;
+        }
+        battery(&db).await.unwrap();
+        nest!(&db; t s1).unwrap();
+    }
+    check_commits(&tag);
+}
+
+#[tokio::test]
+async fn s_sqlite_wal() {
+    let tag = tag_test("kswal_");
+    for (d, db) in each_db("wal", |o| o).await {
+        if d != "sqlite" {
+            continue;
+        }
+        let (mode,) = raw::query::<(String,)>("PRAGMA journal_mode = WAL")
+            .first(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(mode, "wal");
+        battery(&db).await.unwrap();
+        nest!(&db; t s1).unwrap();
+    }
+    check_commits(&tag);
+}
+
+#[tokio::test]
+async fn s_sqlite_memory() {
+    let tag = tag_test("ksmem_");
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    setup(&db, &SQLITE_DDL).await;
+    battery(&db).await.unwrap();
+    nest!(&db; t s1).unwrap();
+    check_commits(&tag);
+}
+
+#[tokio::test]
+async fn s_tz_non_utc() {
+    if std::env::var("ORM_PG_URL").is_err() {
+        return;
+    }
+    let tag = tag_test("kstz_");
+    let tz = |o: ConnectOptions| {
+        o.session_variable(
+            "TimeZone",
+            loco_orm::SessionValue::Text("Asia/Kolkata".into()),
+        )
+    };
+    for (d, db) in each_db("tz", tz).await {
+        if d != "postgres" {
+            continue;
+        }
+        battery(&db).await.unwrap();
+        nest!(&db; t s1).unwrap();
+    }
+    check_commits(&tag);
+}
+
+#[tokio::test]
+async fn s_stmt_cache_evict() {
+    let tag = tag_test("ksev_");
+    for (_, db) in each_db("evict", |o| o.statement_cache_capacity(8)).await {
+        for i in 0..200i64 {
+            let (n,) = raw::query::<(i64,)>(&format!("SELECT {i}"))
+                .first(&db)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(n, i);
+        }
+        battery(&db).await.unwrap();
+    }
+    check_commits(&tag);
 }

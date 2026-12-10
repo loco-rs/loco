@@ -454,8 +454,6 @@ fn array_literal(items: &[Bind]) -> Result<String> {
             }
             Bind::F64(v) => write!(out, "{v:?}"),
             Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
-            Bind::Null(_) => write!(out, "NULL"),
-            Bind::Array(_, inner) => write!(out, "{}", array_literal(inner)?),
             Bind::Decimal(v) => write!(out, "{v}"),
             Bind::NaiveDateTime(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f")),
             Bind::Timestamp(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f+00")),
