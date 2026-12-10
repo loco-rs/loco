@@ -464,6 +464,8 @@ ruby = "test_resets_to_min_pk_with_specified_pk_and_sequence"
 class = "FixturesResetPkSequenceTest"
 kind = "def"
 status = "port"
+decision = "D3400"
+dialects = ["postgres"]
 
 [[test]]
 id = "fixtures__test_resets_to_min_pk_with_default_pk_and_sequence"
@@ -473,6 +475,8 @@ ruby = "test_resets_to_min_pk_with_default_pk_and_sequence"
 class = "FixturesResetPkSequenceTest"
 kind = "def"
 status = "port"
+decision = "D3400"
+dialects = ["postgres"]
 
 [[test]]
 id = "fixtures__test_create_fixtures_resets_sequences_when_not_cached"
@@ -482,6 +486,8 @@ ruby = "test_create_fixtures_resets_sequences_when_not_cached"
 class = "FixturesResetPkSequenceTest"
 kind = "def"
 status = "port"
+decision = "D3400"
+dialects = ["postgres"]
 
 [[test]]
 id = "fixtures__test_without_complete_instantiation"
@@ -1111,7 +1117,7 @@ area = "fixtures"
 ruby = "test_resolves_enums"
 class = "FoxyFixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_foo"
