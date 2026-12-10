@@ -585,7 +585,7 @@ async fn wrong_parent_interest(
 ) -> Human {
     let interest = Interest::find(636_861_409, tx).await.unwrap();
     let created = Human::new().name("wrong human").create(tx).await.unwrap();
-    let found = combine(created.related(Human::interests))
+    let found = combine(created.related(Human::interests).unloaded())
         .all(tx)
         .await
         .unwrap()

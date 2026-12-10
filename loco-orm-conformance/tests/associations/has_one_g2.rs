@@ -294,7 +294,8 @@ async fn associations__has_one_associations__test_with_polymorphic_has_one_with_
             .related(hc::ImagePost::main_image)
             .first(&tx)
             .await
-            .unwrap(),
+            .unwrap()
+            .map(crate::common::model_of),
     );
     let image = hc::Image::query()
         .with(hc::Image::imageable)

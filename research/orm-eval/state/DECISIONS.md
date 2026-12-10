@@ -2536,6 +2536,14 @@ XE: corpus differential sweep. The 20 apps analytics..messaging had 0 difference
 D1836 savepoints: `tx.transaction(async |sp| ..)` (Rails `transaction(requires_new: true)`) drops the `after_commit` of the writes inside it and runs their `after_rollback`; corpus step workflow.14 (inner Rollback in a requires_new block, SQLite and PG) matches ActiveRecord 8.1.4.1 exactly. The named `tx.savepoint("a")` / `rollback_to()` / `release()` is Rails' raw `create_savepoint` / `rollback_to_savepoint` / `release_savepoint` (connection-level, the transaction manager never hears of them), where Rails keeps the `after_commit` of a record written inside the rolled-back part and folds records of one class and id (`commit_records`, `prepare_instances_to_run_callbacks_on`); the named form was not changed, workflow.16 compares rows only.
 
 D1836 savepoints, decided (coordinator ruling, Rails wins): `Savepoint::rollback_to()` (the named `tx.savepoint("a")`, Rails raw `rollback_to_savepoint`) no longer drops the `after_commit` of the writes inside or runs their `after_rollback`; the rows are undone, the callbacks follow the outer transaction. Loco already folds records of one class and id into one commit (`Deferred::of`), so `workflow.16` now matches ActiveRecord on SQLite (Rho's id is reused by Sigma: 2 commits) and on PostgreSQL (3 commits) with the callback log compared. Test `tests/xe_raw_savepoint.rs`; `w2b_persistence` named_savepoints updated to the Rails behaviour per dialect.
+| D1842 | XJ | newcomer trial: tracker app from the guide alone; habtm join rows survive a soft delete; guide fixes, §517; ranked leftovers | decisions/D1842.md |
+| D1852 | XJ | corpus app inheritance: 18 steps, STI custom column, abstract via trait, becomes, delegated_type, polymorphic over STI; optional morph preload | decisions/D1852.md |
+| D1880 | XJ | corpus app views: 12 steps; materialized views (PG), refresh, schema dump of views, views() counts matviews | decisions/D1880.md |
+| D1890 | XJ | corpus app normalizes: 9 steps; `normalize = f, apply_to_nil`; encrypts+normalizes; finders normalize | decisions/D1890.md |
+| D1897 | XJ | corpus app aliases: 8 steps; alias_attribute generates the const and the create/changeset setters | decisions/D1897.md |
+| D1900 | XJ | corpus app concurrency: 9 steps; Stale carries attempted_action; advisory_lock_wait; guide advisory-lock names fixed | decisions/D1900.md |
+| D1907 | XJ | corpus app nplusone: 7 steps; strict_loading option guards the association (Rails), by_default on plain records, violation action :log + event | decisions/D1907.md |
+| D1913 | XJ | corpus app inverses: 9 steps; lazy related() fills the declared inverse; automatic/polymorphic inverse documented | decisions/D1913.md |
 | D1834 | XC | deferred-audit part 2 (PostgreSQL families + prevent-writes): stale audit mostly built; fixed weak deferred-constraints test, schema-qualified rows, `t.serial`/`t.ltree` + dump, schema-qualified `remove_index` name | decisions/D1834.md |
 | D1839 | XC | Rails-parity audit of D1-D799: habtm `replace` repeated target linked per occurrence (Rails has_many through); 30 s/5 s default PG timeouts reported (owner ruling) | decisions/D1839.md |
 | D1843 | XC | corpus app `marketplace` (decimal precision/rounding, 22 steps, 0 differences on SQLite and PG) | decisions/D1843.md |
@@ -2591,6 +2599,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1861 | coordinator | DDL type parity with Rails 8.1: PG default pk bigserial (identity opt-in); timestamps/soft_delete follow datetime_type (default timestamp(6)); no loco_len/loco_range CHECKs on SQLite (supersedes the SQLite CHECK emulation). Queue 48-50 after base merge. | decisions/D1861.md |
 | D1919 | coordinator | verify.sh gives each run that reaches V3 its own PostgreSQL database (orm_verify_<N>_<pid>, dropped at exit; ORM_VERIFY_SHARED_DB=1 keeps the shared one) and starts a stopped cluster up front. Leftover tables/extensions in the shared orm_test caused a third of recent reds (116, 121, 122, 124). From coord/process-review.md P1. | — |
 | D1920 | coordinator | bootstrap.sh installs the Rails oracle gems (Gemfile incl. activerecord 8.1.4.1, sqlite3) and psycopg when missing and prints ok/FAIL each, so a container restart is caught at bootstrap, not 40 min into V3. From coord/process-review.md P2. | — |
+| D1928 | XJ | corpus app hasone: 10 steps; belongs_to required checks the derived key; conformance fallout of the polymorphic inverse fixed | decisions/D1928.md |
 | D1924 | XC | corpus app `serialize` (12 steps, 0 differences SQLite+PG): serialize JSON/YAML/custom coders, store over text and json columns, per-key dirty, JSON attribute; `Key::text_json`, NULL `attribute_was` | decisions/D1924.md |
 | D1934 | XC | corpus app `migrationsx` (16 steps, 0 differences SQLite+PG): change_column/null/default, renames with indexes, references, checks, join table, revert; join-table column names use Rails singularize | decisions/D1934.md |
 | D1936 | XC | corpus app `dependentx` (10 steps, 0 differences SQLite+PG): has_one/has_many/through/belongs_to dependent, destroy callback order across a tree, destroyed_by_association; `chain.dependents_here()`, belongs_to dependent not by association | decisions/D1936.md |
@@ -2606,6 +2615,8 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2203 | XC | reference columns: integer on SQLite (bigint on PostgreSQL) as Rails | decisions/D2203.md |
 | D2204 | XC | change_column keeps the default unless given (PostgreSQL and the SQLite rebuild) | decisions/D2204.md |
 | D2200 | XC | corpus app `validationsx2` (10 steps, 0 differences SQLite+PG): numericality order and `in_range`, `when`/`unless` on a field, length/format options | decisions/D2200.md |
+| D2901 | XJ | corpus app habtmx2: 9 steps; habtm set_ids keeps a repeated id | decisions/D2901.md |
+| D2902 | XJ | corpus app countersx2: 11 steps; reset_counters through a has_many through | decisions/D2902.md |
 | D2102 | XB | #[transient] rules run in a changeset validate (Draft::__effective), errors filed as `nickname`; rr_features and va_features green | decisions/D2102.md |
 | D2104 | XB | cr_features and so_features run on a big-stack thread (guide-page futures passed 2 MB in debug) | decisions/D2104.md |
 | D2103 | XB | dbdefaults corpus app (8 steps, 0 diffs): #[column(default_function)] leaves a nil out of the INSERT (Rails partial inserts) | decisions/D2103.md |
@@ -2616,3 +2627,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2105 | XB | txcallbacksx2 corpus app (7 steps, 0 diffs): rollback callbacks run once per row in first-seen order | decisions/D2105.md |
 | D2106 | XB | scopingx corpus app (8 steps, 0 diffs): default scope all_queries, scoping, unscope in scopes; hidden-record writes are NotFound (Rust-forced), guide sentence corrected | decisions/D2106.md |
 | D2107 | XB | securepass2 corpus app (7 steps, 0 diffs): Rails 8 password reset token built (ResetsPassword, ResetToken, reset_token options); bcrypt in the AR Gemfile | decisions/D2107.md |
+| D2206 | XC | migrationsx2 corpus app (8 steps, 0 diffs): boolean DDL defaults are TRUE/FALSE on SQLite, change_column_comment / change_table_comment raise on SQLite (Rails NotImplementedError) | decisions/D2206.md |
+| D2108 | XB | run_after_transaction_callbacks_in_order_defined on ConnectOptions/Db, default true (written order); chain commit_in_reverse_order; corpus Ruby true, conformance false | decisions/D2108.md |

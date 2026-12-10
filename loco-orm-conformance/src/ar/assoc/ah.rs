@@ -35,7 +35,7 @@ pub struct AhOptTagging {
     pub id: Id<AhOptTagging>,
     pub tag_id: Option<i32>,
     pub super_tag_id: Option<i32>,
-    #[morph_to(crate::ar::assoc::t3::SpecialPost = "Post", counter_cache = tags_count)]
+    #[morph_to(crate::ar::assoc::t3::Post, crate::ar::assoc::t3::SpecialPost = "Post", counter_cache = tags_count)]
     pub taggable: Option<AhOptTaggable>,
     pub comment: Option<String>,
     #[column(name = "type")]
@@ -46,6 +46,7 @@ crate::ser_model!(AhOptTagging);
 impl crate::ser::Ser for AhOptTaggableRecord {
     fn ser(&self) -> serde_json::Value {
         match self {
+            Self::Post(p) => p.ser(),
             Self::SpecialPost(p) => p.ser(),
         }
     }

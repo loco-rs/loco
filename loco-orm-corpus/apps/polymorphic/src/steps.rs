@@ -209,7 +209,7 @@ async fn p09(db: &Db) -> Value {
         .unwrap();
     let titles: Vec<String> = comments
         .iter()
-        .map(|c| match c.subject() {
+        .map(|c| match c.subject::<loco_orm::__private::Here, _>() {
             SubjectRecord::Article(a) => a.title.clone(),
             other => subject_label(&other),
         })
