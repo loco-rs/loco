@@ -31,6 +31,8 @@ _CTX = {"app": None, "dialect": "sqlite"}
 # every table's schema; these are removed from BOTH sides before comparing, and nothing else is. D1861 (coordinator) will end them.
 #   sqlite: a table's CREATE TABLE text is reduced to its CHECK constraints; the `loco_len_*` / `loco_range_*` ones Loco derives
 #           from sized and integer columns are dropped (the column list, indexes and foreign keys are compared as they are).
+#           `decimal(10, 2)` (Loco) and `decimal(10,2)` (Rails) are one type: written Rails' way, ActiveRecord reads the column's
+#           precision and rounds a value to it, and Loco's decimal read does not (commerce.40 shows it), so the spelling stays.
 #   postgres: Loco's `bigint` primary key is an identity, Rails' a `bigserial` (default `nextval(..)`); Loco's `timestamps` are
 #           `timestamptz`, Rails' `timestamp`.
 _CHECK = re.compile(r"(?:constraint (\w+) )?check \(((?:[^()]|\([^()]*\))*)\)")
@@ -47,6 +49,8 @@ def expected_diff(app, dialect, value):
                 if k == "sql" and dialect == "sqlite" and isinstance(x, list):
                     checks = [f"{n or '~'}|{e}" for sql in x for n, e in _CHECK.findall(sql)]
                     out["checks"] = sorted(c for c in checks if not c.startswith(("loco_len_", "loco_range_")))
+                elif k == "cols" and dialect == "sqlite":
+                    out[k] = [re.sub(r"decimal\((\d+), (\d+)\)", r"decimal(\1,\2)", c) for c in x]
                 elif k == "cols" and dialect == "postgres":
                     out[k] = [re.sub(r"\|nextval\('[a-z_0-9]+'::regclass\)$", "|~", c).replace("timestamp with time zone", "timestamp without time zone") for c in x]
                 else:

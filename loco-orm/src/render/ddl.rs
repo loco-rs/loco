@@ -345,7 +345,7 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::Double => "double".to_owned(),
         ColType::Decimal(Some((p, s))) if pg => format!("numeric({p}, {s})"),
         ColType::Decimal(None) if pg => "numeric".to_owned(),
-        ColType::Decimal(Some((p, s))) => format!("decimal({p},{s})"),
+        ColType::Decimal(Some((p, s))) => format!("decimal({p}, {s})"),
         ColType::Decimal(None) => "decimal".to_owned(),
         ColType::String(Some(n)) => format!("varchar({n})"),
         ColType::Char(n) => format!("char({n})"),
