@@ -125,7 +125,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 
 | Unit | Assignment | D range |
 |---|---|---|
-| AR | 1418bdaff for b160. Next: KPI12 FC tail (D2028, if cheap), then FS pairs | D2020-D2029 |
+| AR | 1418bdaff for b160. Next: KPI12 FC tail (D2028, if cheap), then FS pairs | D2020-D2029, D2090-D2109 |
 | EA | deferred(encryption) 192 rows in batches of ~50 | D2044+, range D2040-2049 |
 | BE | 9b4801528 (D2063-D2066). Next: TZ-aware attributes (SPEC-CAPS 9.1, ~11 rows), guard.rs cursor reads, in-place array mutation (if AG lacks it), ui probes for 2 prevent-writes encoding rows | D2060-D2079 |
 | AG | PG array rows, then adapter_test 26 | D1373+, then D2080-2089 (D2030-2031 taken by BE) |
