@@ -133,6 +133,10 @@ path = "apps/wherex/src/main.rs"
 name = "ordersx"
 path = "apps/ordersx/src/main.rs"
 
+[[bin]]
+name = "groupx"
+path = "apps/groupx/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
@@ -718,6 +722,10 @@ name = "asyncx2"
 path = "apps/asyncx2/src/main.rs"
 
 [[bin]]
+name = "insertallx2"
+path = "apps/insertallx2/src/main.rs"
+
+[[bin]]
 name = "nplusonex"
 path = "apps/nplusonex/src/main.rs"
 
@@ -730,8 +738,28 @@ name = "storex"
 path = "apps/storex/src/main.rs"
 
 [[bin]]
+name = "touchx"
+path = "apps/touchx/src/main.rs"
+
+[[bin]]
 name = "eagerx"
 path = "apps/eagerx/src/main.rs"
+
+[[bin]]
+name = "pgfeaturesx"
+path = "apps/pgfeaturesx/src/main.rs"
+
+[[bin]]
+name = "joinsx2"
+path = "apps/joinsx2/src/main.rs"
+
+[[bin]]
+name = "polymorphicx3"
+path = "apps/polymorphicx3/src/main.rs"
+
+[[bin]]
+name = "callbacksorderx"
+path = "apps/callbacksorderx/src/main.rs"
 
 [[bin]]
 name = "transactionsx3"
@@ -742,5 +770,25 @@ name = "calcx3"
 path = "apps/calcx3/src/main.rs"
 
 [[bin]]
+name = "serializex2"
+path = "apps/serializex2/src/main.rs"
+
+[[bin]]
 name = "attrtypes2"
 path = "apps/attrtypes2/src/main.rs"
+
+[[bin]]
+name = "findersx2"
+path = "apps/findersx2/src/main.rs"
+
+[[bin]]
+name = "nestedattrsx2"
+path = "apps/nestedattrsx2/src/main.rs"
+
+[[bin]]
+name = "dependentx2"
+path = "apps/dependentx2/src/main.rs"
+
+[[bin]]
+name = "decimalx"
+path = "apps/decimalx/src/main.rs"

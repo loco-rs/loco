@@ -28,30 +28,8 @@ def canon(v):
 _CTX = {"app": None, "dialect": "sqlite"}
 
 
-# D1854 (cosmetic, SQLite only): the `migrations` app reads every table's CREATE TABLE text. Loco writes `( "id" integer NOT NULL PRIMARY KEY
-# AUTOINCREMENT, .. NULL )`, Rails `("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, ..)`: the same table, spelled differently, and moving it
-# means re-blessing every SQLite DDL snapshot. The text is reduced to its CHECK constraints (the column list, indexes and foreign keys, which
-# carry the schema, are compared as they are). D1861 items 1-3 are done, so nothing else is removed from either side.
-_CHECK = re.compile(r"(?:constraint (\w+) )?check \(((?:[^()]|\([^()]*\))*)\)")
-
-
 def expected_diff(app, dialect, value):
-    if app != "migrations" or dialect != "sqlite":
-        return value
-
-    def walk(v):
-        if isinstance(v, dict):
-            out = {}
-            for k, x in v.items():
-                if k == "sql" and isinstance(x, list):
-                    checks = [f"{n or '~'}|{e}" for sql in x for n, e in _CHECK.findall(sql)]
-                    out["checks"] = sorted(checks)
-                else:
-                    out[k] = walk(x)
-            return out
-        return v
-
-    return walk(value)
+    return value
 
 
 def lines(cmd, **kw):
@@ -315,7 +293,6 @@ def _exp(app, key):
     return why
 
 # XG/D1838 (encrypt previous-key schemes, commerce decimal read): secrets and EN15 now agree.
-EXPECTED_DIFF.update({("commerce", "40"): "sqlite: D1838: Rails reads a SQLite decimal(12,2) REAL through BigDecimal(float, 12), 20000000000.00 for 19999999999.98; Loco returns the stored value (decimal precision on read)"})
 EXPECTED_DIFF.update({("migrationsx", s): "pg: D1861 (queue 49): t.timestamps is timestamptz here, Rails' datetime_type is timestamp without time zone" for s in ("M14", "M16")})
 EXPECTED_DIFF.update({("callbacksx3", s): "D2207: a CREATE whose around_* does not yield: Rails hands the unsaved in-memory record to after_save (and returns success for around_create); Loco has no record before the INSERT (the Id is assigned by it), so the after halves run and the create ends as a halt" for s in ("X01", "X02", "X03")})
 
