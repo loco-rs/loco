@@ -489,6 +489,7 @@ pub fn validate_new_rules<M: Model>(
     let (_, contexts) = take_marks(&mut values);
     match check_rules::<M>(&Draft::creating(&mut values).in_contexts(contexts)) {
         Err(Error::Validation(errors)) => Err(errors),
+        Err(Error::StrictValidation { errors, .. }) => Err(*errors),
         _ => Ok(()),
     }
 }
@@ -563,6 +564,8 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     }
     if errors.is_empty() {
         Ok(())
+    } else if let Some(message) = errors.strict_failure() {
+        Err(Error::StrictValidation { message, errors: Box::new(errors) })
     } else {
         Err(Error::Validation(errors))
     }
@@ -584,6 +587,7 @@ fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::V
     }
     let outcome = match check_rules::<M>(draft) {
         Err(Error::Validation(errors)) => Err(errors),
+        Err(Error::StrictValidation { errors, .. }) => Err(*errors),
         _ => Ok(()),
     };
     // Rails runs `after_validation` whether or not the rules passed (D1118).
@@ -646,6 +650,8 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
     }
     if errors.is_empty() {
         Ok(())
+    } else if let Some(message) = errors.strict_failure() {
+        Err(Error::StrictValidation { message, errors: Box::new(errors) })
     } else {
         Err(Error::Validation(errors))
     }
@@ -2344,6 +2350,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 .in_full(),
         ) {
             Err(Error::Validation(errors)) => Err(errors),
+            Err(Error::StrictValidation { errors, .. }) => Err(*errors),
             _ => Ok(()),
         }
     }

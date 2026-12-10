@@ -420,3 +420,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 
 | 568 | [Decimals: projections take the column's scale, `numericality` takes a `Decimal` (XI, D2804)](models-and-types.md#568-decimals-projections-take-the-columns-scale-numericality-takes-a-decimal-xi-d2804) | models-and-types |
 | 569 | [A `has_one` dependent acts only on a row that exists (XC, D2210)](associations-loading.md#569-a-hasone-dependent-acts-only-on-a-row-that-exists-xc-d2210) | associations-loading |
+| 570 | [`allow_nil`, `allow_blank` and `strict` beside the rules of a field (XI, D2805)](callbacks-and-validations.md#570-allow_nil-allow_blank-and-strict-beside-the-rules-of-a-field-xi-d2805) | callbacks-and-validations |

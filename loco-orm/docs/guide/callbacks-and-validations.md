@@ -879,3 +879,24 @@ impl Callbacks for Note {
 model's own, with the parent's `touch_later` sent at the commit. So the model's own `after_*` and `after_touch` callbacks run
 first, then the parent's `after_touch` (and its parent's), and a parent the running delete is destroying (the `dependent` cascade
 that reached this child) is not touched at all.
+
+## 570. `allow_nil`, `allow_blank` and `strict` beside the rules of a field (XI, D2805)
+
+Rails' `validates :nick, length: { minimum: 3 }, allow_blank: true, strict: true` is `#[validate(length(min = 3), allow_blank, strict)]`:
+
+- `allow_nil`: a NULL value is checked by no rule of the field (`""` and `" "` still are); `allow_blank`: NULL, `""` and whitespace are not. Either one
+  gates every rule of the field, `unique` included (a blank email is never a duplicate), and combines with `when` / `unless` and `on`.
+- `strict`: a rule of the field that fails is not collected but raised: a write answers `Error::StrictValidation { message, errors }` (label
+  `strict_validation`, Rails `ActiveModel::StrictValidationFailed`), `message` the full message of the first strict failure (`Name can't be blank`)
+  and nothing is written. `validate()` still answers the errors; `errors.strict_failure()` is `Some(message)` when a strict rule failed.
+
+```rust,ignore
+#[validate(length(min = 3), allow_blank)]       pub nick: Option<String>,
+#[validate(presence, strict)]                    pub code: Option<String>,
+match Member::new().create(&db).await { Err(Error::StrictValidation { message, .. }) => /* "Code can't be blank" */ _ => {} }
+```
+
+Not mirrored: Rails' `strict: ArgumentError` (any exception class) is one error type here; Rails runs a model's validators in the order of the
+class body, here the field rules in field order, then the model-level `validate = f` in the order written, then the relation checks.
+`loco-orm/tests/xi_validate_options.rs` runs this on SQLite and Postgres; the corpus app `validatesx3` (11 steps) diffs it, `validates_with`
+(`validate = f`), custom contexts, `errors.add` forms, `validates_associated`, `errors.delete` / `merge` and revalidating against ActiveRecord.

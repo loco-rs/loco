@@ -3721,3 +3721,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2209 (XC): corpus `nestedattrsx2` (has_one replace, allow_destroy on has_one, `_destroy` with `reject_if`, several `index_errors`, `limit` counting attributes, nested saves in a failing transaction): 0 diffs, no defect.
 - D2210 (XC): a `has_one` with `dependent: :delete` / `:nullify` writes only when a row exists (Rails loads it first); a `has_many` sends its statement regardless. Corpus `dependentx2`.
 - `Numeric for Decimal` (`numericality(greater_than = Decimal::ZERO)`); a `#[column(decimal(p, s))]` column casts to its scale in `select(col)` / `group_by` tuples (D2804, guide §565).
+- `#[validate(.., allow_nil, allow_blank, strict)]` on a field; `Error::StrictValidation` and `ValidationErrors::strict_failure` (D2805, guide §570).
