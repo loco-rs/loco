@@ -700,10 +700,7 @@ soft delete (people reach for `default_scope`, which leaks into every associatio
 built in, and a default scope you write stays a separate, explicit thing.
 
 ```rust,no_run
-# use std::{collections::BTreeMap, time::Duration};
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# use loco_orm::guide::bookstore::worlds::*;
-# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+use loco_orm::prelude::*;
 # fn main() {}
 # #[model(table = "authors")]
 # pub struct Author { pub id: Id<Author>, pub name: String }
@@ -722,9 +719,8 @@ built in, and a default scope you write stays a separate, explicit thing.
 # #[model(table = "comments")]
 # #[belongs_to(post: Post)]
 # pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
-# async fn run(db: &Db) -> Result<()> {
-# let post: Post = any();
-# let id: Id<Post> = any();
+# async fn run(db: &Db, post: Post, id: Id<Post>) -> Result<()> {
+// in hand: `post`: Post, `id`: Id<Post>
 // #[model(table = "posts")]
 // #[belongs_to(author: Author)]
 // #[has_many(comments: Comment, dependent = delete)]
@@ -767,7 +763,7 @@ reads them from a record.
 
 **What does not change.**
 - `Model::unscoped()` and `unscope(..)` lift a `default_scope`, **not** the soft-delete filter
-  (as a single-table-inheritance `type` condition survives them, D116): the only way to read
+  (as a single-table-inheritance `type` condition survives them)<!-- D116 -->: the only way to read
   marked rows is to say so with `with_deleted()` or `only_deleted()`. A model with
   `default_scope = mine` and `#[soft_delete]` reads `owner = 'me' AND deleted_at IS NULL`;
   `unscoped().with_deleted()` reads everything.
@@ -803,8 +799,7 @@ s.add_index("posts", ["title"]).unique().where_("deleted_at IS NULL");
 // CREATE UNIQUE INDEX index_posts_on_title ON posts (title) WHERE deleted_at IS NULL
 ```
 
-`tests/so_features.rs` runs this page on SQLite and Postgres (`guide_soft_delete`), and
-`tests/ui/so_*.rs` are the compile-fail probes.
+<!-- `tests/so_features.rs` runs this page on SQLite and Postgres (`guide_soft_delete`); `tests/ui/so_*.rs` are the compile-fail probes. -->
 
 ## 119. Rows that cannot be written, values that tidy themselves, tokens, and touches that wait (RR, D219)
 

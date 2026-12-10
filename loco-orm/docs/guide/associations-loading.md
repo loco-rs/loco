@@ -113,30 +113,7 @@ for book in &books {
 # Ok(()) }
 ```
 
-Not built: Rails' `limit_per_parent` on an eager load (`with(R.limit_per(..))`) and a child
-count loaded with the parent (`with_count`). For the newest `n` rows of each parent in one
-statement use `Query::limit_per(partition, order, n)` on the child query; for counts use a
-counter cache (`counter_cache`).
-
-```rust
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db) -> Result<()> {
-let books = Book::query()
-    .with(Book::author)
-    .with(Book::reviews
-        .filter(Review::state.eq(ReviewState::Published))
-        .order_by(Review::created_at.desc())
-        .with(Review::customer))
-    .all(db).await?;
-
-for book in &books {
-    println!("{}", book.title);
-    for review in book.reviews() {
-        println!("  {} by {}", review.rating, review.customer().email);
-    }
-}
-# Ok(()) }
-```
+The newest `n` rows of each parent come in one statement with `limit_per_parent` (§352), and a child count loads with the parent through `with_count` (§357); a counter cache (`counter_cache`) keeps the count on the parent.
 
 Rails has three methods — `includes`, `preload`, `eager_load` — because it can load
 either with separate queries or with one big `LEFT OUTER JOIN`, and `includes`
@@ -688,8 +665,8 @@ Mutt::insert_many([Mutt::new().name("Bulk")]).run(&tx).await?;          // kind 
 # Ok(()) }
 ```
 
-`widen` to a model over another table is `Error::Configuration` when the query runs. The tested
-version is `guide_sti_associations` in `loco-orm/tests/t3_features.rs`.
+`widen` to a model over another table is `Error::Configuration` when the query runs.
+<!-- tested by `guide_sti_associations` in `loco-orm/tests/t3_features.rs` -->
 
 ## 63. Collection writes and many-to-many
 
@@ -697,20 +674,15 @@ version is `guide_sti_associations` in `loco-orm/tests/t3_features.rs`.
 `dev.assoc(Dev::projects)` is the same proxy shape as `has_many … through`:
 
 ```rust,no_run
-# use std::{collections::BTreeMap, time::Duration};
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# use loco_orm::guide::bookstore::worlds::*;
-# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+use loco_orm::prelude::*;
 # fn main() {}
 # #[model(table = "devs")]
 # #[has_and_belongs_to_many(projects: Project, join_table = "devs_projects")]
 # pub struct Dev { pub id: Id<Dev>, pub name: String }
 # #[model(table = "projects")]
 # pub struct Project { pub id: Id<Project>, pub name: String }
-# async fn run(db: &Db) -> Result<()> {
-# let dev: Dev = any();
-# let a: Project = any();
-# let b: Project = any();
+# async fn run(db: &Db, dev: Dev, a: Project, b: Project) -> Result<()> {
+// in hand: `dev`: Dev, `a`: Project, `b`: Project
 let projects = dev.assoc(Dev::projects);
 projects.push(&a, db).await?;                         // dev.projects << a
 projects.create(Project::new().name("c"), db).await?; // the target, then its join row
@@ -725,10 +697,7 @@ inserts `favorite = true` when `favorites` goes through `-> { where(favorite: tr
 `create_with` / `push_with` take the join row's other attributes explicitly:
 
 ```rust,no_run
-# use std::{collections::BTreeMap, time::Duration};
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# use loco_orm::guide::bookstore::worlds::*;
-# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+use loco_orm::prelude::*;
 # fn main() {}
 # #[model(table = "clubs")]
 # #[has_many(memberships: Membership, foreign_key = club_id)]
@@ -744,8 +713,8 @@ inserts `favorite = true` when `favorites` goes through `-> { where(favorite: tr
 #     pub id: Id<Membership>, pub club_id: Id<Club>, pub member_id: Id<Member>,
 #     #[column(default)] pub note: Option<String>,
 # }
-# async fn run(db: &Db) -> Result<()> {
-# let club: Club = any();
+# async fn run(db: &Db, club: Club) -> Result<()> {
+// in hand: `club`: Club
 club.assoc(Club::members)
     .create_with(Member::new().name("Cy"), Membership::new().note("founder"), db)
     .await?;
@@ -753,8 +722,8 @@ club.assoc(Club::members)
 ```
 
 On a `has_many … through`, `replace` links a target listed twice twice (Rails does) and adds only the missing links; on a habtm it links it once. `clear` and
-`delete_all` on a `has_many` whose child keeps a counter cache move the owner's counter. The
-tested version is `guide_example` in `loco-orm/tests/c2_features.rs`.
+`delete_all` on a `has_many` whose child keeps a counter cache move the owner's counter.
+<!-- tested by `guide_example` in `loco-orm/tests/c2_features.rs` -->
 
 ## 66. Deprecated associations, scoping blocks and events
 
