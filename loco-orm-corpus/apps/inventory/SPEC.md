@@ -1,4 +1,4 @@
-# warehouse — inventory workload (KPI 16 maturity round, D1155)
+# inventory — stock workload (KPI 16 maturity round, D1155)
 
 Domain: warehouses, products (`lock_version`), stock_levels (PK `(warehouse_id, product_id)`,
 `lock_version`, CHECK on_hand >= 0 and reserved <= on_hand), transfers and transfer_lines, an

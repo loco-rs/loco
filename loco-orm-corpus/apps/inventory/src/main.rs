@@ -1,6 +1,6 @@
-//! Warehouse (inventory warehouse), Loco side (KPI 16 maturity workload). `warehouse setup <sqlite-path>`
-//! runs the migrations and gen.rs; `warehouse schema <pg-url>` migrations only (PG tier);
-//! `warehouse run <path-or-pg-url> [W01 ..]` prints one `{"step","value"}` line per step.
+//! Inventory, Loco side (KPI 16 maturity workload). `inventory setup <sqlite-path>`
+//! runs the migrations and gen.rs; `inventory schema <pg-url>` migrations only (PG tier);
+//! `inventory run <path-or-pg-url> [W01 ..]` prints one `{"step","value"}` line per step.
 
 #[path = "../gen.rs"]
 mod r#gen;
@@ -12,7 +12,7 @@ async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (cmd, path) = (args.first().map(String::as_str), args.get(1));
     let (Some(cmd), Some(path)) = (cmd, path) else {
-        eprintln!("usage: warehouse setup|schema|run <path> [steps..]");
+        eprintln!("usage: inventory setup|schema|run <path> [steps..]");
         std::process::exit(2);
     };
     let url = if path.starts_with("postgres") {
