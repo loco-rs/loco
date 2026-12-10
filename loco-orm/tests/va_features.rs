@@ -186,8 +186,8 @@ async fn associated_validation(db: &Db) -> Result<()> {
         .skip_validation()
         .create(db)
         .await?;
-    // A changeset checks the changed columns only; `valid()` checks them all.
-    assert!(bad.clone().change().shop("s").validate().is_ok());
+    // An update validates the whole merged record (D1850), so the changeset sees the stored `note`.
+    assert!(bad.clone().change().shop("s").validate().is_err());
     let errors = bad.valid().unwrap_err();
     assert_eq!(
         errors.on(Booking::note).collect::<Vec<_>>(),
