@@ -1,4 +1,4 @@
-//! D789: datetime and timestamptz infinities, `"infinity"` string casts and infinite string/float
+//! D1825: datetime and timestamptz infinities, `"infinity"` string casts and infinite string/float
 //! ranges (Rails `infinity_test.rb`). Date and float cases are in `d965_infinity`.
 #![allow(clippy::unwrap_used, clippy::panic)]
 

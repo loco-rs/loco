@@ -2210,7 +2210,6 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1460 | CW | auction corpus app (KPI16): lock_version and FOR UPDATE bids, reserve auto-close, HABTM watchers, counter caches; 3 racers x3 on SQLite and PG, 0 ORM gaps | decisions/D1460.md |
 | D1157 | HP | Numeric pairs without cast: integer-left x decimal/f64 arithmetic (ArithRhs/Common), eq/ne across integer widths, decimal vs f64 comparison; guide §412 | decisions/D1157.md |
 | D1454 | BK | school (education/LMS) corpus app L01-L15, SQLite+PG agree, no ORM gaps | decisions/D1454.md |
-| D1954 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D720.md |
 | D708 | EA | hstore rulings: ToString coercion, serde round trip, CodedHstore typed coder (4 ports), to_unsafe_h na(R14) per coordinator; point struct-literal assignment port | decisions/D708.md |
 | D720 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D720.md |
 | D979 | RF | Encryption deferred bucket ported as verbatim-id per-row tests (enc_rows_*.rs); protected mode, TextCodec/ContentCodec, stored_forms unique check; impossible-by-type rows listed not marked | decisions/D979.md |
@@ -2250,9 +2249,6 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |
-| D1818 | coord | compile-fail for pg enum_test test_invalid_enum_update: a string into a typed #[db_enum] column is E0277, pinned by BE ui case be_enum_invalid_value | decisions/D1818.md |
-| D1819 | coord | build PG db_warnings_action family (12 rows) via per-call tracing capture of sqlx notices in driver/; not n/a (D205), built traceless (D960); unrecognized OID typed error pinned | decisions/D1819.md |
-| D1820 | coord | BE range/uuid audit: range rows stay deferred (D960); schema-dump/type_cast_for_schema not na(R10): build (D129, D205); 4 ui probes → compile-fail | decisions/D1820.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.
@@ -2270,27 +2266,6 @@ D1501 (CW, KPI 9 tasks 11-20). 7/10 first try, 9/10 after one edit; four guide-g
 D1502 (CW). Guide doctest harness already existed; non-querying guide files pass (89), one more basics block compiled; querying.md §300 failure reported to PY. See decisions/D1502.md.
 
 D1503 (CW). Guide files outside querying.md have 0 ignored blocks; PY tip merged; two basics enum blocks fixed (int enum has no from_db); migrations listing uses the text fence. See decisions/D1503.md.
-| D1158 | HP | Mixed integer widths in arithmetic (Common), decimal/f64 value literals in comparisons; so_features stack overflow fixed by splitting/boxing the test futures; guide §413 | decisions/D1158.md |
-| D1159 | HP | ui snapshot re-bless (31 files, rustc noise and renamed eq/ne helper traits; no regression) | decisions/D1159.md |
-| D930 | CM | KPI 12 migrate and runner cells (up/down/redo/reset/status, auto-invert, failed step, violations, two runners, PG lock) on SQLite and PG; no src change | decisions/D930.md |
-| D931 | CM | KPI 12 filter, order and page cells (28 features) on SQLite and PG; pool-only per the space; no src change | decisions/D931.md |
-| D932 | CM | KPI 12 column type cells (18 types) on SQLite and PG; pool-only per the space; native PG enum not bound by the model (spec TODO); no src change | decisions/D932.md |
-| D1700 | CM | KPI 12 join cells (inner, left, relation, self) on SQLite and PG; pool-only per the space; no src change | decisions/D1700.md |
-| D1701 | CM | KPI 12 validation (6) and write-helper (3) cells on SQLite and PG; pool-only per the space; no src change | decisions/D1701.md |
-| D1702 | CM | KPI 12 cte/set/window/bulk/expression cells (13) on SQLite and PG; distinct_on has no typed API; no src change | decisions/D1702.md |
-| D1703 | CM | KPI 12 soft-delete (5) and hook (3) cells on SQLite and PG, committed and rolled back; no src change | decisions/D1703.md |
-| D1704 | CM | KPI 12 relation/tx/conn/filter cells (20 features) on SQLite and PG; no src change | decisions/D1704.md |
-| D780 | IN | nullable array elements Vec<Option<T>> | decisions/D780.md |
-| D781 | IN | two-dimensional arrays Vec<Vec<T>> via binary decode | decisions/D781.md |
-| D782 | IN | native PG enum column #[db_enum(native = "type")] | decisions/D782.md |
-| D783 | IN | native enum arrays Vec<Mood> / Vec<Option<Mood>> | decisions/D783.md |
-| D784 | IN | contains/overlaps/any on native enum arrays (test) | decisions/D784.md |
-| D1705 | CM | kpi12_types: native PG enum + array columns (type.array, enumv.column) | decisions/D1705.md |
-| D785 | IN | columns_for_distinct helper | decisions/D785.md |
-| D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
-| D1706 | CM | kpi12_distinct: page.distinct_on in four contexts after merging IN D786 | decisions/D1706.md |
-| D1707 | CM | kpi12_elock: lock/violation/race/pool/schema E cells | decisions/D1707.md |
-| D1708 | CM | kpi12_efault: connection fault E cells via proxy | decisions/D1708.md |
 | D1158 | HP | Mixed integer widths in arithmetic (Common), decimal/f64 value literals in comparisons; so_features stack overflow fixed by splitting/boxing the test futures; guide §413 | decisions/D1158.md |
 | D1159 | HP | ui snapshot re-bless (31 files, rustc noise and renamed eq/ne helper traits; no regression) | decisions/D1159.md |
 | D930 | CM | KPI 12 migrate and runner cells (up/down/redo/reset/status, auto-invert, failed step, violations, two runners, PG lock) on SQLite and PG; no src change | decisions/D930.md |
@@ -2358,16 +2333,8 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 
 ## D1614 (CO): infinite range bounds
 `RangeBound` is implemented for `Infinitable<Date>`, `Infinitable<NaiveDateTime>` and `Infinitable<Timestamp>`, so `PgRange<Infinitable<T>>` is a `daterange`/`tsrange`/`tstzrange` column whose bounds may be `-infinity`/`infinity` (binary decode of the `i32`/`i64` sentinels, text encode `infinity`). Combined with `PgRange::{Empty, Bounded{Bound::Included|Excluded|Unbounded}}` this is the typed representation of every PG range shape; round-trips on PG (tests/d1613_range_rows.rs), and a finite `PgRange<T>` still refuses an infinite bound with a decode error. Closes the D1613 gap in GAPS-PP.md.
-| D979 | RF | Encryption deferred bucket ported as verbatim-id per-row tests (enc_rows_*.rs); protected mode, TextCodec/ContentCodec, stored_forms unique check; impossible-by-type rows listed not marked | decisions/D979.md |
 | D1504 | CW | deferred(fixtures) 95 rows: dup-check clean, every group already built (D649-652, D1552) and tested on SQLite+PG; no new API, rows keep their status (D960); fixed stale Hop calls after cb merge | decisions/D1504.md |
 | D1505 | CW | oracle-trace PARTIAL batch 1: pg array/bytea, uuid/numbers, pg enum, bind-parameter native tests; fixed box[] array delimiter and NaN dirty-tracking; native enum API proposed, not built | decisions/D1505.md |
-| D780 | IN | nullable array elements Vec<Option<T>> | decisions/D780.md |
-| D781 | IN | two-dimensional arrays Vec<Vec<T>> via binary decode | decisions/D781.md |
-| D782 | IN | native PG enum column #[db_enum(native = "type")] | decisions/D782.md |
-| D783 | IN | native enum arrays Vec<Mood> / Vec<Option<Mood>> | decisions/D783.md |
-| D784 | IN | contains/overlaps/any on native enum arrays (test) | decisions/D784.md |
-| D785 | IN | columns_for_distinct helper | decisions/D785.md |
-| D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
 | D787 | IN | StatementEvent::allow_retry | decisions/D787.md |
 | D788 | IN | text/binary limit check, table_alias_for, NaN dirty | decisions/D788.md |
 | D1506 | CW | 13 UNBUILT pg/array + pg/timestamp rows: 5 pinned on Vec<Vec<T>>/Vec<Option<T>> (cw_pg_array_rows), 8 already ST D1420 / coord D1806 | decisions/D1506.md |
@@ -2426,19 +2393,11 @@ Dup-check vs EA (`origin/claude/orm-unit-ea` 784bb2f5f, D709 ea_pg_range.rs): EA
 | D717 | EA | native tests for infinity_values, endless_range_values and custom-subtype FromStr; statuses unchanged | decisions/D717.md |
 | D718 | EA | corpus app observatory (time-series: tstzrange, numrange infinity, hstore/jsonb, geometry, window aggregates, BRIN); 13 steps, 0 diffs SQLite+PG | decisions/D718.md |
 | D719 | EA | split RangeType into RangeType/RangePoint; RangeOps now works on PgRange<Infinitable<_>>, point operators in RangePointOps | decisions/D719.md |
-| D721 | EA | pg-range rows audited: all 61 have a native test (new ea_pg_range_schema for data_type_of_range_types); test_quote_range has no typed form; statuses unchanged (D960) | decisions/D721.md |
-| D722 | EA | small PG buckets audited (hstore 0, network 10, money 11, infinity 14, schema-ddl 11, foreign-table 10); new ea_pg_network_rows/money_rows/infinity_rows/schema_ddl_errors; no-typed-form rows listed for ruling; statuses unchanged (D960) | decisions/D722.md |
 | D1950 | EA | pool-config/pg-schema-qualified/change-table/generated-columns audited; new ea_pg_schema_qualified; fixed pre-quoted model table names in render::expr::table_ref; no-typed-form rulings listed; statuses unchanged (D960) | decisions/D1950.md |
 | D1951 | EA | ST deferred-audit PARTIAL rows reconciled: serial/citext/ltree built (ea_pg_partial_rows); most others already closed by D721/D722/D1807; hstore/tz-awareness/pool-jitter listed as no-typed-form; statuses unchanged | decisions/D1951.md |
 | D1952 | EA | habtm over a schema join table built (ea_pg_habtm_schema); change-table 18 rows verified in qr_pg_change_column (all pass); pg-range exclusive-begin has no typed form; statuses unchanged | decisions/D1952.md |
 | D1953 | EA | pool jitter range/spread unit test (exec::jitter_tests); per-connection jitter rows stay deferred(pool-config); statuses unchanged | decisions/D1953.md |
 | D1954 | EA | second-half PARTIAL rows: native enum reads (driver get_string), bytea/quoting rows, split_table_name lone-quote fix (in_quoting repaired); enum write + adapter_test retry rows stay deferred; statuses unchanged | decisions/D1954.md |
-| D1504 | CW | deferred(fixtures) 95 rows: dup-check clean, every group already built (D649-652, D1552) and tested on SQLite+PG; no new API, rows keep their status (D960); fixed stale Hop calls after cb merge | decisions/D1504.md |
-| D1505 | CW | oracle-trace PARTIAL batch 1: pg array/bytea, uuid/numbers, pg enum, bind-parameter native tests; fixed box[] array delimiter and NaN dirty-tracking; native enum API proposed, not built | decisions/D1505.md |
-| D787 | IN | StatementEvent::allow_retry | decisions/D787.md |
-| D788 | IN | text/binary limit check, table_alias_for, NaN dirty | decisions/D788.md |
-| D1506 | CW | 13 UNBUILT pg/array + pg/timestamp rows: 5 pinned on Vec<Vec<T>>/Vec<Option<T>> (cw_pg_array_rows), 8 already ST D1420 / coord D1806 | decisions/D1506.md |
-| D1507 | CW | First half of ST PARTIAL rows: 9 built in cw_pg_partials (pk reset, cursors under preventing_writes, cidr nil, citext+json, tsvector/ltree, infinity), rest already built or sent for ruling | decisions/D1507.md |
 | D1958 | EA | native-enum-write superseded by CW native db_enum (D782); EA driver/test duplicates dropped on merge; split_table_name fix kept | decisions/D1958.md |
 | D1957 | EA | adapter_test reconnect/retry rows: 5 pinned in ea_adapter_retry; retry-deadline row deferred (Retry has no time budget) | decisions/D1957.md |
 | D1959 | EA | Retry::deadline (Rails retry_deadline) built; ea_adapter_retry pins adapter_test.rb:886; D1955 native-enum record renumbered D1958 | decisions/D1959.md |
@@ -2472,8 +2431,6 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 
 ## D1614 (CO): infinite range bounds
 `RangeBound` is implemented for `Infinitable<Date>`, `Infinitable<NaiveDateTime>` and `Infinitable<Timestamp>`, so `PgRange<Infinitable<T>>` is a `daterange`/`tsrange`/`tstzrange` column whose bounds may be `-infinity`/`infinity` (binary decode of the `i32`/`i64` sentinels, text encode `infinity`). Combined with `PgRange::{Empty, Bounded{Bound::Included|Excluded|Unbounded}}` this is the typed representation of every PG range shape; round-trips on PG (tests/d1613_range_rows.rs), and a finite `PgRange<T>` still refuses an infinite bound with a decode error. Closes the D1613 gap in GAPS-PP.md.
-| D1709 | CM | kpi12_sval: value-shape S cells on SQLite and PG | decisions/D1709.md |
-| D1710 | CM | kpi12_sshape: size and structure S cells on SQLite and PG | decisions/D1710.md |
 
 ## D1615 (CO): ranges over a user-defined subtype
 `Schema::create_range_type`/`drop_range_type` (`CREATE TYPE n AS RANGE (subtype = .., subtype_diff = .., collation = ..)`, DdlOp::CreateRangeType, inverse DropType) and `CustomRangeType` (NAME, MULTI_NAME, Subtype) + `CustomRange<R>` as a `RangeBound` over `PgKind::Composite(name)`, so `PgRange<CustomRange<R>>` is a column, bind (`CAST($n AS name)`) and operand. Subtypes `f64` (float8) and `String` (text, quoting/escapes/empty string via the existing range text). Covers floatrange/stringrange custom_range_values and the seven string_range parse rows (inclusive/exclusive, endless, beginless, quoted, empty string, escapes) plus empty, in tests/d1615_custom_range.rs. No manifest status touched (D960).
@@ -2493,11 +2450,7 @@ New app `loco-orm-corpus/apps/fleet` (dup-check: no `fleet` app existed). 12 ste
 `RangeSubtype` now requires `SqlType`, and `CustomRange<R>` implements `SqlType` by delegating to its subtype and joins the `column_values!` list, so `contains_value`, `lower_bound` and friends work on `PgRange<CustomRange<R>>` columns, not only the built-in subtypes. Test: `d1617_fleet_ops.rs`.
 D758 (MG, KPI 9 trial 11). 12 multi-model tasks (>=3 models each), fresh solvers. First compile 7/12 (58%), target NOT met. Classes: A record moved by `change()`/`delete()` then re-read in one expression (01,04,08); B macro `singular("courses")` gave `cours` (02); C `eq(Some(id))` on a non-null `Id` column (04); D `has_many` needs `foreign_key` when the child's belongs_to is named differently (11). Fixes: B taken from orm-unit-cb/cw (same text, dup-check found it), A/C/D guide notes with a compiled example in basics. After repair 12/12. See state/kpi9/results-mg-t11.md. A trial 12 on fresh tasks is needed to close KPI 9.
 D759 (MG, KPI 9 trial 11 follow-up, per COORD). Guide notes alone do not move first-try, so the API changed. A: `Model::change` and `Model::delete` take `&self` (the changeset clones the record as its baseline), so `p.change().stock(p.stock - n)` and `p.delete(db)` then `p.id` compile; this also lets `books[0].change()` work without a clone. C: the `Operand` diagnostic gains a note: a non-null column compares with the value (`.eq(id)`), `Some(..)` is for a nullable column. D: a model's single `belongs_to(owner: User)` also defines the conventional `user_id` const as an alias of `owner_id` (never over an existing name, and not when two `belongs_to` target the same parent), so `has_many(documents: Document)` resolves without `foreign_key`. B: SX's D1119 inflector merged in (supersedes the cb/cw `singular`). Tests: loco-orm/tests/mg_fk_alias.rs, newcomer11 targets 01/02/04/08/11, guide doctests (215 pass, 12 base-owned querying failures).
-| D1160 | HP | proof_pg diagnostics matcher stable across rustc wording; dedupe querying §410, fix misaligned §300 block | decisions/D1160.md |
-| D1711 | CM | find_many chunks composite-key lists under the bind limit (inlining a 32k-term OR hangs the PG planner) | decisions/D1711.md |
-| D1712 | CM | SQLite check_schema: single-column INTEGER PRIMARY KEY is NOT NULL (rowid alias) | decisions/D1712.md |
 | D1714 | CM | KPI 12 app-run cells (F/S/C/E x A) derived from each app's source and SPEC; messaging M40 reactions.id masked | decisions/D1714.md |
-| D1161 | HP | Driver: BEGIN/acquire loss is InTransaction/BeforeSend not AutocommitWrite; SQLite BUSY/LOCKED subcodes 262/518/773 | decisions/D1161.md |
 
 ## D1620 (CO): lms quiz_attempts key-order diff was the Ruby literal, not the encoder
 The L06 document on the AR side listed `meta` first, while the Loco `json!` writes `q1,q2,q3,meta`. With D1036 (`preserve_order`) both sides keep insertion order, so the encoder was right; the Ruby step was reordered to match. No corpus-side compare hack.
@@ -2508,57 +2461,25 @@ Fixed in code (type aliases for `type_complexity`, let-chains, dead code removed
 | D987 | RF | Typed Fixtures::encrypted/join_table/join_*_ref; guide §314 names encryption plumbing | decisions/D987.md |
 
 D1970 (MG, KPI 9 trial 12). 12 new multi-model tasks (>=3 models), fresh guide-only solvers. First compile and pass 4/12 (33%), target NOT met; 12/12 after one repair. Classes: E (07, 08, 09) child struct omitted the `belongs_to` fk field, and the solver wrote `.recipe(id)` on the create shape; F (10, 11, 12) `find_by(..).await?.required()` (Option has no `required`); G (07, 08, 09) migration `t.timestamps()` with no `created_at`/`updated_at` fields; H (11) counter_cache column not `#[column(default)]`; I (02, 06, 08, 12) solver inventions (`ProductNew`, `id.get()` in a sort key, `Query::<M>::sum`, `Model::with_deleted()`, `UnfilteredWrite` unit). API: `Required` is also implemented for `Option<M>`; the create shape of a lone-fk `belongs_to` gains the relation-named setter; the missing-fk-field error says which field to add. Guide: basics 2.2 states that the struct lists fk, timestamp and counter columns. Not done: auto-injecting the fk field, defaulting a counter column from the child's declaration (the parent cannot see it).
-| D1508 | CW | in_native_enum: the array test gets its own PG type (in_mood_set) so the two tests no longer race | decisions/D1508.md |
-| D1984 | BE | enum_test over a PG enum column via CW's native= (no second attribute); invalid enum value is a ui compile-fail probe | decisions/D1984.md |
-| D1985 | BE | PG timestamp_test: infinity and BC on timestamp/timestamptz (be_pg_timestamp); audit of quoting/datatype/database_statements | decisions/D1985.md |
-| D1986 | BE | type_cast unknown type ui compile-fail probe; PG text column has no length (be_pg_text_limit); quoting tz rows audit | decisions/D1986.md |
-| D1987 | BE | db_warnings: Db::warnings (Ignore/Log/Raise/Report/Custom, allowlists by message and code, notice exempt) via per-call capture dispatcher; 12 PG rows + unknown-OID typed error (be_pg_warnings) | decisions/D1987.md |
 
 ## D1615 (CO): ranges over a user-defined subtype
 `Schema::create_range_type`/`drop_range_type` (`CREATE TYPE n AS RANGE (subtype = .., subtype_diff = .., collation = ..)`, DdlOp::CreateRangeType, inverse DropType) and `CustomRangeType` (NAME, MULTI_NAME, Subtype) + `CustomRange<R>` as a `RangeBound` over `PgKind::Composite(name)`, so `PgRange<CustomRange<R>>` is a column, bind (`CAST($n AS name)`) and operand. Subtypes `f64` (float8) and `String` (text, quoting/escapes/empty string via the existing range text). Covers floatrange/stringrange custom_range_values and the seven string_range parse rows (inclusive/exclusive, endless, beginless, quoted, empty string, escapes) plus empty, in tests/d1615_custom_range.rs. No manifest status touched (D960).
-| D1988 | BE | PG range_test audit: custom multirange through RETURNING (PgKind::CustomMultirange, be_pg_custom_multirange); 4 range ui compile-fail probes; merged D1615 | decisions/D1988.md |
-| D1989 | BE | PG uuid_test audit: be_pg_uuid_rows (inputs, db-generated id/default, formats, find/find_by) | decisions/D1989.md |
-| D1990 | BE | Array of custom range (`PgKind::CustomRange`); dumper range-default literals and uuid dump pinned (ruling D1820) | decisions/D1990.md |
-| D2030 | BE | postgresql schema_test/adapter_test audit: schema DDL + qualified-table rows; rename_table sequence and remove_index qualified-name fixes | decisions/D2030.md |
-| D2031 | BE | base reds root-caused (uuid-ossp search_path, cross-schema relation count, unterminated quote, rustc String spelling); rake_test audit: all rows already covered | decisions/D2031.md |
-| D2060 | BE | fixtures_test/file_test audit: PrimaryKeyError, _fixture messages, symbol keys, explicit-id get, ui probes | decisions/D2060.md |
-| D1980 | BE | fixtures gaps: `table_dir` (directory tree = one table), path-named format errors, all unknown columns in one Rails-style error; rows stay deferred(fixtures) | decisions/D1980.md |
-| D1981 | BE | pg-serial: `serial` reflected only when the default draws `<table>_<column>_seq[N]` (Rails `serial?`, 63-byte truncation); SET CONSTRAINTS multi-name test; extensions/db-error/session-vars audited, no gap; rows stay deferred | decisions/D1981.md |
-| D1162 | HP | Pool-of-1 blackhole recovery unreproduced in 200 loaded runs; no code change | decisions/D1162.md |
-| D1163 | HP | pg-infinity: 12 manifest rows ported one by one (hp_pg_infinity.rs, 13 pass); no feature gap; traceless, status unchanged | decisions/D1163.md |
-| D1164 | HP | pg-money: 7 manifest rows ported (hp_pg_money.rs, 7 pass); reflection now reports scale 2 for money; traceless, status unchanged | decisions/D1164.md |
-| D1165 | HP | pg-interval: 6 rows already ported by QR (qr_pg_interval.rs, D1061); re-run 6 pass; no change | decisions/D1165.md |
-| D1166 | HP | pg-network: 9 manifest rows ported (hp_pg_network.rs, 9 pass); no feature gap; traceless, status unchanged | decisions/D1166.md |
-| D1167 | HP | pg-bit-string: 6 manifest rows ported (hp_pg_bit_string.rs, 6 pass); no feature gap; traceless, status unchanged | decisions/D1167.md |
-| D1168 | HP | pg-citext: 6 manifest rows ported (hp_pg_citext.rs, 6 pass); no feature gap; traceless, status unchanged | decisions/D1168.md |
-| D1169 | HP | pg uuid_test: 17 oracle-trace rows ported (hp_pg_uuid.rs, 17 pass); no feature gap; traceless, status unchanged | decisions/D1169.md |
-| D1170 | HP | pg bytea_test: 10 oracle-trace rows ported (hp_pg_bytea.rs, 10 pass); binary column accepts limit (<=1GB-1) as Rails; traceless, status unchanged | decisions/D1170.md |
-| D1171 | HP | pg connection_test prepare_false_with_binds ported, no gap | decisions/D1171.md |
-| D1172 | HP | pg case_insensitive_test ported, no gap | decisions/D1172.md |
-| D1173 | HP | pg bind_parameter_test 6 rows ported, pass | decisions/D1173.md |
-| D1174 | HP | sqlite3 bind_parameter_test 6 rows ported; quote(Bool) now TRUE/FALSE per Rails | decisions/D1174.md |
 
 D1972 (MG, per COORD ruling D1971, "declarations imply columns"). The `#[model]` macro now injects the columns its declarations name, before field parsing, and a field the struct lists itself always wins (no existing model changes). (1) A lone `#[belongs_to(rel: Parent)]` adds `rel_id: Id<Parent>` (or the `foreign_key = col` name); a new `optional` flag makes it `Option<Id<Parent>>`; composite `foreign_key = (..)`, `primary_key = ..` and `through` links are never injected. A parent whose key is not `i64` lists the field (`Id<Parent, Uuid>`) because the macro cannot read the parent's key type. (2) `#[model(timestamps)]` adds `created_at` / `updated_at: Timestamp`; the existing implicit-managed rule by name sets them on create and update. (3) `has_many(.., counter_cache)` / `counter_cache = col` adds `col: i64` with `#[column(default)]`; a child-side `belongs_to(counter_cache = ..)` cannot inject (the parent is another struct). Tests: `loco-orm/tests/mg_implied_columns.rs`; compile-fail `tests/ui/mg_implied_fk_conflict.rs` (a listed `parent_id: String` is the author's own and is refused; its .stderr is recorded by the verify pass). Guide basics 2.2 rewritten.
 
 D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new multi-model tasks by fresh guide-only solvers: 12/12 first-try compile and pass, target >=85% MET with no repair. Results in kpi9/results-mg-t13.md. KPI 9 can close; next is `#[diagnostic::on_unimplemented]` pointers to guide sections on the core traits.
 | D2014 | AR | structure dump/load audit (24 deferred(structure-dump) rows): schemas_from, flags_by_driver, typed CreateOptions | decisions/D2014.md |
 | D2015 | AR | deferred(database-url) audit (27 rows): IPv6 host without port, hyphenated scheme, sqlite authority form, typed param_as | decisions/D2015.md |
-| D1175 | HP | sqlite3_adapter_test 12 exec/insert/transaction rows ported; SelectAll decodes by SQLite storage class | decisions/D1175.md |
-| D1176 | HP | sqlite3_adapter_test 6 DDL/primary-key rows ported, pass; raw-SQL tables not rebuildable (SPEC 10.6) | decisions/D1176.md |
-| D1177 | HP | sqlite3_adapter_test 6 index/AUTOINCREMENT/FK rows ported, pass | decisions/D1177.md |
-| D1178 | HP | SQLite rebuild reflects tables unknown to the catalog live (raw-SQL / execute); ColType::Raw; plan stays offline | decisions/D1178.md |
 | D2016 | AR | adapter alias registry: `Adapters`, `DatabaseUrl::parse_with` (D205 gap from D2015) | decisions/D2016.md |
 | D2017 | AR | change-table audit (18 rows): `remove_if_exists`, column `if_not_exists` in change_table | decisions/D2017.md |
 | D2018 | AR | generated-columns (17) + collation (8) audit: covered by existing tests, no gap; PG18 VIRTUAL unverifiable on PG16 | decisions/D2018.md |
 | D2042 | EA | loco-orm + macros clippy -D warnings clean (all-targets) on sr 04dc87370 + EA tip; mechanical fixes | decisions/D2042.md |
 | D2043 | EA | sqlite-config bucket (33 rows) mapped by behaviour; new ea_sqlite_config_rows; nothing else to build | decisions/D2043.md |
 | D2044 | EA | encryption bucket (211 rows) mapped: 196 id-named tests, 8 + 7 type-system impossible (enc_rows_ea.impossible.txt); nothing to build | decisions/D2044.md |
-| D789 | IN | pg-infinity audit: Infinitable FromStr, datetime/timestamptz tests | decisions/D789.md |
-| D790 | IN | pg-money/network/serial audit: Money::cast, network dirty, serial long names | decisions/D790.md |
-| D792 | IN | PG index opclass: builder, render, reflect, dump | decisions/D792.md |
+| D1825 | IN | pg-infinity audit: Infinitable FromStr, datetime/timestamptz tests | decisions/D1825.md |
+| D1826 | IN | pg-money/network/serial audit: Money::cast, network dirty, serial long names | decisions/D1826.md |
+| D1827 | IN | PG index opclass: builder, render, reflect, dump | decisions/D1827.md |
 | D1509 | CW | pg_parallel.sh 3 full run: 7 red binaries, cw_pg_partials fixed, 5 owned, kpi15_faults2 load flake reported | decisions/D1509.md |
-| D2061 | BE | sqlite3_adapter_test: merge HP D1175-1178, strict_strings_by_default (process-wide, explicit wins) | decisions/D2061.md |
-| D2062 | BE | Fixtures::composite_key/get_composite; be_sqlite_no_db, be_sqlite_bad_timeout probes; sqlite roundtrip test | decisions/D2062.md |
 | D2019 | AR | SQLite remove_column of a missing column raises the typed error; TableBuilder foreign_key_exists / check_constraint_exists | decisions/D2019.md |
 | D2020 | AR | database_configurations url rows: DatabaseConfigs::env_url (url: sub-key beats DATABASE_URL) and resolve_all (current env only); 27 id-named tests | decisions/D2020.md |
 | D2021 | AR | invalid-type compile-fail probe recorded; virtual_column, foreign_table and connection_adapters deferred rows audited, already covered | decisions/D2021.md |
@@ -2572,7 +2493,6 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D2054 | AH | encryption audit (cipher 10, encryptor 12, schemes 13, extended queries 14): 49 of 52 already ported and passing on sqlite and postgres; 3 impossible rows proposed | decisions/D2054.md |
 | D2055 | AH | string attribute-name lookup `Model::where_attribute` (typed `UnknownAttribute` error, works with deterministic encryption); row ported, status unchanged | decisions/D2055.md |
 | D1510 | CW | kpi15_faults2 cancelled_insert_many: settle the row count before TRUNCATE, outside the timed region; bound unchanged | decisions/D1510.md |
-| D2063 | BE | ui_probe_lint: be_add_index_algorithm_copy / be_remove_index_unknown_option rewritten (E0061 on typed flags), stderr re-recorded; ui suite 39 stale-wording mismatches listed | decisions/D2063.md |
 | D2064 | BE | merge SR 48f25a9fd; ui suite on 1.98 has one mismatch (be_range_string_needs_custom_type, help list), re-recorded | decisions/D2064.md |
 | D2065 | BE | lib clippy clean on 1.98; parse_with alias lookup restored; D1990-AH removed | decisions/D2065.md |
 | D2066 | BE | render lib tests green at 48f25a9fd: ddl golden (PG NaN/inf literals, schema-qualified sequence rename) and two seeded select digests (ad4fb2e31 text[] cast) re-pinned, no code change | decisions/D2066.md |
@@ -2581,3 +2501,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D2026 | AR | KPI12 FC pass 2: rel/preload/soft/misc batteries in remaining contexts; FC 924->1154, 2-way 2165/7650 | decisions/D2026.md |
 | D2027 | AR | KPI12 FC pass 3: tx.failed/cancel for rel/preload/soft; FC 1154->1200, 2-way 2211/7650 | decisions/D2027.md |
 | D1715 | CM | SQLite live rebuild replays the rebuilt table's triggers (sqlite_master) after the rename | decisions/D1715.md |
+| D1828 | coordinator | b160 merge: DECISIONS.md id clean-up. 77 identical rows pasted twice by merges removed; stale EA D721/D722 rows dropped (already D1955/D1956 by c35241037; GAPS-PP refs updated); stale D1954 copy of the D720 row dropped; IN's D789/D790/D792 renumbered D1825/D1826/D1827 (files and in_pg_* / guide §501-502 refs moved), SR keeps D789/D790/D792 and its decision files are restored from b049675ba/653490125/1227e6a47 | decisions/D1828.md |

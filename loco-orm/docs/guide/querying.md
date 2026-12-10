@@ -14425,14 +14425,14 @@ assert!(q.to_sql(Dialect::Postgres)?.contains("trunc("));
 # Ok(()) }
 ```
 
-## 501. Infinity strings (D789)
+## 501. Infinity strings (D1825)
 
 `Infinitable<T>` implements `FromStr`: `"infinity"` and `"-infinity"` (any case) become the infinities and
 anything else parses as `T`, which is Rails' string cast on a date or datetime column. Floats take
 `"Infinity"`, `"-Infinity"` and `"NaN"` through `str::parse::<f64>()`. `timestamp` and `timestamptz` columns
 (`Infinitable<NaiveDateTime>`, `Infinitable<Timestamp>`) round trip, filter and `update_all` like dates.
 
-## 502. Money casts, network dirty tracking (D790, D791)
+## 502. Money casts, network dirty tracking (D1826, D791)
 
 `Money::cast("$12.345.678,12")` is Rails' money string cast: either decimal mark, `$`, a leading `-` or
 parentheses for a negative amount, and zero for anything else. It runs in linear time, so a hostile
