@@ -795,6 +795,9 @@ pub struct KeyLookup {
     pub ids: Vec<String>,
     /// How many rows the lookup found.
     pub found: usize,
+    /// The relation's own conditions as Rails prints them after the ids,
+    /// `[WHERE "books"."pages" BETWEEN ? AND ?]` (none when the relation has no `WHERE`).
+    pub conditions: Option<String>,
 }
 
 impl Error {
@@ -819,6 +822,24 @@ impl Error {
         Self::NotFound {
             model,
             lookup: None,
+        }
+    }
+
+    /// A row that had to exist does not, under a relation's conditions (Rails `find_by!`, `first!`,
+    /// `take!`, `sole`: `Couldn't find Book with [WHERE ..]`).
+    #[must_use]
+    pub fn not_found_where(model: &'static str, conditions: Option<String>) -> Self {
+        match conditions {
+            None => Self::not_found(model),
+            Some(conditions) => Self::NotFound {
+                model,
+                lookup: Some(Box::new(KeyLookup {
+                    columns: Vec::new(),
+                    ids: Vec::new(),
+                    found: 0,
+                    conditions: Some(conditions),
+                })),
+            },
         }
     }
 
@@ -963,10 +984,11 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotFound { model, lookup: None } => write!(f, "{model}: record not found"),
+            Self::NotFound { model, lookup: None } => write!(f, "Couldn't find {model}"),
             // Rails' `RecordNotFound#message` of `find`.
             Self::NotFound { model, lookup: Some(lookup) } => {
-                let KeyLookup { columns, ids, found } = &**lookup;
+                let KeyLookup { columns, ids, found, conditions } = &**lookup;
+                let after = conditions.as_ref().map_or_else(String::new, |c| format!(" {c}"));
                 let column = match columns.as_slice() {
                     [one] => (*one).to_owned(),
                     many => format!(
@@ -975,17 +997,22 @@ impl fmt::Display for Error {
                     ),
                 };
                 match ids.as_slice() {
-                    [id] => write!(f, "Couldn't find {model} with '{column}'={id}"),
+                    [] => match conditions {
+                        // Rails' `find_by!` / `first!` / `take!` / `sole`.
+                        Some(c) => write!(f, "Couldn't find {model} with {c}"),
+                        None => write!(f, "Couldn't find {model}"),
+                    },
+                    [id] => write!(f, "Couldn't find {model} with '{column}'={id}{after}"),
                     many => write!(
                         f,
-                        "Couldn't find all {} with '{column}': ({}) (found {found} results, but was looking for {}).",
+                        "Couldn't find all {} with '{column}': ({}){after} (found {found} results, but was looking for {}).",
                         pluralize(model),
                         many.join(", "),
                         many.len()
                     ),
                 }
             }
-            Self::MultipleRows { model } => write!(f, "{model}: more than one row matched"),
+            Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
             Self::Stale { model, key } => write!(f, "{model} {key}: stale record"),
             Self::Aborted { model, operation } => {
                 write!(f, "{model}: a before hook stopped the {operation:?}")

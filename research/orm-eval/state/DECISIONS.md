@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
 | D1912 | XH | corpus app txcallbacks: commit/rollback callbacks across nested transactions, savepoints, double saves, destroy, raising after_commit; 0 diffs | decisions/D1912.md |
 | D1911 | XH | corpus app bulkwrites: update_all/delete_all with joins/limit/order, counters, touch_all, counts; B01-B07 0 diffs, B08 update_all stamps updated_at (Rails does not), pending ruling | decisions/D1911.md |
 | D1908 | XH | corpus app largedata: big text/blobs, NULs, unicode; PG 0 diffs, SQLite 2 (D06, D08: Loco sets case_sensitive_like, Rails LIKE is ASCII-ci on SQLite) | decisions/D1908.md |

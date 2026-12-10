@@ -1186,8 +1186,8 @@ pub trait Keyed: Ordered {
         }
     }
 
-    /// The rows with these keys, in the order given. Duplicate keys give the same row
-    /// more than once; a missing key is `Error::NotFound`. An empty list sends no SQL.
+    /// The rows with these keys, in the order given. A repeated key is one row (Rails
+    /// `ids.uniq`); a missing key is `Error::NotFound`. An empty list sends no SQL.
     fn find_many<E: Executor, K: Into<Self::Key>>(
         keys: impl IntoIterator<Item = K>,
         db: &E,
@@ -1219,8 +1219,9 @@ pub trait Keyed: Ordered {
                     by_key.insert(row.key(), row);
                 }
             }
-            let mut out = Vec::with_capacity(keys.len());
-            for key in &keys {
+            // Rails' `ids.uniq`: a repeated key is one row.
+            let mut out = Vec::with_capacity(unique.len());
+            for key in &unique {
                 match by_key.get(key) {
                     Some(row) => out.push(row.clone()),
                     None => {
@@ -1256,6 +1257,15 @@ pub trait Keyed: Ordered {
 
 /// `RecordNotFound` of `find`: the key column and the ids asked for as Rails writes them.
 fn key_not_found<M: Keyed>(asked: &[&M::Key], found: usize) -> Error {
+    key_not_found_where::<M>(asked, found, None)
+}
+
+/// [`key_not_found`] under a relation's conditions (`Couldn't find Book with 'id'=1 [WHERE ..]`).
+pub(crate) fn key_not_found_where<M: Keyed>(
+    asked: &[&M::Key],
+    found: usize,
+    conditions: Option<String>,
+) -> Error {
     fn inspect(bind: &Bind) -> String {
         match bind {
             Bind::Text(t) => format!("{t:?}"),
@@ -1276,6 +1286,7 @@ fn key_not_found<M: Keyed>(asked: &[&M::Key], found: usize) -> Error {
             columns: M::KEY_COLUMNS.to_vec(),
             ids: asked.iter().map(|k| inspect(&k.to_bind())).collect(),
             found,
+            conditions,
         })),
     }
 }

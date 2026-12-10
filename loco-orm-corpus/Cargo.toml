@@ -188,6 +188,10 @@ name = "txcallbacks"
 path = "apps/txcallbacks/src/main.rs"
 
 [[bin]]
+name = "finders"
+path = "apps/finders/src/main.rs"
+
+[[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
