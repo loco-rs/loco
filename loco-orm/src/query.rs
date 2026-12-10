@@ -2325,19 +2325,53 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// `SELECT .. WHERE <past the last key> ORDER BY key LIMIT size`, the cursor condition of a
     /// composite key being Rails' `a > ? OR a = ? AND b > ?`. The query's own order is ignored
     /// (with a warning, or an error when the `Db` has `set_error_on_ignored_order(true)`). A
-    /// limit on the query bounds the total. Answers how many batches ran.
+    /// limit on the query bounds the total. The relations the query loads (`with`, `eager_load`)
+    /// are loaded for each batch, as Rails' `includes(..).find_in_batches` does, and the batch
+    /// holds the loaded values (`L::Output`: the plain model when nothing is loaded). Answers how
+    /// many batches ran.
     pub async fn find_in_batches<E>(
         self,
         size: u64,
         db: &E,
-        mut each: impl AsyncFnMut(Vec<M>) -> Result<()>,
+        mut each: impl AsyncFnMut(Vec<L::Output>) -> Result<()>,
     ) -> Result<u64>
     where
         E: Executor,
+        L: LoadSet<M>,
     {
-        self.in_batches(size)
-            .load(true)
-            .each(db, async |batch| each(batch.all(db).await?).await)
+        let loads = self.loads.clone();
+        let eager = !loads.eager_columns().is_empty();
+        let walk = Query::<M, S, ()> {
+            ast: self.ast,
+            loads: (),
+            create_with: Vec::new(),
+            _marker: PhantomData,
+        };
+        walk.in_batches(size)
+            .load(!eager)
+            .each(db, async |batch| {
+                if eager {
+                    // A joined load reads the batch's rows again, through the batch's relation.
+                    let mut relation = Query::<M, S, L> {
+                        ast: batch.relation().ast,
+                        loads: loads.clone(),
+                        create_with: Vec::new(),
+                        _marker: PhantomData,
+                    };
+                    // The batch is handed over in key order, as the walk reads it.
+                    default_order::<M>(&mut relation.ast);
+                    return each(relation.all(db).await?).await;
+                }
+                let rows = batch.all(db).await?;
+                let values = loads.load_together(&rows, db).await?;
+                each(
+                    rows.into_iter()
+                        .zip(values)
+                        .map(|(m, v)| L::wrap(m, v))
+                        .collect(),
+                )
+                .await
+            })
             .await
     }
 
@@ -2347,13 +2381,14 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         self,
         size: u64,
         db: &E,
-        mut each: impl AsyncFnMut(M) -> Result<()>,
+        mut each: impl AsyncFnMut(L::Output) -> Result<()>,
     ) -> Result<u64>
     where
         E: Executor,
+        L: LoadSet<M>,
     {
         let mut n = 0;
-        self.find_in_batches(size, db, async |rows: Vec<M>| {
+        self.find_in_batches(size, db, async |rows: Vec<L::Output>| {
             for row in rows {
                 each(row).await?;
                 n += 1;
@@ -3614,6 +3649,23 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         match self.clone().first(db).await? {
             Some(found) => Ok((found, false)),
             None => self.create(new, db).await.map(|made| (made, true)),
+        }
+    }
+
+    /// [`first_or_initialize`](Self::first_or_initialize) whose new row is built only when no row
+    /// matched.
+    pub async fn first_or_initialize_with<E, N>(
+        self,
+        new: impl FnOnce() -> N,
+        db: &E,
+    ) -> Result<OrNew<M>>
+    where
+        E: Executor + Suits<M::Write>,
+        N: PartialRow<M>,
+    {
+        match self.clone().first(db).await? {
+            Some(found) => Ok(OrNew::Found(found)),
+            None => Ok(OrNew::New(self.build(new()))),
         }
     }
 

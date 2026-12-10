@@ -942,9 +942,9 @@ assert!(!books[0].is_strict_loading());
 # Ok(()) }
 ```
 
-Declared on the model, every row it loads is strict, and a relation can opt in on its own
-(Rails `has_many :books, strict_loading: true`). These two only declare, so they compile and are
-not run here:
+Declared on the model, every row it loads is strict; declared on one relation (Rails `has_many :books,
+strict_loading: true`), the lazy read of that relation is refused and the rows a preload reads are not marked
+(querying.md §353). These two only declare, so they compile and are not run here:
 
 ```rust,no_run
 # use loco_orm::prelude::*;

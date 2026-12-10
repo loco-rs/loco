@@ -2505,6 +2505,13 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1910 | XB | datetimes corpus app (7 steps, 0 diffs): SQLite time-of-day stored as Rails does; time zones stay application code (D1849 is XF) | decisions/D1910.md |
 | D1916 | XB | dupclone corpus app (9 steps, 0 diffs): new_from setters on set columns, lock_version starts at 0, becomes_as_changes from NULL kind; n_a list in SPEC | decisions/D1916.md |
 | D1921 | XB | pagination corpus app (9 steps, 0 diffs): aggregates keep limit/offset like Rails (limit 0 or offset>0 = no row); negative limit/offset n_a | decisions/D1921.md |
+| D1841 | XI | corpus apps guild / estate / archive (associations): every DIFF fixed in Loco with an `xi_*` regression test | decisions/D1841.md |
+| D1860 | XI | corpus app preload: statement counts per step; through preloads hop by hop; strict-loading npo mode recorded as a gap | decisions/D1860.md |
+
+## D1841 (XI): corpus apps on associations (guild, estate, archive)
+
+Three new whole apps, each written twice (Loco and ActiveRecord 8.1.4.1) and diffed step by step on SQLite and Postgres.
+Findings and fixes are in `decisions/D1841.md`.
 | D2019 | AR | SQLite remove_column of a missing column raises the typed error; TableBuilder foreign_key_exists / check_constraint_exists | decisions/D2019.md |
 | D2020 | AR | database_configurations url rows: DatabaseConfigs::env_url (url: sub-key beats DATABASE_URL) and resolve_all (current env only); 27 id-named tests | decisions/D2020.md |
 | D2021 | AR | invalid-type compile-fail probe recorded; virtual_column, foreign_table and connection_adapters deferred rows audited, already covered | decisions/D2021.md |
@@ -2533,3 +2540,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1861 | coordinator | DDL type parity with Rails 8.1: PG default pk bigserial (identity opt-in); timestamps/soft_delete follow datetime_type (default timestamp(6)); no loco_len/loco_range CHECKs on SQLite (supersedes the SQLite CHECK emulation). Queue 48-50 after base merge. | decisions/D1861.md |
 | D1919 | coordinator | verify.sh gives each run that reaches V3 its own PostgreSQL database (orm_verify_<N>_<pid>, dropped at exit; ORM_VERIFY_SHARED_DB=1 keeps the shared one) and starts a stopped cluster up front. Leftover tables/extensions in the shared orm_test caused a third of recent reds (116, 121, 122, 124). From coord/process-review.md P1. | — |
 | D1920 | coordinator | bootstrap.sh installs the Rails oracle gems (Gemfile incl. activerecord 8.1.4.1, sqlite3) and psycopg when missing and prints ok/FAIL each, so a container restart is caught at bootstrap, not 40 min into V3. From coord/process-review.md P2. | — |
+| D1925 | XI | corpus app callbackscope: Draft::current, dependents before before_destroy hooks, first_or_initialize_with; skip/inherit/saved_change gaps | decisions/D1925.md |

@@ -1187,6 +1187,16 @@ impl<'a, M: Model> Draft<'a, M> {
         }
     }
 
+    /// What the record holds in the column once this write is applied: the value the write sets,
+    /// else the stored one (Rails reading `qty` in a callback, where `qty_changed?` is the
+    /// difference between this and [`Draft::record`]). `None` when the write sets NULL or an
+    /// expression such as `views + 1`. [`get`](Self::get) answers only what the write sets.
+    #[must_use]
+    pub fn current<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        self.__effective(C::NAME)
+            .and_then(|bind| <C::Type as SqlType>::from_bind(&bind))
+    }
+
     /// Give the column a value, replacing what the write set before.
     pub fn set<C: Column<Model = M>>(&mut self, _column: C, value: impl Into<C::Type>) {
         self.put(C::NAME, value.into().to_bind());
@@ -1966,7 +1976,8 @@ where
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::Cardinality;
+    use crate::load::{Cardinality, Inverse};
+    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
     let query = match R::source_key(model) {
         Some(key) => crate::query::related_query_of::<R>(model, &key),
         None => Query::<R::Target>::new().none(),
@@ -1989,7 +2000,8 @@ where
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::Cardinality;
+    use crate::load::{Cardinality, Inverse};
+    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
     let query = match R::source_key(model) {
         Some(key) => crate::query::related_query_of::<R>(model, &key).unscoped_default(),
         None => Query::<R::Target>::new().none(),

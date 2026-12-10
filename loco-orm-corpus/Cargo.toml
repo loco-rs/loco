@@ -303,3 +303,23 @@ path = "apps/attrtypes/src/main.rs"
 [[bin]]
 name = "joinsx"
 path = "apps/joinsx/src/main.rs"
+
+[[bin]]
+name = "guild"
+path = "apps/guild/src/main.rs"
+
+[[bin]]
+name = "estate"
+path = "apps/estate/src/main.rs"
+
+[[bin]]
+name = "archive"
+path = "apps/archive/src/main.rs"
+
+[[bin]]
+name = "preload"
+path = "apps/preload/src/main.rs"
+
+[[bin]]
+name = "callbackscope"
+path = "apps/callbackscope/src/main.rs"
