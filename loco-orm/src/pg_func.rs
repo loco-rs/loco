@@ -505,6 +505,8 @@ where
 impl<X: IntoExpr> VertexOps for X where X::Type: VertexShape {}
 
 /// `isclosed` / `isopen` of a `path`. PostgreSQL only.
+// `is_closed`/`is_open` read as predicates on the value, matching Rails' `closed?`/`open?`.
+#[allow(clippy::wrong_self_convention)]
 pub trait PathOps: IntoExpr<Type = Path> {
     /// Whether the path is closed.
     fn is_closed(self) -> Cond<Self::Scope> {
@@ -629,6 +631,8 @@ pub trait XmlOps: IntoExpr<Type = Xml> {
 impl<X: IntoExpr<Type = Xml>> XmlOps for X {}
 
 /// `xml_is_well_formed(self)` of a text expression. PostgreSQL only.
+// `is_well_formed_xml` reads as a predicate on the value (`xml_is_well_formed`).
+#[allow(clippy::wrong_self_convention)]
 pub trait XmlText: IntoExpr<Type = String> {
     /// Whether the text parses as an XML document or fragment.
     fn is_well_formed_xml(self) -> Cond<Self::Scope> {

@@ -52,12 +52,16 @@ pub fn split_table_name(name: &str) -> (Option<String>, String) {
         match c {
             '"' if quoted && chars.peek() == Some(&'"') => {
                 chars.next();
-                parts.last_mut().map(|p| p.push('"'));
+                if let Some(p) = parts.last_mut() {
+                    p.push('"');
+                }
             }
             '"' => quoted = !quoted,
             '.' if !quoted => parts.push(String::new()),
             _ => {
-                parts.last_mut().map(|p| p.push(c));
+                if let Some(p) = parts.last_mut() {
+                    p.push(c);
+                }
             }
         }
     }
@@ -1212,6 +1216,29 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 "CREATE TYPE {} AS ({})",
                 quote_table(name),
                 list.join(", ")
+            )]
+        }
+        DdlOp::CreateRangeType {
+            name,
+            subtype,
+            subtype_diff,
+            collation,
+        } => {
+            pg_only("create_range_type", dialect)?;
+            let mut opts = vec![format!(
+                "subtype = {}",
+                type_sql(subtype, Precision::Default, dialect)?
+            )];
+            if let Some(f) = subtype_diff {
+                opts.push(format!("subtype_diff = {f}"));
+            }
+            if let Some(c) = collation {
+                opts.push(format!("collation = {}", quote(c)));
+            }
+            vec![format!(
+                "CREATE TYPE {} AS RANGE ({})",
+                quote_table(name),
+                opts.join(", ")
             )]
         }
         DdlOp::DropType { name } => {
