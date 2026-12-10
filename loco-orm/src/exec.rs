@@ -3155,10 +3155,12 @@ impl TxCore {
             let at = mark.min(queue.len());
             queue.split_off(at)
         };
-        // Every callback runs, once per row; the first error is kept for the end of the transaction.
+        // Once per row; the first error is kept for the end of the transaction, and the rows after
+        // it run no callback (Rails `rollback_records`: the exception unwinds `run_action_on_records`, D2116).
         for deferred in Deferred::dedupe(taken) {
             if let Err(e) = deferred.rolled_back() {
                 lock(&self.callback_error).get_or_insert(e);
+                break;
             }
         }
     }
@@ -3527,13 +3529,15 @@ impl Transaction<'_> {
             Ok(deferred) => deferred,
             Err(poisoned) => poisoned.into_inner(),
         };
-        // Every `after_rollback` runs; the first error is the error of the rollback.
+        // The first error of an `after_rollback` is the error of the rollback; the rows after it run
+        // no callback (Rails `rollback_records`, D2116).
         let mut first = callback_error
             .into_inner()
             .unwrap_or_else(|p| p.into_inner());
         for d in Deferred::dedupe(deferred) {
             if let Err(e) = d.rolled_back() {
                 first.get_or_insert(e);
+                break;
             }
         }
         outcome?;

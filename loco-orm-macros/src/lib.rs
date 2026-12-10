@@ -1851,6 +1851,9 @@ struct FieldInfo {
     /// `#[column(default_function)]`: the database fills the column with a function or a sequence
     /// (a nil assigned to it is no change and is left out of the `INSERT`).
     default_function: bool,
+    /// `#[column(stored(color, size))]` (Rails `store_accessor` / `store accessors:`): the keys of a
+    /// store column, listed by `Model::stored_attributes()` (D2115).
+    stored: Vec<String>,
     managed: bool,
     /// The managed timestamp this field is, when it is one.
     stamp: Option<Stamp>,
@@ -2855,6 +2858,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut key_attr = false;
     let mut has_default = false;
     let mut default_function = false;
+    let mut stored: Vec<String> = Vec::new();
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
     let mut normalize_nil = false;
@@ -2893,6 +2897,11 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     ("default_function", Meta::Path(_)) => {
                         has_default = true;
                         default_function = true;
+                    }
+                    ("stored", Meta::List(list)) => {
+                        let keys =
+                            list.parse_args_with(Punctuated::<Ident, Token![,]>::parse_terminated)?;
+                        stored.extend(keys.iter().map(std::string::ToString::to_string));
                     }
                     ("readonly", Meta::Path(_)) => readonly = true,
                     ("generated", Meta::Path(_)) => gen_col = true,
@@ -3351,6 +3360,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         key_attr,
         has_default: has_default || lock_version || gen_col,
         default_function,
+        stored,
         managed,
         stamp,
         lock_version,
@@ -6213,6 +6223,14 @@ impl<'a> Generator<'a> {
                     } else {
                         quote!(#p::NotNull)
                     };
+                    // A `#[column(decimal(p, s))]` column casts what a projection reads to its scale.
+                    let post_read = field.decimal_pq.map(|(precision, scale)| {
+                        quote! {
+                            fn post(value: Self::Type) -> Self::Type {
+                                #krate::types::cast_decimal::<#precision, #scale>(value)
+                            }
+                        }
+                    });
                     items.push(quote! {
                         #[derive(Clone, Copy, Debug)]
                         pub struct #ident;
@@ -6221,6 +6239,7 @@ impl<'a> Generator<'a> {
                             type Type = #ty;
                             type Null = #null;
                             const NAME: &'static str = #column;
+                            #post_read
                         }
                     });
                     {
@@ -9087,6 +9106,15 @@ impl<'a> Generator<'a> {
             let alias = format_ident!("{}", alias);
             consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
         }
+        let stored_attrs = self
+            .fields
+            .iter()
+            .filter(|f| !f.stored.is_empty())
+            .map(|f| {
+                let name = f.ident.to_string();
+                let keys = &f.stored;
+                quote! { (#name, &[#(#keys),*] as &'static [&'static str]) }
+            });
         let relation_infos = self.relations.iter().map(|r| {
             let name = &r.name;
             quote! { #krate::RelationInfo::describe(Self::#name) }
@@ -9534,6 +9562,12 @@ impl<'a> Generator<'a> {
                 /// `reflect_on_all_associations`), in declaration order.
                 pub fn relation_infos() -> ::std::vec::Vec<#krate::RelationInfo> {
                     ::std::vec![#(#relation_infos),*]
+                }
+
+                /// The keys of every store column, by column field in declaration order (Rails
+                /// `stored_attributes`): the keys named in `#[column(stored(..))]`.
+                pub fn stored_attributes() -> ::std::vec::Vec<(&'static str, &'static [&'static str])> {
+                    ::std::vec![#(#stored_attrs),*]
                 }
 
                 #create
@@ -11011,23 +11045,6 @@ impl<'a> Generator<'a> {
         let loaded = &self.loaded;
         let loaded_name = loaded.to_string();
         let mut accessors = Vec::new();
-        // `reload` reads by key: a keyless model has none (Rails: no primary key, no reload).
-        let reload_impl = self.has_key().then(|| {
-            quote! {
-            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
-                /// Rails `reload`: the row read again. The strict-loading mark stays and what was
-                /// preloaded goes (Rails clears the association cache), so the record comes back
-                /// strict with nothing loaded.
-                pub async fn reload<E: #p::Executor>(
-                    &self,
-                    db: &E,
-                ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
-                    let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
-                    ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
-                }
-            }
-            }
-        });
 
         for relation in self.relations {
             let name = &relation.name;
@@ -11119,6 +11136,23 @@ impl<'a> Generator<'a> {
             }
         });
 
+        // Rails `reload` on a strict row: only for a model with a key (a keyless one has no row to read again).
+        let reload_impl = self.has_key().then(|| {
+            quote! {
+            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                    /// Rails `reload`: the row read again. The strict-loading mark stays and what was
+                    /// preloaded goes (Rails clears the association cache), so the record comes back
+                    /// strict with nothing loaded.
+                    pub async fn reload<E: #p::Executor>(
+                        &self,
+                        db: &E,
+                    ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
+                        let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
+                        ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
+                    }
+                }
+            }
+        });
         quote! {
             /// A record together with the relations the query loaded. It dereferences
             /// to the record; each loaded relation has an accessor. Name it through

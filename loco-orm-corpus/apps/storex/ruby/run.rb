@@ -84,13 +84,15 @@ STEPS["Z05"] = lambda do
   { replaced: replaced, cleared: cleared, blank_reads: [named("blank").color, named("blank").settings, named("blank").options, named("blank").language] }
 end
 
-# Z06 what a typed record does not have.
+# Z06 the keys of the stores, and reading a store by key name.
 STEPS["Z06"] = lambda do
-  raise "claim: stored_attributes lists the keys" unless Account.stored_attributes == { settings: [:color, :size], options: [:language, :sound] }
   a = named("seeded")
-  raise "claim: indifferent access" unless a.settings[:color] == a.settings["color"]
-  { stored_attributes: na("keys are the fields of the store's struct (or `Key` consts): there is no class-level list of them"),
-    indifferent: na("a typed store reads a field; a dynamic store is a map with string keys") }
+  blank = named("blank")
+  { stored_attributes: Account.stored_attributes.transform_values { |v| v.map(&:to_s) },
+    indifferent: [a.settings[:color], a.settings["color"], a.settings.keys],
+    options: [a.options["language"], a.options["sound"], a.options.keys],
+    extras: [a.extras[:a], a.extras["b"], a.extras[:zz], a.extras.keys],
+    blank: [blank.settings[:color], blank.settings.keys] }
 end
 
 STEPS.each do |id, f|

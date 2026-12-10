@@ -272,12 +272,12 @@ impl TxOptions {
                     ),
                     Some(Isolation::ReadUncommitted) => {
                         return Err(Error::TransactionIsolation(
-                            "enable shared_cache on the SQLite connection before setting a transaction isolation level",
+                            "You need to enable the shared-cache mode in SQLite mode before attempting to change the transaction isolation level",
                         ));
                     }
                     Some(_) => {
                         return Err(Error::TransactionIsolation(
-                            "SQLite only supports the read_uncommitted transaction isolation level",
+                            "SQLite3 only supports the `read_uncommitted` transaction isolation level",
                         ));
                     }
                 };
