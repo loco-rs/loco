@@ -88,7 +88,7 @@ pub mod serialized;
 pub use integration::{
     parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam,
 };
-pub use model::{secure_token, SecureToken};
+pub use model::{bind_is_blank, secure_token, SecureToken};
 pub use password::{password, Passwords, SecurePassword};
 pub mod locale;
 pub mod messages;
@@ -282,7 +282,7 @@ pub mod __private {
         require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed,
         Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable,
     };
-    pub use crate::model::{secure_token, SecureToken};
+    pub use crate::model::{bind_is_blank, secure_token, SecureToken};
     pub use crate::password::SecurePassword;
     pub use crate::query::LazyReads;
     pub use crate::query::Lockable;

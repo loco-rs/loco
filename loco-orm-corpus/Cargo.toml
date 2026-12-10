@@ -455,3 +455,7 @@ path = "apps/scopesx2/src/main.rs"
 [[bin]]
 name = "rawsql"
 path = "apps/rawsql/src/main.rs"
+
+[[bin]]
+name = "tokensx2"
+path = "apps/tokensx2/src/main.rs"
