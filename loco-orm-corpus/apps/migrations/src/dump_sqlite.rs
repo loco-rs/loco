@@ -23,9 +23,7 @@ pub fn schema(s: &mut Schema) {
         t.datetime("updated_at");
         t.string("handle").limit(60).null();
         t.integer("score").default(7);
-        t.index(Vec::<&str>::new())
-            .expression("lower(email)")
-            .name("idx_accounts_lower_email");
+        t.index(Vec::<&str>::new()).expression("lower(email)").name("idx_accounts_lower_email");
         t.check("accounts_age_nonneg", "age >= 0");
     });
 
@@ -43,8 +41,7 @@ pub fn schema(s: &mut Schema) {
         t.text("body").null();
         t.datetime("created_at");
         t.datetime("updated_at");
-        t.index(["author_type", "author_id"])
-            .name("index_comments_on_author");
+        t.index(["author_type", "author_id"]).name("index_comments_on_author");
         t.index("post_id").name("index_comments_on_post_id");
     });
 
@@ -63,13 +60,10 @@ pub fn schema(s: &mut Schema) {
         t.datetime("created_at");
         t.datetime("updated_at");
         t.index("account_id").name("index_posts_on_account_id");
-        t.index(["account_id", "headline"])
-            .name("index_posts_on_account_id_and_headline")
-            .unique();
+        t.index(["account_id", "headline"]).name("index_posts_on_account_id_and_headline").unique();
         t.check("posts_views_nonneg", "views >= 0");
     });
 
     s.add_foreign_key("comments", "post_id", "posts", "id");
-    s.add_foreign_key("posts", "account_id", "accounts", "id")
-        .on_delete(OnDelete::SetNull);
+    s.add_foreign_key("posts", "account_id", "accounts", "id").on_delete(OnDelete::SetNull);
 }

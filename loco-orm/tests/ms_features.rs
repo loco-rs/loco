@@ -320,7 +320,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert_eq!(posts[0].get(Post::note)?, None);
     assert_eq!(posts[1].get(Post::note)?, Some("n".to_owned()));
-    assert_eq!(posts[1].len(), 2);
+    // Rails: title, note and the key as nil (D1915).
+    assert_eq!(posts[1].len(), 3);
     guide_cte_as_table(db).await?;
     // A projection of 16 entries (SPEC §4.6) reads and decodes every one.
     let wide = Post::query()

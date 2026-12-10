@@ -444,6 +444,7 @@ async fn c05(db: &Db) -> Value {
         .await
         .unwrap();
     let associated = Product::filter(Product::reviews.exists())
+        .distinct()
         .count(db)
         .await
         .unwrap();

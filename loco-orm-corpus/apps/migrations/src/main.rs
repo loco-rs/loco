@@ -2,7 +2,9 @@
 //! `migrations schema <pg-url>` does nothing (the steps create the tables);
 //! `migrations run <sqlite-path|pg-url> [M01 ..]` applies one migration per step and prints the schema it left.
 
+#[rustfmt::skip]
 mod dump_pg;
+#[rustfmt::skip]
 mod dump_sqlite;
 #[path = "../gen.rs"]
 mod r#gen;

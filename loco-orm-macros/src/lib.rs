@@ -4323,6 +4323,13 @@ impl<'a> Generator<'a> {
         let ordered =
             (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
                 .then(|| quote!(impl #p::Ordered for #model {}));
+        let single_key = match self.key {
+            Some(key) => {
+                let column = &key.column;
+                quote!(::core::option::Option::Some(#column))
+            }
+            None => quote!(::core::option::Option::None),
+        };
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
             let key_ty = &key.ty;
@@ -5581,6 +5588,7 @@ impl<'a> Generator<'a> {
                 const UPDATED_AT: &'static [&'static str] = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
                 const SOFT_DELETE: ::core::option::Option<&'static str> = #soft_delete;
+                const SINGLE_KEY: ::core::option::Option<&'static str> = #single_key;
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
                 const ENUMERATE_COLUMNS: bool = #enumerate_columns;

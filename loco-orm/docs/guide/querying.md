@@ -14422,3 +14422,15 @@ let (user, created) = User::query().create_or_find_by(User::email.eq("a@x.io"), 
 default shows that default on an unsaved row in Rails (`User.new.logins` is 0); Loco does not read the schema, so the model says it with
 `#[column(default, initial = zero)]`. `tests/xe_find_create.rs` runs the validation and index forms on SQLite and PostgreSQL; the corpus
 app `findcreate` diffs 16 steps against ActiveRecord.
+
+## 521. Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)
+
+A record read with `select_partial` is a `Partial<M>`. As in Rails, the primary key is always one of its attributes: `select(:name).first.id`
+is nil and `attribute_names` is `["name", "id"]`, so `p.read(Topic::id)` is `None` and `p.has(Topic::id)` is true. `p.get(col)` is the
+attribute reader and `p[:col]`: a column the select left out is `Error::MissingAttribute`, whose message is Rails' `missing attribute 'age' for Account`.
+`p.read(col)` is `read_attribute` (a missing column is `None`, no error) and `p.present(col)` is `attribute_present?` (false for a missing one).
+
+The stringly forms have no typed counterpart and are not built: `assign_attributes("zzz" => 1)` and its `UnknownAttributeError` (a column is its
+typed marker, so a name the model lacks does not compile), `a["age"] = "42"` casting a string (a column takes its own type), and
+`select("name AS shout")` (a partial carries the model's own columns, at most 8). `Model::has_attribute("name")` is the one name-keyed check.
+`tests/xe_partial_attrs.rs` runs it on SQLite and PostgreSQL; the corpus app `attrassign` diffs 14 steps against ActiveRecord.

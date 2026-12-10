@@ -185,3 +185,8 @@ fn app_whereassoc() {
 fn app_findcreate() {
     app("findcreate", true);
 }
+
+#[test]
+fn app_attrassign() {
+    app("attrassign", true);
+}

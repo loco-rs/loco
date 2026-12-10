@@ -91,6 +91,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// model carries `column IS NULL`, `delete` sets the column.
     #[doc(hidden)]
     const SOFT_DELETE: Option<&'static str> = None;
+    /// The single primary-key column, `None` for a composite or no key: a partial record always
+    /// carries it (D1915, Rails reads `id` as nil when `select` left it out).
+    #[doc(hidden)]
+    const SINGLE_KEY: Option<&'static str> = None;
 
     /// `#[model(filter_attributes = [..])]` (D254): the model's own filters, replacing the default.
     /// Rails `has_attribute?`: a column, a `#[transient]` attribute or an `alias_attribute`

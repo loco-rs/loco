@@ -354,6 +354,7 @@ async fn f07(db: &Db) -> Value {
         .await
         .unwrap();
     let with_sales: Vec<String> = Store::filter(Store::sales.exists())
+        .distinct()
         .order_by(Store::franchise_id)
         .order_by(Store::number)
         .select(Store::name)
