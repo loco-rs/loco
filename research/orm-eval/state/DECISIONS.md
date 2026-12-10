@@ -1982,3 +1982,6 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D952 | SA | Database error classes: all nine PG transaction rows driven (serialization failure, deadlock, lock timeout, statement timeout, user cancel, each plain and in a savepoint, savepoint recovery); no new variants; tests/db_error_classes.rs; statuses stay per D960 | decisions/D952.md |
 | D918 | CM | KPI 12 context battery: tests/kpi12_ctx.rs runs the find/write battery under 14 contexts on SQLite and PG, tagged; 1-way 55→75/303, 2-way 174→458/7650 | decisions/D918.md |
 | D919 | CM | KPI 12: conc.2/8/32, tx.failed, cancel, stmt_cache.evict, tz.non_utc under the typed battery on SQLite and PG; 2-way 458→546/7650, 1-way 75→79/303 | decisions/D919.md |
+| D921 | CM | b7s_features: all_tables reads every primary key in one statement; SQLite generated-expression expectation updated | decisions/D921.md |
+| D922 | CM | qr_virtual_column: test models use i64 ids to match t.id() bigint | decisions/D922.md |
+| D923 | CM | pg_extensions: tests create hstore in their own schema, independent of other binaries | decisions/D923.md |

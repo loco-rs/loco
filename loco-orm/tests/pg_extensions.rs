@@ -32,6 +32,13 @@ async fn enabled(db: &Db, name: &str) -> bool {
     db.schema().extension_enabled(name).await.unwrap()
 }
 
+/// hstore in this test's own schema, whatever another binary left in the database: an
+/// extension installed elsewhere (`public`, say) is not on this test's search path.
+async fn fresh_hstore(db: &Db) {
+    run(db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
+    run(db, "CREATE EXTENSION hstore").await;
+}
+
 #[tokio::test]
 async fn test_enable_extension_migration_ignores_prefix_and_suffix() {
     let _g = LOCK.lock().await;
@@ -73,7 +80,7 @@ async fn test_disable_extension_migration_ignores_prefix_and_suffix() {
     let Some(db) = common::pg("cm_ext_disable").await else {
         return;
     };
-    run(&db, "CREATE EXTENSION IF NOT EXISTS hstore").await;
+    fresh_hstore(&db).await;
     up(&db, |s| s.disable_extension("hstore")).await.unwrap();
     assert!(
         !enabled(&db, "hstore").await,
@@ -87,7 +94,7 @@ async fn test_disable_extension_raises_when_dependent_objects_exist() {
     let Some(db) = common::pg("cm_ext_dependent").await else {
         return;
     };
-    run(&db, "CREATE EXTENSION IF NOT EXISTS hstore").await;
+    fresh_hstore(&db).await;
     run(&db, "CREATE TABLE hstores (settings hstore)").await;
     let err = up(&db, |s| s.disable_extension("hstore"))
         .await
@@ -108,7 +115,7 @@ async fn test_disable_extension_drops_extension_when_cascading() {
     let Some(db) = common::pg("cm_ext_cascade").await else {
         return;
     };
-    run(&db, "CREATE EXTENSION IF NOT EXISTS hstore").await;
+    fresh_hstore(&db).await;
     run(&db, "CREATE TABLE hstores (settings hstore)").await;
     up(&db, |s| s.disable_extension_cascade("hstore"))
         .await
