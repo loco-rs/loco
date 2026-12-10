@@ -43,7 +43,7 @@ pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
     CachedColumn, DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation,
-    StatementEvent, TransactionEvent, TransactionKind, TransactionOutcome,
+    StatementEvent, StrictLoadingEvent, TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
 pub use routing::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
@@ -207,6 +207,7 @@ pub struct ConnectOptions {
     hooks: Vec<StatementHook>,
     query_logs: Option<crate::query_logs::QueryLogs>,
     verifiers: MessageVerifiers,
+    commit_in_order: bool,
 }
 
 impl ConnectOptions {
@@ -245,6 +246,7 @@ impl ConnectOptions {
             hooks: Vec::new(),
             query_logs: None,
             verifiers: MessageVerifiers::none(),
+            commit_in_order: true,
         }
     }
 
@@ -566,6 +568,17 @@ impl ConnectOptions {
     #[must_use]
     pub fn query_logs(mut self, logs: crate::query_logs::QueryLogs) -> Self {
         self.query_logs = Some(logs);
+        self
+    }
+
+    /// `ActiveRecord.run_after_transaction_callbacks_in_order_defined`: the `after_commit` and
+    /// `after_rollback` callbacks of one event run in the order they were written (`true`, the
+    /// default, as in every new Rails 8.1 app) or in reverse (`false`, ActiveRecord's own default
+    /// without `load_defaults 7.1`). A chain's `commit_in_definition_order()` or
+    /// `commit_in_reverse_order()` wins over it.
+    #[must_use]
+    pub const fn run_after_transaction_callbacks_in_order_defined(mut self, on: bool) -> Self {
+        self.commit_in_order = on;
         self
     }
 
@@ -1542,6 +1555,7 @@ impl Db {
         }
         hooks.set_query_logs(options.query_logs);
         hooks.set_verifiers(options.verifiers);
+        hooks.set_commit_in_order(options.commit_in_order);
         Ok(Self {
             default_isolation: options.default_isolation,
             query_context: None,
@@ -1690,6 +1704,31 @@ impl Db {
     /// `Warn` without a backtrace.
     pub fn set_deprecated_associations(&self, config: DeprecatedAssociations) {
         self.inner.hooks.set_deprecation_config(config);
+    }
+
+    /// `ActiveRecord.run_after_transaction_callbacks_in_order_defined =` (see
+    /// [`ConnectOptions::run_after_transaction_callbacks_in_order_defined`]); every handle on the
+    /// pool sees it.
+    pub fn set_run_after_transaction_callbacks_in_order_defined(&self, on: bool) {
+        self.inner.hooks.set_commit_in_order(on);
+    }
+
+    /// `ActiveRecord.action_on_strict_loading_violation =` (D1907): `Raise` (the default) makes a lazy
+    /// read on a strict row `Error::StrictLoading`; `Log` runs it and reports it to
+    /// [`on_strict_loading_violation`](Self::on_strict_loading_violation) instead.
+    pub fn set_action_on_strict_loading_violation(&self, action: StrictLoadingAction) {
+        self.inner
+            .hooks
+            .set_strict_log(action == StrictLoadingAction::Log);
+    }
+
+    /// Call `hook` for every lazy read on a strict row that ran because the action is `Log`
+    /// (Rails `strict_loading_violation.active_record`: `owner`, `reflection`).
+    pub fn on_strict_loading_violation<F>(&self, hook: F)
+    where
+        F: Fn(&StrictLoadingEvent<'_>) + Send + Sync + 'static,
+    {
+        self.inner.hooks.add_strict(Arc::new(hook));
     }
 
     /// `ActiveRecord.error_on_ignored_order =`: a batch walk over a query that has an order
@@ -3632,13 +3671,12 @@ impl Savepoint<'_> {
 
     /// `ROLLBACK TO SAVEPOINT`: undo what was written since this savepoint opened and
     /// keep it open (Rails `rollback_to_savepoint`), so the block can try again and
-    /// still `release` it. The `after_commit` callbacks of the undone writes are
-    /// dropped and their `after_rollback` callbacks run.
+    /// still `release` it. Like Rails' raw `rollback_to_savepoint` this is invisible to the
+    /// transaction manager (D1836): the rows are undone, but a write inside still gets its
+    /// `after_commit` when the transaction commits and no `after_rollback`. A block opened with
+    /// `transaction(..)` (Rails `requires_new: true`) does track its writes.
     pub async fn rollback_to(&self) -> Result<()> {
-        self.core.undo(&self.name).await?;
-        self.discard_callbacks();
-        self.core.drop_later(self.later_mark);
-        Ok(())
+        self.core.undo(&self.name).await
     }
 
     /// Rails `current_transaction.joinable?` for this block: `false` when it was opened with
@@ -3959,4 +3997,34 @@ mod jitter_tests {
         // above 1 clamps to 1: never shorter than zero
         assert!((0..50).all(|_| jittered(age, 9.0) <= age));
     }
+}
+
+/// What a lazy association read on a strict-loading row does (Rails
+/// `ActiveRecord.action_on_strict_loading_violation`): fail with `Error::StrictLoading`
+/// (`:raise`, the default) or run and be reported (`:log`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StrictLoadingAction {
+    /// Fail with `Error::StrictLoading`.
+    #[default]
+    Raise,
+    /// Run the read and report it to `Db::on_strict_loading_violation`.
+    Log,
+}
+
+/// The select to render for a query that may carry a strict-loading violation: under
+/// `StrictLoadingAction::Log` the violation is reported and dropped, so the read runs.
+pub(crate) fn strict_checked<'a, E: Executor>(
+    ast: &'a crate::ast::SelectAst,
+    db: &E,
+) -> std::borrow::Cow<'a, crate::ast::SelectAst> {
+    if let (Some((owner, association, _target)), Some(hooks)) = (ast.strict_violation, db.__hooks())
+    {
+        if hooks.strict_log() {
+            hooks.strict_violated(owner, association);
+            let mut quiet = ast.clone();
+            quiet.strict_violation = None;
+            return std::borrow::Cow::Owned(quiet);
+        }
+    }
+    std::borrow::Cow::Borrowed(ast)
 }

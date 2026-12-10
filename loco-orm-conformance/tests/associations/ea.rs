@@ -30,7 +30,9 @@ async fn associations__left_outer_join_association__test_construct_finder_sql_ig
     check_sql("L73", &sql);
     check(
         "L73",
-        &sql.statements.iter().all(|s| !s.contains("LEFT JOIN")),
+        &sql.statements
+            .iter()
+            .all(|s| !s.contains("LEFT OUTER JOIN")),
     );
 }
 
@@ -45,7 +47,9 @@ async fn associations__left_outer_join_association__test_construct_finder_sql_ig
     check_sql("L78", &sql);
     check(
         "L78",
-        &sql.statements.iter().all(|s| !s.contains("LEFT JOIN")),
+        &sql.statements
+            .iter()
+            .all(|s| !s.contains("LEFT OUTER JOIN")),
     );
 }
 

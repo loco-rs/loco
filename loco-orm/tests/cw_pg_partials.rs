@@ -145,7 +145,7 @@ async fn citext_change_table_supports_json() {
             "add_json",
             Step(|s| {
                 s.change_table("cw_citexts", |t| {
-                    t.json("payload").null();
+                    t.jsonb("payload").null();
                 });
             }),
         ),

@@ -78,6 +78,38 @@ name = "billing"
 path = "apps/billing/src/main.rs"
 
 [[bin]]
+name = "franchise"
+path = "apps/franchise/src/main.rs"
+
+[[bin]]
+name = "catalog"
+path = "apps/catalog/src/main.rs"
+
+[[bin]]
+name = "workflow"
+path = "apps/workflow/src/main.rs"
+
+[[bin]]
+name = "migrations"
+path = "apps/migrations/src/main.rs"
+
+[[bin]]
+name = "whereassoc"
+path = "apps/whereassoc/src/main.rs"
+
+[[bin]]
+name = "findcreate"
+path = "apps/findcreate/src/main.rs"
+
+[[bin]]
+name = "attrassign"
+path = "apps/attrassign/src/main.rs"
+
+[[bin]]
+name = "throughx"
+path = "apps/throughx/src/main.rs"
+
+[[bin]]
 name = "readonlyx"
 path = "apps/readonlyx/src/main.rs"
 
@@ -92,6 +124,14 @@ path = "apps/aggregatesx/src/main.rs"
 [[bin]]
 name = "selectx"
 path = "apps/selectx/src/main.rs"
+
+[[bin]]
+name = "wherex"
+path = "apps/wherex/src/main.rs"
+
+[[bin]]
+name = "ordersx"
+path = "apps/ordersx/src/main.rs"
 
 [dependencies]
 sha2 = "0.10"
@@ -210,6 +250,10 @@ name = "uniqueness"
 path = "apps/uniqueness/src/main.rs"
 
 [[bin]]
+name = "errorsapi"
+path = "apps/errorsapi/src/main.rs"
+
+[[bin]]
 name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
@@ -252,6 +296,42 @@ path = "apps/vault/src/main.rs"
 [[bin]]
 name = "fleet"
 path = "apps/fleet/src/main.rs"
+
+[[bin]]
+name = "trial_xj"
+path = "apps/trial_xj/src/main.rs"
+
+[[bin]]
+name = "inheritance"
+path = "apps/inheritance/src/main.rs"
+
+[[bin]]
+name = "views"
+path = "apps/views/src/main.rs"
+
+[[bin]]
+name = "normalizes"
+path = "apps/normalizes/src/main.rs"
+
+[[bin]]
+name = "aliases"
+path = "apps/aliases/src/main.rs"
+
+[[bin]]
+name = "concurrency"
+path = "apps/concurrency/src/main.rs"
+
+[[bin]]
+name = "nplusone"
+path = "apps/nplusone/src/main.rs"
+
+[[bin]]
+name = "inverses"
+path = "apps/inverses/src/main.rs"
+
+[[bin]]
+name = "hasone"
+path = "apps/hasone/src/main.rs"
 
 [[bin]]
 name = "txn"
@@ -530,6 +610,14 @@ name = "arrayjson"
 path = "apps/arrayjson/src/main.rs"
 
 [[bin]]
+name = "habtmx2"
+path = "apps/habtmx2/src/main.rs"
+
+[[bin]]
+name = "countersx2"
+path = "apps/countersx2/src/main.rs"
+
+[[bin]]
 name = "dbdefaults"
 path = "apps/dbdefaults/src/main.rs"
 
@@ -562,12 +650,20 @@ name = "scopingx"
 path = "apps/scopingx/src/main.rs"
 
 [[bin]]
+name = "uuidx2"
+path = "apps/uuidx2/src/main.rs"
+
+[[bin]]
 name = "securepass2"
 path = "apps/securepass2/src/main.rs"
 
 [[bin]]
 name = "autosavex"
 path = "apps/autosavex/src/main.rs"
+
+[[bin]]
+name = "migrationsx2"
+path = "apps/migrationsx2/src/main.rs"
 
 [[bin]]
 name = "bulkops"
@@ -592,3 +688,36 @@ path = "apps/nested/src/main.rs"
 [[bin]]
 name = "replicas"
 path = "apps/replicas/src/main.rs"
+
+[[bin]]
+name = "i18nerr2"
+path = "apps/i18nerr2/src/main.rs"
+
+[[bin]]
+name = "enumprefix"
+path = "apps/enumprefix/src/main.rs"
+
+[[bin]]
+name = "dirtyx2"
+path = "apps/dirtyx2/src/main.rs"
+
+[[bin]]
+name = "associationsx3"
+path = "apps/associationsx3/src/main.rs"
+
+[[bin]]
+name = "asyncx2"
+path = "apps/asyncx2/src/main.rs"
+
+[[bin]]
+name = "nplusonex"
+path = "apps/nplusonex/src/main.rs"
+
+[[bin]]
+name = "scopesx3"
+path = "apps/scopesx3/src/main.rs"
+
+[[bin]]
+name = "storex"
+path = "apps/storex/src/main.rs"
+

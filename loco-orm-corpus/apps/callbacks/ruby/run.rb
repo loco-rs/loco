@@ -6,6 +6,7 @@ require "json"
 path, *wanted = ARGV
 require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path)
+ActiveRecord.run_after_transaction_callbacks_in_order_defined = true # Rails 8.1 new-app default; loco-orm's pool default (D2108)
 
 NOW = Time.utc(2026, 3, 1, 12, 0, 0)
 require "active_support/testing/time_helpers"

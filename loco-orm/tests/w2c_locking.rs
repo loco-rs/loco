@@ -43,10 +43,11 @@ async fn checks(db: &Db, ddl: &str) -> Result<()> {
 
     // The other copy still holds NULL: stale, and the error names the record.
     let stale = other.clone().change().title("third").update(db).await;
-    let Err(Error::Stale { model, key }) = stale else {
+    let Err(Error::Stale { model, key, action }) = stale else {
         panic!("expected a stale error, got {stale:?}");
     };
     assert_eq!(model, "Gadget");
+    assert_eq!(action, "update");
     assert!(key.contains(&id.to_string()), "{key}");
     assert!(matches!(other.delete(db).await, Err(Error::Stale { .. })));
 

@@ -230,8 +230,8 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
     Ok(match bind {
         Bind::Null(_) => "NULL".to_owned(),
         Bind::Bool(v) => match (sqlite, *v) {
-            (true, true) => "1".to_owned(),
-            (true, false) => "0".to_owned(),
+            (true, true) => "TRUE".to_owned(),
+            (true, false) => "FALSE".to_owned(),
             (false, true) => "TRUE".to_owned(),
             (false, false) => "FALSE".to_owned(),
         },
@@ -298,9 +298,20 @@ fn nonfinite_literal(v: f64) -> String {
     }
 }
 
+/// A value in a migration's DDL or backfill: Rails writes it with `quote`, and a boolean is
+/// `TRUE`/`FALSE` there on SQLite too (`DEFAULT TRUE`), where a query's value is `1`/`0`
+/// (`abstract/quoting.rb` `quoted_true`; `unquoted_true` is for binds).
+fn ddl_literal(bind: &Bind, dialect: Dialect) -> Result<String> {
+    Ok(match bind {
+        Bind::Bool(true) => "TRUE".to_owned(),
+        Bind::Bool(false) => "FALSE".to_owned(),
+        _ => literal(bind, dialect)?,
+    })
+}
+
 fn default_sql(default: &DefaultDef, dialect: Dialect) -> Result<String> {
     Ok(match default {
-        DefaultDef::Value(bind) => literal(bind, dialect)?,
+        DefaultDef::Value(bind) => ddl_literal(bind, dialect)?,
         DefaultDef::Sql(sql) => format!("({sql})"),
     })
 }
@@ -340,7 +351,9 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::BigInt => "bigint".to_owned(),
         ColType::JoinKey if pg => "bigint".to_owned(),
         ColType::JoinKey => "integer".to_owned(),
-        ColType::Float => "real".to_owned(),
+        ColType::Float if pg => "double precision".to_owned(),
+        ColType::Float => "float".to_owned(),
+        ColType::Real => "real".to_owned(),
         ColType::Double if pg => "double precision".to_owned(),
         ColType::Double => "double".to_owned(),
         ColType::Decimal(Some((p, s))) if pg => format!("numeric({p}, {s})"),
@@ -386,8 +399,8 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         }
         ColType::Xml if pg => "xml".to_owned(),
         ColType::Xml => return Err(unsupported("xml columns", dialect)),
-        ColType::Json if pg => "jsonb".to_owned(),
-        ColType::Json => "json".to_owned(),
+        ColType::Jsonb if pg => "jsonb".to_owned(),
+        ColType::Json | ColType::Jsonb => "json".to_owned(),
         ColType::EnumNative { type_name, .. } if pg => quote_table(type_name),
         ColType::String(None) | ColType::EnumText(_) | ColType::EnumNative { .. } => {
             "varchar".to_owned()
@@ -418,7 +431,7 @@ fn collation_sql(collation: &CollationDef, dialect: Dialect) -> Result<String> {
 
 /// The checks Loco derives from a column's type: enum membership on both dialects,
 /// and on SQLite the range and length checks of §9.6.
-fn derived_checks(table: &str, column: &ColumnDef, dialect: Dialect) -> Vec<String> {
+fn derived_checks(column: &ColumnDef, dialect: Dialect) -> Vec<String> {
     let name = quote(&column.name);
     let mut out = Vec::new();
     match &column.ty {
@@ -436,44 +449,11 @@ fn derived_checks(table: &str, column: &ColumnDef, dialect: Dialect) -> Vec<Stri
         }
         _ => {}
     }
-    if dialect == Dialect::Sqlite && !column.identity {
-        let range = match column.ty {
-            ColType::SmallInt => Some((i64::from(i16::MIN), i64::from(i16::MAX))),
-            ColType::Integer => Some((i64::from(i32::MIN), i64::from(i32::MAX))),
-            _ => None,
-        };
-        if let Some((low, high)) = range {
-            let constraint = short_name(&format!("loco_range_{table}_{}", column.name));
-            out.push(format!(
-                "CONSTRAINT {} CHECK ({name} BETWEEN {low} AND {high})",
-                quote(&constraint)
-            ));
-        } else if matches!(column.ty, ColType::BigInt) {
-            // SQLite turns an overflowing `big + 1` into a REAL and stores it in the column;
-            // PostgreSQL raises 22003. Only an integer (or NULL) may live in a bigint column.
-            let constraint = short_name(&format!("loco_range_{table}_{}", column.name));
-            out.push(format!(
-                "CONSTRAINT {} CHECK (typeof({name}) IN ('integer', 'null'))",
-                quote(&constraint)
-            ));
-        }
-        let limit = match column.ty {
-            ColType::String(Some(n)) | ColType::Char(n) => Some(n),
-            _ => None,
-        };
-        if let Some(n) = limit {
-            let constraint = short_name(&format!("loco_len_{table}_{}", column.name));
-            out.push(format!(
-                "CONSTRAINT {} CHECK (length({name}) <= {n})",
-                quote(&constraint)
-            ));
-        }
-    }
     out
 }
 
 /// Everything after the type: nullability, default, keys, collation, checks.
-fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<String> {
+fn column_spec(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     let mut parts: Vec<String> = Vec::new();
     if column.identity {
         if dialect == Dialect::Sqlite {
@@ -481,6 +461,9 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
                 return Err(unsupported("identity on a non-key column", dialect));
             }
             parts.push("NOT NULL PRIMARY KEY AUTOINCREMENT".to_owned());
+        } else if column.serial && column.primary_key {
+            // Rails' default `id`: `bigserial primary key`.
+            parts.push("PRIMARY KEY".to_owned());
         } else {
             parts.push("NOT NULL GENERATED BY DEFAULT AS IDENTITY".to_owned());
             if column.primary_key {
@@ -491,7 +474,20 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
     }
     parts.push(if column.null { "NULL" } else { "NOT NULL" }.to_owned());
     if let Some(default) = &column.default {
-        parts.push(format!("DEFAULT {}", default_sql(default, dialect)?));
+        let mut text = default_sql(default, dialect)?;
+        // Rails writes a whole number given as the default of a float or decimal column as `0.0`.
+        if matches!(
+            column.ty,
+            ColType::Float | ColType::Real | ColType::Double | ColType::Decimal(_)
+        ) && !text.is_empty()
+            && text
+                .trim_start_matches('-')
+                .bytes()
+                .all(|b| b.is_ascii_digit())
+        {
+            text.push_str(".0");
+        }
+        parts.push(format!("DEFAULT {text}"));
     }
     if let Some(generated) = &column.generated {
         let kind = if column.generated_virtual {
@@ -513,13 +509,21 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
     if let Some(check) = &column.check {
         parts.push(format!("CHECK ({check})"));
     }
-    parts.extend(derived_checks(table, column, dialect));
+    parts.extend(derived_checks(column, dialect));
     Ok(parts.join(" "))
 }
 
 fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     if column.identity && dialect == Dialect::Sqlite {
         return Ok("integer".to_owned());
+    }
+    if column.identity && column.serial && column.primary_key && dialect == Dialect::Postgres {
+        match column.ty {
+            ColType::SmallInt => return Ok("smallserial".to_owned()),
+            ColType::Integer => return Ok("serial".to_owned()),
+            ColType::BigInt => return Ok("bigserial".to_owned()),
+            _ => {}
+        }
     }
     if dialect == Dialect::Postgres {
         // Rails: `text` and `bytea` are limitless, but a limit past 1 GB - 1 byte is an error.
@@ -598,7 +602,12 @@ fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
         .ref_table
         .split_once('.')
         .map_or(fk.ref_table.as_str(), |(_, table)| table);
-    Ok(fk_core(fk, &quote(table)))
+    // Rails' sqlite3 adapter names an inline foreign key too: `CONSTRAINT fk_rails_.. FOREIGN KEY ..` (D1854).
+    Ok(format!(
+        "CONSTRAINT {} {}",
+        quote(&fk.name),
+        fk_core(fk, &quote(table))
+    ))
 }
 
 /// `CREATE TABLE`, under `as_name` (the rebuild's `<table>__new`) when given.
@@ -614,7 +623,7 @@ fn create_table(
             "{} {} {}",
             quote(&column.name),
             column_type_sql(column, dialect)?,
-            column_spec(&def.name, column, dialect)?
+            column_spec(column, dialect)?
         ));
     }
     if !def.primary_key.is_empty() {
@@ -1038,7 +1047,7 @@ fn add_column(
             if if_not_exists { "IF NOT EXISTS " } else { "" },
             quote(&column.name),
             column_type_sql(column, dialect)?,
-            column_spec(table, column, dialect)?
+            column_spec(column, dialect)?
         ),
     ))
 }
@@ -1239,7 +1248,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         } => vec![format!(
             "UPDATE {} SET {c} = {} WHERE {c} IS NULL",
             quote_table(table),
-            literal(value, dialect)?,
+            ddl_literal(value, dialect)?,
             c = quote(column)
         )],
         DdlOp::AddIndex(index) => create_index_with_comment(index, dialect, index.if_exists)?,
@@ -1262,13 +1271,20 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             vec![drop_constraint(&fk.table, &fk.name)]
         }
         DdlOp::Bulk { table, ops } => render_bulk(table, ops, dialect)?,
-        DdlOp::SetTableComment { table, comment } => {
+        DdlOp::SetTableComment {
+            table,
+            comment,
+            alter,
+        } => {
             if pg {
                 vec![format!(
                     "COMMENT ON TABLE {} IS {}",
                     quote_table(table),
                     comment_literal(comment.as_deref())
                 )]
+            } else if *alter {
+                // Rails: "SQLite3Adapter does not support changing table comments".
+                return Err(unsupported("change_table_comment", dialect));
             } else {
                 Vec::new()
             }
@@ -1286,7 +1302,8 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                     comment_literal(comment.as_deref())
                 )]
             } else {
-                Vec::new()
+                // Rails: "SQLite3Adapter does not support changing column comments".
+                return Err(unsupported("change_column_comment", dialect));
             }
         }
         DdlOp::ValidateForeignKey(fk) => validate_constraint(&fk.table, &fk.name, dialect),
@@ -1668,7 +1685,7 @@ mod tests {
     /// foreign key (PostgreSQL keeps it). Accepted: SQLite never reports FK names,
     /// the catalog keeps them, and removing one on SQLite is a rebuild (§10.6).
     #[test]
-    fn sqlite_inline_foreign_key_name_is_dropped() {
+    fn sqlite_inline_foreign_key_keeps_its_name() {
         let op = DdlOp::CreateTable {
             def: posts("posts_user_fk"),
             indexes: Vec::new(),
@@ -1676,9 +1693,12 @@ mod tests {
         };
         let sqlite = render(&op, Dialect::Sqlite).unwrap_or_default().join(";");
         let pg = render(&op, Dialect::Postgres).unwrap_or_default().join(";");
-        assert!(sqlite
-            .contains(r#"FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE"#));
-        assert!(!sqlite.contains("posts_user_fk"), "{sqlite}");
+        assert!(
+            sqlite.contains(
+                r#"CONSTRAINT "posts_user_fk" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE"#
+            ),
+            "{sqlite}"
+        );
         assert!(
             pg.contains(r#"CONSTRAINT "posts_user_fk" FOREIGN KEY"#),
             "{pg}"
@@ -2690,6 +2710,7 @@ mod golden {
                 &DdlOp::SetTableComment {
                     table: s("s.t"),
                     comment: comment.clone(),
+                    alter: true,
                 },
             );
             one(

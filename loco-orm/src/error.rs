@@ -265,6 +265,10 @@ pub struct ValidationErrors {
     explicit: Vec<usize>,
     /// The attempted value of some entries (Rails `errors.details[:email]` `value:`), by index.
     values: Vec<(usize, serde_json::Value)>,
+    /// The value of the attribute when the entry was recorded, for every rule (Rails
+    /// `generate_message` always passes `value:`, so `%{value}` fills in a message whatever the kind),
+    /// by index. `values` is the subset Rails prints in `errors.details`.
+    attempts: Vec<(usize, serde_json::Value)>,
 }
 
 impl ValidationErrors {
@@ -272,8 +276,82 @@ impl ValidationErrors {
     /// `errors.details` shows it).
     pub fn with_last_value(&mut self, value: serde_json::Value) {
         if let Some(last) = self.errors.len().checked_sub(1) {
+            if !self.attempts.iter().any(|(at, _)| *at == last) {
+                self.attempts.push((last, value.clone()));
+            }
             self.values.push((last, value));
         }
+    }
+
+    /// The attribute's value for every entry added since `from` that has none yet: what
+    /// `%{value}` reads in a message (it is not shown in `details`).
+    #[doc(hidden)]
+    pub fn attempted_since(&mut self, from: usize, value: &serde_json::Value) {
+        for at in from..self.errors.len() {
+            if !self.attempts.iter().any(|(i, _)| *i == at) {
+                self.attempts.push((at, value.clone()));
+            }
+            // A message the rule wrote (`message: "%{value} is not a role"`) is interpolated, as Rails'
+            // `generate_message` does with its `default:` text.
+            if self.explicit.contains(&at) && self.errors[at].2.contains("%{") {
+                let text = self.attempt_text(at);
+                let count = self.errors[at].1.count();
+                let attribute = humanize(&self.errors[at].0);
+                self.errors[at].2 = interpolate(
+                    &self.errors[at].2,
+                    Some(&attribute),
+                    count.as_deref(),
+                    text.as_deref(),
+                );
+            }
+        }
+    }
+
+    /// The text `%{value}` gives for entry `at` (`nil` is empty, a string is itself).
+    pub(crate) fn attempt_text(&self, at: usize) -> Option<String> {
+        self.attempts
+            .iter()
+            .find(|(i, _)| *i == at)
+            .map(|(_, v)| match v {
+                serde_json::Value::Null => String::new(),
+                serde_json::Value::String(s) => s.clone(),
+                other => other.to_string(),
+            })
+    }
+
+    /// Keep the entries `keep` says yes to, with `explicit`, `values` and `attempts` following
+    /// their entries to their new places; the entries that went.
+    fn retain_entries(
+        &mut self,
+        keep: impl Fn(&(String, ErrorKind, String)) -> bool,
+    ) -> Vec<(String, ErrorKind, String)> {
+        let mut map = Vec::new();
+        let mut kept = 0;
+        let mut errors = Vec::new();
+        let mut gone = Vec::new();
+        for entry in std::mem::take(&mut self.errors) {
+            if keep(&entry) {
+                map.push(Some(kept));
+                errors.push(entry);
+                kept += 1;
+            } else {
+                map.push(None);
+                gone.push(entry);
+            }
+        }
+        self.errors = errors;
+        self.explicit = self
+            .explicit
+            .iter()
+            .filter_map(|at| map.get(*at).copied().flatten())
+            .collect();
+        for list in [&mut self.values, &mut self.attempts] {
+            *list = std::mem::take(list)
+                .into_iter()
+                .filter_map(|(at, v)| map.get(at).copied().flatten().map(|to| (to, v)))
+                .collect();
+        }
+        gone
     }
 
     /// [`details`](Self::details) with the refused value, where the rule recorded one (`unique`
@@ -395,21 +473,7 @@ impl ValidationErrors {
     /// Drop the failures of `kind` filed under `name`: a graph's child is not blank on the
     /// foreign key its owner is about to give it (D235).
     pub(crate) fn forgive(&mut self, name: &str, kind: &ErrorKind) {
-        let mut kept = 0;
-        let mut explicit = Vec::new();
-        let mut errors = Vec::new();
-        for (at, entry) in std::mem::take(&mut self.errors).into_iter().enumerate() {
-            if entry.0 == name && &entry.1 == kind {
-                continue;
-            }
-            if self.explicit.contains(&at) {
-                explicit.push(kept);
-            }
-            errors.push(entry);
-            kept += 1;
-        }
-        self.errors = errors;
-        self.explicit = explicit;
+        self.retain_entries(|entry| !(entry.0 == name && &entry.1 == kind));
     }
 
     /// File a failure as is.
@@ -431,24 +495,10 @@ impl ValidationErrors {
     }
 
     fn delete_where(&mut self, matches: impl Fn(&str, &ErrorKind) -> bool) -> Vec<String> {
-        let mut gone = Vec::new();
-        let mut kept = 0;
-        let mut explicit = Vec::new();
-        let mut errors = Vec::new();
-        for (at, entry) in std::mem::take(&mut self.errors).into_iter().enumerate() {
-            if matches(&entry.0, &entry.1) {
-                gone.push(entry.2);
-                continue;
-            }
-            if self.explicit.contains(&at) {
-                explicit.push(kept);
-            }
-            errors.push(entry);
-            kept += 1;
-        }
-        self.errors = errors;
-        self.explicit = explicit;
-        gone
+        self.retain_entries(|entry| !matches(&entry.0, &entry.1))
+            .into_iter()
+            .map(|entry| entry.2)
+            .collect()
     }
 
     /// Rails `errors.full_messages_for(:title)`: the full messages of one column.
@@ -496,6 +546,12 @@ impl ValidationErrors {
         if other.explicit.contains(&index) {
             self.explicit.push(at);
         }
+        if let Some((_, v)) = other.values.iter().find(|(i, _)| *i == index) {
+            self.values.push((at, v.clone()));
+        }
+        if let Some((_, v)) = other.attempts.iter().find(|(i, _)| *i == index) {
+            self.attempts.push((at, v.clone()));
+        }
         true
     }
 
@@ -535,6 +591,10 @@ impl ValidationErrors {
         let base = self.errors.len();
         self.explicit
             .extend(other.explicit.iter().map(|i| i + base));
+        self.values
+            .extend(other.values.iter().map(|(i, v)| (i + base, v.clone())));
+        self.attempts
+            .extend(other.attempts.iter().map(|(i, v)| (i + base, v.clone())));
         self.errors.append(&mut other.errors);
     }
 
@@ -803,8 +863,12 @@ pub enum Error {
     },
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
-    /// Optimistic lock failure.
-    Stale { model: &'static str, key: String },
+    /// Optimistic lock failure. `action` is Rails' `attempted_action`: `update`, `destroy` or `touch`.
+    Stale {
+        model: &'static str,
+        key: String,
+        action: &'static str,
+    },
     /// A `before_*` hook stopped the write (Rails `throw :abort`: `save` answers false,
     /// `save!` raises `RecordNotSaved`). No statement was sent.
     Aborted { model: &'static str, operation: Op },
@@ -1197,7 +1261,7 @@ impl fmt::Display for Error {
                 }
             }
             Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
-            Self::Stale { model, key } => write!(f, "{model} {key}: stale record"),
+            Self::Stale { model, key, action } => write!(f, "{model} {key}: attempted to {action} a stale object"),
             // Rails' `RecordNotSaved`; a halted destroy has no key here (`RecordNotDestroyed` names it).
             Self::Aborted {
                 operation: Op::Create | Op::Update,
@@ -1235,7 +1299,7 @@ impl fmt::Display for Error {
             Self::ReadOnly { sql } => write!(f, "Write query attempted while in readonly mode: {sql}"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
             Self::MissingAttribute { model, column } => {
-                write!(f, "{model}: missing attribute '{column}'")
+                write!(f, "missing attribute '{column}' for {model}")
             }
             Self::TransactionIsolation(reason) => write!(f, "transaction isolation: {reason}"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),

@@ -817,6 +817,11 @@ assert!(matches!(second, Err(Error::Stale { .. })));
 # Ok(()) }
 ```
 
+`Error::Stale { model, key, action }` carries what Rails' `StaleObjectError` does: the model, the key, and
+`attempted_action` (`"update"`, `"destroy"` or `"touch"`). `touch`, a changeset `update`, `delete`,
+`Model::counters(..).add(..)` and `update_all` with a setter move `lock_version` (`update_all` with
+`.keep_version()`, Rails' string form, and an `update_columns`-style write do not).
+
 ### 12.2 Pessimistic locking
 
 ```rust
@@ -3541,3 +3546,18 @@ earlier one and one that never happens moves on by the gap. Names are IANA. Test
 
 A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size(db)` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.
 
+## 548. Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)
+
+A record read with `select_partial` is a `Partial<M>`. As in Rails, the primary key is always one of its attributes: `select(:name).first.id`
+is nil and `attribute_names` is `["name", "id"]`, so `p.read(Topic::id)` is `None` and `p.has(Topic::id)` is true. `p.get(col)` is the
+attribute reader and `p[:col]`: a column the select left out is `Error::MissingAttribute`, whose message is Rails' `missing attribute 'age' for Account`.
+`p.read(col)` is `read_attribute` (a missing column is `None`, no error) and `p.present(col)` is `attribute_present?` (false for a missing one).
+
+The stringly forms have no typed counterpart and are not built: `assign_attributes("zzz" => 1)` and its `UnknownAttributeError` (a column is its
+typed marker, so a name the model lacks does not compile), `a["age"] = "42"` casting a string (a column takes its own type), and
+`select("name AS shout")` (a partial carries the model's own columns, at most 8). `Model::has_attribute("name")` is the one name-keyed check.
+`tests/xe_partial_attrs.rs` runs it on SQLite and PostgreSQL; the corpus app `attrassign` diffs 14 steps against ActiveRecord.
+
+## 555. Promises chained with `then` (XB, D2110)
+
+`query.count_async(&db)?.then(|n| n * 2).then(|n| n + 1)` is Rails' `Post.async_count.then { |n| n * 2 }.then { |n| n + 1 }`: each `then` is a handle for the function applied to the result. The query keeps running in the background; the functions run when the last handle is read (`wait().await`) and not at all if the query failed (the read returns its error). `is_scheduled()` is Rails' `pending?`. `load_async` over a preload (`with`) loads the association with the rows. `loco-orm-corpus/apps/asyncx2` matches ActiveRecord on SQLite and PostgreSQL.

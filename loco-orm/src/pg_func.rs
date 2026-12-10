@@ -1367,6 +1367,25 @@ impl crate::exec::Connection {
         self.advisory_call(false, key).await
     }
 
+    /// Take the session-level advisory lock `key`, waiting while another session holds it
+    /// (`pg_advisory_lock`; [`Self::advisory_lock`] is the non-waiting `pg_try_advisory_lock`).
+    /// The wait has no timeout of its own: put `tokio::time::timeout` around it, or take
+    /// the lock in a transaction with a `lock_timeout`. PostgreSQL only: `Error::Unsupported`
+    /// elsewhere.
+    pub async fn advisory_lock_wait(&self, key: i64) -> crate::error::Result<()> {
+        use crate::exec::Executor;
+        if self.dialect() != crate::error::Dialect::Postgres {
+            return Err(crate::error::Error::Unsupported {
+                feature: "advisory_lock_wait",
+                dialect: self.dialect(),
+            });
+        }
+        crate::raw::execute(&format!("SELECT pg_advisory_lock({key})"))
+            .run(self)
+            .await?;
+        Ok(())
+    }
+
     /// Release a session-level advisory lock taken on this connection; `false` when this
     /// connection did not hold it (Rails `release_advisory_lock`). PostgreSQL only.
     pub async fn release_advisory_lock(&self, key: i64) -> crate::error::Result<bool> {

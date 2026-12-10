@@ -272,7 +272,7 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_nullify(
     let tx = cx.tx().await;
     let welcome = Post::find(WELCOME, &tx).await.unwrap();
     let tagging = welcome.related(Post::tagging).first(&tx).await.unwrap();
-    check("L223", &tagging);
+    check("L223", &tagging.clone().map(crate::common::model_of));
     let stored = Tagging::find(tagging.unwrap().id.into_inner(), &tx)
         .await
         .unwrap();
@@ -287,7 +287,12 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_nullify(
     check("L229", &Tagging::query().count(&tx).await.unwrap());
     check(
         "L231",
-        &welcome.related(Post::tagging).first(&tx).await.unwrap(),
+        &welcome
+            .related(Post::tagging)
+            .first(&tx)
+            .await
+            .unwrap()
+            .map(crate::common::model_of),
     );
 }
 

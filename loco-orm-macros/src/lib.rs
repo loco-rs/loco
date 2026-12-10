@@ -431,6 +431,10 @@ struct StiArgs {
     kinds: Vec<Expr>,
     /// `within = [Base, Parent]`: the models a query of this subtype may be `widen`ed to.
     within: Vec<syn::Path>,
+    /// `base = Product`: the root of the hierarchy, whose name a polymorphic reference to this
+    /// subtype stores (Rails `polymorphic_name` is the `base_class` name, so `book.reviews`
+    /// asks for `reviewable_type = 'Product'`).
+    base: Option<syn::Path>,
     /// `default = Kind::A` on the base: the kind a new row starts with when the create names no
     /// discriminator (Rails' `inheritance_column` default, D455).
     default: Option<Expr>,
@@ -441,9 +445,16 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     let mut column = None;
     let mut kinds = Vec::new();
     let mut within = Vec::new();
+    let mut base = None;
     let mut default = None;
     for meta in metas {
         match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("base") => {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(pair.value.span(), "`base = Product`"));
+                };
+                base = Some(path.path.clone());
+            }
             Meta::NameValue(pair) if pair.path.is_ident("default") => {
                 default = Some(pair.value.clone());
             }
@@ -497,6 +508,7 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
                 column,
                 kinds,
                 within,
+                base,
                 default,
             })
         }
@@ -937,7 +949,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             _ => {
                 return Err(Error::new(
                     meta.span(),
-                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
+                    "unknown `#[model]` option; expected `table = \"..\"`, `table_prefix = \"..\"`, `table_suffix = \"..\"`, `singular`, `view`, `timestamps`, `record_timestamps = bool`, `validate = f`, `implicit_order = [..]`, `callbacks`, `enumerate_columns`, `crate = path`, `default_scope = f` or `key = none`",
                 ));
             }
         }
@@ -1867,6 +1879,9 @@ struct FieldInfo {
     /// `#[column(char = N)]` (D788): a fixed-width text column. Writes and finders right-pad the
     /// value with spaces to `N`; a record read trims the padding.
     char_len: Option<u32>,
+    /// `#[column(decimal(p, s))]` (D1854): a record read casts the value as Rails' decimal type does: rounded to
+    /// the scale, then to `p` significant digits (at most 16 for a float, `Float::DIG + 1`).
+    decimal_pq: Option<(u32, u32)>,
     /// A second `#[morph_to]` over the column pair an earlier field already stores (Rails
     /// `belongs_to :thing, polymorphic: true, foreign_type: .., foreign_key: ..` next to
     /// `belongs_to :sponsorable, polymorphic: true`, D447): the index of that earlier field.
@@ -1932,6 +1947,20 @@ fn add_with(col: &Tokens, add: &Tokens, message: Option<String>) -> Tokens {
             }
         },
         None => add.clone(),
+    }
+}
+
+/// `add`, then the refused value on the entry it added (Rails records `value:` in `errors.details`
+/// for `inclusion`, `exclusion`, `format`: `{error: :inclusion, value: "x"}`).
+fn add_valued(p: &Tokens, col: &Tokens, add: &Tokens) -> Tokens {
+    quote! {
+        let __bad = __r.is_some();
+        #add
+        if __bad {
+            if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                __e.with_last_value(__val);
+            }
+        }
     }
 }
 
@@ -2253,6 +2282,13 @@ fn parse_validate(
                     Some(message) => quote! { __e.add_kind_with(#col, __k, #message); },
                     None => quote! { __e.add_kind(#col, __k); },
                 };
+                // Rails' numericality errors carry the number refused (`value:` in `errors.details`).
+                let record = quote! {
+                    if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                        __e.with_last_value(__val);
+                    }
+                };
+                let push = quote! { #push #record };
                 let check_kinds: Vec<&Tokens> = checks.iter().map(|c| &c.0).collect();
                 let check_bounds: Vec<&Tokens> = checks.iter().map(|c| &c.1).collect();
                 let missing = if allow_nil {
@@ -2269,6 +2305,7 @@ fn parse_validate(
                                 __e.add_kind(#col, #p::error::ErrorKind::In {
                                     count: ::std::format!("{}..{}", __range.start(), __range.end()),
                                 });
+                                #record
                             }
                         }
                     }
@@ -2356,7 +2393,7 @@ fn parse_validate(
                     bounds[at] = quote!(::core::option::Option::Some(&(#value)));
                 }
                 let [min, max] = bounds;
-                let add = add_with(&col, &add, message);
+                let add = add_valued(&p, &col, &add_with(&col, &add, message));
                 match digits {
                     Some(d) if text => {
                         let ty_text = ty.to_token_stream().to_string().replace(' ', "");
@@ -2382,7 +2419,7 @@ fn parse_validate(
                     ));
                 }
                 let message = message_only(&meta)?;
-                let add = add_with(&col, &add, message);
+                let add = add_valued(&p, &col, &add_with(&col, &add, message));
                 let func = format_ident!("{}", name);
                 quote! { let __r = #p::validate::#func(__v.map(::std::string::String::as_str)); #add }
             }
@@ -2432,6 +2469,11 @@ fn parse_validate(
                     }
                 };
                 let add = add_with(&col, &add, message.clone());
+                let add = if name == "custom" {
+                    add
+                } else {
+                    add_valued(&p, &col, &add)
+                };
                 match name.as_str() {
                     "inclusion" => {
                         quote! { let __r = #p::validate::inclusion(__v, &(#value)); #add }
@@ -2476,13 +2518,36 @@ fn parse_validate(
         .into_iter()
         .filter(|(_, _, name)| name != "on")
         .map(|(stmt, query, name)| Rule {
-            stmt: match &gate {
-                Some(gate) => quote! { if #gate { #stmt } },
-                None => stmt,
+            // What `%{value}` reads in a message: the attribute's value, for every entry the rule adds.
+            stmt: {
+                let stmt = quote! {
+                    {
+                        let __from = __e.len();
+                        #stmt
+                        if __e.len() > __from {
+                            if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                                __e.attempted_since(__from, &__val);
+                            }
+                        }
+                    }
+                };
+                stmt
             },
             query,
             name,
             contexts: contexts.clone(),
+        })
+        .map(|rule: Rule| Rule {
+            stmt: match &gate {
+                Some(gate) => {
+                    let stmt = &rule.stmt;
+                    quote! { if #gate { #stmt } }
+                }
+                None => rule.stmt,
+            },
+            query: rule.query,
+            name: rule.name,
+            contexts: rule.contexts,
         })
         .collect())
 }
@@ -2785,6 +2850,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut transient = false;
     let mut decimal_cast = None;
     let mut char_len: Option<u32> = None;
+    let mut decimal_pq: Option<(u32, u32)> = None;
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
@@ -3005,17 +3071,22 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     }
                     ("decimal", Meta::List(list)) => {
                         let nums = list.parse_args_with(
-                            syn::punctuated::Punctuated::<syn::LitInt, syn::Token![,]>::parse_terminated,
+                            Punctuated::<syn::LitInt, Token![,]>::parse_terminated,
                         )?;
-                        let mut it = nums.iter();
-                        match (it.next(), it.next(), it.next()) {
-                            (Some(_), Some(scale), None) => {
-                                decimal_scale = Some(scale.base10_parse()?)
+                        let nums: Vec<u32> = nums
+                            .iter()
+                            .map(syn::LitInt::base10_parse)
+                            .collect::<Result<_>>()?;
+                        match nums.as_slice() {
+                            [p, s] => {
+                                decimal_pq = Some((*p, *s));
+                                decimal_scale = Some(*s);
                             }
+                            [p] => decimal_pq = Some((*p, 0)),
                             _ => {
                                 return Err(Error::new(
                                     list.span(),
-                                    "`decimal` takes the precision and the scale, `decimal(12, 2)`",
+                                    "`decimal(precision, scale)` takes the column's precision and scale",
                                 ))
                             }
                         }
@@ -3280,6 +3351,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         transient,
         decimal_cast,
         char_len,
+        decimal_pq,
         alias_of: None,
     })
 }
@@ -3799,6 +3871,7 @@ struct Generator<'a> {
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
+    sti_base: Option<syn::Path>,
     sti_default: Option<Expr>,
     filter: Option<Vec<Expr>>,
     extras: Extras,
@@ -3878,11 +3951,25 @@ impl<'a> Generator<'a> {
             sti,
             filter: args.filter.clone(),
             extras: args.extras.clone(),
+            // `base = Base` (D1836) names the model the polymorphic reference stores; it is the first
+            // widening target, as `within = [Base, ..]` would say.
             sti_within: args
                 .sti
                 .as_ref()
-                .map(|s| s.within.clone())
+                .map(|s| {
+                    let mut within = s.within.clone();
+                    if let Some(base) = &s.base {
+                        if !within
+                            .iter()
+                            .any(|w| quote!(#w).to_string() == quote!(#base).to_string())
+                        {
+                            within.insert(0, base.clone());
+                        }
+                    }
+                    within
+                })
                 .unwrap_or_default(),
+            sti_base: args.sti.as_ref().and_then(|s| s.base.clone()),
             sti_default: args.sti.as_ref().and_then(|s| s.default.clone()),
         }
     }
@@ -4195,7 +4282,14 @@ impl<'a> Generator<'a> {
                             changed: <#ty as #p::SqlType>::CHANGED,
                         }
                     });
-                    let trimmed = field.char_len.is_some();
+                    let post: ::core::option::Option<Tokens> = if field.char_len.is_some() {
+                        Some(quote!(#krate::types::trim_char))
+                    } else {
+                        field.decimal_pq.map(|(precision, scale)| {
+                            quote!(#krate::types::cast_decimal::<#precision, #scale>)
+                        })
+                    };
+                    let trimmed = post.is_some();
                     named.push(match (nullable, trimmed) {
                         (true, false) => {
                             quote! { #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)? }
@@ -4205,10 +4299,10 @@ impl<'a> Generator<'a> {
                         }
                         (true, true) => quote! {
                             #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)?
-                                .map(#krate::types::trim_char)
+                                .map(#post)
                         },
                         (false, true) => quote! {
-                            #ident: #krate::types::trim_char(
+                            #ident: #post(
                                 #p::named_required::<#ty>(__get, #model_name, #column)?,
                             )
                         },
@@ -4227,7 +4321,7 @@ impl<'a> Generator<'a> {
                         decodes.push(if trimmed {
                             quote! {
                                 #ident: #p::#reader::<#ty>(row, start + #offset, #model_name, #column)?
-                                    .map(#krate::types::trim_char)
+                                    .map(#post)
                             }
                         } else {
                             quote! {
@@ -4245,7 +4339,7 @@ impl<'a> Generator<'a> {
                     } else {
                         decodes.push(if trimmed {
                             quote! {
-                                #ident: #krate::types::trim_char(
+                                #ident: #post(
                                     #p::decode_required::<#ty>(row, start + #offset, #model_name, #column)?,
                                 )
                             }
@@ -4591,6 +4685,13 @@ impl<'a> Generator<'a> {
         let ordered =
             (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
                 .then(|| quote!(impl #p::Ordered for #model {}));
+        let single_key = match self.key {
+            Some(key) => {
+                let column = &key.column;
+                quote!(::core::option::Option::Some(#column))
+            }
+            None => quote!(::core::option::Option::None),
+        };
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
             let key_ty = &key.ty;
@@ -4971,7 +5072,7 @@ impl<'a> Generator<'a> {
                     let (module, name) = (&self.module, &relation.name);
                     return Some(quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
-                        #p::run_dependent_habtm::<#module::#name, E>(self, db).await?;
+                        #p::run_dependent_habtm::<#module::#name, E>(self, db, __force).await?;
                     });
                 }
                 let how = relation.dependent.as_ref()?;
@@ -5142,6 +5243,7 @@ impl<'a> Generator<'a> {
                 fn __dependents<E: #p::Executor>(
                     &self,
                     db: &E,
+                    __force: bool,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     async move {
                         #(#dependents)*
@@ -5263,6 +5365,7 @@ impl<'a> Generator<'a> {
                     let ident = &f.ident;
                     let rules = f.rules.iter().map(|r| {
                         let stmt = &r.stmt;
+                        let stmt = stmt;
                         let body = if r.contexts.is_empty() {
                             stmt.clone()
                         } else {
@@ -5694,16 +5797,16 @@ impl<'a> Generator<'a> {
                     }
                     ::core::result::Result::Ok(())
                 }
-                fn __after_commit(&self, op: #p::Op) -> #p::Result<()> {
+                fn __after_commit(&self, op: #p::Op, in_order: bool) -> #p::Result<()> {
                     if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
-                        chain.__committed(self, op)?;
+                        chain.__committed(self, op, in_order)?;
                     }
                     <Self as #p::Callbacks>::after_commit(self, op);
                     ::core::result::Result::Ok(())
                 }
-                fn __after_rollback(&self, op: #p::Op) -> #p::Result<()> {
+                fn __after_rollback(&self, op: #p::Op, in_order: bool) -> #p::Result<()> {
                     let chained = if let ::core::option::Option::Some(chain) = <Self as #p::Model>::__chain() {
-                        chain.__rolled_back(self, op)
+                        chain.__rolled_back(self, op, in_order)
                     } else {
                         ::core::result::Result::Ok(())
                     };
@@ -5806,6 +5909,7 @@ impl<'a> Generator<'a> {
         } else {
             quote!(#model)
         };
+        let strict_default_const = self.strict_by_default;
         let (by_default_ty, by_default_val) = if self.strict_by_default {
             (quote!((#p::StrictMark, L)), quote!(((), __values)))
         } else {
@@ -5966,6 +6070,7 @@ impl<'a> Generator<'a> {
                 const UPDATED_AT: &'static [&'static str] = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
                 const SOFT_DELETE: ::core::option::Option<&'static str> = #soft_delete;
+                const SINGLE_KEY: ::core::option::Option<&'static str> = #single_key;
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
                 const ENUMERATE_COLUMNS: bool = #enumerate_columns;
@@ -5992,6 +6097,7 @@ impl<'a> Generator<'a> {
                 #counted_fn
                 #kept_fn
                 #depends
+                const STRICT_BY_DEFAULT: bool = #strict_default_const;
                 #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
@@ -6290,6 +6396,45 @@ impl<'a> Generator<'a> {
                             }
                         });
                     }
+                    {
+                        // The inverse of an `as =` relation (D1913): the reference seeded from the owner reads
+                        // through the same accessor as a loaded one.
+                        let has = format_ident!("__has_{}", ident.unraw());
+                        let record = &morph.record_enum;
+                        let value = if field.nullable {
+                            quote!(::core::option::Option<#record>)
+                        } else {
+                            quote!(#record)
+                        };
+                        items.push(quote! {
+                            impl<__S, T> #has<#p::Here> for (#p::SeededMorph<#ident, __S>, T)
+                            where
+                                __S: #p::Model,
+                                #ident: #p::MorphSeed<__S, Target = #model, Record = #value>,
+                                T: #p::LoadSet<#model>,
+                            {
+                                type Item = #value;
+                                fn __get(
+                                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
+                                    &__values.0
+                                }
+                            }
+
+                            impl<__S> __ser_head for #p::SeededMorph<#ident, __S>
+                            where
+                                __S: #p::Model,
+                                #ident: #p::MorphSeed<__S, Target = #model>,
+                            {
+                                fn __ser<S2: #p::serde::ser::SerializeMap>(
+                                    _value: &<Self as #p::Load<#model>>::Value,
+                                    _map: &mut S2,
+                                ) -> ::core::result::Result<(), S2::Error> {
+                                    ::core::result::Result::Ok(())
+                                }
+                            }
+                        });
+                    }
                     if !field.nullable {
                         let has = format_ident!("__has_{}", ident.unraw());
                         let optional_ident = format_ident!("{}_optional", ident.unraw());
@@ -6452,7 +6597,20 @@ impl<'a> Generator<'a> {
                     }
                 };
                 let last = if relation.source_type.is_some() {
-                    quote!(__hops.push(#last);)
+                    // Rails writes the `source_type` test in the `ON` of the join to the through table
+                    // (`LEFT JOIN taggings ON taggings.taggable_type = 'Video' AND taggings.tag_id = tags.id`),
+                    // so a `LEFT JOIN` / `where.missing` over it does not see the other types' rows (D1929).
+                    quote! {
+                        let mut __source = #last;
+                        if let ::core::option::Option::Some(__prev) = __hops.last_mut() {
+                            if __prev.extra.is_none()
+                                && __source.extra.is_some_and(|e| e.0 == __source.from_table && e.0 == __prev.to_table)
+                            {
+                                __prev.extra = __source.extra.take();
+                            }
+                        }
+                        __hops.push(__source);
+                    }
                 } else {
                     quote!(__hops.extend(#last);)
                 };
@@ -6833,6 +6991,11 @@ impl<'a> Generator<'a> {
                         } else {
                             quote!(#p::OptionalOne)
                         };
+                        // A subtype's polymorphic name is its base's (Rails `polymorphic_name`).
+                        let morph_owner = match &self.sti_base {
+                            Some(base) => quote!(#base),
+                            None => quote!(#model),
+                        };
                         if let Some(field) = &relation.morph_as {
                             for (stated, getter, what) in [
                                 (&relation.morph_type, quote!(morph_type_column), "kind"),
@@ -6846,7 +7009,7 @@ impl<'a> Generator<'a> {
                                     );
                                     checks.push(quote! {
                                         const _: () = ::core::assert!(
-                                            #p::same_str(#p::#getter::<#model, _>(<#target>::#field), #text),
+                                            #p::same_str(#p::#getter::<#morph_owner, _>(<#target>::#field), #text),
                                             #message
                                         );
                                     });
@@ -7029,10 +7192,22 @@ impl<'a> Generator<'a> {
                 (RelationKind::HasMany, _) => "has_many",
                 (RelationKind::Habtm, _) => "has_and_belongs_to_many",
             };
-            let inv = if relation.morph_as.is_some() && relation.through.is_none() {
+            // A subtype (`sti(.., within = [Base])`) is stored as its base, which is the morph
+            // target: its rows carry no seed of their own type.
+            let inv = if relation.morph_as.is_some()
+                && relation.through.is_none()
+                && !self.sti_within.is_empty()
+            {
+                quote!(#p::PolymorphicInverse)
+            } else if relation.morph_as.is_some() && relation.through.is_none() {
                 // An `as =` relation: Rails finds the inverse by itself (the target's polymorphic
                 // `belongs_to`), and an `inverse_of` written on it names the same one (D264).
-                quote!(#p::PolymorphicInverse)
+                match (module_of(target), &relation.morph_as) {
+                    (Some(target_module), Some(field)) => {
+                        quote!(#p::PolymorphicSeeded<#target_module::#field>)
+                    }
+                    _ => quote!(#p::PolymorphicInverse),
+                }
             } else if let Some(inverse) = &relation.inverse_of {
                 let Some(target_module) = module_of(target) else {
                     return Err(Error::new(
@@ -7051,11 +7226,10 @@ impl<'a> Generator<'a> {
             } else {
                 quote!(#p::NoInverse)
             };
-            let inv = if relation.strict_loading {
-                quote!(#p::DeclaredStrict<#inv>)
-            } else {
-                quote!(#p::Declared<#inv>)
-            };
+            // `strict_loading` on the declaration refuses a lazy `related(..)` (STRICT_LAZY below); the rows
+            // a preload reads are not marked (Rails: the option guards the association, not its records).
+            let inv = quote!(#p::Declared<#inv>);
+            let strict_lazy = relation.strict_loading;
             let opt = |flag: Option<bool>| match flag {
                 Some(flag) => quote!(::core::option::Option::Some(#flag)),
                 None => quote!(::core::option::Option::None),
@@ -7136,6 +7310,33 @@ impl<'a> Generator<'a> {
                         }
                     }
                 },
+                // `has_many :tags, through: :post_tags`, the through association counted: the reset
+                // counts that association's rows and writes its counter column (Rails `reset_counters`).
+                (None, true)
+                    if relation.through.as_ref().is_some_and(|through| {
+                        self.relations.iter().any(|r| {
+                            &r.name == through
+                                && r.counter_cache.is_some()
+                                && r.kind == RelationKind::HasMany
+                        })
+                    }) =>
+                {
+                    let through = relation.through.as_ref();
+                    quote! {
+                        impl #p::Counted for #name {
+                            const ACTIVE: bool = <#through as #p::Counted>::ACTIVE;
+                            fn counter() -> &'static str {
+                                <#through as #p::Counted>::counter()
+                            }
+                            fn live_count<E: #p::Executor>(
+                                key: &Self::Key,
+                                db: &E,
+                            ) -> impl ::core::future::Future<Output = #p::Result<i64>> + ::core::marker::Send {
+                                <#through as #p::Counted>::live_count(key, db)
+                            }
+                        }
+                    }
+                }
                 _ => quote! {},
             };
             items.push(quote! {
@@ -7150,6 +7351,7 @@ impl<'a> Generator<'a> {
                     const NAME: &'static str = #relation_name;
                     const KIND: &'static str = #kind_name;
                     const DEPRECATED: bool = #deprecated;
+                    const STRICT_LAZY: bool = #strict_lazy;
                     const THROUGH: bool = #through_flag;
                     const DISABLE_JOINS: bool = #disable_joins;
                     #counter_fn
@@ -7387,15 +7589,6 @@ impl<'a> Generator<'a> {
                 }
 
                 impl __ser_head for #p::StrictMark {
-                    fn __ser<S: #p::serde::ser::SerializeMap>(
-                        _value: &<Self as #p::Load<#model>>::Value,
-                        _map: &mut S,
-                    ) -> ::core::result::Result<(), S::Error> {
-                        ::core::result::Result::Ok(())
-                    }
-                }
-
-                impl __ser_head for #p::NPlusOneMark {
                     fn __ser<S: #p::serde::ser::SerializeMap>(
                         _value: &<Self as #p::Load<#model>>::Value,
                         _map: &mut S,
@@ -7709,11 +7902,30 @@ impl<'a> Generator<'a> {
                 }
             }
         });
+        let seed_value_nullable = field.nullable;
         let morph_to_impls = morph.targets.iter().map(|target| {
             let ty = &target.ty;
+            let variant = &target.variant;
+            let value = if seed_value_nullable {
+                quote!(::core::option::Option<#record_enum>)
+            } else {
+                quote!(#record_enum)
+            };
+            let seeded = if seed_value_nullable {
+                quote!(::core::option::Option::Some(#record_enum::#variant(::core::clone::Clone::clone(__owner))))
+            } else {
+                quote!(#record_enum::#variant(::core::clone::Clone::clone(__owner)))
+            };
             quote! {
                 impl #p::MorphTo<#ty> for #ident {
                     const STORED: &'static str = <#ty as #target_trait>::STORED;
+                }
+                impl #p::MorphSeed<#ty> for #ident {
+                    type Target = #model;
+                    type Record = #value;
+                    fn seed(__owner: &#ty) -> #value {
+                        #seeded
+                    }
                 }
             }
         });
@@ -8790,6 +9002,20 @@ impl<'a> Generator<'a> {
         let mut consts: Vec<Tokens> = names
             .map(|name| quote! { pub const #name: #module::#name = #module::#name; })
             .collect();
+        // `alias_attribute :heading, :title` (D1897): a second const of the same column, so a
+        // condition, an order, a select or a group by the alias is the column.
+        for (alias, target) in &self.aliases {
+            let Some(field) = self.fields.iter().find(|f| f.column == *target) else {
+                continue;
+            };
+            if taken.contains(alias) {
+                continue;
+            }
+            taken.insert(alias.clone());
+            let own = &field.ident;
+            let alias = format_ident!("{}", alias);
+            consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
+        }
         // A `has_many` on the parent that names no `foreign_key` looks for `<parent>_id` on this
         // model (Rails' `User.has_many :documents` reads `documents.user_id`). When this model's
         // own `belongs_to(owner: User)` keeps the key under another name (`owner_id`), that
@@ -9337,6 +9563,27 @@ impl<'a> Generator<'a> {
                             }
                         }
                     });
+                    // `alias_attribute :heading, :title`: the same setter under the alias name.
+                    let attr_aliases: Vec<Tokens> = self
+                        .aliases
+                        .iter()
+                        .filter(|(_, target)| target == &field.column)
+                        .map(|(name, _)| {
+                            let name = format_ident!("{}", name);
+                            quote! {
+                                pub fn #name(
+                                    mut self,
+                                    value: impl #p::Value<#module::#ident, #ty>,
+                                ) -> #new_shape<(#(#after,)*)> {
+                                    self.values.push((
+                                        #column,
+                                        #p::Value::<#module::#ident, #ty>::into_bind(value),
+                                    ));
+                                    #new_shape { values: self.values, state: ::core::marker::PhantomData }
+                                }
+                            }
+                        })
+                        .collect();
                     quote! {
                         pub fn #ident(
                             mut self,
@@ -9349,6 +9596,7 @@ impl<'a> Generator<'a> {
                             #new_shape { values: self.values, state: ::core::marker::PhantomData }
                         }
                         #alias
+                        #(#attr_aliases)*
                     }
                 }
                 FieldKind::Morph(morph) => {
@@ -9476,6 +9724,30 @@ impl<'a> Generator<'a> {
                     }
                 });
                 continue;
+            }
+            for (name, _) in self.aliases.iter().filter(|(_, t)| t == &field.column) {
+                let name = format_ident!("{}", name);
+                if field.nullable {
+                    optional.push(quote! {
+                        pub fn #name<W, V: #p::Assign<#module::#ident, W>>(mut self, value: V) -> Self {
+                            self.values.push((
+                                #column,
+                                #p::Assign::<#module::#ident, W>::assign_bind(value),
+                            ));
+                            self
+                        }
+                    });
+                } else {
+                    optional.push(quote! {
+                        pub fn #name(mut self, value: impl #p::Value<#module::#ident, #ty>) -> Self {
+                            self.values.push((
+                                #column,
+                                #p::Value::<#module::#ident, #ty>::into_bind(value),
+                            ));
+                            self
+                        }
+                    });
+                }
             }
             if field.nullable {
                 optional.push(quote! {
@@ -10160,6 +10432,47 @@ impl<'a> Generator<'a> {
                 }
             }
         }
+        // `alias_attribute :heading, :title`: the changeset setter under the alias name.
+        for (name, target) in &self.aliases {
+            let Some(field) = self
+                .fields
+                .iter()
+                .find(|f| f.column == *target && matches!(f.kind, FieldKind::Plain))
+            else {
+                continue;
+            };
+            if !(self.writable && !field.key && !field.lock_version && !field.readonly) {
+                continue;
+            }
+            let ident = &field.ident;
+            let ty = &field.ty;
+            let name = format_ident!("{}", name);
+            let doc = format!("Set `{}` (alias of `{}`).", name, ident.unraw());
+            if field.nullable {
+                setters.push(quote! {
+                    #[doc = #doc]
+                    pub fn #name<V, W, I>(self, value: V) -> Self
+                    where
+                        V: #p::AssignExpr<#module::#ident, W>,
+                        <V as #p::AssignExpr<#module::#ident, W>>::Out: #p::Within<#model, I>,
+                    {
+                        Self(self.0.__assign::<#module::#ident, V, W, I>(value))
+                    }
+                });
+            } else {
+                setters.push(quote! {
+                    #[doc = #doc]
+                    pub fn #name<V, I>(self, value: V) -> Self
+                    where
+                        V: #p::Present<#module::#ident, #ty>
+                            + #p::Operand<#module::#ident, #ty, Null = #p::NotNull>,
+                        <V as #p::Operand<#module::#ident, #ty>>::Out: #p::Within<#model, I>,
+                    {
+                        Self(self.0.__put::<#module::#ident, V, I>(value))
+                    }
+                });
+            }
+        }
         if self.writable {
             for field in self.transients {
                 let ident = &field.ident;
@@ -10309,6 +10622,7 @@ impl<'a> Generator<'a> {
                     {
                         self.0.touch_all_columns(columns, time, db).await
                     }
+
                 }
             }
         });
@@ -10536,6 +10850,13 @@ impl<'a> Generator<'a> {
                     #[must_use]
                     pub fn clear_change<C: #p::Column<Model = #model>>(self, column: C) -> Self {
                         Self(self.0.clear_change(column))
+                    }
+
+                    /// Keep every value in memory and drop all pending writes
+                    /// (`clear_changes_information`).
+                    #[must_use]
+                    pub fn clear_changes(self) -> Self {
+                        Self(self.0.clear_changes())
                     }
 
                     /// Drop every pending change (`restore_attributes`).
@@ -10846,6 +11167,12 @@ impl<'a> Generator<'a> {
                     #loaded { model: self.model, values: ((), self.values) }
                 }
 
+                /// This record in `strict_loading!(mode: :n_plus_one_only)` (D1907).
+                #[must_use]
+                pub fn strict_loading_n_plus_one(self) -> #p::NPlusOneRecord<Self> {
+                    #p::NPlusOneRecord(self)
+                }
+
                 /// A query over the rows a relation reaches from this record (`Record::related`);
                 /// a strict-loading record's query fails with `Error::StrictLoading` and sends
                 /// nothing.
@@ -10876,6 +11203,19 @@ impl<'a> Generator<'a> {
                 }
 
                 #(#accessors)*
+            }
+
+            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                /// Rails `reload`: the row read again. The strict-loading mark stays and what was
+                /// preloaded goes (Rails clears the association cache), so the record comes back
+                /// strict with nothing loaded.
+                pub async fn reload<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
+                    let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
+                    ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
+                }
             }
         }
     }
@@ -11103,12 +11443,18 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut labels = Vec::new();
     for variant in &item.variants {
         let mut text = None;
+        let mut renamed = None;
         for attr in &variant.attrs {
             if !by_name && attr.path().is_ident("stored") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 text = Some(lit.value());
             }
+            if !by_name && attr.path().is_ident("label") {
+                let lit: syn::LitStr = attr.parse_args()?;
+                renamed = Some(lit.value());
+            }
         }
+        let text = renamed.or(text);
         idents.push(variant.ident.clone());
         labels.push(text.unwrap_or_else(|| snake_case(&variant.ident.to_string())));
     }
@@ -11191,6 +11537,9 @@ fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
             if attr.path().is_ident("stored") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 text = Some(lit.value());
+            } else if attr.path().is_ident("label") {
+                // `#[label("red")]`: the Rails key of the variant (read by `EnumLabels`), not the stored text.
+                let _: syn::LitStr = attr.parse_args()?;
             } else if attr.path().is_ident("also") {
                 let lit: syn::LitStr = attr.parse_args()?;
                 also_text.push(lit.value());

@@ -201,7 +201,35 @@ pub trait Cardinality: Send + Sync + 'static {
     #[doc(hidden)]
     type RowsIn<R: Relation<Card = Self>>;
     #[doc(hidden)]
-    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R>
+    fn rows_in<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsIn<R>
+    where
+        Self: Sized;
+    /// The load set `L` of rows read lazily through an owner, with the slot of the inverse `I` in
+    /// front when `I` reaches one row (the owner is in hand: Rails' `inverse_of`, D1913).
+    #[doc(hidden)]
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>>: LoadSet<I::Source>
+    where
+        Self: Sized;
+    #[doc(hidden)]
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+        owner: Option<&I::Target>,
+        loads: L,
+    ) -> Self::LazySeed<I, L>
+    where
+        Self: Sized;
+    /// [`Cardinality::RowsIn`] read lazily by a record in `strict_loading!(mode: :n_plus_one_only)`
+    /// (D1907): a collection's rows come back strict (Rails `Association#set_strict_loading`), a
+    /// single row's are as ever.
+    #[doc(hidden)]
+    type RowsInN<R: Relation<Card = Self>>;
+    #[doc(hidden)]
+    fn rows_in_n<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsInN<R>
     where
         Self: Sized;
     /// The wrapped form of exactly one item.
@@ -243,9 +271,30 @@ impl Cardinality for One {
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
     }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = (Seeded<I>, L);
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+        owner: Option<&I::Target>,
+        loads: L,
+    ) -> (Seeded<I>, L) {
+        (
+            Seeded(owner.map(|o| <Self as Cardinality>::single(o.clone()))),
+            loads,
+        )
+    }
+    type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in_n<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsInN<R> {
+        Self::rows_in::<R>(query, owner)
+    }
     type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+    fn rows_in<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsIn<R> {
         query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            owner,
             <R::Target as Model>::__default_loads(),
         ))
     }
@@ -271,9 +320,30 @@ impl Cardinality for OptionalOne {
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
     }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = (Seeded<I>, L);
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+        owner: Option<&I::Target>,
+        loads: L,
+    ) -> (Seeded<I>, L) {
+        (
+            Seeded(owner.map(|o| <Self as Cardinality>::single(o.clone()))),
+            loads,
+        )
+    }
+    type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+    fn rows_in_n<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsInN<R> {
+        Self::rows_in::<R>(query, owner)
+    }
     type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+    fn rows_in<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsIn<R> {
         query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            owner,
             <R::Target as Model>::__default_loads(),
         ))
     }
@@ -309,7 +379,24 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
         query.readonly()
     }
     type RowsIn<R: Relation<Card = Self>> = crate::query::ReadonlyQuery<R::Target>;
-    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+    fn rows_in<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        _owner: Option<&R::Source>,
+    ) -> Self::RowsIn<R> {
+        query.readonly()
+    }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = L;
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+        _owner: Option<&I::Target>,
+        loads: L,
+    ) -> L {
+        loads
+    }
+    type RowsInN<R: Relation<Card = Self>> = crate::query::ReadonlyQuery<R::Target>;
+    fn rows_in_n<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        _owner: Option<&R::Source>,
+    ) -> Self::RowsInN<R> {
         query.readonly()
     }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = C::Wrap<crate::query::Readonly<T>>;
@@ -342,9 +429,31 @@ impl Cardinality for Many {
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
         query.with_loads(M::__default_loads())
     }
+    type LazySeed<I: Relation<Card = Self>, L: LoadSet<I::Source>> = L;
+    fn lazy_seed<I: Relation<Card = Self>, L: LoadSet<I::Source>>(
+        _owner: Option<&I::Target>,
+        loads: L,
+    ) -> L {
+        loads
+    }
+    type RowsInN<R: Relation<Card = Self>> =
+        Query<R::Target, R::Target, (StrictMark, LazyLoads<R>)>;
+    fn rows_in_n<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsInN<R> {
+        query.with_loads((
+            StrictMark,
+            <R::Inv as Inverse<R>>::lazy(owner, <R::Target as Model>::__default_loads()),
+        ))
+    }
     type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
-    fn rows_in<R: Relation<Card = Self>>(query: Query<R::Target>) -> Self::RowsIn<R> {
+    fn rows_in<R: Relation<Card = Self>>(
+        query: Query<R::Target>,
+        owner: Option<&R::Source>,
+    ) -> Self::RowsIn<R> {
         query.with_loads(<R::Inv as Inverse<R>>::lazy(
+            owner,
             <R::Target as Model>::__default_loads(),
         ))
     }
@@ -1704,6 +1813,11 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// `deprecated` on the declaration: every use of the relation is reported (D131).
     #[doc(hidden)]
     const DEPRECATED: bool = false;
+    /// `strict_loading` on the declaration (Rails `has_many :x, strict_loading: true`, D1907): a lazy
+    /// `related(..)` of this relation is `Error::StrictLoading`, whatever the owner's mark; a
+    /// `with(..)` preload reads as usual and its rows are not marked.
+    #[doc(hidden)]
+    const STRICT_LAZY: bool = false;
     /// Declared with `through = ..` (HB, D218).
     #[doc(hidden)]
     const THROUGH: bool = false;
@@ -1817,8 +1931,9 @@ pub trait Inverse<R: Relation>: Send + Sync + 'static {
     /// The load list of `record.related(rel)`: the target's default loads `L`, plus the mark a
     /// relation declared `strict_loading` puts on the rows it reaches (D1345).
     type Lazy<L: LoadSet<R::Target>>: LoadSet<R::Target>;
-    /// [`Inverse::Lazy`] as a value.
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> Self::Lazy<L>;
+    /// [`Inverse::Lazy`] as a value: `owner` is the record the rows are read through, handed to each
+    /// of them as its inverse when one is declared and reaches one row (Rails `inverse_of`, D1913).
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L>;
     /// The inverse relation, when one was declared.
     fn info() -> Option<RelationInfo>;
     /// Whether an inverse exists (Rails `has_inverse?`); a polymorphic one has no single
@@ -1848,8 +1963,84 @@ impl<R: Relation> Inverse<R> for PolymorphicInverse {
         nested
     }
     type Lazy<L: LoadSet<R::Target>> = L;
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
+    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
         loads
+    }
+    fn info() -> Option<RelationInfo> {
+        None
+    }
+    fn declared() -> bool {
+        true
+    }
+}
+
+/// A polymorphic `belongs_to` field that a target model `S` can be read back through: the record a
+/// row of `Self::Target` (the model holding the `#[morph_to]` field) gets as its reference when it is
+/// read through its owner `S` (`has_many :notes, as: :subject`, D1913). `#[model]` writes one per
+/// `#[morph_to(..)]` target.
+#[doc(hidden)]
+pub trait MorphSeed<S: Model>: Copy + 'static {
+    /// The model that holds the reference.
+    type Target: Model;
+    /// What the reference reads as (the record enum, or its `Option` for a nullable field).
+    type Record: Clone + Debug + Send + Sync + 'static;
+    /// The reference to `owner`.
+    fn seed(owner: &S) -> Self::Record;
+}
+
+/// The slot of a loaded row that holds its polymorphic reference, filled from the owner the row was
+/// read through (the inverse of an `as =` relation, Rails `inverse_of: :subject`, D1913).
+#[doc(hidden)]
+pub struct SeededMorph<P: MorphSeed<S>, S: Model>(Option<P::Record>, PhantomData<fn() -> (P, S)>);
+
+impl<P: MorphSeed<S>, S: Model> Clone for SeededMorph<P, S> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone(), PhantomData)
+    }
+}
+
+impl<P: MorphSeed<S>, S: Model> Load<P::Target> for SeededMorph<P, S> {
+    type Value = P::Record;
+    fn load<E: Executor>(
+        &self,
+        parents: &[P::Target],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
+        let dialect = db.dialect();
+        let value = self.0.clone();
+        let count = parents.len();
+        async move {
+            match value {
+                Some(value) => Ok(vec![value; count]),
+                None => Err(Error::Unsupported {
+                    feature: "an inverse slot is filled by the relation that loads it",
+                    dialect,
+                }),
+            }
+        }
+    }
+}
+
+/// The inverse of an `as =` relation whose target's `#[morph_to]` field is `P`: the rows read through
+/// an owner carry that owner as their polymorphic reference.
+#[doc(hidden)]
+pub struct PolymorphicSeeded<P>(PhantomData<fn() -> P>);
+
+impl<R, P> Inverse<R> for PolymorphicSeeded<P>
+where
+    R: Relation,
+    P: MorphSeed<R::Source, Target = R::Target>,
+{
+    type Set<N: LoadSet<R::Target>> = (SeededMorph<P, R::Source>, N);
+    fn values<N: LoadSet<R::Target>>(
+        owner: &R::Source,
+        nested: N::Values,
+    ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
+        (P::seed(owner), nested)
+    }
+    type Lazy<L: LoadSet<R::Target>> = (SeededMorph<P, R::Source>, L);
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        (SeededMorph(owner.map(P::seed), PhantomData), loads)
     }
     fn info() -> Option<RelationInfo> {
         None
@@ -1870,7 +2061,7 @@ impl<R: Relation> Inverse<R> for NoInverse {
         nested
     }
     type Lazy<L: LoadSet<R::Target>> = L;
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
+    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
         loads
     }
     fn info() -> Option<RelationInfo> {
@@ -1894,9 +2085,9 @@ where
     ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
         <I::Card as Cardinality>::seed::<I, N>(owner, nested)
     }
-    type Lazy<L: LoadSet<R::Target>> = L;
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
-        loads
+    type Lazy<L: LoadSet<R::Target>> = <I::Card as Cardinality>::LazySeed<I, L>;
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        <I::Card as Cardinality>::lazy_seed::<I, L>(owner, loads)
     }
     fn info() -> Option<RelationInfo> {
         Some(RelationInfo::of::<I>())
@@ -1918,7 +2109,7 @@ where
         nested
     }
     type Lazy<L: LoadSet<R::Target>> = L;
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> L {
+    fn lazy<L: LoadSet<R::Target>>(_owner: Option<&R::Source>, loads: L) -> L {
         loads
     }
     fn info() -> Option<RelationInfo> {
@@ -1945,8 +2136,8 @@ where
         <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
     }
     type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> Self::Lazy<L> {
-        I::lazy(loads)
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        I::lazy(owner, loads)
     }
     fn info() -> Option<RelationInfo> {
         I::info()
@@ -1979,9 +2170,9 @@ where
     ) -> <Self::Set<N> as LoadSet<R::Target>>::Values {
         <R::Target as Model>::__by_default::<I::Set<N>>(I::values::<N>(owner, nested))
     }
-    type Lazy<L: LoadSet<R::Target>> = I::Lazy<L>;
-    fn lazy<L: LoadSet<R::Target>>(loads: L) -> Self::Lazy<L> {
-        I::lazy(loads)
+    type Lazy<L: LoadSet<R::Target>> = (StrictMark, I::Lazy<L>);
+    fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
+        (StrictMark, I::lazy(owner, loads))
     }
     fn info() -> Option<RelationInfo> {
         I::info()
@@ -2276,30 +2467,6 @@ impl<M: Model> Load<M> for StrictMark {
     }
 }
 
-/// The mark `strict_loading_n_plus_one` puts in a load list (Rails `strict_loading(mode:
-/// :n_plus_one_only)`, D1343): it loads nothing but records, per row, whether the row came from a
-/// load of more than one row. Only such a row refuses `related(..)`; a row read alone (`first`,
-/// `find`, a one-row page) may lazy-load, since that is one statement and not N+1.
-#[doc(hidden)]
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NPlusOneMark;
-
-impl<M: Model> Load<M> for NPlusOneMark {
-    /// Whether the row was one of several.
-    type Value = bool;
-    fn strict_value(value: &bool) -> bool {
-        *value
-    }
-    fn load<E: Executor>(
-        &self,
-        parents: &[M],
-        _db: &E,
-    ) -> impl Future<Output = Result<Vec<bool>>> + Send {
-        let count = parents.len();
-        async move { Ok(vec![count > 1; count]) }
-    }
-}
-
 /// One head of a load list, rewritten so the rows it loads carry `Mk` too (the propagation of a
 /// query's strict mark into its nested includes, D1343). A head with no nested loads is itself.
 #[doc(hidden)]
@@ -2337,13 +2504,6 @@ where
 }
 
 impl<M: Model, Mk> MarkHead<M, Mk> for StrictMark {
-    type Out = Self;
-    fn mark_head(self, _mark: &Mk) -> Self {
-        self
-    }
-}
-
-impl<M: Model, Mk> MarkHead<M, Mk> for NPlusOneMark {
     type Out = Self;
     fn mark_head(self, _mark: &Mk) -> Self {
         self
@@ -2458,13 +2618,6 @@ impl<M: Model, X: MarkHead<M, StrictMark>> AdoptHead<M, X> for StrictMark {
     }
 }
 
-impl<M: Model, X: MarkHead<M, NPlusOneMark>> AdoptHead<M, X> for NPlusOneMark {
-    type Out = X::Out;
-    fn adopt(&self, added: X) -> X::Out {
-        added.mark_head(&NPlusOneMark)
-    }
-}
-
 impl<R: Relation, N, X: Load<R::Source>> AdoptHead<R::Source, X> for Include<R, N>
 where
     Include<R, N>: Load<R::Source>,
@@ -2486,6 +2639,13 @@ where
 }
 
 impl<R: Relation, A: 'static, X: Load<R::Source>> AdoptHead<R::Source, X> for WithCount<R, A> {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
+impl<P: MorphSeed<S>, S: Model, X: Load<P::Target>> AdoptHead<P::Target, X> for SeededMorph<P, S> {
     type Out = X;
     fn adopt(&self, added: X) -> X {
         added
@@ -2877,8 +3037,8 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// Whether this load marks the rows strict (`strict_loading`, D1326): only [`StrictMark`].
     #[doc(hidden)]
     const STRICT: bool = false;
-    /// Whether the row carrying `value` is strict at run time (`strict_loading_n_plus_one`, D1343):
-    /// only [`NPlusOneMark`], whose value says the row came from a multi-row load.
+    /// Whether the row carrying `value` is strict at run time (D1343):
+    /// a mark whose value is decided at run time.
     #[doc(hidden)]
     fn strict_value(_value: &Self::Value) -> bool {
         false
@@ -2955,7 +3115,7 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const STRICT: bool;
     /// Whether the row carrying `values` refuses a lazy association read: a [`StrictMark`] in the
-    /// set, or an [`NPlusOneMark`] whose row came from a multi-row load (D1326, D1343).
+    /// set (D1326, D1343).
     #[doc(hidden)]
     fn strict_in(values: &Self::Values) -> bool;
     #[doc(hidden)]
@@ -3634,16 +3794,6 @@ impl<R: Relation, N> Include<R, N> {
     {
         let nested = self.nested.clone().mark_set(&StrictMark);
         self.with_loads((StrictMark, nested))
-    }
-
-    /// As [`Include::strict_loading`] in `n_plus_one_only` mode (D1343): only a child read as one
-    /// of several refuses a lazy read.
-    pub fn strict_loading_n_plus_one(self) -> Include<R, (NPlusOneMark, N::Out)>
-    where
-        N: MarkSet<R::Target, NPlusOneMark>,
-    {
-        let nested = self.nested.clone().mark_set(&NPlusOneMark);
-        self.with_loads((NPlusOneMark, nested))
     }
 
     /// Order the loaded rows of each parent.
@@ -5185,11 +5335,6 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().strict_loading()
     }
 
-    /// [`strict_loading`](RelationOps::strict_loading) in `n_plus_one_only` mode (D1343).
-    fn strict_loading_n_plus_one(self) -> Include<Self, (NPlusOneMark, ())> {
-        Include::<Self, ()>::new().strict_loading_n_plus_one()
-    }
-
     /// Order the loaded rows of each parent.
     fn order_by<O, I>(self, order: O) -> Include<Self, ()>
     where
@@ -5235,10 +5380,14 @@ pub trait RelationOps: Relation {
 
     /// Source rows that have at least one related row (`EXISTS`).
     fn exists(self) -> Cond<Self::Source> {
-        Cond::from_node(Node::Exists {
+        let node = Node::Exists {
             query: Box::new(subquery::<Self>(None)),
             negated: false,
-        })
+        };
+        match association_lift::<Self>(false) {
+            Some(lift) => Cond::lifting(node, lift),
+            None => Cond::from_node(node),
+        }
     }
 
     /// Source rows that have at least one related row matching a condition.
@@ -5309,9 +5458,14 @@ pub trait RelationOps: Relation {
     /// Rails' `where.missing`, a `LEFT OUTER JOIN` along the whole chain with the last table's
     /// key `IS NULL`: a row is reported when any link on some path dead-ends, so an owner with
     /// one empty middle row is missing even if its other middle rows lead somewhere (D1046).
-    /// Written as nested `EXISTS`, which selects the same rows without repeating them.
+    /// A query's `filter` writes exactly that join, so the rows repeat as Rails' do (D1891); inside
+    /// an `or` or a `not`, where Rails has no equivalent, it is the nested `EXISTS`, once per row.
     fn missing(self) -> Cond<Self::Source> {
-        Cond::from_node(missing_node(&Self::hops(), <Self::Target as Model>::TABLE))
+        let node = missing_node(&Self::hops(), <Self::Target as Model>::TABLE);
+        match association_lift::<Self>(true) {
+            Some(lift) => Cond::lifting(node, lift),
+            None => Cond::from_node(node),
+        }
     }
 }
 
@@ -5336,6 +5490,24 @@ fn missing_node(hops: &[Hop], target: &'static str) -> Node {
         negated: false,
     };
     Node::Binary(Box::new(none), BinOp::Or, Box::new(some_dead_end))
+}
+
+/// `where.associated` / `where.missing` as a join of `R`'s chain and a test of its last link's column
+/// (`INNER JOIN` and `IS NOT NULL`, or `LEFT OUTER JOIN` and `IS NULL`); `None` for a relation whose chain
+/// the join machinery does not take.
+fn association_lift<R: Relation>(missing: bool) -> Option<crate::expr::Lift> {
+    let hops = R::hops();
+    let last = hops.last()?;
+    let column = last.to_cols().into_iter().next()?;
+    fn push<R: Relation>(ast: &mut SelectAst, left: bool) -> &'static str {
+        ast.joins_collection |= !<R::Card as Cardinality>::SINGLE;
+        push_forward_joins::<R>(ast, left, true, None, None, None)
+    }
+    Some(crate::expr::Lift {
+        push: push::<R>,
+        column,
+        missing,
+    })
 }
 
 fn subquery<R: Relation>(filter: Option<Node>) -> SelectAst {
@@ -5563,6 +5735,16 @@ pub trait Counted: Relation {
     /// The count column on the owner.
     #[doc(hidden)]
     fn counter() -> &'static str;
+    /// The rows `reset_counters` counts for the owner with `key`: the relation's own, or, for a
+    /// `has_many through`, those of its through association (Rails `reset_counters(id, :tags)` counts
+    /// `through_reflection` records and writes that association's counter column).
+    #[doc(hidden)]
+    fn live_count<E: Executor>(
+        key: &Self::Key,
+        db: &E,
+    ) -> impl Future<Output = Result<i64>> + Send {
+        async move { Ok(crate::query::related_query::<Self>(key).count(db).await?) }
+    }
 }
 
 /// The column a `counter_cache` names, checked to be a column of `T`.
