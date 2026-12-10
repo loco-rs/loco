@@ -4,6 +4,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1417 | ST | SELECT DISTINCT + ORDER BY outside select list: PG adds alias_N columns (columns_for_distinct) | decisions/D1417.md |
+| D1416 | ST | Deferred-backlog audit: deferred-audit.md | decisions/D1416.md |
 | D1415 | ST | pg-geometric bucket is 1 row (hash assignment); typed form is Point's field literal, test only | decisions/D1415.md |
 | D1414 | ST | Structure dump/load: schema_search_path/dump_schemas and per-driver flag maps; the rest was already built (D1003, D890) | decisions/D1414.md |
 | D1413 | ST | Typed role/shard registry: Registry, Scope (nested/per-base role, shard, prevent_writes), Routed; reading implies preventing_writes; no second pool layer | decisions/D1413.md |

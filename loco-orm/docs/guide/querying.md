@@ -9751,3 +9751,15 @@ structure::dump(&url, &path, &options).await?;
 
 `tests/st_structure_flags.rs` runs the `postgresql_rake_test` flag rows on both dialects; SQLite ignores every
 PostgreSQL-only option.
+
+## §510 DISTINCT with ORDER BY on another column
+
+PostgreSQL refuses `SELECT DISTINCT title ... ORDER BY updater_id`. The renderer adds the order column to the select
+list as `alias_N` (as Rails' `columns_for_distinct` does); decoding ignores the extra column.
+
+```rust
+let titles: Vec<String> = Post::query().distinct().select(Post::title)
+    .order_by(Post::updater_id.desc()).all(&db).await?;
+```
+
+Note that the extra column takes part in the distinct, as it does in Rails.

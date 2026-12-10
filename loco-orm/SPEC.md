@@ -3590,3 +3590,5 @@ Encrypted unique (RF, D979): unique validation on a deterministic encrypted colu
 Custom codecs (RF, D979): `TextCodec` (`Scheme::codec`, `previous_codecs`, `FIXED`) and `ContentCodec` replace the content encryptor; `Encrypted::previous_scheme_count`.
 Encryption row ports (RF, D979): `tests/enc_rows_*.rs` name one test per manifest id; impossible-by-type rows are in `tests/enc_rows_*.impossible.txt`.
 Structure dump (ST, D1414): `StructureDump::{search_path,all_schemas,driver_flags}`, `StructureLoad::driver_flags` (flag maps keyed by `Dialect`).
+
+Distinct order columns (ST, D1417): on PostgreSQL a `distinct()` select appends every order expression missing from its select list as `alias_N` (Rails `columns_for_distinct`).

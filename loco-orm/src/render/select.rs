@@ -156,6 +156,25 @@ fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
         out.push(if ast.probe { "1 AS one" } else { "1" });
     } else {
         list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))?;
+        // PostgreSQL requires `SELECT DISTINCT` order expressions in the select list; Rails'
+        // `columns_for_distinct` adds each one as `alias_N` (D1416).
+        if D::DIALECT == Dialect::Postgres && ast.distinct {
+            let mut n = 0usize;
+            for order in &ast.order {
+                let plain = |c: &Node| match c {
+                    Node::Keyed(i, _) | Node::Aliased(i, _) => &**i == &order.expr,
+                    other => other == &order.expr,
+                };
+                if ast.columns.iter().any(plain) {
+                    continue;
+                }
+                out.push(", ");
+                expr::<D, S>(&order.expr, out)?;
+                out.push(" AS ");
+                out.ident(&format!("alias_{n}"));
+                n += 1;
+            }
+        }
     }
     match &ast.from {
         Some(inner) => {
