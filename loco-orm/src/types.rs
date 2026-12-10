@@ -1139,6 +1139,20 @@ pub trait DbIntEnum: Sized + Clone + Send + Sync + 'static {
     fn from_int(value: i32) -> Option<Self>;
 }
 
+/// The Rails keys of an enum (`Post.states.keys`): every `#[db_enum]` names its variants by
+/// label, whatever the column stores. A text or native enum's label is its stored text; an
+/// integer or float enum's is the variant's `snake_case` name (`Archived` is `"archived"`).
+pub trait EnumLabels: Sized + 'static {
+    /// Every label, in declaration order.
+    const LABELS: &'static [&'static str];
+    /// This variant's label.
+    fn label(&self) -> &'static str;
+    /// The variant a label names: what Rails does with `state = "archived"`. `None` for a label
+    /// that names no variant, which is Rails' `ArgumentError` on assignment (or an `inclusion`
+    /// validation error under `validate: true`, see [`crate::validate::enum_label`]).
+    fn from_label(label: &str) -> Option<Self>;
+}
+
 /// An enum stored as a float (`#[db_enum(float)]`): each variant names its stored value with
 /// `#[stored(0.5)]`, as in Rails' `enum :rating, { low: 0.0, medium: 0.5, high: 1.0 }`.
 pub trait DbFloatEnum: Sized + Clone + Send + Sync + 'static {

@@ -10368,6 +10368,56 @@ fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
 }
 
 fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
+    // The Rails keys of the enum (`EnumLabels`): the stored text for a text or native enum, the
+    // `snake_case` variant name for an integer or float one.
+    let item: ItemEnum = syn::parse2(input.clone())?;
+    let mut by_name = false;
+    let mut krate_path = None;
+    if !args.is_empty() {
+        for meta in &syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args.clone())? {
+            match meta {
+                Meta::Path(path) if path.is_ident("int") || path.is_ident("float") => by_name = true,
+                Meta::NameValue(pair) if pair.path.is_ident("crate") => {
+                    krate_path = Some(crate_path(&pair.value)?);
+                }
+                _ => {}
+            }
+        }
+    }
+    let core = db_enum_core(args, input)?;
+    let krate = crate_tokens(krate_path.as_ref());
+    let name = &item.ident;
+    let mut idents = Vec::new();
+    let mut labels = Vec::new();
+    for variant in &item.variants {
+        let mut text = None;
+        for attr in &variant.attrs {
+            if !by_name && attr.path().is_ident("stored") {
+                let lit: syn::LitStr = attr.parse_args()?;
+                text = Some(lit.value());
+            }
+        }
+        idents.push(variant.ident.clone());
+        labels.push(text.unwrap_or_else(|| snake_case(&variant.ident.to_string())));
+    }
+    Ok(quote! {
+        #core
+        impl #krate::__private::EnumLabels for #name {
+            const LABELS: &'static [&'static str] = &[#(#labels),*];
+            fn label(&self) -> &'static str {
+                match self { #(#name::#idents => #labels,)* }
+            }
+            fn from_label(label: &str) -> ::core::option::Option<Self> {
+                match label {
+                    #(#labels => ::core::option::Option::Some(#name::#idents),)*
+                    _ => ::core::option::Option::None,
+                }
+            }
+        }
+    })
+}
+
+fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
     let mut int = false;
     let mut float = false;
