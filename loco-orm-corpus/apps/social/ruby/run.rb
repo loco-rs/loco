@@ -253,9 +253,9 @@ end
 
 STEPS["17"] = lambda do
   q("SELECT day, n, LAG(n) OVER (ORDER BY day), SUM(n) OVER (ORDER BY day) FROM " \
-    "(SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n FROM posts " \
+    "(SELECT #{IS_PG ? "to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')" : "substr(created_at, 1, 10)"} AS day, COUNT(*) AS n FROM posts " \
     "WHERE author_id = 1 AND deleted_at IS NULL AND created_at >= '2025-06-01 00:00:00.000000' " \
-    "AND created_at < '2025-07-01 00:00:00.000000' GROUP BY day) ORDER BY day")
+    "AND created_at < '2025-07-01 00:00:00.000000' GROUP BY day) d ORDER BY day")
     .map { |r| { "day" => r[0], "posts" => r[1], "prev" => r[2], "running" => r[3] } }
 end
 
@@ -404,7 +404,7 @@ def create_post(author, body, reply_to, repost_of, vis)
   x("INSERT INTO posts (author_id, body, reply_to_id, root_id, repost_of_id, quote_of_id, visibility, likes_count, replies_count, reposts_count, deleted_at, edited_at, created_at, updated_at) " \
     "VALUES (#{author}, #{body ? '?' : 'NULL'}, #{lit.call(reply_to)}, #{lit.call(root)}, #{lit.call(repost_of)}, NULL, #{vis}, 0, 0, 0, NULL, NULL, '#{NOW}', '#{NOW}')",
     *(body ? [body] : []))
-  pid = v("SELECT last_insert_rowid()").to_i
+  pid = v(IS_PG ? "SELECT lastval()" : "SELECT last_insert_rowid()").to_i
   tags, names = body ? parse_text(body) : [[], []]
   tags.each do |t|
     x("INSERT INTO hashtags (name, posts_count, created_at) VALUES (?, 0, '2025-07-01 00:00:00.000000') ON CONFLICT(name) DO NOTHING", t)
