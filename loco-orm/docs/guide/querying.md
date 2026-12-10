@@ -10860,3 +10860,14 @@ A `String` against a number does not compile.
 
 `tests/d1157_numeric_pairs.rs` runs all of it on SQLite and PostgreSQL and pins the SQL; the `inventory` corpus app's
 ledger step is now cast-free.
+## 307. Concurrency stress on PostgreSQL (ST, D1412)
+
+`tests/st_stress_pg.rs` (needs `ORM_PG_URL`) drives the pool with futures joined by `futures::future::join_all` (no
+`tokio::spawn`). Checked, all green: `eager_load` is one `SELECT` for 30 parents; `EXPLAIN` through `Query::explain`
+shows `Seq Scan` on an unindexed foreign key and an index scan after `CREATE INDEX` (`t.references` adds the index,
+`t.foreign_key` alone does not, as in Rails); opposite-order transfers deadlock and `TxOptions::retry(Retry::times(n))`
+re-runs them with the total conserved; `with_lock` and `update_counters` lose no increment; `create_or_find_by` under a
+24-way unique race creates once; racing `#[lock_version]` writers are one winner and the rest `stale`;
+`SERIALIZABLE` + retry prevents write skew; a transaction future dropped mid-block releases its row lock and leaves
+no `idle in transaction` session; a server-cancelled statement does not leak its timeout to the pool; a two-connection
+pool queues twelve transactions. No library bug was found.
