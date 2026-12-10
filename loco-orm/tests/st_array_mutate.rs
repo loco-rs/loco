@@ -3,6 +3,7 @@
 //! `x.tags << "three"` has no form because a record never changes in place (SPEC §12.8).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+use loco_orm::pg::{Hstore, HstoreArray};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
@@ -10,6 +11,7 @@ use loco_orm::raw;
 pub struct ArrMut {
     pub id: Id<ArrMut>,
     pub tags: Vec<String>,
+    pub hstores: HstoreArray,
 }
 
 #[tokio::test]
@@ -21,12 +23,17 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     let db = Db::connect(&url).await.unwrap();
     for sql in [
         "DROP TABLE IF EXISTS st_arr_mut",
-        "CREATE TABLE st_arr_mut (id bigserial PRIMARY KEY, tags text[] NOT NULL)",
+        "CREATE EXTENSION IF NOT EXISTS hstore",
+        "CREATE TABLE st_arr_mut (id bigserial PRIMARY KEY, tags text[] NOT NULL, hstores hstore[] NOT NULL)",
     ] {
         raw::execute(sql).run(&db).await.unwrap();
     }
     let x = ArrMut::new()
         .tags(vec!["one".to_string(), "two".to_string()])
+        .hstores(HstoreArray::of([
+            Hstore::from_iter([("a", "a")]),
+            Hstore::from_iter([("b", "b")]),
+        ]))
         .create(&db)
         .await
         .unwrap();
@@ -48,5 +55,16 @@ async fn copy_edit_set_marks_dirty_and_persists() {
     let x = x.change().tags(tags).update(&db).await.unwrap();
     let x = ArrMut::find(x.id, &db).await.unwrap();
     assert_eq!(x.tags, ["uno", "two", "three"]);
+    assert!(!x.clone().change().is_changed());
+
+    // test_mutate_value_in_array: change one key of the first store on a copy
+    let mut stores = x.hstores.clone();
+    stores.0[0] = stores.0[0].clone().map(|h| h.with("a", "c"));
+    let change = x.change().hstores(stores);
+    assert!(change.is_changed());
+    let x = change.update(&db).await.unwrap();
+    let x = ArrMut::find(x.id, &db).await.unwrap();
+    assert_eq!(x.hstores.0[0].as_ref().unwrap().get("a"), Some("c"));
+    assert_eq!(x.hstores.0[1].as_ref().unwrap().get("b"), Some("b"));
     assert!(!x.change().is_changed());
 }
