@@ -191,3 +191,7 @@ path = "apps/validations/src/main.rs"
 [[bin]]
 name = "encrypt"
 path = "apps/encrypt/src/main.rs"
+
+[[bin]]
+name = "dirty"
+path = "apps/dirty/src/main.rs"

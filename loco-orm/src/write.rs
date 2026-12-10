@@ -2594,6 +2594,15 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 }
             }
         }
+        // Rails writes the changed columns in the table's attribute order, not in the order they were assigned
+        // (`_update_record` over `attribute_names_for_partial_updates`).
+        sets.sort_by_key(|(name, _)| {
+            M::COLUMNS
+                .iter()
+                .position(|c| c.name == *name)
+                .unwrap_or(usize::MAX)
+        });
+        // The lock version is bumped last, as Rails appends it (`Locking::Optimistic#_update_row`).
         if let Some((column, held)) = lock_value(&record) {
             let current = lock_expected::<M>(column, held, expect_lock);
             sets.retain(|(name, _)| *name != column);
