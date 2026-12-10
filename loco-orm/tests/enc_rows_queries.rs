@@ -927,7 +927,7 @@ fn encryption__configurable__test_can_add_listeners_that_will_get_invoked_when_d
 /// `UnencryptedBook.create! "name" => "Dune"; EncryptedBook.find_by("name" => "Dune")`: the name
 /// is a string, resolved to the typed column at run time, and finds the clear-text row through
 /// the column's deterministic scheme.
-async fn string_attribute_names(db: &Db) {
+async fn string_attribute_names_where(db: &Db) {
     unencrypted_book(db, "Dune").await;
     let cond = EncryptedBook::where_attribute("name", "Dune").unwrap();
     assert!(EncryptedBook::filter(cond)
@@ -950,8 +950,8 @@ async fn string_attribute_names(db: &Db) {
         .is_none());
 }
 both!(
-    encryption__extended_deterministic_queries__test_works_well_with_string_attribute_names,
-    string_attribute_names
+    encryption__extended_deterministic_queries__test_works_well_with_string_attribute_names_where,
+    string_attribute_names_where
 );
 
 /// An unknown name is a typed error and sends no SQL; a plain column takes the value as is; the
