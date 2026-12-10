@@ -358,8 +358,7 @@ async fn base_prevent_writes__test_selecting_a_record_does_not_raise_if_preventi
         .filter(Bird::name.eq("Bluejay"))
         .last(&g)
         .await;
-    // The id is a sequence's state, which depends on the tests that ran before.
-    check_sequence_ids("L46", &found, "id");
+    check("L46", &found);
 }
 
 #[tokio::test]
