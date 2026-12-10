@@ -416,7 +416,7 @@ async fn migration__command_recorder__test_invert_add_belongs_to_alias() {
     let _cx = Cx::new(&[]).await;
     // `add_belongs_to :table, :user` is `add_reference`, and Rails adds no key.
     let remove = inverse(SYM, |s| {
-        s.add_reference("table", "user_id", "users")
+        s.add_reference("table", "user_id", "users").foreign_key(true)
             .foreign_key(false);
     });
     check("L404", &remove);
@@ -426,7 +426,7 @@ async fn migration__command_recorder__test_invert_add_belongs_to_alias() {
 async fn migration__command_recorder__test_invert_remove_belongs_to_alias() {
     let _cx = Cx::new(&[]).await;
     let add = inverse(SYM, |s| {
-        s.remove_reference("table", "user_id", "users")
+        s.remove_reference("table", "user_id", "users").foreign_key(true)
             .foreign_key(false);
     });
     check("L419", &add);
@@ -436,7 +436,7 @@ async fn migration__command_recorder__test_invert_remove_belongs_to_alias() {
 async fn migration__command_recorder__test_invert_remove_reference_with_index_and_foreign_key() {
     let _cx = Cx::new(&[]).await;
     let add = inverse(SYM, |s| {
-        s.remove_reference("table", "taggable_id", "taggables");
+        s.remove_reference("table", "taggable_id", "taggables").foreign_key(true);
     });
     check("L414", &add);
 }

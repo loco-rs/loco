@@ -54,7 +54,7 @@ async fn migration__references_foreign_key__test_foreign_keys_can_be_created_wit
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("testing_parent_id", "testing_parents").null();
+            t.references("testing_parent_id", "testing_parents").foreign_key(true).null();
         });
     })
     .await
@@ -73,7 +73,7 @@ async fn migration__references_foreign_key__test_foreign_keys_can_be_created_in_
         .apply_counted(|s| {
             s.create_table("testings", |t| {
                 t.id();
-                t.references("testing_parent_id", "testing_parents")
+                t.references("testing_parent_id", "testing_parents").foreign_key(true)
                     .null()
                     .index(false);
             });
@@ -90,7 +90,7 @@ async fn migration__references_foreign_key__test_no_foreign_key_is_created_by_de
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("testing_parent_id", "testing_parents")
+            t.references("testing_parent_id", "testing_parents").foreign_key(true)
                 .null()
                 .foreign_key(false);
         });
@@ -124,7 +124,7 @@ async fn migration__references_foreign_key__test_to_table_option_can_be_passed()
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("parent_id", "testing_parents").null();
+            t.references("parent_id", "testing_parents").foreign_key(true).null();
         });
     })
     .await
@@ -138,7 +138,7 @@ async fn migration__references_foreign_key__test_deferrable_false_option_can_be_
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("testing_parent_id", "testing_parents").null();
+            t.references("testing_parent_id", "testing_parents").foreign_key(true).null();
         });
     })
     .await
@@ -164,7 +164,7 @@ async fn migration__references_foreign_key__test_deferrable_deferred_option_can_
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("testing_parent_id", "testing_parents")
+            t.references("testing_parent_id", "testing_parents").foreign_key(true)
                 .null()
                 .deferrable();
         });
@@ -199,7 +199,7 @@ async fn migration__references_foreign_key__test_foreign_keys_can_be_created_whi
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
         s.change_table("testings", |t| {
-            t.references("testing_parent_id", "testing_parents").null();
+            t.references("testing_parent_id", "testing_parents").foreign_key(true).null();
         });
     })
     .await
@@ -223,7 +223,7 @@ async fn migration__references_foreign_key__test_foreign_keys_are_not_added_by_d
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
         s.change_table("testings", |t| {
-            t.references("testing_parent_id", "testing_parents")
+            t.references("testing_parent_id", "testing_parents").foreign_key(true)
                 .null()
                 .foreign_key(false);
         });
@@ -267,7 +267,7 @@ async fn foreign_key_count_difference(
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("testing_parent_id", "testing_parents").null();
+            t.references("testing_parent_id", "testing_parents").foreign_key(true).null();
         });
     })
     .await
@@ -283,7 +283,7 @@ async fn foreign_key_count_difference(
 #[tokio::test]
 async fn migration__references_foreign_key__test_foreign_key_column_can_be_removed() {
     let (_m, difference) = foreign_key_count_difference(|s| {
-        s.remove_reference("testings", "testing_parent_id", "testing_parents")
+        s.remove_reference("testings", "testing_parent_id", "testing_parents").foreign_key(true)
             .null();
     })
     .await;
@@ -306,9 +306,9 @@ async fn migration__references_foreign_key__test_multiple_foreign_keys_can_be_ad
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("parent1_id", "testing_parents").null();
-            t.references("parent2_id", "testing_parents").null();
-            t.references("self_join_id", "testings").null();
+            t.references("parent1_id", "testing_parents").foreign_key(true).null();
+            t.references("parent2_id", "testing_parents").foreign_key(true).null();
+            t.references("self_join_id", "testings").foreign_key(true).null();
         });
     })
     .await
@@ -323,15 +323,15 @@ async fn migration__references_foreign_key__test_multiple_foreign_keys_can_be_re
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("parent1_id", "testing_parents").null();
-            t.references("parent2_id", "testing_parents").null();
+            t.references("parent1_id", "testing_parents").foreign_key(true).null();
+            t.references("parent2_id", "testing_parents").foreign_key(true).null();
         });
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     let before = m.catalog().foreign_keys("testings").await.len();
     m.apply(|s| {
-        s.remove_reference("testings", "parent1_id", "testing_parents")
+        s.remove_reference("testings", "parent1_id", "testing_parents").foreign_key(true)
             .null();
     })
     .await
@@ -352,7 +352,7 @@ async fn migration__references_foreign_key__test_deferrable_immediate_option_can
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("testing_parent_id", "testing_parents")
+            t.references("testing_parent_id", "testing_parents").foreign_key(true)
                 .null()
                 .deferrable_immediate();
         });
@@ -389,7 +389,7 @@ async fn migration__references_foreign_key__test_deferrable_and_on_delete_update
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("testing_parent_id", "testing_parents")
+            t.references("testing_parent_id", "testing_parents").foreign_key(true)
                 .null()
                 .on_update(OnDelete::Cascade)
                 .on_delete(OnDelete::Cascade)
@@ -428,7 +428,7 @@ async fn migration__references_foreign_key__test_remove_reference_responds_to_if
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
-        s.remove_reference("testings", "nonexistent_id", "nonexistents")
+        s.remove_reference("testings", "nonexistent_id", "nonexistents").foreign_key(true)
             .if_exists();
     })
     .await
@@ -444,13 +444,13 @@ async fn migration__references_foreign_key__test_add_reference_responds_to_if_no
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("testing_id", "testings");
+            t.references("testing_id", "testings").foreign_key(true);
         });
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
-        s.add_reference("testings", "testing_id", "testings")
+        s.add_reference("testings", "testing_id", "testings").foreign_key(true)
             .if_not_exists();
     })
     .await
