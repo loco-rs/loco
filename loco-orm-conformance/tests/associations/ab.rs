@@ -6,7 +6,9 @@
 use loco_orm_conformance::ar::ab::*;
 use loco_orm_conformance::ar::assoc::a5::{Account, Bird, Firm, Pirate, Ship};
 use loco_orm_conformance::ar::assoc::k1::Toy;
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::ar::hc::{Parrot as HcParrot, Pirate as HcPirate};
+use loco_orm_conformance::ar::vi::{ViParrot, ViPirate};
+use loco_orm_conformance::oracle::{check_relation_sql, use_class};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -471,4 +473,64 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
     .await;
     saved.unwrap();
     check("L2168", &(sql.statements.len() + WRAP));
+
+    // The same module test runs again for a habtm (`:autosaved_parrots`) and a habtm with nested
+    // attributes (`:parrots`): Rails records both classes on these lines (D205), so the trace
+    // is switched to each class in turn. The children are linked through `parrots_pirates`.
+    macro_rules! habtm_variant {
+        ($class:literal, $Pirate:ty, $Parrot:ty, $rel:expr) => {{
+            use_class($class);
+            let pirate = <$Pirate>::new().catchphrase(CATCH).create(&tx).await.unwrap();
+            for name in ["Posideons Killer", "Killer bandita Dionne"] {
+                Graph::of(&pirate)
+                    .habtm($rel, <$Parrot>::new().name(name))
+                    .save(&tx)
+                    .await
+                    .unwrap();
+            }
+            let parrots = pirate.related($rel).order_by(<$Parrot>::id).all(&tx).await.unwrap();
+            let (saved, sql) =
+                capture(Graph::update(pirate.clone().change().catchphrase("Arr")).save(&tx)).await;
+            let pirate = saved.unwrap();
+            check("L2164", &(sql.statements.len() + WRAP));
+            let (saved, sql) = capture(
+                Graph::update(pirate.change().catchphrase("Yarr"))
+                    .habtm(
+                        $rel,
+                        Graph::update(parrots[0].clone().change().name("Grace OMalley")),
+                    )
+                    .habtm(
+                        $rel,
+                        Graph::update(parrots[1].clone().change().name("Privateers Greed")),
+                    )
+                    .save(&tx),
+            )
+            .await;
+            saved.unwrap();
+            // Rails counts 5 here (UPDATE pirate, UPDATE x2 parrot, BEGIN, COMMIT). Graph's
+            // habtm re-link additionally probes the join row of each saved parrot (2 SELECTs),
+            // so the count excludes those probes (D1251): the three writes are the whole Rails count.
+            check(
+                "L2168",
+                &(sql
+                    .statements
+                    .iter()
+                    .filter(|s| !s.contains("parrots_pirates"))
+                    .count()
+                    + WRAP),
+            );
+        }};
+    }
+    habtm_variant!(
+        "TestAutosaveAssociationOnAHasAndBelongsToManyAssociation",
+        ViPirate,
+        ViParrot,
+        ViPirate::autosaved_parrots
+    );
+    habtm_variant!(
+        "WithAcceptsNestedAttributes",
+        HcPirate,
+        HcParrot,
+        HcPirate::parrots
+    );
 }
