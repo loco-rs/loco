@@ -112,8 +112,18 @@ end
 STEPS["A10"] = lambda do
   Post.transaction do
     r = Post.where(published: true).order(:id).load_async
-    { scheduled: r.scheduled?, loaded: r.loaded?, rows: r.to_a.map(&:id).size, count: Post.count, equal: Post.count == Post.count }
-  # Rails raises AsynchronousQueryInsideTransactionError for async_count here; Loco runs it inline (D1886).
+    raised = {}
+    { count: -> { Post.async_count }, sum: -> { Post.async_sum(:views) }, minimum: -> { Post.async_minimum(:views) },
+      maximum: -> { Post.async_maximum(:views) }, average: -> { Post.async_average(:views) }, ids: -> { Post.async_ids },
+      pluck: -> { Post.async_pluck(:title) }, pick: -> { Post.async_pick(:title) } }.each do |k, f|
+      begin
+        f.call
+        raised[k] = nil
+      rescue ActiveRecord::AsynchronousQueryInsideTransactionError => e
+        raised[k] = e.message
+      end
+    end
+    { scheduled: r.scheduled?, loaded: r.loaded?, rows: r.to_a.map(&:id).size, raised: raised }
   end
 end
 

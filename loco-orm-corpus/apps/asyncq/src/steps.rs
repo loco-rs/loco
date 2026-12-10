@@ -71,18 +71,18 @@ async fn a01(db: &Db) -> Value {
 /// A02 async_count equals count.
 async fn a02(db: &Db) -> Value {
     json!({
-        "count": Post::query().count_async(db).wait().await.unwrap(),
+        "count": Post::query().count_async(db).unwrap().wait().await.unwrap(),
         "sync": Post::query().count(db).await.unwrap(),
-        "where": Post::filter(Post::published.eq(false)).count_async(db).wait().await.unwrap(),
+        "where": Post::filter(Post::published.eq(false)).count_async(db).unwrap().wait().await.unwrap(),
         "where_sync": Post::filter(Post::published.eq(false)).count(db).await.unwrap(),
     })
 }
 
 /// A03 async_sum, async_minimum, async_maximum equal the sync forms.
 async fn a03(db: &Db) -> Value {
-    let sum = Post::query().sum_async(Post::views, db).wait().await.unwrap();
-    let min = Post::query().minimum_async(Post::views, db).wait().await.unwrap();
-    let max = Post::query().maximum_async(Post::views, db).wait().await.unwrap();
+    let sum = Post::query().sum_async(Post::views, db).unwrap().wait().await.unwrap();
+    let min = Post::query().minimum_async(Post::views, db).unwrap().wait().await.unwrap();
+    let max = Post::query().maximum_async(Post::views, db).unwrap().wait().await.unwrap();
     json!({
         "sum": sum, "min": min, "max": max,
         "equal": [
@@ -95,53 +95,53 @@ async fn a03(db: &Db) -> Value {
 
 /// A04 async_average.
 async fn a04(db: &Db) -> Value {
-    let avg = Post::query().average_async(Post::views, db).wait().await.unwrap();
-    let none = Post::filter(Post::id.eq(Id::from(0))).average_async(Post::views, db).wait().await.unwrap();
+    let avg = Post::query().average_async(Post::views, db).unwrap().wait().await.unwrap();
+    let none = Post::filter(Post::id.eq(Id::from(0))).average_async(Post::views, db).unwrap().wait().await.unwrap();
     json!({"avg": avg.map(|a| format!("{a:.2}")), "none": none})
 }
 
 /// A05 async_pluck.
 async fn a05(db: &Db) -> Value {
-    let one: Vec<String> = Post::query().order_by(Post::id).select(Post::title).limit(3).load_async(db).wait().await.unwrap();
+    let one: Vec<String> = Post::query().order_by(Post::id).select(Post::title).limit(3).load_async(db).unwrap().wait().await.unwrap();
     let two: Vec<(String, i32)> = Post::query()
         .order_by(Post::id)
         .select((Post::title, Post::views))
         .limit(2)
-        .load_async(db)
+        .load_async(db).unwrap()
         .wait()
         .await
         .unwrap();
-    let all: Vec<String> = Post::query().order_by(Post::id).select(Post::title).load_async(db).wait().await.unwrap();
+    let all: Vec<String> = Post::query().order_by(Post::id).select(Post::title).load_async(db).unwrap().wait().await.unwrap();
     let sync: Vec<String> = Post::query().order_by(Post::id).select(Post::title).all(db).await.unwrap();
     json!({"one": one, "two": two, "equal": all == sync})
 }
 
 /// A06 async_pick.
 async fn a06(db: &Db) -> Value {
-    let one: Option<String> = Post::query().order_by(Post::id).select(Post::title).first_async(db).wait().await.unwrap();
+    let one: Option<String> = Post::query().order_by(Post::id).select(Post::title).first_async(db).unwrap().wait().await.unwrap();
     let two: Option<(String, i32)> = Post::query()
         .order_by(Post::views.desc())
         .select((Post::title, Post::views))
-        .first_async(db)
+        .first_async(db).unwrap()
         .wait()
         .await
         .unwrap();
-    let none: Option<String> = Post::filter(Post::id.eq(Id::from(0))).select(Post::title).first_async(db).wait().await.unwrap();
+    let none: Option<String> = Post::filter(Post::id.eq(Id::from(0))).select(Post::title).first_async(db).unwrap().wait().await.unwrap();
     json!({"one": one, "two": two, "none": none})
 }
 
 /// A07 async_ids.
 async fn a07(db: &Db) -> Value {
     let unpublished = || Post::filter(Post::published.eq(false)).order_by(Post::id);
-    let got = unpublished().ids_async(db).wait().await.unwrap();
+    let got = unpublished().ids_async(db).unwrap().wait().await.unwrap();
     let sync = unpublished().ids(db).await.unwrap();
     json!({"ids": got.iter().map(|i| i.into_inner()).collect::<Vec<_>>(), "equal": got == sync})
 }
 
 /// A08 two queries in flight, read together.
 async fn a08(db: &Db) -> Value {
-    let a = Post::query().count_async(db);
-    let b = Post::query().sum_async(Post::views, db);
+    let a = Post::query().count_async(db).unwrap();
+    let b = Post::query().sum_async(Post::views, db).unwrap();
     let mut c = published().load_async(db);
     let (count, sum) = tokio::join!(a.wait(), b.wait());
     json!({"count": count.unwrap(), "sum": sum.unwrap(), "rows": c.get().await.unwrap().len()})
@@ -149,7 +149,7 @@ async fn a08(db: &Db) -> Value {
 
 /// A09 an error surfaces when the result is read, not when it starts.
 async fn a09(db: &Db) -> Value {
-    let handle = Ghost::query().count_async(db);
+    let handle = Ghost::query().count_async(db).unwrap();
     let read = match handle.wait().await {
         Ok(_) => Value::Null,
         Err(_) => json!("statement_invalid"),
@@ -157,15 +157,25 @@ async fn a09(db: &Db) -> Value {
     json!({"started": true, "read": read})
 }
 
-/// A10 inside a transaction the query runs inline; the handle still reports scheduled until read.
+/// A10 inside a joinable transaction `load_async` runs in the foreground and every async aggregate
+/// raises Rails' `AsynchronousQueryInsideTransactionError`.
 async fn a10(db: &Db) -> Value {
     db.transaction(async |tx| {
         let mut r = published().load_async(tx);
         let (scheduled, loaded) = (r.is_scheduled(), r.is_loaded());
         let rows = r.get().await?.len();
-        let count = Post::query().count_async(tx).wait().await?;
-        let equal = count == Post::query().count(tx).await?;
-        Ok::<_, Error>(json!({"scheduled": scheduled, "loaded": loaded, "rows": rows, "count": count, "equal": equal}))
+        let msg = |e: Option<Error>| e.map(|e| e.to_string());
+        let raised = json!({
+            "count": msg(Post::query().count_async(tx).err()),
+            "sum": msg(Post::query().sum_async(Post::views, tx).err()),
+            "minimum": msg(Post::query().minimum_async(Post::views, tx).err()),
+            "maximum": msg(Post::query().maximum_async(Post::views, tx).err()),
+            "average": msg(Post::query().average_async(Post::views, tx).err()),
+            "ids": msg(Post::query().ids_async(tx).err()),
+            "pluck": msg(Post::query().select(Post::title).load_async(tx).err()),
+            "pick": msg(Post::query().select(Post::title).first_async(tx).err()),
+        });
+        Ok::<_, Error>(json!({"scheduled": scheduled, "loaded": loaded, "rows": rows, "raised": raised}))
     })
     .await
     .unwrap()
@@ -203,7 +213,7 @@ async fn a13(db: &Db) -> Value {
         .group_by(Post::author_id)
         .order_by(Post::author_id)
         .select((Post::author_id, count()))
-        .load_async(db)
+        .load_async(db).unwrap()
         .wait()
         .await
         .unwrap();

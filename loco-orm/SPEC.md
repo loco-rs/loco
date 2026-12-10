@@ -1114,7 +1114,7 @@ is `in_batches(..).load(true)`. `Loaded::in_batches(of)` slices loaded rows with
 
 `load_async(db)` (D130) is Rails' `load_async`: it returns a `Loading` that is read with
 `get().await` / `wait().await`, with `is_scheduled()` (`scheduled?`), `is_loaded()`,
-`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`.
+`is_async()`, `reset()`; `count_async` and `exists_async` are `async_count` / `async_exists?`; the aggregate forms return `Result<Loading>` and fail with `Error::AsynchronousQueryInsideTransaction` in a joinable transaction on a concurrent pool (D1886), `load_async` runs in the foreground there.
 On a pool that can run statements concurrently the query is spawned at once; on a transaction,
 a savepoint, a connection, or a pool of one it runs when first read; `load_now(db)` loads at
 the call (Rails' null executor). The executor is an argument, so there is no ambient connection
@@ -3158,7 +3158,7 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |
 | `find([1, 2, 3])` / `find(1, 2, 3)` | `.find_many(keys, &db)` | shipped | rows in key order without an order (`limit`/`offset` slice the keys), the query's order with one; a missing key is `NotFound`; no keys is no rows and no statement (D169) |
 | `find_each`, `find_in_batches`, `in_batches` / `chunk`, `chunkById`, `lazy` | `.batches(n, &db)`, `.find_each(n, &db, ..)`, `.in_batches(n)` | shipped | keyset on the key; `in_batches` yields batch relations (D130) |
-| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)`, `.exists_async(&db)` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
+| `load_async`, `async_count`, `async_exists?` | `.load_async(&db)`, `.count_async(&db)?`, `.exists_async(&db)?` -> `Loading`, read with `get().await` / `wait().await` | shipped | spawned on a pool that `supports_concurrent_connections()`, else run on first read (D130) |
 | `supports_concurrent_connections?` | `db.supports_concurrent_connections()` | shipped | more than one connection, not in-memory SQLite (either spelling) (D130) |
 | `async_query_executor = nil` | `.load_now(&db).await` | shipped | loads at the call, `is_scheduled()` false (D130) |
 | `touch_all` | `.in_batches(n).touch_all(time, &db)`, `Changes::touch_all` | shipped | one `UPDATE` of the managed `updated_at` columns (D130) |

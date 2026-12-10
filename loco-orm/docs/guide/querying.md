@@ -3284,7 +3284,7 @@ let slices = loco_orm::loaded_batches(rows, 2, None, None, BatchOrder::Desc);
 
 // Two queries in flight together, read together; `scheduled?` is `is_scheduled()`.
 let mut posts = Post::filter(Post::author_id.eq(Id::new(1))).load_async(db);
-let mut count = Post::query().count_async(db);
+let mut count = Post::query().count_async(db)?;
 let (rows, count) = tokio::join!(posts.get(), count.get());
 # Ok(()) }
 ```
@@ -9376,6 +9376,8 @@ same walk over rows already in memory (`LoadedBatches`): no executor is taken, s
 **Loaded rows.** `Loaded::into_records` takes the rows out, leaving the handle reset; `one_of`, `many_of` and `none_of` are
 Rails' `one? { }`, `many? { }` and `none? { }`. `Loading::is_background` says whether a query runs in the background
 rather than on first read, and `Query::exists_async` starts asking whether any row matches (`async_exists?`).
+
+**Async inside a transaction (D1886).** `count_async`, `sum_async`, `minimum_async`, `maximum_async`, `average_async`, `ids_async`, `exists_async` and `Select::{load,first}_async` return `Result<Loading>`. On a pool that runs statements concurrently they fail at the call with `Error::AsynchronousQueryInsideTransaction` ("Asynchronous queries are not allowed inside transactions") when the executor is a joinable transaction or savepoint, as Rails' `select(.., async: true)` raises `AsynchronousQueryInsideTransactionError` (`database_statements.rb:701`). A harness's fixture transaction (not joinable) and an in-memory SQLite pool (not async-enabled) allow them. `Query::load_async` is the exception, as in Rails (`relation.rb:1171`): in a transaction it runs in the foreground and never fails at the call.
 
 **Aliased joins.** `Query::left_join_alias` is a `LEFT JOIN` along a relation under an alias (the alias's columns become
 nullable); `left_join_alias_from` and `join_alias_from` start from a table already joined under an alias. `full_join_as` and

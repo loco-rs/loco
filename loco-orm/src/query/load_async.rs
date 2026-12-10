@@ -197,20 +197,22 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// Start counting in the background (Rails `async_count`).
-    pub fn count_async<'a, E: Executor>(self, db: &'a E) -> Loading<'a, i64>
+    pub fn count_async<'a, E: Executor>(self, db: &'a E) -> Result<Loading<'a, i64>>
     where
         L: LoadSet<M>,
         Self: Send + 'static,
     {
-        spawn_or_lazy!(db, |ex| self.count(ex).await)
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.count(ex).await))
     }
 
     /// Start asking whether any row matches in the background (Rails `async_exists?`).
-    pub fn exists_async<'a, E: Executor>(self, db: &'a E) -> Loading<'a, bool>
+    pub fn exists_async<'a, E: Executor>(self, db: &'a E) -> Result<Loading<'a, bool>>
     where
         Self: Send + 'static,
     {
-        spawn_or_lazy!(db, |ex| self.exists(ex).await)
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.exists(ex).await))
     }
 }
 
@@ -220,7 +222,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         self,
         expr: X,
         db: &'a E,
-    ) -> Loading<'a, Option<<X::Type as crate::expr::Summable>::Sum>>
+    ) -> Result<Loading<'a, Option<<X::Type as crate::expr::Summable>::Sum>>>
     where
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: crate::expr::Summable,
@@ -230,11 +232,12 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         E: Executor,
         Self: Send + 'static,
     {
-        spawn_or_lazy!(db, |ex| self.sum(expr, ex).await)
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.sum(expr, ex).await))
     }
 
     /// Start `MIN(expr)` in the background (Rails `async_minimum`).
-    pub fn minimum_async<'a, X, I, E>(self, expr: X, db: &'a E) -> Loading<'a, Option<X::Type>>
+    pub fn minimum_async<'a, X, I, E>(self, expr: X, db: &'a E) -> Result<Loading<'a, Option<X::Type>>>
     where
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: Send + 'static,
@@ -243,11 +246,12 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         E: Executor,
         Self: Send + 'static,
     {
-        spawn_or_lazy!(db, |ex| self.minimum(expr, ex).await)
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.minimum(expr, ex).await))
     }
 
     /// Start `MAX(expr)` in the background (Rails `async_maximum`).
-    pub fn maximum_async<'a, X, I, E>(self, expr: X, db: &'a E) -> Loading<'a, Option<X::Type>>
+    pub fn maximum_async<'a, X, I, E>(self, expr: X, db: &'a E) -> Result<Loading<'a, Option<X::Type>>>
     where
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: Send + 'static,
@@ -256,11 +260,12 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         E: Executor,
         Self: Send + 'static,
     {
-        spawn_or_lazy!(db, |ex| self.maximum(expr, ex).await)
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.maximum(expr, ex).await))
     }
 
     /// Start `AVG(expr)` in the background (Rails `async_average`).
-    pub fn average_async<'a, X, I, E>(self, expr: X, db: &'a E) -> Loading<'a, Option<f64>>
+    pub fn average_async<'a, X, I, E>(self, expr: X, db: &'a E) -> Result<Loading<'a, Option<f64>>>
     where
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: crate::expr::Summable,
@@ -269,37 +274,41 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         E: Executor,
         Self: Send + 'static,
     {
-        spawn_or_lazy!(db, |ex| self.average(expr, ex).await)
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.average(expr, ex).await))
     }
 }
 
 impl<M: crate::model::Keyed, S, L> Query<M, S, L> {
     /// Start reading the keys in the background (Rails `async_ids`).
-    pub fn ids_async<'a, E: Executor>(self, db: &'a E) -> Loading<'a, Vec<M::Key>>
+    pub fn ids_async<'a, E: Executor>(self, db: &'a E) -> Result<Loading<'a, Vec<M::Key>>>
     where
         L: LoadSet<M>,
         M::Key: Send + 'static,
         Self: Send + 'static,
     {
-        spawn_or_lazy!(db, |ex| self.ids(ex).await)
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.ids(ex).await))
     }
 }
 
 impl<S: Send + 'static, T: Send + 'static> crate::query::Select<S, T> {
     /// Start reading the selected values in the background (Rails `async_pluck`).
-    pub fn load_async<'a, E: Executor>(self, db: &'a E) -> Loading<'a, Vec<T>>
+    pub fn load_async<'a, E: Executor>(self, db: &'a E) -> Result<Loading<'a, Vec<T>>>
     where
         Self: Send + 'static,
     {
-        spawn_or_lazy!(db, |ex| self.all(ex).await)
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.all(ex).await))
     }
 
     /// Start reading the first selected row in the background (Rails `async_pick`).
-    pub fn first_async<'a, E: Executor>(self, db: &'a E) -> Loading<'a, Option<T>>
+    pub fn first_async<'a, E: Executor>(self, db: &'a E) -> Result<Loading<'a, Option<T>>>
     where
         Self: Send + 'static,
     {
-        spawn_or_lazy!(db, |ex| self.first(ex).await)
+        crate::exec::check_async_allowed(db)?;
+        Ok(spawn_or_lazy!(db, |ex| self.first(ex).await))
     }
 }
 

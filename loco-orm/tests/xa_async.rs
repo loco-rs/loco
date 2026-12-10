@@ -8,7 +8,7 @@ mod common;
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::Dialect;
+use loco_orm::{Db, Dialect, Error};
 
 #[model(table = "xa_async_posts")]
 pub struct Item {
@@ -36,12 +36,12 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
             Item::new().views(v).name(n).create(&db).await.unwrap();
         }
 
-        assert_eq!(Item::query().count_async(&db).wait().await.unwrap(), 3);
-        assert_eq!(Item::query().sum_async(Item::views, &db).wait().await.unwrap(), Item::query().sum(Item::views, &db).await.unwrap());
-        assert_eq!(Item::query().minimum_async(Item::views, &db).wait().await.unwrap(), Some(10));
-        assert_eq!(Item::query().maximum_async(Item::views, &db).wait().await.unwrap(), Some(30));
-        assert_eq!(Item::query().average_async(Item::views, &db).wait().await.unwrap(), Some(20.0));
-        assert_eq!(Item::query().ids_async(&db).wait().await.unwrap().len(), 3);
+        assert_eq!(Item::query().count_async(&db).unwrap().wait().await.unwrap(), 3);
+        assert_eq!(Item::query().sum_async(Item::views, &db).unwrap().wait().await.unwrap(), Item::query().sum(Item::views, &db).await.unwrap());
+        assert_eq!(Item::query().minimum_async(Item::views, &db).unwrap().wait().await.unwrap(), Some(10));
+        assert_eq!(Item::query().maximum_async(Item::views, &db).unwrap().wait().await.unwrap(), Some(30));
+        assert_eq!(Item::query().average_async(Item::views, &db).unwrap().wait().await.unwrap(), Some(20.0));
+        assert_eq!(Item::query().ids_async(&db).unwrap().wait().await.unwrap().len(), 3);
 
         // One handle read twice is one statement.
         let mut h = Item::query().order_by(Item::id).load_async(&db);
@@ -51,7 +51,62 @@ async fn async_forms_equal_sync_forms_and_fail_at_read_time() {
 
         // The failure shows when the handle is read, not when it is started.
         raw::execute("DROP TABLE xa_async_posts").run(&db).await.unwrap();
-        let broken = Item::query().count_async(&db);
+        let broken = Item::query().count_async(&db).unwrap();
         assert!(broken.wait().await.is_err());
     }
+}
+
+/// Rails `select(.., async: true)` inside `transaction do` raises
+/// `AsynchronousQueryInsideTransactionError` ("Asynchronous queries are not allowed inside
+/// transactions", `database_statements.rb:701`) when the pool runs queries concurrently; `load_async`
+/// runs in the foreground there (`relation.rb:1171`). An in-memory SQLite pool is not async-enabled
+/// (the Rails test is `unless in_memory_db?`), and a non-joinable (fixture) transaction is allowed.
+#[tokio::test]
+async fn async_aggregates_in_a_joinable_transaction_raise_rails_error() {
+    let path = std::env::temp_dir().join(format!("xa_async_tx_{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let mut dbs = vec![Db::connect(&format!("sqlite:{}?mode=rwc", path.display())).await.unwrap()];
+    dbs.extend(common::pg("xa_async_tx").await);
+    for db in dbs {
+        raw::execute("DROP TABLE IF EXISTS xa_async_posts").run(&db).await.unwrap();
+        let id = if db.dialect() == Dialect::Postgres {
+            "id bigserial PRIMARY KEY"
+        } else {
+            "id INTEGER PRIMARY KEY AUTOINCREMENT"
+        };
+        raw::execute(&format!(
+            "CREATE TABLE xa_async_posts ({id}, views bigint NOT NULL, name varchar(10) NOT NULL)"
+        ))
+        .run(&db)
+        .await
+        .unwrap();
+        Item::new().views(10).name("a").create(&db).await.unwrap();
+
+        db.transaction(async |tx| {
+            let is = |e: Error| matches!(e, Error::AsynchronousQueryInsideTransaction);
+            assert!(is(Item::query().count_async(tx).err().unwrap()));
+            assert!(is(Item::query().exists_async(tx).err().unwrap()));
+            assert!(is(Item::query().sum_async(Item::views, tx).err().unwrap()));
+            assert!(is(Item::query().minimum_async(Item::views, tx).err().unwrap()));
+            assert!(is(Item::query().maximum_async(Item::views, tx).err().unwrap()));
+            assert!(is(Item::query().average_async(Item::views, tx).err().unwrap()));
+            assert!(is(Item::query().ids_async(tx).err().unwrap()));
+            assert!(is(Item::query().select(Item::name).load_async(tx).err().unwrap()));
+            assert!(is(Item::query().select(Item::name).first_async(tx).err().unwrap()));
+            assert_eq!(
+                Error::AsynchronousQueryInsideTransaction.to_string(),
+                "Asynchronous queries are not allowed inside transactions"
+            );
+            // `load_async` runs in the foreground.
+            let mut rows = Item::query().load_async(tx);
+            assert_eq!(rows.get().await?.len(), 1);
+            Ok::<_, Error>(())
+        })
+        .await
+        .unwrap();
+
+        // Outside a transaction it still starts.
+        assert_eq!(Item::query().count_async(&db).unwrap().wait().await.unwrap(), 1);
+    }
+    let _ = std::fs::remove_file(&path);
 }

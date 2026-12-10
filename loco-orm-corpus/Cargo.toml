@@ -198,3 +198,7 @@ path = "apps/fixtures/src/main.rs"
 [[bin]]
 name = "asyncq"
 path = "apps/asyncq/src/main.rs"
+
+[[bin]]
+name = "ordering"
+path = "apps/ordering/src/main.rs"
