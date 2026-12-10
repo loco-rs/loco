@@ -126,8 +126,9 @@ impl Scheme for Note {
 pub struct OldSsn;
 impl Scheme for OldSsn {
     const DETERMINISTIC: bool = true;
+    /// `encrypts :ssn, deterministic: true, key: "encrypt-old"`: the key option wins over the deterministic key.
     fn encryptor() -> &'static Encryptor {
-        current()
+        old()
     }
 }
 pub struct OldNote;

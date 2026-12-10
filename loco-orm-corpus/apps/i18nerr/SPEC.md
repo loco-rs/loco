@@ -1,4 +1,4 @@
-# i18nerr (D1953)
+# i18nerr (D2609)
 
 Locale lookups for names and validation messages. Loco's typed `Messages` catalog (D221) against Rails'
 I18n backend with the same keys. One table `posts` (`title`, `views`, `kind`); `Post` has `presence` and
