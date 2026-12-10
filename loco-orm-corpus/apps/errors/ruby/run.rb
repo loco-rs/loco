@@ -113,7 +113,15 @@ def klass_label(err)
   when ActiveRecord::NotNullViolation then "not_null_violation"
   when ActiveRecord::RecordNotUnique then "unique_violation"
   when ActiveRecord::InvalidForeignKey then "foreign_key_violation"
-  when ActiveRecord::CheckViolation then "check_violation"
+  when ActiveRecord::LockWaitTimeout then "lock_timeout"
+  when ActiveRecord::Deadlocked then "deadlock"
+  when ActiveRecord::CheckViolation
+    # Loco's migrations emulate PostgreSQL's integer range and varchar length on SQLite with named
+    # CHECK constraints (`loco_range_*`, `loco_len_*`); Rails sees them as plain check violations.
+    if err.message.include?("loco_range_") then "value_out_of_range"
+    elsif err.message.include?("loco_len_") then "value_too_long"
+    else "check_violation"
+    end
   when ActiveRecord::ValueTooLong then "value_too_long"
   when ActiveModel::RangeError, ActiveRecord::RangeError then "value_out_of_range"
   else "#{err.class}"
@@ -136,6 +144,26 @@ STEPS["E08"] = lambda do
     too_long: attempt { Post.create!(title: "t", code: "c4", owner_id: 1, tag: "toolong") },
     out_of_range: attempt { Post.create!(title: "t", code: "c5", owner_id: 1, tag: "tag", small: 4_294_967_296) }
   }
+end
+
+STEPS["E09"] = lambda do
+  next "n/a" if DIALECT == :sqlite
+
+  waiter = nil
+  Post.transaction do
+    Post.lock.find(1)
+    waiter = Thread.new do
+      Post.connection_pool.with_connection do
+        attempt do
+          Post.transaction do
+            Post.connection.execute("SET LOCAL lock_timeout = '200ms'")
+            Post.lock.find(1)
+          end
+        end
+      end
+    end.value
+  end
+  { waiter: waiter }
 end
 
 STEPS.each do |id, f|

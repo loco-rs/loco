@@ -4,7 +4,9 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::prelude::*;
+use loco_orm::exec::TxOptions;
 use loco_orm::raw;
+use loco_orm::Dialect;
 use loco_orm::error::{ErrorKind, ValidationErrors};
 use serde_json::{json, Map, Value};
 
@@ -21,6 +23,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("E06", |db| Box::pin(e06(db))),
     ("E07", |db| Box::pin(e07(db))),
     ("E08", |db| Box::pin(e08(db))),
+    ("E09", |db| Box::pin(e09(db))),
 ];
 
 /// The errors the first steps work on: Rails `errors.add(:title, :blank)` and the rest.
@@ -199,4 +202,31 @@ async fn e08(db: &Db) -> Value {
     .await;
     json!({"not_null": label(not_null), "unique": label(unique), "foreign_key": label(foreign),
            "check": label(check), "too_long": label(too_long), "out_of_range": label(range)})
+}
+
+/// E09 a lock wait that runs out (PostgreSQL; SQLite has no row locks).
+async fn e09(db: &Db) -> Value {
+    if db.dialect() == Dialect::Sqlite {
+        return json!("n/a");
+    }
+    let held = db
+        .transaction::<_, _, Error>(async |holder| {
+            Post::filter(Post::id.eq(Id::new(1))).for_update().one(holder).await?;
+            let other = db.clone();
+            let waiter = tokio::spawn(async move {
+                other
+                    .transaction_with::<_, (), Error>(
+                        TxOptions::new().lock_timeout(std::time::Duration::from_millis(200)),
+                        async |tx| {
+                            Post::filter(Post::id.eq(Id::new(1))).for_update().one(tx).await?;
+                            Ok(())
+                        },
+                    )
+                    .await
+            });
+            Ok(waiter.await.unwrap())
+        })
+        .await
+        .unwrap();
+    json!({"waiter": label(held)})
 }
