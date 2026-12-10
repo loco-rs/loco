@@ -7996,7 +7996,7 @@ Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
 whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
 when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
 one session, and are `Unsupported` on SQLite.
-## 228a. Typed full-text search (PY, D679)
+## 400. Typed full-text search (PY, D679)
 
 `loco_orm::pg` has the PostgreSQL full-text functions as typed expressions. The first argument of each is the
 text-search configuration (a name such as `"english"`).
