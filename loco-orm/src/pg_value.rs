@@ -1539,6 +1539,22 @@ impl<T> From<T> for Infinitable<T> {
     }
 }
 
+/// Rails casts the strings `"infinity"` and `"-infinity"` (any case) on a date or datetime
+/// column to the infinities; anything else parses as the finite type.
+impl<T: std::str::FromStr> std::str::FromStr for Infinitable<T> {
+    type Err = T::Err;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let t = s.trim();
+        if t.eq_ignore_ascii_case("infinity") || t.eq_ignore_ascii_case("+infinity") {
+            Ok(Self::Infinity)
+        } else if t.eq_ignore_ascii_case("-infinity") {
+            Ok(Self::NegInfinity)
+        } else {
+            t.parse().map(Self::Finite)
+        }
+    }
+}
+
 fn epoch() -> NaiveDate {
     NaiveDate::from_ymd_opt(2000, 1, 1).unwrap_or(NaiveDate::MIN)
 }

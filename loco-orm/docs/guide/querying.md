@@ -8579,3 +8579,10 @@ db.on_statement(|e| println!("{} retry={}", e.sql(), e.allow_retry()));
 - `raw::quoting::table_alias_for(name, length)` and `table_alias_length(dialect)` (63 on PostgreSQL,
   64 on SQLite) expose Rails' alias cutting: `posts_comments` at 10 is `posts_comm`, `dbo.posts` is `dbo_posts`.
 - Assigning `NaN` (or an infinity) over the value just read is not a change: `is_changed()` stays false.
+
+## 501. Infinity strings (D789)
+
+`Infinitable<T>` implements `FromStr`: `"infinity"` and `"-infinity"` (any case) become the infinities and
+anything else parses as `T`, which is Rails' string cast on a date or datetime column. Floats take
+`"Infinity"`, `"-Infinity"` and `"NaN"` through `str::parse::<f64>()`. `timestamp` and `timestamptz` columns
+(`Infinitable<NaiveDateTime>`, `Infinitable<Timestamp>`) round trip, filter and `update_all` like dates.
