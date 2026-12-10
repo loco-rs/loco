@@ -270,21 +270,21 @@ pub struct ValidationErrors {
     /// by index. `values` is the subset Rails prints in `errors.details`.
     attempts: Vec<(usize, serde_json::Value)>,
     /// Entries a `strict` rule filed, by index: Rails raises `StrictValidationFailed` on the first.
-    strict: Vec<usize>,
+    strict: Option<Box<Vec<usize>>>,
 }
 
 impl ValidationErrors {
     /// Mark every entry added since the set held `from` entries as the failure of a `strict` rule.
     #[doc(hidden)]
     pub fn mark_strict(&mut self, from: usize) {
-        self.strict.extend(from..self.errors.len());
+        self.strict.get_or_insert_with(Box::default).extend(from..self.errors.len());
     }
 
     /// The full message of the first failure a `strict` rule filed: what Rails raises as
     /// `ActiveModel::StrictValidationFailed`. A write that meets one answers [`Error::StrictValidation`].
     #[must_use]
     pub fn strict_failure(&self) -> Option<String> {
-        let at = *self.strict.iter().min()?;
+        let at = *self.strict.as_deref()?.iter().min()?;
         self.full_messages().into_iter().nth(at)
     }
 
@@ -903,7 +903,7 @@ pub enum Error {
         /// `Name can't be blank`.
         message: String,
         /// Every failure, the strict one marked ([`ValidationErrors::strict_failure`]).
-        errors: ValidationErrors,
+        errors: Box<ValidationErrors>,
     },
     /// A stored value could not be decoded into the declared Rust type.
     Decode {
@@ -1125,7 +1125,8 @@ impl Error {
     #[must_use]
     pub const fn validation(&self) -> Option<&ValidationErrors> {
         match self {
-            Self::Validation(errors) | Self::StrictValidation { errors, .. } => Some(errors),
+            Self::Validation(errors) => Some(errors),
+            Self::StrictValidation { errors, .. } => Some(errors),
             _ => None,
         }
     }
