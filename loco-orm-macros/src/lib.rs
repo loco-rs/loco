@@ -10549,6 +10549,9 @@ fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
 
         impl #p::SqlType for #name {
+            fn decode_optional(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
+                #p::unknown_enum_is_null(<Self as #p::SqlType>::decode(row, index))
+            }
             const LOGICAL: #p::LogicalType = #logical;
             fn to_bind(&self) -> #p::Bind {
                 #to_bind
@@ -10651,6 +10654,9 @@ fn db_enum_int(item: ItemEnum, p: &Tokens) -> Result<Tokens> {
         }
 
         impl #p::SqlType for #name {
+            fn decode_optional(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
+                #p::unknown_enum_is_null(<Self as #p::SqlType>::decode(row, index))
+            }
             const LOGICAL: #p::LogicalType = #p::LogicalType::Integer;
             fn to_bind(&self) -> #p::Bind {
                 #p::Bind::I32(#p::DbIntEnum::as_int(self))
@@ -10762,6 +10768,9 @@ fn db_enum_float(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
         }
 
         impl #p::SqlType for #name {
+            fn decode_optional(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
+                #p::unknown_enum_is_null(<Self as #p::SqlType>::decode(row, index))
+            }
             const LOGICAL: #p::LogicalType = #p::LogicalType::Double;
             fn to_bind(&self) -> #p::Bind {
                 #p::Bind::F64(#p::DbFloatEnum::as_float(self))
