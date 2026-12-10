@@ -757,6 +757,9 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | unsaved-owner | SA | CLOSED (D950): `Graph::includes` built; the other ten behaviours already had typed spellings (`has_many`, `attached`, `detach`, `related`); statuses stay deferred(unsaved-owner) per D960 | D950 |
 | generated-columns | SA | CLOSED (D951): virtual and stored generated columns in the migration DSL, reflected, dumped, read-only on write; manifest statuses stay deferred(generated-columns) per D960 | D951 |
 | db-error-classes | SA | CLOSED (D952): classes already typed; tests drive every scenario incl. savepoints; manifest statuses stay deferred(db-error-classes) per D960 | D952 |
+| pg-schema-qualified | EA | BUILT (D694): quoted parts, qualified rename_table, join tables, index/FK ops; statuses stay deferred(pg-schema-qualified) per D960 | D694 |
+| order-by-aggregate | EA | OPEN (D696): a grouped query cannot be ordered by an aggregate (`count_of(..).desc()`); apps sort the grouped rows in Rust; would be `deferred(order-by-aggregate)` | D696 |
+| order-by-aggregate | EA | CLOSED (D697): `Grouped::order_by` takes grouped columns and aggregates; tested on SQLite and PG | D697 |
 | pg-extensions | SA | CLOSED (D953): schema-qualified enable/disable, extensions() reflection, extension_enabled; manifest statuses stay deferred(pg-extensions) per D960 | D953 |
 | pg-foreign-table | SA | CLOSED (D954): foreign_tables / foreign_table_exists reflection, data_source_exists includes them; manifest statuses stay deferred(pg-foreign-table) per D960 | D954 |
 | pg-enum-ddl | SA | CLOSED (D955): drop_enum_if_exists, schema-qualified table_exists, reversible enum steps tested; manifest statuses stay deferred(pg-enum-ddl) per D960 | D955 |
@@ -811,3 +814,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 
 ## D936 (CO): x1_features postgres isolation
 The `x1_features::postgres` dump check failed whenever another test left an extension (`postgres_fdw`, from `pg_foreign_table`) in the shared test database, because the dump lists the database's extensions. The test now creates and drops its own database (`DatabaseTasks::create`/`drop`). Test-only change; 3 consecutive runs 7/7.
+| querying | `circular-join-alias` CLOSED (EA, D698): `join` / `left_join` of a relation whose target is the query's own table (`Shop.joins(items: :shop)`, `Shop.joins(:parent)`) read it under `<table>_<n>`; typed columns of that table keep naming the root, `join_alias` filters the aliased read; `eager_load` over the root table is unchanged | n/a | n/a | D698 |

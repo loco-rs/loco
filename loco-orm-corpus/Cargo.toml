@@ -65,3 +65,7 @@ rust_decimal = { version = "1.43.0", default-features = false, features = ["std"
 [[bin]]
 name = "lms"
 path = "apps/lms/src/main.rs"
+
+[[bin]]
+name = "rentals"
+path = "apps/rentals/src/main.rs"
