@@ -8,7 +8,7 @@ require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path)
 ActiveRecord::Migration.verbose = false
 
-PG = !path.start_with?("sqlite") && path.start_with?("postgres")
+ON_PG = path.start_with?("postgres")
 
 def apply(&blk)
   klass = Class.new(ActiveRecord::Migration[8.1]) { define_method(:change, &blk) }
@@ -46,7 +46,7 @@ def check_clauses(sql)
 end
 
 def dump(table)
-  if PG
+  if ON_PG
     cols = rows("SELECT column_name, data_type, COALESCE(character_maximum_length::text, '~'), is_nullable, COALESCE(column_default, '~') FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '#{table}' ORDER BY ordinal_position")
     idx = rows("SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = '#{table}' AND indexname NOT LIKE '%_pkey' ORDER BY indexname")
     cons = rows("SELECT conname, contype::text, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'public.#{table}'::regclass AND contype IN ('f', 'c') ORDER BY conname")

@@ -7,6 +7,8 @@
 //! `test_remove_index_when_schema_specified`. PostgreSQL only (`ORM_PG_URL`).
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -122,6 +124,7 @@ async fn schema_qualified_reflection_and_search_path() {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
+    let _serial = SERIAL.lock().await;
     let db = Db::connect(&url).await.unwrap();
     setup(&db, false).await;
 
@@ -227,6 +230,7 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         eprintln!("ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
+    let _serial = SERIAL.lock().await;
     let db = Db::connect(&url).await.unwrap();
     setup(&db, true).await;
 

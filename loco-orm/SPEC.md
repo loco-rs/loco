@@ -3655,3 +3655,4 @@ Callback order and reads (XI, D1925): `dependent: :destroy` children are destroy
 - D1932 (XB): `Error::Validation` displays as `RecordInvalid#message`: "Validation failed: " plus the full messages joined with ", " (was "validation failed: title can't be blank; ..."); guide §515.
 - D1941 (XB): the driver owns `BEGIN` / `COMMIT` / `ROLLBACK` (no `sqlx::Transaction`), so a transaction's `COMMIT` and `ROLLBACK` carry the query-log comment like every other statement of it; a transaction dropped before it ended rolls back on its own task.
 - `#[validate(.., when = f | unless = f)]` and `numericality(in_range = a..=b)`; numericality checks run in Rails' order (D2200).
+- Foreign keys are `fk_rails_<hash>` and keep their name through renames; named checks keep the given name (D1934, guide §535).

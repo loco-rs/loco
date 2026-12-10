@@ -49,6 +49,10 @@ async fn raw(db: &Db, id: Id<Profile>) -> Raw {
         .unwrap()
 }
 
+fn parsed_json(v: &Option<Json<Value>>) -> Value {
+    v.as_ref().map_or(Value::Null, |j| j.0.clone())
+}
+
 fn parsed(text: &Option<String>) -> Value {
     text.as_deref()
         .map_or(Value::Null, |t| serde_json::from_str(t).unwrap())

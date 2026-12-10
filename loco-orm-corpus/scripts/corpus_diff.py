@@ -279,6 +279,8 @@ def _exp(app, key):
     why = EXPECTED_DIFF.get((app, key))
     if why and why.startswith("sqlite: "):
         return None if PG_RUN else why[len("sqlite: "):]
+    if why and why.startswith("pg: "):
+        return why[len("pg: "):] if PG_RUN else None
     return why
 
 # XG/D1838 (encrypt previous-key schemes, commerce decimal read): secrets and EN15 now agree.
@@ -291,6 +293,7 @@ EXPECTED_DIFF.update({("commerce", "40"): "sqlite: D1838: Rails reads a SQLite d
                  ("encrypt", "EN14"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
                  ("encrypt", "table:people"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
                  ("associationcache", "C02"): "D1938: Loco `collection.destroy(record)` SELECTs the members by key (ownership check, callbacks) before deleting; Rails destroys the record it was given with no read (has_many_association.rb delete_records)"})
+EXPECTED_DIFF.update({("migrationsx", s): "pg: D1861 (queue 49): t.timestamps is timestamptz here, Rails' datetime_type is timestamp without time zone" for s in ("M14", "M16")})
 # XC/D1845: Loco's update_all stamps updated_at, Rails' does not (D1911 removes it). Delete when queue 80 is in.
 EXPECTED_DIFF.update({("bulkops", s): "D1911: update_all stamps updated_at" for s in ("B08", "B10", "B11", "B16")})
 
