@@ -2201,6 +2201,13 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1454 | BK | school (education/LMS) corpus app L01-L15, SQLite+PG agree, no ORM gaps | decisions/D1454.md |
 | D700 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D700.md |
 | D708 | EA | hstore rulings: ToString coercion, serde round trip, CodedHstore typed coder (4 ports), to_unsafe_h na(R14) per coordinator; point struct-literal assignment port | decisions/D708.md |
+| D1252 | AH | 2-row buckets: Oid type + t.oid, SchemaReader pk_and_sequence_for/set_pk_sequence/reset_pk_sequence, constraint-DDL invertibility test; no-trace rows stay deferred (D885); inherited rows stay deferred (D800) | decisions/D1252.md |
+| D1253 | AH | filter_attributes spliced from a typed parent trait (`[..Base::defaults("car")]`), `Model::filter_attributes()` names; inherited_test 33/37 rows left deferred (no oracle Car/Computer tables) | decisions/D1253.md |
+| D776 | IN | raw exec_query (empty-read columns, affected_rows, RETURNING) and raw insert (returning, read_back, id_value) | decisions/D776.md |
+| D777 | IN | UuidAttr lenient uuid cast, ArrayAttr<T> and PG array-literal parser | decisions/D777.md |
+| D1550 | PY | Audit-log/event-sourcing KPI 16 round: `auditlog` corpus app (14 steps, 0 differences SQLite+PG), typed `first_value`/`last_value`/`ntile`/`lag`/`lead` offset+default, SQLite `seconds_between` rounding fix; guide 401 | decisions/D1550.md |
+| D1551 | PY | Multi-currency payments KPI 16 round: `payments` corpus app (12 steps, 0 differences SQLite+PG), typed SQL `round_mode` (HalfDown/HalfEven/TowardZero/Floor/Ceiling); guide 402 | decisions/D1551.md |
+| D699 | EA | clean-tree failures fixed at root: rebuild quotes schema-qualified tables, stale cte delete_all test, rr_features big stack, schema dump writes .collation(..) | decisions/D699.md |
 | D720 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D720.md |
 | D924 | CM | KPI 12 relation battery (belongs_to/has_one/has_many/through/counter_cache/dependent/attach/detach) across pool, tx, savepoints, pool_size_1, current_thread on SQLite and PG | decisions/D924.md |
 | D925 | CM | KPI 12 stream.interleaved: batch iterators with inner operations on the same executor, the pool and a one-connection pool, SQLite and PG | decisions/D925.md |
@@ -2333,6 +2340,27 @@ D756 (MG, KPI 9 trial 9). Harder set, self-contained targets. First compile 1/12
 
 D757 (MG, KPI 9 trial 10). 12 new self-contained tasks, fresh guide-only solvers. First compile 11/12 (92%, target met); the one failure (07 nested attributes) was `Graph` and `NestedMany` missing from the prelude (guide examples hid the import). Added both to `loco_orm::prelude`; 07 passes unedited. Notes in kpi9/results-mg-t10.md.
 | D985 | RF | vault corpus app 0 diffs sqlite+pg; encrypted candidates downcase clean-text on DOWNCASE schemes | decisions/D985.md |
+
+D1502 (CW). Guide doctest harness already existed; non-querying guide files pass (89), one more basics block compiled; querying.md §300 failure reported to PY. See decisions/D1502.md.
+| D1552 | PY | Fixture files for model-less join tables: Fixtures::join_table / join_table_in / join_ref (SQLite+PG); last gap from D1317 | decisions/D1552.md |
+| D1553 | PY | querying guide: hidden worlds prelude + 56 ignored blocks now no_run (237 -> 181); Query::stream stays deferred(stream) | decisions/D1553.md |
+| D1311 | AR | Merge base 880d04871 with providers: helpers use providers, {} row follows D1349 | decisions/D1311.md |
+| D1312 | AR | JsonSerializer follows Rails: hash needs p, {} refused, dump always p+h (supersedes D1349 empty-load) | decisions/D1312.md |
+| D1313 | AR | Composite-key relations were already built (D206/D243, cr_features); associations.md §4.2 rewritten from "not implemented" to a compiled doctest, no code change | decisions/D1313.md |
+| D1314 | AR | Composite through: dependent=nullify and singular set over composite hops built (Joined takes column lists); guide §350 | decisions/D1314.md |
+| D1315 | AR | associations.md audit: stale planned claims corrected, relation blocks compiled; With::into_parts built | decisions/D1315.md |
+| D1316 | AR | basics.md audit: bookstore and validate blocks compiled, bookstore.rs matches (db_enum int, composite Tagging) | decisions/D1316.md |
+| D1317 | AR | fixtures.md audit: ERB/omap/binary/sequence-reset claims corrected, blocks compiled | decisions/D1317.md |
+| D1318 | AR | migrations.md audit: schema-dump claim corrected, header note fixed, data steps listed as unbuilt | decisions/D1318.md |
+| D1319 | AR | querying.md audit: only/rewhere/regroup/readonly/unscope claims corrected, blocks compiled | decisions/D1319.md |
+| D1320 | AR | querying.md audit: Compare::is(Option) and Query::scope built; eager-load/preload/explain blocks fixed; stream, projection, Row, cte, strict_loading, with_count listed | decisions/D1320.md |
+| D1321 | AR | querying.md audit: composite-key claims corrected, 5 more blocks compiled, 227 fragment blocks classified | decisions/D1321.md |
+| D1322 | AR | SPEC.md rows (preload, keyset, correlated scalar) and model.rs TODO corrected | decisions/D1322.md |
+| D1323 | AR | basics.md soft-delete pointer §70 -> §115 | decisions/D1323.md |
+| D1324 | AR | `Query::with_count(rel)`: typed per-row has_many count in one statement, `<rel>_count()` | decisions/D1324.md |
+| D1325 | AR | `Rel::limit_per_parent(n)` on `with(..)`: ROW_NUMBER() OVER (PARTITION BY owner key) windowed preload | decisions/D1325.md |
+
+D1503 (CW). Guide files outside querying.md have 0 ignored blocks; PY tip merged; two basics enum blocks fixed (int enum has no from_db); migrations listing uses the text fence. See decisions/D1503.md.
 | D1042 | BE | KPI 17 round 2 museum corpus app: polymorphic as:, STI by discriminator, enums, lock_version, scopes with args, batches, touch, dependent chains; 10 steps 0 diffs SQLite+PG | decisions/D1042.md |
 | D1043 | BE | museum moved to real STI (sti(..), #[sti_enum], becomes/becomes_as); STI was already implemented, guide associations §5 rewritten; 0 diffs SQLite+PG | decisions/D1043.md |
 | D1044 | BE | deferred(sti) flip ruling: no manifest row has an sti status (all are historical `was:` tags on port rows); nothing to flip | decisions/D1044.md |
@@ -2388,3 +2416,14 @@ New app `loco-orm-corpus/apps/fleet` (dup-check: no `fleet` app existed). 12 ste
 
 ## D1619 (CO): custom ranges are `SqlType` and `RangeOps` columns
 `RangeSubtype` now requires `SqlType`, and `CustomRange<R>` implements `SqlType` by delegating to its subtype and joins the `column_values!` list, so `contains_value`, `lower_bound` and friends work on `PgRange<CustomRange<R>>` columns, not only the built-in subtypes. Test: `d1617_fleet_ops.rs`.
+| D1504 | CW | deferred(fixtures) 95 rows: dup-check clean, every group already built (D649-652, D1552) and tested on SQLite+PG; no new API, rows keep their status (D960); fixed stale Hop calls after cb merge | decisions/D1504.md |
+| D1505 | CW | oracle-trace PARTIAL batch 1: pg array/bytea, uuid/numbers, pg enum, bind-parameter native tests; fixed box[] array delimiter and NaN dirty-tracking; native enum API proposed, not built | decisions/D1505.md |
+| D780 | IN | nullable array elements Vec<Option<T>> | decisions/D780.md |
+| D781 | IN | two-dimensional arrays Vec<Vec<T>> via binary decode | decisions/D781.md |
+| D782 | IN | native PG enum column #[db_enum(native = "type")] | decisions/D782.md |
+| D783 | IN | native enum arrays Vec<Mood> / Vec<Option<Mood>> | decisions/D783.md |
+| D784 | IN | contains/overlaps/any on native enum arrays (test) | decisions/D784.md |
+| D785 | IN | columns_for_distinct helper | decisions/D785.md |
+| D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
+| D787 | IN | StatementEvent::allow_retry | decisions/D787.md |
+| D788 | IN | text/binary limit check, table_alias_for, NaN dirty | decisions/D788.md |

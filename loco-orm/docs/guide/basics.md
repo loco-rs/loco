@@ -1004,7 +1004,7 @@ impl Change for Migration {
 }
 ```
 
-```rust,ignore
+```text
 // src/migrations/mod.rs — not compiled here: the macro declares file modules.
 loco_orm::migrations![
     m20261202_101500_create_authors,

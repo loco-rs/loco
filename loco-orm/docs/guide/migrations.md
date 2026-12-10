@@ -47,7 +47,7 @@ A migration lives in `src/migrations/`, one file per migration, named
 `m<YYYYMMDD>_<HHMMSS>_<name>.rs`; the number is the version. `cargo loco generate
 migration <name>` writes the file and adds it to the list. The list is one macro:
 
-```rust,ignore
+```text
 // src/migrations/mod.rs — not compiled here: the macro declares file modules.
 loco_orm::migrations![
     m20261202_101500_create_authors,

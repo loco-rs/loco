@@ -340,11 +340,11 @@ fn read_array<T: PgElem>(bytes: &[u8], index: usize) -> Result<Vec<T>> {
 }
 
 /// `{"a","b"}`: an array literal of the elements' text, quoted.
-fn array_text(items: impl IntoIterator<Item = String>) -> String {
+fn array_text(items: impl IntoIterator<Item = String>, delimiter: char) -> String {
     let mut out = String::from("{");
     for (i, item) in items.into_iter().enumerate() {
         if i > 0 {
-            out.push(',');
+            out.push(delimiter);
         }
         out.push('"');
         for c in item.chars() {
@@ -365,12 +365,12 @@ macro_rules! pg_array {
         impl SqlType for Vec<$t> {
             const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Array(&$kind));
             fn to_bind(&self) -> Bind {
-                // `box[]` separates its elements with `;`, the others with `,`; quoting each
-                // element and joining with `,` is read by both because the quotes delimit.
+                // `box[]` separates its elements with `;`, every other array type with `,`.
+                let delimiter = if matches!($kind, PgKind::Box) { ';' } else { ',' };
                 let text = array_text(self.iter().map(|v| match v.to_bind() {
                     Bind::Pg(_, held) => held.message().to_owned(),
                     _ => String::new(),
-                }));
+                }), delimiter);
                 Bind::Pg(
                     PgKind::Array(&$kind),
                     Held::new(text, self.clone()),
@@ -2537,7 +2537,7 @@ impl<T: RangeBound> SqlType for PgMultirange<T> {
 impl<T: RangeBound> SqlType for Vec<PgRange<T>> {
     const LOGICAL: LogicalType = LogicalType::Pg(PgKind::Array(&T::RANGE));
     fn to_bind(&self) -> Bind {
-        let text = array_text(self.iter().map(range_text));
+        let text = array_text(self.iter().map(range_text), ',');
         bind(PgKind::Array(&T::RANGE), text, self.clone())
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
