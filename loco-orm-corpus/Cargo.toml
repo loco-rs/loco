@@ -728,3 +728,7 @@ path = "apps/storex/src/main.rs"
 [[bin]]
 name = "eagerx"
 path = "apps/eagerx/src/main.rs"
+
+[[bin]]
+name = "pgfeaturesx"
+path = "apps/pgfeaturesx/src/main.rs"
