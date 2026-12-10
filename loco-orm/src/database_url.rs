@@ -98,11 +98,15 @@ impl DatabaseUrl {
             "postgres" | "postgresql" => Dialect::Postgres,
             "sqlite" | "sqlite3" => Dialect::Sqlite,
             other => {
-                // Rails maps a hyphenated scheme to its underscored adapter (`ibm-db` -> `ibm_db`).
-                let other = other.replace('-', "_");
-                return Err(bad(format!(
-                    "database configuration specifies nonexistent '{other}' adapter; available adapters are: postgresql, sqlite3"
-                )));
+                if let Some(aliased) = adapters.get(other) {
+                    aliased
+                } else {
+                    // Rails maps a hyphenated scheme to its underscored adapter (`ibm-db` -> `ibm_db`).
+                    let other = other.replace('-', "_");
+                    return Err(bad(format!(
+                        "database configuration specifies nonexistent '{other}' adapter; available adapters are: postgresql, sqlite3"
+                    )));
+                }
             }
         };
         let (rest, query) = rest.split_once('?').map_or((rest, ""), |(a, b)| (a, b));

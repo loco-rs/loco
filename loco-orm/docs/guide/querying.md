@@ -9315,7 +9315,7 @@ SQLite forms: `sqlite3:///abs` and `sqlite3:/abs` are absolute, `sqlite3:rel` is
 
 A `jdbc:` or `http(s)://` URL is not interpreted: it stays as given in `DatabaseUrl::verbatim` (Rails keeps it under `url`) and every other part is empty. Any other unknown scheme is an `Error::Configuration`.
 
-A bracketed IPv6 host keeps its colons (`postgres://[::1]:5432/db`, with or without a port). A scheme may contain `-`, `+` and `.` (`postgres-extended://` is read as a scheme, then refused as an unknown adapter). `sqlite3://localhost/foo.db` has host `localhost` and database `/foo.db`. `u.param_as::<u32>("pool")?` reads a query parameter as a typed value: `Ok(None)` when absent, an `Error::Configuration` naming the key when it does not parse.
+A bracketed IPv6 host (`postgres://[::1]:5432/db`, with or without a port) is read as host `::1`, brackets dropped. A hyphenated scheme is read as a scheme, then refused as an unknown adapter named with underscores (`postgres-extended://` is the `postgres_extended` adapter). `sqlite3://localhost/foo.db` has host `localhost` and database `/foo.db`. `u.param_as::<u32>("pool")?` reads a query parameter as a typed value: `Ok(None)` when absent, an `Error::Configuration` naming the key when it does not parse.
 
 A custom scheme can be an alias of a built-in adapter: `let adapters = Adapters::new().alias("postgres-extended", Dialect::Postgres);` then `DatabaseUrl::parse_with(url, &adapters)?` reads `postgres-extended://…` as PostgreSQL (`DatabaseUrl::parse` uses an empty registry).
 

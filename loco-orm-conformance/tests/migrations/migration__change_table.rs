@@ -456,11 +456,11 @@ async fn migration__change_table__test_remove_check_constraint_removes_check_con
     let _cx = Cx::new(&[]).await;
     let mut mock = Mock::new();
     mock.expect("remove_check", "delete_me", "ck_delete_me_price_check");
-    // `TableBuilder` has no `remove_check`; the same operation is `Schema::remove_check`
-    // (which also takes the check's SQL, to be able to invert it).
-    let mut s = Schema::new();
-    s.remove_check("delete_me", "price_check", "price > discounted_price");
-    check("L13", &mock.verify(&s.operations()));
+    // The check's SQL is given too, to be able to invert the removal.
+    let ops = mig::change_table("delete_me", |t| {
+        t.remove_check("price_check", "price > discounted_price");
+    });
+    check("L13", &mock.verify(&ops));
 }
 
 use loco_orm::migrate::{ColumnSpec, ColumnType};
