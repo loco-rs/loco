@@ -550,6 +550,30 @@ impl<C: Compressor> ContentEncryptor<C> {
     }
 }
 
+/// What a key provider's key is used with: build a message from clear bytes, open one, and tell
+/// whether a stored text is one. [`ContentEncryptor`] is the implementation, with the
+/// compressor `C`.
+pub trait ContentCodec {
+    /// The message for `clear`.
+    fn encrypt_message(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<Message>;
+    /// The clear bytes of `message`.
+    fn decrypt_message(&self, message: &Message, keys: &[Key]) -> Res<Vec<u8>>;
+    /// Whether `text` is an encrypted message.
+    fn is_message(&self, text: &str) -> bool;
+}
+
+impl<C: Compressor> ContentCodec for ContentEncryptor<C> {
+    fn encrypt_message(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<Message> {
+        ContentEncryptor::encrypt_message(self, clear, key, deterministic)
+    }
+    fn decrypt_message(&self, message: &Message, keys: &[Key]) -> Res<Vec<u8>> {
+        ContentEncryptor::decrypt_message(self, message, keys)
+    }
+    fn is_message(&self, text: &str) -> bool {
+        TextEncryptor::is_encrypted(self, text)
+    }
+}
+
 impl<C: Compressor> TextEncryptor for ContentEncryptor<C> {
     fn encrypt(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<String> {
         Ok(JsonSerializer::dump(&self.encrypt_message(
@@ -593,7 +617,7 @@ impl<C: Compressor> TextEncryptor for EncryptingOnly<C> {
         Ok(text.as_bytes().to_vec())
     }
     fn is_encrypted(&self, text: &str) -> bool {
-        self.0.is_encrypted(text)
+        TextEncryptor::is_encrypted(&self.0, text)
     }
 }
 

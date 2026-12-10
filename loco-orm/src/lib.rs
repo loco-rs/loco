@@ -99,7 +99,7 @@ pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{
     Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
-    Previous, Scheme,
+    Previous, Scheme, TextCodec,
 };
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};

@@ -8243,3 +8243,18 @@ Shape::query().select((Shape::disc.area(), Shape::disc.center(), Shape::seg.shap
 Shape::query().filter(Shape::trail.is_open()).filter(Shape::seg.intersects(other_seg));
 Shape::query().filter(Shape::axis.parallel(Line { a: 1.0, b: 0.0, c: 0.0 }));
 ```
+
+## §311 Encryption rows, protected mode and custom codecs
+
+Every Rails encryption test has a same-named test under `tests/enc_rows_*.rs`. Protected mode
+refuses writes to encrypted columns:
+
+```rust,ignore
+protecting_encrypted_data(|| async {
+    // setting an encrypted column here fails with a validation error
+    Post::query().filter(Post::id.eq(1)).update(Post::secret.set("x")).await
+}).await;
+```
+
+A scheme may carry its own text codec (`Scheme::codec`) and previous codecs for reading old data
+(`Scheme::previous_codecs`); `Encrypted::<S>::previous_scheme_count()` reports how many.
