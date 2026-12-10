@@ -320,3 +320,6 @@ pub mod guide_migrations {}
 #[cfg(all(doctest, feature = "guide"))]
 #[doc = include_str!("../docs/guide/fixtures.md")]
 pub mod guide_fixtures {}
+#[cfg(all(doctest, feature = "guide"))]
+#[doc = include_str!("../docs/guide/encryption.md")]
+pub mod guide_encryption {}
