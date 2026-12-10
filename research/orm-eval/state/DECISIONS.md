@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1887 | XD | corpus app `pool` (stat, with_connection, checkout timeout, tasks over the pool, disconnect!, verify! after pg_terminate_backend): 7 steps, 0 diffs SQLite and PG; PoolTimeout carries Rails' message, flush_idle synchronous, Connection::verify | decisions/D1887.md |
 | D1881 | XD | corpus app `pgtypes` (enum evolution, arrays, ranges + exclusion, interval, money, inet/cidr): 9 steps, 0 diffs SQLite and PG; built Array::all, ArrayFuncs | decisions/D1881.md |
 | D1877 | XD | corpus app `uuid` (uuid keys, first/last, fks, insert_all, errors): 7 steps, 0 diffs on SQLite and PG | decisions/D1877.md |
 | D1835 | XD | Rails-parity audit: change_table refuses if_exists/if_not_exists, update_all is a bare UPDATE, references add no FK by default, SQLite remove_column keeps narrowed indexes; open: SQLite LIKE case, JSON time format | decisions/D1835.md |
