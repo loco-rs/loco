@@ -1,5 +1,7 @@
-//! D1934 (queue 114): `change_column` without `null()` keeps the column's nullability, as Rails'
-//! `change_column` changes it only when `null:` is given; `null()` and `not_null()` set it.
+//! D1934 (queue 114): PostgreSQL `change_column` without `null()` keeps the column's nullability, as Rails'
+//! `change_column` changes it only when `null:` is given; `null()` and `not_null()` set it. On SQLite Rails
+//! redefines the column from the given options alone (`sqlite3/schema_definitions.rb` `change_column`), so a bare
+//! call makes it nullable (D2204): the SQLite half below.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::migrate::prelude::*;
@@ -22,7 +24,7 @@ impl Change for Create {
 struct Change1;
 impl Change for Change1 {
     fn change(&self, s: &mut Schema) {
-        // no `null:`: both keep what they have
+        // no `null:`: PostgreSQL keeps what they have; SQLite rebuilds the column nullable (D2204)
         s.change_column("d1934_t", "a", |c| {
             c.text();
         });
@@ -74,7 +76,7 @@ async fn change_column_leaves_nullability_unless_asked() {
     .unwrap();
     assert_eq!(
         nullability(&db).await,
-        [("a".into(), true), ("b".into(), false), ("c".into(), true)]
+        [("a".into(), true), ("b".into(), true), ("c".into(), true)]
     );
     Migrator::new(
         &db,
@@ -88,7 +90,7 @@ async fn change_column_leaves_nullability_unless_asked() {
     .unwrap();
     assert_eq!(
         nullability(&db).await,
-        [("a".into(), false), ("b".into(), false), ("c".into(), true)]
+        [("a".into(), false), ("b".into(), true), ("c".into(), true)]
     );
     // PostgreSQL: the null statement is sent for the columns that name it only.
     let plan = Migrator::new(&db, Migrations::new().add(2, "change1", Change1))

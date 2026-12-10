@@ -26,9 +26,10 @@ RANK = {"error": 0, "types": 1, "ast": 2, "render": 3, "driver": 4, "exec": 5,
         "migrate": 6, "insert_select": 6, "validate": 6, "messages": 6, "locale": 6,
         "query_logs": 5, "statement_cache": 6, "integration": 6, "password": 6,
         "present": 6, "filter": 6, "serialized": 6, "coded": 6, "serializable": 6,
-        "pg_value": 1, "pg_func": 6, "fixtures": 6, "structure": 6,
+        "pg_value": 1, "array_text": 1, "pg_func": 6, "fixtures": 6, "structure": 6,
         "pool_settings": 6, "database_url": 6, "integrity": 6, "constraints": 6,
         "crypto": 6, "encryption": 6, "encryption_case": 6, "encryption_context": 6, "key_provider": 6, "msgpack": 6, "query_assertions": 6}  # D399: coded text columns and trimmed JSON (D396 modules) sit with the API layer; D272: AT presence/attribute-filter/serialized model features  # D230: query logs are written by exec; the statement cache sits on query  # D84 insert_select; D64: one API layer; D72: migrate sits beside it
+# D1958: array_text (PG array text codec) is a value codec beside pg_value.
 # D1953: query_assertions (D2702) is a test helper on Db and sits with the API layer.
 RESTRICTED = {}  # module -> the only modules it may import (none at present)
 # (module, dep) pairs allowed upward, and only for the symbol named: `types` decodes from the
