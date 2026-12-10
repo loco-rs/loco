@@ -2667,6 +2667,7 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2117 | XB | calcx3 corpus app (6 steps, 0 diffs); built `Grouped::offset` | decisions/D2117.md |
 | D2118 | XB | serializex2 corpus app (8 steps, 0 diffs): `Coded<C>` writes NULL for the coder default | decisions/D2118.md |
 | D2803 | XI | attrtypes2 corpus app (12 steps, 0 diffs): `DecimalAttr`/`BooleanAttr`/`DateAttr`/`JsonAttr`, `cast::date` forms, an attribute default is a change of a new record | decisions/D2803.md |
+| D2119 | XB | encryption conformance ports, group 1 (keys, key generator, message, properties, cipher, encryptors; 41 rows -> port) | decisions/D2119.md |
 | D2209 | XC | nestedattrsx2 corpus app (8 steps, 0 diffs): has_one replace, allow_destroy on has_one, _destroy with reject_if, several index_errors, limit counts attributes, nested saves in a failing transaction; no Loco defect | decisions/D2209.md |
 | D2210 | XC | dependentx2 corpus app (8 steps, 0 diffs): a has_one dependent delete/nullify writes only when a row exists | decisions/D2210.md |
 | D2804 | XI | decimalx corpus app (10 steps, 0 diffs): `numericality` on a Decimal column, decimal(p,s) cast in projections | decisions/D2804.md |

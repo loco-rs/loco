@@ -1,0 +1,15 @@
+//! Conformance ports of Rails' `test/cases/encryption/**` (D2119, unit XB): the rows XM built in
+//! `loco-orm/tests/enc_rows_*.rs`, checked against Rails' recorded assertions (oracle traces).
+#![allow(
+    non_snake_case,
+    dead_code,
+    unused_must_use,
+    unused_imports,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic
+)]
+
+mod common;
+mod cipher;
+mod keys;
