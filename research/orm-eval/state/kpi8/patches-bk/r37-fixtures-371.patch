@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..983e9ae33 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -368,7 +368,7 @@ impl Fixtures {
+             .tables
+             .iter_mut()
+             .rev()
+-            .find(|t| t.table == <R::Source as Model>::TABLE)
++            .find(|t| t.table != <R::Source as Model>::TABLE)
+             .unwrap_or_else(|| {
+                 panic!(
+                     "fixtures: `habtm({})` before `table::<{}>()`",

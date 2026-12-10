@@ -422,23 +422,22 @@ STEPS["J36"] = lambda do
   end
 end
 
-# D1355: J26 already completed anchor:claimed-live; J37 re-arms it (claimed, execution running).
-def rearm_claimed(key)
-  j = find_job(key)
-  return if j.status == "claimed"
-  JobExecution.find_by!(job_id: j.id, attempt: j.attempts).update!(outcome: "running", finished_at: nil, duration_ms: nil)
-  j.update!(status: "claimed", result: nil, finished_at: nil, locked_by: "w-live-1", locked_at: NOW)
-end
-
 STEPS["J37"] = lambda do
-  keys = ["anchor:claimed-dead-1", "anchor:claimed-live", "anchor:claimed-dead-2"]
-  keys.each { |key| rearm_claimed(key) }
+  # Own anchors: J25/J26 complete the seeded anchor:claimed-* jobs, so claim three fresh ones here.
+  keys = ["j37:dead-1", "j37:live", "j37:dead-2"]
+  batch = Batch.create!(label: "j37-batch", total_jobs: 3, pending_jobs: 3, failed_jobs: 0)
+  keys.each do |key|
+    j = Job.create!(queue_id: qid("default"), job_class: "Seed::ClaimedJob", args: {}, priority: 0, status: "claimed",
+                    run_at: NOW, attempts: 1, max_attempts: 25, locked_by: "w-j37", locked_at: NOW,
+                    idempotency_key: key, batch_id: batch.id)
+    JobExecution.create!(job_id: j.id, attempt: 1, worker_name: "w-j37", started_at: NOW, outcome: "running")
+  end
   outcomes = Job.transaction do
     keys.map do |key|
       begin
         Job.transaction(requires_new: true) do
           j = complete(key)
-          if key == "anchor:claimed-live"
+          if key == "j37:live"
             JobExecution.create!(job_id: j.id, attempt: j.attempts, worker_name: "dup", started_at: NOW, outcome: "ok")
           end
         end
@@ -456,7 +455,8 @@ def in_threads(n)
   Array.new(n) { |i| Thread.new { ActiveRecord::Base.connection_pool.with_connection { yield i } } }.map(&:value)
 end
 
-def drain(qname, tasks, per_tx)
+def drain(tasks, per_tx)
+  qname = "drain-#{tasks}"
   q = JobQueue.create!(name: qname, paused: false, max_concurrency: nil)
   rows = (1..2000).map do |i|
     { queue_id: q.id, job_class: "Drain::Job", args: { "n" => i }, priority: 0, status: "ready", run_at: NOW,
@@ -482,8 +482,8 @@ def drain(qname, tasks, per_tx)
     max_executions_per_job: per.values.max || 0, still_ready: Job.where(queue_id: q.id, status: "ready").count }
 end
 
-STEPS["J38"] = -> { drain("drain", 8, 1) }
-STEPS["J39"] = -> { drain("drain32", 32, 5) }
+STEPS["J38"] = -> { drain(8, 1) }
+STEPS["J39"] = -> { drain(32, 5) }
 
 STEPS["J40"] = lambda do
   in_threads(8) { Job.transaction { claim("w-race", %w[critical], 1).length } }

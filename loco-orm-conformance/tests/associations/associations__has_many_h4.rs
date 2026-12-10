@@ -1215,3 +1215,22 @@ async fn associations__has_many_associations__test_replace_returns_target() {
     result.sort_by_key(|b| b.id);
     check("L2720", &result);
 }
+
+/// `Bulb.after_validation { |record| record.car.bulbs.load }` has no loco-orm counterpart (a
+/// callback cannot lazy-load); what the test asserts of the stored state is that the bulb
+/// created through the car is the car's only bulb.
+#[tokio::test]
+async fn associations__has_many_associations__test_loading_association_in_validate_callback_doesnt_affect_persistence(
+) {
+    let cx = Cx::new(CAR_FIXTURES).await;
+    let tx = cx.tx().await;
+    let car = HCar::new().name("Car").create(&tx).await.unwrap();
+    let bulb = car
+        .assoc(HCar::bulbs)
+        .create(HBulb::new(), &tx)
+        .await
+        .unwrap();
+    drop(bulb);
+    let bulbs = car.related(HCar::bulbs).order_by(HBulb::id).all(&tx).await;
+    check("L3173", &relation("Bulb", &bulbs));
+}

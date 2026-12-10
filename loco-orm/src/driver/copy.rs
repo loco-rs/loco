@@ -64,6 +64,7 @@ pub(super) fn accepts(bind: &Bind, ty: &str) -> bool {
                 Element::Double => "double precision[]",
                 Element::Text => "text[]",
                 Element::Uuid => "uuid[]",
+                Element::Json => "jsonb[]",
             }
         }
     }
@@ -230,6 +231,20 @@ fn array_element(out: &mut String, element: Element, item: &Bind) -> Option<()> 
         (Element::BigInt, Bind::I64(v)) => write!(out, "{v}").ok()?,
         (Element::Double, Bind::F64(v)) => float(out, *v),
         (Element::Uuid, Bind::Uuid(v)) => write!(out, "{}", v.hyphenated()).ok()?,
+        (Element::Json, Bind::Json(v)) => {
+            let text = v.to_string();
+            if text.contains('\0') {
+                return None;
+            }
+            out.push('"');
+            for c in text.chars() {
+                if matches!(c, '"' | '\\') {
+                    out.push('\\');
+                }
+                out.push(c);
+            }
+            out.push('"');
+        }
         (Element::Text, Bind::Text(v)) => {
             if v.contains('\0') {
                 return None;
