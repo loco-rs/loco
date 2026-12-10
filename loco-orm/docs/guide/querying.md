@@ -8527,3 +8527,31 @@ use loco_orm::raw::quoting::{quote, quote_integer};
 assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
 assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
 ```
+
+## 304. Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge (ST, D1408)
+
+Rails' `sqlite_rake_test`, `postgresql_rake_test`, `postgresql/active_schema_test` and the two
+`database_exists?` tests have no recorded oracle trace, so they stay `deferred(database-tasks)`; their behaviour is
+tested in `tests/st_db_task_rows.rs` (SQLite always, PostgreSQL with `ORM_PG_URL`).
+
+- **`CreateDatabase`** is the typed form of `create_database(name, encoding:, collation:, ctype:, locale_provider:,
+  locale:, owner:, template:, tablespace:, connection_limit:)`. The encoding defaults to `utf8`; `.sql(name)` is the
+  statement Rails would run, `Db::create_database_with(url, &options)` runs it (SQLite ignores the options).
+  `Db::create_database(url, Option<&str>)` still takes a raw clause.
+- **`DatabaseTasks::create_reported` / `drop_reported`** are the tasks as Rails prints them. They return a
+  `TaskMessage`: `Created database 'x'` and `Dropped database 'x'` (stdout), `Database 'x' already exists`
+  (`is_error()`, stderr; the existing database is left alone). An unreachable server or an unwritable path is
+  `Couldn't create 'x' database. Please check your configuration.`
+- **`DbConfig::root(dir)`** is Rails' `root` argument: a relative SQLite file is under it, an absolute one is used as
+  written (`DbConfig::sqlite_path()`). `create`, `drop`, `purge` and the reported forms all use it; `drop` removes the
+  `-shm` and `-wal` files with the file.
+- **Purge clears active connections.** `structure::purge` and `DatabaseTasks::purge` end the other sessions on a
+  PostgreSQL database (`DROP DATABASE .. WITH (FORCE)`) before they drop it, so a pool the app still holds cannot block
+  the purge. `Db::drop_database` stays strict.
+
+```rust,ignore
+let url = "postgres://localhost/app_test";
+Db::create_database_with(url, &CreateDatabase::new().template("template0").collation("C").ctype("C")).await?;
+let config = DbConfig::primary("sqlite://db/test.sqlite3").root(app_root);
+println!("{}", DatabaseTasks::create_reported(&config).await?); // Created database 'db/test.sqlite3'
+```

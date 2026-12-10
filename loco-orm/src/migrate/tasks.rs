@@ -41,6 +41,38 @@ pub struct DbConfig {
     pub schema_dump: SchemaFile,
     /// Where the schema cache is dumped (Rails `schema_cache_path`); the default beside the schema dump.
     pub schema_cache_path: Option<String>,
+    /// The directory a relative SQLite file is under (Rails' `root` argument to
+    /// `create` / `drop`); `None` leaves the path as written.
+    pub root: Option<PathBuf>,
+}
+
+/// What a create or drop task reports (the text Rails prints).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TaskMessage {
+    /// `Created database 'name'` (Rails writes it to stdout).
+    Created(String),
+    /// `Database 'name' already exists` (stderr).
+    AlreadyExists(String),
+    /// `Dropped database 'name'` (stdout).
+    Dropped(String),
+}
+
+impl TaskMessage {
+    /// Rails writes this one to stderr.
+    #[must_use]
+    pub fn is_error(&self) -> bool {
+        matches!(self, Self::AlreadyExists(_))
+    }
+}
+
+impl std::fmt::Display for TaskMessage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Created(name) => write!(f, "Created database '{name}'"),
+            Self::AlreadyExists(name) => write!(f, "Database '{name}' already exists"),
+            Self::Dropped(name) => write!(f, "Dropped database '{name}'"),
+        }
+    }
 }
 
 impl DbConfig {
@@ -58,7 +90,33 @@ impl DbConfig {
             url: url.to_owned(),
             schema_dump: SchemaFile::Default,
             schema_cache_path: None,
+            root: None,
         }
+    }
+
+    /// Resolve a relative SQLite file under `root` (Rails `File.join(root, database)`).
+    #[must_use]
+    pub fn root(mut self, root: impl Into<PathBuf>) -> Self {
+        self.root = Some(root.into());
+        self
+    }
+
+    /// The SQLite file: an absolute path as written, a relative one under [`root`](Self::root).
+    /// `None` for PostgreSQL and for an in-memory database.
+    #[must_use]
+    pub fn sqlite_path(&self) -> Option<PathBuf> {
+        if !self.url.starts_with("sqlite") {
+            return None;
+        }
+        let file = self.database();
+        if file == ":memory:" || file.is_empty() {
+            return None;
+        }
+        let path = PathBuf::from(&file);
+        Some(match &self.root {
+            Some(root) if path.is_relative() => root.join(path),
+            _ => path,
+        })
     }
 
     /// Where the dump goes.
@@ -673,18 +731,58 @@ impl DatabaseTasks {
 
     /// Rails `purge`: drop, then create, an empty database.
     pub async fn purge(config: &DbConfig) -> Result<()> {
-        Self::admin(config, false).await?;
+        Self::admin_with(config, false, true).await?;
         Self::admin(config, true).await
     }
 
+    /// Rails `create` as the task runs it: [`create`](Self::create), but a database that is
+    /// already there is the message Rails prints to stderr, not an error. A failure to
+    /// reach the server is `Couldn't create 'name' database. Please check your
+    /// configuration.`
+    ///
+    /// # Errors
+    /// `Error::Configuration` with that text.
+    pub async fn create_reported(config: &DbConfig) -> Result<TaskMessage> {
+        let name = config.database();
+        let url = admin_target(config);
+        match Db::create_database(&url, None).await {
+            Ok(true) => Ok(TaskMessage::Created(name)),
+            Ok(false) => Ok(TaskMessage::AlreadyExists(name)),
+            Err(_) => Err(Error::Configuration(format!(
+                "Couldn't create '{name}' database. Please check your configuration."
+            ))),
+        }
+    }
+
+    /// Rails `drop` as the task runs it: remove the database and say so
+    /// (`Dropped database 'name'`). A relative SQLite file is under the config's
+    /// [`root`](DbConfig::root); its `-shm` and `-wal` files go with it.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when there was no such database, or the server refuses.
+    pub async fn drop_reported(config: &DbConfig) -> Result<TaskMessage> {
+        let name = config.database();
+        if Db::drop_database(&admin_target(config)).await? {
+            Ok(TaskMessage::Dropped(name))
+        } else {
+            Err(Error::Configuration(format!(
+                "Database '{name}' does not exist"
+            )))
+        }
+    }
+
     async fn admin(config: &DbConfig, create: bool) -> Result<()> {
+        Self::admin_with(config, create, false).await
+    }
+
+    async fn admin_with(config: &DbConfig, create: bool, force: bool) -> Result<()> {
         let url = &config.url;
         if url.starts_with("sqlite:") {
-            let file = config.database();
-            if file == ":memory:" || file.is_empty() {
+            let Some(resolved) = config.sqlite_path() else {
                 return Ok(());
-            }
-            let path = Path::new(&file);
+            };
+            let file = resolved.display().to_string();
+            let path = resolved.as_path();
             return if create {
                 if path.exists() {
                     return Err(Error::Configuration(format!(
@@ -722,7 +820,10 @@ impl DatabaseTasks {
         let sql = if create {
             format!("CREATE DATABASE {quoted}")
         } else {
-            format!("DROP DATABASE IF EXISTS {quoted}")
+            format!(
+                "DROP DATABASE IF EXISTS {quoted}{}",
+                if force { " WITH (FORCE)" } else { "" }
+            )
         };
         let r = admin
             .__execute(crate::ast::Statement {
@@ -737,6 +838,14 @@ impl DatabaseTasks {
             .await;
         admin.close().await;
         r.map(drop)
+    }
+}
+
+/// The URL a create / drop acts on: a SQLite file resolved under the config's root.
+fn admin_target(config: &DbConfig) -> String {
+    match config.sqlite_path() {
+        Some(path) => format!("sqlite://{}", path.display()),
+        None => config.url.clone(),
     }
 }
 

@@ -122,11 +122,13 @@ impl Db {
 }
 
 /// `db:purge`: drop the database and create it again, empty. `true` when it existed.
+/// Other sessions on a PostgreSQL database are ended first (Rails clears its active
+/// connections before it drops), so a pool the app still holds does not block the purge.
 ///
 /// # Errors
 /// When the URL is unusable or the server refuses.
 pub async fn purge(url: &str) -> Result<bool> {
-    let existed = Db::drop_database(url).await?;
+    let existed = Db::drop_database_forced(url).await?;
     Db::create_database(url, None).await?;
     Ok(existed)
 }
