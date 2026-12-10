@@ -12,9 +12,9 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use loco_orm::expr::{coalesce, count_of, rollup, sum};
-use loco_orm::prelude::*;
 use loco_orm::migrate::prelude::{Change, Schema};
 use loco_orm::migrate::{Migrations, Migrator};
+use loco_orm::prelude::*;
 use loco_orm::{alias, ConnectOptions, FixedClock, Isolation, Retry, TxOptions};
 use serde_json::{json, Value};
 use tokio::sync::Barrier;
@@ -767,11 +767,7 @@ async fn g47(db: &Db) -> Value {
         .await
         .unwrap();
     let third = ExchangeRate::upsert_many((8..=11).map(|n| rate!(n, "1.4000")).collect::<Vec<_>>())
-        .on_conflict((
-            ExchangeRate::base,
-            ExchangeRate::quote,
-            ExchangeRate::as_of,
-        ))
+        .on_conflict((ExchangeRate::base, ExchangeRate::quote, ExchangeRate::as_of))
         .update_all_columns()
         .run(db)
         .await
@@ -781,11 +777,7 @@ async fn g47(db: &Db) -> Value {
             ExchangeRate::base.eq("GBP") & ExchangeRate::as_of.ge(day("2030-01-01")),
         )
     };
-    let rows = mine()
-        .order_by(ExchangeRate::as_of)
-        .all(db)
-        .await
-        .unwrap();
+    let rows = mine().order_by(ExchangeRate::as_of).all(db).await.unwrap();
     let total = mine().sum(ExchangeRate::rate, db).await.unwrap();
     json!({
         "inserted": first, "ignored_batch_inserted": second, "upserted": third,
@@ -878,9 +870,7 @@ async fn g49(db: &Db) -> Value {
         .await
         .unwrap();
     plain.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
-    let cell = |(k, c, s, n): &(String, String, Option<Decimal>, i64)| {
-        json!({"kind": k, "currency": c, "sum": dec(z(*s), 4), "n": n})
-    };
+    let cell = |(k, c, s, n): &(String, String, Option<Decimal>, i64)| json!({"kind": k, "currency": c, "sum": dec(z(*s), 4), "n": n});
     let rolled = if db.dialect() == loco_orm::Dialect::Postgres {
         let mut rows = base()
             .group_by(rollup((Account::kind, Entry::currency)))
