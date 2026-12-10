@@ -2515,3 +2515,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1848 | XC | corpus app `callbacks` (18 steps): touch now runs in a transaction (after_touch, before_commit, after_commit order); around after half on inner halt needs a Finish signature change (reported) | decisions/D1848.md |
 | D1853 | XC | corpus app `replicas` (18 steps, 0 differences SQLite+PG): a read `execute` through a reading-role executor runs; gaps listed | decisions/D1853.md |
 | D1856 | XC | corpus app `counters` (18 steps, 0 differences SQLite+PG): counter_cache create/destroy/reassign, polymorphic, custom column, touch, reset_counters, update_counters | decisions/D1856.md |
+| D1859 | XC | corpus app `nested` (18 steps, 0 differences SQLite+PG): accepts_nested_attributes_for, validation errors, dependent options; gaps listed | decisions/D1859.md |
