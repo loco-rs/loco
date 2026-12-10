@@ -236,7 +236,7 @@ pub async fn dump(url: &str, path: &Path, options: &StructureDump) -> Result<()>
                     continue;
                 }
                 text.push_str(&sql);
-                text.push_str(";\n\n");
+                text.push_str(";\n");
             }
             std::fs::write(path, text).map_err(|e| failure(e.to_string()))
         }
@@ -280,6 +280,28 @@ pub async fn dump(url: &str, path: &Path, options: &StructureDump) -> Result<()>
     }
 }
 
+/// The statements of a SQLite structure file: a line ending in `;` closes a statement, except
+/// inside a `CREATE TRIGGER` body, which closes at `END;`.
+fn sqlite_statements(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    for line in text.lines() {
+        current.push_str(line);
+        current.push('\n');
+        let done = line.trim_end().ends_with(';')
+            && (!current.to_ascii_uppercase().contains("CREATE TRIGGER")
+                || line.trim_end().to_ascii_uppercase().ends_with("END;"));
+        if done {
+            out.push(std::mem::take(&mut current).trim().to_owned());
+        }
+    }
+    if !current.trim().is_empty() {
+        out.push(current.trim().to_owned());
+    }
+    out.retain(|s| s != ";");
+    out
+}
+
 /// `db:structure:load`: run the file at `path` against the database at `url`. SQLite reads a
 /// file written by [`dump`] (statements end in `;` and a blank line); PostgreSQL runs `psql`.
 ///
@@ -298,8 +320,8 @@ pub async fn load_with(url: &str, path: &Path, options: &StructureLoad) -> Resul
         Dialect::Sqlite => {
             let text = std::fs::read_to_string(path).map_err(|e| failure(e.to_string()))?;
             let db = Db::connect(url).await?;
-            for statement in text.split(";\n\n").map(str::trim).filter(|s| !s.is_empty()) {
-                if let Err(e) = raw::execute(statement).run(&db).await {
+            for statement in sqlite_statements(&text) {
+                if let Err(e) = raw::execute(&statement).run(&db).await {
                     db.close().await;
                     return Err(e);
                 }

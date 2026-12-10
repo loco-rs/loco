@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_create_schema"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_raise_create_schema_with_existing_schema"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_raise_create_schema_with_existing_schema"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_force_create_schema"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_force_create_schema"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_create_schema_if_not_exists"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_create_schema_if_not_exists"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_create_schema_raises_if_both_force_and_if_not_exists_provided"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_create_schema_raises_if_both_force_and_if_not_exists_provided"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_drop_schema"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_drop_schema"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_drop_schema_if_exists"
@@ -74,7 +74,7 @@ area = "adapters"
 ruby = "test_drop_schema_if_exists"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_habtm_table_name_with_schema"
@@ -92,7 +92,7 @@ area = "adapters"
 ruby = "test_drop_schema_with_nonexisting_schema"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_rename_schema"
@@ -101,7 +101,7 @@ area = "adapters"
 ruby = "test_rename_schema"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_rename_schema_with_nonexisting_schema"
@@ -110,7 +110,7 @@ area = "adapters"
 ruby = "test_rename_schema_with_nonexisting_schema"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_rename_schema_with_existing_target_name"
@@ -119,7 +119,7 @@ area = "adapters"
 ruby = "test_rename_schema_with_existing_target_name"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_raise_wrapped_exception_on_bad_prepare"

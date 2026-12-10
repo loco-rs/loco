@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_an_explain_query_does_not_raise_if_preventing_writes"
 class = "BasePreventWritesTest"
 kind = "test"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "base_prevent_writes__test_an_empty_transaction_does_not_raise_if_preventing_writes"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_an_empty_transaction_does_not_raise_if_preventing_writes"
 class = "BasePreventWritesTest"
 kind = "test"
-status = "deferred(prevent-writes)"
+status = "port"
 
 [[test]]
 id = "base_prevent_writes__test_preventing_writes_applies_to_all_connections_in_block"

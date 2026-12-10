@@ -11,7 +11,8 @@ area = "fixtures"
 ruby = "test_assert_queries_count"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
 
 [[test]]
 id = "assertions__query_assertions__test_assert_queries_count_any"
@@ -20,7 +21,8 @@ area = "fixtures"
 ruby = "test_assert_queries_count_any"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
 
 [[test]]
 id = "assertions__query_assertions__test_assert_no_queries"
@@ -29,7 +31,8 @@ area = "fixtures"
 ruby = "test_assert_no_queries"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
 
 [[test]]
 id = "assertions__query_assertions__test_assert_queries_match"
@@ -38,7 +41,8 @@ area = "fixtures"
 ruby = "test_assert_queries_match"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
 
 [[test]]
 id = "assertions__query_assertions__test_assert_queries_match_with_matcher"
@@ -47,7 +51,8 @@ area = "fixtures"
 ruby = "test_assert_queries_match_with_matcher"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
 
 [[test]]
 id = "assertions__query_assertions__test_assert_queries_match_when_there_are_no_queries"
@@ -56,7 +61,8 @@ area = "fixtures"
 ruby = "test_assert_queries_match_when_there_are_no_queries"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
 
 [[test]]
 id = "assertions__query_assertions__test_assert_no_queries_match"
@@ -65,7 +71,8 @@ area = "fixtures"
 ruby = "test_assert_no_queries_match"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
 
 [[test]]
 id = "assertions__query_assertions__test_assert_no_queries_match_matcher"
@@ -74,7 +81,8 @@ area = "fixtures"
 ruby = "test_assert_no_queries_match_matcher"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
 
 [[test]]
 id = "assertions__query_assertions__test_assert_queries_count_include_schema"
@@ -83,7 +91,9 @@ area = "fixtures"
 ruby = "test_assert_queries_count_include_schema"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
+dialects = ["postgres"]
 
 [[test]]
 id = "assertions__query_assertions__test_assert_no_queries_include_schema"
@@ -92,7 +102,9 @@ area = "fixtures"
 ruby = "test_assert_no_queries_include_schema"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
+dialects = ["postgres"]
 
 [[test]]
 id = "assertions__query_assertions__test_assert_queries_match_include_schema"
@@ -101,7 +113,9 @@ area = "fixtures"
 ruby = "test_assert_queries_match_include_schema"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
+dialects = ["postgres"]
 
 [[test]]
 id = "assertions__query_assertions__test_assert_no_queries_match_include_schema"
@@ -110,4 +124,6 @@ area = "fixtures"
 ruby = "test_assert_no_queries_match_include_schema"
 class = "ActiveRecord::Assertions::QueryAssertionsTest"
 kind = "def"
-status = "na(R13)"
+status = "port"
+decision = "D2705"
+dialects = ["postgres"]
