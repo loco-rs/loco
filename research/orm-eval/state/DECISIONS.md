@@ -2122,3 +2122,5 @@ Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name c
 Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files error-free (50%; a doubled `#[derive]` in the shared common.rs also blocked the target). Causes: derives on `#[db_enum]` (E0119), `kinds_on` is an iterator, `having` after `select`, `from_db`/`find_by` return `Option`, `Error::NotFound` is a struct variant, `Timestamp::now`, `delete`/`change` consume. Fixes: guide notes for each (basics, querying §having). After repair 11/12; t10 left failing: it assumes `#[soft_delete]`, which the guide marks planned. TARGET (>=85% first try) NOT met on this set; the guide-only agent hits Option/struct-variant/derive details the compiler already names but the guide did not state.
 | D780 | IN | nullable array elements Vec<Option<T>> | decisions/D780.md |
 | D781 | IN | two-dimensional arrays Vec<Vec<T>> via binary decode | decisions/D781.md |
+| D782 | IN | native PG enum column #[db_enum(native = "type")] | decisions/D782.md |
+| D783 | IN | native enum arrays Vec<Mood> / Vec<Option<Mood>> | decisions/D783.md |

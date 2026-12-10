@@ -73,6 +73,7 @@ pub(super) fn accepts(bind: &Bind, ty: &str) -> bool {
                 Element::Timestamp => "timestamp with time zone[]",
                 Element::Decimal => "numeric[]",
                 Element::Json => "jsonb[]",
+                Element::Enum(..) => return false,
             }
         }
     }
@@ -239,6 +240,7 @@ fn array_element(out: &mut String, element: Element, item: &Bind) -> Option<()> 
         (Element::BigInt, Bind::I64(v)) => write!(out, "{v}").ok()?,
         (Element::Double, Bind::F64(v)) => float(out, *v),
         (Element::Uuid, Bind::Uuid(v)) => write!(out, "{}", v.hyphenated()).ok()?,
+        (Element::Enum(..), _) => return None,
         (Element::Json, Bind::Json(v)) => {
             let text = v.to_string();
             if text.contains('\0') {

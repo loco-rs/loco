@@ -9817,9 +9817,41 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             quote!(row.get_string(index)?),
         ),
     };
+    // A native enum is also an array element: `Vec<Mood>` is `mood[]` (D783).
+    let array_item = native.as_ref().map(|ty| {
+        quote! {
+            impl #p::ArrayItem for #name {
+                const ELEMENT: #p::Element = #p::Element::Enum(#ty, ::core::concat!(#ty, "[]"));
+                fn decode_array(
+                    row: &#p::Row,
+                    index: usize,
+                ) -> #p::Result<::core::option::Option<::std::vec::Vec<Self>>> {
+                    let Some(items) = row.get_array_nullable(index, <Self as #p::ArrayItem>::ELEMENT)? else {
+                        return ::core::result::Result::Ok(::core::option::Option::None);
+                    };
+                    let mut out = ::std::vec::Vec::with_capacity(items.len());
+                    for item in items {
+                        match item.as_ref().and_then(<Self as #p::SqlType>::from_bind) {
+                            ::core::option::Option::Some(value) => out.push(value),
+                            ::core::option::Option::None => {
+                                return ::core::result::Result::Err(#p::Error::Decode {
+                                    model: "",
+                                    column: ::std::format!("#{}", index),
+                                    message: ::std::format!("not a value of `{}`", #name_text),
+                                })
+                            }
+                        }
+                    }
+                    ::core::result::Result::Ok(::core::option::Option::Some(out))
+                }
+            }
+        }
+    });
     Ok(quote! {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         #item
+
+        #array_item
 
         impl #p::DbEnum for #name {
             const VALUES: &'static [&'static str] = &[#(#stored,)*];

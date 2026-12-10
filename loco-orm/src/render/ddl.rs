@@ -138,7 +138,7 @@ fn array_literal(items: &[Bind]) -> Result<String> {
             Bind::Decimal(v) => write!(out, "{v}"),
             Bind::NaiveDateTime(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f")),
             Bind::Timestamp(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f+00")),
-            Bind::Text(v) => {
+            Bind::Text(v) | Bind::Enum(_, v) => {
                 out.push('"');
                 for c in v.chars() {
                     if matches!(c, '"' | '\\') {

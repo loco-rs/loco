@@ -8522,3 +8522,19 @@ pub struct Grid {
 }
 Grid::new().cells(vec![vec![1, 2], vec![3, 4]]).create(&db).await?;
 ```
+
+## 436. Native PostgreSQL enums (D782, D783)
+
+`#[db_enum(native = "mood")]` maps the enum onto a PostgreSQL `CREATE TYPE mood AS ENUM (...)`
+column. Writes cast to the type (`$1::mood`), so INSERT, UPDATE and `eq`/`in_list` filters work;
+reads decode the label. On SQLite the same model stores text. `Vec<Mood>` and `Vec<Option<Mood>>`
+are `mood[]` columns. Create the type in a migration: the ORM does not issue `CREATE TYPE`.
+
+```rust,ignore
+#[db_enum(native = "mood")]
+pub enum Mood { Happy, Sad }
+
+#[model(table = "people")]
+pub struct Person { pub id: Id<Person>, pub mood: Mood, pub past: Vec<Mood> }
+Person::filter(Person::mood.eq(Mood::Sad)).all(&db).await?;
+```

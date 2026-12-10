@@ -416,6 +416,7 @@ fn array_type(element: Element) -> &'static str {
         Element::Timestamp => "timestamptz[]",
         Element::Decimal => "numeric[]",
         Element::Json => "jsonb[]",
+        Element::Enum(_, array) => array,
     }
 }
 
@@ -455,7 +456,7 @@ fn array_literal(items: &[Bind]) -> Result<String> {
                 out.push('"');
                 Ok(())
             }
-            Bind::Text(v) => {
+            Bind::Text(v) | Bind::Enum(_, v) => {
                 out.push('"');
                 for c in v.chars() {
                     if matches!(c, '"' | '\\') {

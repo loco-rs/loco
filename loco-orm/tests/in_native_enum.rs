@@ -71,3 +71,48 @@ async fn sqlite_stores_text() {
         .unwrap();
     exercise(&db).await;
 }
+
+#[model(table = "in_mood_sets")]
+pub struct MoodSet {
+    pub id: Id<MoodSet>,
+    pub moods: Vec<Mood>,
+    pub gaps: Vec<Option<Mood>>,
+}
+
+#[tokio::test]
+async fn postgres_native_enum_arrays() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return;
+    };
+    let db = Db::connect(&url).await.unwrap();
+    for sql in [
+        "DROP TABLE IF EXISTS in_mood_sets",
+        "DROP TYPE IF EXISTS in_mood CASCADE",
+        "CREATE TYPE in_mood AS ENUM ('happy', 'sad')",
+        "CREATE TABLE in_mood_sets (id bigserial PRIMARY KEY, moods in_mood[] NOT NULL, \
+         gaps in_mood[] NOT NULL)",
+    ] {
+        raw::execute(sql).run(&db).await.unwrap();
+    }
+    let row = MoodSet::new()
+        .moods(vec![Mood::Sad, Mood::Happy])
+        .gaps(vec![Some(Mood::Happy), None])
+        .create(&db)
+        .await
+        .unwrap();
+    let found = MoodSet::find(row.id, &db).await.unwrap();
+    assert_eq!(found.moods, vec![Mood::Sad, Mood::Happy]);
+    assert_eq!(found.gaps, vec![Some(Mood::Happy), None]);
+    let empty = MoodSet::new()
+        .moods(vec![])
+        .gaps(vec![])
+        .create(&db)
+        .await
+        .unwrap();
+    assert!(MoodSet::find(empty.id, &db).await.unwrap().moods.is_empty());
+    raw::execute("DROP TABLE in_mood_sets")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute("DROP TYPE in_mood").run(&db).await.unwrap();
+}

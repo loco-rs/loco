@@ -156,6 +156,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Timestamp => query.bind(None::<Vec<Timestamp>>),
                     Element::Decimal => query.bind(None::<Vec<Decimal>>),
                     Element::Json => query.bind(None::<Vec<serde_json::Value>>),
+                    Element::Enum(..) => query.bind(None::<Vec<String>>),
                 },
             },
             Bind::Bool(v) => query.bind(v),
@@ -217,6 +218,11 @@ fn prepare(statement: Statement) -> Result<Query> {
                     Element::Timestamp => typed!(Timestamp, Timestamp),
                     Element::Decimal => typed!(Decimal, Decimal),
                     Element::Json => typed!(Json, serde_json::Value),
+                    Element::Enum(..) => {
+                        return Err(Error::Configuration(
+                            "an enum array reached the driver without its cast".to_owned(),
+                        ))
+                    }
                 }
             }
             Bind::Unencodable(message) => return Err(Error::Configuration(message)),
@@ -409,6 +415,24 @@ pub(super) fn get_array_nullable(
         Element::Timestamp => read!(Timestamp, Bind::Timestamp),
         Element::Decimal => read!(Decimal, Bind::Decimal),
         Element::Json => read!(serde_json::Value, Bind::Json),
+        Element::Enum(ty, _) => {
+            let Some(bytes) = get_raw(row, index)? else {
+                return Ok(None);
+            };
+            let bad = || fail(index, "malformed enum array");
+            let (_, items) = crate::types::parse_pg_binary_array(&bytes).ok_or_else(bad)?;
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                out.push(match item {
+                    None => None,
+                    Some(label) => Some(Bind::Enum(
+                        ty,
+                        String::from_utf8(label.to_vec()).map_err(|_| bad())?,
+                    )),
+                });
+            }
+            Some(out)
+        }
     })
 }
 

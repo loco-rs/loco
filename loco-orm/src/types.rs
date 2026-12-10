@@ -70,6 +70,8 @@ pub enum Element {
     Decimal,
     /// `jsonb[]` (a `json[]` column reads and takes the same values).
     Json,
+    /// A native enum type's array: the type name and its array type name (`mood`, `mood[]`).
+    Enum(&'static str, &'static str),
 }
 
 /// A value sent to the database with a statement.
