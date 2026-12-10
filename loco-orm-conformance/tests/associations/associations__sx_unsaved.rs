@@ -10,11 +10,10 @@
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::a5::{Client, Firm};
 use loco_orm_conformance::ar::assoc::f1::{Author, Post};
-use loco_orm_conformance::ar::hm::HmAuthor;
 use loco_orm_conformance::ar::assoc::i1::{Human, Interest};
 use loco_orm_conformance::ar::assoc::i2::{Subscriber, Subscription};
-use loco_orm_conformance::ar::assoc::j1::Tagging;
 use loco_orm_conformance::ar::cr::CrPost;
+use loco_orm_conformance::ar::hm::HmAuthor;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::e::Essay;
 
@@ -104,10 +103,8 @@ async fn associations__has_many_associations__test_transactions_when_adding_to_n
     let cx = Cx::new(FIRMS).await;
     let _tx = cx.tx().await;
     let (_, sql) = capture(async {
-        Graph::create(Firm::new()).has_many(
-            Firm::clients_of_firm,
-            Client::new().name("Natural Company"),
-        )
+        Graph::create(Firm::new())
+            .has_many(Firm::clients_of_firm, Client::new().name("Natural Company"))
     })
     .await;
     check("L1111", &sql.statements.len());
@@ -190,7 +187,11 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
     let cx = Cx::new(INVERSE_FIXTURES).await;
     let tx = cx.tx().await;
     let human = Human::new().create(&tx).await.unwrap();
-    let interest = Interest::new().human_id(human.id).create(&tx).await.unwrap();
+    let interest = Interest::new()
+        .human_id(human.id)
+        .create(&tx)
+        .await
+        .unwrap();
     let child = human
         .related(Human::interests)
         .with_owner(Interest::human, &human)
@@ -209,7 +210,14 @@ async fn associations__inverse_associations__test_find_on_child_instances_with_i
     let human = Human::new().create(&tx).await.unwrap();
     let mut ids = Vec::new();
     for _ in 0..2 {
-        ids.push(Interest::new().human_id(human.id).create(&tx).await.unwrap().id);
+        ids.push(
+            Interest::new()
+                .human_id(human.id)
+                .create(&tx)
+                .await
+                .unwrap()
+                .id,
+        );
     }
     let children = human
         .related(Human::interests)
@@ -224,10 +232,6 @@ async fn associations__inverse_associations__test_find_on_child_instances_with_i
 }
 
 // ---- join_model_test.rb -----------------------------------------------------------------------
-
-/// The fixture tagging with no `taggable_type` (`taggable_type IS NULL`; the `morph_to` owns no
-/// column to filter on, so the row is named by its id).
-const NIL_TAGGING: i64 = 5;
 
 const JOIN_FIXTURES: &[&str] = &[
     "posts",
@@ -261,4 +265,22 @@ async fn associations__join_model__test_has_many_through_with_custom_primary_key
         .all(&tx)
         .await;
     check("L329", &relation("Author", &authors));
+}
+
+/// `Preloader.new(records: [Post.new(author: a), Post.new], associations: :author).call` runs
+/// nothing: a post that is not stored has no key to read an author by, so each of the two
+/// reads is empty and sends no statement.
+#[tokio::test]
+async fn associations__test_preload_with_unpersisted_records_no_ops() {
+    let cx = Cx::new(JOIN_FIXTURES).await;
+    let tx = cx.tx().await;
+    let (found, sql) = capture(async {
+        let with_author = Post::new().related(Post::author).first(&tx).await;
+        let without_author = Post::new().related(Post::author).first(&tx).await;
+        (with_author, without_author)
+    })
+    .await;
+    check("L1444", &sql.statements.len());
+    assert!(found.0.unwrap().is_none());
+    assert!(found.1.unwrap().is_none());
 }

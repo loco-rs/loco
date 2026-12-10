@@ -2026,3 +2026,6 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D972 | RF | ignore_case encrypted attributes: IgnoreCase<Folded, Original> pair over the original_* column | decisions/D972.md |
 | D973 | RF | encryption row tests: message, properties, serializer, support_unencrypted_data | decisions/D973.md |
 | D693 | EA | schema_search_path (ConnectOptions + Schema::set_schema_search_path) and qualified column keys (typed, already worked); schema_test rows stay deferred for want of a PG trace | decisions/D693.md |
+| D1111 | SX | unsaved-owner rows (11): create-shape reads, Graph collects, empty belongs_to read; no new API | decisions/D1111.md |
+| D1112 | SX | inverse on related find (2): related(..).with_owner(..).find/find_many | decisions/D1112.md |
+| D1113 | SX | custom-pk has_many source row; polymorphic-preload rows left to AH (dup-check) | decisions/D1113.md |

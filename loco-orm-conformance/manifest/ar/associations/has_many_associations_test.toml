@@ -22,8 +22,8 @@ area = "associations"
 ruby = "test_custom_primary_key_on_new_record_should_fetch_with_query"
 class = "HasManyAssociationsTestPrimaryKeys"
 kind = "def"
-status = "deferred(unsaved-owner)"
-decision = "D115"
+status = "port"
+decision = "D1111"
 tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
@@ -33,8 +33,8 @@ area = "associations"
 ruby = "test_association_primary_key_on_new_record_should_fetch_with_query"
 class = "HasManyAssociationsTestPrimaryKeys"
 kind = "def"
-status = "deferred(unsaved-owner)"
-decision = "D115"
+status = "port"
+decision = "D1111"
 tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
@@ -84,8 +84,8 @@ area = "associations"
 ruby = "test_blank_custom_primary_key_on_new_record_should_not_run_queries"
 class = "HasManyAssociationsTestPrimaryKeys"
 kind = "def"
-status = "deferred(unsaved-owner)"
-decision = "D115"
+status = "port"
+decision = "D1111"
 tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
@@ -705,8 +705,8 @@ area = "associations"
 ruby = "test_belongs_to_with_new_object"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
-decision = "D115"
+status = "port"
+decision = "D1111"
 tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
@@ -1065,8 +1065,8 @@ area = "associations"
 ruby = "test_transactions_when_adding_to_new_record"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
-decision = "D115"
+status = "port"
+decision = "D1111"
 tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
@@ -1529,8 +1529,8 @@ area = "associations"
 ruby = "test_transaction_when_deleting_new_record"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
-decision = "D115"
+status = "port"
+decision = "D1111"
 tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
@@ -1976,8 +1976,8 @@ area = "associations"
 ruby = "test_included_in_collection_for_new_records"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
-decision = "D115"
+status = "port"
+decision = "D1111"
 tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
@@ -2062,8 +2062,8 @@ area = "associations"
 ruby = "test_transactions_when_replacing_on_new_record"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "deferred(unsaved-owner)"
-decision = "D115"
+status = "port"
+decision = "D1111"
 tags = ["was:na(R09)", "was:na(R18)"]
 
 [[test]]
