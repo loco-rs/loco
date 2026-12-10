@@ -860,3 +860,5 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 - D1613 (CO): a range with an `infinity` timestamp or date bound (`'[-infinity,infinity]'::tsrange`) reads back as a typed decode error, not a value: `PgRange<T>` holds chrono values, which cannot be infinite. Single infinite instants work through `Infinitable<T>` columns; infinite range bounds are not modelled.
 
 - D1614 (CO): the D1613 infinite-range-bound gap is closed: use `PgRange<Infinitable<T>>`; a finite `PgRange<T>` still errors on an infinite bound.
+
+- D1616 (CO): range/multirange queue closed. Residual deferred(pg-range) rows (tz-aware range attributes, Ruby-literal schema dumps, Ruby string coercion) are Ruby-layer semantics with no typed analogue; coordinator may mark them `n/a` in the manifest (not done here per D960).

@@ -229,16 +229,17 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
     let pg = dialect == Dialect::Postgres;
     // Rails raises `ArgumentError` for a precision no timestamp type has (D266).
     if let Precision::Digits(n @ 7..) = precision
-        && matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime) {
-            return Err(Error::Configuration(format!(
-                "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
-                match (ty, pg) {
-                    (ColType::Time, _) => "time",
-                    (_, true) => "timestamp",
-                    (_, false) => "datetime",
-                }
-            )));
-        }
+        && matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime)
+    {
+        return Err(Error::Configuration(format!(
+            "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
+            match (ty, pg) {
+                (ColType::Time, _) => "time",
+                (_, true) => "timestamp",
+                (_, false) => "datetime",
+            }
+        )));
+    }
     let digits = |default: Option<u32>| match precision {
         Precision::Default => default,
         Precision::Unset => None,
@@ -1211,6 +1212,29 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 "CREATE TYPE {} AS ({})",
                 quote_table(name),
                 list.join(", ")
+            )]
+        }
+        DdlOp::CreateRangeType {
+            name,
+            subtype,
+            subtype_diff,
+            collation,
+        } => {
+            pg_only("create_range_type", dialect)?;
+            let mut opts = vec![format!(
+                "subtype = {}",
+                type_sql(subtype, Precision::Default, dialect)?
+            )];
+            if let Some(f) = subtype_diff {
+                opts.push(format!("subtype_diff = {f}"));
+            }
+            if let Some(c) = collation {
+                opts.push(format!("collation = {}", quote(c)));
+            }
+            vec![format!(
+                "CREATE TYPE {} AS RANGE ({})",
+                quote_table(name),
+                opts.join(", ")
             )]
         }
         DdlOp::DropType { name } => {
