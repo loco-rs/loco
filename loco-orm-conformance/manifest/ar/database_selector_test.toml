@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/database_selector_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "database_selector__test_empty_session"

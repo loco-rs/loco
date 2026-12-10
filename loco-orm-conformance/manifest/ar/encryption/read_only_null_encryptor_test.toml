@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/encryption/read_only_null_encryptor_test.rb"
 area = "encryption"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "encryption__read_only_null_encryptor__test_decrypt_returns_the_encrypted_message"

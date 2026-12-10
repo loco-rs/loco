@@ -381,6 +381,8 @@ struct ModelArgs {
     default_eager: Vec<Ident>,
     /// `#[model(strict_loading_by_default)]` (Rails `self.strict_loading_by_default = true`, D1345).
     strict_by_default: bool,
+    /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`, D2114).
+    n_plus_one: bool,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
     params: bool,
     /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
@@ -634,6 +636,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         default_load: Vec::new(),
         default_eager: Vec::new(),
         strict_by_default: false,
+        n_plus_one: false,
         params: false,
         implicit: Vec::new(),
         implicit_only: false,
@@ -743,6 +746,22 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
             ("params", Meta::Path(_)) => out.params = true,
+            ("strict_loading_mode", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(mode),
+                    ..
+                }) if mode.value() == "n_plus_one_only" => out.n_plus_one = true,
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(mode),
+                    ..
+                }) if mode.value() == "all" => out.n_plus_one = false,
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`strict_loading_mode` takes \"all\" or \"n_plus_one_only\"",
+                    ))
+                }
+            },
             ("strict_loading_by_default", Meta::Path(_)) => out.strict_by_default = true,
             ("strict_loading_by_default", Meta::NameValue(pair)) => match &pair.value {
                 Expr::Lit(syn::ExprLit {
@@ -1832,6 +1851,9 @@ struct FieldInfo {
     /// `#[column(default_function)]`: the database fills the column with a function or a sequence
     /// (a nil assigned to it is no change and is left out of the `INSERT`).
     default_function: bool,
+    /// `#[column(stored(color, size))]` (Rails `store_accessor` / `store accessors:`): the keys of a
+    /// store column, listed by `Model::stored_attributes()` (D2115).
+    stored: Vec<String>,
     managed: bool,
     /// The managed timestamp this field is, when it is one.
     stamp: Option<Stamp>,
@@ -2836,6 +2858,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut key_attr = false;
     let mut has_default = false;
     let mut default_function = false;
+    let mut stored: Vec<String> = Vec::new();
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
     let mut normalize_nil = false;
@@ -2874,6 +2897,11 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     ("default_function", Meta::Path(_)) => {
                         has_default = true;
                         default_function = true;
+                    }
+                    ("stored", Meta::List(list)) => {
+                        let keys =
+                            list.parse_args_with(Punctuated::<Ident, Token![,]>::parse_terminated)?;
+                        stored.extend(keys.iter().map(std::string::ToString::to_string));
                     }
                     ("readonly", Meta::Path(_)) => readonly = true,
                     ("generated", Meta::Path(_)) => gen_col = true,
@@ -3332,6 +3360,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         key_attr,
         has_default: has_default || lock_version || gen_col,
         default_function,
+        stored,
         managed,
         stamp,
         lock_version,
@@ -3864,6 +3893,8 @@ struct Generator<'a> {
     default_load: Vec<Ident>,
     default_eager: Vec<Ident>,
     strict_by_default: bool,
+    /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`, D2114).
+    n_plus_one: bool,
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
@@ -3942,7 +3973,8 @@ impl<'a> Generator<'a> {
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
             default_eager: args.default_eager.clone(),
-            strict_by_default: args.strict_by_default,
+            strict_by_default: args.strict_by_default && !args.n_plus_one,
+            n_plus_one: args.strict_by_default && args.n_plus_one,
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
@@ -7597,6 +7629,15 @@ impl<'a> Generator<'a> {
                     }
                 }
 
+                impl __ser_head for #p::LooseMark {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+
                 /// Every loaded thing of a load list, as fields.
                 #[doc(hidden)]
                 pub trait __ser_set: #p::LoadSet<#model> {
@@ -9056,6 +9097,15 @@ impl<'a> Generator<'a> {
             let alias = format_ident!("{}", alias);
             consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
         }
+        let stored_attrs = self
+            .fields
+            .iter()
+            .filter(|f| !f.stored.is_empty())
+            .map(|f| {
+                let name = f.ident.to_string();
+                let keys = &f.stored;
+                quote! { (#name, &[#(#keys),*] as &'static [&'static str]) }
+            });
         let relation_infos = self.relations.iter().map(|r| {
             let name = &r.name;
             quote! { #krate::RelationInfo::describe(Self::#name) }
@@ -9466,8 +9516,31 @@ impl<'a> Generator<'a> {
         });
         let normalize_impl = (!normalize_fns.is_empty())
             .then(|| quote! { impl #model { #(#normalize_fns)* } #(#normalize_cmp)* });
+        // `strict_loading_by_default` with `strict_loading_mode = "n_plus_one_only"` (D2114): a plain
+        // record lazy-loads, and the rows a `has_many` reads come back strict (`NPlusOneRecord`).
+        // The inherent methods shadow `Record`'s, so the mode applies to `row.related(..)` of the model.
+        let n_plus_one_impl = self.n_plus_one.then(|| {
+            quote! {
+                impl #model {
+                    /// The mode's `related`: reads any association; a collection comes back strict.
+                    pub fn related<R>(&self, relation: R) -> <R::Card as #krate::__private::Cardinality>::RowsInN<R>
+                    where
+                        R: #krate::__private::Relation<Source = #model>,
+                    {
+                        #krate::__private::NPlusOneRecord(self).related(relation)
+                    }
+
+                    /// Rails `strict_loading?`: a row of this model is strict-loading (`n_plus_one_only`).
+                    #[must_use]
+                    pub const fn is_strict_loading(&self) -> bool {
+                        true
+                    }
+                }
+            }
+        });
         quote! {
             #normalize_impl
+            #n_plus_one_impl
             #(#tokens)*
 
             #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
@@ -9480,6 +9553,12 @@ impl<'a> Generator<'a> {
                 /// `reflect_on_all_associations`), in declaration order.
                 pub fn relation_infos() -> ::std::vec::Vec<#krate::RelationInfo> {
                     ::std::vec![#(#relation_infos),*]
+                }
+
+                /// The keys of every store column, by column field in declaration order (Rails
+                /// `stored_attributes`): the keys named in `#[column(stored(..))]`.
+                pub fn stored_attributes() -> ::std::vec::Vec<(&'static str, &'static [&'static str])> {
+                    ::std::vec![#(#stored_attrs),*]
                 }
 
                 #create
@@ -10957,6 +11036,23 @@ impl<'a> Generator<'a> {
         let loaded = &self.loaded;
         let loaded_name = loaded.to_string();
         let mut accessors = Vec::new();
+        // `reload` reads by key: a keyless model has none (Rails: no primary key, no reload).
+        let reload_impl = self.has_key().then(|| {
+            quote! {
+            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                /// Rails `reload`: the row read again. The strict-loading mark stays and what was
+                /// preloaded goes (Rails clears the association cache), so the record comes back
+                /// strict with nothing loaded.
+                pub async fn reload<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
+                    let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
+                    ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
+                }
+            }
+            }
+        });
 
         for relation in self.relations {
             let name = &relation.name;
@@ -11048,6 +11144,23 @@ impl<'a> Generator<'a> {
             }
         });
 
+        // Rails `reload` on a strict row: only for a model with a key (a keyless one has no row to read again).
+        let reload_impl = self.has_key().then(|| {
+            quote! {
+            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                    /// Rails `reload`: the row read again. The strict-loading mark stays and what was
+                    /// preloaded goes (Rails clears the association cache), so the record comes back
+                    /// strict with nothing loaded.
+                    pub async fn reload<E: #p::Executor>(
+                        &self,
+                        db: &E,
+                    ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
+                        let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
+                        ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
+                    }
+                }
+            }
+        });
         quote! {
             /// A record together with the relations the query loaded. It dereferences
             /// to the record; each loaded relation has an accessor. Name it through
@@ -11167,6 +11280,12 @@ impl<'a> Generator<'a> {
                     #loaded { model: self.model, values: ((), self.values) }
                 }
 
+                /// This record with strict loading switched off (Rails `strict_loading!(false)`, D2114).
+                #[must_use]
+                pub fn strict_loading_off(self) -> #loaded<(#p::LooseMark, L)> {
+                    #loaded { model: self.model, values: ((), self.values) }
+                }
+
                 /// This record in `strict_loading!(mode: :n_plus_one_only)` (D1907).
                 #[must_use]
                 pub fn strict_loading_n_plus_one(self) -> #p::NPlusOneRecord<Self> {
@@ -11205,18 +11324,7 @@ impl<'a> Generator<'a> {
                 #(#accessors)*
             }
 
-            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
-                /// Rails `reload`: the row read again. The strict-loading mark stays and what was
-                /// preloaded goes (Rails clears the association cache), so the record comes back
-                /// strict with nothing loaded.
-                pub async fn reload<E: #p::Executor>(
-                    &self,
-                    db: &E,
-                ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
-                    let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
-                    ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
-                }
-            }
+            #reload_impl
         }
     }
 

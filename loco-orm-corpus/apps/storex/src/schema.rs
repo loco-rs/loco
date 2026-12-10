@@ -56,7 +56,9 @@ pub struct Options {
 pub struct Account {
     pub id: Id<Account>,
     pub name: String,
+    #[column(stored(color, size))]
     pub settings: Option<AsText<Serialized<Settings>>>,
+    #[column(stored(language, sound))]
     pub options: Option<Json<Options>>,
     pub extras: Option<AsText<Serialized<Map>>>,
 }

@@ -1801,3 +1801,25 @@ An integer enum's key is the snake_case variant name, as before. Rails' generate
 ## 558. A store that clears to NULL: `AsText<Serialized<T>>` (XB, D2113)
 
 Rails' `store :settings, coder: JSON` dumps an empty store as NULL. A typed store is `Option<AsText<Serialized<Settings>>>` (a text column) or `Option<Json<Options>>` (a json column, `store_accessor`): `Serialized<T>` writes `T::default()` as NULL and reads NULL as `T::default()`. A key is `Key::text_serialized(Account::settings, |s| s.color.clone())` (text) or `Key::new(Account::options, |o| ..)` (json), and its dirty forms (`will_save_change_to_key`, `attribute_change_key`, `saved_key_change`, ..) are `color_changed?`, `color_change`, `saved_change_to_color`. `Key::text_json` is the key of an `AsText<Json<T>>` column, which keeps `{}`. A store with arbitrary keys is `AsText<Serialized<Map>>`. `loco-orm-corpus/apps/storex` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 561. `stored_attributes` and reading a store by key (XB, D2115)
+
+`#[column(stored(color, size))]` on a store column names its keys (Rails `store :settings, accessors: [:color, :size]` / `store_accessor :options, :language`); `Account::stored_attributes()` answers the list, `[("settings", ["color", "size"]), ..]`, in declaration order, like Rails' `stored_attributes`. The `Stored` trait (in the prelude) reads a store by key name, the counterpart of `record.settings[:color]` (a typed store has one spelling of a key, so symbol/string indifference is the `&str`): `account.settings.stored("color")` is the JSON value or `None` (absent, null, or a NULL store), and `stored_keys()` lists the keys the document holds. It works on `Serialized<T>`, `AsText<..>`, `Json<T>` and an `Option` of them. `loco-orm-corpus/apps/storex` (Z06) matches ActiveRecord on SQLite and PostgreSQL.
+
+## 564. `DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names (XI, D2803)
+
+`attribute :price, :decimal, precision: 5, scale: 2`, `:boolean`, `:date` and `:json` over a column are `Attr<T>` fields of these types:
+
+| Rails | loco-orm | casts |
+|---|---|---|
+| `:decimal, precision: P, scale: S` | `Attr<DecimalAttr<P, S>>` | an integer or text is exact; a float first to `P` significant digits (at most 16); then half up to the scale (`"12.345"` is `12.35`, `"abc"` is `0`, `""` is nil) |
+| `:boolean` | `Attr<BooleanAttr>` | `0 f F false FALSE off OFF` and the integer 0 are false, `""` is nil, anything else true (`0.0` and `BigDecimal(0)` are true: Rails tests a Set) |
+| `:date` | `Attr<DateAttr>` | `cast::date` (ISO, `YYYY/MM/DD`, `DD/MM/YYYY`, `YYYYMMDD`, `D Mon YYYY`), a time keeps its day, an impossible date is nil |
+| `:json` over text | `Attr<JsonAttr>` | a value is the document it encodes (a string stays a string); the column holds its JSON text; text that is not JSON reads as `null`; key order is no change |
+
+**An attribute default is a change.** `#[column(initial = f)]` on a column the database does not fill (no `default`) is `attribute :x, default: ..`: the new
+record's `changes` list it from NULL to the default, as Rails' `Post.new.changed` does. With `#[column(default, initial = f)]` the default is the database's and
+equal values are not a change (as before).
+
+Not mirrored: Rails' `:date` returns an Integer assigned to it unchanged (`born = 20260304`); a typed `Date` cannot hold it.
+`loco-orm/tests/xi_attr_builtin.rs` runs this on SQLite and Postgres; the corpus app `attrtypes2` (12 steps) diffs it against ActiveRecord.

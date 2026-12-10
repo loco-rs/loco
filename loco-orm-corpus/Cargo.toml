@@ -698,6 +698,10 @@ name = "i18nerr2"
 path = "apps/i18nerr2/src/main.rs"
 
 [[bin]]
+name = "cpkx2"
+path = "apps/cpkx2/src/main.rs"
+
+[[bin]]
 name = "enumprefix"
 path = "apps/enumprefix/src/main.rs"
 
@@ -729,3 +733,20 @@ path = "apps/storex/src/main.rs"
 [[bin]]
 name = "touchx"
 path = "apps/touchx/src/main.rs"
+
+[[bin]]
+[[bin]]
+name = "eagerx"
+path = "apps/eagerx/src/main.rs"
+
+[[bin]]
+name = "transactionsx3"
+path = "apps/transactionsx3/src/main.rs"
+
+[[bin]]
+name = "calcx3"
+path = "apps/calcx3/src/main.rs"
+
+[[bin]]
+name = "attrtypes2"
+path = "apps/attrtypes2/src/main.rs"
