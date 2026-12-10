@@ -72,7 +72,18 @@ async fn ck02(db: &Db) -> Value {
         .touch_at(when, db)
         .await
         .unwrap();
-    json!({"touched": keys(&touched), "before": before, "updated": keys(&updated), "versioned_touched": keys(&vt)})
+    // A row whose `updated_at` is NULL: an update stamps it, and the key follows.
+    let blank_before = keys(&Note::find(nid(5), db).await.unwrap());
+    let blank = Note::find(nid(5), db)
+        .await
+        .unwrap()
+        .change()
+        .title("epsilon2")
+        .update(db)
+        .await
+        .unwrap();
+    json!({"touched": keys(&touched), "before": before, "updated": keys(&updated), "versioned_touched": keys(&vt),
+           "blank_before": blank_before, "blank_updated": keys(&blank)})
 }
 
 /// CK03: collection keys.
@@ -126,7 +137,8 @@ async fn ck07(db: &Db) -> Value {
         .map(|n| json!([
             n.id.into_inner(),
             n.title,
-            n.updated_at.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()
+            n.updated_at
+                .map(|u| u.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string())
         ]))
         .collect::<Vec<_>>())
 }
