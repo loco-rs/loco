@@ -75,6 +75,11 @@ impl Callbacks for Part {
     }
 }
 
+/// Ruby's `inspect` of an optional integer.
+fn show(v: Option<i32>) -> String {
+    v.map_or_else(|| "nil".to_owned(), |n| n.to_string())
+}
+
 fn squish(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -168,6 +173,31 @@ impl Callbacks for Widget {
             })
             .after_save(|_| {
                 log("as");
+                Ok(())
+            })
+            .after_save_changes(|_, saved| {
+                if !saved.changed(Widget::qty) {
+                    log("as:qty_same");
+                }
+                Ok(())
+            })
+            .after_save_changes(|_, saved| {
+                if let Some((was, now)) = saved.change(Widget::qty) {
+                    log(&format!("as:qty:{}->{}", show(was), show(now)));
+                }
+                Ok(())
+            })
+            .after_save_changes(|_, saved| {
+                let mut keys = saved.columns();
+                keys.sort_unstable();
+                log(&format!("as:keys={}", keys.join(",")));
+                Ok(())
+            })
+            .after_update_changes(|_, saved| {
+                log(&format!(
+                    "au:before_qty={}",
+                    show(saved.before(Widget::qty))
+                ));
                 Ok(())
             })
             .before_destroy(|row| {

@@ -37,6 +37,105 @@ pub type BeforeKids<M> =
 pub type Before<M> = Box<dyn Fn(&mut Draft<'_, M>) -> Result<()> + Send + Sync>;
 /// A callback that sees the stored row.
 pub type After<M> = Box<dyn Fn(&M) -> Result<()> + Send + Sync>;
+/// An `after_create` / `after_update` / `after_save` callback: the stored row and what the write changed.
+pub type AfterWrite<M> = Box<dyn Fn(&M, &SavedChanges<'_, M>) -> Result<()> + Send + Sync>;
+
+/// What the last write changed (Rails `saved_changes`, `saved_change_to_<attr>?`,
+/// `attribute_before_last_save`), read in `after_create` / `after_update` / `after_save`.
+/// A create compares every column with NULL (Rails' attributes before the first save are nil);
+/// an update compares the stored row before the write with the row after it.
+pub struct SavedChanges<'a, M: Model> {
+    before: Option<&'a [crate::types::Bind]>,
+    after: Vec<crate::types::Bind>,
+    _model: std::marker::PhantomData<fn() -> M>,
+}
+
+impl<'a, M: Model> SavedChanges<'a, M> {
+    fn new(before: Option<&'a [crate::types::Bind]>, after: Vec<crate::types::Bind>) -> Self {
+        Self {
+            before,
+            after,
+            _model: std::marker::PhantomData,
+        }
+    }
+
+    fn at(column: &str) -> Option<usize> {
+        M::COLUMNS.iter().position(|c| c.name == column)
+    }
+
+    fn was(&self, at: usize) -> Option<crate::types::Bind> {
+        match self.before {
+            Some(before) => before.get(at).cloned(),
+            None => Some(crate::types::Bind::Null(M::COLUMNS[at].logical)),
+        }
+    }
+
+    fn differs(&self, at: usize) -> bool {
+        let now = self.after.get(at);
+        match (self.was(at), now) {
+            (Some(was), Some(now)) => {
+                let null = |b: &crate::types::Bind| matches!(b, crate::types::Bind::Null(_));
+                if null(&was) && null(now) {
+                    false
+                } else {
+                    &was != now
+                }
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether the write is a create (every set column is a change from nil).
+    #[must_use]
+    pub const fn created(&self) -> bool {
+        self.before.is_none()
+    }
+
+    /// Rails `saved_change_to_<attr>?`: the last write changed the column.
+    #[must_use]
+    pub fn changed<C: crate::model::Column<Model = M>>(&self, _column: C) -> bool {
+        Self::at(C::NAME).is_some_and(|at| self.differs(at))
+    }
+
+    /// Rails `saved_change_to_<attr>`: the value before and after, when the write changed it.
+    #[must_use]
+    pub fn change<C: crate::model::Column<Model = M>>(
+        &self,
+        _column: C,
+    ) -> Option<(Option<C::Type>, Option<C::Type>)> {
+        let at = Self::at(C::NAME)?;
+        if !self.differs(at) {
+            return None;
+        }
+        let decode = |b: Option<crate::types::Bind>| {
+            b.and_then(|b| <C::Type as crate::types::SqlType>::from_bind(&b))
+        };
+        Some((decode(self.was(at)), decode(self.after.get(at).cloned())))
+    }
+
+    /// Rails `attribute_before_last_save`: the value the column held before the write.
+    #[must_use]
+    pub fn before<C: crate::model::Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        let at = Self::at(C::NAME)?;
+        self.was(at)
+            .and_then(|b| <C::Type as crate::types::SqlType>::from_bind(&b))
+    }
+
+    /// Rails `saved_changes.keys`: the columns the write changed, in column order.
+    #[must_use]
+    pub fn columns(&self) -> Vec<&'static str> {
+        (0..M::COLUMNS.len())
+            .filter(|&at| self.differs(at))
+            .map(|at| M::COLUMNS[at].name)
+            .collect()
+    }
+
+    /// Rails `saved_changes?`: the write changed anything.
+    #[must_use]
+    pub fn any(&self) -> bool {
+        (0..M::COLUMNS.len()).any(|at| self.differs(at))
+    }
+}
 /// A callback that sees a row loaded by a query (it cannot fail the load).
 #[doc(hidden)]
 pub type Fetched<M> = Box<dyn Fn(&M) + Send + Sync>;
@@ -80,11 +179,11 @@ pub struct Chain<M: Model> {
     around_save: Vec<AroundWrite<M>>,
     before_create: Vec<Before<M>>,
     around_create: Vec<AroundWrite<M>>,
-    after_create: Vec<After<M>>,
+    after_create: Vec<AfterWrite<M>>,
     before_update: Vec<Before<M>>,
     around_update: Vec<AroundWrite<M>>,
-    after_update: Vec<After<M>>,
-    after_save: Vec<After<M>>,
+    after_update: Vec<AfterWrite<M>>,
+    after_save: Vec<AfterWrite<M>>,
     after_touch: Vec<After<M>>,
     before_destroy: Vec<Gate<M>>,
     around_destroy: Vec<AroundDestroy<M>>,
@@ -302,16 +401,66 @@ impl<M: Model> Chain<M> {
         before_create: before_create, &mut Draft<'_, M>;
         /// `before_update`.
         before_update: before_update, &mut Draft<'_, M>;
-        /// `after_create`: the row as stored.
-        after_create: after_create, &M;
-        /// `after_update`.
-        after_update: after_update, &M;
-        /// `after_save`: after `after_create` / `after_update`.
-        after_save: after_save, &M;
         /// `after_touch`: after `touch` wrote the timestamps.
         after_touch: after_touch, &M;
         /// `after_destroy`: the row that was deleted.
         after_destroy: after_destroy, &M;
+    }
+
+    /// `after_create`: the row as stored.
+    pub fn after_create(
+        &mut self,
+        callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.after_create
+            .push(Box::new(move |row, _| callback(row)));
+        self
+    }
+
+    /// `after_update`.
+    pub fn after_update(
+        &mut self,
+        callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.after_update
+            .push(Box::new(move |row, _| callback(row)));
+        self
+    }
+
+    /// `after_save`: after `after_create` / `after_update`.
+    pub fn after_save(
+        &mut self,
+        callback: impl Fn(&M) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.after_save.push(Box::new(move |row, _| callback(row)));
+        self
+    }
+
+    /// `after_create` that reads what the write changed (Rails `saved_change_to_<attr>?`).
+    pub fn after_create_changes(
+        &mut self,
+        callback: impl Fn(&M, &SavedChanges<'_, M>) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.after_create.push(Box::new(callback));
+        self
+    }
+
+    /// `after_update` that reads what the write changed.
+    pub fn after_update_changes(
+        &mut self,
+        callback: impl Fn(&M, &SavedChanges<'_, M>) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.after_update.push(Box::new(callback));
+        self
+    }
+
+    /// `after_save` that reads what the write changed (`after_save { .. if saved_change_to_qty? }`).
+    pub fn after_save_changes(
+        &mut self,
+        callback: impl Fn(&M, &SavedChanges<'_, M>) -> Result<()> + Send + Sync + 'static,
+    ) -> &mut Self {
+        self.after_save.push(Box::new(callback));
+        self
     }
 
     /// Run the `before_destroy` callbacks before the `dependent` cascade. The default is Rails'
@@ -532,6 +681,8 @@ pub(crate) struct Staged<M: Model> {
     save: Vec<Finish<M>>,
     write: Vec<Finish<M>>,
     built: Pending<M>,
+    /// The stored row's values before an update (`None` for a create): what `SavedChanges` compares.
+    before: Option<Vec<crate::types::Bind>>,
 }
 
 impl<M: Model> Staged<M> {
@@ -540,6 +691,7 @@ impl<M: Model> Staged<M> {
             save: Vec::new(),
             write: Vec::new(),
             built: Pending { kids: Vec::new() },
+            before: None,
         }
     }
 }
@@ -719,6 +871,7 @@ impl<M: Model> Chain<M> {
     /// `before_save`, `around_save`, `before_create|update`, `around_create|update`.
     pub(crate) fn begin(&self, draft: &mut Draft<'_, M>, op: Op) -> Result<Staged<M>> {
         let mut pending = Staged::none();
+        pending.before = draft.record().map(Model::__binds);
         for callback in &self.before_save {
             callback(draft)?;
         }
@@ -761,7 +914,9 @@ impl<M: Model> Chain<M> {
             save,
             write,
             mut built,
+            before,
         } = pending;
+        let saved = SavedChanges::new(before.as_deref(), row.__binds());
         let fresh = op == Op::Create;
         for finish in write.into_iter().rev() {
             finish(row)?;
@@ -773,14 +928,14 @@ impl<M: Model> Chain<M> {
         let mut done = 0;
         for (at, relation) in marks {
             for callback in &after[done..*at] {
-                callback(row)?;
+                callback(row, &saved)?;
             }
             done = *at;
             kids.__at(relation, row, db).await?;
             built.save(Some(relation), row, fresh, db).await?;
         }
         for callback in &after[done..] {
-            callback(row)?;
+            callback(row, &saved)?;
         }
         // A relation without a marker: new children are saved after the row (Rails' default).
         built.save(None, row, fresh, db).await?;
@@ -788,7 +943,7 @@ impl<M: Model> Chain<M> {
             finish(row)?;
         }
         for callback in &self.after_save {
-            callback(row)?;
+            callback(row, &saved)?;
         }
         Ok(())
     }

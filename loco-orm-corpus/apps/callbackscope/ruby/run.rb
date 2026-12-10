@@ -35,6 +35,10 @@ class Widget < ActiveRecord::Base
   after_create { LOG << "ac" }
   after_update { LOG << "au" }
   after_save { LOG << "as" }
+  after_save(unless: -> { saved_change_to_qty? }) { LOG << "as:qty_same" }
+  after_save(if: -> { saved_change_to_qty? }) { LOG << "as:qty:#{saved_change_to_qty.map(&:inspect).join('->')}" }
+  after_save { LOG << "as:keys=#{saved_changes.keys.sort.join(',')}" }
+  after_update { LOG << "au:before_qty=#{attribute_before_last_save(:qty).inspect}" }
   before_destroy { LOG << "bd"; throw :abort if status == "locked" }
   before_destroy(if: -> { qty > 100 }) { LOG << "bd:big" }
   after_destroy { LOG << "ad" }
@@ -200,6 +204,20 @@ STEPS["C17"] = lambda do
   Widget.update_counters(1, qty: 1)
   l2 = log!
   { increment: l1, counters: l2, qty: Widget.find(1).qty }
+end
+
+# C18 saved_changes in after callbacks: a create, an update of qty, an update of name only, a no-op save.
+STEPS["C18"] = lambda do
+  w = Widget.create!(name: "sc", qty: 2, status: "open")
+  l1 = log!
+  w.update!(qty: 3)
+  l2 = log!
+  w.update!(name: "sc2")
+  l3 = log!
+  w.update!(qty: 3)
+  l4 = log!
+  { create: l1.select { |e| e.start_with?("as:") || e.start_with?("au:") }, qty: l2.select { |e| e.start_with?("as:") || e.start_with?("au:") },
+    name: l3.select { |e| e.start_with?("as:") || e.start_with?("au:") }, noop: l4.select { |e| e.start_with?("as:") || e.start_with?("au:") } }
 end
 
 STEPS.each do |id, f|

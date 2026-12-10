@@ -29,6 +29,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("C15", |db| Box::pin(logged(c15(db)))),
     ("C16", |db| Box::pin(logged(c16(db)))),
     ("C17", |db| Box::pin(logged(c17(db)))),
+    ("C18", |db| Box::pin(logged(c18(db)))),
 ];
 
 async fn logged(step: impl Future<Output = Value>) -> Value {
@@ -299,4 +300,28 @@ async fn c17(db: &Db) -> Value {
         .unwrap();
     let l2 = take_history();
     json!({"increment": l1, "counters": l2, "qty": widget(1, db).await.qty})
+}
+
+/// C18 saved_changes in after callbacks: a create, an update of qty, an update of name only, a no-op save.
+async fn c18(db: &Db) -> Value {
+    let keep = |v: Vec<String>| -> Vec<String> {
+        v.into_iter()
+            .filter(|e| e.starts_with("as:") || e.starts_with("au:"))
+            .collect()
+    };
+    let w = Widget::new()
+        .name("sc")
+        .qty(2)
+        .status("open")
+        .create(db)
+        .await
+        .unwrap();
+    let l1 = keep(take_history());
+    let w = w.change().qty(3).update(db).await.unwrap();
+    let l2 = keep(take_history());
+    let w = w.change().name("sc2").update(db).await.unwrap();
+    let l3 = keep(take_history());
+    w.change().qty(3).update(db).await.unwrap();
+    let l4 = keep(take_history());
+    json!({"create": l1, "qty": l2, "name": l3, "noop": l4})
 }
