@@ -97,6 +97,10 @@ pub enum CollationDef {
     Named(String),
 }
 
+/// The `using` of a `change_column` that asked for Rails' `cast_as:`: the renderer writes
+/// `USING CAST("col" AS <type>)`.
+pub const CAST_AS_USING: &str = "\u{0}cast_as";
+
 /// One column.
 #[derive(Clone, Debug, PartialEq)]
 #[allow(clippy::struct_excessive_bools)]

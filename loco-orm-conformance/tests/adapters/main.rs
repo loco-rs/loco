@@ -18,3 +18,8 @@ mod pg_uuid;
 mod sqlite3_adapter;
 mod sqlite3_adapter_reflect;
 mod sqlite3_quoting;
+mod postgresql_enum;
+mod postgresql_postgresql_adapter;
+mod postgresql_uuid;
+mod postgresql_array;
+mod postgresql_timestamp;
