@@ -2118,3 +2118,5 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D958 | SA | KPI 16 round on payroll (P01-P15: decimal rounding, recursive/plain CTEs, windows, period-close locking, savepoints; 0 diffs SQLite+PG); no defect found | decisions/D958.md |
 | D1252 | AH | 2-row buckets: Oid type + t.oid, SchemaReader pk_and_sequence_for/set_pk_sequence/reset_pk_sequence, constraint-DDL invertibility test; no-trace rows stay deferred (D885); inherited rows stay deferred (D800) | decisions/D1252.md |
 | D1253 | AH | filter_attributes spliced from a typed parent trait (`[..Base::defaults("car")]`), `Model::filter_attributes()` names; inherited_test 33/37 rows left deferred (no oracle Car/Computer tables) | decisions/D1253.md |
+| D776 | IN | raw exec_query (empty-read columns, affected_rows, RETURNING) and raw insert (returning, read_back, id_value) | decisions/D776.md |
+| D777 | IN | UuidAttr lenient uuid cast, ArrayAttr<T> and PG array-literal parser | decisions/D777.md |
