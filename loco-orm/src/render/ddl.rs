@@ -229,8 +229,8 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
     Ok(match bind {
         Bind::Null(_) => "NULL".to_owned(),
         Bind::Bool(v) => match (sqlite, *v) {
-            (true, true) => "1".to_owned(),
-            (true, false) => "0".to_owned(),
+            (true, true) => "TRUE".to_owned(),
+            (true, false) => "FALSE".to_owned(),
             (false, true) => "TRUE".to_owned(),
             (false, false) => "FALSE".to_owned(),
         },
@@ -345,7 +345,7 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         ColType::Double => "double".to_owned(),
         ColType::Decimal(Some((p, s))) if pg => format!("numeric({p}, {s})"),
         ColType::Decimal(None) if pg => "numeric".to_owned(),
-        ColType::Decimal(Some((p, s))) => format!("decimal({p}, {s})"),
+        ColType::Decimal(Some((p, s))) => format!("decimal({p},{s})"),
         ColType::Decimal(None) => "decimal".to_owned(),
         ColType::String(Some(n)) => format!("varchar({n})"),
         ColType::Char(n) => format!("char({n})"),
@@ -606,7 +606,8 @@ fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
         .ref_table
         .split_once('.')
         .map_or(fk.ref_table.as_str(), |(_, table)| table);
-    Ok(fk_core(fk, &quote(table)))
+    // Rails' sqlite3 adapter names an inline foreign key too: `CONSTRAINT fk_rails_.. FOREIGN KEY ..` (D1854).
+    Ok(format!("CONSTRAINT {} {}", quote(&fk.name), fk_core(fk, &quote(table))))
 }
 
 /// `CREATE TABLE`, under `as_name` (the rebuild's `<table>__new`) when given.

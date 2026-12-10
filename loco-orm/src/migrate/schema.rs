@@ -1215,7 +1215,7 @@ pub struct ReferenceBuilder {
 impl ReferenceBuilder {
     fn new(table: &str, name: &str, ref_table: &str) -> Self {
         Self {
-            column: ColumnBuilder::new(name, ColType::BigInt),
+            column: ColumnBuilder::new(name, ColType::JoinKey),
             fk: ForeignKeyBuilder::new(
                 table,
                 vec![name.to_owned()],
@@ -1390,7 +1390,7 @@ impl MorphBuilder {
             table: table.to_owned(),
             name: name.to_owned(),
             kind: ColumnBuilder::new(&format!("{name}_type"), ColType::String(None)),
-            id: ColumnBuilder::new(&format!("{name}_id"), ColType::BigInt),
+            id: ColumnBuilder::new(&format!("{name}_id"), ColType::JoinKey),
             index: true,
         }
     }

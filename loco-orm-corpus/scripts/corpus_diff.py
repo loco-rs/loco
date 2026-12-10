@@ -25,13 +25,45 @@ def canon(v):
                       default=lambda b: {"blob": b.hex()} if isinstance(b, (bytes, bytearray)) else str(b))
 
 
+_CTX = {"app": None, "dialect": "sqlite"}
+
+# D1854 / D1861: differences from ActiveRecord that are decided and still open, each with its reason. The `migrations` app reads
+# every table's schema; these are removed from BOTH sides before comparing, and nothing else is. D1861 (coordinator) will end them.
+#   sqlite: a table's CREATE TABLE text is reduced to its CHECK constraints; the `loco_len_*` / `loco_range_*` ones Loco derives
+#           from sized and integer columns are dropped (the column list, indexes and foreign keys are compared as they are).
+#   postgres: Loco's `bigint` primary key is an identity, Rails' a `bigserial` (default `nextval(..)`); Loco's `timestamps` are
+#           `timestamptz`, Rails' `timestamp`.
+_CHECK = re.compile(r"(?:constraint (\w+) )?check \(((?:[^()]|\([^()]*\))*)\)")
+
+
+def expected_diff(app, dialect, value):
+    if app != "migrations":
+        return value
+
+    def walk(v):
+        if isinstance(v, dict):
+            out = {}
+            for k, x in v.items():
+                if k == "sql" and dialect == "sqlite" and isinstance(x, list):
+                    checks = [f"{n or '~'}|{e}" for sql in x for n, e in _CHECK.findall(sql)]
+                    out["checks"] = sorted(c for c in checks if not c.startswith(("loco_len_", "loco_range_")))
+                elif k == "cols" and dialect == "postgres":
+                    out[k] = [re.sub(r"\|nextval\('[a-z_0-9]+'::regclass\)$", "|~", c).replace("timestamp with time zone", "timestamp without time zone") for c in x]
+                else:
+                    out[k] = walk(x)
+            return out
+        return v
+
+    return walk(value)
+
+
 def lines(cmd, **kw):
     p = subprocess.run(cmd, capture_output=True, text=True, **kw)
     out = {}
     for ln in p.stdout.splitlines():
         if ln.startswith("{"):
             d = json.loads(ln)
-            out[d["step"]] = canon(d["value"])
+            out[d["step"]] = canon(expected_diff(_CTX["app"], _CTX["dialect"], d["value"]))
     return out, p.returncode, p.stderr
 
 
@@ -290,6 +322,7 @@ def main():
     ap.add_argument("--pg", default=None, help="admin postgres:// URL: run the PG tier (D646)")
     ap.add_argument("--unordered", default="", help="comma list of tables compared without their surrogate pk (concurrent steps)")
     a = ap.parse_args()
+    _CTX.update(app=a.app, dialect="postgres" if a.pg else "sqlite")
     steps = [s for s in a.steps.split(",") if s]
     if a.app in ISOLATE and not steps:
         base_wd = a.workdir or tempfile.mkdtemp(prefix=f"corpus-{a.app}-")

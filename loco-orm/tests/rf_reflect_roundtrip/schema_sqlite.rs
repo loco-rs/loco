@@ -24,7 +24,7 @@ pub fn schema(s: &mut Schema) {
         t.decimal("c_decimal", 10, 2).null();
         t.decimal_unbounded("c_decimal_free").null();
         t.char("c_uuid", 36).null();
-        t.jsonb("c_json").null();
+        t.json("c_json").null();
         t.string("c_indexed").null();
         t.index("c_indexed").name("index_rf_all_types_on_c_indexed");
     });
