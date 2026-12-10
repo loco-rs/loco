@@ -78,6 +78,18 @@ fn dec_inf(positive: bool) -> Value {
 }
 
 fn rng<T>(r: &Option<PgRange<T>>, item: impl Fn(&T) -> Value, open: Open) -> Value {
+    rng_flag(r, item, open, None)
+}
+
+/// [`rng`], with `exclude_end` taken from `flag` when the range has an open end: PostgreSQL
+/// prints `[t,)` whether the range was written `[t,]` or `[t,)`, but Rails keeps showing the
+/// `exclude_end?` it assigned for a time range with an open end (`test_unbounded_tsrange`).
+fn rng_flag<T>(
+    r: &Option<PgRange<T>>,
+    item: impl Fn(&T) -> Value,
+    open: Open,
+    flag: Option<bool>,
+) -> Value {
     let Some(PgRange::Bounded { lower, upper }) = r else {
         return Value::Null;
     };
@@ -86,7 +98,10 @@ fn rng<T>(r: &Option<PgRange<T>>, item: impl Fn(&T) -> Value, open: Open) -> Val
         Bound::Unbounded => None,
     };
     let (lo, hi) = (bound(lower), bound(upper));
-    let exclusive = !matches!(upper, Bound::Included(_));
+    let exclusive = match flag {
+        Some(f) if lo.is_none() || hi.is_none() => f,
+        _ => !matches!(upper, Bound::Included(_)),
+    };
     let both_open = lo.is_none() && hi.is_none();
     let fill = |v: Option<Value>, positive: bool| {
         v.unwrap_or_else(|| match open {
@@ -100,14 +115,19 @@ fn rng<T>(r: &Option<PgRange<T>>, item: impl Fn(&T) -> Value, open: Open) -> Val
 }
 
 fn rec(r: &PostgresqlRange) -> Value {
+    rec_flags(r, None, None)
+}
+
+/// [`rec`] with the `exclude_end?` Rails keeps for an open-ended `ts_range` / `tstz_range`.
+fn rec_flags(r: &PostgresqlRange, ts: Option<bool>, tstz: Option<bool>) -> Value {
     json!({ "__record": "PostgresqlRange", "attributes": {
         "id": r.id,
         "date_range": rng(&r.date_range, |v| v.ser(), Open::Float),
         "num_range": rng(&r.num_range, |v| v.ser(), Open::Decimal),
-        "ts_range": rng(&r.ts_range, |v| v.ser(), Open::Time),
+        "ts_range": rng_flag(&r.ts_range, |v| v.ser(), Open::Time, ts),
         "ts_ranges": r.ts_ranges.as_ref().map_or(Value::Null, |a| Value::Array(
             a.iter().map(|x| rng(&Some(x.clone()), |v| v.ser(), Open::Time)).collect())),
-        "tstz_range": rng(&r.tstz_range, |v| v.ser(), Open::Time),
+        "tstz_range": rng_flag(&r.tstz_range, |v| v.ser(), Open::Time, tstz),
         "tstz_ranges": r.tstz_ranges.as_ref().map_or(Value::Null, |a| Value::Array(
             a.iter().map(|x| rng(&Some(x.clone()), |v| v.ser(), Open::Time)).collect())),
         "int4_range": rng(&r.int4_range, |v| v.ser(), Open::Float),
@@ -258,3 +278,301 @@ values_test!(adapters__postgresql__range__test_numrange_values, 139, num_range, 
 values_test!(adapters__postgresql__range__test_tsrange_values, 148, ts_range, |v| v.ser(), Open::Time);
 values_test!(adapters__postgresql__range__test_tstzrange_values, 156, tstz_range, |v| v.ser(), Open::Time);
 values_test!(adapters__postgresql__range__test_custom_range_values, 164, float_range, |v| v.0.ser(), Open::Float);
+
+// ---- round trips ----------------------------------------------------------------------
+
+fn ts(y: i32, mo: u32, d: u32, h: u32, mi: u32, micro: u32) -> NaiveDateTime {
+    Date::from_ymd_opt(y, mo, d)
+        .and_then(|d| d.and_hms_micro_opt(h, mi, 0, micro))
+        .unwrap_or_default()
+}
+
+fn tz(y: i32, mo: u32, d: u32, h: u32, mi: u32, micro: u32) -> Timestamp {
+    ts(y, mo, d, h, mi, micro).and_utc()
+}
+
+fn span<T>(a: T, b: T) -> PgRange<T> {
+    PgRange::new(Bound::Included(a), Bound::Excluded(b))
+}
+
+/// `round_trip(range, attribute, value)`: assign, `save`, `reload`. A new record is created
+/// with the value; a stored one (101) is updated. Returns the reloaded record.
+macro_rules! round_trip {
+    ($m:expr, new, $col:ident, $v:expr) => {{
+        let saved = PostgresqlRange::new().$col(Some($v)).create($m.db()).await;
+        check("L751", &saved.is_ok());
+        let saved = saved.unwrap_or_else(|e| panic!("save: {e}"));
+        let r = saved
+            .reload($m.db())
+            .await
+            .unwrap_or_else(|e| panic!("reload: {e}"));
+        check("L752", &rec(&r));
+        r
+    }};
+    ($m:expr, $id:expr, $col:ident, $v:expr) => {{
+        let first = find(&$m, $id).await;
+        let saved = first.change().$col(Some($v)).update($m.db()).await;
+        check("L751", &saved.is_ok());
+        let saved = saved.unwrap_or_else(|e| panic!("save: {e}"));
+        let r = saved
+            .reload($m.db())
+            .await
+            .unwrap_or_else(|e| panic!("reload: {e}"));
+        check("L752", &rec(&r));
+        r
+    }};
+}
+
+/// An empty range (`x...x`) round-trips to nil.
+macro_rules! nil_round_trip {
+    ($m:expr, $col:ident, $item:expr, $open:expr, $v:expr) => {{
+        let r = round_trip!($m, 101, $col, $v);
+        check("L746", &rng(&r.$col, $item, $open));
+    }};
+}
+
+macro_rules! equal_round_trip {
+    ($m:expr, $who:tt, $col:ident, $item:expr, $open:expr, $v:expr) => {{
+        let r = round_trip!($m, $who, $col, $v);
+        check("L741", &rng(&r.$col, $item, $open));
+    }};
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_create_tstzrange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let r = round_trip!(m, new, tstz_range, span(tz(2010, 1, 1, 13, 30, 0), tz(2011, 2, 2, 19, 30, 0)));
+    check("L263", &rng(&r.tstz_range, |v| v.ser(), Open::Time));
+    check("L264", &rng(&r.tstz_range, |v| v.ser(), Open::Time));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_update_tstzrange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, 101, tstz_range, |v| v.ser(), Open::Time,
+        span(tz(2010, 1, 1, 19, 30, 0), tz(2011, 2, 2, 14, 30, 0)));
+    nil_round_trip!(m, tstz_range, |v| v.ser(), Open::Time,
+        span(tz(2010, 1, 1, 13, 30, 0), tz(2010, 1, 1, 13, 30, 0)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_escaped_tstzrange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, 101, tstz_range, |v| v.ser(), Open::Time,
+        span(tz(-1000, 1, 1, 19, 30, 0), tz(2020, 2, 2, 14, 30, 0)));
+}
+
+/// An unbounded round trip: the reloaded record shows the assigned `exclude_end?`.
+macro_rules! open_round_trip {
+    ($m:expr, $col:ident, $flag:expr, $v:expr) => {{
+        let first = find(&$m, 101).await;
+        let saved = first.change().$col(Some($v)).update($m.db()).await;
+        check("L751", &saved.is_ok());
+        let r = saved
+            .unwrap_or_else(|e| panic!("save: {e}"))
+            .reload($m.db())
+            .await
+            .unwrap_or_else(|e| panic!("reload: {e}"));
+        let (ts, tstz) = (
+            if stringify!($col) == "ts_range" { Some($flag) } else { None },
+            if stringify!($col) == "tstz_range" { Some($flag) } else { None },
+        );
+        check("L752", &rec_flags(&r, ts, tstz));
+        check("L741", &rng_flag(&r.$col, |v| v.ser(), Open::Time, Some($flag)));
+    }};
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_unbounded_tstzrange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let t = tz(2010, 1, 1, 19, 30, 0);
+    open_round_trip!(m, tstz_range, true, PgRange::new(Bound::Included(t), Bound::Unbounded));
+    open_round_trip!(m, tstz_range, false, PgRange::new(Bound::Unbounded, Bound::Included(t)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_create_tsrange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, new, ts_range, |v| v.ser(), Open::Time,
+        span(ts(2010, 1, 1, 14, 30, 0), ts(2011, 2, 2, 14, 30, 0)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_update_tsrange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, 101, ts_range, |v| v.ser(), Open::Time,
+        span(ts(2010, 1, 1, 14, 30, 0), ts(2011, 2, 2, 14, 30, 0)));
+    nil_round_trip!(m, ts_range, |v| v.ser(), Open::Time,
+        span(ts(2010, 1, 1, 14, 30, 0), ts(2010, 1, 1, 14, 30, 0)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_escaped_tsrange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, 101, ts_range, |v| v.ser(), Open::Time,
+        span(ts(-1000, 1, 1, 14, 30, 0), ts(2020, 2, 2, 14, 30, 0)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_unbounded_tsrange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let t = ts(2010, 1, 1, 14, 30, 0);
+    open_round_trip!(m, ts_range, false, PgRange::new(Bound::Included(t), Bound::Unbounded));
+    open_round_trip!(m, ts_range, true, PgRange::new(Bound::Included(t), Bound::Unbounded));
+    open_round_trip!(m, ts_range, false, PgRange::new(Bound::Unbounded, Bound::Included(t)));
+    open_round_trip!(m, ts_range, true, PgRange::new(Bound::Unbounded, Bound::Excluded(t)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_create_tstzrange_preserve_usec() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let r = round_trip!(m, new, tstz_range,
+        span(tz(2010, 1, 1, 13, 30, 670_277), tz(2011, 2, 2, 19, 30, 745_125)));
+    check("L405", &rng(&r.tstz_range, |v| v.ser(), Open::Time));
+    check("L406", &rng(&r.tstz_range, |v| v.ser(), Open::Time));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_update_tstzrange_preserve_usec() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, 101, tstz_range, |v| v.ser(), Open::Time,
+        span(tz(2010, 1, 1, 19, 30, 245_124), tz(2011, 2, 2, 14, 30, 451_274)));
+    nil_round_trip!(m, tstz_range, |v| v.ser(), Open::Time,
+        span(tz(2010, 1, 1, 13, 30, 245_124), tz(2010, 1, 1, 13, 30, 245_124)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_create_tsrange_preserve_usec() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, new, ts_range, |v| v.ser(), Open::Time,
+        span(ts(2010, 1, 1, 14, 30, 125_435), ts(2011, 2, 2, 14, 30, 225_435)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_update_tsrange_preserve_usec() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, 101, ts_range, |v| v.ser(), Open::Time,
+        span(ts(2010, 1, 1, 14, 30, 142_432), ts(2011, 2, 2, 14, 30, 224_242)));
+    nil_round_trip!(m, ts_range, |v| v.ser(), Open::Time,
+        span(ts(2010, 1, 1, 14, 30, 142_432), ts(2010, 1, 1, 14, 30, 142_432)));
+}
+
+fn dec(s: &str) -> Decimal {
+    s.parse().unwrap_or_default()
+}
+
+fn day(y: i32, m: u32, d: u32) -> Date {
+    Date::from_ymd_opt(y, m, d).unwrap_or_default()
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_create_numrange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, new, num_range, |v| v.ser(), Open::Decimal, span(dec("0.5"), dec("1")));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_update_numrange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, 101, num_range, |v| v.ser(), Open::Decimal, span(dec("0.5"), dec("1")));
+    nil_round_trip!(m, num_range, |v| v.ser(), Open::Decimal, span(dec("0.5"), dec("0.5")));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_create_daterange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, new, date_range, |v| v.ser(), Open::Float, span(day(2012, 1, 1), day(2013, 1, 1)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_update_daterange() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, 101, date_range, |v| v.ser(), Open::Float, span(day(2012, 2, 3), day(2012, 2, 10)));
+    nil_round_trip!(m, date_range, |v| v.ser(), Open::Float, span(day(2012, 2, 3), day(2012, 2, 3)));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_create_int4range() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, new, int4_range, |v| v.ser(), Open::Float, span(3, 50));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_update_int4range() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, 101, int4_range, |v| v.ser(), Open::Float, span(6, 10));
+    nil_round_trip!(m, int4_range, |v| v.ser(), Open::Float, span(3, 3));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_create_int8range() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, new, int8_range, |v| v.ser(), Open::Float, span(30, 50));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_update_int8range() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    equal_round_trip!(m, 101, int8_range, |v| v.ser(), Open::Float, span(60000, 10_000_000));
+    nil_round_trip!(m, int8_range, |v| v.ser(), Open::Float, span(39999, 39999));
+}
