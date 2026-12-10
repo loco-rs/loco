@@ -1158,6 +1158,34 @@ impl Db {
     ///
     /// When the URL is unusable or the server refuses.
     pub async fn create_database(url: &str, options: Option<&str>) -> Result<bool> {
+        Self::create_database_sql(url, |name| {
+            format!(
+                "CREATE DATABASE {} WITH {}",
+                crate::render::ddl::quote(name),
+                options.unwrap_or("ENCODING='UTF8'")
+            )
+        })
+        .await
+    }
+
+    /// [`Db::create_database`] with typed options (Rails `create_database(name, options)`):
+    /// encoding, collation, ctype, locale provider and locale, template, owner, tablespace
+    /// and connection limit. SQLite ignores them.
+    ///
+    /// # Errors
+    ///
+    /// When the URL is unusable or the server refuses.
+    pub async fn create_database_with(
+        url: &str,
+        options: &crate::ast::ddl::CreateDatabase,
+    ) -> Result<bool> {
+        Self::create_database_sql(url, |name| {
+            crate::render::ddl::create_database(name, options)
+        })
+        .await
+    }
+
+    async fn create_database_sql(url: &str, sql: impl FnOnce(&str) -> String) -> Result<bool> {
         match driver::dialect_of(url)? {
             Dialect::Sqlite => {
                 let Some(path) = sqlite_file(url) else {
@@ -1179,14 +1207,7 @@ impl Db {
             Dialect::Postgres => {
                 let (admin, name) = postgres_admin(url)?;
                 let admin = Self::connect(&admin).await?;
-                let outcome = admin
-                    .__execute(plain(format!(
-                        "CREATE DATABASE {} WITH {}",
-                        crate::render::ddl::quote(&name),
-                        options.unwrap_or("ENCODING='UTF8'")
-                    )))
-                    .await
-                    .map(|_| true);
+                let outcome = admin.__execute(plain(sql(&name))).await.map(|_| true);
                 admin.close().await;
                 match outcome {
                     // 42P04: duplicate_database.

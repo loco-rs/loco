@@ -9690,3 +9690,23 @@ pub struct CcLine { /* id, shop_id, order_id, .. */ }
 ## 428. Range text and time zones (EA, D712-D714)
 
 `PgRange<T>` parses and prints PostgreSQL range text: `"[1,10)".parse::<PgRange<i32>>()`. An empty string is `PgRange::Empty`; malformed text and an excluded lower bound are a typed `ParseError`; quoted bounds follow PostgreSQL. `PgRange<DateTime<FixedOffset>>` is a `tstzrange` and reads back at offset zero (the instant is kept). A typed range default dumps as `default_sql("'[1,10)'")` and round-trips.
+
+## 370. Typed `CREATE DATABASE` options (AG, D1368)
+
+`Db::create_database(url, options)` takes the raw clause. `Db::create_database_with(url, &CreateDatabase)` takes
+Rails' `create_database(name, options)` keys as a builder: `owner`, `template`, `encoding` (default `utf8`),
+`locale_provider(LocaleProvider::{Libc, Icu, Builtin})`, `locale`, `collation` (`LC_COLLATE`), `ctype`
+(`LC_CTYPE`), `tablespace` and `connection_limit`. It answers `true` when it created the database and `false`
+when it was there. `CreateDatabase::sql(name)` shows the statement. SQLite ignores the options. An ICU `LOCALE`
+needs PostgreSQL 17; on 16 use `locale_provider(Libc)`.
+
+```rust
+use loco_orm::{CreateDatabase, LocaleProvider};
+
+let opts = CreateDatabase::new().template("template0").collation("C").ctype("C");
+assert_eq!(
+    opts.sql("app"),
+    r#"CREATE DATABASE "app" TEMPLATE = "template0" ENCODING = 'utf8' LC_COLLATE = 'C' LC_CTYPE = 'C'"#
+);
+let _ = LocaleProvider::Icu;
+```

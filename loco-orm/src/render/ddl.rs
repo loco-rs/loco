@@ -33,6 +33,54 @@ pub fn quote(ident: &str) -> String {
     out.as_sql().to_owned()
 }
 
+/// `CREATE DATABASE "name" <options>` as Rails' PostgreSQL `create_database` writes it: each
+/// option is ` KEY = value`, identifiers double-quoted and strings single-quoted (D1368).
+pub fn create_database(name: &str, options: &crate::ast::ddl::CreateDatabase) -> String {
+    fn text(value: &str) -> String {
+        format!("'{}'", value.replace('\'', "''"))
+    }
+    let mut sql = format!("CREATE DATABASE {}", quote(name));
+    if let Some(owner) = &options.owner {
+        let _ = write!(sql, " OWNER = {}", quote(owner));
+    }
+    if let Some(template) = &options.template {
+        let _ = write!(sql, " TEMPLATE = {}", quote(template));
+    }
+    let _ = write!(sql, " ENCODING = {}", text(&options.encoding));
+    if let Some(provider) = options.locale_provider {
+        let _ = write!(sql, " LOCALE_PROVIDER = {}", text(provider.sql()));
+    }
+    if let Some(locale) = &options.locale {
+        let _ = write!(sql, " LOCALE = {}", text(locale));
+    }
+    if let Some(collation) = &options.collation {
+        let _ = write!(sql, " LC_COLLATE = {}", text(collation));
+    }
+    if let Some(ctype) = &options.ctype {
+        let _ = write!(sql, " LC_CTYPE = {}", text(ctype));
+    }
+    if let Some(tablespace) = &options.tablespace {
+        let _ = write!(sql, " TABLESPACE = {}", quote(tablespace));
+    }
+    if let Some(limit) = options.connection_limit {
+        let _ = write!(sql, " CONNECTION LIMIT = {limit}");
+    }
+    sql
+}
+
+impl crate::ast::ddl::CreateDatabase {
+    /// The `CREATE DATABASE` statement these options render for `name`.
+    ///
+    /// ```
+    /// let sql = loco_orm::CreateDatabase::new().encoding("latin1").sql("app");
+    /// assert_eq!(sql, r#"CREATE DATABASE "app" ENCODING = 'latin1'"#);
+    /// ```
+    #[must_use]
+    pub fn sql(&self, name: &str) -> String {
+        create_database(name, self)
+    }
+}
+
 /// A table name split into (schema, table), honouring pre-quoted parts as Rails'
 /// `Utils.extract_schema_qualified_name` does: `test_schema."things.table"` is
 /// `("test_schema", "things.table")`, `"table.name"` is `(None, "table.name")`. Unquoted names
