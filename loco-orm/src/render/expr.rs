@@ -787,7 +787,8 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         } => {
             if list.is_empty() {
                 // `x IN ()` is not SQL; an empty list matches nothing.
-                out.push(if *negated { "(1 = 1)" } else { "(1 = 0)" });
+                // Rails writes them without spaces or parentheses (`1=0`, `1=1`).
+                out.push(if *negated { "1=1" } else { "1=0" });
                 return Ok(());
             }
             // A statement past the driver's variable limit is written again with its lists as

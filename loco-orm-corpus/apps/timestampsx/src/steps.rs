@@ -53,6 +53,23 @@ fn row(e: &Entry) -> Value {
     ])
 }
 
+/// A row whose `stamped` columns (0-based among the four managed ones) were written by a bulk write:
+/// Rails' `insert_all` / `upsert_all` stamp with the database clock (`CURRENT_TIMESTAMP`,
+/// insert_all.rb), Loco with the pool's clock, so the value is "stamped", not an instant. `same` says
+/// whether `updated_at` equals `created_at`.
+fn bulk_row(e: &Entry, stamped: &[usize]) -> Value {
+    let mut v = row(e);
+    for i in stamped {
+        if !v[2 + i].is_null() {
+            v[2 + i] = json!("stamped");
+        }
+    }
+    let same = e.created_at.is_some() && e.created_at == e.updated_at;
+    let mut a = v.as_array().unwrap().clone();
+    a.push(json!(same));
+    json!(a)
+}
+
 async fn by_title(db: &Db, title: &str) -> Entry {
     Entry::filter(Entry::title.eq(title)).one(db).await.unwrap()
 }
@@ -117,7 +134,7 @@ async fn s05(_: &Db) -> Value {
     .unwrap();
     let mut out = Vec::new();
     for t in ["a", "b", "c", "d"] {
-        out.push(row(&by_title(&later, t).await));
+        out.push(bulk_row(&by_title(&later, t).await, &[0, 1, 2, 3]));
     }
     json!(out)
 }
@@ -136,8 +153,12 @@ async fn s06(_: &Db) -> Value {
     .await
     .unwrap();
     let mut out = Vec::new();
-    for t in ["first", "second", "fifth"] {
-        out.push(row(&by_title(&later, t).await));
+    for (t, stamped) in [
+        ("first", vec![1, 3]),
+        ("second", vec![]),
+        ("fifth", vec![0, 1, 2, 3]),
+    ] {
+        out.push(bulk_row(&by_title(&later, t).await, &stamped));
     }
     json!(out)
 }
@@ -149,5 +170,12 @@ async fn s07(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    json!(rows.iter().map(row).collect::<Vec<_>>())
+    json!(rows
+        .iter()
+        .map(|e| match e.title.as_str() {
+            "a" | "b" | "fifth" => bulk_row(e, &[0, 1, 2, 3]),
+            "first" => bulk_row(e, &[1, 3]),
+            _ => bulk_row(e, &[]),
+        })
+        .collect::<Vec<_>>())
 }

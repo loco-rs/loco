@@ -701,7 +701,7 @@ implicit (`owner_id`) is checked; its error type is `blank` and its text `must e
 
 `loco-orm/tests/xf_validations.rs` runs this page on SQLite and Postgres.
 
-## 532. Callback order, `prepend`, and halting (XC, D1917)
+## 533. Callback order, `prepend`, and halting (XC, D1917)
 
 Rails keeps `before_save`, `around_save` and `after_save` in one list. A callback runs where it stands in it:
 `before`s front to back, an `around` nests everything behind it, `after`s back to front. Loco's `Chain` keeps
@@ -741,7 +741,7 @@ out of a write that went through, `None` when an inner `before_*` halted or fail
 `yield` returns and the code after it goes on). The halted write is still the `Err`; the after halves of the
 arounds that began run innermost first (D1848, D1917).
 
-## 534. Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)
+## 535. Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)
 
 `numericality` files its errors in Rails' order whatever order the options are written in: the comparisons (`greater_than`,
 `greater_than_or_equal_to`, `equal_to`, `less_than`, `less_than_or_equal_to`, `other_than`), then `odd` / `even`, then `in`.

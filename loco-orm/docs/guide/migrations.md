@@ -1128,7 +1128,7 @@ fn down(s: &mut Schema) {
 }
 ```
 
-## 530. `serial`, `ltree`, and a schema in an index name (XC, D1834)
+## 531. `serial`, `ltree`, and a schema in an index name (XC, D1834)
 
 ```rust,ignore
 s.create_table("things", |t| {
@@ -1151,7 +1151,7 @@ schema moves onto an unqualified table, and one that differs from the table's ow
 `db.schema().table(..)` reports a PostgreSQL domain column under the domain's name (`sql_type = "custom_money"`) with
 its base type's kind, precision and scale (`Numeric`, 15, 2), which is Rails' `column.type == :decimal`.
 
-## 535. Constraint names are Rails' (XC, D1934)
+## 536. Constraint names are Rails' (XC, D1934)
 
 A foreign key is named `fk_rails_<10 hex digits of SHA-256("<table>_<column>_fk")>` and keeps that name through `rename_table` and
 `rename_column`, as in Rails; `add_check(table, name, sql)` keeps the name it is given (no `ck_<table>_` prefix). `create_join_table`

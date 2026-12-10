@@ -77,6 +77,7 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         # are NOT masked: their stored ciphertext differs until D1838, so EN15 and the people table are in EXPECTED_DIFF.
         "encrypt": ({f"EN{i:02}" for i in range(1, 16)}, {"people": ["bio", "note", "original_email"]}),
         "tokens": ({f"T{i:02}" for i in range(1, 19)}, {"users": ["token", "auth_token", "password_digest", "recovery_password_digest"]}),  # D1868: random tokens and bcrypt salts differ on every run
+        "tokensx2": ({f"X{i:02}" for i in range(1, 10)}, {"users": ["token", "init_token"]}),  # D2100: random secure tokens differ on every run
         "vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id", "id"]}),
@@ -270,6 +271,7 @@ EXPECTED_DIFF = {("encrypt", "table:people"): "D1838: deterministic ciphertext c
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
                  ("largedata", "D06"): "sqlite: D1908 (queue 79): Loco sets PRAGMA case_sensitive_like, Rails' LIKE is ASCII-case-insensitive on SQLite (D49 superseded)",
                  ("largedata", "D08"): "sqlite: D1908 (queue 79): same, a hand-written LIKE string",
+                 ("timestampsx", "table:entries"): "D2300: insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
                  ("pgtypes", "T10"): "D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
                  ("pgtypes", "table:inet_masks"): "D1881: the table T10 writes"}
 PG_RUN = False
@@ -291,8 +293,7 @@ EXPECTED_DIFF.update({("commerce", "40"): "sqlite: D1838: Rails reads a SQLite d
                  ("encrypt", "EN09"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
                  ("encrypt", "EN13"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
                  ("encrypt", "EN14"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
-                 ("encrypt", "table:people"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
-                 ("associationcache", "C02"): "D1938: Loco `collection.destroy(record)` SELECTs the members by key (ownership check, callbacks) before deleting; Rails destroys the record it was given with no read (has_many_association.rb delete_records)"})
+                 ("encrypt", "table:people"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)"})
 EXPECTED_DIFF.update({("migrationsx", s): "pg: D1861 (queue 49): t.timestamps is timestamptz here, Rails' datetime_type is timestamp without time zone" for s in ("M14", "M16")})
 # XC/D1845: Loco's update_all stamps updated_at, Rails' does not (D1911 removes it). Delete when queue 80 is in.
 EXPECTED_DIFF.update({("bulkops", s): "D1911: update_all stamps updated_at" for s in ("B08", "B10", "B11", "B16")})

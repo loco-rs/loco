@@ -202,6 +202,10 @@ name = "newsdesk"
 path = "apps/newsdesk/src/main.rs"
 
 [[bin]]
+name = "upsertx"
+path = "apps/upsertx/src/main.rs"
+
+[[bin]]
 name = "timestampsx"
 path = "apps/timestampsx/src/main.rs"
 
@@ -462,8 +466,20 @@ name = "rawsql"
 path = "apps/rawsql/src/main.rs"
 
 [[bin]]
+name = "tokensx2"
+path = "apps/tokensx2/src/main.rs"
+
+[[bin]]
 name = "attrapi2"
 path = "apps/attrapi2/src/main.rs"
+
+[[bin]]
+name = "lockingx"
+path = "apps/lockingx/src/main.rs"
+
+[[bin]]
+name = "nullrel"
+path = "apps/nullrel/src/main.rs"
 
 [[bin]]
 name = "callbackhalt"

@@ -9366,8 +9366,13 @@ impl<'a> Generator<'a> {
             let length = f.secure_token?;
             let column = &f.column;
             Some(quote! {
-                if !values.iter().any(|(__n, _)| *__n == #column) {
-                    values.push((#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())));
+                match values.iter().rposition(|(__n, _)| *__n == #column) {
+                    None => values.push((#column, #p::SqlType::to_bind(&#p::secure_token::<#length>()))),
+                    // A blank value counts as none (Rails `!query_attribute`).
+                    Some(__i) if #p::bind_is_blank(&values[__i].1) => {
+                        values[__i].1 = #p::SqlType::to_bind(&#p::secure_token::<#length>());
+                    }
+                    Some(_) => {}
                 }
             })
         });

@@ -1726,7 +1726,11 @@ pub enum Kind {
 
 `loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
 
-## 533. `store` over a text column and a NULL `serialize` (XC, D1924)
+## 530. Blank secure tokens (XB, D2100)
+
+A `#[column(secure_token)]` column given an empty or whitespace-only string gets a generated token on create, like an absent one (Rails `has_secure_token`: `new_record? && !query_attribute(attribute)`). A non-blank value is kept. `loco-orm-corpus/apps/tokensx2` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 534. `store` over a text column and a NULL `serialize` (XC, D1924)
 
 Rails' default `store :settings, accessors: [:color], coder: JSON` keeps the hash in a `text` column. Declare the column
 `Option<AsText<Json<Settings>>>` and each accessor as `Key::text_json(Profile::settings, |s| s.color.clone())` (a json
