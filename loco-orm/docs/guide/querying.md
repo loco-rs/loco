@@ -4699,10 +4699,19 @@ posts[0].author();                                            // the loaded rows
 
 Rows of several models load together with `also`: includes that read the same target, key and scope are one statement over the union of their keys (Rails' grouped preloader).
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let books: Vec<Book> = any();
+# let posts: Vec<Post> = any();
 let (books, posts) = Preloader::on(books).with(Book::author)
     .also(Preloader::on(posts).with(Post::author))
     .run(db).await?;                                          // one statement for the authors of both
+# Ok(()) }
 ```
 
 Only the first level of each preloader is grouped, and a `through` relation is never grouped. The result of `also` is the pair of the two results (nested for more: `((a, b), c)`).
@@ -5155,11 +5164,20 @@ let again = widget.regenerate(Widget::token, db).await?;
 old stamps, the row it returns holds the new ones. `belongs_to(.., touch = happy_at)` also stamps the
 parent's `happy_at`. `touch_columns` refuses a `#[column(readonly)]` column at compile time.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let touched: Topic = any();
+# let then: Timestamp = any();
 let tx = db.begin().await?;
 touched.touch_later(&tx).await?;                    // no statement yet
 assert_eq!(touched.reload(&tx).await?.updated_at, then);
 tx.commit().await?;                                  // the one UPDATE
+# Ok(()) }
 ```
 
 **Guards, not blocks.** `Model.no_touching { .. }` and `Model.suppress { .. }` are executors you hold:
@@ -6260,9 +6278,19 @@ Covered by `guide_has_one_through_many` in `tests/kq_features.rs`.
 A Rails owner that has already loaded its `has_one` target replaces it without reading it again.
 `set_over` is that assignment: you pass the record you hold.
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let captain: Captain = any();
+# let old: Ship = any();
+# let new: Ship = any();
 // `captain.ship = new` while `captain` holds `old`
 captain.assoc(Captain::ship).set_over(Some(&old), &new, db).await?;
+# Ok(()) }
 ```
 
 Assigning the held record sends nothing. Any other record replaces the held one as the relation's
@@ -6804,11 +6832,21 @@ Naming a model no link of the relation reaches panics the first time the relatio
 updates it as a record, so `before_update`, validations and `after_write` run per row. That is
 `Query::update_each`:
 
-```rust,ignore
+```rust,no_run
+# use std::{collections::BTreeMap, time::Duration};
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
+# fn main() {}
+# async fn run(db: &Db) -> Result<()> {
+# let a: Topic = any();
+# let b: Topic = any();
+# let tx: Db = any();
 let rows = Topic::query()
     .filter(Topic::id.in_list([a.id, b.id]))
     .update_each(&tx, |c| c.title("adequaterecord"))
     .await?;
+# Ok(()) }
 ```
 
 The ids form is `Query::update_ids(&tx, [id1, id2], |i, c| c.title(..))` (Rails `relation.update(ids, attrs)`): it finds each key through the model, so the query's own conditions (even `none()`) are not consulted, and a missing key is `NotFound`.
