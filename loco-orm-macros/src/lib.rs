@@ -2139,11 +2139,17 @@ fn parse_validate(
                             .into_iter()
                             .find(|(k, _)| pair.path.is_ident(k));
                             let Some((_, variant)) = which else {
-                                return Err(Error::new(pair.span(), "unknown `numericality` option"));
+                                return Err(Error::new(
+                                    pair.span(),
+                                    "unknown `numericality` option",
+                                ));
                             };
                             let variant = format_ident!("{}", variant);
                             let value = &pair.value;
-                            checks.push((quote!(#variant), quote!(::core::option::Option::Some(&(#value)))));
+                            checks.push((
+                                quote!(#variant),
+                                quote!(::core::option::Option::Some(&(#value))),
+                            ));
                         }
                         other => {
                             return Err(Error::new(
@@ -2155,7 +2161,10 @@ fn parse_validate(
                     }
                 }
                 if only_integer {
-                    checks.insert(0, (quote!(OnlyInteger), quote!(::core::option::Option::None)));
+                    checks.insert(
+                        0,
+                        (quote!(OnlyInteger), quote!(::core::option::Option::None)),
+                    );
                 }
                 let push = match message {
                     Some(message) => quote! { __e.add_kind_with(#col, __k, #message); },
@@ -3799,7 +3808,10 @@ impl<'a> Generator<'a> {
             .chain(self.transients.iter())
             .any(|f| !f.rules.is_empty())
             || !self.validators.is_empty()
-            || self.relations.iter().any(|r| r.required.is_some() || r.presence)
+            || self
+                .relations
+                .iter()
+                .any(|r| r.required.is_some() || r.presence)
             || self
                 .fields
                 .iter()
@@ -6787,7 +6799,10 @@ impl<'a> Generator<'a> {
             let presence_flag = relation.presence;
             let (size_min, size_max) = match &relation.size {
                 Some((min, max)) => (size_bound(min), size_bound(max)),
-                None if presence_flag => (quote!(::core::option::Option::Some(1usize)), size_bound(&None)),
+                None if presence_flag => (
+                    quote!(::core::option::Option::Some(1usize)),
+                    size_bound(&None),
+                ),
                 None => (size_bound(&None), size_bound(&None)),
             };
             // D165: a `has_many`'s `counter_cache = col` names the owner's count column; only such
