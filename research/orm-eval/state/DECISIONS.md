@@ -58,6 +58,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3011 | XK | pg uuid_test: last 5 rows (uuid-keyed models) + oracle::check_passes for volatile asserts | decisions/D3011.md |
 | D3012 | XK | rake traces (pg, sqlite), postgresql_adapter_test re-recorded so L177 passes in Rails | decisions/D3012.md |
 | D3013 | XK | PG range/network/citext/money/interval/infinity/date and test_case_test traces recorded | decisions/D3013.md |
+| D3014 | XK | adapters/postgresql/timestamp_test: 5 infinity/BC rows ported against the PG trace | decisions/D3014.md |
+| D3015 | XK | adapters/postgresql/enum_test: 6 rows ported against the PG trace | decisions/D3015.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
