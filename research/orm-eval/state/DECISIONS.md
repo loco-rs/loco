@@ -2506,3 +2506,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D2021 | AR | invalid-type compile-fail probe recorded; virtual_column, foreign_table and connection_adapters deferred rows audited, already covered | decisions/D2021.md |
 | D2022 | AR | prevent-writes (26) and create-database/database_exists (5) rows id-named over existing behaviour; ReadOnly message-text divergence kept | decisions/D2022.md |
 | D2023 | AR | database-url (27, D2020), change-table (18) and generated-columns (17) rows: all id-named; qr_virtual_column.rs gained the 17 dialect-qualified ids | decisions/D2023.md |
+| D2024 | AR | small PG buckets (serial 6, enum-ddl 6, collation 8, extensions 9) id-named; six other buckets already named; no lib change | decisions/D2024.md |
