@@ -2268,8 +2268,15 @@ impl<M: Model, S, L> Query<M, S, L> {
         // One aggregate over the matching rows: a limit, offset or order would change
         // which rows (or break the statement on a grouped database).
         self.ast.order.clear();
+        // Rails keeps the limit and offset on the statement, where they bound the single
+        // aggregate row: `limit(0)` and any offset leave no row, a larger limit all of them
+        // (`SELECT SUM(x) FROM t LIMIT 0` / `OFFSET 1`, calculations.rb `execute_simple_calculation`).
+        let no_row = self.ast.limit == Some(0) || self.ast.offset.is_some_and(|o| o > 0);
         self.ast.limit = None;
         self.ast.offset = None;
+        if no_row {
+            return Ok(None);
+        }
         // Rails `calculate` over a relation that matches nothing sends no statement.
         if self.ast.is_empty_set() {
             return Ok(None);

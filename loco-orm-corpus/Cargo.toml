@@ -198,3 +198,7 @@ path = "apps/datetimes/src/main.rs"
 [[bin]]
 name = "dupclone"
 path = "apps/dupclone/src/main.rs"
+
+[[bin]]
+name = "pagination"
+path = "apps/pagination/src/main.rs"
