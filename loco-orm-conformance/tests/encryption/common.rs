@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 pub const SALT: &str = "testing key derivation salt";
 
 /// Rails' class for the error kind (`ActiveRecord::Encryption::Errors::*`).
+#[allow(dead_code)]
 pub fn class_of(kind: ErrorKind) -> &'static str {
     match kind {
         ErrorKind::EncryptedContentIntegrity => {
@@ -18,15 +19,22 @@ pub fn class_of(kind: ErrorKind) -> &'static str {
     }
 }
 
-/// `assert_raises(class)` at `key`: the port's call returned an `Err` of the kind Rails' class names.
+/// The label `oracle/mappings.toml` gives the Rust side of an `Errors::*` class.
+pub fn label_of(kind: ErrorKind) -> &'static str {
+    match kind {
+        ErrorKind::EncryptedContentIntegrity => "encrypted_content_integrity",
+        ErrorKind::Decryption => "decryption",
+        ErrorKind::Encryption => "encryption",
+        ErrorKind::Configuration => "configuration",
+        ErrorKind::Encoding => "encoding",
+    }
+}
+
+/// `assert_raises(class)` at `key`: the port's call returned an `Err` the class maps to.
 #[track_caller]
 pub fn raises<T: std::fmt::Debug>(key: &str, class: &str, result: Result<T, EncryptionError>) {
-    // `ArgumentError` is how Rails spells a bad key length; loco-orm's `Configuration` covers both.
-    let held = result.as_ref().err().is_some_and(|e| {
-        class_of(e.kind()) == class
-            || (class == "ArgumentError" && e.kind() == ErrorKind::Configuration)
-    });
-    loco_orm_conformance::prelude::check_raised(key, class, held);
+    let got = result.as_ref().err().map(|e| label_of(e.kind()));
+    loco_orm_conformance::prelude::check_raised(key, class, got);
 }
 
 /// The generator `ActiveRecord::Encryption.key_generator` is in Rails' tests.
