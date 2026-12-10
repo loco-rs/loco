@@ -28,3 +28,5 @@ mod postgresql_foreign_table;
 mod postgresql_transactions;
 mod postgresql_collation;
 mod sqlite3_collation;
+mod postgresql_virtual_column;
+mod sqlite3_virtual_column;
