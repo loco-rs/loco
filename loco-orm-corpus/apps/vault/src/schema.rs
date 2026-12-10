@@ -60,10 +60,18 @@ pub fn old() -> &'static Encryptor {
 }
 
 fn old_det() -> Previous {
-    Previous { encryptor: old, deterministic: true, downcase: false }
+    Previous {
+        encryptor: old,
+        deterministic: true,
+        downcase: false,
+    }
 }
 fn old_det_down() -> Previous {
-    Previous { encryptor: old, deterministic: true, downcase: true }
+    Previous {
+        encryptor: old,
+        deterministic: true,
+        downcase: true,
+    }
 }
 
 /// `encrypts :ssn, deterministic: true, previous: { deterministic: true, key: "vault-old" }`.
@@ -105,7 +113,13 @@ pub struct Notes;
 impl Scheme for Notes {
     fn previous() -> &'static [Previous] {
         static P: OnceLock<[Previous; 1]> = OnceLock::new();
-        P.get_or_init(|| [Previous { encryptor: old, deterministic: false, downcase: false }])
+        P.get_or_init(|| {
+            [Previous {
+                encryptor: old,
+                deterministic: false,
+                downcase: false,
+            }]
+        })
     }
     fn encryptor() -> &'static Encryptor {
         current()

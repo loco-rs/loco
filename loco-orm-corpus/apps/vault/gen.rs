@@ -18,10 +18,46 @@ type M = (
     &'static str,
 );
 const MEMBERS: &[M] = &[
-    (100, "legacy-ann", "Ann.Legacy@Example.com", None, "100-00-0001", Some("moved in 2019"), "free", "2025-01-10 08:00:00.000000"),
-    (101, "legacy-ben", "ben@legacy.example", None, "100-00-0002", None, "pro", "2025-02-11 09:30:00.000000"),
-    (102, "legacy-cy", "CY@Legacy.Example", None, "100-00-0003", Some("vip"), "pro", "2025-03-12 10:45:00.000000"),
-    (103, "legacy-di", "di@legacy.example", None, "100-00-0004", Some(""), "free", "2025-04-13 11:15:00.000000"),
+    (
+        100,
+        "legacy-ann",
+        "Ann.Legacy@Example.com",
+        None,
+        "100-00-0001",
+        Some("moved in 2019"),
+        "free",
+        "2025-01-10 08:00:00.000000",
+    ),
+    (
+        101,
+        "legacy-ben",
+        "ben@legacy.example",
+        None,
+        "100-00-0002",
+        None,
+        "pro",
+        "2025-02-11 09:30:00.000000",
+    ),
+    (
+        102,
+        "legacy-cy",
+        "CY@Legacy.Example",
+        None,
+        "100-00-0003",
+        Some("vip"),
+        "pro",
+        "2025-03-12 10:45:00.000000",
+    ),
+    (
+        103,
+        "legacy-di",
+        "di@legacy.example",
+        None,
+        "100-00-0004",
+        Some(""),
+        "free",
+        "2025-04-13 11:15:00.000000",
+    ),
 ];
 
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
