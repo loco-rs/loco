@@ -175,8 +175,9 @@ async fn q06(_: &Db) -> Value {
     let after_disconnect = stat(&db);
     let conn = db.acquire().await.unwrap();
     let v = one(&conn).await;
-    let after_use = stat(&db);
     drop(conn);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let after_use = stat(&db);
     json!({"before": before, "after_disconnect": after_disconnect, "value": v, "after_use": after_use})
 }
 
