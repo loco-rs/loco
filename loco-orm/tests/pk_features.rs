@@ -168,13 +168,27 @@ async fn guide_repeated_table_page(db: &Db) -> Result<()> {
         .collect();
     assert_eq!(bosses, ["Boss"]);
     // The same for a one-link self reference in a subquery (`Person.reports.exists`).
-    let refused = Person::filter(Person::reports.exists()).all(db).await;
-    assert!(refused.is_err());
-    // A subquery that ends in the outer row's own table would name the wrong row: refused.
-    let refused = Person::filter(Person::reports_of_reports.exists())
+    // Rails `Person.where.associated(:reports)` joins the table to itself under an alias: it works.
+    let reporting = Person::filter(Person::reports.exists())
+        .distinct()
         .all(db)
-        .await;
-    assert!(refused.is_err());
+        .await?;
+    assert_eq!(
+        reporting
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Boss", "Mid"]
+    );
+    // The same through a two-hop self reference: the join form aliases every hop.
+    let deep = Person::filter(Person::reports_of_reports.exists())
+        .distinct()
+        .all(db)
+        .await?;
+    assert_eq!(
+        deep.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(),
+        ["Boss"]
+    );
     Ok(())
 }
 

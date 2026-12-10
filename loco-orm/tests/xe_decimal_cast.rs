@@ -61,7 +61,9 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    raw::execute("DROP TABLE IF EXISTS xe_dc_items").run(&db).await?;
+    raw::execute("DROP TABLE IF EXISTS xe_dc_items")
+        .run(&db)
+        .await?;
     raw::execute("CREATE TABLE xe_dc_items (id bigserial PRIMARY KEY, amount numeric(12,2) NOT NULL, maybe numeric(12,2), plain numeric NOT NULL)")
         .run(&db)
         .await?;

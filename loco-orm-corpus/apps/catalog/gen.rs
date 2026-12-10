@@ -49,18 +49,26 @@ const TAGGINGS: &[(i64, &str, i64)] = &[
 ];
 
 fn count_p(t: &str, id: i64, f: impl Fn(&(&str, i64, i32, &str)) -> bool) -> i32 {
-    REVIEWS.iter().filter(|r| r.0 == t && r.1 == id && f(r)).count() as i32
+    REVIEWS
+        .iter()
+        .filter(|r| r.0 == t && r.1 == id && f(r))
+        .count() as i32
 }
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (i, n) in DEPTS.iter().enumerate() {
         let id = i as i64 + 1;
         let products = PRODUCTS.iter().filter(|p| p.0 == id).count() as i32;
         let reviews = count_p("Department", id, |_| true);
-        let taggings = TAGGINGS.iter().filter(|t| t.1 == "Department" && t.2 == id).count() as i32;
+        let taggings = TAGGINGS
+            .iter()
+            .filter(|t| t.1 == "Department" && t.2 == id)
+            .count() as i32;
         sqlx::query("INSERT INTO departments (id, name, products_count, reviews_count, taggings_count, created_at, updated_at) VALUES (?,?,?,?,?,?,?)")
             .bind(id).bind(n).bind(products).bind(reviews).bind(taggings).bind(TS).bind(TS)
             .execute(&mut *tx).await?;
@@ -68,7 +76,10 @@ pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error>
     for (i, (d, n, k, p, st)) in PRODUCTS.iter().enumerate() {
         let id = i as i64 + 1;
         let reviews = count_p("Product", id, |_| true);
-        let taggings = TAGGINGS.iter().filter(|t| t.1 == "Product" && t.2 == id).count() as i32;
+        let taggings = TAGGINGS
+            .iter()
+            .filter(|t| t.1 == "Product" && t.2 == id)
+            .count() as i32;
         sqlx::query("INSERT INTO products (id, department_id, name, kind, price, stock, reviews_count, taggings_count, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
             .bind(id).bind(d).bind(n).bind(k).bind(p).bind(st).bind(reviews).bind(taggings).bind(TS).bind(TS)
             .execute(&mut *tx).await?;
@@ -80,11 +91,21 @@ pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error>
     }
     for (i, n) in TAGS.iter().enumerate() {
         sqlx::query("INSERT INTO tags (id, name) VALUES (?,?)")
-            .bind(i as i64 + 1).bind(n).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(n)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (tag, t, id)) in TAGGINGS.iter().enumerate() {
-        sqlx::query("INSERT INTO taggings (id, tag_id, taggable_type, taggable_id) VALUES (?,?,?,?)")
-            .bind(i as i64 + 1).bind(tag).bind(t).bind(id).execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO taggings (id, tag_id, taggable_type, taggable_id) VALUES (?,?,?,?)",
+        )
+        .bind(i as i64 + 1)
+        .bind(tag)
+        .bind(t)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(())

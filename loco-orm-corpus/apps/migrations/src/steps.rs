@@ -96,16 +96,25 @@ async fn reload(db: &Db) -> Value {
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations', 'ar_internal_metadata')"
     }).await;
     if !pg {
-        raw::execute("PRAGMA foreign_keys = OFF").run(db).await.expect("pragma");
-    }
-    for t in tables {
-        raw::execute(&format!("DROP TABLE \"{t}\"{}", if pg { " CASCADE" } else { "" }))
+        raw::execute("PRAGMA foreign_keys = OFF")
             .run(db)
             .await
-            .expect("drop");
+            .expect("pragma");
+    }
+    for t in tables {
+        raw::execute(&format!(
+            "DROP TABLE \"{t}\"{}",
+            if pg { " CASCADE" } else { "" }
+        ))
+        .run(db)
+        .await
+        .expect("drop");
     }
     if !pg {
-        raw::execute("PRAGMA foreign_keys = ON").run(db).await.expect("pragma");
+        raw::execute("PRAGMA foreign_keys = ON")
+            .run(db)
+            .await
+            .expect("pragma");
     }
     Migrator::new(db, Migrations::new().add(100, "load_dump", Load(pg)))
         .up()
@@ -156,7 +165,8 @@ impl Change for M02 {
     fn change(&self, s: &mut Schema) {
         s.create_table("posts", |t| {
             t.id();
-            t.references("account_id", "accounts").on_delete(OnDelete::Cascade);
+            t.references("account_id", "accounts")
+                .on_delete(OnDelete::Cascade);
             t.string("title");
             t.text("body").null();
             t.integer("views").default(0);
@@ -215,7 +225,9 @@ struct M07;
 impl Change for M07 {
     fn change(&self, s: &mut Schema) {
         s.add_index("posts", ["account_id", "title"]).unique();
-        s.add_index("posts", "title").where_("views > 0").name("index_posts_on_title_active");
+        s.add_index("posts", "title")
+            .where_("views > 0")
+            .name("index_posts_on_title_active");
         s.add_index("accounts", Vec::<&str>::new())
             .expression("lower(email)")
             .name("idx_accounts_lower_email");
@@ -225,15 +237,19 @@ impl Change for M07 {
 struct M08;
 impl Change for M08 {
     fn change(&self, s: &mut Schema) {
-        s.remove_index("posts", "title").name("index_posts_on_title_active").where_("views > 0");
+        s.remove_index("posts", "title")
+            .name("index_posts_on_title_active")
+            .where_("views > 0");
     }
 }
 
 struct M09;
 impl Change for M09 {
     fn change(&self, s: &mut Schema) {
-        s.add_foreign_key("posts_tags", "post_id", "posts", "id").on_delete(OnDelete::Cascade);
-        s.add_foreign_key("posts_tags", "tag_id", "labels", "id").on_delete(OnDelete::Restrict);
+        s.add_foreign_key("posts_tags", "post_id", "posts", "id")
+            .on_delete(OnDelete::Cascade);
+        s.add_foreign_key("posts_tags", "tag_id", "labels", "id")
+            .on_delete(OnDelete::Restrict);
     }
 }
 
@@ -262,7 +278,8 @@ impl Change for M12 {
         .from(|c| {
             c.string().limit(20).null();
         });
-        s.change_null("posts", "body", false).backfill("".to_owned());
+        s.change_null("posts", "body", false)
+            .backfill("".to_owned());
     }
 }
 
@@ -270,8 +287,10 @@ struct M13;
 impl Change for M13 {
     fn change(&self, s: &mut Schema) {
         s.change_null("posts", "account_id", true);
-        s.remove_foreign_key("posts", "account_id", "accounts", "id").on_delete(OnDelete::Cascade);
-        s.add_foreign_key("posts", "account_id", "accounts", "id").on_delete(OnDelete::SetNull);
+        s.remove_foreign_key("posts", "account_id", "accounts", "id")
+            .on_delete(OnDelete::Cascade);
+        s.add_foreign_key("posts", "account_id", "accounts", "id")
+            .on_delete(OnDelete::SetNull);
     }
 }
 

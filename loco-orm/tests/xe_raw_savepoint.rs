@@ -56,7 +56,11 @@ async fn run(db: &Db, ddl: &[&str], reuses_ids: bool) -> Result<()> {
     })
     .await?;
     let log = take();
-    let names: Vec<String> = Item::query().order_by(Item::id).select(Item::name).all(db).await?;
+    let names: Vec<String> = Item::query()
+        .order_by(Item::id)
+        .select(Item::name)
+        .all(db)
+        .await?;
     assert_eq!(names, ["Pi", "Sigma"]);
     assert!(log.iter().all(|l| l.starts_with("commit:")), "{log:?}");
     // SQLite gives Rho's id to Sigma, so Rails folds the two instances into one commit.

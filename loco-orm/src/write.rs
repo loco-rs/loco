@@ -1568,7 +1568,9 @@ async fn settle_deleted<M: Model, E: Executor>(
         chain.finish_destroy(record, pending)?;
     }
     record.__after_write(Op::Delete, db).await?;
-    record.__after_write_in(Op::Delete, &AsPrimary::over(db)).await
+    record
+        .__after_write_in(Op::Delete, &AsPrimary::over(db))
+        .await
 }
 
 /// [`settle`], with `kids` saved where the chain says (D209).

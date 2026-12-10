@@ -106,8 +106,8 @@ fn snapshots() {
     snap(
         "has_one through source_type exists",
         |d| Club::filter(Club::sponsored_member.exists()).to_sql(d),
-        "SELECT \"t1_clubs\".\"id\", \"t1_clubs\".\"name\" FROM \"t1_clubs\" WHERE EXISTS(SELECT 1 FROM \"t1_members\" INNER JOIN \"t1_sponsors\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" WHERE \"t1_sponsors\".\"sponsorable_type\" = ? AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\")",
-        "SELECT \"t1_clubs\".\"id\", \"t1_clubs\".\"name\" FROM \"t1_clubs\" WHERE EXISTS(SELECT 1 FROM \"t1_members\" INNER JOIN \"t1_sponsors\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" WHERE \"t1_sponsors\".\"sponsorable_type\" = $1 AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\")",
+        "SELECT \"t1_clubs\".\"id\", \"t1_clubs\".\"name\" FROM \"t1_clubs\" INNER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" INNER JOIN \"t1_members\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" AND \"t1_sponsors\".\"sponsorable_type\" = ? WHERE \"t1_members\".\"id\" IS NOT NULL",
+        "SELECT \"t1_clubs\".\"id\", \"t1_clubs\".\"name\" FROM \"t1_clubs\" INNER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" INNER JOIN \"t1_members\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" AND \"t1_sponsors\".\"sponsorable_type\" = $1 WHERE \"t1_members\".\"id\" IS NOT NULL",
     );
 }
 

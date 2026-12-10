@@ -2,10 +2,10 @@
 //! `migrations schema <pg-url>` does nothing (the steps create the tables);
 //! `migrations run <sqlite-path|pg-url> [M01 ..]` applies one migration per step and prints the schema it left.
 
-#[path = "../gen.rs"]
-mod r#gen;
 mod dump_pg;
 mod dump_sqlite;
+#[path = "../gen.rs"]
+mod r#gen;
 mod steps;
 
 #[tokio::main]
@@ -48,7 +48,10 @@ async fn main() {
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {
-                    println!("{}", serde_json::json!({"step": id, "value": f(&db, &url).await}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"step": id, "value": f(&db, &url).await})
+                    );
                 }
             }
         }

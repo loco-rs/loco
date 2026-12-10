@@ -220,7 +220,9 @@ fn rails_hash(identifier: &str) -> String {
 /// "<table>_<expression>_chk">`. An empty `name` is "none given".
 fn check_name(table: &str, name: &str, sql: Option<&str>) -> String {
     match sql {
-        Some(sql) if name.is_empty() => format!("chk_rails_{}", rails_hash(&format!("{table}_{sql}_chk"))),
+        Some(sql) if name.is_empty() => {
+            format!("chk_rails_{}", rails_hash(&format!("{table}_{sql}_chk")))
+        }
         _ => name.to_owned(),
     }
 }
@@ -228,7 +230,10 @@ fn check_name(table: &str, name: &str, sql: Option<&str>) -> String {
 /// A foreign key's default name (Rails `foreign_key_name`, abstract/schema_statements.rb:1810-1818):
 /// `fk_rails_<hash of "<table>_<columns joined by _and_>_fk">`.
 pub(super) fn fk_name(table: &str, columns: &[String]) -> String {
-    format!("fk_rails_{}", rails_hash(&format!("{table}_{}_fk", columns.join("_and_"))))
+    format!(
+        "fk_rails_{}",
+        rails_hash(&format!("{table}_{}_fk", columns.join("_and_")))
+    )
 }
 
 /// A naive English singular, for `create_join_table` column names.

@@ -840,7 +840,18 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         C: IntoCond<S, I>,
     {
-        self.ast.and_filter(condition.into_cond_node());
+        let (node, lifts) = condition.into_cond_parts();
+        for lift in lifts {
+            // Rails `where.associated` / `where.missing`: join the association, test the joined table (D1891).
+            let alias = (lift.push)(&mut self.ast, lift.missing);
+            let column = Node::column(alias, lift.column);
+            self.ast.and_filter(if lift.missing {
+                Node::IsNull(Box::new(column))
+            } else {
+                Node::IsNotNull(Box::new(column))
+            });
+        }
+        self.ast.and_filter(node);
         self
     }
 
@@ -3148,7 +3159,17 @@ impl<S, T> Select<S, T> {
     where
         C: IntoCond<S, I>,
     {
-        self.ast.and_filter(condition.into_cond_node());
+        let (node, lifts) = condition.into_cond_parts();
+        for lift in lifts {
+            let alias = (lift.push)(&mut self.ast, lift.missing);
+            let column = Node::column(alias, lift.column);
+            self.ast.and_filter(if lift.missing {
+                Node::IsNull(Box::new(column))
+            } else {
+                Node::IsNotNull(Box::new(column))
+            });
+        }
+        self.ast.and_filter(node);
         self
     }
 

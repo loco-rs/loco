@@ -33,21 +33,44 @@ impl Change for Create {
             t.big_integer("tag_id");
             t.unique(["post_id", "tag_id"]);
         });
-        s.add_foreign_key("xe_cn_links", ["post_id", "tag_id"], "xe_cn_pairs", ["a", "b"]);
+        s.add_foreign_key(
+            "xe_cn_links",
+            ["post_id", "tag_id"],
+            "xe_cn_pairs",
+            ["a", "b"],
+        );
     }
 }
 
 async fn run(db: &Db) -> Result<()> {
-    Migrator::new(db, Migrations::new().add(1, "create", Create)).up().await?;
+    Migrator::new(db, Migrations::new().add(1, "create", Create))
+        .up()
+        .await?;
     let schema = db.schema();
-    assert!(schema.check_constraint_name_exists("xe_cn_posts", "posts_views_nonneg").await?);
-    assert!(schema.check_constraint_name_exists("xe_cn_posts", "chk_rails_adeab6bb4d").await?);
+    assert!(
+        schema
+            .check_constraint_name_exists("xe_cn_posts", "posts_views_nonneg")
+            .await?
+    );
+    assert!(
+        schema
+            .check_constraint_name_exists("xe_cn_posts", "chk_rails_adeab6bb4d")
+            .await?
+    );
     // SQLite does not name an inline foreign key yet (D1854 step 3).
     if db.dialect() != loco_orm::Dialect::Postgres {
         return Ok(());
     }
-    assert!(schema.foreign_key_name_exists("xe_cn_posts", "fk_rails_362e7a4ac4").await?);
-    assert!(schema.foreign_key_name_exists("xe_cn_links", "fk_rails_2e235db894").await?);
+    assert!(
+        schema
+            .foreign_key_name_exists("xe_cn_posts", "fk_rails_362e7a4ac4")
+            .await?
+    );
+    assert!(
+        schema
+            .foreign_key_name_exists("xe_cn_links", "fk_rails_2e235db894")
+            .await?
+    );
     Ok(())
 }
 
@@ -63,14 +86,33 @@ async fn postgres() -> Result<()> {
         return Ok(());
     };
     let db = Db::connect(&url).await?;
-    for t in ["xe_cn_links", "xe_cn_pairs", "xe_cn_posts", "xe_cn_accounts"] {
-        loco_orm::raw::execute(&format!("DROP TABLE IF EXISTS {t}")).run(&db).await?;
+    for t in [
+        "xe_cn_links",
+        "xe_cn_pairs",
+        "xe_cn_posts",
+        "xe_cn_accounts",
+    ] {
+        loco_orm::raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
+            .run(&db)
+            .await?;
     }
-    loco_orm::raw::execute("DELETE FROM schema_migrations WHERE version = '1'").run(&db).await.ok();
+    loco_orm::raw::execute("DELETE FROM schema_migrations WHERE version = '1'")
+        .run(&db)
+        .await
+        .ok();
     run(&db).await?;
-    for t in ["xe_cn_links", "xe_cn_pairs", "xe_cn_posts", "xe_cn_accounts"] {
-        loco_orm::raw::execute(&format!("DROP TABLE {t}")).run(&db).await?;
+    for t in [
+        "xe_cn_links",
+        "xe_cn_pairs",
+        "xe_cn_posts",
+        "xe_cn_accounts",
+    ] {
+        loco_orm::raw::execute(&format!("DROP TABLE {t}"))
+            .run(&db)
+            .await?;
     }
-    loco_orm::raw::execute("DELETE FROM schema_migrations WHERE version = '1'").run(&db).await?;
+    loco_orm::raw::execute("DELETE FROM schema_migrations WHERE version = '1'")
+        .run(&db)
+        .await?;
     Ok(())
 }

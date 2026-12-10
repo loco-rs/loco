@@ -25,7 +25,9 @@ const TASKS: &[(i64, &str, &str, i32)] = &[
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (i, (n, s, p)) in PROJECTS.iter().enumerate() {
         sqlx::query("INSERT INTO projects (id, name, status, priority, lock_version, created_at, updated_at) VALUES (?,?,?,?,0,?,?)")

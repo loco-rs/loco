@@ -495,7 +495,10 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
             column.ty,
             ColType::Float | ColType::Real | ColType::Double | ColType::Decimal(_)
         ) && !text.is_empty()
-            && text.trim_start_matches('-').bytes().all(|b| b.is_ascii_digit())
+            && text
+                .trim_start_matches('-')
+                .bytes()
+                .all(|b| b.is_ascii_digit())
         {
             text.push_str(".0");
         }
@@ -607,7 +610,11 @@ fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
         .split_once('.')
         .map_or(fk.ref_table.as_str(), |(_, table)| table);
     // Rails' sqlite3 adapter names an inline foreign key too: `CONSTRAINT fk_rails_.. FOREIGN KEY ..` (D1854).
-    Ok(format!("CONSTRAINT {} {}", quote(&fk.name), fk_core(fk, &quote(table))))
+    Ok(format!(
+        "CONSTRAINT {} {}",
+        quote(&fk.name),
+        fk_core(fk, &quote(table))
+    ))
 }
 
 /// `CREATE TABLE`, under `as_name` (the rebuild's `<table>__new`) when given.
@@ -1659,7 +1666,7 @@ mod tests {
     /// foreign key (PostgreSQL keeps it). Accepted: SQLite never reports FK names,
     /// the catalog keeps them, and removing one on SQLite is a rebuild (§10.6).
     #[test]
-    fn sqlite_inline_foreign_key_name_is_dropped() {
+    fn sqlite_inline_foreign_key_keeps_its_name() {
         let op = DdlOp::CreateTable {
             def: posts("posts_user_fk"),
             indexes: Vec::new(),
@@ -1667,9 +1674,12 @@ mod tests {
         };
         let sqlite = render(&op, Dialect::Sqlite).unwrap_or_default().join(";");
         let pg = render(&op, Dialect::Postgres).unwrap_or_default().join(";");
-        assert!(sqlite
-            .contains(r#"FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE"#));
-        assert!(!sqlite.contains("posts_user_fk"), "{sqlite}");
+        assert!(
+            sqlite.contains(
+                r#"CONSTRAINT "posts_user_fk" FOREIGN KEY ("user_id") REFERENCES "users" ("id") ON DELETE CASCADE"#
+            ),
+            "{sqlite}"
+        );
         assert!(
             pg.contains(r#"CONSTRAINT "posts_user_fk" FOREIGN KEY"#),
             "{pg}"

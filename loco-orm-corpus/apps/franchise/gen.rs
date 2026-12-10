@@ -68,7 +68,9 @@ const SHIFTS: &[(i32, &str, i32)] = &[
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (i, n) in FRANCHISES.iter().enumerate() {
         sqlx::query("INSERT INTO franchises (id, name) VALUES (?,?)")
@@ -89,19 +91,37 @@ pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error>
             .execute(&mut *tx).await?;
     }
     for (f, id, s, a, d) in SALES {
-        sqlx::query("INSERT INTO sales (franchise_id, id, store_number, amount, day) VALUES (?,?,?,?,?)")
-            .bind(f).bind(id).bind(s).bind(a).bind(d)
-            .execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO sales (franchise_id, id, store_number, amount, day) VALUES (?,?,?,?,?)",
+        )
+        .bind(f)
+        .bind(id)
+        .bind(s)
+        .bind(a)
+        .bind(d)
+        .execute(&mut *tx)
+        .await?;
     }
     for (i, (f, s, sku, q)) in ITEMS.iter().enumerate() {
-        sqlx::query("INSERT INTO sale_items (id, franchise_id, sale_id, sku, qty) VALUES (?,?,?,?,?)")
-            .bind(i as i64 + 1).bind(f).bind(s).bind(sku).bind(q)
-            .execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO sale_items (id, franchise_id, sale_id, sku, qty) VALUES (?,?,?,?,?)",
+        )
+        .bind(i as i64 + 1)
+        .bind(f)
+        .bind(s)
+        .bind(sku)
+        .bind(q)
+        .execute(&mut *tx)
+        .await?;
     }
     for (i, (f, l, h)) in SHIFTS.iter().enumerate() {
         sqlx::query("INSERT INTO shifts (id, franchise_id, label, hours) VALUES (?,?,?,?)")
-            .bind(i as i64 + 1).bind(f).bind(l).bind(h)
-            .execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(f)
+            .bind(l)
+            .bind(h)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     Ok(())

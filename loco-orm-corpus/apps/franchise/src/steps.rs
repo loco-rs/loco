@@ -142,9 +142,21 @@ async fn f02(db: &Db) -> Value {
 /// franchise.03 belongs_to over a composite foreign key.
 async fn f03(db: &Db) -> Value {
     let emp = Employee::find(4, db).await.unwrap();
-    let emp_store = emp.related(Employee::store).first(db).await.unwrap().unwrap().name;
+    let emp_store = emp
+        .related(Employee::store)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .name;
     let sale = Sale::find((2, 3), db).await.unwrap();
-    let sale_city = sale.related(Sale::store).first(db).await.unwrap().unwrap().city;
+    let sale_city = sale
+        .related(Sale::store)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .city;
     let preload: Vec<String> = Employee::query()
         .order_by(Employee::id)
         .with(Employee::store)
@@ -232,21 +244,26 @@ async fn f05(db: &Db) -> Value {
         .iter()
         .map(|s| json!([s.name, sorted(s.sales().iter().map(|x| x.amount).collect())]))
         .collect();
-    let whole: Vec<Value> = Store::filter(Store::franchise_id.eq(1) & Store::number.in_list([1, 2]))
-        .order_by(Store::number)
-        .with(Store::sales)
-        .all(db)
-        .await
-        .unwrap()
-        .iter()
-        .map(|s| json!([s.name, sorted(s.sales().iter().map(|x| x.amount).collect())]))
-        .collect();
+    let whole: Vec<Value> =
+        Store::filter(Store::franchise_id.eq(1) & Store::number.in_list([1, 2]))
+            .order_by(Store::number)
+            .with(Store::sales)
+            .all(db)
+            .await
+            .unwrap()
+            .iter()
+            .map(|s| json!([s.name, sorted(s.sales().iter().map(|x| x.amount).collect())]))
+            .collect();
     let nested: Vec<Value> = by_key()
         .distinct()
         .join(Store::sales)
         .join(Sale::items)
         .filter(SaleItem::sku.eq("taco"))
-        .with(Store::sales.filter(Sale::items.any(SaleItem::sku.eq("taco"))).with(Sale::items.filter(SaleItem::sku.eq("taco"))))
+        .with(
+            Store::sales
+                .filter(Sale::items.any(SaleItem::sku.eq("taco")))
+                .with(Sale::items.filter(SaleItem::sku.eq("taco"))),
+        )
         .all(db)
         .await
         .unwrap()
@@ -318,7 +335,10 @@ async fn f06(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let pay: Vec<Value> = pay.into_iter().map(|(n, a)| json!([n, a.map(|x| x as i64)])).collect();
+    let pay: Vec<Value> = pay
+        .into_iter()
+        .map(|(n, a)| json!([n, a.map(|x| x as i64)]))
+        .collect();
     json!({"managers": managers, "nyc": nyc,
            "totals": totals.iter().map(|(f, n, v)| json!([f, n, v])).collect::<Vec<_>>(),
            "deep": deep, "items_store": items_store, "pay": pay})
@@ -369,7 +389,12 @@ async fn f08(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let qty: i64 = s.related(Store::sale_items).sum(SaleItem::qty, db).await.unwrap().unwrap_or(0);
+    let qty: i64 = s
+        .related(Store::sale_items)
+        .sum(SaleItem::qty, db)
+        .await
+        .unwrap()
+        .unwrap_or(0);
     let count = s.related(Store::sale_items).count(db).await.unwrap();
     let joined: Vec<String> = by_key()
         .join(Store::sale_items)
@@ -411,7 +436,11 @@ async fn f08(db: &Db) -> Value {
 async fn f09(db: &Db) -> Value {
     let fs = Franchise::query()
         .order_by(Franchise::id)
-        .with(Franchise::stores.with(Store::employees).with(Store::sales.with(Sale::items)))
+        .with(
+            Franchise::stores
+                .with(Store::employees)
+                .with(Store::sales.with(Sale::items)),
+        )
         .all(db)
         .await
         .unwrap();
@@ -540,9 +569,19 @@ async fn f11(db: &Db) -> Value {
 /// franchise.17 destroy a store: its employees, sales and the sale items under them go; the counter follows an employee.
 async fn f17(db: &Db) -> Value {
     let before = counts(db).await;
-    Store::find((1, 1), db).await.unwrap().delete(db).await.unwrap();
+    Store::find((1, 1), db)
+        .await
+        .unwrap()
+        .delete(db)
+        .await
+        .unwrap();
     let mid = counts(db).await;
-    Employee::find(4, db).await.unwrap().delete(db).await.unwrap();
+    Employee::find(4, db)
+        .await
+        .unwrap()
+        .delete(db)
+        .await
+        .unwrap();
     let after = counts(db).await;
     let harbor = Store::find((1, 2), db).await.unwrap().employees_count;
     let left: Vec<String> = Employee::query()
@@ -551,7 +590,10 @@ async fn f17(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let orphans = SaleItem::filter(SaleItem::sale.missing()).count(db).await.unwrap();
+    let orphans = SaleItem::filter(SaleItem::sale.missing())
+        .count(db)
+        .await
+        .unwrap();
     json!({"before": before, "after_store": mid, "harbor_count": harbor, "after_employee": after,
            "left": left, "orphans": orphans})
 }
@@ -559,7 +601,12 @@ async fn f17(db: &Db) -> Value {
 /// franchise.18 destroy a franchise: stores, then their employees, sales and items.
 async fn f18(db: &Db) -> Value {
     let before = counts(db).await;
-    Franchise::find(2, db).await.unwrap().delete(db).await.unwrap();
+    Franchise::find(2, db)
+        .await
+        .unwrap()
+        .delete(db)
+        .await
+        .unwrap();
     let after = counts(db).await;
     let stores: Vec<String> = by_key().select(Store::name).all(db).await.unwrap();
     json!({"before": before, "after": after, "stores": stores,
@@ -586,10 +633,23 @@ async fn f12(db: &Db) -> Value {
         .unwrap();
     let first = Store::query().first(db).await.unwrap().unwrap().name;
     let last = Store::query().last(db).await.unwrap().unwrap().name;
-    let first2: Vec<String> = Store::query().limit(2).all(db).await.unwrap().into_iter().map(|s| s.name).collect();
+    let first2: Vec<String> = Store::query()
+        .limit(2)
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
     let sale_first = Sale::query().first(db).await.unwrap().unwrap();
     let sale_last = Sale::query().last(db).await.unwrap().unwrap();
-    let ordered_first = Store::query().order_by(Store::number).first(db).await.unwrap().unwrap().name;
+    let ordered_first = Store::query()
+        .order_by(Store::number)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .name;
     json!({"first": first, "last": last, "first2": first2,
            "last2": Store::query().last_n(2, db).await.unwrap().into_iter().map(|s| s.name).collect::<Vec<_>>(),
            "sale_first": [sale_first.franchise_id, sale_first.id], "sale_last": [sale_last.franchise_id, sale_last.id],
@@ -598,11 +658,26 @@ async fn f12(db: &Db) -> Value {
 
 /// franchise.13 where over key tuples.
 async fn f13(db: &Db) -> Value {
-    let names = |q: Query<Store>| q.order_by(Store::franchise_id).order_by(Store::number).select(Store::name);
-    let in_keys = names(Store::query().filter_keys([(1, 1), (2, 2)])).all(db).await.unwrap();
+    let names = |q: Query<Store>| {
+        q.order_by(Store::franchise_id)
+            .order_by(Store::number)
+            .select(Store::name)
+    };
+    let in_keys = names(Store::query().filter_keys([(1, 1), (2, 2)]))
+        .all(db)
+        .await
+        .unwrap();
     let gone = Store::find_many([(1, 1), (2, 2)], db).await.unwrap();
-    let not_in: Vec<String> = names(Store::query().excluding(&gone)).all(db).await.unwrap();
-    let one: Vec<String> = Store::query().filter_keys([(1, 7)]).select(Store::city).all(db).await.unwrap();
+    let not_in: Vec<String> = names(Store::query().excluding(&gone))
+        .all(db)
+        .await
+        .unwrap();
+    let one: Vec<String> = Store::query()
+        .filter_keys([(1, 7)])
+        .select(Store::city)
+        .all(db)
+        .await
+        .unwrap();
     let ids_f1: Vec<Value> = Store::filter(Store::franchise_id.eq(1))
         .order_by(Store::number)
         .ids(db)
@@ -661,17 +736,36 @@ async fn f14(db: &Db) -> Value {
         .into_iter()
         .map(|(f, n, v): (i32, i32, Option<i64>)| json!([f, n, v]))
         .collect();
-    let stores = Sale::query().select(Sale::store_number).distinct().size(db).await.unwrap();
-    let min_day: Option<String> = Sale::filter(Sale::amount.ge(1000)).minimum(Sale::day, db).await.unwrap();
+    let stores = Sale::query()
+        .select(Sale::store_number)
+        .distinct()
+        .size(db)
+        .await
+        .unwrap();
+    let min_day: Option<String> = Sale::filter(Sale::amount.ge(1000))
+        .minimum(Sale::day, db)
+        .await
+        .unwrap();
     let max: Option<i32> = Sale::query().maximum(Sale::amount, db).await.unwrap();
-    let cached = Store::query().sum(Store::employees_count, db).await.unwrap().unwrap_or(0);
-    let avg: Option<f64> = Sale::filter(Sale::franchise_id.eq(1)).average(Sale::amount, db).await.unwrap();
+    let cached = Store::query()
+        .sum(Store::employees_count, db)
+        .await
+        .unwrap()
+        .unwrap_or(0);
+    let avg: Option<f64> = Sale::filter(Sale::franchise_id.eq(1))
+        .average(Sale::amount, db)
+        .await
+        .unwrap();
     let per_store_items: Vec<Value> = SaleItem::query()
         .join(SaleItem::sale)
         .order_by(Sale::franchise_id)
         .order_by(Sale::store_number)
         .group_by((Sale::franchise_id, Sale::store_number))
-        .select((Sale::franchise_id, Sale::store_number, count_of(SaleItem::id)))
+        .select((
+            Sale::franchise_id,
+            Sale::store_number,
+            count_of(SaleItem::id),
+        ))
         .all(db)
         .await
         .unwrap()
@@ -700,13 +794,27 @@ async fn f15(db: &Db) -> Value {
     let e = Employee::find(1, db).await.unwrap();
     let sale = Sale::find((1, 5), db).await.unwrap();
     let sale_ids = |s: Store| async move {
-        s.related(Store::sales).order_by(Sale::id).select(Sale::id).all(db).await.unwrap()
+        s.related(Store::sales)
+            .order_by(Sale::id)
+            .select(Sale::id)
+            .all(db)
+            .await
+            .unwrap()
     };
     let emp_names = |s: Store| async move {
-        s.related(Store::employees).order_by(Employee::id).select(Employee::name).all(db).await.unwrap()
+        s.related(Store::employees)
+            .order_by(Employee::id)
+            .select(Employee::name)
+            .all(db)
+            .await
+            .unwrap()
     };
     let s1 = Store::find((1, 1), db).await.unwrap();
-    let counts_v: Vec<i32> = by_key().select(Store::employees_count).all(db).await.unwrap();
+    let counts_v: Vec<i32> = by_key()
+        .select(Store::employees_count)
+        .all(db)
+        .await
+        .unwrap();
     json!({"mid": mid, "cols": [e.franchise_id, e.store_number], "sale": [sale.franchise_id, sale.store_number],
            "s2_sales": sale_ids(s2.clone()).await, "s2_emps": emp_names(s2).await,
            "s1_sales": sale_ids(s1.clone()).await, "s1_emps": emp_names(s1).await, "counts": counts_v})
@@ -722,7 +830,11 @@ async fn f16(db: &Db) -> Value {
     .await
     .unwrap();
     let b = Store::upsert_many([
-        Store::new().franchise_id(3).number(1).name("Xnew").city("Z"),
+        Store::new()
+            .franchise_id(3)
+            .number(1)
+            .name("Xnew")
+            .city("Z"),
         Store::new().franchise_id(3).number(3).name("X3").city("Q"),
     ])
     .on_conflict((Store::franchise_id, Store::number))
@@ -730,17 +842,30 @@ async fn f16(db: &Db) -> Value {
     .run(db)
     .await
     .unwrap();
-    let c = Shift::insert_many([Shift::new().id(Id::new(50)).franchise_id(1).label("split").hours(3)])
-        .run(db)
-        .await
-        .unwrap();
+    let c = Shift::insert_many([Shift::new()
+        .id(Id::new(50))
+        .franchise_id(1)
+        .label("split")
+        .hours(3)])
+    .run(db)
+    .await
+    .unwrap();
     let sh = Shift::find(50, db).await.unwrap();
     sh.change().hours(9).update(db).await.unwrap();
-    let moved = Shift::filter(Shift::franchise_id.eq(1)).sum(Shift::hours, db).await.unwrap().unwrap_or(0);
+    let moved = Shift::filter(Shift::franchise_id.eq(1))
+        .sum(Shift::hours, db)
+        .await
+        .unwrap()
+        .unwrap_or(0);
     Shift::find(50, db).await.unwrap().delete(db).await.unwrap();
     let stores: Vec<Value> = Store::filter(Store::franchise_id.eq(3))
         .order_by(Store::number)
-        .select((Store::number, Store::name, Store::city, Store::employees_count))
+        .select((
+            Store::number,
+            Store::name,
+            Store::city,
+            Store::employees_count,
+        ))
         .all(db)
         .await
         .unwrap()

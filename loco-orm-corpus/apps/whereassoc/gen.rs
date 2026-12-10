@@ -57,15 +57,24 @@ const COMMENTS: &[(&str, i64, &str)] = &[
 
 pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    sqlx::query("PRAGMA foreign_keys = ON").execute(&mut c).await?;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut c)
+        .await?;
     let mut tx = c.begin().await?;
     for (i, (n, co)) in AUTHORS.iter().enumerate() {
         sqlx::query("INSERT INTO authors (id, name, country) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(n).bind(co).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(n)
+            .bind(co)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, n) in PUBLISHERS.iter().enumerate() {
         sqlx::query("INSERT INTO publishers (id, name) VALUES (?,?)")
-            .bind(i as i64 + 1).bind(n).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(n)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (a, p, t, y, s)) in BOOKS.iter().enumerate() {
         sqlx::query("INSERT INTO books (id, author_id, publisher_id, title, year, status) VALUES (?,?,?,?,?,?)")
@@ -73,15 +82,30 @@ pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error>
     }
     for (i, (b, st)) in REVIEWS.iter().enumerate() {
         sqlx::query("INSERT INTO reviews (id, book_id, stars) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(b).bind(st).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(b)
+            .bind(st)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (a, bio)) in PROFILES.iter().enumerate() {
         sqlx::query("INSERT INTO profiles (id, author_id, bio) VALUES (?,?,?)")
-            .bind(i as i64 + 1).bind(a).bind(bio).execute(&mut *tx).await?;
+            .bind(i as i64 + 1)
+            .bind(a)
+            .bind(bio)
+            .execute(&mut *tx)
+            .await?;
     }
     for (i, (t, id, body)) in COMMENTS.iter().enumerate() {
-        sqlx::query("INSERT INTO comments (id, commentable_type, commentable_id, body) VALUES (?,?,?,?)")
-            .bind(i as i64 + 1).bind(t).bind(id).bind(body).execute(&mut *tx).await?;
+        sqlx::query(
+            "INSERT INTO comments (id, commentable_type, commentable_id, body) VALUES (?,?,?,?)",
+        )
+        .bind(i as i64 + 1)
+        .bind(t)
+        .bind(id)
+        .bind(body)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(())

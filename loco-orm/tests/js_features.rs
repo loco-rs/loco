@@ -217,6 +217,7 @@ async fn guide_js_page(db: &Db, log: &Log) -> Result<()> {
 
     let with_hot = Shop::query()
         .filter(Shop::hot_items.exists())
+        .distinct()
         .order_by(Shop::id)
         .all(db)
         .await?;
@@ -289,13 +290,13 @@ fn scope_join_sql() {
             Dialect::Sqlite,
             r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ?"#,
             r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ?"#,
-            r#"SELECT "js_shops"."id" FROM "js_shops" WHERE EXISTS(SELECT 1 FROM "js_items" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" WHERE "js_kinds"."name" = ? AND "js_items"."shop_id" = "js_shops"."id")"#,
+            r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ? WHERE "js_items"."shop_id" IS NOT NULL"#,
         ),
         (
             Dialect::Postgres,
             r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1"#,
             r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1"#,
-            r#"SELECT "js_shops"."id" FROM "js_shops" WHERE EXISTS(SELECT 1 FROM "js_items" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" WHERE "js_kinds"."name" = $1 AND "js_items"."shop_id" = "js_shops"."id")"#,
+            r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1 WHERE "js_items"."shop_id" IS NOT NULL"#,
         ),
     ];
     for (d, eager, join, exists) in expected {

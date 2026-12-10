@@ -346,7 +346,11 @@ async fn named_savepoints(db: &Db) -> Result<()> {
     let expected: &[&str] = if db.dialect() == loco_orm::Dialect::Sqlite {
         &["commit one Create", "commit three Create"]
     } else {
-        &["commit one Create", "commit two Create", "commit three Create"]
+        &[
+            "commit one Create",
+            "commit two Create",
+            "commit three Create",
+        ]
     };
     assert_eq!(events(), expected);
 

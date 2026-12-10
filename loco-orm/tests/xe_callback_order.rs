@@ -120,7 +120,12 @@ const POSTGRES_DDL: [&str; 4] = [
 ];
 
 fn kids(titles: &[&str]) -> NestedMany<KidParams> {
-    NestedMany::from(titles.iter().map(|t| KidParams::new().title(*t)).collect::<Vec<_>>())
+    NestedMany::from(
+        titles
+            .iter()
+            .map(|t| KidParams::new().title(*t))
+            .collect::<Vec<_>>(),
+    )
 }
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
@@ -153,7 +158,13 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .await?;
     assert_eq!(
         take(),
-        ["last.after_create", "kid.after_save", "last.after_save", "last.commit", "kid.commit"]
+        [
+            "last.after_create",
+            "kid.after_save",
+            "last.after_save",
+            "last.commit",
+            "kid.commit"
+        ]
     );
 
     // dependents first: the cascade, then before_destroy; the parent's commit callback is queued first.
@@ -173,7 +184,12 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     last.delete(db).await?;
     assert_eq!(
         take(),
-        ["last.before_destroy", "kid.before_destroy", "last.commit", "kid.commit"]
+        [
+            "last.before_destroy",
+            "kid.before_destroy",
+            "last.commit",
+            "kid.commit"
+        ]
     );
     Ok(())
 }
@@ -189,7 +205,9 @@ async fn callback_order() -> Result<()> {
     let db = Db::connect(&url).await?;
     run(&db, &POSTGRES_DDL).await?;
     for table in ["xe_co_kids", "xe_co_parents"] {
-        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }

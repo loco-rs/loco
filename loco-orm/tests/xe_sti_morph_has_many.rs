@@ -83,7 +83,10 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let media = Media::new().name("Mixtape").create(db).await?;
     let book = Book::new().name("Dune").create(db).await?;
     // The notes reference the base class, whatever the row's kind: `noteable_type = 'Product'`.
-    for (product, body) in [(base.id, "on base"), (Id::new(media.id.into_inner()), "on media")] {
+    for (product, body) in [
+        (base.id, "on base"),
+        (Id::new(media.id.into_inner()), "on media"),
+    ] {
         Note::new().noteable(product).body(body).create(db).await?;
     }
     for body in ["first", "second"] {
@@ -118,7 +121,11 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
     let loaded = Book::query().with(Book::notes).all(db).await?;
     assert_eq!(loaded.len(), 1);
     assert_eq!(loaded[0].notes().len(), 2);
-    let with_notes = Media::query().join(Media::notes).distinct().count(db).await?;
+    let with_notes = Media::query()
+        .join(Media::notes)
+        .distinct()
+        .count(db)
+        .await?;
     assert_eq!(with_notes, 2);
     let without = Media::filter(Media::notes.missing()).count(db).await?;
     assert_eq!(without, 0);
@@ -142,7 +149,9 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     run(&db, &POSTGRES_DDL).await?;
     for table in ["xe_sm_notes", "xe_sm_products"] {
-        raw::execute(&format!("DROP TABLE {table}")).run(&db).await?;
+        raw::execute(&format!("DROP TABLE {table}"))
+            .run(&db)
+            .await?;
     }
     Ok(())
 }

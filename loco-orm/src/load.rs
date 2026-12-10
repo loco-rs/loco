@@ -5218,10 +5218,14 @@ pub trait RelationOps: Relation {
 
     /// Source rows that have at least one related row (`EXISTS`).
     fn exists(self) -> Cond<Self::Source> {
-        Cond::from_node(Node::Exists {
+        let node = Node::Exists {
             query: Box::new(subquery::<Self>(None)),
             negated: false,
-        })
+        };
+        match association_lift::<Self>(false) {
+            Some(lift) => Cond::lifting(node, lift),
+            None => Cond::from_node(node),
+        }
     }
 
     /// Source rows that have at least one related row matching a condition.
@@ -5292,9 +5296,14 @@ pub trait RelationOps: Relation {
     /// Rails' `where.missing`, a `LEFT OUTER JOIN` along the whole chain with the last table's
     /// key `IS NULL`: a row is reported when any link on some path dead-ends, so an owner with
     /// one empty middle row is missing even if its other middle rows lead somewhere (D1046).
-    /// Written as nested `EXISTS`, which selects the same rows without repeating them.
+    /// A query's `filter` writes exactly that join, so the rows repeat as Rails' do (D1891); inside
+    /// an `or` or a `not`, where Rails has no equivalent, it is the nested `EXISTS`, once per row.
     fn missing(self) -> Cond<Self::Source> {
-        Cond::from_node(missing_node(&Self::hops(), <Self::Target as Model>::TABLE))
+        let node = missing_node(&Self::hops(), <Self::Target as Model>::TABLE);
+        match association_lift::<Self>(true) {
+            Some(lift) => Cond::lifting(node, lift),
+            None => Cond::from_node(node),
+        }
     }
 }
 
@@ -5319,6 +5328,24 @@ fn missing_node(hops: &[Hop], target: &'static str) -> Node {
         negated: false,
     };
     Node::Binary(Box::new(none), BinOp::Or, Box::new(some_dead_end))
+}
+
+/// `where.associated` / `where.missing` as a join of `R`'s chain and a test of its last link's column
+/// (`INNER JOIN` and `IS NOT NULL`, or `LEFT OUTER JOIN` and `IS NULL`); `None` for a relation whose chain
+/// the join machinery does not take.
+fn association_lift<R: Relation>(missing: bool) -> Option<crate::expr::Lift> {
+    let hops = R::hops();
+    let last = hops.last()?;
+    let column = last.to_cols().into_iter().next()?;
+    fn push<R: Relation>(ast: &mut SelectAst, left: bool) -> &'static str {
+        ast.joins_collection |= !<R::Card as Cardinality>::SINGLE;
+        push_forward_joins::<R>(ast, left, true, None, None, None)
+    }
+    Some(crate::expr::Lift {
+        push: push::<R>,
+        column,
+        missing,
+    })
 }
 
 fn subquery<R: Relation>(filter: Option<Node>) -> SelectAst {
