@@ -820,7 +820,7 @@ pub trait Primary: Executor {}
 /// is `Send`. Through a generic `E: Transact` it is not known to be `Send`; generic
 /// code that must be `Send` takes `&(impl InTransaction + Primary)` and lets its caller open
 /// the block.
-pub trait Transact: Primary {
+pub trait Transact: Primary + Suits<MultiStatement> {
     /// What the block receives.
     type Tx<'a>: InTransaction + Primary;
 
@@ -896,7 +896,8 @@ impl WriteKind for MultiStatement {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot run this write",
     label = "writes need the primary: a `Db`, `Transaction` or `Savepoint` (a `Connection` takes only one-statement writes)",
-    note = "a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`"
+    note = "a write that sends several statements needs a pool, a transaction or a savepoint, not a `Connection`",
+    note = "a helper that writes a model with children or callbacks declares `db: &impl Transact`, which a `Db`, a `Transaction` and a `Savepoint` all satisfy (guide: basics §460)"
 )]
 #[doc(hidden)]
 pub trait Suits<W> {}
@@ -1906,43 +1907,6 @@ pub struct Connection {
 }
 
 impl Connection {
-    /// Try to take the session-level advisory lock `key` without waiting; `false` when
-    /// another session holds it (Rails `get_advisory_lock`). PostgreSQL only. The lock
-    /// belongs to this connection: [`Self::release_advisory_lock`] or closing it frees it.
-    pub async fn advisory_lock(&self, key: i64) -> Result<bool> {
-        self.advisory("pg_try_advisory_lock", key).await
-    }
-
-    /// Release a session-level advisory lock taken on this connection; `false` when this
-    /// connection did not hold it (Rails `release_advisory_lock`). PostgreSQL only.
-    pub async fn release_advisory_lock(&self, key: i64) -> Result<bool> {
-        self.advisory("pg_advisory_unlock", key).await
-    }
-
-    async fn advisory(&self, function: &'static str, key: i64) -> Result<bool> {
-        if self.dialect != Dialect::Postgres {
-            return Err(Error::Unsupported {
-                feature: "advisory_lock",
-                dialect: self.dialect,
-            });
-        }
-        let rows = self
-            .__fetch(Statement {
-                reports: Vec::new(),
-                skip_cache: false,
-                asynchronous: false,
-                internal: true,
-                label: None,
-                sql: crate::ast::SqlText::from(format!("SELECT {function}($1)")),
-                binds: vec![crate::types::Bind::I64(key)],
-            })
-            .await?;
-        match rows.first() {
-            Some(row) => Ok(row.get_bool(0)?.unwrap_or(false)),
-            None => Err(Error::Configuration(format!("{function} returned no row"))),
-        }
-    }
-
     /// Retire the connection: it is closed when dropped instead of returning to the pool
     /// (Rails `pool.recycle!` with `retire_old_connections`).
     pub async fn retire(&self) {

@@ -5,7 +5,7 @@ error[E0277]: column `post::votes` is `i32`; it cannot be compared with `&str`
   |                           ^^^^^ expected `i32` or an expression of that type
   |
   = help: the trait `loco_orm::expr::Operand<post::votes, i32>` is not implemented for `&str`
-help: the trait `loco_orm::expr::Operand<X, String>` is implemented for `&str`
+help: the trait `loco_orm::expr::Operand<X, std::string::String>` is implemented for `&str`
  --> src/expr.rs
   |
   |               impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {

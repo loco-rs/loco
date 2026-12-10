@@ -1,4 +1,4 @@
-error[E0277]: `loco_orm::Select<Post, (loco_orm::Id<User>, String)>` is not a one-column select of `loco_orm::Id<User>`
+error[E0277]: `loco_orm::Select<Post, (loco_orm::Id<User>, std::string::String)>` is not a one-column select of `loco_orm::Id<User>`
  --> tests/ui/w1_in_query_two_columns.rs:7:44
   |
 7 |     let _ = User::filter(User::id.in_query(pairs));
@@ -6,7 +6,7 @@ error[E0277]: `loco_orm::Select<Post, (loco_orm::Id<User>, String)>` is not a on
   |                                   |
   |                                   required by a bound introduced by this call
   |
-  = help: the trait `loco_orm::query::ValuesOf<loco_orm::Id<User>, _>` is not implemented for `loco_orm::Select<Post, (loco_orm::Id<User>, String)>`
+  = help: the trait `loco_orm::query::ValuesOf<loco_orm::Id<User>, _>` is not implemented for `loco_orm::Select<Post, (loco_orm::Id<User>, std::string::String)>`
 help: the following other types implement trait `loco_orm::query::ValuesOf<T, I>`
  --> src/query/compose.rs
   |

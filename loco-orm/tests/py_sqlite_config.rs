@@ -1,4 +1,4 @@
-//! SQLite connection configuration (unit PY, D664): Rails `sqlite3_adapter_test` and
+//! SQLite connection configuration (unit PY, D677): Rails `sqlite3_adapter_test` and
 //! `sqlite3_create_folder_test` rows as typed `ConnectOptions`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
