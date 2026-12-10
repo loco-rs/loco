@@ -419,6 +419,20 @@ impl ConnectOptions {
         self
     }
 
+    /// Rails `prepared_statements: false` (`true`, the default, keeps the cache): `false` is
+    /// `statement_cache_capacity(0)`, so every statement is sent unprepared-and-forgotten and
+    /// the statement registry stays empty. `true` restores the default capacity of 100 when the
+    /// cache was off.
+    #[must_use]
+    pub const fn prepared_statements(mut self, on: bool) -> Self {
+        if !on {
+            self.statement_cache_capacity = 0;
+        } else if self.statement_cache_capacity == 0 {
+            self.statement_cache_capacity = 100;
+        }
+        self
+    }
+
     /// SQLite: how many rows a connection's worker thread may run ahead of the caller
     /// (default 50, sqlx's own; 512 measured no faster). Each row crosses a bounded channel, so a larger buffer means fewer
     /// wake-ups on a wide result at the cost of memory held per in-flight query. `Error::Unsupported`
@@ -1663,6 +1677,13 @@ impl Db {
     pub fn clear_schema_cache(&self) {
         self.inner.hooks.clear_schema_cache();
         self.inner.pool.clear_copy_types();
+    }
+
+    /// Rails' `connection.prepared_statements`: whether this pool prepares and caches the
+    /// statements it sends (`false` after `ConnectOptions::prepared_statements(false)`).
+    #[must_use]
+    pub fn prepared_statements_enabled(&self) -> bool {
+        self.inner.hooks.prepares_statements()
     }
 
     /// The statements this pool has sent, least recently used first (Rails'

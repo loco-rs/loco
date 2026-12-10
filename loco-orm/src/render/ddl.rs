@@ -1235,6 +1235,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 schema.map_or_else(String::new, |s| format!(" SCHEMA {}", quote(s)))
             )]
         }
+        // A schema-qualified name drops the extension itself: extension names are global.
         DdlOp::DisableExtension { name, cascade } if pg => vec![format!(
             "DROP EXTENSION IF EXISTS {}{}",
             quote(name.rsplit('.').next().unwrap_or(name)),

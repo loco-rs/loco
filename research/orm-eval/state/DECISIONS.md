@@ -2079,6 +2079,13 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1301 | AR | Encryption contexts: task-local `EncryptionContext`, `without_encryption`, `protecting_encrypted_data` | decisions/D1301.md |
 | D1302 | AR | MessagePack serializer + `EncryptedBinary<S>` binary columns | decisions/D1302.md |
 | D1303 | AR | Uniqueness on encrypted columns (`DOWNCASE`, `SUPPORT_UNENCRYPTED`) and `Fixtures::encrypted`; blocked rows listed | decisions/D1303.md |
+| D911 | CM | Encrypted attribute options: downcase, previous schemes, ciphertext_for/is_encrypted/decrypt_text, extended deterministic queries via candidates() | decisions/D911.md |
+| D912 | CM | ENCRYPTION-PRIMITIVES.md: per-row tests (tests/crypto_rows.rs, 34) for cipher/key/key_generator/encryptor/null/encrypting-only/read-only/scheme; configurable left to AR contexts; no oracle area exists so rows are not oracle-checked | decisions/D912.md |
+| D913 | CM | pg-extensions: schema-qualified enable/disable_extension, extensions() qualifies off-search-path schemas, extension_enabled; tests/pg_extensions.rs (9) | decisions/D913.md |
+| D914 | CM | pg-constraint-ddl/pg-expression-index: validate_* ops invert to a no-op (Rails revert semantics) instead of Irreversible; tests/pg_invertible.rs (3 rows) | decisions/D914.md |
+| D915 | CM | pg-oid: pg::Oid(u32) PG-only column type + t.oid() migration column; tests/pg_oid.rs (2 rows) | decisions/D915.md |
+| D916 | CM | pg-sequence-ops: schema().pk_and_sequence_for / set_pk_sequence / reset_pk_sequence (finds unowned nextval sequences); tests/pg_sequences.rs | decisions/D916.md |
+| D917 | CM | prepared-statements-config: ConnectOptions::prepared_statements(bool) + Db::prepared_statements_enabled(); tests/pg_prepared_statements.rs | decisions/D917.md |
 | D950 | SA | Unsaved-owner bucket (11 rows): `Graph::includes` added (`include?` on a new owner); push/size/destroy/replace/draft reads were already typed; tests/unsaved_owner.rs on SQLite and PG; manifest statuses untouched (D960) | decisions/D950.md |
 | D952 | SA | Database error classes: all nine PG transaction rows driven (serialization failure, deadlock, lock timeout, statement timeout, user cancel, each plain and in a savepoint, savepoint recovery); no new variants; tests/db_error_classes.rs; statuses stay per D960 | decisions/D952.md |
 | D1304 | AR | layers.py: rank encryption_context/key_provider/msgpack at 6; task_local! allowed in encryption_context | decisions/D1304.md |

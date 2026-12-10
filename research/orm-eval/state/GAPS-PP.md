@@ -746,6 +746,11 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 - D910 (CM): encryption primitives in `loco_orm::crypto` (63 CM-primitive rows covered by tests/crypto.rs); manifest rows unchanged.
 - D911 (CM): encrypted attribute options (downcase, previous, candidates); ignore_case left to the model.
 | pg-schema-qualified | EA | D693: schema_search_path= built (ConnectOptions::schema_search_path, Schema::set_schema_search_path); qualified column keys already render for typed columns. The 33 schema_test rows stay deferred only for lack of oracle/traces/postgres/schema_test.json |
+- D913 (CM): pg-extensions covered by tests/pg_extensions.rs (9 rows); manifest rows unchanged.
+- D914 (CM): validate_* migration ops have a no-op inverse; pg_invertible.rs covers 3 rows; manifest rows unchanged.
+- D915 (CM): pg::Oid / t.oid() added; pg_oid.rs covers 2 rows; manifest rows unchanged.
+- D916 (CM): pk_and_sequence_for / set_pk_sequence / reset_pk_sequence added; pg_sequences.rs covers 2 rows; manifest rows unchanged.
+- D917 (CM): ConnectOptions::prepared_statements(false) + Db::prepared_statements_enabled(); pg_prepared_statements.rs covers 1 row; manifest row unchanged.
 | shapes-gaps | BK | booking has no PG tier; cms S.rows.empty crashes both engines on missing anchors; large/tree/time shapes not applied (D892) | D892 |
 | shapes-gaps | BK | cms S.rows.empty crash CLOSED (D893); booking PG tier and S.tree/large/time shapes still open | D893 |
 | shapes-gaps | BK | S.tree/large/time shapes applied (D894); booking PG tier still open | D894 |
