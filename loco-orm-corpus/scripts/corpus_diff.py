@@ -271,6 +271,7 @@ EXPECTED_DIFF = {("querylogs", "QL16"): "sqlx sends its own COMMIT / ROLLBACK te
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
                  ("largedata", "D06"): "sqlite: D1908 (queue 79): Loco sets PRAGMA case_sensitive_like, Rails' LIKE is ASCII-case-insensitive on SQLite (D49 superseded)",
                  ("largedata", "D08"): "sqlite: D1908 (queue 79): same, a hand-written LIKE string",
+                 ("timestampsx", "table:entries"): "D2300: insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
                  ("pgtypes", "T10"): "D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
                  ("pgtypes", "table:inet_masks"): "D1881: the table T10 writes"}
 PG_RUN = False
