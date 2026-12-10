@@ -25,6 +25,15 @@ impl From<Error> for PostError {
     }
 }
 
+impl loco_orm::AsDbError for PostError {
+    fn as_db_error(&self) -> Option<&Error> {
+        match self {
+            PostError::Db(e) => Some(e),
+            PostError::Validation(_) => None,
+        }
+    }
+}
+
 pub struct Posted {
     pub journal_id: i64,
     pub created: bool,
