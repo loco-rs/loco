@@ -163,3 +163,39 @@ pub struct Product {
     pub price: Option<i32>,
     pub compare_at_price_cents: Option<i32>,
 }
+
+#[model]
+#[has_many(cars: Car, foreign_key = team_id)]
+pub struct Team {
+    pub id: Id<Team>,
+    pub name: Option<String>,
+}
+
+#[model]
+#[belongs_to(team: Team)]
+#[has_many(bulbs: Bulb, foreign_key = car_id)]
+pub struct Car {
+    pub id: Id<Car>,
+    pub name: Option<String>,
+    pub team_id: Option<Id<Team>>,
+}
+
+#[model]
+#[belongs_to(car: Car)]
+pub struct Bulb {
+    pub id: Id<Bulb>,
+    pub name: Option<String>,
+    pub car_id: Option<Id<Car>>,
+}
+
+#[model]
+pub struct Firm {
+    pub id: Id<Firm>,
+    pub name: Option<String>,
+}
+
+#[model]
+pub struct Member {
+    pub id: Id<Member>,
+    pub name: Option<String>,
+}
