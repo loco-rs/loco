@@ -134,9 +134,10 @@ async fn r07(db: &Db) -> Value {
         .run(db)
         .await
         .unwrap();
-    // Rails `connection.insert(sql, nil, "id")` is `INSERT .. RETURNING "id"` on SQLite and PostgreSQL alike;
-    // `read_back` is `insert_returning: false` and reads the counter of whichever connection answers.
+    // Rails `connection.insert(sql, nil, "id")` is `INSERT .. RETURNING "id"` on SQLite and PostgreSQL alike.
     let id = raw::insert("INSERT INTO items (name, qty) VALUES ('omega', 9)").returning("id");
     let id = id.run(db).await.unwrap();
-    json!({"updated": updated, "deleted": deleted, "insert_id": id})
+    let read = raw::insert("INSERT INTO items (name, qty) VALUES ('sigma', 3)").read_back("items", "id");
+    let read = read.run(db).await.unwrap();
+    json!({"updated": updated, "deleted": deleted, "insert_id": id, "read_back_id": read})
 }

@@ -805,26 +805,32 @@ where
     }
 
     /// Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own
-    /// delete, callbacks included, whatever `dependent` says. A record that is not a member of
-    /// this owner's collection is skipped: nothing is deleted and it is not returned. Answers
-    /// the records destroyed, by value (they have no write path left; Rails' `frozen?` has no
-    /// counterpart).
+    /// delete, callbacks included, whatever `dependent` says. No read: the record handed in is
+    /// destroyed as it is, and its owner is not checked (Rails `delete_records(.., :destroy)` is
+    /// `records.each(&:destroy!)`). Answers the records destroyed, by value (they have no write
+    /// path left; Rails' `frozen?` has no counterpart).
     pub async fn destroy<E>(&self, child: &R::Target, db: &E) -> Result<Vec<R::Target>>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        self.take(db, Some(&[child.key()]), Some(Dependent::Delete))
-            .await
+        self.take_given(
+            db,
+            Some(&[child.key()]),
+            Some(std::slice::from_ref(child)),
+            Some(Dependent::Delete),
+        )
+        .await
     }
 
     /// Destroy each of `children` (`collection.destroy([a, b])`), in one transaction, and answer
-    /// the records destroyed. A record that is not a member is skipped.
+    /// the records destroyed. Like [`destroy`](Self::destroy), with no read and no owner check.
     pub async fn destroy_many<E>(&self, children: &[R::Target], db: &E) -> Result<Vec<R::Target>>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
         let keys: Vec<_> = children.iter().map(Keyed::key).collect();
-        self.take(db, Some(&keys), Some(Dependent::Delete)).await
+        self.take_given(db, Some(&keys), Some(children), Some(Dependent::Delete))
+            .await
     }
 
     /// Destroy every child (`collection.destroy_all`) and answer the records destroyed. The
@@ -842,10 +848,24 @@ where
         keys: Option<&[<R::Target as Keyed>::Key]>,
         how: Option<Dependent>,
     ) -> Result<Vec<R::Target>> {
+        self.take_given(db, keys, None, how).await
+    }
+
+    /// [`take`](Self::take) over records the caller holds: `collection.destroy(record)` destroys
+    /// the records it was handed, with no read and no ownership check (Rails
+    /// `delete_records(.., :destroy)` is `records.each(&:destroy!)`).
+    async fn take_given<E: Executor>(
+        &self,
+        db: &E,
+        keys: Option<&[<R::Target as Keyed>::Key]>,
+        given: Option<&[R::Target]>,
+        how: Option<Dependent>,
+    ) -> Result<Vec<R::Target>> {
         async fn run<R, E>(
             owner: &R::Source,
             key: &R::Key,
             keys: Option<&[<R::Target as Keyed>::Key]>,
+            given: Option<&[R::Target]>,
             how: Option<Dependent>,
             db: &E,
         ) -> Result<Vec<R::Target>>
@@ -855,13 +875,16 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
-            let found = members::<R, E>(key, keys, db).await?;
+            let found = match given {
+                Some(rows) => rows.to_vec(),
+                None => members::<R, E>(key, keys, db).await?,
+            };
             leave::<R, E>(owner, &found, how, db).await?;
             move_owner_counter::<R, E>(owner, -(found.len() as i64), db).await?;
             Ok(found)
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; self.owner, &key, keys, how)
+        in_tx!(db, run::<R, _>; self.owner, &key, keys, given, how)
     }
 
     /// Empty the collection without running the children's callbacks (`collection.clear`,

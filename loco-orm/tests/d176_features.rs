@@ -109,12 +109,10 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
     assert_eq!(removed, [expect]);
     assert_eq!(Bird::query().count(db).await?, 3);
 
-    // A child that is not this owner's is left alone.
-    assert!(
-        birds.destroy(&stray, db).await?.is_empty(),
-        "a non-member is skipped"
-    );
-    assert_eq!(Bird::find(stray.id, db).await?.name, "stray");
+    // Rails' `destroy` runs `destroy!` on the records it is given (`delete_records`): there is no read
+    // and no owner check, so another owner's child goes too (D1938).
+    assert_eq!(birds.destroy(&stray, db).await?.len(), 1);
+    assert!(Bird::find(stray.id, db).await.is_err(), "the record handed in is destroyed");
 
     // `destroy_many` and `destroy_all`: one transaction, each row through its own delete.
     let two = [
@@ -139,7 +137,7 @@ async fn every_check(db: &Db, ddl: &[&str], pg: bool) -> Result<()> {
         ["c"]
     );
     assert_eq!(nest.related(Nest::birds).count(db).await?, 0);
-    assert_eq!(other.related(Nest::birds).count(db).await?, 1);
+    assert_eq!(other.related(Nest::birds).count(db).await?, 0, "the stray was destroyed above");
 
     // The child's callbacks run: a refused destroy is an error and keeps the row.
     let keeper = birds.create(Bird::new().name("protected"), db).await?;

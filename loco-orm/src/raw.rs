@@ -861,8 +861,9 @@ impl RawInsert {
 
     /// The adapter with `insert_returning: false`: the id is read after the insert from the
     /// connection's own counter: SQLite `last_insert_rowid()`, PostgreSQL
-    /// `currval(pg_get_serial_sequence(table, pk))`. The counter belongs to the connection, so run
-    /// this on a pinned `Connection` or inside a transaction. A statement that took no id from
+    /// `currval(pg_get_serial_sequence(table, pk))`. The counter belongs to the connection, so on a
+    /// pool the insert and the read run in one transaction (D2602); on a pinned `Connection` or
+    /// inside a transaction they share the connection already. A statement that took no id from
     /// the sequence answers `None` on PostgreSQL.
     #[must_use]
     pub fn read_back(mut self, table: &str, pk: &str) -> Self {
@@ -879,7 +880,24 @@ impl RawInsert {
     }
 
     /// Run it and answer the new id.
+    ///
+    /// # Errors
+    /// The statement failed.
     pub async fn run<E: Primary>(self, db: &E) -> Result<Option<i64>> {
+        // `read_back` reads the connection's own counter: on a pool the insert and the read
+        // must share one connection, so they run in a transaction (Rails' `insert` is
+        // `INSERT .. RETURNING` and has no such hazard).
+        if self.sequence.is_some()
+            && self.returning.is_none()
+            && self.id_value.is_none()
+            && let Some(pool) = db.__pool()
+        {
+            return pool.transaction(async |tx| self.clone().run_here(tx).await).await;
+        }
+        self.run_here(db).await
+    }
+
+    async fn run_here<E: Primary>(self, db: &E) -> Result<Option<i64>> {
         let statement = |sql: String, binds: Vec<Bind>| Statement {
             reports: Vec::new(),
             skip_cache: false,
