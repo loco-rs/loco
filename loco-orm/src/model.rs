@@ -2098,6 +2098,14 @@ pub fn secure_token<const N: usize>() -> String {
     random_token(N)
 }
 
+/// Whether a bound value is a blank string (Rails `blank?`: empty or only whitespace): a
+/// secure token column given one is generated, as `query_attribute` is false for it
+/// (`secure_token.rb`: `new_record? && !query_attribute(attribute)`).
+#[must_use]
+pub fn bind_is_blank(bind: &crate::types::Bind) -> bool {
+    matches!(bind, crate::types::Bind::Text(s) if s.trim().is_empty())
+}
+
 pub(crate) fn random_token(length: usize) -> String {
     let mut out = String::with_capacity(length);
     while out.len() < length {

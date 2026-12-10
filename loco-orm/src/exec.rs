@@ -2937,7 +2937,23 @@ impl TxCore {
         Some(mine)
     }
 
+    /// A block inside the transaction. The future is boxed: a block nested in a block would
+    /// otherwise hold every level's state inline, and a debug build's stack (a 2 MB test
+    /// thread) overflows at a nesting depth of five (D2101).
     pub(crate) async fn savepoint<F, T, Er>(
+        &self,
+        f: F,
+        depth: u32,
+        joinable: bool,
+    ) -> Result<T, Er>
+    where
+        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        Box::pin(self.savepoint_inline(f, depth, joinable)).await
+    }
+
+    async fn savepoint_inline<F, T, Er>(
         &self,
         f: F,
         depth: u32,

@@ -1725,3 +1725,7 @@ pub enum Kind {
 ```
 
 `loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
+
+## 530. Blank secure tokens (XB, D2100)
+
+A `#[column(secure_token)]` column given an empty or whitespace-only string gets a generated token on create, like an absent one (Rails `has_secure_token`: `new_record? && !query_attribute(attribute)`). A non-blank value is kept. `loco-orm-corpus/apps/tokensx2` matches ActiveRecord on SQLite and PostgreSQL.
