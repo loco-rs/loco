@@ -39,7 +39,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 27. [CLAIMED XA 15:14, D1866] Corpus app "cpk": composite primary keys (query_constraints, find with array ids, associations over composite FKs, update/destroy by cpk, cpk in insert_all/upsert_all).
 28. [CLAIMED XF 15:07, D1865] Corpus app "dirty": changes/changed?/attribute_was/saved_changes/previous_changes/will_save_change_to/saved_change_to after save/reload/rollback, restore_attributes, partial updates (only changed columns in UPDATE).
 29. [CLAIMED XG 15:15, D1867] Corpus app "shards": connected_to(shard:), horizontal sharding config, shard swapping with roles, prohibit_shard_swapping.
-30. Corpus app "tokens": has_secure_password (+ authenticate_by), has_secure_token, signed_id/find_signed, generates_token_for/find_by_token_for with expiry and invalidation on attribute change.
+30. [CLAIMED XA 15:17, D1868] Corpus app "tokens": has_secure_password (+ authenticate_by), has_secure_token, signed_id/find_signed, generates_token_for/find_by_token_for with expiry and invalidation on attribute change.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
