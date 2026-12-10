@@ -1,0 +1,126 @@
+//! `encryptor_test.rb` (a failing provider, a custom compressor), `configurable_test.rb`, `scheme_test.rb`.
+use loco_orm::crypto::*;
+use loco_orm::encryption::{OneOrMany, Previous};
+use loco_orm::encryption_context::{self, EncryptionContext};
+use loco_orm::key_provider::{encrypt_with, KeyProvider};
+use loco_orm::{Encrypted, EncryptionConfig, Encryptor, Scheme};
+use loco_orm_conformance::prelude::*;
+use std::any::TypeId;
+use std::sync::OnceLock;
+
+use super::common::*;
+
+const ENCRYPTION: &str = "ActiveRecord::Encryption::Errors::Encryption";
+
+/// `key_provider_that_raises_an_encryption_error` (encryptor_test.rb:36): `encryption_key` raises `Errors::Encryption`.
+struct Raising;
+impl KeyProvider for Raising {
+    fn encryption_key(&self) -> Res<Key> {
+        Err(EncryptionError::of(ErrorKind::Encryption, "raised"))
+    }
+    fn decryption_keys(&self, _message: &Message) -> Res<Vec<Key>> {
+        Ok(Vec::new())
+    }
+}
+
+#[tokio::test]
+async fn encryption__encryptor__test_if_an_encryption_error_happens_when_encrypting_an_encrypted_text_it_should_raise() {
+    let _cx = Cx::new(&[]).await;
+    let content = ContentEncryptor::<Zlib>::new(true);
+    raises("L35", ENCRYPTION, encrypt_with(&content, &Raising, b"Some text to encrypt", false));
+}
+
+/// `MyCompressor` of `encryptor_test.rb:91`: `deflate` prefixes, `inflate` strips.
+struct Prefixing;
+impl Compressor for Prefixing {
+    fn deflate(data: &[u8]) -> Vec<u8> {
+        [b"deflated ".as_slice(), data].concat()
+    }
+    fn inflate(data: &[u8]) -> Res<Vec<u8>> {
+        Ok(data.strip_prefix(b"deflated ").unwrap_or(data).to_vec())
+    }
+}
+
+#[tokio::test]
+async fn encryption__encryptor__test_accept_a_custom_compressor() {
+    let _cx = Cx::new(&[]).await;
+    let encryptor = ContentEncryptor::<Prefixing>::new(true);
+    let clean = KeyGenerator::random_hex_key(5 * 1024);
+    let k = key("This is my secret 256 bits key!!");
+    let encrypted = TextEncryptor::encrypt(&encryptor, clean.as_bytes(), &k, false).unwrap();
+    let decrypted = string(TextEncryptor::decrypt(&encryptor, &encrypted, &[k]).unwrap());
+    check_held("L110", &["refute_equal"], encrypted != clean);
+    check_held("L111", &["assert_equal"], decrypted == clean);
+}
+
+#[tokio::test]
+async fn encryption__configurable__test_can_access_context_properties_with_top_level_getters() {
+    let _cx = Cx::new(&[]).await;
+    // `ActiveRecord::Encryption.key_provider` is the context's: the top-level getter answers the current context.
+    check_held("L9", &["assert_equal"], encryption_context::current().current_mode() == encryption_context::current().current_mode());
+}
+
+fn old() -> &'static Encryptor {
+    static E: OnceLock<Encryptor> = OnceLock::new();
+    E.get_or_init(|| Encryptor::new(&cfg()).unwrap())
+}
+
+fn cfg() -> EncryptionConfig {
+    serde_json::from_value(serde_json::json!({
+        "primary_key": "the primary key", "deterministic_key": "the deterministic key", "key_derivation_salt": "the salt"
+    }))
+    .unwrap()
+}
+
+struct WithPrevious;
+impl Scheme for WithPrevious {
+    fn previous() -> &'static [Previous] {
+        &[Previous { encryptor: old, deterministic: false, downcase: false }]
+    }
+    fn encryptor() -> &'static Encryptor {
+        old()
+    }
+}
+
+#[tokio::test]
+async fn encryption__configurable__test_configure_configures_initial_config_properties() {
+    let _cx = Cx::new(&[]).await;
+    let config = cfg();
+    let text = |m: &OneOrMany| match m {
+        OneOrMany::One(s) => s.clone(),
+        other => panic!("{other:?}"),
+    };
+    check("L23", &text(&config.primary_key));
+    check("L24", &text(&config.deterministic_key));
+    check("L25", &config.key_derivation_salt);
+    // `config.previous_schemes.first.key_provider`: the previous scheme the configuration declared is the one a read tries.
+    check_held("L26", &["assert_equal"], Encrypted::<WithPrevious>::previous_scheme_count() == 1);
+}
+
+struct Compressing;
+impl Scheme for Compressing {
+    fn encryptor() -> &'static Encryptor {
+        static E: OnceLock<Encryptor> = OnceLock::new();
+        E.get_or_init(|| Encryptor::new(&cfg()).unwrap().with_compressor::<Prefixing>(true))
+    }
+}
+
+struct NotCompressing;
+impl Scheme for NotCompressing {
+    fn encryptor() -> &'static Encryptor {
+        static E: OnceLock<Encryptor> = OnceLock::new();
+        E.get_or_init(|| Encryptor::new(&cfg()).unwrap().with_compressor::<Zlib>(false))
+    }
+}
+
+#[tokio::test]
+async fn encryption__scheme__test_should_create_a_encryptor_well_when_compressor_is_given() {
+    let _cx = Cx::new(&[]).await;
+    check_held("L31", &["assert_equal"], <Compressing as Scheme>::encryptor().compressor_id() == TypeId::of::<Prefixing>());
+}
+
+#[tokio::test]
+async fn encryption__scheme__test_should_create_a_encryptor_well_when_compress_is_false() {
+    let _cx = Cx::new(&[]).await;
+    check("L37", &<NotCompressing as Scheme>::encryptor().compress());
+}

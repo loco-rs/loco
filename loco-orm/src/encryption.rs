@@ -197,6 +197,19 @@ impl Encryptor {
         &self.content
     }
 
+    /// The compressor of this key set (Rails `encryptor.compressor`), as its type: [`crate::crypto::Zlib`]
+    /// unless [`Encryptor::with_compressor`] set another (D2129).
+    #[must_use]
+    pub fn compressor_id(&self) -> std::any::TypeId {
+        self.codec().compressor_id()
+    }
+
+    /// Whether payloads over the threshold are compressed (Rails `encryptor.compress?`).
+    #[must_use]
+    pub fn compress(&self) -> bool {
+        self.codec().compress()
+    }
+
     /// Whether plain text in the column is read as is (`support_unencrypted_data`).
     pub fn supports_unencrypted(&self) -> bool {
         self.support_unencrypted

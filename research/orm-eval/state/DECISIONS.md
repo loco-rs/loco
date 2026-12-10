@@ -2725,3 +2725,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2127 | XB | encryption ports group 7: unencrypted attributes, uniqueness, msgpack binary (10 rows -> port) | decisions/D2127.md |
 | D2213 | XC | Db::with_raw_connection (retry within a deadline), advisory_locks option, Transaction invalidation by rollback errors; check_completes harness check | decisions/D2213.md |
 | D2128 | XB | encryption ports group 8: encryption_schemes (13 rows -> port) | decisions/D2128.md |
+| D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |

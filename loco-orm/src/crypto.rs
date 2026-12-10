@@ -619,9 +619,13 @@ pub trait ContentCodec {
     fn decrypt_message(&self, message: &Message, keys: &[Key]) -> Res<Vec<u8>>;
     /// Whether `text` is an encrypted message.
     fn is_message(&self, text: &str) -> bool;
+    /// The compressor in use (Rails `encryptor.compressor`), as its type (D2129).
+    fn compressor_id(&self) -> std::any::TypeId;
+    /// Whether payloads over the threshold are compressed (Rails `encryptor.compress?`).
+    fn compress(&self) -> bool;
 }
 
-impl<C: Compressor> ContentCodec for ContentEncryptor<C> {
+impl<C: Compressor + 'static> ContentCodec for ContentEncryptor<C> {
     fn encrypt_message(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<Message> {
         ContentEncryptor::encrypt_message(self, clear, key, deterministic)
     }
@@ -630,6 +634,12 @@ impl<C: Compressor> ContentCodec for ContentEncryptor<C> {
     }
     fn is_message(&self, text: &str) -> bool {
         TextEncryptor::is_encrypted(self, text)
+    }
+    fn compressor_id(&self) -> std::any::TypeId {
+        std::any::TypeId::of::<C>()
+    }
+    fn compress(&self) -> bool {
+        self.compress
     }
 }
 
