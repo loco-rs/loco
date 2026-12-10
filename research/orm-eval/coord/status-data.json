@@ -1,6 +1,6 @@
 {
  "verify": 116,
- "asof": "2026-12-10 04:55 UTC · pixel map: SQLite from v116, Postgres from v104 (v116 ran SQLite only) · verify v117 stopped at handoff, no verify running · batch b158 (guide fixes) waiting on doctests, b159 (16 unit tips) merging at SR",
+ "asof": "10 December 2026, 07:35 UTC · SQLite from v116, Postgres from v104 (newest runs of each) · batch b160 merged locally (SR's partial merge + AR 1418bdaff + CM 29d721813), verify 119 running on it: V0–V2 pass, V3 tests in progress · not pushed until green · all units stopped at the 06:39 handoff",
  "hist": [
   [
    16,
@@ -425,109 +425,79 @@
  ],
  "units": [
   [
+   "Coordinator",
+   "b160 + verify 119",
+   "merged SR f7015c447, AR 1418bdaff, CM 29d721813; gates pass; D1828 fixed 6 decision-id collisions + 77 doubled rows; CO 19b555acd dup-check done, merges after v119"
+  ],
+  [
    "SR",
    "merge agent",
-   "b158 guide fixes committed (52da671a6), doctests pending; b159 merging, one conflict resolved (AG SqlType dup kept D780/D781)"
+   "stopped (WIP): b160 partial merge f7015c447, taken over by coordinator"
   ],
   [
    "AR",
-   "migrations",
-   "adapter aliases (D2016), change_table audit (D2017), generated/collation audit (D2018) GREEN d8e9c5064; remove_reference switch after b159"
-  ],
-  [
-   "EA",
-   "deferred buckets",
-   "retry deadline built; all 14 encryption suites pass; idle, waiting for next coordinator"
+   "migrations / KPI12",
+   "stopped, GREEN 1418bdaff (in b160)"
   ],
   [
    "BE",
    "PG adapter audits",
-   "NaN/Infinity, IF [NOT] EXISTS indexes, ui probes (D1817); enum write under review; quoting/timestamp/datatype next"
-  ],
-  [
-   "AG",
-   "PG arrays",
-   "nil elements, varchar[]=text[], 2-D arrays built; adapter_test next"
-  ],
-  [
-   "HP",
-   "SQLite adapter",
-   "live-reflected SQLite rebuild built (D1178, 526fecaf3)"
-  ],
-  [
-   "SX",
-   "guide",
-   "encryption + PG operator sections; API scan 54 → 0 unguided"
-  ],
-  [
-   "CM",
-   "corpus KPI12",
-   "10/10 apps 0 diffs on SQLite+PG; 2-way coverage 1624 → 1797/7650"
-  ],
-  [
-   "ST",
-   "mutation testing",
-   "render/ddl+sql done (D1426); select/expr mutation pass running (253 mutants, 0 missed so far)"
-  ],
-  [
-   "RF",
-   "mutation testing",
-   "encryption.rs mutants at -j1"
-  ],
-  [
-   "BK",
-   "deferred buckets",
-   "KPI8 run; db-error-classes, truncate, optimizer-hints, multi-database"
-  ],
-  [
-   "IN",
-   "PG types",
-   "infinity, money, network, serial, index opclass built (D789-D792, 945b39f4b); rational bind, advisory locks next"
+   "stopped, GREEN eb68e4066 (in b160); TZ-aware attributes, in-place array mutation, 2 prevent-writes ui probes not started"
   ],
   [
    "AH",
    "PG schemas",
-   "schema-qualified probes (prepared statements, habtm, join tables)"
+   "stopped, GREEN 46b97ba60 (in b160)"
+  ],
+  [
+   "AG",
+   "PG arrays",
+   "stopped, GREEN fd09ac885 (in b160); PG array_test rows not audited"
+  ],
+  [
+   "BK",
+   "deferred buckets",
+   "stopped, WIP b29ada1d9 (e3196a2f2 in b160); KPI8 18/60, connection_pool audit not started"
   ],
   [
    "CW",
-   "enums/querying",
-   "native enum write; test-race fix"
+   "enums / querying",
+   "stopped, GREEN 34aa62404 (in b160)"
   ],
   [
-   "QR",
-   "PG harness",
-   "test sharding (shard.sh), flake sweep"
+   "CM",
+   "corpus KPI12",
+   "stopped, GREEN 29d721813 (in b160); 2-way gaps FS ~1925, FE ~393"
   ],
   [
    "CO",
-   "corpus",
-   "32 apps 0 diffs; flake sweep"
+   "flake sweeps",
+   "stopped, WIP 19b555acd; dup-check passed, merge after v119"
   ],
   [
-   "CB",
-   "KPI8",
-   "running in background"
+   "EA",
+   "encryption bucket",
+   "stopped, GREEN 9a432594c"
   ],
   [
-   "MG",
-   "diagnostics",
-   "on_unimplemented guide pointers; KPI9 met (12/12 first try)"
-  ],
-  [
-   "PY",
-   "SQLite config",
-   "in b159"
+   "RF",
+   "mutation testing",
+   "stopped, GREEN 611fafa49; encryption.rs 148/213, 2 survivors need killer tests"
   ],
   [
    "SA",
-   "reflection",
-   "rf_reflect_roundtrip in b159"
+   "mutation testing",
+   "stopped, WIP e022b52e1; select.rs 29/55, expr.rs + reflect.rs not run"
+  ],
+  [
+   "ST",
+   "mutation testing",
+   "stopped, WIP a1ac132a7; D1427 counts, SQLSTATE pass not started"
   ],
   [
    "EN",
    "—",
-   "blocked: push permission"
+   "blocked: needs owner OK to push claude/orm-unit-en2"
   ]
  ],
  "kpis": [
