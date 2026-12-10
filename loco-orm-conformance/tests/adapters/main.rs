@@ -10,5 +10,6 @@
     clippy::type_complexity
 )]
 
+mod adapter;
 mod sqlite3_adapter;
 mod sqlite3_quoting;
