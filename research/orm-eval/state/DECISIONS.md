@@ -2628,3 +2628,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2106 | XB | scopingx corpus app (8 steps, 0 diffs): default scope all_queries, scoping, unscope in scopes; hidden-record writes are NotFound (Rust-forced), guide sentence corrected | decisions/D2106.md |
 | D2903 | XJ | corpus app uuidx2: 9 steps; uuid keys under polymorphic, batches, implicit order; no diffs | decisions/D2903.md |
 | D2107 | XB | securepass2 corpus app (7 steps, 0 diffs): Rails 8 password reset token built (ResetsPassword, ResetToken, reset_token options); bcrypt in the AR Gemfile | decisions/D2107.md |
+| D2904 | XJ | corpus app cpkx2: 10 steps over composite keys; no diffs | decisions/D2904.md |

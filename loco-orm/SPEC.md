@@ -3692,3 +3692,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2106 (XB): the guide no longer says a record an `all_queries` scope hides is NotFound to write "as in Rails": Rails writes nothing and answers true; here the write returns the record, so it is NotFound.
 - D2903 (XJ): corpus app `uuidx2` (uuid keys: batches, polymorphic with `no_from`, through, implicit order ties). No library change.
 - D2107 (XB): `#[column(secure_password(.., reset_token(expires_in = secs)))]` gives a column the Rails 8 password reset token: `ResetsPassword::{reset_token, find_by_reset_token, find_by_reset_token_or_fail}` and `ResetToken<C>`; `reset_token = false` has none; guide §545.
+- D2904 (XJ): corpus app `cpkx2` (composite keys: three columns, through, batches, belongs_to assignment). No library change.
