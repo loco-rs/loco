@@ -589,6 +589,7 @@ impl ColumnBuilder {
                 using: None,
                 include: Vec::new(),
                 desc: Vec::new(),
+                opclass: Vec::new(),
                 lengths: Vec::new(),
                 comment: None,
                 if_exists: false,
@@ -627,6 +628,7 @@ impl IndexBuilder {
                 using: None,
                 include: Vec::new(),
                 desc: Vec::new(),
+                opclass: Vec::new(),
                 lengths: Vec::new(),
                 comment: None,
                 if_exists: false,
@@ -706,6 +708,14 @@ impl IndexBuilder {
         if !self.def.desc.iter().any(|c| c == column) {
             self.def.desc.push(column.to_owned());
         }
+        self
+    }
+
+    /// An operator class for `column` (Rails `opclass: { column: :text_pattern_ops }`;
+    /// PostgreSQL).
+    pub fn opclass(&mut self, column: &str, class: &str) -> &mut Self {
+        self.def.opclass.retain(|(c, _)| c != column);
+        self.def.opclass.push((column.to_owned(), class.to_owned()));
         self
     }
 

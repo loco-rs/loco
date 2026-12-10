@@ -752,11 +752,18 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
             .columns
             .iter()
             .map(|c| {
-                if index.desc.contains(c) {
-                    format!("{} DESC", quote(c))
-                } else {
-                    quote(c)
+                let mut text = quote(c);
+                if let Some((_, class)) = index
+                    .opclass
+                    .iter()
+                    .find(|(col, _)| col == c && dialect == Dialect::Postgres)
+                {
+                    text = format!("{text} {class}");
                 }
+                if index.desc.contains(c) {
+                    text.push_str(" DESC");
+                }
+                text
             })
             .collect();
         let _ = write!(sql, " ({})", columns.join(", "));
@@ -1568,6 +1575,7 @@ mod tests {
             using: None,
             include: Vec::new(),
             desc: Vec::new(),
+            opclass: Vec::new(),
             lengths: Vec::new(),
             comment: None,
             if_exists: false,

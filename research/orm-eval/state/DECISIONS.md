@@ -2491,3 +2491,6 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D2042 | EA | loco-orm + macros clippy -D warnings clean (all-targets) on sr 04dc87370 + EA tip; mechanical fixes | decisions/D2042.md |
 | D2043 | EA | sqlite-config bucket (33 rows) mapped by behaviour; new ea_sqlite_config_rows; nothing else to build | decisions/D2043.md |
 | D2044 | EA | encryption bucket (211 rows) mapped: 196 id-named tests, 8 + 7 type-system impossible (enc_rows_ea.impossible.txt); nothing to build | decisions/D2044.md |
+| D789 | IN | pg-infinity audit: Infinitable FromStr, datetime/timestamptz tests | decisions/D789.md |
+| D790 | IN | pg-money/network/serial audit: Money::cast, network dirty, serial long names | decisions/D790.md |
+| D792 | IN | PG index opclass: builder, render, reflect, dump | decisions/D792.md |

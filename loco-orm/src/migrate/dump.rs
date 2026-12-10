@@ -750,6 +750,9 @@ fn render_index(i: &DbIndex) -> String {
     if let Some(u) = &i.using {
         let _ = write!(out, ".using({})", rust_str(u));
     }
+    for (c, class) in &i.opclass {
+        let _ = write!(out, ".opclass({}, {})", rust_str(c), rust_str(class));
+    }
     for c in &i.desc {
         let _ = write!(out, ".desc({})", rust_str(c));
     }

@@ -14345,3 +14345,28 @@ let q = Shape::query().select((Shape::mac.trunc(), Shape::price.divided_by(4.0))
 assert!(q.to_sql(Dialect::Postgres)?.contains("trunc("));
 # Ok(()) }
 ```
+
+## 501. Infinity strings (D789)
+
+`Infinitable<T>` implements `FromStr`: `"infinity"` and `"-infinity"` (any case) become the infinities and
+anything else parses as `T`, which is Rails' string cast on a date or datetime column. Floats take
+`"Infinity"`, `"-Infinity"` and `"NaN"` through `str::parse::<f64>()`. `timestamp` and `timestamptz` columns
+(`Infinitable<NaiveDateTime>`, `Infinitable<Timestamp>`) round trip, filter and `update_all` like dates.
+
+## 502. Money casts, network dirty tracking (D790, D791)
+
+`Money::cast("$12.345.678,12")` is Rails' money string cast: either decimal mark, `$`, a leading `-` or
+parentheses for a negative amount, and zero for anything else. It runs in linear time, so a hostile
+`"$,,,,,.11!"` costs nothing. `Cidr`/`Inet`/`MacAddr` parse once, so re-assigning the same address in another
+spelling or case is not a change, while a changed prefix is.
+
+## §503 PostgreSQL index operator classes
+
+```rust,ignore
+s.add_index("things", ["name"]).opclass("name", "text_pattern_ops");
+// CREATE INDEX ... ON "things" ("name" text_pattern_ops)
+```
+
+`opclass(column, class)` is Rails' `opclass: { name: :text_pattern_ops }`. Reflection (`schema().indexes`)
+reads the class back from `pg_opclass` and reports only non-default ones, and `dump_schema` writes
+`.opclass("name", "text_pattern_ops")`. SQLite has no operator classes, so the option is ignored there.

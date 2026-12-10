@@ -230,6 +230,8 @@ pub struct DbIndex {
     pub using: Option<String>,
     /// The plain columns that sort descending.
     pub desc: Vec<String>,
+    /// Non-default operator classes by column (PostgreSQL).
+    pub opclass: Vec<(String, String)>,
     /// `UNIQUE NULLS NOT DISTINCT` (PostgreSQL 15+).
     pub nulls_not_distinct: bool,
     /// `INCLUDE (..)` columns, stored without being part of the key (PostgreSQL 11+).
@@ -920,6 +922,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 comment: None,
                 using: None,
                 desc: Vec::new(),
+                opclass: Vec::new(),
                 nulls_not_distinct: unique.nulls_not_distinct,
                 include: Vec::new(),
             });
@@ -949,6 +952,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 let names: Vec<String> = parts.iter().map(|p| unquote(p)).collect();
                 // An expression key has `indkey = 0`; the catalog says so, no second read.
                 let all_columns = !flag(r, 9)?;
+                let key_names = names.clone();
                 let descending = |i: usize| flags.get(i).is_some_and(|f| f & 1 == 1);
                 let (cols, expressions, desc) = if all_columns {
                     let desc = names
@@ -989,6 +993,18 @@ impl<E: Executor> SchemaReader<'_, E> {
                     comment: r.get_string(8)?,
                     using: (method != "btree").then_some(method),
                     desc,
+                    opclass: {
+                        let classes = r.get_array_string(11)?.unwrap_or_default();
+                        classes
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, c)| !c.is_empty())
+                            .filter_map(|(i, c)| {
+                                let col = if all_columns { key_names.get(i) } else { None }?;
+                                Some((col.clone(), unquote(c)))
+                            })
+                            .collect()
+                    },
                     nulls_not_distinct: r.get_string(7)?.as_deref() == Some("true"),
                     include: r
                         .get_array_string(10)?
@@ -1028,6 +1044,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                         comment: None,
                         using: None,
                         desc: Vec::new(),
+                        opclass: Vec::new(),
                         nulls_not_distinct: false,
                         include: Vec::new(),
                     },
