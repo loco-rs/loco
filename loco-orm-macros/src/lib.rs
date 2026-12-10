@@ -1642,6 +1642,9 @@ struct MorphInfo {
     /// `touch`: the target row's `updated_at` moves when this record is written (Rails
     /// `belongs_to :x, polymorphic: true, touch: true`).
     touch: bool,
+    /// `dependent = delete`: the target row is deleted, callbacks and dependents with it, after this record
+    /// (Rails `belongs_to :x, polymorphic: true, dependent: :destroy`, `delegated_type .., dependent: :destroy`).
+    dependent: bool,
     /// `touch = col`: the target column that moves with `updated_at` (Rails
     /// `belongs_to :x, polymorphic: true, touch: :wheels_owned_at`, D235).
     touch_columns: Vec<Ident>,
@@ -1826,6 +1829,9 @@ struct FieldInfo {
     /// Marked `#[key]` (not only named `id`).
     key_attr: bool,
     has_default: bool,
+    /// `#[column(default_function)]`: the database fills the column with a function or a sequence
+    /// (a nil assigned to it is no change and is left out of the `INSERT`).
+    default_function: bool,
     managed: bool,
     /// The managed timestamp this field is, when it is one.
     stamp: Option<Stamp>,
@@ -1848,6 +1854,9 @@ struct FieldInfo {
     /// `#[column(normalize = path)]` (Rails `normalizes`, D219): `path` runs on every value the
     /// create shape or a changeset writes to the column.
     normalize: Option<syn::Path>,
+    /// `#[column(normalize = f, apply_to_nil)]` (Rails `normalizes .., apply_to_nil: true`): `f` takes and
+    /// returns an `Option`, and also runs when the value written is NULL.
+    normalize_nil: bool,
     /// `#[column(secure_token)]` / `secure_token(length = n)` (Rails `has_secure_token`, D219).
     secure_token: Option<usize>,
     /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`, D255):
@@ -2520,6 +2529,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
     let mut foreign_key = None;
     let mut id_columns: Vec<String> = Vec::new();
     let mut required = None;
+    let mut dependent = false;
     let mut id_text = false;
     for meta in metas {
         let (path, stored) = match &meta {
@@ -2586,6 +2596,19 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
                     .unwrap_or_else(|| Ident::new("touch", pair.path.span()));
                 touch = true;
                 touch_columns.push(option_ident(&key, pair.value.clone())?);
+                continue;
+            }
+            // `dependent = delete`: the target is destroyed with this record.
+            Meta::NameValue(pair) if pair.path.is_ident("dependent") => {
+                match &pair.value {
+                    Expr::Path(value) if value.path.is_ident("delete") => dependent = true,
+                    other => {
+                        return Err(Error::new(
+                            other.span(),
+                            "a `#[morph_to]` `dependent` is `delete` (through the target's own delete)",
+                        ));
+                    }
+                }
                 continue;
             }
             // `foreign_type = imageable_class`, `foreign_key = imageable_identifier`: the two
@@ -2729,6 +2752,7 @@ fn parse_morph(attr: &Attribute, field_ty: &Type) -> Result<MorphInfo> {
         record_enum,
         targets,
         touch,
+        dependent,
         touch_columns,
         no_from,
         scope,
@@ -2758,9 +2782,13 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut column = name.clone();
     let mut key_attr = false;
     let mut has_default = false;
+    let mut default_function = false;
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
+    let mut normalize_nil = false;
     let mut precision: Option<u32> = None;
+    // `#[column(decimal(p, s))]`: the scale Rails rounds an assigned decimal to (D2503).
+    let mut decimal_scale: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
     let mut secure_password: Option<u32> = None;
     let mut secure_initialize = false;
@@ -2789,6 +2817,10 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     .unwrap_or_default();
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
+                    ("default_function", Meta::Path(_)) => {
+                        has_default = true;
+                        default_function = true;
+                    }
                     ("readonly", Meta::Path(_)) => readonly = true,
                     ("generated", Meta::Path(_)) => gen_col = true,
                     ("generate", Meta::Path(_)) => generate = Some(Generate::Callback),
@@ -2810,6 +2842,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                         };
                         normalize = Some(path.path.clone());
                     }
+                    ("apply_to_nil", Meta::Path(_)) => normalize_nil = true,
                     ("secure_password", Meta::Path(_)) => secure_password = Some(12),
                     ("secure_password", Meta::List(list)) => {
                         let mut cost = 12u32;
@@ -2949,7 +2982,10 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                             .map(syn::LitInt::base10_parse)
                             .collect::<Result<_>>()?;
                         match nums.as_slice() {
-                            [p, s] => decimal_pq = Some((*p, *s)),
+                            [p, s] => {
+                                decimal_pq = Some((*p, *s));
+                                decimal_scale = Some(*s);
+                            }
                             [p] => decimal_pq = Some((*p, 0)),
                             _ => {
                                 return Err(Error::new(
@@ -3154,6 +3190,21 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         let text = format!("::loco_orm::types::{helper}::<{digits}, _>");
         normalize = Some(syn::parse_str::<syn::Path>(&text)?);
     }
+    if let Some(scale) = decimal_scale {
+        if normalize.is_some() {
+            return Err(Error::new(
+                field.span(),
+                "`decimal(p, s)` is a normalizer of its own; it does not go with `normalize = ..` or `precision`",
+            ));
+        }
+        let helper = if nullable {
+            "round_decimal_opt"
+        } else {
+            "round_decimal"
+        };
+        let text = format!("::loco_orm::types::{helper}::<{scale}>");
+        normalize = Some(syn::parse_str::<syn::Path>(&text)?);
+    }
     if let Some(width) = char_len {
         if normalize.is_some() {
             return Err(Error::new(
@@ -3184,6 +3235,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         key: key_attr || name == "id",
         key_attr,
         has_default: has_default || lock_version || gen_col,
+        default_function,
         managed,
         stamp,
         lock_version,
@@ -3194,6 +3246,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         rules,
         generate,
         normalize,
+        normalize_nil,
         secure_token,
         secure_password,
         secure_initialize,
@@ -4974,6 +5027,26 @@ impl<'a> Generator<'a> {
                     #p::run_dependent::<#module::#name, E>(#p::Dependent::#variant, self, db).await?;
                 })
             })
+            .chain(self.fields.iter().filter_map(|field| {
+                // `#[morph_to(.., dependent = delete)]`: delete the target row of whichever class the key names.
+                let FieldKind::Morph(morph) = &field.kind else {
+                    return None;
+                };
+                if !morph.dependent {
+                    return None;
+                }
+                let (ident, key_enum) = (&field.ident, &morph.key_enum);
+                let arms = morph.targets.iter().map(|t| {
+                    let (v, ty) = (&t.variant, &t.ty);
+                    quote! { #key_enum::#v(__id) => #p::delete_target::<#ty, E>(::core::clone::Clone::clone(__id), db).await? }
+                });
+                let body = if field.nullable {
+                    quote! { if let ::core::option::Option::Some(__key) = &self.#ident { match __key { #(#arms,)* } } }
+                } else {
+                    quote! { match &self.#ident { #(#arms,)* } }
+                };
+                Some(body)
+            }))
             .collect::<Vec<_>>();
         let depends_after = (!dependents_after.is_empty()).then(|| {
             quote! {
@@ -5458,9 +5531,14 @@ impl<'a> Generator<'a> {
                 let column = &f.column;
                 let ty = &f.ty;
                 let path = f.normalize.as_ref();
+                let call = if f.normalize_nil {
+                    quote!(#path(::core::option::Option::Some(__v)))
+                } else {
+                    quote!(#path(__v))
+                };
                 let rebind = if f.nullable {
                     quote! {
-                        match #path(__v) {
+                        match #call {
                             ::core::option::Option::Some(__n) => #p::SqlType::to_bind(&__n),
                             ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
                         }
@@ -5468,10 +5546,20 @@ impl<'a> Generator<'a> {
                 } else {
                     quote! { #p::SqlType::to_bind(&#path(__v)) }
                 };
+                let on_null = if f.normalize_nil {
+                    quote! {
+                        match #path(::core::option::Option::None) {
+                            ::core::option::Option::Some(__n) => #p::SqlType::to_bind(&__n),
+                            ::core::option::Option::None => __bind,
+                        }
+                    }
+                } else {
+                    quote!(__bind)
+                };
                 quote! {
                     #column => match <#ty as #p::SqlType>::from_bind(&__bind) {
                         ::core::option::Option::Some(__v) => #rebind,
-                        ::core::option::Option::None => __bind,
+                        ::core::option::Option::None => #on_null,
                     },
                 }
             });
@@ -6798,10 +6886,13 @@ impl<'a> Generator<'a> {
                                 .then(|| quote!(#p::require_optional_morph(<#target>::#field);));
                             // An STI subtype reads the reference by the base class name, as Rails'
                             // `polymorphic_name` does (`Dog.toys` asks `owner_type = 'Animal'`).
+                            // The reference may name the base or the subtype itself (its stored name is
+                            // the base's either way), so the kind is left to inference.
                             let hop = match self.sti_within.first() {
-                                Some(base) => {
-                                    quote!(#p::morph_hop_base::<#model, #base, _>(<#target>::#field))
-                                }
+                                Some(base) => quote!({
+                                    use #p::MorphProbeSub as _;
+                                    #p::MorphProbe::<#model, #base, _>::new(<#target>::#field).hop()
+                                }),
                                 None => quote!(#p::morph_hop::<#model, _>(<#target>::#field)),
                             };
                             quote! {
@@ -7885,8 +7976,8 @@ impl<'a> Generator<'a> {
             impl #ident {
                 /// The reference of every row of a `related` read is `record`.
                 #[must_use]
-                pub const fn seeded(self, record: #record_enum) -> #seeded_ident {
-                    #seeded_ident(record)
+                pub const fn seeded(self, __record: #record_enum) -> #seeded_ident {
+                    #seeded_ident(__record)
                 }
             }
 
@@ -8911,6 +9002,15 @@ impl<'a> Generator<'a> {
                 } else {
                     (quote!(#ty), quote!(#path(value.into())))
                 };
+                if f.normalize_nil {
+                    return Some(quote! {
+                        #[doc = #doc]
+                        #[must_use]
+                        pub fn #name(value: impl ::core::convert::Into<::core::option::Option<#ty>>) -> #out {
+                            #body
+                        }
+                    });
+                }
                 Some(quote! {
                     #[doc = #doc]
                     #[must_use]
@@ -8949,10 +9049,22 @@ impl<'a> Generator<'a> {
                 let path = f.normalize.as_ref()?;
                 let ident = &f.ident;
                 let ty = &f.ty;
+                let value_call = if f.normalize_nil {
+                    quote!(#path(::core::option::Option::Some(value.into())))
+                } else {
+                    quote!(#path(value.into()))
+                };
+                let item_call = |arg: Tokens| {
+                    if f.normalize_nil {
+                        quote!(#path(::core::option::Option::Some(#arg)))
+                    } else {
+                        quote!(#path(#arg))
+                    }
+                };
                 // `Some(v)` is a value to compare with; `None` (a blank value normalized away) is NULL.
                 let (norm, one_eq, one_ne) = if f.nullable {
                     (
-                        quote!(#path(value.into())),
+                        value_call.clone(),
                         quote! {
                             match __n {
                                 ::core::option::Option::Some(__v) => #p::Compare::eq(self, __v),
@@ -8968,17 +9080,18 @@ impl<'a> Generator<'a> {
                     )
                 } else {
                     (
-                        quote!(#path(value.into())),
+                        value_call.clone(),
                         quote!(#p::Compare::eq(self, __n)),
                         quote!(#p::Compare::ne(self, __n)),
                     )
                 };
+                let many_item = item_call(quote!(::core::convert::Into::<#ty>::into(__v)));
                 let many = if f.nullable {
                     quote! {
                         let mut __list = ::std::vec::Vec::new();
                         let mut __blank = false;
                         for __v in values {
-                            match #path(::core::convert::Into::<#ty>::into(__v)) {
+                            match #many_item {
                                 ::core::option::Option::Some(__n) => __list.push(__n),
                                 ::core::option::Option::None => __blank = true,
                             }
@@ -8988,19 +9101,19 @@ impl<'a> Generator<'a> {
                     quote! {
                         let __list: ::std::vec::Vec<#ty> = values
                             .into_iter()
-                            .map(|__v| #path(::core::convert::Into::<#ty>::into(__v)))
+                            .map(|__v| #many_item)
                             .collect();
                         let __blank = false;
                     }
                 };
                 let bound = if f.nullable {
                     quote! {
-                        let ::core::option::Option::Some(__n) = #path(value.into()) else {
+                        let ::core::option::Option::Some(__n) = #value_call else {
                             return #p::Cond::any_of(::core::iter::empty());
                         };
                     }
                 } else {
-                    quote! { let __n = #path(value.into()); }
+                    quote! { let __n = #value_call; }
                 };
                 let like = if type_text(ty) == "String" {
                     quote! {
@@ -9460,7 +9573,19 @@ impl<'a> Generator<'a> {
                 }
             })
         });
-        let generated: Vec<Tokens> = generated.chain(tokens).collect();
+        // Rails' partial inserts: a `#[column(default_function)]` column holds nil until it is given a
+        // value, so assigning nil is no change and the column is left out of the `INSERT` (the
+        // database's function or sequence fills it, `RETURNING` reads it back).
+        let nil_left_out = self.fields.iter().filter_map(|f| {
+            if !(f.default_function && f.nullable && matches!(f.kind, FieldKind::Plain)) {
+                return None;
+            }
+            let column = &f.column;
+            Some(quote! {
+                values.retain(|(__n, __b)| !(*__n == #column && ::core::matches!(__b, #p::Bind::Null(_))));
+            })
+        });
+        let generated: Vec<Tokens> = generated.chain(tokens).chain(nil_left_out).collect();
         let normalizes = self.fields.iter().any(|f| f.normalize.is_some());
         let normalized_values =
             normalizes.then(|| quote! { #p::normalize_binds::<#model>(&mut values); });
@@ -10215,13 +10340,6 @@ impl<'a> Generator<'a> {
                     pub fn keep_version(self) -> Self {
                         Self(self.0.keep_version())
                     }
-
-                    /// Also stamp every `#[timestamp(updated)]` column in this `update_all`
-                    /// (Rails `update_columns(.., touch: true)`); `update_all` alone is a bare UPDATE.
-                    #[must_use]
-                    pub fn touch(self) -> Self {
-                        Self(self.0.touch())
-                    }
                 }
             }
         });
@@ -10275,6 +10393,15 @@ impl<'a> Generator<'a> {
                     #[must_use]
                     pub fn no_touch(self) -> Self {
                         Self(self.0.__no_touch())
+                    }
+                }
+
+                impl #changes<#p::ManyRows> {
+                    /// Also stamp every `#[timestamp(updated)]` column in this `update_all`
+                    /// (Rails `update_columns(.., touch: true)`); `update_all` alone is a bare UPDATE.
+                    #[must_use]
+                    pub fn touch(self) -> Self {
+                        Self(self.0.touch())
                     }
                 }
             }

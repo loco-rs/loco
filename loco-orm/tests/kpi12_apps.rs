@@ -236,3 +236,118 @@ fn app_attrassign() {
 fn app_throughx() {
     app("throughx", true);
 }
+
+#[test]
+fn app_newsdesk() {
+    app("newsdesk", true);
+}
+
+#[test]
+fn app_newsroom() {
+    app("newsroom", true);
+}
+
+#[test]
+fn app_nullrel() {
+    app("nullrel", true);
+}
+
+#[test]
+fn app_observatory() {
+    app("observatory", true);
+}
+
+#[test]
+fn app_payments() {
+    app("payments", true);
+}
+
+#[test]
+fn app_payroll() {
+    app("payroll", true);
+}
+
+#[test]
+fn app_querylogs() {
+    app("querylogs", true);
+}
+
+#[test]
+fn app_recruiting() {
+    app("recruiting", true);
+}
+
+#[test]
+fn app_rentals() {
+    app("rentals", true);
+}
+
+#[test]
+fn app_reporting() {
+    app("reporting", true);
+}
+
+#[test]
+fn app_school() {
+    app("school", true);
+}
+
+#[test]
+fn app_secrets() {
+    app("secrets", true);
+}
+
+#[test]
+fn app_shapes() {
+    app("shapes", true);
+}
+
+#[test]
+fn app_statements() {
+    app("statements", true);
+}
+
+#[test]
+fn app_sti() {
+    app("sti", true);
+}
+
+#[test]
+fn app_stockroom() {
+    app("stockroom", true);
+}
+
+#[test]
+fn app_telemetry() {
+    app("telemetry", true);
+}
+
+#[test]
+fn app_ticketing() {
+    app("ticketing", true);
+}
+
+#[test]
+fn app_timekeeper() {
+    app("timekeeper", true);
+}
+
+#[test]
+fn app_touch() {
+    app("touch", true);
+}
+
+#[test]
+fn app_validations() {
+    app("validations", true);
+}
+
+#[test]
+fn app_vault() {
+    app("vault", true);
+}
+
+#[test]
+fn app_warehouse() {
+    app("warehouse", true);
+}

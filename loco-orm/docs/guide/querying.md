@@ -3091,7 +3091,7 @@ unaffected (the key set is a set), and `count` counts the repeats, so use `belon
 
 With `default_scope_all_queries` the scope also applies to a record's own `reload`, `update`
 and `delete`: the record's key is matched `AND id IN (SELECT ..)`, so a record the scope hides
-is `NotFound` to write, as in Rails. `reload_unscoped` and `unscoped()` skip it.
+is `NotFound` to write (Rails answers `true` and writes nothing: `update` returns the stored record here, so there must be one; `reload` raises `RecordNotFound` in both). `reload_unscoped` and `unscoped()` skip it.
 
 **Joining to a scoped model.** `join`, `left_join`, `eager_load`, `with`, `related` and the
 preloads read the target's scope: its condition goes in the ON of the join, and the scope's own
@@ -3541,7 +3541,7 @@ earlier one and one that never happens moves on by the gap. Names are IANA. Test
 
 A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size(db)` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.
 
-## 540. Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)
+## 548. Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)
 
 A record read with `select_partial` is a `Partial<M>`. As in Rails, the primary key is always one of its attributes: `select(:name).first.id`
 is nil and `attribute_names` is `["name", "id"]`, so `p.read(Topic::id)` is `None` and `p.has(Topic::id)` is true. `p.get(col)` is the

@@ -336,6 +336,9 @@ pub struct ColumnBuilder {
     pub(crate) def: ColumnDef,
     index: bool,
     typed: bool,
+    /// `null()` or `not_null()` was called (a `change_column` leaves nullability alone otherwise).
+    null_given: bool,
+    default_given: bool,
     errors: Vec<String>,
 }
 
@@ -477,6 +480,8 @@ impl ColumnBuilder {
             def: ColumnDef::new(name, ty),
             index: false,
             typed: true,
+            null_given: false,
+            default_given: false,
             errors: Vec::new(),
         }
     }
@@ -543,18 +548,29 @@ impl ColumnBuilder {
     /// Accept NULL (columns are NOT NULL by default).
     pub const fn null(&mut self) -> &mut Self {
         self.def.null = true;
+        self.null_given = true;
+        self
+    }
+
+    /// Refuse NULL (Rails `null: false`): the default of `create_table` and `add_column`, and what
+    /// `change_column` needs to set it (without it a `change_column` keeps the column's nullability).
+    pub const fn not_null(&mut self) -> &mut Self {
+        self.def.null = false;
+        self.null_given = true;
         self
     }
 
     /// A default value.
     pub fn default(&mut self, value: impl Into<DefaultValue>) -> &mut Self {
         self.def.default = value.into().0;
+        self.default_given = true;
         self
     }
 
     /// A default computed by SQL.
     pub fn default_sql(&mut self, expr: impl Into<String>) -> &mut Self {
         self.def.default = Some(DefaultDef::Sql(expr.into()));
+        self.default_given = true;
         self
     }
 
@@ -3223,7 +3239,9 @@ impl ChangeColumnBuilder {
     }
 
     fn op(&self, errors: &mut Vec<String>) -> Op {
-        let (to, _) = self.to.finish(&self.table, errors);
+        let (mut to, _) = self.to.finish(&self.table, errors);
+        to.keep_null = !self.to.null_given;
+        to.keep_default = !self.to.default_given;
         let target = format!("{}.{}", self.table, to.name);
         let from = self
             .from
@@ -3232,6 +3250,7 @@ impl ChangeColumnBuilder {
         let to_spec = ColumnSpec::of(&to);
         let from_spec = from.as_ref().map(ColumnSpec::of);
         let inverse = from.map(|from| {
+            // The old definition is whole: putting it back restores its nullability and default.
             (
                 RecordedOp::ChangeColumn {
                     table: self.table.clone(),

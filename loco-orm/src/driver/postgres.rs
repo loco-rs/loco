@@ -19,6 +19,7 @@ pub(super) async fn connect(
 ) -> Result<sqlx::PgPool> {
     // `lock_timeout` and `statement_timeout` are startup options, so every connection has
     // them from its first statement (SPEC §7.5); a transaction narrows them with `SET LOCAL`.
+    let started = std::time::Instant::now();
     let mut startup = vec![
         ("standard_conforming_strings".to_owned(), "on".to_owned()),
         // Rails' PostgreSQL adapter runs `SET intervalstyle = iso_8601` at connect (D1881).
@@ -114,7 +115,13 @@ pub(super) async fn connect(
         .max_lifetime(config.max_lifetime)
         .connect_with(options)
         .await
-        .map_err(|e| translate(e, Dialect::Postgres))
+        .map_err(|e| {
+            super::with_wait(
+                translate(e, Dialect::Postgres),
+                config.acquire_timeout,
+                started.elapsed(),
+            )
+        })
 }
 
 /// A text parameter the server types from context (parameter type OID 0).

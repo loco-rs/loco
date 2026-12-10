@@ -827,8 +827,8 @@ let plain = Widget::query().readonly().writable().first(db).await?;           //
 
 **`normalizes` is `#[column(normalize = f)]`.** `f` runs on every value a create shape or a changeset
 writes to the column (a nullable column's `f` may return `None`); `Model::normalize_<field>(v)` is the
-value a finder compares with. A row read from the database is not normalized, and neither are
-`update_all`, `insert_many` and `upsert`.
+value a finder compares with. A row read from the database is not normalized; every write through the model
+is (`create`, a changeset's `update` and `update_all`, `insert_many`, as Rails' `insert_all` and `update_all` go through the type).
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1014,13 +1014,13 @@ A statement event names its transaction: `StatementEvent::transaction()` is `Non
 User::filter(User::id.eq(Id::new(1)))
     .change()
     .sign_in_count(User::sign_in_count + 1)
-    .no_touch()
     .update_all(db)
     .await?;
 ```
 
-`no_touch()` on a change builder skips every `#[timestamp(updated)]` stamp; setters take expressions, so a counter bump
-needs no raw SQL. Without `.no_touch()` the stamp moves, as in `update_all` with a timestamp.
+`update_all` is a bare `UPDATE` (D1911, Rails `relation.rb:602`), so it does not stamp `updated_at`; setters take
+expressions, so a counter bump needs no raw SQL. Add `.touch()` to the chain to move every `#[timestamp(updated)]`
+column as well.
 
 ## 208. Set a column from a subquery (SA, D947)
 
@@ -1099,7 +1099,16 @@ category_id`) reads like any other `through`.
 
 `save(validate: false)` and `update_attribute` are `.skip_validation()` on the changeset: callbacks still run and every pending change is written. `toggle!` is that with the flag flipped. `increment!` / `decrement!` are `counters([id]).add(col, n)`: no callbacks, and `updated_at` moves only with `.touch()` or `.touch_columns(..)`. Saving a changeset with no change sends no statement. `loco-orm-corpus/apps/persistx` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 539. `create_or_find_by` and a failed validation (XE, D1893)
+## 537. `normalizes` with `apply_to_nil` (XA, D2001)
+
+`#[column(normalize = f, apply_to_nil)]` is Rails' `normalizes :nickname, with: f, apply_to_nil: true`. `f` takes and returns an
+`Option` (`fn(Option<String>) -> Option<String>`), so it also runs when the value assigned is NULL: `.nickname(None::<String>)` stores
+what `f(None)` returns (`"anon"`), and `User::normalize_nickname(None::<String>)` is Rails' `normalize_value_for(:nickname, nil)`.
+Like Rails, only an assigned value is normalized: a column the create shape never sets stays NULL, and a finder asked for `is_null()` looks
+for NULL. Without `apply_to_nil` a nil is never passed to `f`. A normalizer on an encrypted column takes and returns the column's type
+(`fn(Encrypted<Ssn>) -> Option<Encrypted<Ssn>>`) and the deterministic lookup compares normalized values. Corpus app `normalizesx`.
+
+## 547. `create_or_find_by` and a failed validation (XE, D1893)
 
 Rails' `create_or_find_by` is `transaction(requires_new: true) { create(attributes) } rescue RecordNotUnique { find_by!(attributes) }`.
 Only the database's unique violation reads the row back. A model whose `#[validate(unique)]` already says `taken` never reaches the INSERT:

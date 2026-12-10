@@ -98,7 +98,7 @@ impl Callbacks for Note {
                 log("before_save_2");
                 halt("before_save_2", &title_of(d), Op::Create)
             })
-            .before_save(|d| {
+            .before_save(|_d| {
                 log("before_save_3");
                 Ok(())
             })

@@ -1739,3 +1739,26 @@ column takes `Key::new`, an `hstore` column `Key::hstore`): `will_save_change_to
 `saved_change_to_color` and `color_before_last_save`. `prefix:` / `suffix:` name the Rails method, so here they are the
 name of the const. A NULL `serialize :prefs, type: Hash` column (`Option<AsText<Serialized<Map>>>`) is `{}` for
 `attribute_was` as well as for a read.
+
+## 540. Function and sequence defaults: `default_function` (XB, D2103)
+
+A column the database fills with a function or a sequence (`DEFAULT CURRENT_DATE`, `nextval(..)`) is `#[column(default_function)]`: `new()` holds nil, `create` leaves it out of the `INSERT` and reads the value back through `RETURNING` (not on SQLite for a generated column). Assigning nil is no change, as in Rails (partial inserts), so `.code(None)` does not override the default. A static default is `#[column(default, initial = f)]` (an explicit nil is then NULL). `loco-orm-corpus/apps/dbdefaults` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 543. `decimal(p, s)` rounds on assignment (XF, D2503)
+
+`#[column(decimal(12, 2))]` on a `Decimal` (or `Option<Decimal>`) field does what Rails' decimal cast does with the column's
+scale: an assigned value is rounded to `s` digits, half away from zero (`BigDecimal#round`: `2.675` is `2.68`, `-0.005` is `-0.01`,
+not banker's rounding), on `create`, `update` and `insert_many`. The record `create` returns holds the rounded value. NULL stays
+NULL. Without the attribute a `Decimal` is stored as given (an unbounded `numeric`, `t.decimal_unbounded`).
+
+```rust,ignore
+#[model]
+pub struct Price {
+    pub id: Id<Price>,
+    #[column(decimal(12, 2))]
+    pub amount: Decimal,
+}
+```
+
+The precision (`p`) is not checked here: PostgreSQL refuses an overflowing `numeric(p, s)` itself (`value_out_of_range`) and
+SQLite, like Rails on SQLite, stores what it is given. `tests/xf_decimal_scale.rs` runs this on SQLite and PostgreSQL.

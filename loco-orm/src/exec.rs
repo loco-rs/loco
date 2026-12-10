@@ -918,15 +918,16 @@ impl Deferred {
             };
             match out.iter().position(|e| e.identity.as_ref() == Some(&id)) {
                 Some(at) => {
-                    let first = out.remove(at);
-                    d.op = if first.op == Op::Delete || d.op == Op::Delete {
+                    // The row keeps the place it first had (Rails `unique_records`).
+                    let first_op = out[at].op;
+                    d.op = if first_op == Op::Delete || d.op == Op::Delete {
                         Op::Delete
-                    } else if first.op == Op::Create {
+                    } else if first_op == Op::Create {
                         Op::Create
                     } else {
                         Op::Update
                     };
-                    out.push(d);
+                    out[at] = d;
                 }
                 None => out.push(d),
             }
@@ -1933,7 +1934,7 @@ impl Db {
         Er: From<Error>,
     {
         let tx = self.begin_planned(&TxOptions::new(), true).await?;
-        match f(&tx).await {
+        match Box::pin(f(&tx)).await {
             Ok(value) => {
                 tx.finish().await?;
                 Ok(value)
@@ -1986,7 +1987,7 @@ impl Db {
         loop {
             let outcome: Result<T, Er> = async {
                 let tx = self.begin_planned(&options, true).await?;
-                match f(&tx).await {
+                match Box::pin(f(&tx)).await {
                     Ok(value) => {
                         tx.finish().await?;
                         Ok(value)
@@ -3038,7 +3039,7 @@ impl TxCore {
         let savepoint = self
             .open_block(format!("loco_sp_{n}"), false, depth, joinable)
             .await?;
-        match f(&savepoint).await {
+        match Box::pin(f(&savepoint)).await {
             Ok(value) => {
                 if savepoint.rollback_only.load(Ordering::Relaxed) {
                     savepoint.rollback().await?;
@@ -3115,8 +3116,8 @@ impl TxCore {
             let at = mark.min(queue.len());
             queue.split_off(at)
         };
-        // Every callback runs; the first error is kept for the end of the transaction.
-        for deferred in taken {
+        // Every callback runs, once per row; the first error is kept for the end of the transaction.
+        for deferred in Deferred::dedupe(taken) {
             if let Err(e) = deferred.rolled_back() {
                 lock(&self.callback_error).get_or_insert(e);
             }
@@ -3441,7 +3442,7 @@ impl Transaction<'_> {
                 })
             }
             Err(error) => {
-                deferred.into_iter().for_each(|d| {
+                Deferred::dedupe(deferred).into_iter().for_each(|d| {
                     d.rolled_back().ok();
                 });
                 Err(error)
@@ -3491,7 +3492,7 @@ impl Transaction<'_> {
         let mut first = callback_error
             .into_inner()
             .unwrap_or_else(|p| p.into_inner());
-        for d in deferred {
+        for d in Deferred::dedupe(deferred) {
             if let Err(e) = d.rolled_back() {
                 first.get_or_insert(e);
             }

@@ -1391,6 +1391,21 @@ pub fn truncate_to_opt<const N: u32, T: Precision>(value: T) -> Option<T> {
     Some(value.truncated(N))
 }
 
+/// What `#[column(decimal(p, s))]` runs on a NOT NULL column: Rails' decimal cast rounds an assigned value to the
+/// column's scale, half away from zero (`BigDecimal#round`, D2503).
+#[doc(hidden)]
+#[must_use]
+pub fn round_decimal<const S: u32>(value: Decimal) -> Decimal {
+    value.round_dp_with_strategy(S, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
+}
+
+/// [`round_decimal`] on a nullable column (NULL is left alone).
+#[doc(hidden)]
+#[must_use]
+pub fn round_decimal_opt<const S: u32>(value: Decimal) -> Option<Decimal> {
+    Some(round_decimal::<S>(value))
+}
+
 /// What `#[column(char = N)]` runs on a NOT NULL column: right-pad with spaces to `N` characters (D1965).
 #[doc(hidden)]
 #[must_use]

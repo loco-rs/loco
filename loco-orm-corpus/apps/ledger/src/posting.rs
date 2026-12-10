@@ -85,7 +85,7 @@ pub async fn post<E: Primary + InTransaction>(
         c.dedup();
         c
     };
-    let mut accts: BTreeMap<String, Account> = Account::filter(
+    let accts: BTreeMap<String, Account> = Account::filter(
         Account::book_id.eq(book)
             & Account::code.in_list(codes.iter().map(String::as_str).collect::<Vec<_>>()),
     )

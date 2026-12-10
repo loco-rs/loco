@@ -828,6 +828,7 @@ async fn s29(db: &Db) -> Value {
             let n = Issue::filter(Issue::project_id.eq(Id::new(2)))
                 .change()
                 .deleted_at(Some(now()))
+                .updated_at(now())
                 .update_all(tx)
                 .await?;
             project
@@ -904,7 +905,9 @@ async fn s32(db: &Db) -> Value {
                 Issue::filter(Issue::account_id.eq(Id::new(1)) & Issue::assignee_id.eq(Id::new(2)))
                     .change()
                     .assignee_id(None)
+                    .updated_at(now())
                     .bump_lock_version()
+                    .updated_at(now())
                     .update_all(tx)
                     .await?;
             let unled = Project::filter(
@@ -912,6 +915,7 @@ async fn s32(db: &Db) -> Value {
             )
             .change()
             .lead_id(None)
+            .updated_at(now())
             .update_all(tx)
             .await?;
             audit(
@@ -1044,6 +1048,7 @@ async fn accept(db: &Db, token: &str) -> Result<Value, E> {
         let n = Invitation::filter(Invitation::id.eq(inv.id) & Invitation::accepted_at.is_null())
             .change()
             .accepted_at(Some(now()))
+            .updated_at(now())
             .update_all(tx)
             .await?;
         if n == 0 {
@@ -1145,6 +1150,7 @@ async fn s37(db: &Db) -> Value {
                 ApiKey::filter(ApiKey::id.in_list(ids.clone()))
                     .change()
                     .revoked_at(Some(now()))
+                    .updated_at(now())
                     .update_all(tx)
                     .await?;
                 let rows: Vec<_> = ids
@@ -1317,7 +1323,6 @@ async fn touch_sign_in(db: &Db) -> Result<(), E> {
         .change()
         .last_sign_in_at(Some(now()))
         .sign_in_count(User::sign_in_count + 1)
-        .no_touch()
         .update_all(db)
         .await?;
     Ok(())

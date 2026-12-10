@@ -372,12 +372,25 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 532 | [Roles: `Routed::transaction` and `DatabaseSelector` (XC, D1853)](connections-and-schema.md#532-roles-routedtransaction-and-databaseselector-xc-d1853) | connections-and-schema |
 | 533 | [Callback order, `prepend`, and halting (XC, D1917)](callbacks-and-validations.md#533-callback-order-prepend-and-halting-xc-d1917) | callbacks-and-validations |
 | 534 | [`store` over a text column and a NULL `serialize` (XC, D1924)](models-and-types.md#534-store-over-a-text-column-and-a-null-serialize-xc-d1924) | models-and-types |
-
 | 535 | [Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)](callbacks-and-validations.md#535-numericality-order-in_range-and-when-unless-on-a-field-xc-d2200) | callbacks-and-validations |
-
 | 536 | [`default_timezone`: local wall time (XF, D2500)](connections-and-schema.md#536-default_timezone-local-wall-time-xf-d2500) | connections-and-schema |
-| 537 | [Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)](associations-loading.md#537-polymorphic-hasmany-on-a-single-table-inheritance-subtype-xe-d1836) | associations-loading |
-| 538 | [Callback order that follows declaration order (XE, D1836)](callbacks-and-validations.md#538-callback-order-that-follows-declaration-order-xe-d1836) | callbacks-and-validations |
-| 539 | [`create_or_find_by` and a failed validation (XE, D1893)](writes.md#539-createorfindby-and-a-failed-validation-xe-d1893) | writes |
-| 540 | [Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)](querying.md#540-partial-records-the-key-read-present-and-rails-message-xe-d1915) | querying |
-| 541 | [`has_many :through` writes and `source_type` as Rails (XE, D1929)](associations-loading.md#541-hasmany-through-writes-and-sourcetype-as-rails-xe-d1929) | associations-loading |
+
+
+
+| 538 | [Constraint names are Rails' (XC, D1934)](migrations.md#538-constraint-names-are-rails-xc-d1934) | migrations |
+| 537 | [`normalizes` with `apply_to_nil` (XA, D2001)](writes.md#537-normalizes-with-apply_to_nil-xa-d2001) | writes |
+
+| 540 | [Function and sequence defaults: `default_function` (XB, D2103)](models-and-types.md#540-function-and-sequence-defaults-default_function-xb-d2103) | models-and-types |
+
+| 541 | [`references` types and `change_column` nullability (XC, D2203, D2204)](migrations.md#541-references-types-and-change_column-nullability-xc-d2203-d2204) | migrations |
+| 539 | [`dependent = delete` on a polymorphic reference (XC, D2202)](associations-loading.md#539-dependent--delete-on-a-polymorphic-reference-xc-d2202) | associations-loading |
+
+| 542 | [Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)](callbacks-and-validations.md#542-saved-changes-inherited-and-skipped-callbacks-destroy-order-xi-d1925) | callbacks-and-validations |
+| 543 | [`decimal(p, s)` rounds on assignment (XF, D2503)](models-and-types.md#543-decimalp-s-rounds-on-assignment-xf-d2503) | models-and-types |
+| 544 | [Rollback callbacks run once per row (XB, D2105)](callbacks-and-validations.md#544-rollback-callbacks-run-once-per-row-xb-d2105) | callbacks-and-validations |
+
+| 545 | [Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)](associations-loading.md#545-polymorphic-hasmany-on-a-single-table-inheritance-subtype-xe-d1836) | associations-loading |
+| 546 | [Callback order that follows declaration order (XE, D1836)](callbacks-and-validations.md#546-callback-order-that-follows-declaration-order-xe-d1836) | callbacks-and-validations |
+| 547 | [`create_or_find_by` and a failed validation (XE, D1893)](writes.md#547-createorfindby-and-a-failed-validation-xe-d1893) | writes |
+| 548 | [Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)](querying.md#548-partial-records-the-key-read-present-and-rails-message-xe-d1915) | querying |
+| 549 | [`has_many :through` writes and `source_type` as Rails (XE, D1929)](associations-loading.md#549-hasmany-through-writes-and-sourcetype-as-rails-xe-d1929) | associations-loading |
