@@ -39,7 +39,9 @@ pub fn quote(ident: &str) -> String {
 /// split on the FIRST `.` only (schema, rest), as sea-query's `table_ref` did: `a.b.c` is
 /// `("a", "b.c")`.
 pub fn split_table_name(name: &str) -> (Option<String>, String) {
-    if !name.contains('"') {
+    // A `"` only quotes a part at its start or after a `.`; a lone one inside a name (`we"ird`)
+    // is a character of the name, and `quote` doubles it.
+    if !(name.starts_with('"') || name.contains(".\"")) {
         return match name.split_once('.') {
             Some((schema, table)) => (Some(schema.to_owned()), table.to_owned()),
             None => (None, name.to_owned()),
