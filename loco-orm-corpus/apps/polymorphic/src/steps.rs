@@ -157,12 +157,12 @@ async fn p07(db: &Db) -> Value {
     let entries = Entry::query().order_by(Entry::id).all(db).await.unwrap();
     let rows: Vec<Value> = entries
         .iter()
-        .map(|e| json!([i64::from(*e.id.get()), e.entryable_name(), e.is_message(), e.is_notice()]))
+        .map(|e| json!([i64::from(*e.id.get()), e.entryable_name().name(), e.is_message(), e.is_notice()]))
         .collect();
     let messages = Entry::messages().order_by(Entry::id).select(Entry::id).all(db).await.unwrap();
     json!({"rows": rows,
            "messages": messages.into_iter().map(|i: Id<Entry>| i64::from(*i.get())).collect::<Vec<_>>(),
-           "types": Entry::entryable_types()})
+           "types": Entry::entryable_types().iter().map(|t| t.name()).collect::<Vec<_>>()})
 }
 
 /// P08 counts per type.

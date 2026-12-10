@@ -7,15 +7,15 @@ pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut conn = SqliteConnection::connect(url).await?;
     let mut tx = conn.begin().await?;
-    for (table, col, rows) in [
-        ("articles", "title", &[(1, "A1"), (2, "A2")][..]),
-        ("videos", "title", &[(1, "V1")][..]),
-        ("photos", "title", &[(1, "P1")][..]),
-        ("messages", "body", &[(1, "hello"), (2, "again")][..]),
-        ("notices", "body", &[(1, "maintenance")][..]),
+    for (sql, rows) in [
+        ("INSERT INTO articles (id, title) VALUES (?,?)", &[(1, "A1"), (2, "A2")][..]),
+        ("INSERT INTO videos (id, title) VALUES (?,?)", &[(1, "V1")][..]),
+        ("INSERT INTO photos (id, title) VALUES (?,?)", &[(1, "P1")][..]),
+        ("INSERT INTO messages (id, body) VALUES (?,?)", &[(1, "hello"), (2, "again")][..]),
+        ("INSERT INTO notices (id, body) VALUES (?,?)", &[(1, "maintenance")][..]),
     ] {
         for (id, text) in rows {
-            sqlx::query(&format!("INSERT INTO {table} (id, {col}) VALUES (?,?)"))
+            sqlx::query(sql)
                 .bind(id)
                 .bind(text)
                 .execute(&mut *tx)
