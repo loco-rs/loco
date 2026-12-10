@@ -1988,6 +1988,32 @@ fn parse_validate(
             }
         }
     }
+    // `when = f` / `unless = f`: Rails' `if:` / `unless:` (`if` is a keyword, so it cannot be an attribute
+    // key): `f: fn(&Draft<Self>) -> bool` gates every rule of this attribute.
+    let mut gate: Option<Tokens> = None;
+    for meta in &metas {
+        if let Meta::NameValue(pair) = meta {
+            let negate = pair.path.is_ident("unless");
+            if pair.path.is_ident("when") || negate {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`when` and `unless` take the path of a `fn(&Draft<Self>) -> bool`",
+                    ));
+                };
+                let f = &path.path;
+                let one = if negate {
+                    quote! { !(#f)(__d) }
+                } else {
+                    quote! { (#f)(__d) }
+                };
+                gate = Some(match gate {
+                    Some(prev) => quote! { (#prev) && (#one) },
+                    None => one,
+                });
+            }
+        }
+    }
     for meta in metas {
         let name = meta
             .path()
@@ -1998,7 +2024,7 @@ fn parse_validate(
             quote! { if let ::core::option::Option::Some(__k) = __r { __e.add_kind(#col, __k); } };
         let mut query = false;
         let rule = match (name.as_str(), &meta) {
-            ("on", Meta::NameValue(_)) => continue,
+            ("on" | "when" | "unless", Meta::NameValue(_)) => continue,
             ("unique", Meta::Path(_) | Meta::List(_)) => {
                 query = true;
                 let mut scope: Vec<Ident> = Vec::new();
@@ -2141,6 +2167,7 @@ fn parse_validate(
                 // error, in the order written (`only_integer` first, as Rails parses before comparing).
                 let mut checks: Vec<(Tokens, Tokens)> = Vec::new();
                 let mut only_integer = false;
+                let mut in_range: Option<Expr> = None;
                 let mut allow_nil = false;
                 let mut message = None;
                 let pairs =
@@ -2155,6 +2182,9 @@ fn parse_validate(
                         }
                         Meta::Path(path) if path.is_ident("only_integer") => only_integer = true,
                         Meta::Path(path) if path.is_ident("allow_nil") => allow_nil = true,
+                        Meta::NameValue(pair) if pair.path.is_ident("in_range") => {
+                            in_range = Some(pair.value.clone());
+                        }
                         Meta::NameValue(pair) if pair.path.is_ident("message") => {
                             message = Some(string_value(&pair.value)?);
                         }
@@ -2191,6 +2221,19 @@ fn parse_validate(
                         }
                     }
                 }
+                // Rails checks the comparisons in its own order (`greater_than` .. `other_than`), then `odd` /
+                // `even`, whatever order the options were written in (`options.slice(*RESERVED_OPTIONS)`).
+                let rank = |t: &Tokens| match t.to_string().as_str() {
+                    "Gt" => 0,
+                    "Ge" => 1,
+                    "Eq" => 2,
+                    "Lt" => 3,
+                    "Le" => 4,
+                    "Ne" => 5,
+                    "Odd" => 6,
+                    _ => 7,
+                };
+                checks.sort_by_key(|c| rank(&c.0));
                 if only_integer {
                     checks.insert(
                         0,
@@ -2208,6 +2251,19 @@ fn parse_validate(
                 } else {
                     quote! { __e.add_kind(#col, #p::error::ErrorKind::NotANumber { value: None }); }
                 };
+                // `in: 1..5` (`1..=5`): one error `in`, "must be in 1..5", after the others.
+                let in_check = in_range.as_ref().map(|range| {
+                    quote! {
+                        {
+                            let __range = #range;
+                            if !__range.contains(__n) {
+                                __e.add_kind(#col, #p::error::ErrorKind::In {
+                                    count: ::std::format!("{}..{}", __range.start(), __range.end()),
+                                });
+                            }
+                        }
+                    }
+                });
                 quote! {
                     match __v {
                         ::core::option::Option::None => { #missing }
@@ -2219,6 +2275,7 @@ fn parse_validate(
                                     #push
                                 }
                             )*
+                            #in_check
                         }
                     }
                 }
@@ -2410,7 +2467,10 @@ fn parse_validate(
         .into_iter()
         .filter(|(_, _, name)| name != "on")
         .map(|(stmt, query, name)| Rule {
-            stmt,
+            stmt: match &gate {
+                Some(gate) => quote! { if #gate { #stmt } },
+                None => stmt,
+            },
             query,
             name,
             contexts: contexts.clone(),

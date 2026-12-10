@@ -130,7 +130,7 @@ fn full_join_is_pinned() {
     });
     golden(
         &ast,
-        r#"SELECT "posts"."id" FROM "posts" FULL JOIN "users" AS "u" ON "u"."id" = "posts"."user_id""#,
+        r#"SELECT "posts"."id" FROM "posts" FULL OUTER JOIN "users" AS "u" ON "u"."id" = "posts"."user_id""#,
     );
 }
 
@@ -169,11 +169,11 @@ fn join_on_chain_parentheses_are_pinned() {
     });
     golden(
         &ast,
-        r#"SELECT "posts"."id" FROM "posts" INNER JOIN "comments" ON "comments"."post_id" = "posts"."id" AND ("comments"."n" = $1 OR "comments"."n" = $2) LEFT JOIN "s"."users" AS "u" ON "u"."id" = "posts"."user_id""#,
+        r#"SELECT "posts"."id" FROM "posts" INNER JOIN "comments" ON "comments"."post_id" = "posts"."id" AND ("comments"."n" = $1 OR "comments"."n" = $2) LEFT OUTER JOIN "s"."users" AS "u" ON "u"."id" = "posts"."user_id""#,
     );
     golden(
         &ast,
-        r#"SELECT "posts"."id" FROM "posts" INNER JOIN "comments" ON "comments"."post_id" = "posts"."id" AND ("comments"."n" = $1 OR "comments"."n" = $2) LEFT JOIN "s"."users" AS "u" ON "u"."id" = "posts"."user_id""#,
+        r#"SELECT "posts"."id" FROM "posts" INNER JOIN "comments" ON "comments"."post_id" = "posts"."id" AND ("comments"."n" = $1 OR "comments"."n" = $2) LEFT OUTER JOIN "s"."users" AS "u" ON "u"."id" = "posts"."user_id""#,
     );
     // An ON that is a lone constant or template is written bare.
     ast.joins.truncate(1);
@@ -448,8 +448,8 @@ fn row_locks_are_pinned() {
     });
     golden_both(
         &joined,
-        r#"SELECT "posts"."id" FROM "posts" LEFT JOIN "users" ON "users"."id" = "posts"."user_id" FOR UPDATE OF "posts" NOWAIT"#,
-        r#"SELECT "posts"."id" FROM "posts" LEFT JOIN "users" ON "users"."id" = "posts"."user_id""#,
+        r#"SELECT "posts"."id" FROM "posts" LEFT OUTER JOIN "users" ON "users"."id" = "posts"."user_id" FOR UPDATE OF "posts" NOWAIT"#,
+        r#"SELECT "posts"."id" FROM "posts" LEFT OUTER JOIN "users" ON "users"."id" = "posts"."user_id""#,
     );
     let mut skip = locked(posts(), LockWait::SkipLocked);
     skip.lock.as_mut().unwrap().strength = LockStrength::KeyShare;
@@ -841,8 +841,8 @@ fn seeded_selects_snapshot() {
 // Transcript digests (`snap.rs`), pinned from the writer at S7. The plain-select lines matched
 // sea-query in the strict verify; nested annotation notes were compared with legacy only after
 // stripping them (D166.x), so those notes are pinned to the writer's own (Rails) output.
-const DIGEST_SELECT: u64 = 0x54771ca7087a65ec;
-const DIGEST_INSERT_SELECT: u64 = 0xd502af0d98c7fe7f;
+const DIGEST_SELECT: u64 = 0xb1db5b6936b5701e;
+const DIGEST_INSERT_SELECT: u64 = 0xd7fa134681d09b08;
 
 /// `INSERT .. SELECT` with the whole select writer behind it (compound, `WITH`, derived,
 /// locks): count mismatches included, since the head counts a compound by its first arm (or by

@@ -251,6 +251,7 @@ impl<M: Model, A: Params> StatementCache<M, A> {
         let template = self.template(db.dialect())?;
         let values = args.binds();
         let statement = Statement {
+            local: false,
             sql: template.sql.clone(),
             binds: template
                 .binds

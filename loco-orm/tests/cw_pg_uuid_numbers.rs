@@ -253,7 +253,7 @@ async fn id_allows_default_override_via_nil() {
     // The database's own view, as the Rails test reads it.
     let (default,) = raw::query::<(Option<String>,)>(
         "SELECT pg_get_expr(d.adbin, d.adrelid) FROM pg_attribute a \
-         LEFT JOIN pg_attrdef d ON a.attrelid = d.adrelid AND a.attnum = d.adnum \
+         LEFT OUTER JOIN pg_attrdef d ON a.attrelid = d.adrelid AND a.attnum = d.adnum \
          WHERE a.attname = 'id' AND a.attrelid = 'cw_uuid_nodef'::regclass",
     )
     .one(&db)

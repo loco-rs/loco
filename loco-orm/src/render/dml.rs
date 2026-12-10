@@ -73,7 +73,7 @@ fn update_from_into<D: SqlDialect, S: Sink>(ast: &UpdateFromAst, out: &mut S) ->
     table_ref(out, ast.table);
     for join in &ast.select.joins {
         out.push(if join.left {
-            " LEFT JOIN "
+            " LEFT OUTER JOIN "
         } else {
             " INNER JOIN "
         });
