@@ -180,11 +180,14 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 154. [ASSIGNED XB] Corpus app "securepass2": has_secure_password with a custom attribute, password_challenge, authenticate_by, validations: false, reset_token (Rails 8).
 155. [ASSIGNED XE] Corpus app "datetimex": time columns with time zones, date columns, datetime precision 0/3/6 on both adapters, PG infinite dates, time-zone-aware time vs datetime.
 156. [ASSIGNED XJ] Corpus app "uuidx2": uuid primary keys with a DB default (gen_random_uuid), uuid foreign keys, implicit_order_column, first/last with uuid keys, uuid on SQLite as text.
-157. [ASSIGNED XF] Corpus app "cachekeyx": cache_key, cache_version, cache_key_with_version, collection cache_key with limit/joins/select, cache_timestamp_format.
+157. [DONE XF, D2504] Corpus app "cachekeyx": cache_key, cache_version, cache_key_with_version, collection cache_key with limit/joins/select, cache_timestamp_format.
 158. [ASSIGNED XH] Corpus app "jsonx2": as_json only/except/methods/include nested with options, serializable_hash, include_root_in_json, attribute_names order.
 159. [ASSIGNED XJ] Corpus app "cpkx2": query_constraints, has_many with a composite foreign key, find with arrays of arrays, update/delete/reload by composite key, where(cpk => [..]).
 160. [ASSIGNED XG] Corpus follow-up (XG D2607): the remaining apps of XI's sweep whose Ruby twin writes updated_at in update_all (jobs, largedata, pgtypes, timestampsx, tokens, others): make the Loco side write it too; then rerun the whole corpus on SQLite and PG and report every non-zero app.
 161. [ASSIGNED XB] Rails wins (XB D2105 finding): `run_after_transaction_callbacks_in_order_defined` (Rails load_defaults 7.1+, true in every new Rails 8.1 app). Add the setting on ConnectOptions/Db; default it to the new-app value (defined order); the corpus Ruby side and conformance set it explicitly so both sides agree. Guide note.
+162. [ASSIGNED XF] Missing feature (XF D2504 finding): a managed `#[timestamp(updated)]`/`created` column may be `Option<Timestamp>` (Rails allows NULL updated_at: cache_key "notes/5" without a stamp); stamping, touch, cache_key and dirty tracking work with it.
+163. [ASSIGNED XF] Corpus app "aggregatesx": average/minimum/maximum over decimals, dates and strings per adapter (result types), calculate with distinct, count(:all) vs count(col) with group + having, sum of an expression, maximum on an empty set, group by two columns.
+164. [ASSIGNED XF] Corpus app "selectx": select with aliases read back as attributes, select across a join exposing extra columns, from(subquery), PG DISTINCT ON, annotate, optimizer_hints, select + count interaction.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
