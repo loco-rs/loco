@@ -6719,6 +6719,9 @@ impl<'a> Generator<'a> {
                 card.clone(),
                 quote!(#p::Reached<#name, N>),
             ));
+            if matches!(relation.kind, RelationKind::HasMany | RelationKind::Habtm) {
+                items.push(self.count_trait(name));
+            }
             if matches!(
                 relation.kind,
                 RelationKind::BelongsTo | RelationKind::HasOne
@@ -6758,6 +6761,15 @@ impl<'a> Generator<'a> {
                 }
 
                 impl<I: #p::Relation<Source = #model>> __ser_head for #p::Seeded<I> {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+
+                impl __ser_head for #p::StrictMark {
                     fn __ser<S: #p::serde::ser::SerializeMap>(
                         _value: &<Self as #p::Load<#model>>::Value,
                         _map: &mut S,
@@ -6810,6 +6822,76 @@ impl<'a> Generator<'a> {
                 }
             }
         })
+    }
+
+    /// The accessor trait of `Query::with_count(Model::name)`: implemented for load lists that
+    /// hold the count of the relation, and the serialized `<name>_count` field.
+    fn count_trait(&self, name: &Ident) -> Tokens {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let model = self.model;
+        let model_name = &self.model_name;
+        let module = &self.module;
+        let has = format_ident!("__count_{}", name.unraw());
+        let message = format!(
+            "the count of `{module}::{}` is not loaded; add `.with_count({model_name}::{})` to the query",
+            name.unraw(),
+            name.unraw(),
+        );
+        let label = format!("`{}` was not counted with `.with_count(..)`", name.unraw());
+        let key = format!("{}_count", name.unraw());
+        // A model with a column of that name already serializes it (a counter cache).
+        let taken = self.fields.iter().any(|f| f.ident.unraw() == key);
+        let serialize = if taken {
+            quote! {
+                fn __ser<S: #p::serde::ser::SerializeMap>(
+                    _value: &<Self as #p::Load<#model>>::Value,
+                    _map: &mut S,
+                ) -> ::core::result::Result<(), S::Error> {
+                    ::core::result::Result::Ok(())
+                }
+            }
+        } else {
+            quote! {
+                fn __ser<S: #p::serde::ser::SerializeMap>(
+                    value: &<Self as #p::Load<#model>>::Value,
+                    map: &mut S,
+                ) -> ::core::result::Result<(), S::Error> {
+                    map.serialize_entry(#key, value)
+                }
+            }
+        };
+        quote! {
+            impl __ser_head for #p::WithCount<#name> {
+                #serialize
+            }
+
+            #[doc(hidden)]
+            #[diagnostic::on_unimplemented(message = #message, label = #label)]
+            pub trait #has<I>: #p::LoadSet<#model> {
+                fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64;
+            }
+
+            impl<T> #has<#p::Here> for (#p::WithCount<#name>, T)
+            where
+                T: #p::LoadSet<#model>,
+            {
+                fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64 {
+                    __values.0
+                }
+            }
+
+            #[diagnostic::do_not_recommend]
+            impl<I, H, T> #has<#p::There<I>> for (H, T)
+            where
+                H: #p::Load<#model>,
+                T: #has<I>,
+            {
+                fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64 {
+                    <T as #has<I>>::__count(&__values.1)
+                }
+            }
+        }
     }
 
     /// The accessor for a relation that was filled from the other side (`inverse_of`).
@@ -9617,6 +9699,19 @@ impl<'a> Generator<'a> {
                     (f.ident == fk || relation.foreign_key_rest.contains(&f.ident)) && f.nullable
                 })
             };
+            if matches!(relation.kind, RelationKind::HasMany | RelationKind::Habtm) {
+                let count_name = format_ident!("{}_count", name.unraw());
+                let count_has = format_ident!("__count_{}", name.unraw());
+                accessors.push(quote! {
+                    pub fn #count_name<I, W>(&self) -> i64
+                    where
+                        L: #p::SameSet<#model, Me = W>,
+                        W: #module::#count_has<I>,
+                    {
+                        <W as #module::#count_has<I>>::__count(<L as #p::SameSet<#model>>::same(&self.values))
+                    }
+                });
+            }
             let accessor = match relation.kind {
                 RelationKind::HasMany | RelationKind::Habtm => quote! {
                     pub fn #name<I, W>(&self) -> &[#item]
@@ -9760,6 +9855,47 @@ impl<'a> Generator<'a> {
                 /// the accessor returns it).
                 pub fn into_parts(self) -> (#model, <L as #p::LoadSet<#model>>::Values) {
                     (self.model, self.values)
+                }
+
+                /// Whether the record is strict-loading (Rails `strict_loading?`, D1326): it
+                /// came from a query marked `strict_loading()` or was marked itself.
+                pub fn is_strict_loading(&self) -> bool {
+                    <L as #p::LoadSet<#model>>::STRICT
+                }
+
+                /// This record marked `strict_loading` (Rails `strict_loading!`, D1326).
+                #[must_use]
+                pub fn strict_loading(self) -> #loaded<(#p::StrictMark, L)> {
+                    #loaded { model: self.model, values: ((), self.values) }
+                }
+
+                /// A query over the rows a relation reaches from this record (`Record::related`);
+                /// a strict-loading record's query fails with `Error::StrictLoading` and sends
+                /// nothing.
+                pub fn related<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::Rows<R::Target>
+                where
+                    R: #p::Relation<Source = #model>,
+                {
+                    #p::related_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
+                }
+
+                /// [`Self::related`] without the target's default scope.
+                pub fn related_unscoped<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::Rows<R::Target>
+                where
+                    R: #p::Relation<Source = #model>,
+                {
+                    #p::related_unscoped_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
+                }
+
+                /// [`Self::related`] of a `through` relation.
+                pub fn related_through<R>(
+                    &self,
+                    relation: R,
+                ) -> #p::Query<R::Target, R::Scope, <R::Target as #p::Model>::DefaultLoads>
+                where
+                    R: #p::ThroughScope<Source = #model, Card = #p::Many>,
+                {
+                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::STRICT)
                 }
 
                 #(#accessors)*

@@ -1765,15 +1765,11 @@ pub trait Record: Keyed {
     }
 
     /// A query over the rows a relation reaches from this record.
-    fn related<R>(&self, _relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+    fn related<R>(&self, relation: R) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
     where
         R: Relation<Source = Self>,
     {
-        use crate::load::Cardinality;
-        R::Card::rows(match R::source_key(self) {
-            Some(key) => crate::query::related_query_of::<R>(self, &key),
-            None => Query::<R::Target>::new().none(),
-        })
+        related_of(self, relation, false)
     }
 
     /// [`Record::related`] of a `through` relation, typed over the tables the read joins: the middle
@@ -1793,17 +1789,87 @@ pub trait Record: Keyed {
     /// the single-table-inheritance `type IN (..)` and the soft-delete term stay.
     fn related_unscoped<R>(
         &self,
-        _relation: R,
+        relation: R,
     ) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
     where
         R: Relation<Source = Self>,
     {
-        use crate::load::Cardinality;
-        R::Card::rows(match R::source_key(self) {
-            Some(key) => crate::query::related_query_of::<R>(self, &key).unscoped_default(),
-            None => Query::<R::Target>::new().none(),
-        })
+        related_unscoped_of(self, relation, false)
     }
+
+    /// This record marked `strict_loading` (Rails `strict_loading!`, D1326): it comes back as the
+    /// loaded form of the model carrying the mark, whose `related(..)`, `related_unscoped(..)` and
+    /// `related_through(..)` fail with [`Error::StrictLoading`]. What was loaded with `with(..)`
+    /// is read through its accessors as before.
+    fn strict_loading(self) -> Self::Loaded<(crate::load::StrictMark, ())> {
+        Self::__loaded::<(crate::load::StrictMark, ())>(self, ((), ()))
+    }
+
+    /// Whether the record is strict-loading (Rails `strict_loading?`): never a plain record;
+    /// the loaded form answers for the mark it carries.
+    fn is_strict_loading(&self) -> bool {
+        false
+    }
+}
+
+/// [`Record::related`], refusing to run when `strict` (a strict-loading record, D1326).
+#[doc(hidden)]
+pub fn related_of<M, R>(
+    model: &M,
+    _relation: R,
+    strict: bool,
+) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+where
+    M: Model,
+    R: Relation<Source = M>,
+{
+    use crate::load::Cardinality;
+    let query = match R::source_key(model) {
+        Some(key) => crate::query::related_query_of::<R>(model, &key),
+        None => Query::<R::Target>::new().none(),
+    };
+    R::Card::rows(if strict {
+        query.strict_violation(M::NAME, R::NAME)
+    } else {
+        query
+    })
+}
+
+/// [`Record::related_unscoped`], refusing to run when `strict`.
+#[doc(hidden)]
+pub fn related_unscoped_of<M, R>(
+    model: &M,
+    _relation: R,
+    strict: bool,
+) -> <R::Card as crate::load::Cardinality>::Rows<R::Target>
+where
+    M: Model,
+    R: Relation<Source = M>,
+{
+    use crate::load::Cardinality;
+    let query = match R::source_key(model) {
+        Some(key) => crate::query::related_query_of::<R>(model, &key).unscoped_default(),
+        None => Query::<R::Target>::new().none(),
+    };
+    R::Card::rows(if strict {
+        query.strict_violation(M::NAME, R::NAME)
+    } else {
+        query
+    })
+}
+
+/// [`Record::related_through`], refusing to run when `strict`.
+#[doc(hidden)]
+pub fn related_through_of<M, R>(
+    model: &M,
+    relation: R,
+    strict: bool,
+) -> Query<R::Target, R::Scope, <R::Target as Model>::DefaultLoads>
+where
+    M: Model,
+    R: crate::load::ThroughScope<Source = M, Card = crate::load::Many>,
+{
+    related_of(model, relation, strict).rescope()
 }
 
 impl<M: Keyed> Record for M {}
