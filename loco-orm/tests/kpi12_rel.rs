@@ -285,7 +285,9 @@ async fn each_db(
 }
 
 macro_rules! nest {
-    ($ex:expr, $owner:expr;) => { battery($ex, $owner).await };
+    // Boxed: an unoptimized build lays the whole battery future out in every enclosing
+    // poll frame, and five nested transactions outgrow a test thread's 2 MiB stack (D1831).
+    ($ex:expr, $owner:expr;) => { Box::pin(battery($ex, $owner)).await };
     ($ex:expr, $owner:expr; $x:ident $($rest:ident)*) => {
         $ex.transaction(async |$x| -> Result<()> { nest!($x, $owner; $($rest)*) }).await
     };

@@ -10,6 +10,20 @@ Last update: 2026-12-08 12:35 UTC. Verify 75 GREEN (c0fd796d5, pushed). Verify 7
 All 11 units relaunched by the second coordinator from base 5ab5de5; their next steps are the
 UNIT blocks in `kit/relaunch-briefs.md` (that file supersedes the "next" column below).
 
+## Wave 3 (third coordinator, launched 2026-12-10 14:06 UTC from eb4004d06)
+
+| Unit | Decision / guide § | Branch | Session | Brief |
+|---|---|---|---|---|
+| XA | D1832 / 514 | xa | session_01GMTEThR33se9c2Q7Kpo9Sa | rows with 0 checks on SQLite at v121 (29) |
+| XB | D1833 / 515 | xb | session_01GMTETgBPyjJ2baU4Yinyju | deferred-feature audit, non-PG families |
+| XC | D1834 / 516 | xc | session_01GMTETguBCUfFt75ommibWE | deferred-feature audit, PG families + prevent-writes |
+| XD | D1835 / — | xd | session_01GMTETiJjKVrxH8ac7Dd1Kz | Rails-parity audit of past decisions; remove change_table remove_if_exists |
+| XE | D1836 / — | xe | session_01GMTETip1hcYfiP6SsQxAaT | corpus differential sweep, apps analytics..messaging (SQLite + PG) |
+| XF | D1837 / — | xf | session_01GMTETijY5BJv3P9mZfESDb | corpus differential sweep, apps museum..warehouse (SQLite + PG) |
+| XG | D1838 / — | xg | session_01GMTETfY5Qb7xy4MWMk6Pd8 | Rails-parity audit of D800-D1699 |
+
+Each must merge claude/zen-cerf-rrf4oa once the coordinator sends "base pushed" (after verify 122).
+
 ## Merge queue (verify 75)
 
 | # | What | SHA | Status |
