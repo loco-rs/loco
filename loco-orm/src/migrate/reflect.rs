@@ -800,9 +800,12 @@ impl<E: Executor> SchemaReader<'_, E> {
             if self.postgres() {
                 let identity = st(r, 5)?;
                 let default = r.get_string(4)?;
-                let serial = default
+                let draws_sequence = default
                     .as_deref()
                     .is_some_and(|d| d.starts_with("nextval("));
+                let serial = default
+                    .as_deref()
+                    .is_some_and(|d| is_serial_default(&table, &st(r, 1).unwrap_or_default(), d));
                 let mut c = column_of(
                     st(r, 1)?,
                     &st(r, 2)?,
@@ -816,7 +819,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 c.auto_increment = !identity.is_empty()
                     || c.default_expression()
                         .is_some_and(|e| e.starts_with("nextval("));
-                c.identity = !identity.is_empty() || serial;
+                c.identity = !identity.is_empty() || draws_sequence;
                 c.serial = serial && identity.is_empty();
                 let kind = st(r, 6)?;
                 if !kind.is_empty() {
@@ -1748,6 +1751,41 @@ fn sqlite_action(raw: &str) -> DbAction {
         "SET DEFAULT" => DbAction::SetDefault,
         _ => DbAction::NoAction,
     }
+}
+
+/// Rails' `serial?`: the default is `nextval('<seq>')` and `<seq>` is exactly the name
+/// `serial` would have given it, `<table>_<column>_seq[n]` cut to 63 bytes the way Postgres
+/// does. A column that merely draws from some other (or a hand-named) sequence is not serial.
+fn is_serial_default(table: &str, column: &str, default: &str) -> bool {
+    let Some(rest) = default.strip_prefix("nextval('") else {
+        return false;
+    };
+    let Some(name) = rest.strip_suffix("'::regclass)") else {
+        return false;
+    };
+    let name = name.trim_matches('"');
+    let Some(at) = name.rfind("_seq") else {
+        return false;
+    };
+    let suffix = &name[at + 1..];
+    if !suffix[3..].bytes().all(|b| b.is_ascii_digit()) {
+        return false;
+    }
+    const MAX: i64 = 63;
+    let len = |s: &str| i64::try_from(s.len()).unwrap_or(i64::MAX);
+    let mut over = len(table) + len(column) + len(suffix) + 2 - MAX;
+    let mut table = table.to_string();
+    let mut column = column.to_string();
+    if over > 0 {
+        let keep = ((MAX - len(suffix) - 2) / 2).min(len(&column));
+        over -= len(&column) - keep;
+        let cut = usize::try_from(keep - over.min(0)).unwrap_or(0);
+        column.truncate(cut);
+    }
+    if over > 0 {
+        table.truncate(usize::try_from(len(&table) - over).unwrap_or(0));
+    }
+    name == format!("{table}_{column}_{suffix}")
 }
 
 fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) -> DbColumn {
