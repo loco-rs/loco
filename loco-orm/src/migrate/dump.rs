@@ -278,6 +278,7 @@ impl Db {
         };
         let rows = self
             .__fetch(Statement {
+                local: false,
                 sql: sql.into(),
                 binds: vec![],
                 skip_cache: true,

@@ -446,6 +446,10 @@ name = "querymethods"
 path = "apps/querymethods/src/main.rs"
 
 [[bin]]
+name = "nullrel"
+path = "apps/nullrel/src/main.rs"
+
+[[bin]]
 name = "associationcache"
 path = "apps/associationcache/src/main.rs"
 
@@ -482,10 +486,6 @@ name = "lockingx"
 path = "apps/lockingx/src/main.rs"
 
 [[bin]]
-name = "nullrel"
-path = "apps/nullrel/src/main.rs"
-
-[[bin]]
 name = "callbackhalt"
 path = "apps/callbackhalt/src/main.rs"
 
@@ -500,3 +500,7 @@ path = "apps/migrationsx/src/main.rs"
 [[bin]]
 name = "validationsx2"
 path = "apps/validationsx2/src/main.rs"
+
+[[bin]]
+name = "multidb"
+path = "apps/multidb/src/main.rs"

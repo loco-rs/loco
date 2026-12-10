@@ -260,6 +260,7 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
     let read = super::is_read(&statement.sql);
+    let local = statement.local;
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
     let rows = query
@@ -268,7 +269,7 @@ where
         .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
     Ok(rows
         .into_iter()
-        .map(|row| Row::new(RowInner::Sqlite(row)))
+        .map(|row| Row::new(RowInner::Sqlite(row)).with_local(local))
         .collect())
 }
 
@@ -282,6 +283,7 @@ pub(super) async fn stream_into<'c, X>(
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
     let read = super::is_read(&statement.sql);
+    let local = statement.local;
     let sql = statement.sql.shared();
     let query = match prepare(statement) {
         Ok(query) => query,
@@ -295,7 +297,7 @@ pub(super) async fn stream_into<'c, X>(
         let next = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await;
         let item = match next {
             None => return,
-            Some(Ok(row)) => Ok(Row::new(RowInner::Sqlite(row))),
+            Some(Ok(row)) => Ok(Row::new(RowInner::Sqlite(row)).with_local(local)),
             Some(Err(e)) => Err(super::attach(
                 super::translate_for(e, Dialect::Sqlite, read),
                 &sql,
@@ -315,13 +317,14 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
     let read = super::is_read(&statement.sql);
+    let local = statement.local;
     let sql = statement.sql.shared();
     let query = prepare(statement)?;
     let row = query
         .fetch_optional(executor)
         .await
         .map_err(|e| super::attach(super::translate_for(e, Dialect::Sqlite, read), &sql))?;
-    Ok(row.map(|row| Row::new(RowInner::Sqlite(row))))
+    Ok(row.map(|row| Row::new(RowInner::Sqlite(row)).with_local(local)))
 }
 
 pub(super) async fn execute<'c, X>(executor: X, statement: Statement) -> Result<u64>
@@ -432,14 +435,42 @@ fn parse_naive(index: usize, value: &str) -> Result<NaiveDateTime> {
         .map_err(|()| fail(index, format!("`{value}` is not a timestamp")))
 }
 
-pub(super) fn get_timestamp(row: &SqliteRow, index: usize) -> Result<Option<Timestamp>> {
+pub(super) fn get_timestamp(
+    row: &SqliteRow,
+    index: usize,
+    local: bool,
+) -> Result<Option<Timestamp>> {
     match text(row, index)? {
         None => Ok(None),
         Some(value) => {
             if let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(&value) {
                 return Ok(Some(parsed.with_timezone(&chrono::Utc)));
             }
-            Ok(Some(parse_naive(index, &value)?.and_utc()))
+            let naive = parse_naive(index, &value)?;
+            Ok(Some(if local {
+                local_instant(naive)
+            } else {
+                naive.and_utc()
+            }))
+        }
+    }
+}
+
+/// A wall time in the process zone as an instant (Ruby `Time.local`): a time that happens twice
+/// (the clocks went back) is the later one, as Ruby's `Time.local` reads it; one that does not happen (the clocks went forward)
+/// is read with the offset in force before the change, so it lands an hour later on the clock.
+fn local_instant(naive: NaiveDateTime) -> Timestamp {
+    use chrono::{Offset, TimeZone};
+    match chrono::Local.from_local_datetime(&naive) {
+        chrono::LocalResult::Single(t) => t.with_timezone(&chrono::Utc),
+        chrono::LocalResult::Ambiguous(a, b) => a.max(b).with_timezone(&chrono::Utc),
+        chrono::LocalResult::None => {
+            let before = naive - chrono::Duration::hours(6);
+            let offset = chrono::Local
+                .from_local_datetime(&before)
+                .earliest()
+                .map_or(0, |t| t.offset().fix().local_minus_utc());
+            (naive - chrono::Duration::seconds(i64::from(offset))).and_utc()
         }
     }
 }

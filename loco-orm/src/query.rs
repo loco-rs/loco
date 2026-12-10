@@ -1781,6 +1781,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         let prefix = options.prefix(db.dialect());
         let rows = db
             .__fetch(crate::ast::Statement {
+                local: false,
                 sql: format!("{prefix}{sql}").into(),
                 binds: statement.binds,
                 reports: Vec::new(),
@@ -4056,6 +4057,7 @@ pub async fn explain_collected_with<E: crate::exec::Executor>(
         let prefix = options.prefix(dialect);
         let rows = db
             .__fetch(crate::ast::Statement {
+                local: false,
                 sql: format!("{prefix}{sql}").into(),
                 binds,
                 reports: Vec::new(),
