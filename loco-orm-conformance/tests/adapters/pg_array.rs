@@ -407,3 +407,76 @@ async fn adapters__postgresql__array__test_encoding_arrays_of_utf8_strings() {
         .collect();
     check("L368", &rows);
 }
+
+/// `validates_uniqueness_of :tags`.
+#[model(table = "pg_arrays")]
+pub struct PgArrayUnique {
+    pub id: Id<PgArrayUnique>,
+    #[validate(unique)]
+    pub tags: Vec<String>,
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_uniqueness_validation() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let tags = vec!["black".to_owned(), "blue".to_owned()];
+    let e1 = PgArrayUnique::new()
+        .tags(tags.clone())
+        .create(cx.db())
+        .await;
+    check("L357", &e1.is_ok());
+    let e2 = PgArrayUnique::new().tags(tags).create(cx.db()).await;
+    check("L360", &e2.is_err());
+    let messages: Vec<String> = match &e2 {
+        Err(Error::Validation(e)) => e.on(PgArrayUnique::tags).map(str::to_owned).collect(),
+        _ => Vec::new(),
+    };
+    check("L361", &!messages.is_empty());
+    check("L362", &messages);
+}
+
+/// `PgArray.new(tags: value)` then `save`, `reload`: the attribute, its raw input and the
+/// round trip. Assigning a string casts it through the array literal.
+async fn assign_string(input: &str, keys: [&str; 4]) {
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let cast = flat(ArrayText::default().cast(input));
+    check(keys[0], &cast);
+    check(keys[1], &input);
+    let record = PgArray::new()
+        .tags(Some(cast.clone()))
+        .create(cx.db())
+        .await;
+    check(keys[2], &record.is_ok());
+    let record = record.unwrap();
+    let reloaded = record.reload(cx.db()).await.unwrap();
+    check(keys[3], &(record.tags == reloaded.tags));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_assigning_non_array_value() {
+    if rails_skipped() {
+        return;
+    }
+    assign_string("not-an-array", ["L322", "L323", "L324", "L325"]).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_assigning_empty_string() {
+    if rails_skipped() {
+        return;
+    }
+    assign_string("", ["L330", "L331", "L332", "L333"]).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_assigning_valid_pg_array_literal() {
+    if rails_skipped() {
+        return;
+    }
+    assign_string("{1,2,3}", ["L338", "L339", "L340", "L341"]).await;
+}
