@@ -503,7 +503,7 @@ async fn guide_example_runs() {
             t.id();
             t.big_integer("author_id");
             t.integer("pages");
-            t.references("publisher_id", "publishers");
+            t.references("publisher_id", "publishers").foreign_key(true);
             t.check("pages_positive", "pages > 0");
         });
     }

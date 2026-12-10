@@ -5,7 +5,7 @@ impl Change for Migration {
     fn change(&self, s: &mut Schema) {
         s.create_table("w4m_posts", |t| {
             t.id();
-            t.references("author_id", "w4m_authors")
+            t.references("author_id", "w4m_authors").foreign_key(true)
                 .on_delete(OnDelete::Cascade);
             t.string("title").limit(200);
             t.text("body").null();

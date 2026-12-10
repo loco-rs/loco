@@ -75,7 +75,7 @@ fn all() -> Migrations {
             6,
             "reference_author",
             F(|s| {
-                s.add_reference("km_posts", "author_id", "km_authors")
+                s.add_reference("km_posts", "author_id", "km_authors").foreign_key(true)
                     .null();
             }),
         )
@@ -363,7 +363,7 @@ async fn migrate_violations() {
                 });
                 s.create_table("km_kids", |t| {
                     t.id();
-                    t.references("parent_id", "km_parents");
+                    t.references("parent_id", "km_parents").foreign_key(true);
                 });
             }),
         );

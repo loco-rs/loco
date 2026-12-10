@@ -19,7 +19,7 @@ fn base(s: &mut Schema) {
     s.create_table("posts", |t| {
         t.id();
         t.string("title").null();
-        t.references("user_id", "users");
+        t.references("user_id", "users").foreign_key(true);
         t.timestamps();
     });
 }

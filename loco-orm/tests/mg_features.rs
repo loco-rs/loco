@@ -603,7 +603,7 @@ async fn guide_table_names_and_metadata() {
                 });
                 s.create_table("classes", |t| {
                     t.id();
-                    t.references("school_id", "schools");
+                    t.references("school_id", "schools").foreign_key(true);
                 });
             }),
         );

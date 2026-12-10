@@ -441,6 +441,7 @@ impl Catalog {
                                 .expression
                                 .as_deref()
                                 .is_some_and(|e| mentions(e, name))
+                            && !index.where_.as_deref().is_some_and(|w| mentions(w, name))
                     });
                 }
             }
