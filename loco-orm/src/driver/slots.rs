@@ -37,6 +37,9 @@ pub(crate) trait SlotConn: Send + 'static {
 /// How a slot opens its connection.
 pub(crate) type Connector<C> = Arc<dyn Fn() -> Fut<'static, Result<C>> + Send + Sync>;
 
+/// Run when a lease is returned, on the connection: `false` closes it instead of pooling it.
+pub(crate) type AfterRelease<C> = Arc<dyn for<'a> Fn(&'a mut C) -> Fut<'a, bool> + Send + Sync>;
+
 /// The clock the pool reads, in seconds from an arbitrary start (Rails' `CLOCK_MONOTONIC`).
 pub(crate) type Clock = Arc<dyn Fn() -> f64 + Send + Sync>;
 
@@ -63,6 +66,8 @@ pub(crate) struct Settings {
     /// Each slot draws its own `rand * max_jitter` (clamped to 0..=1) and counts a duration as
     /// `duration * (1 - jitter)`.
     pub max_jitter: f64,
+    /// Ping a slot on every checkout (sqlx `test_before_acquire`); otherwise only one idle a while.
+    pub always_verify: bool,
 }
 
 impl Default for Settings {
@@ -75,6 +80,7 @@ impl Default for Settings {
             max_age: None,
             keepalive: Some(Duration::from_secs(600)),
             max_jitter: 0.2,
+            always_verify: false,
         }
     }
 }
@@ -145,8 +151,11 @@ struct Inner<C: SlotConn> {
     state: Mutex<State<C>>,
     settings: Mutex<Settings>,
     connect: Connector<C>,
+    after_release: Mutex<Option<AfterRelease<C>>>,
     clock: Clock,
     closed: AtomicBool,
+    /// Connections being closed in the background.
+    closing: std::sync::atomic::AtomicUsize,
     next_id: AtomicU64,
     rng: AtomicU64,
 }
@@ -238,8 +247,10 @@ impl<C: SlotConn> SlotPool<C> {
                 }),
                 settings: Mutex::new(settings),
                 connect,
+                after_release: Mutex::new(None),
                 clock,
                 closed: AtomicBool::new(false),
+                closing: std::sync::atomic::AtomicUsize::new(0),
                 next_id: AtomicU64::new(1),
                 rng: AtomicU64::new(seed),
             }),
@@ -261,6 +272,51 @@ impl<C: SlotConn> SlotPool<C> {
 
     pub(crate) fn is_closed(&self) -> bool {
         self.inner.closed.load(Ordering::Acquire)
+    }
+
+    /// Slots, connected or not (sqlx `size`, for the driver's counters).
+    pub(crate) fn size(&self) -> usize {
+        lock(&self.inner.state).metas.len()
+    }
+
+    /// Slots idle in the pool.
+    pub(crate) fn num_idle(&self) -> usize {
+        lock(&self.inner.state).available.len()
+    }
+
+    /// The hook a returned connection passes before it is pooled.
+    pub(crate) fn set_after_release(&self, hook: AfterRelease<C>) {
+        *lock(&self.inner.after_release) = Some(hook);
+    }
+
+    /// Rails' `Reaper`: every `every`, return abandoned leases and close old and idle slots, keep
+    /// the minimum, connect the ones that may, and ping the quiet ones. It ends with the pool.
+    pub(crate) fn start_reaper(&self, every: Duration) {
+        let weak = Arc::downgrade(&self.inner);
+        tokio::spawn(async move {
+            let mut ticker = tokio::time::interval(every);
+            ticker.tick().await;
+            loop {
+                ticker.tick().await;
+                let Some(inner) = weak.upgrade() else { return };
+                let pool = Self { inner };
+                if pool.is_closed() {
+                    return;
+                }
+                pool.maintain_once().await;
+            }
+        });
+    }
+
+    /// One pass of the reaper.
+    pub(crate) async fn maintain_once(&self) {
+        let settings = self.inner.settings();
+        self.reap();
+        self.flush(settings.idle_timeout.map(|d| d.as_secs_f64())).await;
+        self.retire_old_connections(settings.max_age).await;
+        let _ = self.prepopulate().await;
+        self.preconnect().await;
+        self.keep_alive(settings.keepalive).await;
     }
 
     /// Rails `pool.activate`: the pool is wanted, so `prepopulate` may keep its minimum.
@@ -320,6 +376,50 @@ impl<C: SlotConn> SlotPool<C> {
             .find(|m| m.id == id)
         {
             m.idle_since = at;
+        }
+    }
+
+    /// An idle connected slot if there is one right now, else `None` (sqlx `try_acquire`).
+    pub(crate) async fn try_checkout(&self) -> Option<Lease<C>> {
+        let (id, raw) = {
+            let mut state = lock(&self.inner.state);
+            if self.is_closed() {
+                return None;
+            }
+            let pick = state
+                .available
+                .iter()
+                .rev()
+                .copied()
+                .find(|id| state.metas.iter().any(|m| m.id == *id && m.raw.is_some()))?;
+            state.available.retain(|a| *a != pick);
+            (pick, Self::take_raw(&mut state, pick))
+        };
+        Some(Lease {
+            pool: self.clone(),
+            id,
+            conn: raw,
+            discard: false,
+        })
+    }
+
+    /// Close a connection in the background, counted until it is done.
+    fn close_later(&self, handle: tokio::runtime::Handle, conn: C) {
+        let inner = Arc::clone(&self.inner);
+        inner.closing.fetch_add(1, Ordering::AcqRel);
+        handle.spawn(async move {
+            conn.close().await;
+            inner.closing.fetch_sub(1, Ordering::AcqRel);
+        });
+    }
+
+    /// Wait until the connections given up have finished closing (bounded).
+    pub(crate) async fn settle_closing(&self) {
+        let started = Instant::now();
+        while self.inner.closing.load(Ordering::Acquire) > 0
+            && started.elapsed() < Duration::from_secs(5)
+        {
+            tokio::time::sleep(Duration::from_millis(2)).await;
         }
     }
 
@@ -400,13 +500,31 @@ impl<C: SlotConn> SlotPool<C> {
     /// unconnected one connects.
     async fn verify(&self, id: u64, raw: Option<C>) -> Result<Lease<C>> {
         let mut raw = raw;
-        let idle_for = lock(&self.inner.state)
-            .metas
-            .iter()
-            .find(|m| m.id == id)
-            .map_or(0.0, |m| self.inner.now() - m.idle_since);
+        let (idle_for, too_old) = {
+            let max_age = self.inner.settings().max_age.map(|d| d.as_secs_f64());
+            let now = self.inner.now();
+            lock(&self.inner.state)
+                .metas
+                .iter()
+                .find(|m| m.id == id)
+                .map_or((0.0, false), |m| {
+                    let old = max_age.zip(m.connected_since).is_some_and(|(max, since)| {
+                        raw.is_some() && now - since >= max * (1.0 - m.jitter)
+                    });
+                    (now - m.idle_since, old)
+                })
+        };
+        // A slot past `max_age` is replaced as it is handed out, as sqlx's `max_lifetime` did.
+        if too_old {
+            if let Some(old) = raw.take() {
+                old.close().await;
+            }
+        }
         if let Some(conn) = raw.as_mut() {
-            if idle_for >= super::VERIFY_AFTER_IDLE.as_secs_f64() && !conn.ping().await {
+            if (self.inner.settings().always_verify
+                || idle_for >= super::VERIFY_AFTER_IDLE.as_secs_f64())
+                && !conn.ping().await
+            {
                 if let Some(dead) = raw.take() {
                     dead.close().await;
                 }
@@ -476,14 +594,48 @@ impl<C: SlotConn> SlotPool<C> {
         }
     }
 
-    /// Return a slot (Rails `checkin`): to the first waiter, else to the idle stack.
+    /// Return a slot (Rails `checkin`): to the first waiter, else to the idle stack. A pool that was
+    /// closed takes nothing back.
     fn checkin(&self, id: u64, conn: Option<C>) {
+        let hook = lock(&self.inner.after_release).clone();
+        match (hook, conn) {
+            (Some(hook), Some(mut conn)) => {
+                let Ok(handle) = tokio::runtime::Handle::try_current() else {
+                    self.settle(id, Some(conn));
+                    return;
+                };
+                let pool = self.clone();
+                handle.spawn(async move {
+                    if hook(&mut conn).await {
+                        pool.settle(id, Some(conn));
+                    } else {
+                        pool.remove(id);
+                        conn.close().await;
+                    }
+                });
+            }
+            (_, conn) => self.settle(id, conn),
+        }
+    }
+
+    fn settle(&self, id: u64, conn: Option<C>) {
         let mut state = lock(&self.inner.state);
         let now = self.inner.now();
+        if self.is_closed() {
+            state.metas.retain(|m| m.id != id);
+            if let Some(conn) = conn {
+                if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                    self.close_later(handle, conn);
+                }
+            }
+            return;
+        }
         let Some(pos) = state.metas.iter().position(|m| m.id == id) else {
             // Removed while it was leased: nothing keeps it.
             if let Some(conn) = conn {
-                tokio::spawn(async move { conn.close().await });
+                if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                    self.close_later(handle, conn);
+                }
             }
             return;
         };
@@ -799,7 +951,8 @@ impl<C: SlotConn> Lease<C> {
         &self.pool
     }
 
-    /// Give the slot up instead of returning it: a connection that is known dead.
+    /// Give the slot up instead of returning it: a connection that is known dead (sqlx `detach`,
+    /// `close_on_drop`): its place is free at once and the connection closes in the background.
     pub(crate) fn discard(&mut self) {
         self.discard = true;
     }
@@ -860,7 +1013,7 @@ impl<C: SlotConn> Drop for Lease<C> {
             self.pool.remove(self.id);
             if let Some(conn) = conn {
                 if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                    handle.spawn(async move { conn.close().await });
+                    self.pool.close_later(handle, conn);
                 }
             }
         } else {

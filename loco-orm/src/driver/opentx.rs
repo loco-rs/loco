@@ -6,10 +6,10 @@
 //! its connection is closed), so it never goes back to the pool open.
 
 macro_rules! open_tx {
-    ($feature:literal, $name:ident, $db:ty, $conn:ty) => {
+    ($feature:literal, $name:ident, $lease:ty, $conn:ty) => {
         #[cfg(feature = $feature)]
         pub struct $name {
-            conn: Option<sqlx::pool::PoolConnection<$db>>,
+            conn: Option<$lease>,
             ended: bool,
             /// The client deadline and the pool's "a connection failed its deadline" flag: a
             /// rollback after a drop meets a dead path as the statements did, so it is bounded
@@ -22,7 +22,7 @@ macro_rules! open_tx {
             /// Send `sql` (the `BEGIN`) on `conn`. If it fails the connection goes back to the
             /// pool as it was.
             pub(super) async fn begin(
-                conn: sqlx::pool::PoolConnection<$db>,
+                conn: $lease,
                 sql: String,
                 deadline: Option<super::Deadline>,
             ) -> Result<Self, sqlx::Error> {
@@ -106,16 +106,16 @@ macro_rules! open_tx {
                                 if let Some((_, lost)) = &deadline {
                                     lost.store(true, std::sync::atomic::Ordering::Relaxed);
                                 }
-                                conn.close_on_drop();
+                                conn.discard();
                             }
                         });
                     }
-                    Err(_) => conn.close_on_drop(),
+                    Err(_) => conn.discard(),
                 }
             }
         }
     };
 }
 
-open_tx!("sqlite", SqliteTx, sqlx::Sqlite, sqlx::SqliteConnection);
-open_tx!("postgres", PgTx, sqlx::Postgres, sqlx::PgConnection);
+open_tx!("sqlite", SqliteTx, super::SqliteLease, sqlx::SqliteConnection);
+open_tx!("postgres", PgTx, super::PgLease, sqlx::PgConnection);
