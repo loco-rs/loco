@@ -1153,8 +1153,6 @@ its base type's kind, precision and scale (`Numeric`, 15, 2), which is Rails' `c
 
 ## 538. Constraint names are Rails' (XC, D1934)
 
-## 537. Constraint names are Rails' (XC, D1934)
-
 A foreign key is named `fk_rails_<10 hex digits of SHA-256("<table>_<column>_fk")>` and keeps that name through `rename_table` and
 `rename_column`, as in Rails; `add_check(table, name, sql)` keeps the name it is given (no `ck_<table>_` prefix). `create_join_table`
 names its columns with Rails' `singularize` (`people` is `person_id`).

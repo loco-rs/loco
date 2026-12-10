@@ -376,6 +376,7 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 536 | [`default_timezone`: local wall time (XF, D2500)](connections-and-schema.md#536-default_timezone-local-wall-time-xf-d2500) | connections-and-schema |
 
 
+
 | 538 | [Constraint names are Rails' (XC, D1934)](migrations.md#538-constraint-names-are-rails-xc-d1934) | migrations |
 | 537 | [`normalizes` with `apply_to_nil` (XA, D2001)](writes.md#537-normalizes-with-apply_to_nil-xa-d2001) | writes |
 
