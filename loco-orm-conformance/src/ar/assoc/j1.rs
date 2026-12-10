@@ -252,6 +252,30 @@ pub struct ItemTagging {
 }
 crate::ser_model!(ItemTagging);
 
+/// `Rating` (`rating.rb`), the third target type of `Tagging.taggable` in the fixtures.
+#[model(table = "ratings")]
+pub struct JRating {
+    pub id: Id<JRating>,
+    pub comment_id: Option<i32>,
+    pub value: Option<i32>,
+}
+crate::ser_model!(JRating);
+
+/// `Tagging` with `taggable` closed over every class the fixtures tag: `Post`, `Item` and
+/// `Rating` (`join_model_test.rb:679`, D841).
+#[model(table = "taggings")]
+pub struct AnyTagging {
+    pub id: Id<AnyTagging>,
+    pub tag_id: Option<i32>,
+    pub super_tag_id: Option<i32>,
+    #[morph_to(Post, Item, JRating = "Rating")]
+    pub taggable: AnyTaggable,
+    pub comment: Option<String>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+}
+crate::ser_model!(AnyTagging);
+
 // ---- find_post_with_dependency (`join_model_test.rb:759`) --------------------------------------
 
 /// `PostWithHasManyDeleteAll`: `has_many :taggings, as: :taggable, dependent: :delete_all`.

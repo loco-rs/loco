@@ -58,6 +58,10 @@ name = "telemetry"
 path = "apps/telemetry/src/main.rs"
 
 [[bin]]
+name = "ticketing"
+path = "apps/ticketing/src/main.rs"
+
+[[bin]]
 name = "legacy"
 path = "apps/legacy/src/main.rs"
 
@@ -73,10 +77,27 @@ futures = "0.3"
 loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
 tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
 serde_json = "1.0.154"
+serde = { version = "1", features = ["derive"] }
 # gen.rs seeds through raw sqlx so the generator never depends on the ORM under test.
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
 chrono = "0.4.45"
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
+
+[[bin]]
+name = "logistics"
+path = "apps/logistics/src/main.rs"
+
+[[bin]]
+name = "warehouse"
+path = "apps/warehouse/src/main.rs"
+
+[[bin]]
+name = "clinic"
+path = "apps/clinic/src/main.rs"
+
+[[bin]]
+name = "payroll"
+path = "apps/payroll/src/main.rs"
 
 [[bin]]
 name = "lms"
@@ -85,10 +106,6 @@ path = "apps/lms/src/main.rs"
 [[bin]]
 name = "listings"
 path = "apps/listings/src/main.rs"
-
-[[bin]]
-name = "logistics"
-path = "apps/logistics/src/main.rs"
 
 [[bin]]
 name = "newsroom"
@@ -105,3 +122,7 @@ path = "apps/payments/src/main.rs"
 [[bin]]
 name = "rentals"
 path = "apps/rentals/src/main.rs"
+
+[[bin]]
+name = "recruiting"
+path = "apps/recruiting/src/main.rs"

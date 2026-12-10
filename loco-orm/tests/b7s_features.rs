@@ -361,11 +361,12 @@ async fn one_statement_per_kind(db: &Db) -> Result<()> {
         4
     );
     let kinds = if db.dialect() == Dialect::Postgres {
-        // tables, columns, indexes, foreign keys, checks, unique constraints, exclusions
-        7
+        // tables, columns, indexes, foreign keys, checks, unique constraints, exclusions,
+        // primary keys
+        8
     } else {
-        // tables, columns, indexes, foreign keys, checks
-        5
+        // tables, columns, indexes, foreign keys, checks, primary keys
+        6
     };
     assert_eq!(whole.len(), kinds, "{whole:#?}");
     let mut distinct = whole.clone();

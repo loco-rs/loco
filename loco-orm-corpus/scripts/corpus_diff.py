@@ -69,7 +69,13 @@ RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "membersh
         # D977: auction R01/R02 race 16 bidders; which bids land (and so counters, lock_version,
         # the winning bid) depends on scheduling. Step output is outcome-independent; tables are masked.
         "auction": ({"R01", "R02"}, {"auctions": ["bids_count", "lock_version", "current_price_cents", "high_bidder_id"],
-                                     "bids": ["!auction_id=10,12", "id", "bidder_id", "amount_cents"], "users": ["bids_count"]})}
+                                     "bids": ["!auction_id=10,12", "id", "bidder_id", "amount_cents"], "users": ["bids_count"]}),
+        # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.
+        # D1353: G46 (pool exhaustion) interleaves its 4 winning transfers the same way.
+        "ledger": ({"G37", "G38", "G39", "G40", "G41", "G46"},
+                   {"journals": ["id"], "entries": ["id", "journal_id", "account_id"], "holds": ["id", "reference"],
+                    # G38: which joint wallet wins the write skew is scheduling dependent.
+                    "accounts": ["balance", "entries_count", "lock_version"]})}
 
 
 def dump(path, unordered=(), mask=None):

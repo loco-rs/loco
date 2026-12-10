@@ -88,6 +88,7 @@ pub use integration::{
 };
 pub use model::{secure_token, SecureToken};
 pub use password::{password, Passwords, SecurePassword};
+pub mod locale;
 pub mod messages;
 pub mod types;
 pub mod upsert;

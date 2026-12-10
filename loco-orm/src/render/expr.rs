@@ -1141,7 +1141,32 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
             "function called without an argument".to_string(),
         ));
     };
-    // Arel's ToSql renders `EXTRACT(PART FROM x)` on every dialect; SQLite rejects it at run time.
+    if D::DIALECT == Dialect::Sqlite {
+        // SQLite has no EXTRACT: read the field with `strftime` (D956). The text is the integer
+        // field, so cast it; `Date` is the calendar date itself.
+        if part == DatePart::Date {
+            out.push("date(");
+            expr::<D, S>(arg, out)?;
+            out.push_char(')');
+            return Ok(());
+        }
+        out.push("CAST(strftime('");
+        out.push(match part {
+            DatePart::Year => "%Y",
+            DatePart::Month => "%m",
+            DatePart::Day => "%d",
+            DatePart::Hour => "%H",
+            DatePart::Minute => "%M",
+            DatePart::Second => "%S",
+            DatePart::DayOfWeek => "%w",
+            DatePart::DayOfYear => "%j",
+            _ => "%s",
+        });
+        out.push("', ");
+        expr::<D, S>(arg, out)?;
+        out.push(") AS INTEGER)");
+        return Ok(());
+    }
     out.push("EXTRACT(");
     out.push(match part {
         DatePart::Year => "YEAR",

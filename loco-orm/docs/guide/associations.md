@@ -663,6 +663,32 @@ parent nor a lazy read, so there is no `inverse_of` option (D95): the attribute 
 compile error that says so. `.with(Author::books.with(Book::author))` loads the
 authors again in one statement and returns equal values.
 
+### 7.4 Records that are not stored yet
+
+Rails lets a new record hold a collection (`author.books << book`, `author.book_ids = [1, 2]`)
+and answers reads without touching the database. Loco splits that in two, and neither sends a
+statement until the save:
+
+- **Reading a relation of a create shape.** `Author::new().name("David").related(Author::books)`
+  is the relation the database holds for the values the shape sets: one statement when the
+  link's key is set, and none when it is not (the null relation, `WHERE key IS NULL AND (1=0)`;
+  `.all`, `.count`, `.pluck`, `.sum` answer `[]`, `0`, `[]`, `0`, and `.first` answers `None`).
+  A `belongs_to` of a shape whose foreign key is unset is `None`, also with no statement.
+- **Holding records for the save.** A [`Graph`] keeps what is attached. `.has_many(..)`,
+  `.belongs_to(..)` and `.set_ids(..)` add, `.detach(..)` takes a record back, and
+  `.attached(rel)`, `.targets(rel)` and `.ids(rel)` read the graph (Rails `size`, `to_a` and
+  `book_ids` of a record that is not stored); `.save(db)` writes everything in one transaction.
+
+```rust,ignore
+let graph = Graph::create(Company::new().name("Some Company"))
+    .set_ids(Company::contracts, [a.id, b.id]);
+assert_eq!(graph.ids(Company::contracts), vec![a.id, b.id]); // nothing was read
+let company = graph.save(db).await?; // links both contracts to the new company
+```
+
+`ids(rel)` answers the keys `set_ids` was given, in order, and `[]` when none was. Rails' `loaded?`
+has no counterpart: a relation is a query, not a cached collection (§7.1).
+
 ## 8. Reference
 
 ### 8.1 Options

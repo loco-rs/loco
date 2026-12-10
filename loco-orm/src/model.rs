@@ -106,6 +106,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
+    /// Rails `Model.filter_attributes`: the column names or name fragments the model filters, in order
+    /// (its own list, else the process-wide default; a typed pattern or proc has no name and is left out).
+    #[must_use]
+    fn filter_attributes() -> Vec<String> {
+        crate::filter::names_for::<Self>()
+    }
+
     /// The text `Debug` shows for the column's value (Rails `attribute_for_inspect`): `[FILTERED]` when a
     /// `filter_attributes` entry applies, else the value's `Debug` text; `"None"` for NULL.
     #[must_use]

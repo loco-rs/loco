@@ -3,13 +3,11 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use loco_orm::sql::*;
 use loco_orm::prelude::*;
+use loco_orm::sql::*;
 use serde_json::{json, Value};
 
-use crate::schema::{
-    Attempt, Certificate, Course, Enrollment, Lineage, Module, Progress,
-};
+use crate::schema::{Attempt, Certificate, Course, Enrollment, Lineage, Module, Progress};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -94,20 +92,29 @@ async fn l02(db: &Db) -> Value {
     let dup = make(6).await;
     let ghost = make(99).await;
     json!([
-        first.map(|e| json!({"id": e.id.into_inner(), "status": e.status})).unwrap_or_else(|e| json!({"error": e.label()})),
-        dup.map(|_| json!("created")).unwrap_or_else(|e| json!({"error": e.label()})),
-        ghost.map(|_| json!("created")).unwrap_or_else(|e| json!({"error": e.label()})),
+        first
+            .map(|e| json!({"id": e.id.into_inner(), "status": e.status}))
+            .unwrap_or_else(|e| json!({"error": e.label()})),
+        dup.map(|_| json!("created"))
+            .unwrap_or_else(|e| json!({"error": e.label()})),
+        ghost
+            .map(|_| json!("created"))
+            .unwrap_or_else(|e| json!({"error": e.label()})),
     ])
 }
 
 async fn progress_of(db: &Db, enrollment: i64) -> Value {
-    let rows: Vec<(Id<Module>, i32, i32)> = Progress::filter(Progress::enrollment_id.eq(eid(enrollment)))
-        .order_by(Progress::module_id)
-        .select((Progress::module_id, Progress::points, Progress::attempts))
-        .all(db)
-        .await
-        .unwrap();
-    json!(rows.iter().map(|r| json!([r.0.into_inner(), r.1, r.2])).collect::<Vec<_>>())
+    let rows: Vec<(Id<Module>, i32, i32)> =
+        Progress::filter(Progress::enrollment_id.eq(eid(enrollment)))
+            .order_by(Progress::module_id)
+            .select((Progress::module_id, Progress::points, Progress::attempts))
+            .all(db)
+            .await
+            .unwrap();
+    json!(rows
+        .iter()
+        .map(|r| json!([r.0.into_inner(), r.1, r.2]))
+        .collect::<Vec<_>>())
 }
 
 macro_rules! row {
@@ -139,7 +146,10 @@ async fn l04(db: &Db) -> Value {
     for (e, m, p, a) in [(5, 1, 35, 1), (5, 1, 35, 4), (5, 3, 10, 1)] {
         Progress::upsert(row!(e, m, p, a))
             .on_conflict((Progress::enrollment_id, Progress::module_id))
-            .set(Progress::attempts, Progress::attempts + excluded(Progress::attempts))
+            .set(
+                Progress::attempts,
+                Progress::attempts + excluded(Progress::attempts),
+            )
             .run(db)
             .await
             .unwrap();
@@ -169,7 +179,11 @@ fn grade(answers: &Value) -> i32 {
 async fn l06(db: &Db) -> Value {
     for (e, m, doc) in [
         (5, 1, json!({"q1": "b", "q2": "z", "q3": "a"})),
-        (5, 1, json!({"q1": "b", "q2": "c", "q3": "a", "meta": {"secs": 61, "flags": [true, null]}})),
+        (
+            5,
+            1,
+            json!({"q1": "b", "q2": "c", "q3": "a", "meta": {"secs": 61, "flags": [true, null]}}),
+        ),
         (5, 2, json!({"q1": "x"})),
     ] {
         let score = grade(&doc);
@@ -183,10 +197,19 @@ async fn l06(db: &Db) -> Value {
             .await
             .unwrap();
     }
-    let all = Attempt::query().order_by(Attempt::id).all(db).await.unwrap();
+    let all = Attempt::query()
+        .order_by(Attempt::id)
+        .all(db)
+        .await
+        .unwrap();
     let best: Vec<(Id<Enrollment>, Id<Module>, i64, Option<i32>)> = Attempt::query()
         .group_by((Attempt::enrollment_id, Attempt::module_id))
-        .select((Attempt::enrollment_id, Attempt::module_id, count(), max(Attempt::score)))
+        .select((
+            Attempt::enrollment_id,
+            Attempt::module_id,
+            count(),
+            max(Attempt::score),
+        ))
         .order_by((Attempt::enrollment_id, Attempt::module_id))
         .all(db)
         .await
@@ -199,9 +222,8 @@ async fn l06(db: &Db) -> Value {
 
 /// L07 leaderboard: course 1 totals with rank and dense_rank over the totals.
 async fn l07(db: &Db) -> Value {
-    let in_course = Progress::enrollment_id.in_query(
-        Enrollment::filter(Enrollment::course_id.eq(cid(1))).select(Enrollment::id),
-    );
+    let in_course = Progress::enrollment_id
+        .in_query(Enrollment::filter(Enrollment::course_id.eq(cid(1))).select(Enrollment::id));
     let by_total = || Window::new().order_by(sum(Progress::points).desc());
     let rows: Vec<(Id<Enrollment>, Option<i64>, i64, i64)> = Progress::filter(in_course)
         .group_by(Progress::enrollment_id)
@@ -220,48 +242,75 @@ async fn l07(db: &Db) -> Value {
 
 /// L08 top_per_module: the best two scores of each module of course 1 (row_number per partition).
 async fn l08(db: &Db) -> Value {
-    let rows: Vec<(Id<Module>, Id<Enrollment>, i32, i64)> = Progress::filter(Progress::module_id.in_list([mid(1), mid(2), mid(3)]))
-        .select((
-            Progress::module_id,
-            Progress::enrollment_id,
-            Progress::points,
-            row_number().over(
-                Window::new()
-                    .partition_by(Progress::module_id)
-                    .order_by((Progress::points.desc(), Progress::enrollment_id)),
-            ),
-        ))
-        .order_by((Progress::module_id, Progress::points.desc(), Progress::enrollment_id))
-        .all(db)
-        .await
-        .unwrap();
-    json!(rows.iter().filter(|r| r.3 <= 2).map(|r| json!([r.0.into_inner(), r.1.into_inner(), r.2, r.3])).collect::<Vec<_>>())
+    let rows: Vec<(Id<Module>, Id<Enrollment>, i32, i64)> =
+        Progress::filter(Progress::module_id.in_list([mid(1), mid(2), mid(3)]))
+            .select((
+                Progress::module_id,
+                Progress::enrollment_id,
+                Progress::points,
+                row_number().over(
+                    Window::new()
+                        .partition_by(Progress::module_id)
+                        .order_by((Progress::points.desc(), Progress::enrollment_id)),
+                ),
+            ))
+            .order_by((
+                Progress::module_id,
+                Progress::points.desc(),
+                Progress::enrollment_id,
+            ))
+            .all(db)
+            .await
+            .unwrap();
+    json!(rows
+        .iter()
+        .filter(|r| r.3 <= 2)
+        .map(|r| json!([r.0.into_inner(), r.1.into_inner(), r.2, r.3]))
+        .collect::<Vec<_>>())
 }
 
 /// Complete an enrollment and issue its certificate in one transaction, or report why not.
 async fn complete(db: &Db, enrollment: i64) -> Result<Value> {
     db.transaction(async |tx| {
-        let e = Enrollment::filter(Enrollment::id.eq(eid(enrollment))).one(tx).await?;
+        let e = Enrollment::filter(Enrollment::id.eq(eid(enrollment)))
+            .one(tx)
+            .await?;
         if e.status == "completed" {
             return Ok(json!({"result": "already"}));
         }
-        let modules = Module::filter(Module::course_id.eq(e.course_id)).order_by(Module::id).all(tx).await?;
+        let modules = Module::filter(Module::course_id.eq(e.course_id))
+            .order_by(Module::id)
+            .all(tx)
+            .await?;
         let done: Vec<(Id<Module>, i32)> = Progress::filter(Progress::enrollment_id.eq(e.id))
             .select((Progress::module_id, Progress::points))
             .all(tx)
             .await?;
         let missing: Vec<i64> = modules
             .iter()
-            .filter(|m| !done.iter().any(|d| d.0 == m.id && i64::from(d.1) * 100 >= i64::from(m.max_points) * 60))
+            .filter(|m| {
+                !done
+                    .iter()
+                    .any(|d| d.0 == m.id && i64::from(d.1) * 100 >= i64::from(m.max_points) * 60)
+            })
             .map(|m| m.id.into_inner())
             .collect();
         if !missing.is_empty() {
             return Ok(json!({"result": "incomplete", "missing": missing}));
         }
         let (id, course, user) = (e.id, e.course_id, e.user_id);
-        e.change().status("completed").completed_at(now()).update(tx).await?;
+        e.change()
+            .status("completed")
+            .completed_at(now())
+            .update(tx)
+            .await?;
         let code = format!("CERT-{}-{}", course.into_inner(), user.into_inner());
-        Certificate::new().enrollment_id(id).code(code.clone()).issued_at(now()).create(tx).await?;
+        Certificate::new()
+            .enrollment_id(id)
+            .code(code.clone())
+            .issued_at(now())
+            .create(tx)
+            .await?;
         Ok(json!({"result": "completed", "code": code}))
     })
     .await
@@ -286,28 +335,45 @@ async fn l09(db: &Db) -> Value {
 async fn l10(db: &Db) -> Value {
     let attempt: Result<()> = db
         .transaction(async |tx| {
-            let e = Enrollment::filter(Enrollment::id.eq(eid(5))).one(tx).await?;
-            e.change().status("completed").completed_at(now()).update(tx).await?;
-            Certificate::new().enrollment_id(eid(5)).code("CERT-1-1").issued_at(now()).create(tx).await?;
+            let e = Enrollment::filter(Enrollment::id.eq(eid(5)))
+                .one(tx)
+                .await?;
+            e.change()
+                .status("completed")
+                .completed_at(now())
+                .update(tx)
+                .await?;
+            Certificate::new()
+                .enrollment_id(eid(5))
+                .code("CERT-1-1")
+                .issued_at(now())
+                .create(tx)
+                .await?;
             Ok(())
         })
         .await;
-    let e = Enrollment::filter(Enrollment::id.eq(eid(5))).one(db).await.unwrap();
+    let e = Enrollment::filter(Enrollment::id.eq(eid(5)))
+        .one(db)
+        .await
+        .unwrap();
     let n = Certificate::query().count(db).await.unwrap();
     json!({"error": attempt.err().map(|e| e.label()), "status": e.status, "completed_at": e.completed_at.map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()), "certificates": n})
 }
 
 async fn chain(db: &Db, start: i64, upward: bool, distinct: bool) -> Vec<Id<Course>> {
-    let base = || Course::filter(Course::id.eq(cid(start))).select((Course::id, Course::prerequisite_id));
+    let base =
+        || Course::filter(Course::id.eq(cid(start))).select((Course::id, Course::prerequisite_id));
     macro_rules! walk {
         ($join:expr) => {
             if distinct {
                 Query::<Lineage>::recursive_cte_distinct(base(), |l| {
-                    l.join_on::<Course, _, _>($join).select((Course::id, Course::prerequisite_id))
+                    l.join_on::<Course, _, _>($join)
+                        .select((Course::id, Course::prerequisite_id))
                 })
             } else {
                 Query::<Lineage>::recursive_cte(base(), |l| {
-                    l.join_on::<Course, _, _>($join).select((Course::id, Course::prerequisite_id))
+                    l.join_on::<Course, _, _>($join)
+                        .select((Course::id, Course::prerequisite_id))
                 })
             }
         };
@@ -345,7 +411,11 @@ async fn l12(db: &Db) -> Value {
             .all(db)
             .await
             .unwrap();
-        let missing: Vec<Id<Course>> = required.iter().copied().filter(|c| c.into_inner() != 4 && !done.contains(c)).collect();
+        let missing: Vec<Id<Course>> = required
+            .iter()
+            .copied()
+            .filter(|c| c.into_inner() != 4 && !done.contains(c))
+            .collect();
         out.push(json!({"user": user, "missing": slugs(db, missing).await}));
     }
     json!(out)
@@ -354,7 +424,11 @@ async fn l12(db: &Db) -> Value {
 /// L13 prerequisite_cycle: a cycle in the data ends the distinct walk; a plain walk would not.
 async fn l13(db: &Db) -> Value {
     let c1 = Course::filter(Course::id.eq(cid(1))).one(db).await.unwrap();
-    c1.change().prerequisite_id(Some(cid(3))).update(db).await.unwrap();
+    c1.change()
+        .prerequisite_id(Some(cid(3)))
+        .update(db)
+        .await
+        .unwrap();
     let seen = chain(db, 1, true, true).await;
     json!(seen.iter().map(|c| c.into_inner()).collect::<Vec<_>>())
 }

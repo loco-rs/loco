@@ -30,7 +30,8 @@ impl Change for CreateLms {
             t.integer("position");
             t.string("title").limit(128);
             t.integer("max_points");
-            t.unique(&["course_id", "position"][..]).name("ux_modules_pos");
+            t.unique(&["course_id", "position"][..])
+                .name("ux_modules_pos");
             t.foreign_key("course_id", "courses", "id");
         });
         s.create_table("enrollments", |t| {
@@ -40,7 +41,8 @@ impl Change for CreateLms {
             t.string("status").limit(12);
             t.timestamp("enrolled_at");
             t.timestamp("completed_at").null();
-            t.unique(&["user_id", "course_id"][..]).name("ux_enrollments");
+            t.unique(&["user_id", "course_id"][..])
+                .name("ux_enrollments");
             t.foreign_key("user_id", "users", "id");
             t.foreign_key("course_id", "courses", "id");
             t.check(
