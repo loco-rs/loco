@@ -1135,6 +1135,66 @@ fn postgres_admin(url: &str) -> Result<(String, String)> {
     Ok((admin, percent_decode(name)))
 }
 
+/// Typed options of `CREATE DATABASE` (Rails `create_database(name, encoding:, collation:,
+/// ctype:, locale_provider:, locale:, ..)`); [`Db::create_database_with`] renders them.
+/// SQLite ignores all of them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CreateOptions {
+    /// `ENCODING`; defaults to `UTF8` when nothing else is given.
+    pub encoding: Option<String>,
+    /// `LC_COLLATE`.
+    pub collation: Option<String>,
+    /// `LC_CTYPE`.
+    pub ctype: Option<String>,
+    /// `TEMPLATE`. A non-default collation needs `template0`, which is chosen when this is
+    /// left unset and `collation` / `ctype` / `locale*` is given.
+    pub template: Option<String>,
+    /// `LOCALE_PROVIDER` (`libc`, `icu`, `builtin`); PostgreSQL 15+.
+    pub locale_provider: Option<String>,
+    /// `LOCALE` (sets both `LC_COLLATE` and `LC_CTYPE`, or the ICU / builtin locale).
+    pub locale: Option<String>,
+    /// `OWNER`.
+    pub owner: Option<String>,
+}
+
+impl CreateOptions {
+    /// The `WITH` clause (without the keyword): each given option as `NAME='value'`, values
+    /// quoted as SQL literals, in Rails' order.
+    #[must_use]
+    pub fn render(&self) -> String {
+        let lit = |v: &str| format!("'{}'", v.replace('\'', "''"));
+        let custom_locale = self.collation.is_some()
+            || self.ctype.is_some()
+            || self.locale.is_some()
+            || self.locale_provider.is_some();
+        let template = self
+            .template
+            .as_deref()
+            .or(custom_locale.then_some("template0"));
+        let mut parts = vec![format!(
+            "ENCODING={}",
+            lit(self.encoding.as_deref().unwrap_or("UTF8"))
+        )];
+        if let Some(t) = template {
+            parts.push(format!("TEMPLATE={}", crate::render::ddl::quote(t)));
+        }
+        for (name, value) in [
+            ("LOCALE_PROVIDER", &self.locale_provider),
+            ("LOCALE", &self.locale),
+            ("LC_COLLATE", &self.collation),
+            ("LC_CTYPE", &self.ctype),
+        ] {
+            if let Some(v) = value {
+                parts.push(format!("{name}={}", lit(v)));
+            }
+        }
+        if let Some(o) = &self.owner {
+            parts.push(format!("OWNER={}", crate::render::ddl::quote(o)));
+        }
+        parts.join(" ")
+    }
+}
+
 impl Db {
     /// `database_exists?`: whether the database at `url` can be opened. A SQLite file that is
     /// not there answers `false` (it is not created); an in-memory database answers `true`;
@@ -1221,6 +1281,14 @@ impl Db {
                 }
             }
         }
+    }
+
+    /// [`Db::create_database`] with typed [`CreateOptions`].
+    ///
+    /// # Errors
+    /// As [`Db::create_database`].
+    pub async fn create_database_with(url: &str, options: &CreateOptions) -> Result<bool> {
+        Self::create_database(url, Some(&options.render())).await
     }
 
     /// `rails db:drop`: `true` when dropped, `false` when there was none. SQLite removes

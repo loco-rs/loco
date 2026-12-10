@@ -1040,7 +1040,7 @@ impl<'a> Migrator<'a> {
     ) -> Result<Option<Applied>> {
         let dialect = s.dialect;
         // Irreversible, Unsupported and bad definitions fail here, before any statement.
-        let ops = entry.ops(direction, Some(dialect))?;
+        let ops = entry.live_ops(&s.conn, direction, dialect).await?;
         let mut catalog = self
             .migrations
             .catalog_for(entry, direction, &ops, dialect)?;

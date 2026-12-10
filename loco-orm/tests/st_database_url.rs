@@ -213,3 +213,21 @@ fn equals_in_a_query_value() {
     let u = parse("postgresql://localhost/foo?options=-cmyoption=on");
     assert_eq!(u.param("options"), Some("-cmyoption=on"));
 }
+
+#[test]
+fn sqlite_authority_and_typed_params() {
+    let u = parse("sqlite3://localhost/foo.db");
+    assert_eq!(
+        (u.host.as_deref(), u.database.as_deref()),
+        (Some("localhost"), Some("/foo.db"))
+    );
+    assert_eq!(
+        parse("sqlite3:///abs/x.db").database.as_deref(),
+        Some("/abs/x.db")
+    );
+    let u = parse("postgres://h/d?pool=5&a=b=c&bad=x");
+    assert_eq!(u.param_as::<u32>("pool").unwrap(), Some(5));
+    assert_eq!(u.param("a"), Some("b=c"));
+    assert_eq!(u.param_as::<u32>("missing").unwrap(), None);
+    assert!(u.param_as::<u32>("bad").is_err());
+}

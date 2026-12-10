@@ -2239,6 +2239,9 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1816 | coord | verify V4 Postgres conformance shards the long binaries through QR's tools/shard.sh (ORM_VERIFY_PG_SHARDS default associations:3 querying:2 migrations:2), each shard its own pg_isolate database, jsonl and `Running <bin> (shard K/N)` chunk, queued first; dormant while shard.sh is absent | decisions/D1816.md |
 | D2010 | AR | change_table block: `remove_timestamps()` and `remove_reference(..)` (reversible, SQLite+PG); the 18 deferred(change-table) rows already had passing named tests but no oracle trace (adapters/), statuses unchanged (D960) | decisions/D2010.md |
 | D1817 | coord | compile-fail for typed rejections: pg active_schema test_remove_index_with_wrong_option and deferred_constraints test_set_constraints_requires_valid_value (was na(R17)), pinned by BE ui cases | decisions/D1817.md |
+| D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
+| D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
+| D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.
@@ -2418,3 +2421,5 @@ D1972 (MG, per COORD ruling D1971, "declarations imply columns"). The `#[model]`
 D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new multi-model tasks by fresh guide-only solvers: 12/12 first-try compile and pass, target >=85% MET with no repair. Results in kpi9/results-mg-t13.md. KPI 9 can close; next is `#[diagnostic::on_unimplemented]` pointers to guide sections on the core traits.
 | D1982 | BE | oracle-trace bucket: NaN reassignment not dirty, PG NaN/Infinity float DDL defaults, IF [NOT] EXISTS rendered for add/remove_index; rows stay deferred | decisions/D1982.md |
 | D1983 | BE | trybuild compile-fail probes for remove_index unknown option, add_index algorithm :copy, set_constraints invalid mode; status change to compile-fail proposed | decisions/D1983.md |
+| D2014 | AR | structure dump/load audit (24 deferred(structure-dump) rows): schemas_from, flags_by_driver, typed CreateOptions | decisions/D2014.md |
+| D2015 | AR | deferred(database-url) audit (27 rows): IPv6 host without port, hyphenated scheme, sqlite authority form, typed param_as | decisions/D2015.md |

@@ -103,8 +103,14 @@ impl DatabaseUrl {
             ..Self::default()
         };
         if dialect == Dialect::Sqlite {
-            let path = rest.strip_prefix("//").map_or(rest, |p| p);
-            out.database = (!path.is_empty()).then(|| decode(path));
+            if let Some(after) = rest.strip_prefix("//") {
+                // `sqlite3://host/path`: an authority is host only; the path keeps its slash.
+                let (authority, path) = after.find('/').map_or((after, ""), |i| after.split_at(i));
+                out.host = (!authority.is_empty()).then(|| decode(authority));
+                out.database = (!path.is_empty()).then(|| decode(path));
+            } else {
+                out.database = (!rest.is_empty()).then(|| decode(rest));
+            }
         } else if let Some(authority_and_path) = rest.strip_prefix("//") {
             let (authority, path) = authority_and_path
                 .split_once('/')
@@ -175,6 +181,20 @@ impl DatabaseUrl {
             base.params.push((key, value));
         }
         base
+    }
+
+    /// Query parameter `key` as a `T` (`pool=5` as `u32`): `Ok(None)` when absent.
+    ///
+    /// # Errors
+    /// `Error::Configuration` naming the key when the value does not parse (Rails raises on a
+    /// pool setting of the wrong type).
+    pub fn param_as<T: std::str::FromStr>(&self, key: &str) -> Result<Option<T>> {
+        self.param(key)
+            .map(|v| {
+                v.parse()
+                    .map_err(|_| bad(format!("`{key}` must be a valid value, got `{v}`")))
+            })
+            .transpose()
     }
 
     /// The value of query parameter `key`.

@@ -107,3 +107,64 @@ async fn postgres_dump_options_and_failures() {
     assert!(Db::drop_database(&url).await.unwrap());
     let _ = std::fs::remove_dir_all(dir.parent().unwrap());
 }
+
+#[test]
+fn schema_lists_and_per_driver_flags() {
+    let d = StructureDump::default().schemas_from("foo, bar,,");
+    assert_eq!(d.schemas, ["foo", "bar"]);
+    assert!(StructureDump::default()
+        .schemas_from("all")
+        .schemas
+        .is_empty());
+    assert!(StructureDump::default().schemas_from("").schemas.is_empty());
+    let flags = || {
+        vec![
+            ("mysql2", vec!["--no-tablespaces".to_string()]),
+            ("postgresql", vec!["--no-comments".to_string()]),
+        ]
+    };
+    let pg = StructureDump::default().flags_by_driver("postgres://u@h/db", flags());
+    assert_eq!(pg.extra_flags, ["--no-comments"]);
+    let other = StructureDump::default().flags_by_driver("sqlite::memory:", flags());
+    assert!(other.extra_flags.is_empty());
+    let load = StructureLoad::default().flags_by_driver("postgres://u@h/db", flags());
+    assert_eq!(load.extra_flags, ["--no-comments"]);
+}
+
+#[tokio::test]
+async fn postgres_dump_schemas_from_a_search_path() {
+    let Ok(base) = std::env::var("ORM_PG_URL") else {
+        eprintln!("skip postgres: ORM_PG_URL not set");
+        return;
+    };
+    let url = format!("{}_bk_schemas", base.trim_end_matches('/'));
+    let _ = Db::drop_database(&url).await;
+    Db::create_database(&url, None).await.unwrap();
+    let db = Db::connect(&url).await.unwrap();
+    for ddl in [
+        "CREATE SCHEMA foo",
+        "CREATE SCHEMA bar",
+        "CREATE TABLE foo.in_foo (id integer)",
+        "CREATE TABLE bar.in_bar (id integer)",
+        "CREATE TABLE public.in_public (id integer)",
+    ] {
+        raw::execute(ddl).run(&db).await.unwrap();
+    }
+    db.close().await;
+    let file = std::env::temp_dir().join(format!("bk_schemas_{}.sql", std::process::id()));
+    let dump = |list: &'static str| {
+        let (url, file) = (url.clone(), file.clone());
+        async move {
+            structure::dump(&url, &file, &StructureDump::default().schemas_from(list))
+                .await
+                .unwrap();
+            std::fs::read_to_string(&file).unwrap()
+        }
+    };
+    let some = dump("foo,bar").await;
+    assert!(some.contains("in_foo") && some.contains("in_bar") && !some.contains("in_public"));
+    let all = dump("all").await;
+    assert!(all.contains("in_foo") && all.contains("in_bar") && all.contains("in_public"));
+    let _ = std::fs::remove_file(&file);
+    let _ = Db::drop_database(&url).await;
+}

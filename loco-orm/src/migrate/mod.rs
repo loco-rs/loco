@@ -24,6 +24,7 @@ mod dump;
 mod files;
 mod internal_metadata;
 mod names;
+mod probe;
 mod recorded;
 mod recorder;
 pub mod reflect;
@@ -65,6 +66,7 @@ pub use tasks::{
     SchemaFormat, TaskMessage,
 };
 
+use probe::{Probe, TableState};
 use schema::Op;
 
 /// What a migration file imports.
@@ -133,7 +135,12 @@ impl std::fmt::Debug for Entry {
 
 impl Entry {
     fn record(&self, direction: Direction) -> Result<Vec<Op>> {
-        let mut s = Schema::new();
+        self.record_with(direction, Probe::default())
+    }
+
+    /// The body recorded with `probe` answering `column_exists` / `index_exists` (D2011).
+    fn record_with(&self, direction: Direction, probe: Probe) -> Result<Vec<Op>> {
+        let mut s = Schema::with_probe(probe);
         match direction {
             Direction::Up => self.migration.up(&mut s),
             Direction::Down => self.migration.down(&mut s),
@@ -154,7 +161,16 @@ impl Entry {
     /// The operations for `dialect`, failing with `Irreversible` when one has no
     /// inverse.
     fn ops(&self, direction: Direction, dialect: Option<Dialect>) -> Result<Vec<Op>> {
-        let ops = self.record(direction)?;
+        self.ops_with(direction, dialect, Probe::default())
+    }
+
+    fn ops_with(
+        &self,
+        direction: Direction,
+        dialect: Option<Dialect>,
+        probe: Probe,
+    ) -> Result<Vec<Op>> {
+        let ops = self.record_with(direction, probe)?;
         if let Some(op) = ops.iter().find(|op| op.irreversible) {
             return Err(Error::Irreversible {
                 version: self.version,
@@ -165,6 +181,47 @@ impl Entry {
             .into_iter()
             .filter(|op| dialect.is_none() || op.only.is_none() || op.only == dialect)
             .collect())
+    }
+
+    /// The operations for `dialect` with `column_exists` / `index_exists` answered from the
+    /// live schema (D2011): the body is recorded once to learn which tables it asks
+    /// about, those tables are read, and it is recorded again with the answers.
+    async fn live_ops(
+        &self,
+        conn: &crate::exec::Connection,
+        direction: Direction,
+        dialect: Dialect,
+    ) -> Result<Vec<Op>> {
+        use crate::migrate::reflect::SchemaReader;
+        let discovery = Probe::discovering(&self.names);
+        // The discovery recording's answers are all `false`; only the tables it names count.
+        let first = self.ops_with(direction, Some(dialect), discovery.clone());
+        let wanted = discovery.wanted();
+        if wanted.is_empty() {
+            // Nothing asked: the body ran once, exactly as without probes.
+            return first;
+        }
+        let reader = SchemaReader::internal(conn);
+        let mut live = std::collections::BTreeMap::new();
+        for table in wanted {
+            let columns = reader.columns(&table).await?;
+            if columns.is_empty() {
+                continue; // no such table
+            }
+            let indexes = reader.indexes(&table).await?;
+            live.insert(
+                table,
+                TableState {
+                    columns: columns.into_iter().map(|c| c.name).collect(),
+                    indexes: indexes.into_iter().map(|i| i.columns).collect(),
+                },
+            );
+        }
+        self.ops_with(
+            direction,
+            Some(dialect),
+            Probe::answering(&self.names, live),
+        )
     }
 
     /// `concurrently()` forces a non-transactional migration on PostgreSQL and is
