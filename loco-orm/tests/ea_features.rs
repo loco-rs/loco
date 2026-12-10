@@ -6,6 +6,7 @@
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::sql::count_of;
 use loco_orm::Dialect;
 
 #[model(table = "ea_shops")]
@@ -104,6 +105,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     seed(db, ddl).await?;
     guide_group_by_relation(db).await?;
     guide_self_join_limit(db).await?;
+    guide_order_by_aggregate(db).await?;
     // A condition narrows the rows that are counted.
     let only = Item::filter(Item::name.eq("Mug"))
         .group_by_relation(Item::shop, db)
@@ -115,6 +117,50 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .group_by_relation(Item::shop, db)
         .await?;
     assert!(none.is_empty());
+    Ok(())
+}
+
+/// `Item.group(:shop_id).order(count(*) DESC, shop_id).pluck(..)`: a grouped query ordered by
+/// an aggregate, on a scoped query (`filter(..)` first).
+async fn guide_order_by_aggregate(db: &Db) -> Result<()> {
+    let rows: Vec<(i64, i64)> = Item::filter(Item::name.ne("none"))
+        .group_by(Item::shop_id)
+        .order_by((count_of(Item::id).desc(), Item::shop_id.asc()))
+        .select((Item::shop_id, count_of(Item::id)))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|(shop, n)| (*shop.get(), n))
+        .collect();
+    assert_eq!(rows, vec![(1, 2), (2, 1)]);
+    // Ascending by the aggregate, with `HAVING` kept.
+    let few = Item::query()
+        .group_by(Item::shop_id)
+        .having(count_of(Item::id).gt(0))
+        .order_by(count_of(Item::id).asc())
+        .select(count_of(Item::id))
+        .all(db)
+        .await?;
+    assert_eq!(few, vec![1, 2]);
+    // The model-level shortcuts are the same queries (`Item.group(..)`, `Item.joins(..)`).
+    let per_shop = Item::group_by(Item::shop_id)
+        .order_by(count_of(Item::id).desc())
+        .select(count_of(Item::id))
+        .all(db)
+        .await?;
+    assert_eq!(per_shop, vec![2, 1]);
+    let joined = Item::join(Item::shop)
+        .filter(Shop::name.eq("North"))
+        .count(db)
+        .await?;
+    assert_eq!(joined, 2);
+    let lefts = Shop::left_join(Shop::items).count(db).await?;
+    assert_eq!(lefts, 3);
+    assert_eq!(
+        Item::minimum(Item::name, db).await?.as_deref(),
+        Some("Coffee")
+    );
+    assert_eq!(Item::maximum(Item::name, db).await?.as_deref(), Some("Tea"));
     Ok(())
 }
 

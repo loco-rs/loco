@@ -754,3 +754,4 @@ Rows left unported (or ported around a workaround) because loco-orm lacks a capa
 | db-error-classes | SA | CLOSED (D952): classes already typed; tests drive every scenario incl. savepoints; manifest statuses stay deferred(db-error-classes) per D960 | D952 |
 | pg-schema-qualified | EA | BUILT (D694): quoted parts, qualified rename_table, join tables, index/FK ops; statuses stay deferred(pg-schema-qualified) per D960 | D694 |
 | order-by-aggregate | EA | OPEN (D696): a grouped query cannot be ordered by an aggregate (`count_of(..).desc()`); apps sort the grouped rows in Rust; would be `deferred(order-by-aggregate)` | D696 |
+| order-by-aggregate | EA | CLOSED (D697): `Grouped::order_by` takes grouped columns and aggregates; tested on SQLite and PG | D697 |

@@ -7790,3 +7790,90 @@ is opened, so a misspelt double-quoted identifier is an error instead of a silen
 real column and single-quoted literals are untouched. The default is off, as in Rails. On PostgreSQL the option is a
 documented no-op. The only `unsafe` is one `sqlite3_db_config` call in the tiny `loco-orm-sqlite-ffi` crate; `loco-orm`
 itself keeps `forbid(unsafe_code)`.
+
+## 217. Ordering groups, and the model-level shortcuts
+
+A grouped query orders its groups by a grouped column or by an aggregate, with the same
+`order_by` a plain query has (Rails `group(..).order(Arel.sql("COUNT(*) DESC"))`). It comes
+before or after `having`, and its terms add to the ones already there:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+# async fn guide_order_groups(db: &Db) -> Result<()> {
+let busiest: Vec<(Id<Customer>, i64)> = Order::query()
+    .group_by(Order::customer_id)
+    .order_by((count().desc(), Order::customer_id.asc()))
+    .select((Order::customer_id, count()))
+    .limit(5)
+    .all(db)
+    .await?;
+# let _ = busiest;
+# Ok(()) }
+```
+
+`join`, `left_join`, `group_by` and the one-number calculations (`sum`, `minimum`, `maximum`,
+`average`) are methods of a query, and a model type has the same names as shortcuts for
+`Model::query().<name>(..)` (Rails `Order.joins(..)`, `Order.group(..)`, `Order.sum(..)`).
+A query narrowed by `filter(..)` is still a query, so everything chains after it:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+# async fn guide_scoped(db: &Db) -> Result<()> {
+let revenue: Option<Decimal> = Order::sum(Order::total, db).await?;
+let shipped: Option<Decimal> = Order::filter(Order::status.eq(OrderStatus::Shipped))
+    .sum(Order::total, db)
+    .await?;
+let per_customer = Order::filter(Order::status.eq(OrderStatus::Shipped))
+    .group_by(Order::customer_id)
+    .select((Order::customer_id, sum(Order::total)))
+    .all(db)
+    .await?;
+# let _ = (revenue, shipped, per_customer);
+# Ok(()) }
+```
+
+## 218. Date arithmetic
+
+`Date` is `chrono::NaiveDate`: a calendar day with no time zone. Subtracting two dates gives a
+duration whose `num_days()` is the count of days between them, with the end excluded (a stay
+from the 1st to the 4th is three nights). Add days with `+ Duration::days(n)` (chrono's
+`Duration` is `chrono::TimeDelta`), and bucket by month with `format`, which needs no trait
+import:
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {
+let check_in = Date::from_ymd_opt(2025, 6, 28).unwrap();
+let check_out = Date::from_ymd_opt(2025, 7, 3).unwrap();
+let nights = (check_out - check_in).num_days();
+let month = check_in.format("%Y-%m").to_string();
+# assert_eq!((nights, month.as_str()), (5, "2025-06"));
+# }
+```
+
+Keep date ranges half-open (`check_in <= day AND day < check_out`), so the day one stay ends
+and the next begins belongs to one of them. A `Timestamp` is the same with a time of day;
+`.date()` takes the day out of it.
+
+## 219. Rounding a `Decimal`
+
+`Decimal::round_dp(n)` rounds half to even (banker's rounding): `2.345` is `2.34`. Rails'
+`round(2)` rounds half away from zero, `2.345` is `2.35`. To get Rails' answer, name the
+strategy:
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {
+use rust_decimal::RoundingStrategy::MidpointAwayFromZero;
+let amount = Decimal::new(2345, 3); // 2.345
+let bankers = amount.round_dp(2);
+let rails = amount.round_dp_with_strategy(2, MidpointAwayFromZero);
+# assert_eq!((bankers.to_string(), rails.to_string()), ("2.34".into(), "2.35".into()));
+# }
+```
+
+Round once, at the end: summing rounded values is not the rounded sum. A `decimal(10, 2)`
+column stores the value as the database rounds it on write (PostgreSQL rounds half away from
+zero), so round in Rust first when the stored number must match what was shown.

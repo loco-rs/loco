@@ -2682,6 +2682,17 @@ impl<S, M> Grouped<S, M> {
         self
     }
 
+    /// Order the groups (Rails `group(..).order(..)`): by a grouped column, or by an
+    /// aggregate (`count_of(..).desc()`, `sum(..).asc()`). Terms add after the existing ones.
+    #[must_use]
+    pub fn order_by<O, I>(mut self, order: O) -> Self
+    where
+        O: IntoOrder<S, I>,
+    {
+        order.into_orders(&mut self.ast.order);
+        self
+    }
+
     /// What to return per group: grouped expressions and aggregates.
     pub fn select<P, I>(self, projection: P) -> Select<S, P::Output>
     where
