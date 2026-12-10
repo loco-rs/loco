@@ -1582,12 +1582,13 @@ fn join_values<R: ThroughJoin>(
     // A polymorphic source (`source_type = Post`) is a join row that also stores the target's
     // type next to its id (`taggable_type = 'Post'`).
     if let Some((table, type_column, stored)) = to_target.extra
-        && table == to_join.to_table {
-            extend_missing(
-                &mut values,
-                vec![(type_column, Bind::Text(stored.to_owned()))],
-            );
-        }
+        && table == to_join.to_table
+    {
+        extend_missing(
+            &mut values,
+            vec![(type_column, Bind::Text(stored.to_owned()))],
+        );
+    }
     if let Some(filter) = to_join.scope.filter.clone() {
         extend_missing(&mut values, super::equalities::<R::Join>(filter));
     }
@@ -1638,12 +1639,13 @@ where
     }
     // A polymorphic source reaches the join rows of its own type only.
     if let Some((table, column, stored)) = to_target.extra
-        && table == to_join.to_table {
-            ast.and_filter(
-                Node::column(table, column)
-                    .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
-            );
-        }
+        && table == to_join.to_table
+    {
+        ast.and_filter(
+            Node::column(table, column)
+                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+        );
+    }
     // Rails reads the through link with its scope (`has_one :current_membership` is
     // `type = 1`): a writer only touches the join rows the link itself reaches.
     if let Some(filter) = to_join.scope.filter.clone() {
@@ -1686,7 +1688,7 @@ async fn remove_join_rows<J: Joined, E: Executor>(
     let columns = if how == Some(Dependent::Nullify) && to_target.is_composite() {
         let owner_side = to_join.to_cols();
         to_target
-            .from_cols()
+            .source_cols()
             .into_iter()
             .filter(|column| !owner_side.contains(column))
             .collect()
@@ -1997,7 +1999,10 @@ where
         E: Executor,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
-        #[allow(clippy::too_many_arguments, reason = "a local helper threading one write's fixed facts; a params struct would only rename them")]
+        #[allow(
+            clippy::too_many_arguments,
+            reason = "a local helper threading one write's fixed facts; a params struct would only rename them"
+        )]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),
@@ -2279,7 +2284,7 @@ where
                     let owner_side = hops.0.to_cols();
                     let sets = hops
                         .1
-                        .from_sets(target)
+                        .source_sets(target)
                         .into_iter()
                         .filter(|(column, _)| {
                             !hops.1.is_composite() || !owner_side.contains(column)

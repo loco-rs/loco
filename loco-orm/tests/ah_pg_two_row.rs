@@ -14,6 +14,7 @@ mod common;
 
 use common::F;
 use loco_orm::migrate::{Migrations, Migrator};
+use loco_orm::pg::Oid;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 
