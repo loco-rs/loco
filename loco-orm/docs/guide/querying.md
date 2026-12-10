@@ -1801,6 +1801,15 @@ let same = Tagged::filter(Tagged::scores.eq([5, 5, 5])).count(db).await?;
 | `tags.contains(values)` | `tags @> $1` | the array holds every one of the values |
 | `tags.overlaps(values)` | `tags && $1` | the array holds at least one of them |
 | `tags.any(value)` | `$1 = ANY(tags)` | the value is an element |
+| `tags.all(value)` | `$1 = ALL(tags)` | every element equals the value (an empty array too) |
+
+The array functions are expressions a setter takes, Rails' `update_all("tags = array_append(tags, 'x')")`:
+`tags.array_append(v)`, `tags.array_prepend(v)`, `tags.array_remove(v)`, `tags.array_cat(other)` and
+`tags.cardinality()` (an `i32`), from `ArrayFuncs`:
+
+```rust,ignore
+Post::filter(Post::id.eq(id)).change().tags(Post::tags.array_append("new")).update_all(db).await?;
+```
 
 An array value is a `Vec<T>`, a slice `&[T]` or an array `[T; N]`; for a text array
 also the same of `&str`. The other side of `contains` and `overlaps` may be another

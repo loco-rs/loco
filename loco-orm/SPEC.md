@@ -548,6 +548,8 @@ pub trait Array: IntoExpr where Self::Type: ArrayType {     // ArrayType: Vec<T>
     fn contains<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out>;   // self @> values
     fn overlaps<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out>;   // self && values
     fn any<V>(self, value: V) -> Cond<V::Out>;      // value = ANY(self); V: an element value or expression
+    fn all<V>(self, value: V) -> Cond<V::Out>;      // value = ALL(self) (D1881); V as for any
+    // ArrayFuncs (D1881): array_append / array_prepend / array_remove / array_cat / cardinality, as expressions a setter takes
 }
 ```
 

@@ -120,7 +120,7 @@ pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
 pub use exec::{Base, On, Registry, Routed, Scope, ShardKey};
 pub use expr::{
-    sanitize_like, Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern,
+    sanitize_like, Alias, Array, ArrayFuncs, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern,
     RawKey, RowCompare, Sort, Text, Window,
 };
 pub use filter::{AttrFilter, DefaultFilters};
@@ -195,7 +195,7 @@ pub mod prelude {
     // Method carriers, imported unnamed.
     pub use crate::exec::Transact as _;
     pub use crate::expr::{
-        Alias as _, Array as _, Bits as _, Compare as _, JsonDoc as _, RawKey as _,
+        Alias as _, Array as _, ArrayFuncs as _, Bits as _, Compare as _, JsonDoc as _, RawKey as _,
         RowCompare as _, Text as _,
     };
     pub use crate::integration::{CacheKey as _, ToParam as _};
