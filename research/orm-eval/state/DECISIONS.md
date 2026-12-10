@@ -2370,3 +2370,4 @@ The L06 document on the AR side listed `meta` first, while the Loco `json!` writ
 
 ## D1621 (CO): workspace clippy `--all-targets --all-features -D warnings` is 0
 Fixed in code (type aliases for `type_complexity`, let-chains, dead code removed, redundant clones dropped). Only allows: `wrong_self_convention` on the `PathOps`/`XmlText` predicate-style DSL traits in `pg_func.rs` (public names `is_closed`, `is_open`, `is_well_formed_xml`) and `result_large_err` on two test handlers (`http_error_derive.rs`, `controller/middlewares.rs`), each with a reason comment. No crate-level allows.
+| D1954 | EA | second-half PARTIAL rows: native enum reads (driver get_string), bytea/quoting rows, split_table_name lone-quote fix (in_quoting repaired); enum write + adapter_test retry rows stay deferred; statuses unchanged | decisions/D1954.md |

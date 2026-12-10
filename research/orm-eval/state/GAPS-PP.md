@@ -885,3 +885,5 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | pg-serial / pg-citext / pg-ltree / pg-hstore | EA | AUDITED (D1951): serial/citext/ltree rows covered by `ea_pg_partial_rows`; 5 hstore rows are Ruby mechanics, no typed form; stay deferred, no trace | D1951 |
 | pg-schema-qualified (habtm) / change-table | EA | BUILT/VERIFIED (D1952): `ea_pg_habtm_schema`; the 18 change-table PG rows pass in `qr_pg_change_column`; rows stay deferred, no trace | D1952 |
 | pool-config (jitter) | EA | PARTIAL (D1953): jitter range and spread asserted in `exec::jitter_tests`; per-connection jitter is not typed (sqlx has one max_lifetime per pool) | D1953 |
+| native-enum-write | EA | deferred (D1954): reads of a native PG enum column work via `#[db_enum]`; writes of a text bind into an enum column fail (42804) until text binds carry an unknown OID/cast; `#[db_enum(native=..)]` TODO | D1954 |
+| adapter-retry-reconnect | EA | deferred (D1954): ar/adapter_test retry/deadline/transaction-invalidation rows and `table_alias_for`/relation-select have no typed form (sqlx owns reconnect) | D1954 |
