@@ -5395,6 +5395,7 @@ impl<'a> Generator<'a> {
         } else {
             quote!(#model)
         };
+        let strict_default_const = self.strict_by_default;
         let (by_default_ty, by_default_val) = if self.strict_by_default {
             (quote!((#p::StrictMark, L)), quote!(((), __values)))
         } else {
@@ -5581,6 +5582,7 @@ impl<'a> Generator<'a> {
                 #counted_fn
                 #kept_fn
                 #depends
+                const STRICT_BY_DEFAULT: bool = #strict_default_const;
                 #depends_after
                 type Loaded<L: #p::LoadSet<Self>> = #loaded<L>;
                 type Changes<T> = #changes<T>;
@@ -6615,11 +6617,10 @@ impl<'a> Generator<'a> {
             } else {
                 quote!(#p::NoInverse)
             };
-            let inv = if relation.strict_loading {
-                quote!(#p::DeclaredStrict<#inv>)
-            } else {
-                quote!(#p::Declared<#inv>)
-            };
+            // `strict_loading` on the declaration refuses a lazy `related(..)` (STRICT_LAZY below); the rows
+            // a preload reads are not marked (Rails: the option guards the association, not its records).
+            let inv = quote!(#p::Declared<#inv>);
+            let strict_lazy = relation.strict_loading;
             let opt = |flag: Option<bool>| match flag {
                 Some(flag) => quote!(::core::option::Option::Some(#flag)),
                 None => quote!(::core::option::Option::None),
@@ -6709,6 +6710,7 @@ impl<'a> Generator<'a> {
                     const NAME: &'static str = #relation_name;
                     const KIND: &'static str = #kind_name;
                     const DEPRECATED: bool = #deprecated;
+                    const STRICT_LAZY: bool = #strict_lazy;
                     const THROUGH: bool = #through_flag;
                     const DISABLE_JOINS: bool = #disable_joins;
                     #counter_fn

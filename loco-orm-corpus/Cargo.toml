@@ -190,3 +190,7 @@ path = "apps/aliases/src/main.rs"
 [[bin]]
 name = "concurrency"
 path = "apps/concurrency/src/main.rs"
+
+[[bin]]
+name = "nplusone"
+path = "apps/nplusone/src/main.rs"

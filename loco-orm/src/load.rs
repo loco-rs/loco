@@ -1698,6 +1698,11 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// `deprecated` on the declaration: every use of the relation is reported (D131).
     #[doc(hidden)]
     const DEPRECATED: bool = false;
+    /// `strict_loading` on the declaration (Rails `has_many :x, strict_loading: true`, D1907): a lazy
+    /// `related(..)` of this relation is `Error::StrictLoading`, whatever the owner's mark; a
+    /// `with(..)` preload reads as usual and its rows are not marked.
+    #[doc(hidden)]
+    const STRICT_LAZY: bool = false;
     /// Declared with `through = ..` (HB, D218).
     #[doc(hidden)]
     const THROUGH: bool = false;

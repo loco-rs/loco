@@ -819,9 +819,7 @@ fn veto_spam(_: Owner<'_, Post>, member: Member<'_, Comment>) -> Result<()> {
 `has_and_belongs_to_many` relations (the `loco_orm::load::Habtm` marker) take the same callbacks and
 are the only relations `Graph::habtm` accepts.
 
-Not built: `strict_loading` (needs a design ruling: a row marked strict that refuses an
-explicit `related(..)` query; the loaded type of §8.3 already makes the caller load) and a
-`has_many` `extend` option (an extension is a trait implemented for the writer proxy,
+Not built: a `has_many` `extend` option (an extension is a trait implemented for the writer proxy,
 querying.md §118, so there is no option).
 
 Every option is checked by the compiler: it expands to a reference to the named
@@ -930,8 +928,8 @@ assert!(!books[0].is_strict_loading());
 # Ok(()) }
 ```
 
-Declared on the model, every row it loads is strict, and a relation can opt in on its own
-(Rails `has_many :books, strict_loading: true`). These two only declare, so they compile and are
+Declared on the model, every row it loads is strict. A relation can guard itself
+(Rails `has_many :books, strict_loading: true`): a lazy `related(..)` of it fails and a `with(..)` preload reads as usual. These two only declare, so they compile and are
 not run here:
 
 ```rust,no_run

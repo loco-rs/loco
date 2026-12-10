@@ -110,7 +110,7 @@ pub use error::{Error, Result};
 pub use exec::{
     after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
     Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
-    ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
+    ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier, StrictLoadingAction, StrictLoadingEvent,
     MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
     Role, RoleDb, Savepoint, SessionValue, Signing, StatementEvent, Suppressed, SystemClock,
     Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,

@@ -205,6 +205,35 @@ async fn guide_advisory_wait(db: &Db) -> Result<()> {
     Ok(())
 }
 
+#[model(table = "xj_owners")]
+#[has_many(things: Thing)]
+pub struct Owner {
+    pub id: Id<Owner>,
+}
+
+#[model(table = "xj_things")]
+#[belongs_to(owner: Owner)]
+pub struct Thing {
+    pub id: Id<Thing>,
+}
+
+/// Rails `action_on_strict_loading_violation = :log`: the lazy read runs and is reported.
+async fn guide_strict_log(db: &Db) -> Result<()> {
+    let owner = Owner::new().create(db).await?;
+    Thing::new().owner_id(owner.id).create(db).await?;
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    db.on_strict_loading_violation(move |e| sink.lock().unwrap().push((e.owner().to_owned(), e.association().to_owned())));
+    let owners = Owner::query().strict_loading().all(db).await?;
+    assert!(matches!(owners[0].related(Owner::things).all(db).await, Err(Error::StrictLoading { .. })));
+    db.set_action_on_strict_loading_violation(loco_orm::StrictLoadingAction::Log);
+    assert_eq!(owners[0].related(Owner::things).all(db).await?.len(), 1);
+    db.set_action_on_strict_loading_violation(loco_orm::StrictLoadingAction::Raise);
+    assert!(owners[0].related(Owner::things).all(db).await.is_err());
+    assert_eq!(*seen.lock().unwrap(), vec![("Owner".to_owned(), "things".to_owned())]);
+    Ok(())
+}
+
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
@@ -222,6 +251,9 @@ async fn sqlite() -> Result<()> {
     guide_alias_attribute(&db).await?;
     raw::execute("CREATE TABLE xj_locked (id INTEGER PRIMARY KEY AUTOINCREMENT, n INTEGER NOT NULL, v INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run(&db).await?;
     guide_stale_action(&db).await?;
+    raw::execute("CREATE TABLE xj_owners (id INTEGER PRIMARY KEY AUTOINCREMENT)").run(&db).await?;
+    raw::execute("CREATE TABLE xj_things (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER NOT NULL)").run(&db).await?;
+    guide_strict_log(&db).await?;
     let conn = db.acquire().await?;
     assert!(matches!(conn.advisory_lock_wait(1).await, Err(Error::Unsupported { .. })));
     Ok(())
@@ -253,7 +285,12 @@ async fn postgres() -> Result<()> {
     raw::execute("CREATE TABLE xj_locked (id bigserial PRIMARY KEY, n integer NOT NULL, v integer NOT NULL DEFAULT 0, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL)").run(&db).await?;
     guide_stale_action(&db).await?;
     guide_advisory_wait(&db).await?;
-    for statement in ["DROP TABLE xj_locked", "DROP TABLE xj_pages", "DROP TABLE xj_profiles", "DROP TABLE xj_stickers", "DROP TABLE xj_issues_labels", "DROP TABLE xj_issues", "DROP TABLE xj_labels"] {
+    raw::execute("DROP TABLE IF EXISTS xj_things").run(&db).await?;
+    raw::execute("DROP TABLE IF EXISTS xj_owners").run(&db).await?;
+    raw::execute("CREATE TABLE xj_owners (id bigserial PRIMARY KEY)").run(&db).await?;
+    raw::execute("CREATE TABLE xj_things (id bigserial PRIMARY KEY, owner_id bigint NOT NULL)").run(&db).await?;
+    guide_strict_log(&db).await?;
+    for statement in ["DROP TABLE xj_things", "DROP TABLE xj_owners", "DROP TABLE xj_locked", "DROP TABLE xj_pages", "DROP TABLE xj_profiles", "DROP TABLE xj_stickers", "DROP TABLE xj_issues_labels", "DROP TABLE xj_issues", "DROP TABLE xj_labels"] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

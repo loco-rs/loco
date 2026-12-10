@@ -423,6 +423,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const DEPENDENTS: bool = false;
 
+    /// `#[model(strict_loading_by_default)]` (Rails `strict_loading_by_default = true`, D1907): every
+    /// record of the model is strict, however it was read (`find` answers the plain record).
+    #[doc(hidden)]
+    const STRICT_BY_DEFAULT: bool = false;
+
     /// Run the `dependent` options of the relations, before the record's own `DELETE`.
     /// `force` is false for a soft delete: a `has_and_belongs_to_many` join row stays.
     #[doc(hidden)]
@@ -1846,7 +1851,7 @@ pub trait Record: Keyed {
     where
         R: Relation<Source = Self>,
     {
-        related_of(self, relation, false)
+        related_of(self, relation, Self::STRICT_BY_DEFAULT)
     }
 
     /// [`Record::related`] of a `through` relation, typed over the tables the read joins: the middle
@@ -1868,7 +1873,7 @@ pub trait Record: Keyed {
     where
         R: Relation<Source = Self>,
     {
-        related_unscoped_of(self, relation, false)
+        related_unscoped_of(self, relation, Self::STRICT_BY_DEFAULT)
     }
 
     /// This record marked `strict_loading` (Rails `strict_loading!`, D1326): it comes back as the
@@ -1882,7 +1887,7 @@ pub trait Record: Keyed {
     /// Whether the record is strict-loading (Rails `strict_loading?`): never a plain record;
     /// the loaded form answers for the mark it carries.
     fn is_strict_loading(&self) -> bool {
-        false
+        Self::STRICT_BY_DEFAULT
     }
 }
 
@@ -1902,7 +1907,7 @@ where
         Some(key) => crate::query::related_query_of::<R>(model, &key),
         None => Query::<R::Target>::new().none(),
     };
-    R::Card::rows_in::<R>(if strict {
+    R::Card::rows_in::<R>(if strict || R::STRICT_LAZY {
         query.strict_violation(M::NAME, R::NAME)
     } else {
         query
@@ -1925,7 +1930,7 @@ where
         Some(key) => crate::query::related_query_of::<R>(model, &key).unscoped_default(),
         None => Query::<R::Target>::new().none(),
     };
-    R::Card::rows_in::<R>(if strict {
+    R::Card::rows_in::<R>(if strict || R::STRICT_LAZY {
         query.strict_violation(M::NAME, R::NAME)
     } else {
         query

@@ -962,15 +962,10 @@ let authors = Author::query()
 # Ok(()) }
 ```
 
-Rows you already hold can be loaded after the fact:
-
-> Not yet implemented — planned (deferred: preload-helpers).
-```rust,ignore
-`Query::preload(rows, db)` is Rails' `ActiveRecord::Associations::Preloader`: it loads what the
-query names onto rows already in hand (`count_for`, §357, answers the per-parent count; a `load_for` that answers a map is not built).
-`Query::preload(rows, db)` is Rails' `ActiveRecord::Associations::Preloader`: it loads what the
-query names onto rows already in hand (a `load_for` that answers a map is not built).
-query names onto rows already in hand (`count_for`, §357, answers the per-parent count; `count_for_keyed` answers it as a map; a `load_for` that answers a map is not built).
+Rows you already hold can be loaded after the fact. `Query::preload(rows, db)` is Rails'
+`ActiveRecord::Associations::Preloader`: it loads what the query names onto rows already in hand
+(`count_for`, §357, answers the per-parent count, and `count_for_keyed` answers it as a map; a `load_for`
+that answers a map is not built).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -980,15 +975,10 @@ let loaded = Book::query().with(Book::author).preload(books, db).await?;   // lo
 # Ok(()) }
 ```
 
-Implicit lazy loading is not provided, so the N+1 that `strict_loading` guards
-against cannot be written by accident. For code that still calls `related(..)` on a loaded
-row, the strict mark (§353) turns that call into an `Error::StrictLoading`. The loaded type
-(below) in a function's signature makes the caller load.
-against cannot be written: a relation that was not named in `with` has no accessor.
-`strict_loading` itself — refusing an explicit `related(..)` query on rows marked
-strict — is not built: it needs a ruling on where the strict mark lives (row or query). Today's
-workaround: take the loaded type (below) in the function's signature, so the caller
-has to load.
+Implicit lazy loading is not provided, so the N+1 that `strict_loading` guards against cannot be written
+by accident: a relation that was not named in `with` has no accessor. For code that still calls
+`related(..)` on a loaded row, the strict mark (§353) turns that call into an `Error::StrictLoading`, and the
+loaded type (below) in a function's signature makes the caller load.
 
 The loaded row has a name, for function signatures: `book::With<(book::author,)>`
 is what `Book::query().with(Book::author)` yields, and
@@ -11394,10 +11384,18 @@ assert!(!books[0].is_strict_loading());
 The `mode: :n_plus_one_only` form and the propagation of the query mark into nested includes are
 section 358.
 
-Declared on the association (Rails `has_many :books, strict_loading: true`) or on the model
-(`self.strict_loading_by_default = true`), the mark needs no call site: every row read for that
-relation, by a preload or by `related`, is strict, and so is every row of a model declared
-`strict_loading_by_default` (D1345).
+**`action_on_strict_loading_violation`.** `db.set_action_on_strict_loading_violation(StrictLoadingAction::Log)`
+(Rails `ActiveRecord.action_on_strict_loading_violation = :log`) makes a lazy read on a strict row run, and
+`db.on_strict_loading_violation(|e| ..)` receives each one (`e.owner()`, `e.association()`: Rails'
+`strict_loading_violation.active_record` with `owner` and `reflection`). `Raise` is the default and is what the
+examples above show. The setting belongs to the pool handle. A model declared `strict_loading_by_default` is
+strict as a plain record too (`Tag::find(id, db)?.is_strict_loading()`). Corpus app `nplusone` (D1907).
+
+Declared on the association (Rails `has_many :books, strict_loading: true`) the option guards the association:
+a lazy `related(Author::books)` is `Error::StrictLoading` and sends no statement, a `with(Author::books)` preload
+reads as usual, and the books it loads are not marked (Rails `strict_loading: true` on an association is not a
+mark on its records). Declared on the model (`self.strict_loading_by_default = true`), every row of the model is
+strict whichever way it was loaded (D1345, D1907).
 
 ```rust
 # use loco_orm::prelude::*;
@@ -11416,7 +11414,8 @@ pub struct Tag { pub id: Id<Tag>, pub label: String }
 # async fn f(db: &Db) -> Result<(), Error> {
 let authors = Author::query().with(Author::books).all(db).await?;
 assert!(!authors[0].is_strict_loading());
-assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
+assert!(authors[0].books().iter().all(|b| !b.is_strict_loading()));   // the option guards the association
+assert!(matches!(authors[0].related(Author::books).all(db).await, Err(Error::StrictLoading { .. })));
 let tags = Tag::query().all(db).await?;
 assert!(tags.iter().all(|t| t.is_strict_loading()));
 # Ok(()) }
@@ -14012,8 +14011,9 @@ statements and the rows.
 
 ## 358. `strict_loading_n_plus_one`, and the mark reaching nested includes (AR, D1343)
 
-`strict_loading()` refuses every lazy association read. Rails' `strict_loading(mode: :n_plus_one_only)` refuses
-only the read that would be an N+1: a lazy read is allowed on a row that came alone, and raises
+`strict_loading()` refuses every lazy association read. `strict_loading_n_plus_one()` is a loco-orm form, not Rails'
+`mode: :n_plus_one_only` (which lets a row lazy-load anything and marks only the records a lazily read `has_many` returns, as strict):
+it refuses only the read that would be an N+1: a lazy read is allowed on a row that came alone, and raises
 `Error::StrictLoading` on a row that came with others. `strict_loading_n_plus_one()` is that form, on the query
 and on an include:
 
