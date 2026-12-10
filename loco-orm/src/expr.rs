@@ -313,6 +313,182 @@ where
     }
 }
 
+/// Witness: a numeric expression or column of a type the database compares with the
+/// left side's (an integer with a decimal, a decimal with a `f64`; D1157).
+#[doc(hidden)]
+pub struct Numeric;
+
+/// A numeric type the database compares with `To` once it is promoted: the pairs that are
+/// neither the same type, nor an integer promoted to a decimal or `f64` ([`PromoteTo`]),
+/// nor two integers ([`WidensTo`]), nor a `f64` against an integer.
+#[doc(hidden)]
+pub trait ComparesWith<To> {}
+macro_rules! compares_with {
+    ($($a:ty => $($b:ty),+;)+) => { $($(impl ComparesWith<$b> for $a {})+)+ };
+}
+compares_with! { Decimal => i16, i32, i64, f64; f64 => Decimal; }
+
+/// A decimal or `f64` expression against a column of another numeric type.
+impl<X, S, T, N> Comparand<X, Numeric> for Expr<S, T, N>
+where
+    X: IntoExpr,
+    T: ComparesWith<X::Type>,
+    N: Nullability,
+{
+    type Out = (X::Scope, S);
+    fn comparand_node(self) -> Fragment {
+        Fragment(self.node)
+    }
+}
+
+/// A decimal or `f64` column against an expression of another numeric type.
+impl<X, C> Comparand<X, Numeric> for C
+where
+    X: IntoExpr,
+    C: Column,
+    C::Type: ComparesWith<X::Type>,
+{
+    type Out = (X::Scope, C::Model);
+    fn comparand_node(self) -> Fragment {
+        Fragment(self.into_node())
+    }
+}
+
+/// The type of an arithmetic expression over `Self` and `U`: the type itself when both
+/// are the same, and the wider of an integer and a decimal or `f64` (a decimal and a
+/// `f64` give a `f64`), as SQL promotes them (D1157). Not defined for two integer
+/// widths, which stay the left side's type.
+#[doc(hidden)]
+pub trait Common<U> {
+    /// The type of the result.
+    type Out: SqlType;
+}
+impl<T: SqlType> Common<T> for T {
+    type Out = T;
+}
+macro_rules! common {
+    ($($a:ty, $b:ty => $out:ty;)+) => { $(impl Common<$b> for $a { type Out = $out; })+ };
+}
+common! {
+    i16, Decimal => Decimal; i32, Decimal => Decimal; i64, Decimal => Decimal;
+    Decimal, i16 => Decimal; Decimal, i32 => Decimal; Decimal, i64 => Decimal;
+    i16, f64 => f64; i32, f64 => f64; i64, f64 => f64;
+    f64, i16 => f64; f64, i32 => f64; f64, i64 => f64;
+    Decimal, f64 => f64; f64, Decimal => f64;
+}
+
+/// The right-hand side of arithmetic on `X`: a column, an expression, a bound parameter
+/// or a value. Unlike [`Operand`] its type may differ from the left side's, and the
+/// result takes the type [`Common`] gives the two (`quantity * unit_cost` is a decimal
+/// whichever side is the integer).
+#[diagnostic::on_unimplemented(
+    message = "`{X}` cannot be combined with `{Self}` in arithmetic",
+    label = "expected a number of the same type, or a decimal, `f64` or integer to promote"
+)]
+#[doc(hidden)]
+pub trait ArithRhs<X: IntoExpr> {
+    /// The scope of the resulting expression.
+    type Out;
+    /// Whether the operand can be NULL.
+    type Null: Nullability;
+    /// The type of the result.
+    type Ty: SqlType;
+    #[doc(hidden)]
+    fn arith_node(self) -> Fragment;
+}
+
+#[diagnostic::do_not_recommend]
+impl<X, C> ArithRhs<X> for C
+where
+    X: IntoExpr,
+    C: Column,
+    X::Type: Common<C::Type>,
+{
+    type Out = (X::Scope, C::Model);
+    type Null = C::Null;
+    type Ty = <X::Type as Common<C::Type>>::Out;
+    fn arith_node(self) -> Fragment {
+        Fragment(self.into_node())
+    }
+}
+
+impl<X, S, U, N> ArithRhs<X> for Expr<S, U, N>
+where
+    X: IntoExpr,
+    N: Nullability,
+    X::Type: Common<U>,
+{
+    type Out = (X::Scope, S);
+    type Null = N;
+    type Ty = <X::Type as Common<U>>::Out;
+    fn arith_node(self) -> Fragment {
+        Fragment(self.node)
+    }
+}
+
+/// A value of the left side's own type.
+macro_rules! arith_values {
+    ($($t:ty => [$($v:ty),+];)+) => {
+        $($(
+            impl<X: IntoExpr<Type = $t>> ArithRhs<X> for $v {
+                type Out = X::Scope;
+                type Null = NotNull;
+                type Ty = $t;
+                fn arith_node(self) -> Fragment {
+                    Fragment(Node::Bind(<$t as SqlType>::to_bind(&<$t>::from(self))))
+                }
+            }
+        )+)+
+    };
+}
+arith_values! {
+    bool => [bool];
+    i16 => [i16];
+    i32 => [i32];
+    i64 => [i64];
+    f32 => [f32];
+    String => [String, &str, &String];
+    Timestamp => [Timestamp];
+    NaiveDateTime => [NaiveDateTime];
+    Date => [Date];
+    Time => [Time];
+    Uuid => [Uuid];
+}
+
+impl<X, M, K> ArithRhs<X> for Id<M, K>
+where
+    M: 'static,
+    K: SqlType,
+    X: IntoExpr<Type = Self>,
+{
+    type Out = X::Scope;
+    type Null = NotNull;
+    type Ty = Self;
+    fn arith_node(self) -> Fragment {
+        Fragment(Node::Bind(self.to_bind()))
+    }
+}
+
+/// A decimal or `f64` value: also against an integer (or each other) on the left.
+macro_rules! arith_promoting_values {
+    ($($t:ty),+) => {
+        $(
+            impl<X: IntoExpr> ArithRhs<X> for $t
+            where
+                X::Type: Common<$t>,
+            {
+                type Out = X::Scope;
+                type Null = NotNull;
+                type Ty = <X::Type as Common<$t>>::Out;
+                fn arith_node(self) -> Fragment {
+                    Fragment(Node::Bind(<$t as SqlType>::to_bind(&self)))
+                }
+            }
+        )+
+    };
+}
+arith_promoting_values!(Decimal, f64);
+
 /// An operand as it is rendered. Opaque: code outside this crate can only make one
 /// from a bound value.
 #[doc(hidden)]
@@ -789,8 +965,8 @@ order_tuples!(
 /// Comparison and ordering methods, available on every expression.
 pub trait Compare: IntoExpr {
     /// `self = v`.
-    fn eq<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Eq, v.operand_node().0))
+    fn eq<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Eq, v.comparand_node().0))
     }
 
     /// `self = v` for a value that may be absent: `Some(v)` is `self = v`, `None` is
@@ -808,8 +984,8 @@ pub trait Compare: IntoExpr {
     }
 
     /// `self <> v`.
-    fn ne<V: Operand<Self, Self::Type>>(self, v: V) -> Cond<V::Out> {
-        Cond::from_node(self.into_node().binary(BinOp::Ne, v.operand_node().0))
+    fn ne<V: Comparand<Self, W>, W>(self, v: V) -> Cond<V::Out> {
+        Cond::from_node(self.into_node().binary(BinOp::Ne, v.comparand_node().0))
     }
 
     /// `self > v`.
@@ -2417,19 +2593,19 @@ pub fn length<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, i64, X::Nul
 
 /// Arithmetic between an expression and an operand; used by the operator impls that
 /// `#[model]` generates for numeric columns. The result is nullable when either side
-/// is.
+/// is, and has the type [`Common`] gives the two sides (D1157).
 #[doc(hidden)]
 #[allow(clippy::type_complexity)]
 pub fn arithmetic<X, V>(
     left: X,
     op: Arith,
     right: V,
-) -> Expr<V::Out, X::Type, <X::Null as Nullability>::Or<V::Null>>
+) -> Expr<V::Out, V::Ty, <X::Null as Nullability>::Or<V::Null>>
 where
     X: IntoExpr,
-    V: Operand<X, X::Type>,
+    V: ArithRhs<X>,
 {
-    Expr::from_node(left.into_node().binary(op.op(), right.operand_node().0))
+    Expr::from_node(left.into_node().binary(op.op(), right.arith_node().0))
 }
 
 /// A comparison between an expression and an operand; used by the comparison
@@ -2752,9 +2928,9 @@ macro_rules! expr_arithmetic {
             where
                 T: SqlType,
                 N: Nullability,
-                V: Operand<Expr<S, T, N>, T>,
+                V: ArithRhs<Expr<S, T, N>>,
             {
-                type Output = Expr<V::Out, T, <N as Nullability>::Or<V::Null>>;
+                type Output = Expr<V::Out, V::Ty, <N as Nullability>::Or<V::Null>>;
                 fn $method(self, rhs: V) -> Self::Output {
                     arithmetic(self, Arith::$op, rhs)
                 }

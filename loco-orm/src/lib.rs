@@ -245,8 +245,8 @@ pub mod __private {
     pub use crate::expr::{
         arithmetic, compare, compare_ordered, morph_any, morph_any_opt, morph_eq, morph_id_columns,
         morph_in_query, morph_is, morph_key_part, morph_none, morph_some, split_key,
-        split_key_owned, Arith, Assign, AssignExpr, Cmp, Comparand, Compare, Cond, Expr, Fragment,
-        IntoExpr, MorphAssign, Operand, Present, Text, Value,
+        split_key_owned, Arith, ArithRhs, Assign, AssignExpr, Cmp, Comparand, Compare, Cond, Expr,
+        Fragment, IntoExpr, MorphAssign, Operand, Present, Text, Value,
     };
     pub use crate::filter::{Active as ActiveFilters, AttrFilter};
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};

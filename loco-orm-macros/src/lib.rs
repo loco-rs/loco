@@ -5548,8 +5548,8 @@ impl<'a> Generator<'a> {
                             format!("expected `{}` or an expression of that type", type_text(ty));
                         let ordered = format_ident!("__{}_ordered", ident.unraw());
                         let methods = [
-                            ("eq", "Eq", "=", false),
-                            ("ne", "Ne", "<>", false),
+                            ("eq", "Eq", "=", true),
+                            ("ne", "Ne", "<>", true),
                             ("gt", "Gt", ">", true),
                             ("ge", "Ge", ">=", true),
                             ("lt", "Lt", "<", true),
@@ -5624,10 +5624,10 @@ impl<'a> Generator<'a> {
                             (quote!(Rem), quote!(rem), quote!(Mod)),
                         ] {
                             items.push(quote! {
-                                impl<R: #p::Operand<#ident, #ty>> ::core::ops::#op_trait<R> for #ident {
+                                impl<R: #p::ArithRhs<#ident>> ::core::ops::#op_trait<R> for #ident {
                                     type Output = #p::Expr<
                                         R::Out,
-                                        #ty,
+                                        R::Ty,
                                         <#null as #p::Nullability>::Or<R::Null>,
                                     >;
                                     fn #method(self, __rhs: R) -> Self::Output {
