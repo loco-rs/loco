@@ -10,9 +10,7 @@
   "tables": [
     {
       "table": "subscribers",
-      "primary_key": [
-
-      ],
+      "primary_key": [],
       "columns": [
         {
           "name": "nick",
@@ -49,23 +47,21 @@
           "update_count": 0
         },
         {
-          "nick": "swistak",
-          "name": "Marcin Raczkowski",
-          "id": null,
-          "books_count": 0,
-          "update_count": 0
-        },
-        {
           "nick": "webster132",
           "name": "David Heinemeier Hansson",
           "id": null,
           "books_count": 0,
           "update_count": 0
+        },
+        {
+          "nick": "swistak",
+          "name": "Marcin Raczkowski",
+          "id": null,
+          "books_count": 0,
+          "update_count": 0
         }
       ],
-      "volatile_columns": [
-
-      ]
+      "volatile_columns": []
     }
   ]
 }

@@ -4,6 +4,11 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D3300 | XN | fixtures + pool-config audit: machinery already built; 160 rows wait only for Rails traces (5 test files not in oracle/inscope.tsv; XK to record) | decisions/D3300.md |
+| D2700 | XH | corpus app `errorsapi` (queue 96): `value:` in details for inclusion/exclusion/format/numericality, `%{value}` for every kind, rule messages interpolated, delete keeps values aligned; 7 steps, 0 diffs SQLite and PG | decisions/D2700.md |
+| D2304 | XD | corpus app `inheritance2` (namespaced STI names stored in full, inheritance_column = nil, becomes!, type counts): 6 steps, 0 diffs SQLite and PG | decisions/D2304.md |
+| D2303 | XD | w2a_persistence::locking red (queue 126): test premise stale after D1885 (unchanged updated_at stays out of the SET, as Rails); test moves the clock | decisions/D2303.md |
+| D2305 | XD | LEFT/RIGHT/FULL OUTER JOIN written as Rails (queue 71); snapshots re-blessed; explain normalisation dropped | decisions/D2305.md |
 | D2308 | XD | corpus app `pluckx` (pluck/pick/ids: typecast, SQL fragments, join, distinct, association): 8 steps, 0 diffs SQLite and PG | decisions/D2308.md |
 | D2307 | XD | queue 140: cr_features postgres stack overflow fixed by boxing the graph save future (`write/graph.rs`), no RUST_MIN_STACK | decisions/D2307.md |
 | D2305 | XD | so_features stack overflow (queue 135): cascade delete boxes delete_in / the recursive child delete; connect-time PoolTimeout carries timeout and waited | decisions/D2305.md |
@@ -13,6 +18,13 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D2302 | XD | guide claims audit (queue 21): 11 comparing sentences checked against Rails; one stale (`take` exists), none contradict Rails | decisions/D2302.md |
 | D2301 | XD | corpus app `upsertx` (insert_all skip, upsert_all default/update_only/by other index/returning/expression): 7 steps, 0 diffs SQLite and PG | decisions/D2301.md |
 | D2300 | XD | corpus app `timestampsx` (created_on/updated_on, several updated columns, touch: false, update_columns, insert_all/upsert_all stamping): 7 steps, 0 diffs SQLite and PG; finding: Rails bulk writes stamp with the DB clock | decisions/D2300.md |
+| D1946 | Create through a skipping around stays a halt: no M before INSERT (Rust-forced) | coordinator |
+| D1945 | Recording Rails traces unparked (owner); XK is the single recorder; pool grows to XA-XN | coordinator |
+| D3000 | XK | Adapter traces recorded (18 files, 173 oracle-trace rows have traces; sqlite+pg); status flip waits for an `adapters` area | decisions/D3000.md |
+| D3001 | XK | adapters, fixtures, encryption added to IN_SCOPE (+2195 rows; KPI 2 sqlite 97.9% -> 96.1% until ports land) | decisions/D3001.md |
+| D3002 | XK | Fixture and connection-pool traces recorded on SQLite (5 files, 379 tests) for XN | decisions/D3002.md |
+| D3003 | XK | Encryption traces recorded (29 files, SQLite+PG) for XM | decisions/D3003.md |
+| D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
 | D1912 | XH | corpus app txcallbacks: commit/rollback callbacks across nested transactions, savepoints, double saves, destroy, raising after_commit; 0 diffs | decisions/D1912.md |
@@ -2629,8 +2641,19 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2106 | XB | scopingx corpus app (8 steps, 0 diffs): default scope all_queries, scoping, unscope in scopes; hidden-record writes are NotFound (Rust-forced), guide sentence corrected | decisions/D2106.md |
 | D2903 | XJ | corpus app uuidx2: 9 steps; uuid keys under polymorphic, batches, implicit order; no diffs | decisions/D2903.md |
 | D2107 | XB | securepass2 corpus app (7 steps, 0 diffs): Rails 8 password reset token built (ResetsPassword, ResetToken, reset_token options); bcrypt in the AR Gemfile | decisions/D2107.md |
+| D2904 | XJ | corpus app cpkx2: 10 steps over composite keys; no diffs | decisions/D2904.md |
 | D2108 | XB | run_after_transaction_callbacks_in_order_defined on ConnectOptions/Db, default true (written order); chain commit_in_reverse_order; corpus Ruby true, conformance false | decisions/D2108.md |
 | D2801 | XI | enumprefix corpus app (16 steps, 0 diffs): `#[label("red")]` for a text enum whose Rails key is not its stored text | decisions/D2801.md |
 | D2206 | XC | migrationsx2 corpus app (8 steps, 0 diffs): boolean DDL defaults are TRUE/FALSE on SQLite, change_column_comment / change_table_comment raise on SQLite (Rails NotImplementedError) | decisions/D2206.md |
+| D2207 | XC | callbacksx3 corpus app (10 steps, 0 diffs, X01-X05 expected): around_*_or_skip with Yield::Skip, belongs_to touch runs after the model's own after_* callbacks and not for a parent being destroyed | decisions/D2207.md |
 | D2109 | XB | associationsx3 corpus app (6 steps, 0 diffs): custom primary/foreign keys, optional belongs_to, inverse_of, has_one order/scope, collection reload/reset; no library change | decisions/D2109.md |
 | D2110 | XB | asyncx2 corpus app (6 steps, 0 diffs); Loading::then (Rails Promise#then) | decisions/D2110.md |
+| D2111 | XB | nplusonex corpus app (6 steps, 0 diffs): reload keeps the strict_loading mark; strict_loading!(false) and the class-level mode reported as not built | decisions/D2111.md |
+| D2112 | XB | scopesx3 corpus app (4 steps, 0 diffs): merge conflicts, unscoped, has_many through scopes; no library change | decisions/D2112.md |
+| D2113 | XB | storex corpus app (6 steps, 0 diffs): empty store is NULL (AsText<Serialized<T>>), Key::text_serialized | decisions/D2113.md |
+| D2802 | XI | dirtyx2 corpus app (18 steps, 0 diffs): `clear_changes()` (Rails clear_changes_information) on a changeset | decisions/D2802.md |
+| D2114 | XB | strict loading off switch (`strict_loading_off`) and class-level `strict_loading_mode = "n_plus_one_only"`; nplusonex N06 checked | decisions/D2114.md |
+| D2115 | XB | storex Z06 checked: `stored_attributes` registry (`#[column(stored(..))]`) and `Stored` key reads | decisions/D2115.md |
+| D2116 | XB | transactionsx3 corpus app (7 steps, 0 diffs): rollback callbacks stop at the first raising record, SQLite isolation messages as Rails | decisions/D2116.md |
+| D2117 | XB | calcx3 corpus app (6 steps, 0 diffs); built `Grouped::offset` | decisions/D2117.md |
+| D2803 | XI | attrtypes2 corpus app (12 steps, 0 diffs): `DecimalAttr`/`BooleanAttr`/`DateAttr`/`JsonAttr`, `cast::date` forms, an attribute default is a change of a new record | decisions/D2803.md |

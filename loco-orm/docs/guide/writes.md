@@ -1141,6 +1141,29 @@ default shows that default on an unsaved row in Rails (`User.new.logins` is 0); 
 `#[column(default, initial = zero)]`. `tests/xe_find_create.rs` runs the validation and index forms on SQLite and PostgreSQL; the corpus
 app `findcreate` diffs 16 steps against ActiveRecord.
 
-## 561. A partial unique index as the upsert target, and a given `created_at` (XA, D2005)
+## 565. A partial unique index as the upsert target, and a given `created_at` (XA, D2005)
 
 `upsert_many(..).on_conflict(Item::sku).target_where_sql("active")` is Rails' `upsert_all(rows, unique_by: :index_items_on_sku_active)` over a partial unique index: the SQL text is the index's own predicate (`WHERE active`), which SQLite and PostgreSQL have to find again in the statement. A typed `target_where(cond)` binds its values and only matches an index whose predicate has none. `update_all_columns()` updates the columns the rows give, as Rails' `updatable_columns = keys - readonly - unique_by`: a `created_at` you give (usually with `record_timestamps(false)`) is updated on a conflict; the `created_at` Loco stamps itself is not. Corpus app `insertallx2`.
+
+## 557. `clear_changes()`: Rails' `clear_changes_information` (XI, D2802)
+
+`change.clear_changes()` keeps every value the changeset holds as the one in memory and drops every pending write: `changes()` and `changed()`
+are empty, `attribute(col)` still reads what was assigned, and the update writes nothing (`saved_changes()` is empty). `clear_change(col)` does it for
+one column (Rails `clear_attribute_changes([:title])`); `will_change(col)` is the other direction (`title_will_change!`: the column is a change with the same value
+and the update writes it); `restore(col)` and `restore_all()` drop the assigned values (`restore_attributes`).
+
+```rust,ignore
+let c = note.change().title("memory").score(99).clear_changes();
+assert!(!c.is_changed());
+assert_eq!(c.attribute(Note::score), Some(99));
+c.update_saved(&db).await?;   // no UPDATE
+```
+
+Values that Rails mutates in place (`title << "!"`, `meta["c"] = 3`, `list << "z"`) are new values here: a JSON value is a change when it differs from the stored
+document (key order and whitespace are not), a string that is built back to the stored text is no change. `loco-orm/tests/xi_clear_changes.rs` runs this on
+SQLite and Postgres; the corpus app `dirtyx2` (18 steps) diffs `changes_to_save`, `attributes_in_database`, `will_save_change_to_x?(from:, to:)`, restore,
+clear, in-place JSON / array / string, `saved_change_to_x?` after a reload and equal values of other types against ActiveRecord.
+
+## 562. Nested transactions and failing callbacks (XB, D2116)
+
+A `requires_new` block (`tx.transaction(..)`) is a savepoint, as deep as you nest it: the innermost failing rolls back only itself, the blocks around it commit, and each rolled-back record runs `after_rollback` once. A block that returns `Err(Error::RolledBack)` is Rails' `raise ActiveRecord::Rollback`: the savepoint rolls back and the caller drops the error with `.ok()` (Rails' nil). An `after_rollback` that raises (`try_after_rollback`) stops the callbacks of the records after it, and its error is the error of the transaction (Rails `rollback_records`); an `after_commit` that raises leaves the transaction committed and is the error of the write. On SQLite an isolation level other than `read_uncommitted` is `TransactionIsolation` ("SQLite3 only supports the `read_uncommitted` transaction isolation level"), and `read_uncommitted` without shared cache says "You need to enable the shared-cache mode in SQLite mode .."; inside a transaction any level is refused. `Db::flush_idle(0)` is `disconnect!`: the next transaction reconnects. `loco-orm-corpus/apps/transactionsx3` matches ActiveRecord on SQLite and PostgreSQL.

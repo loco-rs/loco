@@ -181,7 +181,45 @@ where
     <crate::serialized::AsText<crate::types::Json<T>> as SqlType>::from_bind(bind).map(|j| j.0 .0)
 }
 
+fn decode_text_serialized<T>(bind: &Bind) -> Option<T>
+where
+    T: serde::Serialize
+        + serde::de::DeserializeOwned
+        + Default
+        + PartialEq
+        + Clone
+        + Send
+        + Sync
+        + 'static,
+{
+    <crate::serialized::AsText<crate::serialized::Serialized<T>> as SqlType>::from_bind(bind)
+        .map(|j| j.0 .0)
+}
+
 impl<M: Model, T, V> Key<M, T, V> {
+    /// The key `read` of a store kept in a `text` column that writes the empty store as NULL
+    /// (`AsText<Serialized<T>>`, Rails `store :settings, coder: JSON`):
+    /// `Key::text_serialized(Account::settings, |s| s.color.clone())`.
+    pub const fn text_serialized<C>(_column: C, read: fn(&T) -> V) -> Self
+    where
+        C: Column<Model = M, Type = crate::serialized::AsText<crate::serialized::Serialized<T>>>,
+        T: serde::Serialize
+            + serde::de::DeserializeOwned
+            + Default
+            + PartialEq
+            + Clone
+            + Send
+            + Sync
+            + 'static,
+    {
+        Self {
+            column: C::NAME,
+            decode: decode_text_serialized::<T>,
+            read,
+            _model: PhantomData,
+        }
+    }
+
     /// The key `read` of a JSON document kept in a `text` column (`AsText<Json<T>>`), Rails' default `store
     /// :settings, coder: JSON` over a `text` column: `Key::text_json(Profile::settings, |s| s.color.clone())`.
     pub const fn text_json<C>(_column: C, read: fn(&T) -> V) -> Self
@@ -471,7 +509,14 @@ pub fn new_record_changes<M: Model>(values: &[(&'static str, Bind)]) -> Vec<Attr
             continue;
         };
         out.retain(|c| c.column.name != *name);
-        let initial = initial.iter().find(|(n, _)| n == name).map(|(_, b)| b);
+        // A starting value is the record's `was` only when the database supplies it (`#[column(default, initial = f)]`,
+        // Rails' column default). An attribute default (`attribute :x, default: ..` over a column the database does not
+        // fill) differs from what the database holds, so it is a change from NULL, as in Rails (`Post.new.changed`).
+        let initial = initial
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, b)| b)
+            .filter(|_| column.has_default);
         if matches!(bind, Bind::Null(_)) && initial.is_none() {
             continue;
         }

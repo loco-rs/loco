@@ -2467,6 +2467,40 @@ impl<M: Model> Load<M> for StrictMark {
     }
 }
 
+/// The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)`
+/// on a relation, D2114): a set with it at its head is not strict-loading, whatever else it carries
+/// (a strict-by-default model's rows included). Added by `Record::strict_loading_off()` and
+/// `Query::strict_loading_off()`; what the set preloaded is untouched.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LooseMark;
+
+impl<M: Model> Load<M> for LooseMark {
+    type Value = ();
+    const LOOSE: bool = true;
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let count = parents.len();
+        async move { Ok(vec![(); count]) }
+    }
+}
+
+impl<M: Model, Mk> MarkHead<M, Mk> for LooseMark {
+    type Out = Self;
+    fn mark_head(self, _mark: &Mk) -> Self {
+        self
+    }
+}
+
+impl<M: Model, X: Load<M>> AdoptHead<M, X> for LooseMark {
+    type Out = X;
+    fn adopt(&self, added: X) -> X {
+        added
+    }
+}
+
 /// One head of a load list, rewritten so the rows it loads carry `Mk` too (the propagation of a
 /// query's strict mark into its nested includes, D1343). A head with no nested loads is itself.
 #[doc(hidden)]
@@ -3037,6 +3071,10 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// Whether this load marks the rows strict (`strict_loading`, D1326): only [`StrictMark`].
     #[doc(hidden)]
     const STRICT: bool = false;
+    /// Whether this load switches strict loading off for the row (`strict_loading!(false)`,
+    /// D2114): only [`LooseMark`]. It wins over every strict mark behind it in the set.
+    #[doc(hidden)]
+    const LOOSE: bool = false;
     /// Whether the row carrying `value` is strict at run time (D1343):
     /// a mark whose value is decided at run time.
     #[doc(hidden)]
@@ -3264,6 +3302,9 @@ where
     type Output = M::Loaded<(H, T)>;
     const STRICT: bool = <H as Load<M>>::STRICT || <T as LoadSet<M>>::STRICT;
     fn strict_in(values: &Self::Values) -> bool {
+        if <H as Load<M>>::LOOSE {
+            return false;
+        }
         <H as Load<M>>::STRICT
             || <H as Load<M>>::strict_value(&values.0)
             || <T as LoadSet<M>>::strict_in(&values.1)
