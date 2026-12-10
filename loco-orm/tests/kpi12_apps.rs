@@ -175,3 +175,8 @@ fn app_workflow() {
 fn app_migrations() {
     app("migrations", true);
 }
+
+#[test]
+fn app_whereassoc() {
+    app("whereassoc", true);
+}
