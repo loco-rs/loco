@@ -1,0 +1,17 @@
+error[E0599]: no method named `firm` found for struct `Project` in the current scope
+  --> tests/ui/associations_strict_loading__test_strict_loading_n_plus_one_only_mode_with_has_many.rs:27:31
+   |
+15 | pub struct Project {
+   | ------------------ method `firm` not found for this struct
+...
+27 |     let _ = dev.projects()[0].firm();
+   |                               ^^^^ method not found in `Project`
+
+error[E0599]: no associated function or constant named `developer_id` found for struct `Project` in the current scope
+  --> tests/ui/associations_strict_loading__test_strict_loading_n_plus_one_only_mode_with_has_many.rs:9:12
+   |
+ 9 | pub struct Developer {
+   |            ^^^^^^^^^ associated function or constant not found in `Project`
+...
+15 | pub struct Project {
+   | ------------------ associated function or constant `developer_id` not found for this struct

@@ -175,6 +175,10 @@ pub struct IndexDef {
     pub include: Vec<String>,
     /// Columns sorted `DESC` in the index (the rest are `ASC`).
     pub desc: Vec<String>,
+    /// A column's order written out (`ASC`, `DESC NULLS LAST`; Rails `order: { col: "DESC NULLS LAST" }`), PostgreSQL.
+    pub order_text: Vec<(String, String)>,
+    /// One order text for every column (Rails `order: "NULLS FIRST"`).
+    pub order_all: Option<String>,
     /// Per-column operator classes (`text_pattern_ops`; PostgreSQL).
     pub opclass: Vec<(String, String)>,
     /// Per-column prefix lengths. Recorded only: MySQL is the one database that

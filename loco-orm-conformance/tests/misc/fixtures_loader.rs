@@ -57,13 +57,27 @@ async fn fixtures__test_insert_with_datetime() {
 
 #[tokio::test]
 async fn fixtures__test_insert_with_default_function() {
-    let cx = Cx::new(&["aircrafts"]).await;
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let a = Aircraft::find_by(Aircraft::name.eq("boeing-with-no-manufactured-at"), &tx)
+    // `create_fixtures("aircrafts")`: the row that leaves `manufactured_at` out gets the column's
+    // `DEFAULT CURRENT_TIMESTAMP`.
+    Fixtures::new()
+        .table_file::<Aircraft>(file("aircrafts.yml"))
+        .unwrap()
+        .load(&tx)
         .await
         .unwrap();
-    // `assert_in_delta Time.now, aircraft.manufactured_at, 1.1`: a clock value, volatile in the trace.
-    check("L484", &a.and_then(|a| a.manufactured_at));
+    let a = Aircraft::find_by(Aircraft::name.eq("boeing-with-no-manufactured-at"), &tx)
+        .await
+        .unwrap()
+        .unwrap();
+    // `assert_in_delta Time.now, aircraft.manufactured_at, 1.1`
+    oracle::check_in_delta(
+        "L484",
+        chrono::Utc::now().naive_utc(),
+        a.manufactured_at.unwrap(),
+        1.1,
+    );
 }
 
 #[tokio::test]
@@ -106,13 +120,24 @@ async fn fixtures__test_create_symbol_fixtures() {
 
 #[tokio::test]
 async fn fixtures__test_binary_in_fixtures() {
-    let cx = Cx::new(&["binaries"]).await;
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    use loco_orm_conformance::fixtures::binaries;
-    let flowers = Binary::find(Id::new(binaries::FLOWERS), &tx).await.unwrap();
-    let helper = Binary::find(Id::new(binaries::BINARY_HELPER), &tx)
-        .await
+    // `fixtures :binaries`: `data: <%= binary(ASSETS_ROOT + "/flowers.jpg") %>` and a literal
+    // `!binary` block, both the bytes of `flowers.jpg`.
+    let assets = oracle::root().join("tests/at_types/assets");
+    let fx = Fixtures::new()
+        .with_template(move |expr| {
+            let path = expr
+                .strip_prefix("binary(ASSETS_ROOT + \"/")
+                .and_then(|s| s.strip_suffix("\")"))
+                .ok_or_else(|| loco_orm::Error::Configuration(format!("unexpected ERB: {expr}")))?;
+            loco_orm::fixtures::binary(assets.join(path))
+        })
+        .table_file::<Binary>(file("binaries.yml"))
         .unwrap();
+    fx.load(&tx).await.unwrap();
+    let flowers: Binary = fx.get("flowers", &tx).await.unwrap();
+    let helper: Binary = fx.get("binary_helper", &tx).await.unwrap();
     check("L596", &flowers.data);
     check("L597", &helper.data);
 }
@@ -179,10 +204,10 @@ async fn reset_then_save<'a>(tx: &loco_orm::Transaction<'a>, which: usize) -> i6
 
 #[tokio::test]
 async fn fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence() {
-    let cx = Cx::new(&[]).await;
     if !pg_only() {
         return;
     }
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     for which in 0..3 {
         check("L725", &reset_then_save(&tx, which).await);
@@ -191,10 +216,10 @@ async fn fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence() {
 
 #[tokio::test]
 async fn fixtures__test_resets_to_min_pk_with_default_pk_and_sequence() {
-    let cx = Cx::new(&[]).await;
     if !pg_only() {
         return;
     }
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     for which in 0..3 {
         check("L736", &reset_then_save(&tx, which).await);
@@ -205,10 +230,10 @@ async fn fixtures__test_resets_to_min_pk_with_default_pk_and_sequence() {
 async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
     use loco_orm_conformance::models::{Account, Company};
     // `create_fixtures(table)` is the harness's `fixtures :table`; the new row must get max + 1.
-    let cx = Cx::new(&["accounts", "companies"]).await;
     if !pg_only() {
         return;
     }
+    let cx = Cx::new(&["accounts", "companies"]).await;
     let tx = cx.tx().await;
     // The generated `courses` set carries labels only (`college: FIU` is not loadable by the
     // oracle), so the table is loaded from Rails' own YAML.

@@ -114,7 +114,8 @@ async fn encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_ca
 }
 
 #[tokio::test]
-async fn encryption__encrypted_fixtures__test_fixtures_for_json_columns_get_encrypted_automatically() {
+async fn encryption__encrypted_fixtures__test_fixtures_for_json_columns_get_encrypted_automatically(
+) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let fx = Fixtures::new()
@@ -125,15 +126,25 @@ async fn encryption__encrypted_fixtures__test_fixtures_for_json_columns_get_encr
     fx.load(&tx).await.unwrap();
     let id = i32::try_from(loco_orm::fixtures::identify("pickaxe")).unwrap();
     let book = FxJsonBook::find(Id::new(id), &tx).await.unwrap();
-    let stored = FxJsonRaw::find(Id::new(id), &tx).await.unwrap().metadata.unwrap().0;
+    let stored = FxJsonRaw::find(Id::new(id), &tx)
+        .await
+        .unwrap()
+        .metadata
+        .unwrap()
+        .0;
     let stored_text = stored.to_string();
     check("L27", &Encrypted::<Plain>::is_encrypted(&stored_text));
     let json = book.metadata.unwrap().0;
-    let decrypted: serde_json::Value = serde_json::from_str(&Encrypted::<Plain>::decrypt_text(&stored_text).unwrap()).unwrap();
+    let decrypted: serde_json::Value =
+        serde_json::from_str(&Encrypted::<Plain>::decrypt_text(&stored_text).unwrap()).unwrap();
     for round in 0..2 {
         let base = 4 * round;
         check_held(&format!("L28#{base}"), &["refute_equal"], stored != json);
-        check_held(&format!("L28#{}", base + 1), &["refute_equal"], stored != json);
+        check_held(
+            &format!("L28#{}", base + 1),
+            &["refute_equal"],
+            stored != json,
+        );
         check(&format!("L28#{}", base + 2), &decrypted);
         check(&format!("L28#{}", base + 3), &json);
     }

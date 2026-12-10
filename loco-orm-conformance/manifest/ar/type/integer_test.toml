@@ -11,7 +11,7 @@ area = "attributes"
 ruby = "test_casting_ActiveRecord_models"
 class = "ActiveRecord::Type::IntegerTest"
 kind = "test"
-status = "na(R04)"
+status = "compile-fail"
 decision = "D254"
 
 [[test]]
