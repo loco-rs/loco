@@ -182,7 +182,7 @@ async fn proxy_writers_take_db_last(db: &Db) -> Result<()> {
     assert_eq!(books.delete(&other, db).await?, 1);
     assert_eq!(
         books
-            .replace(&[made.clone()], db)
+            .replace(std::slice::from_ref(&made), db)
             .await?
             .iter()
             .map(|b| b.id)
@@ -249,8 +249,13 @@ async fn proxy_writers_take_db_last(db: &Db) -> Result<()> {
     projects.push_all(&[p1.clone(), p2.clone()], db).await?;
     let p3 = projects.create(Project::new().name("p3"), db).await?;
     assert_eq!(projects.delete(&p3, db).await?, 1);
-    assert_eq!(projects.delete_all_of(&[p1.clone()], db).await?, 2);
-    assert_eq!(projects.replace(&[p1.clone()], db).await?, 1);
+    assert_eq!(
+        projects
+            .delete_all_of(std::slice::from_ref(&p1), db)
+            .await?,
+        2
+    );
+    assert_eq!(projects.replace(std::slice::from_ref(&p1), db).await?, 1);
     assert_eq!(projects.set_ids([p1.id, p2.id], db).await?, 1);
     assert_eq!(projects.clear(db).await?, 2);
     Ok(())

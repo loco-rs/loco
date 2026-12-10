@@ -98,8 +98,8 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(reflection-inverse)"
-decision = "D246"
+status = "port"
+decision = "D1200"
 tags = ["was:na(R09)", "was:na(R10)"]
 
 [[test]]
@@ -109,8 +109,8 @@ area = "associations"
 ruby = "test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(reflection-inverse)"
-decision = "D246"
+status = "port"
+decision = "D1200"
 tags = ["was:na(R09)", "was:na(R10)"]
 
 [[test]]
@@ -120,8 +120,8 @@ area = "associations"
 ruby = "test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "deferred(reflection-inverse)"
-decision = "D246"
+status = "port"
+decision = "D1200"
 tags = ["was:na(R09)", "was:na(R01)"]
 
 [[test]]
@@ -543,8 +543,8 @@ area = "associations"
 ruby = "test_find_on_child_instance_with_id_should_set_inverse_instances"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-on-related-find)"
-decision = "D110"
+status = "port"
+decision = "D1112"
 tags = ["was:na(R01)", "spec:D575"]
 
 [[test]]
@@ -554,8 +554,8 @@ area = "associations"
 ruby = "test_find_on_child_instances_with_ids_should_set_inverse_instances"
 class = "InverseHasManyTests"
 kind = "def"
-status = "deferred(inverse-on-related-find)"
-decision = "D110"
+status = "port"
+decision = "D1112"
 tags = ["was:na(R01)", "spec:D575"]
 
 [[test]]

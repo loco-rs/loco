@@ -54,7 +54,12 @@ pub(super) fn accepts(bind: &Bind, ty: &str) -> bool {
         Bind::Time(_) => ty == "time without time zone",
         Bind::Uuid(_) => ty == "uuid",
         Bind::Decimal(_) | Bind::Numeric(_) => ty == "numeric",
-        Bind::Json(_) | Bind::Unencodable(_) | Bind::Held(_) | Bind::Row(_) | Bind::Pg(..) => false,
+        Bind::Json(_)
+        | Bind::Unencodable(_)
+        | Bind::Held(_)
+        | Bind::Row(_)
+        | Bind::Pg(..)
+        | Bind::Enum(..) => false,
         Bind::Array(element, _) => {
             ty == match element {
                 Element::Bool => "boolean[]",
@@ -64,6 +69,11 @@ pub(super) fn accepts(bind: &Bind, ty: &str) -> bool {
                 Element::Double => "double precision[]",
                 Element::Text => "text[]",
                 Element::Uuid => "uuid[]",
+                Element::NaiveDateTime => "timestamp without time zone[]",
+                Element::Timestamp => "timestamp with time zone[]",
+                Element::Decimal => "numeric[]",
+                Element::Json => "jsonb[]",
+                Element::Enum(..) => return false,
             }
         }
     }
@@ -80,7 +90,7 @@ pub(super) fn plan(sql: &str, binds: &[Bind], threshold: usize) -> Option<Plan> 
     }
     let columns = &target[open + 2..target.len() - 1];
     let width = columns.split(',').count();
-    if width == 0 || binds.is_empty() || binds.len() % width != 0 {
+    if width == 0 || binds.is_empty() || !binds.len().is_multiple_of(width) {
         return None;
     }
     let rows = binds.len() / width;
@@ -205,7 +215,7 @@ fn field(out: &mut String, bind: &Bind) -> Option<()> {
         Bind::Numeric(v) => out.push_str(v),
         // `INSERT` binds `jsonb`, whose text form is normalised; COPY would store the
         // text as is in a `json` column. Declined (see `accepts`).
-        Bind::Json(_) | Bind::Pg(..) => return None,
+        Bind::Json(_) | Bind::Pg(..) | Bind::Enum(..) => return None,
         Bind::Array(element, items) => {
             let mut literal = String::from("{");
             for (i, item) in items.iter().enumerate() {
@@ -230,6 +240,21 @@ fn array_element(out: &mut String, element: Element, item: &Bind) -> Option<()> 
         (Element::BigInt, Bind::I64(v)) => write!(out, "{v}").ok()?,
         (Element::Double, Bind::F64(v)) => float(out, *v),
         (Element::Uuid, Bind::Uuid(v)) => write!(out, "{}", v.hyphenated()).ok()?,
+        (Element::Enum(..), _) => return None,
+        (Element::Json, Bind::Json(v)) => {
+            let text = v.to_string();
+            if text.contains('\0') {
+                return None;
+            }
+            out.push('"');
+            for c in text.chars() {
+                if matches!(c, '"' | '\\') {
+                    out.push('\\');
+                }
+                out.push(c);
+            }
+            out.push('"');
+        }
         (Element::Text, Bind::Text(v)) => {
             if v.contains('\0') {
                 return None;

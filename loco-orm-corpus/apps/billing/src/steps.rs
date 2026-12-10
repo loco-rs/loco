@@ -673,23 +673,20 @@ async fn b12(db: &Db) -> Value {
 /// B13 invoice_pages: keyset pages of 2 by explicit conditions.
 async fn b13(db: &Db) -> Value {
     let mut pages = Vec::new();
-    let mut cursor: Option<(Timestamp, Id<Invoice>)> = None;
+    let newest = Keyset::by((Invoice::issued_at.desc(), Invoice::id.desc()));
+    let mut cursor: Option<(Option<Timestamp>, Id<Invoice>)> = None;
     loop {
-        let mut cond = Invoice::tenant_id.eq(tid(1)) & Invoice::issued_at.is_not_null();
-        if let Some((issued, id)) = cursor {
-            cond = cond
-                & (Invoice::issued_at.lt(issued)
-                    | (Invoice::issued_at.eq(issued) & Invoice::id.lt(id)));
-        }
-        let rows = Invoice::filter(cond)
-            .order_by((Invoice::issued_at.desc(), Invoice::id.desc()))
-            .limit(2)
-            .all(db)
-            .await
-            .unwrap();
+        let rows =
+            Invoice::filter(Invoice::tenant_id.eq(tid(1)) & Invoice::issued_at.is_not_null())
+                .keyset(&newest)
+                .after(cursor)
+                .limit(2)
+                .all(db)
+                .await
+                .unwrap();
         pages.push(rows.iter().map(|i| i.number.clone()).collect::<Vec<_>>());
         match rows.last() {
-            Some(last) => cursor = Some((last.issued_at.expect("issued_at"), last.id)),
+            Some(last) => cursor = Some((last.issued_at, last.id)),
             None => break,
         }
     }

@@ -1,187 +1,135 @@
-//! Rails' extension rows (D913): `extension_migration_test.rb` and the extension tests of
-//! `postgresql_adapter_test.rb`. PostgreSQL only: skipped when `ORM_PG_URL` is not set.
-//! Extensions are database-wide, so the tests run one at a time.
-
-// Tests fail by panicking.
+//! Extension DDL and reflection (SA, D953): Rails `enable_extension` / `disable_extension` with
+//! and without a schema, `force: :cascade`, `extensions` and `extension_enabled?`
+//! (`adapters/postgresql/extension_migration_test.rb`, `postgresql_adapter_test.rb`).
+//! PostgreSQL runs when `ORM_PG_URL` is set; SQLite answers `Error::Unsupported` and no extensions.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
-#[path = "w4_support/common.rs"]
-mod common;
+use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
+use loco_orm::prelude::*;
+use loco_orm::raw;
 
-use common::F;
-use loco_orm::migrate::prelude::*;
-use loco_orm::migrate::{Migrations, Migrator};
-use loco_orm::reflect::Reflect;
-use loco_orm::{raw, Db};
+struct Step(fn(&mut Schema));
+impl Change for Step {
+    fn change(&self, s: &mut Schema) {
+        (self.0)(s);
+    }
+}
 
-static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
-async fn up(db: &Db, f: fn(&mut Schema)) -> loco_orm::Result<()> {
-    Migrator::new(db, Migrations::new().add(1, "ext", F(f)))
-        .timestamped_migrations(false)
+async fn run(db: &Db, version: i64, f: fn(&mut Schema)) -> Result<()> {
+    Migrator::new(db, Migrations::new().add(version, "step", Step(f)))
         .up()
         .await
         .map(|_| ())
 }
 
-async fn run(db: &Db, sql: &str) {
+async fn exec(db: &Db, sql: &str) {
     raw::execute(sql).run(db).await.unwrap();
 }
 
-async fn enabled(db: &Db, name: &str) -> bool {
-    db.schema().extension_enabled(name).await.unwrap()
-}
-
-/// hstore in this test's own schema, whatever another binary left in the database: an
-/// extension installed elsewhere (`public`, say) is not on this test's search path.
-async fn fresh_hstore(db: &Db) {
-    run(db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-    run(db, "CREATE EXTENSION hstore").await;
+#[tokio::test]
+async fn sqlite() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    let err = run(&db, 1, |s| s.enable_extension("hstore"))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::Unsupported { .. }), "{err:?}");
+    assert!(db.schema().extensions().await.unwrap().is_empty());
+    assert!(!db.schema().extension_enabled("hstore").await.unwrap());
 }
 
 #[tokio::test]
-async fn test_enable_extension_migration_ignores_prefix_and_suffix() {
-    let _g = LOCK.lock().await;
-    let Some(db) = common::pg("cm_ext_enable").await else {
+async fn postgres() {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        eprintln!("pg_extensions: ORM_PG_URL is not set; the Postgres run is skipped");
         return;
     };
-    run(&db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-    up(&db, |s| s.enable_extension("hstore")).await.unwrap();
-    assert!(
-        enabled(&db, "hstore").await,
-        "extension hstore should be enabled"
-    );
-    run(&db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-}
+    let db = Db::connect(&url).await.unwrap();
+    let schema = db.schema();
+    for sql in [
+        "DROP TABLE IF EXISTS pgx_hstores",
+        "DROP SCHEMA IF EXISTS other_schema CASCADE",
+        "DROP SCHEMA IF EXISTS customschema CASCADE",
+        "DROP EXTENSION IF EXISTS hstore CASCADE",
+        "DELETE FROM schema_migrations",
+    ] {
+        // The migration table may not exist on a fresh database.
+        let _ = raw::execute(sql).run(&db).await;
+    }
 
-#[tokio::test]
-async fn test_enable_extension_migration_with_schema() {
-    let _g = LOCK.lock().await;
-    let Some(db) = common::pg("cm_ext_enable_schema").await else {
-        return;
-    };
-    run(&db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-    run(&db, "DROP SCHEMA IF EXISTS other_schema CASCADE").await;
-    run(&db, "CREATE SCHEMA other_schema").await;
-    up(&db, |s| s.enable_extension("other_schema.hstore"))
+    // enable_extension, and disable_extension, through a migration.
+    run(&db, 1, |s| s.enable_extension("hstore")).await.unwrap();
+    assert!(schema.extension_enabled("hstore").await.unwrap());
+    assert!(schema
+        .extensions()
+        .await
+        .unwrap()
+        .contains(&"hstore".to_owned()));
+    run(&db, 2, |s| s.disable_extension("hstore"))
         .await
         .unwrap();
-    assert!(
-        enabled(&db, "hstore").await,
-        "extension hstore should be enabled"
-    );
-    run(&db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-    run(&db, "DROP SCHEMA IF EXISTS other_schema CASCADE").await;
-}
-
-#[tokio::test]
-async fn test_disable_extension_migration_ignores_prefix_and_suffix() {
-    let _g = LOCK.lock().await;
-    let Some(db) = common::pg("cm_ext_disable").await else {
-        return;
-    };
-    fresh_hstore(&db).await;
-    up(&db, |s| s.disable_extension("hstore")).await.unwrap();
-    assert!(
-        !enabled(&db, "hstore").await,
-        "extension hstore should not be enabled"
-    );
-}
-
-#[tokio::test]
-async fn test_disable_extension_raises_when_dependent_objects_exist() {
-    let _g = LOCK.lock().await;
-    let Some(db) = common::pg("cm_ext_dependent").await else {
-        return;
-    };
-    fresh_hstore(&db).await;
-    run(&db, "CREATE TABLE hstores (settings hstore)").await;
-    let err = up(&db, |s| s.disable_extension("hstore"))
+    assert!(!schema.extension_enabled("hstore").await.unwrap());
+    // Disabling one that is not there is not an error.
+    run(&db, 3, |s| s.disable_extension("hstore"))
         .await
-        .unwrap_err()
-        .to_string();
+        .unwrap();
+
+    // enable_extension with a schema installs it there; reflection names the schema.
+    exec(&db, "CREATE SCHEMA other_schema").await;
+    run(&db, 4, |s| s.enable_extension("other_schema.hstore"))
+        .await
+        .unwrap();
+    assert!(schema.extension_enabled("hstore").await.unwrap());
+    assert!(schema
+        .extension_enabled("other_schema.hstore")
+        .await
+        .unwrap());
+    assert!(schema
+        .extensions()
+        .await
+        .unwrap()
+        .contains(&"other_schema.hstore".to_owned()));
+    // disable_extension with a schema drops it by its name.
+    run(&db, 5, |s| s.disable_extension("other_schema.hstore"))
+        .await
+        .unwrap();
+    assert!(!schema
+        .extension_enabled("other_schema.hstore")
+        .await
+        .unwrap());
+    exec(&db, "DROP SCHEMA other_schema CASCADE").await;
+
+    // Extensions created outside the DSL read the same way: one in a custom schema carries it,
+    // one in the current schema does not.
+    exec(&db, "CREATE SCHEMA customschema").await;
+    exec(&db, "CREATE EXTENSION hstore SCHEMA customschema").await;
+    assert!(schema
+        .extensions()
+        .await
+        .unwrap()
+        .contains(&"customschema.hstore".to_owned()));
+    exec(&db, "DROP SCHEMA customschema CASCADE").await;
+    exec(&db, "CREATE EXTENSION hstore").await;
+    let listed = schema.extensions().await.unwrap();
+    assert!(listed.contains(&"hstore".to_owned()), "{listed:?}");
+    assert!(!listed.iter().any(|e| e == "plpgsql"));
+    exec(&db, "DROP EXTENSION hstore").await;
+
+    // A table column depends on the extension: disabling it fails, and cascading drops both.
+    run(&db, 6, |s| s.enable_extension("hstore")).await.unwrap();
+    exec(&db, "CREATE TABLE pgx_hstores (settings hstore)").await;
+    let err = run(&db, 7, |s| s.disable_extension("hstore"))
+        .await
+        .unwrap_err();
     assert!(
-        err.to_lowercase()
+        err.to_string()
+            .to_lowercase()
             .contains("cannot drop extension hstore because other objects depend on it"),
         "{err}"
     );
-    run(&db, "DROP TABLE IF EXISTS hstores").await;
-    run(&db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-}
-
-#[tokio::test]
-async fn test_disable_extension_drops_extension_when_cascading() {
-    let _g = LOCK.lock().await;
-    let Some(db) = common::pg("cm_ext_cascade").await else {
-        return;
-    };
-    fresh_hstore(&db).await;
-    run(&db, "CREATE TABLE hstores (settings hstore)").await;
-    up(&db, |s| s.disable_extension_cascade("hstore"))
+    assert!(schema.extension_enabled("hstore").await.unwrap());
+    run(&db, 8, |s| s.disable_extension_cascade("hstore"))
         .await
         .unwrap();
-    assert!(
-        !enabled(&db, "hstore").await,
-        "extension hstore should not be enabled"
-    );
-    run(&db, "DROP TABLE IF EXISTS hstores").await;
-}
-
-#[tokio::test]
-async fn test_extensions_omits_current_schema_name() {
-    let _g = LOCK.lock().await;
-    let Some(db) = common::pg("cm_ext_omits").await else {
-        return;
-    };
-    run(&db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-    run(&db, "DROP SCHEMA IF EXISTS customschema CASCADE").await;
-    run(&db, "CREATE SCHEMA customschema").await;
-    run(&db, "CREATE EXTENSION hstore SCHEMA customschema").await;
-    let all = db.schema().extensions().await.unwrap();
-    assert!(all.contains(&"customschema.hstore".to_owned()), "{all:?}");
-    run(&db, "DROP SCHEMA IF EXISTS customschema CASCADE").await;
-    run(&db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-}
-
-#[tokio::test]
-async fn test_extensions_includes_non_current_schema_name() {
-    let _g = LOCK.lock().await;
-    let Some(db) = common::pg("cm_ext_includes").await else {
-        return;
-    };
-    run(&db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-    run(&db, "CREATE EXTENSION hstore").await;
-    let all = db.schema().extensions().await.unwrap();
-    assert!(all.contains(&"hstore".to_owned()), "{all:?}");
-    run(&db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-}
-
-#[tokio::test]
-async fn test_disable_extension_with_schema() {
-    let _g = LOCK.lock().await;
-    let Some(db) = common::pg("cm_ext_dis_schema").await else {
-        return;
-    };
-    run(&db, "DROP SCHEMA IF EXISTS custom_schema CASCADE").await;
-    run(&db, "CREATE SCHEMA custom_schema").await;
-    run(&db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-    run(&db, "CREATE EXTENSION hstore SCHEMA custom_schema").await;
-    up(&db, |s| s.disable_extension("custom_schema.hstore"))
-        .await
-        .unwrap();
-    assert!(!enabled(&db, "hstore").await);
-    run(&db, "DROP SCHEMA IF EXISTS custom_schema CASCADE").await;
-}
-
-#[tokio::test]
-async fn test_disable_extension_without_schema() {
-    let _g = LOCK.lock().await;
-    let Some(db) = common::pg("cm_ext_dis_plain").await else {
-        return;
-    };
-    run(&db, "DROP EXTENSION IF EXISTS hstore CASCADE").await;
-    run(&db, "CREATE EXTENSION hstore").await;
-    assert!(enabled(&db, "hstore").await);
-    up(&db, |s| s.disable_extension("hstore")).await.unwrap();
-    assert!(!enabled(&db, "hstore").await);
+    assert!(!schema.extension_enabled("hstore").await.unwrap());
+    exec(&db, "DROP TABLE IF EXISTS pgx_hstores").await;
 }

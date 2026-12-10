@@ -78,6 +78,11 @@ pub struct DatabaseError {
 
 /// Something a validation error is recorded on: a typed column constant. Every
 /// `Column` is one; nothing else is.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a column constant",
+    note = "pass a typed column such as `Article::title`, not a string",
+    note = "guide: basics §18 (validations, section by section)"
+)]
 #[doc(hidden)]
 pub trait ErrorKey {
     /// The name the error is filed under.
@@ -411,13 +416,17 @@ impl ValidationErrors {
             .push((name.into(), ErrorKind::Custom, message.into()));
     }
 
-    /// The messages recorded for a column: `errors.on(Review::rating)`.
-    pub fn on<C: ErrorKey>(&self, column: C) -> impl Iterator<Item = &str> {
+    /// The messages recorded for a column: `errors.on(Review::rating)`. The result reads as a
+    /// list (`is_empty`, `len`, `first`, `contains`, `to_vec`) and iterates as `&str`.
+    pub fn on<C: ErrorKey>(&self, column: C) -> Messages<'_> {
         let key = column.error_key();
-        self.errors
+        let items = self
+            .errors
             .iter()
-            .filter(move |(name, _, _)| name == key)
+            .filter(|(name, _, _)| name == key)
             .map(|(_, _, message)| message.as_str())
+            .collect::<Vec<_>>();
+        Messages { items, next: 0 }
     }
 
     /// True when nothing failed.
@@ -537,6 +546,66 @@ impl AssociationUse {
             "The association {}#{} is deprecated, {why}",
             self.model, self.association
         )
+    }
+}
+
+/// The messages one column carries ([`ValidationErrors::on`]): a list that also iterates.
+#[derive(Clone, Debug)]
+pub struct Messages<'a> {
+    items: Vec<&'a str>,
+    next: usize,
+}
+
+impl<'a> Messages<'a> {
+    /// How many messages remain.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.items.len() - self.next
+    }
+
+    /// True when the column has no message.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The first message.
+    #[must_use]
+    pub fn first(&self) -> Option<&'a str> {
+        self.items.get(self.next).copied()
+    }
+
+    /// True when `message` is one of them.
+    #[must_use]
+    pub fn contains(&self, message: &str) -> bool {
+        self.items[self.next..].contains(&message)
+    }
+
+    /// The remaining messages, by reference; the list stays usable afterwards.
+    pub fn iter(&self) -> impl Iterator<Item = &'a str> + '_ {
+        self.items[self.next..].iter().copied()
+    }
+
+    /// The remaining messages, owned by the caller.
+    #[must_use]
+    pub fn to_vec(&self) -> Vec<&'a str> {
+        self.items[self.next..].to_vec()
+    }
+}
+
+impl<'a> Iterator for Messages<'a> {
+    type Item = &'a str;
+
+    fn next(&mut self) -> Option<&'a str> {
+        let item = self.items.get(self.next).copied();
+        if item.is_some() {
+            self.next += 1;
+        }
+        item
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.len(), Some(self.len()))
     }
 }
 
@@ -1062,8 +1131,9 @@ pub fn interpolate(
     out
 }
 
-/// Internal non-cryptographic hashing (kept under `error`, the one module every layer may use).
 pub(crate) mod fx {
+    //! Internal non-cryptographic hashing (kept under `error`, the one module every layer may use).
+    //!
     //! A small non-cryptographic hasher (the Firefox/rustc "Fx" hash) for the crate's internal
     //! maps keyed by ids and small values: SipHash's flood resistance costs more than the
     //! lookup it protects when the keys are the caller's own row ids.

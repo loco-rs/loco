@@ -99,8 +99,22 @@ pub fn schema(s: &mut Schema) {
 }
 "#;
 
+/// The dump without its extension block: extensions belong to the whole database, so another
+/// test's `CREATE EXTENSION` on a shared PostgreSQL database would otherwise change this text.
 async fn dump_text(db: &Db) -> Result<String> {
-    Ok(db.dump_schema(&only()).await?.render())
+    let text = db.dump_schema(&only()).await?.render();
+    Ok(text
+        .lines()
+        .filter(|line| {
+            !line.contains("extensions that must be enabled") && !line.contains("enable_extension(")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        .replace(
+            "pub fn schema(s: &mut Schema) {\n\n",
+            "pub fn schema(s: &mut Schema) {\n",
+        )
+        + "\n")
 }
 
 /// The guide's example: read a database back as migration source.

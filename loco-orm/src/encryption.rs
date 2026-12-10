@@ -35,7 +35,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use crate::ast::Node;
-use crate::crypto::{ContentEncryptor, JsonSerializer, Res, TextEncryptor, Zlib};
+use crate::crypto::{ContentCodec, ContentEncryptor, JsonSerializer, Res, TextEncryptor, Zlib};
 pub use crate::crypto::{EncryptionError, ErrorKind};
 use crate::driver::Row;
 use crate::encryption_context;
@@ -90,6 +90,8 @@ pub struct Encryptor {
     deterministic: Arc<dyn KeyProvider>,
     support_unencrypted: bool,
     content: ContentEncryptor<Zlib>,
+    /// A content encryptor with another compressor ([`Encryptor::with_compressor`]).
+    custom: Option<Arc<dyn ContentCodec + Send + Sync>>,
 }
 
 fn check(secret: &str) -> Res<()> {
@@ -131,6 +133,25 @@ impl Encryptor {
             deterministic: Arc::new(deterministic),
             support_unencrypted,
             content: ContentEncryptor::new(compress),
+            custom: None,
+        }
+    }
+
+    /// Compress payloads over the threshold with `C` instead of zlib (Rails `encrypts :name,
+    /// compressor: C`; `compress` as configured).
+    #[must_use]
+    pub fn with_compressor<C: crate::crypto::Compressor + Send + Sync + 'static>(
+        mut self,
+        compress: bool,
+    ) -> Self {
+        self.custom = Some(Arc::new(ContentEncryptor::<C>::new(compress)));
+        self
+    }
+
+    fn codec(&self) -> &dyn ContentCodec {
+        match &self.custom {
+            Some(c) => c.as_ref(),
+            None => &self.content,
         }
     }
 
@@ -169,7 +190,7 @@ impl Encryptor {
             return Ok(plaintext.to_owned());
         }
         let provider = self.provider(deterministic, own, &ctx);
-        key_provider::encrypt_with(&self.content, provider, plaintext.as_bytes(), deterministic)
+        key_provider::encrypt_with(self.codec(), provider, plaintext.as_bytes(), deterministic)
     }
 
     pub fn content(&self) -> &ContentEncryptor<Zlib> {
@@ -183,7 +204,7 @@ impl Encryptor {
 
     /// Whether `stored` is an encrypted message (Rails `encrypted?`).
     pub fn is_encrypted(&self, stored: &str) -> bool {
-        self.content.is_encrypted(stored)
+        self.codec().is_message(stored)
     }
 
     /// Decrypt a stored message, trying the current key then the retired ones. With
@@ -227,7 +248,7 @@ impl Encryptor {
             };
         }
         let provider = self.provider(deterministic, own, &ctx);
-        let clear = key_provider::decrypt_with(&self.content, provider, stored)?;
+        let clear = key_provider::decrypt_with(self.codec(), provider, stored)?;
         String::from_utf8(clear)
             .map_err(|_| EncryptionError::of(ErrorKind::Decryption, "decrypted value is not UTF-8"))
     }
@@ -245,6 +266,19 @@ pub struct Previous {
     pub downcase: bool,
 }
 
+/// A custom text transform in place of the key-based cipher (Rails `encrypts :x, encryptor: ..`),
+/// also usable as a previous scheme (`previous: { encryptor: .. }`).
+pub trait TextCodec: Send + Sync {
+    /// The stored text for `clear`.
+    fn encrypt(&self, clear: &str) -> Res<String>;
+    /// The clear text of `stored`; an error when `stored` is not this codec's output.
+    fn decrypt(&self, stored: &str) -> Res<String>;
+    /// Whether `stored` is this codec's output (Rails `encrypted?`).
+    fn is_encrypted(&self, stored: &str) -> bool {
+        self.decrypt(stored).is_ok()
+    }
+}
+
 /// Which keys an attribute uses and whether it is queryable by equality.
 pub trait Scheme: Send + Sync + 'static {
     /// `encrypts :email, deterministic: true`.
@@ -254,6 +288,19 @@ pub trait Scheme: Send + Sync + 'static {
     /// `encrypts :email, previous: [..]`.
     fn previous() -> &'static [Previous] {
         &[]
+    }
+    /// `encrypts :x, deterministic: { fixed: .. }`: a deterministic attribute with a deterministic
+    /// previous scheme writes through the oldest one, so equal values keep one ciphertext while
+    /// the scheme list grows. Rails defaults to `true`; here it is opt-in.
+    const FIXED: bool = false;
+    /// Custom encryptors tried after the previous schemes (global `previous` entries that carry an
+    /// `encryptor:`).
+    fn previous_codecs() -> &'static [&'static dyn TextCodec] {
+        &[]
+    }
+    /// `encrypts :x, encryptor: ..`: a custom transform replaces the key-based cipher.
+    fn codec() -> Option<&'static dyn TextCodec> {
+        None
     }
     /// The key set, built once at boot from the app's config.
     fn encryptor() -> &'static Encryptor;
@@ -277,43 +324,128 @@ impl<S: Scheme> Encrypted<S> {
         Self(plaintext.into(), PhantomData, None)
     }
 
-    /// The text stored for `plaintext` under the current scheme (Rails `ciphertext_for`).
-    pub fn ciphertext_for(plaintext: &str) -> Res<String> {
-        let clear = if S::DOWNCASE {
+    fn lowered(plaintext: &str) -> String {
+        // Without encryption the value is stored as given (Rails: the `Null` encryptor skips
+        // the downcase along with the cipher).
+        if S::DOWNCASE
+            && encryption_context::current().current_mode() != encryption_context::Mode::Null
+        {
             plaintext.to_lowercase()
         } else {
             plaintext.to_owned()
-        };
-        S::encryptor().encrypt_via(&clear, S::DETERMINISTIC, S::key_provider())
+        }
+    }
+
+    fn plain_supported() -> bool {
+        S::SUPPORT_UNENCRYPTED.unwrap_or_else(|| S::encryptor().supports_unencrypted())
+    }
+
+    /// The current scheme's ciphertext of `plaintext`, ignoring `FIXED`.
+    fn current_ciphertext(plaintext: &str) -> Res<String> {
+        let clear = Self::lowered(plaintext);
+        match S::codec() {
+            Some(c) => {
+                if encryption_context::current().current_mode() == encryption_context::Mode::Null {
+                    Ok(clear)
+                } else {
+                    c.encrypt(&clear)
+                }
+            }
+            None => S::encryptor().encrypt_via(&clear, S::DETERMINISTIC, S::key_provider()),
+        }
+    }
+
+    /// The text stored for `plaintext` (Rails `ciphertext_for`): the current scheme, or with
+    /// `FIXED` the oldest deterministic previous one.
+    pub fn ciphertext_for(plaintext: &str) -> Res<String> {
+        if S::FIXED && S::DETERMINISTIC {
+            if let Some(prev) = S::previous().iter().find(|p| p.deterministic) {
+                let clear = if prev.downcase {
+                    plaintext.to_lowercase()
+                } else {
+                    plaintext.to_owned()
+                };
+                return (prev.encryptor)().encrypt(&clear, true);
+            }
+        }
+        Self::current_ciphertext(plaintext)
     }
 
     /// Whether `stored` is an encrypted message (Rails `encrypted_attribute?` on the raw value).
     pub fn is_encrypted(stored: &str) -> bool {
-        S::encryptor().is_encrypted(stored)
+        match S::codec() {
+            Some(c) => c.is_encrypted(stored),
+            None => S::encryptor().is_encrypted(stored),
+        }
     }
 
-    /// The plaintext of `stored`: the current scheme first, then each previous one.
+    /// How many previous schemes a read tries (Rails `previous_types.count`): the declared ones,
+    /// plus clear text when unencrypted data is supported.
+    pub fn previous_scheme_count() -> usize {
+        S::previous().len() + S::previous_codecs().len() + usize::from(Self::plain_supported())
+    }
+
+    /// The plaintext of `stored`: the current scheme first, then each previous one, then (with
+    /// unencrypted data supported) `stored` itself.
     pub fn decrypt_text(stored: &str) -> Res<String> {
-        let current = S::encryptor().decrypt_scheme(
-            stored,
-            S::DETERMINISTIC,
-            S::key_provider(),
-            S::SUPPORT_UNENCRYPTED,
-        );
+        let current = match S::codec() {
+            Some(c) => {
+                if encryption_context::current().current_mode() == encryption_context::Mode::Normal
+                {
+                    c.decrypt(stored)
+                } else {
+                    Ok(stored.to_owned())
+                }
+            }
+            None => S::encryptor().decrypt_scheme(
+                stored,
+                S::DETERMINISTIC,
+                S::key_provider(),
+                Some(false),
+            ),
+        };
         if current.is_ok() {
             return current;
         }
         for prev in S::previous() {
-            if let Ok(clear) = (prev.encryptor)().decrypt(stored, prev.deterministic) {
+            if let Ok(clear) =
+                (prev.encryptor)().decrypt_scheme(stored, prev.deterministic, None, Some(false))
+            {
                 return Ok(clear);
             }
         }
-        current
+        for c in S::previous_codecs() {
+            if let Ok(clear) = c.decrypt(stored) {
+                return Ok(clear);
+            }
+        }
+        if S::codec().is_some() {
+            return if Self::plain_supported() {
+                Ok(stored.to_owned())
+            } else {
+                current
+            };
+        }
+        S::encryptor().decrypt_scheme(
+            stored,
+            S::DETERMINISTIC,
+            S::key_provider(),
+            S::SUPPORT_UNENCRYPTED,
+        )
     }
 
     /// Every value `plaintext` may be stored as: under the current scheme and each previous
     /// deterministic one, plus the plain text when unencrypted data is supported. Use with
     /// `in_list` (Rails `ExtendedDeterministicQueries`).
+    pub fn stored_forms(plaintext: &str) -> Vec<String> {
+        Self::candidates(plaintext)
+            .into_iter()
+            .filter_map(|c| c.2)
+            .collect()
+    }
+
+    /// Every value `plaintext` may be stored as: see [`Encrypted::stored_forms`], wrapped for a
+    /// filter.
     pub fn candidates(plaintext: &str) -> Vec<Self> {
         let mut out = Vec::new();
         let mut push = |text: String| {
@@ -323,7 +455,7 @@ impl<S: Scheme> Encrypted<S> {
                 out.push(e);
             }
         };
-        if let Ok(t) = Self::ciphertext_for(plaintext) {
+        if let Ok(t) = Self::current_ciphertext(plaintext) {
             push(t);
         }
         for prev in S::previous().iter().filter(|p| p.deterministic) {
@@ -336,7 +468,12 @@ impl<S: Scheme> Encrypted<S> {
                 push(t);
             }
         }
-        if S::encryptor().supports_unencrypted() {
+        for c in S::previous_codecs() {
+            if let Ok(t) = c.encrypt(plaintext) {
+                push(t);
+            }
+        }
+        if Self::plain_supported() {
             push(plaintext.to_owned());
         }
         out
@@ -370,23 +507,17 @@ impl<S: Scheme> SqlType for Encrypted<S> {
         deterministic: S::DETERMINISTIC,
         downcase: S::DOWNCASE,
         open: |stored| Encrypted::<S>::decrypt_text(stored).ok(),
+        stored_forms: |plain| Encrypted::<S>::stored_forms(plain),
     });
     fn to_bind(&self) -> Bind {
         if let Some(text) = &self.2 {
             return Bind::Text(text.clone());
         }
-        let lowered;
-        let clear = if S::DOWNCASE {
-            lowered = self.0.to_lowercase();
-            lowered.as_str()
-        } else {
-            self.0.as_str()
-        };
-        match S::encryptor().encrypt_via(clear, S::DETERMINISTIC, S::key_provider()) {
+        match Self::ciphertext_for(&self.0) {
             Ok(text) => Bind::Text(text),
-            // Unreachable for a valid key (AES-GCM only refuses inputs over 2^36 bytes); a NULL
-            // would silently lose the value, so an unencryptable one binds as an invalid message.
-            Err(_) => Bind::Text(String::new()),
+            // A key provider that cannot hand out a key (Rails: `Errors::Encryption` on save) fails
+            // the write; binding NULL or an empty message would silently lose the value.
+            Err(e) => Bind::Unencodable(format!("value cannot be encrypted: {e}")),
         }
     }
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
@@ -483,7 +614,7 @@ impl Encryptor {
             return Ok(clear.to_vec());
         }
         let provider = self.provider(deterministic, own, &ctx);
-        key_provider::encrypt_with(&self.content, provider, clear, deterministic)
+        key_provider::encrypt_with(self.codec(), provider, clear, deterministic)
             .map(String::into_bytes)
     }
 
@@ -506,7 +637,7 @@ impl Encryptor {
         match message {
             Some(text) => {
                 let provider = self.provider(deterministic, own, &ctx);
-                key_provider::decrypt_with(&self.content, provider, text)
+                key_provider::decrypt_with(self.codec(), provider, text)
             }
             None if support_unencrypted.unwrap_or(self.support_unencrypted) => Ok(stored.to_vec()),
             None => Err(EncryptionError::of(
@@ -540,8 +671,8 @@ fn open_bytes<S: Scheme>(stored: &[u8]) -> Res<Vec<u8>> {
 fn seal_bytes<S: Scheme>(clear: &[u8]) -> Bind {
     match S::encryptor().encrypt_json_bytes(clear, S::DETERMINISTIC, S::key_provider()) {
         Ok(stored) => Bind::Bytes(stored),
-        // As for text: an unencryptable value binds as an invalid message, never as NULL.
-        Err(_) => Bind::Bytes(Vec::new()),
+        // As for text: an unencryptable value fails the write, it is never stored as NULL.
+        Err(e) => Bind::Unencodable(format!("value cannot be encrypted: {e}")),
     }
 }
 
@@ -656,6 +787,76 @@ where
             Bind::Bytes(stored) => {
                 let json = open_bytes::<S>(stored).ok()?;
                 serde_json::from_slice(&json).ok().map(Self::new)
+            }
+            _ => None,
+        }
+    }
+}
+
+// ---- serialized text columns (Rails `serialize :state, type: Array` with `encrypts :state`) ------
+
+/// A `text` column holding an encrypted, serialized value (Rails `serialize :state` with
+/// `encrypts :state`): `T` is written as JSON, and the JSON is encrypted. The model field is
+/// `Option<EncryptedSerialized<T, S>>`; the value is `.0`.
+pub struct EncryptedSerialized<T, S: Scheme>(pub T, PhantomData<S>);
+
+impl<T, S: Scheme> EncryptedSerialized<T, S> {
+    /// Wrap a value for a write.
+    pub fn new(value: T) -> Self {
+        Self(value, PhantomData)
+    }
+}
+
+impl<T: Clone, S: Scheme> Clone for EncryptedSerialized<T, S> {
+    fn clone(&self) -> Self {
+        Self::new(self.0.clone())
+    }
+}
+
+impl<T, S: Scheme> std::fmt::Debug for EncryptedSerialized<T, S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("EncryptedSerialized([FILTERED])")
+    }
+}
+
+impl<T: PartialEq, S: Scheme> PartialEq for EncryptedSerialized<T, S> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl<T, S: Scheme> SqlType for EncryptedSerialized<T, S>
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    const LOGICAL: LogicalType = LogicalType::Text;
+    const ENCRYPTION: Option<crate::types::EncryptedColumn> = Some(crate::types::EncryptedColumn {
+        deterministic: S::DETERMINISTIC,
+        downcase: false,
+        open: |stored| Encrypted::<S>::decrypt_text(stored).ok(),
+        stored_forms: |plain| Encrypted::<S>::stored_forms(plain),
+    });
+    fn to_bind(&self) -> Bind {
+        match serde_json::to_string(&self.0) {
+            Ok(json) => Encrypted::<S>::new(json).to_bind(),
+            Err(e) => Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+        }
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        match row.get_string(index)? {
+            None => Ok(None),
+            Some(text) => Encrypted::<S>::decrypt_text(&text)
+                .map_err(|e| e.to_string())
+                .and_then(|json| serde_json::from_str(&json).map_err(|e| e.to_string()))
+                .map(|v| Some(Self::new(v)))
+                .map_err(|e| Error::decode(index, e)),
+        }
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Text(text) => {
+                let json = Encrypted::<S>::decrypt_text(text).ok()?;
+                serde_json::from_str(&json).ok().map(Self::new)
             }
             _ => None,
         }

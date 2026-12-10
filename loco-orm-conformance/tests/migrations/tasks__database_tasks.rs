@@ -12,7 +12,6 @@ use loco_orm::migrate::{
 };
 use loco_orm::{ConnectOptions, Db};
 use loco_orm_conformance::mig::{Mig, Step};
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 fn tmp(name: &str) -> std::path::PathBuf {

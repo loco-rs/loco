@@ -79,12 +79,23 @@ pub enum Func {
     DenseRank,
     Lag,
     Lead,
+    /// `LAG(expr, offset [, default])`.
+    LagBy,
+    /// `LEAD(expr, offset [, default])`.
+    LeadBy,
+    /// `expr` rounded to `digits` places by a [`RoundMode`] other than half away from zero
+    /// (D1551); one argument.
+    RoundMode(RoundMode, i32),
+    /// `FIRST_VALUE(expr)` over a window.
+    FirstValue,
+    /// `LAST_VALUE(expr)` over a window.
+    LastValue,
+    /// `NTILE(n)`: the bucket 1..=n a row falls in, over a window.
+    Ntile,
     /// `EXTRACT(<part> FROM expr)`.
     Extract(DatePart),
     /// `later - earlier` in whole days (two arguments).
     DaysBetween,
-    /// A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only.
-    Pg(&'static str),
     /// A timestamp cut down to the start of its unit: `date_trunc('<unit>', x)` on PostgreSQL,
     /// `strftime(..)` of the unit's fields on SQLite.
     DateTrunc(TruncUnit),
@@ -92,6 +103,31 @@ pub enum Func {
     SecondsBetween,
     /// A date moved by a whole number of days (D948).
     AddDays(i32),
+    /// A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only.
+    Pg(&'static str),
+    /// A PostgreSQL full-text function whose first argument is the text search configuration
+    /// (`to_tsvector('english', doc)`): sent as `name(CAST(config AS regconfig), ..)`.
+    TsConfig(&'static str),
+    /// `setweight(vector, 'A')` (PostgreSQL only); the weight letter is `A`..`D`.
+    TsSetWeight(char),
+    /// `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END`: a multirange read as an
+    /// array of ranges, because sqlx cannot describe a multirange type (D1611).
+    MultirangeRead,
+}
+
+/// How [`Func::RoundMode`] settles the digits it drops.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoundMode {
+    /// Ties go toward zero (2.5 -> 2, -2.5 -> -2).
+    HalfDown,
+    /// Ties go to the even neighbour, the banker's rounding (2.5 -> 2, 3.5 -> 4).
+    HalfEven,
+    /// Cut the dropped digits (toward zero).
+    TowardZero,
+    /// Toward negative infinity.
+    Floor,
+    /// Toward positive infinity.
+    Ceiling,
 }
 
 /// The unit [`Func::DateTrunc`] cuts a timestamp to.
@@ -495,10 +531,11 @@ impl Node {
     /// `None` when the term mixes columns (`a.x = b.y`) or reads none.
     #[must_use]
     pub fn subject(&self) -> Option<Self> {
-        if let Self::Binary(left, BinOp::Eq, right) = self {
-            if right.columns_of().is_empty() && !left.columns_of().is_empty() {
-                return Some((**left).clone());
-            }
+        if let Self::Binary(left, BinOp::Eq, right) = self
+            && right.columns_of().is_empty()
+            && !left.columns_of().is_empty()
+        {
+            return Some((**left).clone());
         }
         let mut seen = self.columns_of();
         seen.dedup();
@@ -733,6 +770,8 @@ pub struct SelectAst {
     pub limit: Option<u64>,
     pub offset: Option<u64>,
     pub distinct: bool,
+    /// `DISTINCT ON (..)` (PostgreSQL only, D786).
+    pub distinct_on: Vec<Node>,
     /// `delete_all`/`update_all` may run without a filter.
     pub all_rows: bool,
     /// `FOR UPDATE`, `FOR SHARE`, …
@@ -832,6 +871,8 @@ pub enum Clause {
     Distinct,
     /// `FOR UPDATE` and its relatives.
     Lock,
+    /// `GROUP BY` (Rails `unscope(:group)`).
+    Group,
     /// `HAVING` (of a grouped query).
     Having,
     /// The `annotate` comments.
@@ -902,6 +943,7 @@ impl SelectAst {
             limit: None,
             offset: None,
             distinct: false,
+            distinct_on: Vec::new(),
             all_rows: false,
             lock: None,
             set_ops: Vec::new(),

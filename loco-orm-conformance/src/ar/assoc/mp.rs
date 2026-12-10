@@ -2,7 +2,6 @@
 //! (`Sponsor.preload(sponsorable: [:post, :membership])`, `eager_test.rb` L1636 / L1647).
 #![allow(missing_docs)]
 
-use crate::ser::Ser;
 use loco_orm::prelude::*;
 
 /// `Sponsor` (`sponsors`): `belongs_to :sponsorable, polymorphic: true`, closed over `Author` and

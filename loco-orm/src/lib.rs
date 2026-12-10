@@ -12,7 +12,8 @@
     clippy::return_self_not_must_use,
     clippy::manual_async_fn,
     clippy::option_if_let_else,
-    clippy::too_long_first_doc_paragraph
+    clippy::too_long_first_doc_paragraph,
+    clippy::type_complexity
 )]
 
 #[cfg(not(any(feature = "sqlite", feature = "postgres")))]
@@ -100,21 +101,23 @@ pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{
     Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
-    Previous, Scheme,
+    Previous, Scheme, TextCodec,
 };
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
+pub use exec::CreateDatabase;
 pub use exec::{
     after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
     Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,
     ExplainRegistry, FixedClock, InTransaction, InstantiationEvent, MessageVerifier,
     MessageVerifiers, NoTouch, Operation, PreventWrites, Primary, Purpose, QueuesCommit, Replica,
-    Savepoint, SessionValue, Signing, StatementEvent, Suppressed, SystemClock, Transact,
-    Transaction, TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome,
-    TransactionState,
+    Role, RoleDb, Savepoint, SessionValue, Signing, StatementEvent, Suppressed, SystemClock,
+    Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,
+    TransactionOutcome, TransactionState,
 };
 pub use exec::{exec_explain, inspect_binds, ExplainBind};
 pub use exec::{AsDbError, Isolation, RawConnection, Retry, TxOptions};
+pub use exec::{Base, On, Registry, Routed, Scope, ShardKey};
 pub use expr::{
     sanitize_like, Alias, Array, Bits, Bound, Compare, Cond, Expr, Frame, JsonDoc, LikePattern,
     RawKey, RowCompare, Sort, Text, Window,
@@ -141,13 +144,14 @@ pub use query::{
 pub use query::{
     correlate_alias, exists, loaded_batches, loaded_batches_by, not_exists, select, Batch,
     BatchOrder, Clause, Correlated, Cursor, Grouped, InQuery, Loaded, Loading, Lockable, Locked,
-    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, ScopeForCreate, Scoped,
-    Select, TableAlias, Unscope,
+    OrNew, Page, Partial, PrimaryKey, Query, Readonly, ReadonlyQuery, RowStream, ScopeForCreate,
+    Scoped, Select, TableAlias, Unscope,
 };
+pub use query::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term as KeysetTerm};
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
 pub use types::{
-    CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value,
+    CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid, Value,
 };
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::{Chain, Pending};
@@ -166,18 +170,21 @@ pub mod prelude {
     pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
-        Db, Executor, Isolation, Transaction, TransactionHandle, TransactionState, TxOptions,
+        Db, Executor, InTransaction, Isolation, Primary, Transact, Transaction, TransactionHandle,
+        TransactionState, TxOptions,
     };
     pub use crate::expr::{Cond, Expr};
     pub use crate::filter::AttrFilter;
     pub use crate::load::Nested;
     pub use crate::load::Preloader;
     pub use crate::model::{Callbacks, Draft, Op};
-    pub use crate::query::{OrNew, Page, Query, Writes};
+    pub use crate::query::{Keyset, KeysetPage, OrNew, Page, Query, Writes};
+    pub use crate::raw;
     pub use crate::serialized::{AsText, Serialized, SerializedBlob};
     pub use crate::types::{
-        CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid,
+        CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
+    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum};
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
@@ -198,8 +205,11 @@ pub mod prelude {
     };
     pub use crate::password::{password, SecurePassword as _};
     pub use crate::pg::{
-        GeometricOps as _, HstoreEdit as _, HstoreOps as _, LtreeOps as _, NetOps as _,
-        RangeOps as _,
+        AreaOps as _, BitOps as _, BoxOps as _, CenterOps as _, CircleOps as _, GeometricOps as _,
+        HstoreEdit as _, HstoreOps as _, LengthOps as _, LineRelations as _, MacOps as _,
+        MoneyOps as _, MultirangeOps as _, NetFuncs as _, NetOps as _, PathOps as _, RangeOps as _,
+        ShapeRelations as _, TsQueryOps as _, TsvectorMore as _, TsvectorOps as _, VertexOps as _,
+        XmlOps as _, XmlText as _,
     };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};
@@ -210,7 +220,7 @@ pub mod prelude {
 
 /// SQL functions for select lists and subqueries: `use loco_orm::sql::*`.
 pub mod sql {
-    pub use crate::ast::{DatePart, TruncUnit};
+    pub use crate::ast::{DatePart, RoundMode, TruncUnit};
     pub use crate::expr::{
         abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast,
         coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of,
@@ -252,7 +262,7 @@ pub mod __private {
         LoadSet, LoadedRow, Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith,
         NoInverse, One, OptionalOne, PolymorphicInverse, Preload, Reached, Reflected, RelColumn,
         Relation, RelationInfo, SameSet, Seeded, SingleCard, There, ThroughScope, Under, UnderSet,
-        ViaKeyed, ViaNone, With,
+        ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
@@ -270,9 +280,9 @@ pub mod __private {
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;
     pub use crate::types::{
-        decode_key_at, decode_nullable, decode_required, named_nullable, named_required, Bind,
-        CompositeKey, DbEnum, DbFloatEnum, DbIntEnum, LogicalType, NotNull, Nullability, Nullable,
-        SqlType,
+        decode_key_at, decode_nullable, decode_required, named_nullable, named_required, ArrayItem,
+        Bind, CompositeKey, DbEnum, DbFloatEnum, DbIntEnum, Element, LogicalType, NotNull,
+        Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{

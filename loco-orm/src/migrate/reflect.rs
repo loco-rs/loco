@@ -428,18 +428,6 @@ impl<'e, E: Executor> SchemaReader<'e, E> {
     }
 }
 
-/// `schema.table` as quoted identifiers.
-fn pg_ident_path(name: &str) -> String {
-    name.split('.')
-        .map(|part| format!("\"{}\"", part.replace('"', "\"\"")))
-        .collect::<Vec<_>>()
-        .join(".")
-}
-
-fn pg_literal(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "''"))
-}
-
 fn text(s: &str) -> Bind {
     Bind::Text(s.to_owned())
 }
@@ -626,7 +614,8 @@ impl<E: Executor> SchemaReader<'_, E> {
             .collect()
     }
 
-    /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere).
+    /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere). One that lives
+    /// outside the current schema is named `schema.name`.
     pub async fn extensions(&self) -> Result<Vec<String>> {
         if !self.postgres() {
             return Ok(Vec::new());
@@ -857,6 +846,9 @@ impl<E: Executor> SchemaReader<'_, E> {
                     c.generated = Some(sqlite_generated_expr(&sql, &c.name).unwrap_or_default());
                     c.generated_virtual = hidden == 2;
                 }
+                c.collation = r
+                    .get_string(8)?
+                    .and_then(|sql| sqlite_collation(&sql, &c.name));
                 out.push((table, c));
             }
         }
@@ -1694,7 +1686,7 @@ fn sqlite_table_text(sql: &str, table: &str) -> SqliteTableText {
     out
 }
 
-/// `length("name") <= 40`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
+/// `length("name") <= 40`, `typeof("n") IN ('integer', 'null')`, `"score" BETWEEN -2147483648 AND 2147483647`: the checks that
 /// give a SQLite column the range of its declared type.
 fn is_type_check(expr: &str) -> bool {
     let e = expr.trim();
@@ -1702,6 +1694,9 @@ fn is_type_check(expr: &str) -> bool {
         return rest
             .split_once(") <= ")
             .is_some_and(|(_, n)| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+    }
+    if let Some(rest) = e.strip_prefix("typeof(") {
+        return rest.ends_with(") IN ('integer', 'null')");
     }
     e.split_once(" BETWEEN ").is_some_and(|(col, range)| {
         col.starts_with('"')
@@ -1924,7 +1919,7 @@ fn sqlite_collation(create: &str, column: &str) -> Option<String> {
 
 /// The bytes of a hex string, read as text (a binary default is a string in Rails too).
 fn hex_text(h: &str) -> Option<String> {
-    if h.is_empty() || h.len() % 2 != 0 || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if h.is_empty() || !h.len().is_multiple_of(2) || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
     let bytes: Vec<u8> = (0..h.len())
@@ -1947,12 +1942,11 @@ fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
         s = inner.trim();
     }
     let mut cast_free = s;
-    if let Some(at) = s.rfind("::") {
-        if !s[at..].contains('\'') && s.starts_with('\'') {
-            cast_free = &s[..at];
-        } else if !s[at..].contains('\'') && !s.contains('(') {
-            cast_free = &s[..at];
-        }
+    if let Some(at) = s.rfind("::")
+        && !s[at..].contains('\'')
+        && (s.starts_with('\'') || !s.contains('('))
+    {
+        cast_free = &s[..at];
     }
     let s = cast_free.trim();
     if s.eq_ignore_ascii_case("null") {

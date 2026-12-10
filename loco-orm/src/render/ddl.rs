@@ -133,7 +133,12 @@ fn array_literal(items: &[Bind]) -> Result<String> {
             }
             Bind::F64(v) => write!(out, "{v:?}"),
             Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
-            Bind::Text(v) => {
+            Bind::Null(_) => write!(out, "NULL"),
+            Bind::Array(_, inner) => write!(out, "{}", array_literal(inner)?),
+            Bind::Decimal(v) => write!(out, "{v}"),
+            Bind::NaiveDateTime(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f")),
+            Bind::Timestamp(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f+00")),
+            Bind::Text(v) | Bind::Enum(_, v) => {
                 out.push('"');
                 for c in v.chars() {
                     if matches!(c, '"' | '\\') {
@@ -199,6 +204,11 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Time(v) => text_literal(&v.format(SQLITE_TIME).to_string()),
         Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
         Bind::Json(v) => text_literal(&v.to_string()),
+        Bind::Enum(ty, label) if sqlite => {
+            let _ = ty;
+            text_literal(label)
+        }
+        Bind::Enum(ty, label) => format!("{}::{ty}", text_literal(label)),
         Bind::Pg(kind, _) if sqlite => return Err(unsupported(kind.feature(), dialect)),
         Bind::Pg(kind, held) => format!("{}::{}", text_literal(held.message()), kind.cast()),
         Bind::Array(..) if sqlite => return Err(unsupported("array columns", dialect)),
@@ -241,17 +251,17 @@ fn with_digits(base: &str, digits: Option<u32>) -> String {
 pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
     // Rails raises `ArgumentError` for a precision no timestamp type has (D266).
-    if let Precision::Digits(n @ 7..) = precision {
-        if matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime) {
-            return Err(Error::Configuration(format!(
-                "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
-                match (ty, pg) {
-                    (ColType::Time, _) => "time",
-                    (_, true) => "timestamp",
-                    (_, false) => "datetime",
-                }
-            )));
-        }
+    if let Precision::Digits(n @ 7..) = precision
+        && matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime)
+    {
+        return Err(Error::Configuration(format!(
+            "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
+            match (ty, pg) {
+                (ColType::Time, _) => "time",
+                (_, true) => "timestamp",
+                (_, false) => "datetime",
+            }
+        )));
     }
     let digits = |default: Option<u32>| match precision {
         Precision::Default => default,
@@ -370,6 +380,14 @@ fn derived_checks(table: &str, column: &ColumnDef, dialect: Dialect) -> Vec<Stri
                 "CONSTRAINT {} CHECK ({name} BETWEEN {low} AND {high})",
                 quote(&constraint)
             ));
+        } else if matches!(column.ty, ColType::BigInt) {
+            // SQLite turns an overflowing `big + 1` into a REAL and stores it in the column;
+            // PostgreSQL raises 22003. Only an integer (or NULL) may live in a bigint column.
+            let constraint = short_name(&format!("loco_range_{table}_{}", column.name));
+            out.push(format!(
+                "CONSTRAINT {} CHECK (typeof({name}) IN ('integer', 'null'))",
+                quote(&constraint)
+            ));
         }
         let limit = match column.ty {
             ColType::String(Some(n)) | ColType::Char(n) => Some(n),
@@ -434,6 +452,23 @@ fn column_spec(table: &str, column: &ColumnDef, dialect: Dialect) -> Result<Stri
 fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
     if column.identity && dialect == Dialect::Sqlite {
         return Ok("integer".to_owned());
+    }
+    if dialect == Dialect::Postgres {
+        // Rails: `text` and `bytea` are limitless, but a limit past 1 GB - 1 byte is an error.
+        if let (Some(limit), Some(name)) = (
+            column.limit,
+            match column.ty {
+                ColType::Text => Some("text"),
+                ColType::Binary => Some("binary"),
+                _ => None,
+            },
+        ) {
+            if limit > 0x3fff_ffff {
+                return Err(Error::Configuration(format!(
+                    "No {name} type has byte size {limit}. The limit on {name} can be at most 1GB - 1byte."
+                )));
+            }
+        }
     }
     type_sql(&column.ty, column.precision, dialect)
 }
@@ -953,7 +988,12 @@ fn change_column(
             let _ = write!(ty_clause, " USING {c}::{ty}");
         }
     }
-    let mut out = vec![ty_clause];
+    // The old default goes first: PostgreSQL casts it with the column, and refuses when it
+    // has no automatic cast (`'3'::varchar` to `integer`). The new one is set below.
+    let mut out = vec![
+        format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"),
+        ty_clause,
+    ];
     out.push(format!(
         "ALTER TABLE {t} ALTER COLUMN {c} {}",
         if column.null {
@@ -986,12 +1026,13 @@ fn rebuild(
         let list = list.join(", ");
         out.push(format!(
             "INSERT INTO {} ({list}) SELECT {list} FROM {}",
-            quote(&temp),
-            quote(&def.name)
+            quote_table(&temp),
+            quote_table(&def.name)
         ));
     }
-    // Q9: the table names are one identifier, not split on `.`.
-    out.push(format!("DROP TABLE {}", quote(&def.name)));
+    // The table names are read like `create_table` and `rename_table` read them (D694): a
+    // `schema.t` name stays in its schema in every statement of the rebuild.
+    out.push(format!("DROP TABLE {}", quote_table(&def.name)));
     out.push(rename_table(&temp, &def.name));
     for index in indexes {
         out.push(create_index(index, dialect, false)?);
@@ -1219,6 +1260,18 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             pg_only("drop_type", dialect)?;
             vec![format!("DROP TYPE {}", quote_table(name))]
         }
+        DdlOp::CreateDomain { name, base } => {
+            pg_only("create_domain", dialect)?;
+            vec![format!(
+                "CREATE DOMAIN {} AS {}",
+                quote_table(name),
+                type_sql(base, Precision::Default, dialect)?
+            )]
+        }
+        DdlOp::DropDomain { name } => {
+            pg_only("drop_domain", dialect)?;
+            vec![format!("DROP DOMAIN {}", quote_table(name))]
+        }
         DdlOp::DropEnum { name, if_exists } if pg => vec![format!(
             "DROP TYPE {}{}",
             if *if_exists { "IF EXISTS " } else { "" },
@@ -1254,7 +1307,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
                 schema.map_or_else(String::new, |s| format!(" SCHEMA {}", quote(s)))
             )]
         }
-        // A schema-qualified name drops the extension itself: extension names are global.
+        // An extension is unique per database, so a `schema.name` drops by its name.
         DdlOp::DisableExtension { name, cascade } if pg => vec![format!(
             "DROP EXTENSION IF EXISTS {}{}",
             quote(name.rsplit('.').next().unwrap_or(name)),
@@ -1291,6 +1344,13 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         DdlOp::CreateSchema { .. } => return Err(unsupported("create_schema", dialect)),
         DdlOp::DropSchema { .. } => return Err(unsupported("drop_schema", dialect)),
         DdlOp::RenameSchema { .. } => return Err(unsupported("rename_schema", dialect)),
+        DdlOp::RenameConstraint { table, from, to } if pg => vec![format!(
+            "ALTER TABLE {} RENAME CONSTRAINT {} TO {}",
+            quote_table(table),
+            quote(from),
+            quote(to)
+        )],
+        DdlOp::RenameConstraint { .. } => return Err(unsupported("rename_constraint", dialect)),
         DdlOp::RenameEnum { from, to } if pg => vec![format!(
             "ALTER TYPE {} RENAME TO {}",
             quote_table(from),
@@ -1324,6 +1384,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::DropView { name } => vec![format!("DROP VIEW {}", quote(name))],
         DdlOp::Execute(sql) => vec![sql.clone()],
+        DdlOp::Data { .. } => Vec::new(),
         DdlOp::Rebuild { def, indexes, copy } => rebuild(def, indexes, copy, dialect)?,
     })
 }
@@ -1559,7 +1620,7 @@ mod tests {
     }
 
     /// Ruling (D142.S6): a table name splits on the FIRST dot only (`a.b.c` is
-    /// `"a"."b.c"`); `RENAME TABLE` (Q9) quotes each whole name as one identifier.
+    /// `"a"."b.c"`); `RENAME TABLE` keeps the table in its schema and renames to the table part (D694).
     #[test]
     fn dotted_table_names_split_on_the_first_dot() {
         let t = || "a.b.c".to_owned();
@@ -1578,12 +1639,16 @@ mod tests {
             },
             r#"DROP TABLE "a"."b.c""#,
         );
-        pin(
-            &DdlOp::RenameTable {
-                from: t(),
-                to: "s.u".to_owned(),
-            },
-            r#"ALTER TABLE "a.b.c" RENAME TO "s.u""#,
+        let rename = DdlOp::RenameTable {
+            from: t(),
+            to: "s.u".to_owned(),
+        };
+        assert_eq!(
+            show(&rename, Dialect::Sqlite),
+            r#"ALTER TABLE "a"."b.c" RENAME TO "u""#
+        );
+        assert!(
+            show(&rename, Dialect::Postgres).starts_with(r#"ALTER TABLE "a"."b.c" RENAME TO "u""#)
         );
         pin(
             &DdlOp::AddColumn {
@@ -1611,7 +1676,7 @@ mod tests {
         );
     }
 
-    /// Q9: the rebuild's `DROP`/`RENAME` quote `schema.t` as one identifier.
+    /// The rebuild keeps `schema.t` in its schema in every statement (D694; Q9 read it as one identifier).
     #[test]
     fn rebuild_quotes_the_table_as_one_identifier() {
         let op = DdlOp::Rebuild {
@@ -1621,7 +1686,7 @@ mod tests {
         };
         pin(
             &op,
-            r#"CREATE TABLE "s"."t__new" ( "x" text NOT NULL ) ; INSERT INTO "s.t__new" ("x") SELECT "x" FROM "s.t" ; DROP TABLE "s.t" ; ALTER TABLE "s.t__new" RENAME TO "s.t""#,
+            r#"CREATE TABLE "s"."t__new" ( "x" text NOT NULL ) ; INSERT INTO "s"."t__new" ("x") SELECT "x" FROM "s"."t" ; DROP TABLE "s"."t" ; ALTER TABLE "s"."t__new" RENAME TO "t""#,
         );
     }
 

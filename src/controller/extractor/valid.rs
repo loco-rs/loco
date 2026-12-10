@@ -228,7 +228,6 @@ impl<T: DeserializeOwned> ValidPayload for axum::extract::Query<T> {
     }
 
     // The trait method is `async`; nothing here awaits.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn extract<S: Send + Sync>(req: Request, _state: &S) -> Result<(Self, Bytes), Error> {
         query_payload(req.uri())
     }
@@ -396,7 +395,6 @@ where
     type Rejection = Invalid;
 
     // Nothing here awaits; the trait method is `async`.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         let (payload, raw) = query_payload::<T>(&parts.uri).map_err(Invalid::Body)?;
         if let Err(errors) = payload.inner().validate() {

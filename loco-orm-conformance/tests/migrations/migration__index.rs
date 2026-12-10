@@ -121,10 +121,11 @@ async fn migration__index__test_add_index_works_with_long_index_names() {
     let mut m = setup().await;
     let good = "x".repeat(name_length(&m));
     let name = good.clone();
-    m.apply(move |s| {
-        s.add_index("testings", "foo").name(&name);
-    })
-    .await;
+    let _ = m
+        .apply(move |s| {
+            s.add_index("testings", "foo").name(&name);
+        })
+        .await;
     let exists = name_exists(&mut m, &good).await;
     check("L82", &exists);
 }
@@ -146,13 +147,14 @@ async fn migration__index__test_add_index_does_not_accept_too_long_index_names()
 #[tokio::test]
 async fn migration__index__test_add_index_fallback_to_short_name() {
     let mut m = setup().await;
-    m.apply(|s| {
-        s.add_index(
-            "testings",
-            ["foo", "bar", "first_name", "last_name", "administrator"],
-        );
-    })
-    .await;
+    let _ = m
+        .apply(|s| {
+            s.add_index(
+                "testings",
+                ["foo", "bar", "first_name", "last_name", "administrator"],
+            );
+        })
+        .await;
     let exists = name_exists(
         &mut m,
         "idx_on_foo_bar_first_name_last_name_administrator_5939248142",
@@ -167,10 +169,11 @@ async fn migration__index__test_internal_index_with_name_matching_database_limit
     let mut m = setup().await;
     let good = "x".repeat(name_length(&m));
     let name = good.clone();
-    m.apply(move |s| {
-        s.add_index("testings", "foo").name(&name);
-    })
-    .await;
+    let _ = m
+        .apply(move |s| {
+            s.add_index("testings", "foo").name(&name);
+        })
+        .await;
     let exists = name_exists(&mut m, &good).await;
     check("L166", &exists);
 }

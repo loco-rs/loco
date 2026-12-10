@@ -1,8 +1,8 @@
 //! `relations_test.rb`: rows whose SQL string is only incidental (`order("id ASC")`,
-//! `where("a = ?", x)`), spelled with the typed builder (unit PY, D662, L337).
+//! `where("a = ?", x)`), spelled with the typed builder (unit PY, D675, L337).
 
 use loco_orm::sql::count_of;
-use loco_orm_conformance::models::{Author, Post, Topic};
+use loco_orm_conformance::models::{Author, Post};
 use loco_orm_conformance::oracle::check_err;
 use loco_orm_conformance::prelude::*;
 

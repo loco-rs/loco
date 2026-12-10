@@ -118,10 +118,18 @@ fn rel_hash(name: &str) -> u64 {
 /// looks for on the join model when `source` is not written, the relation's name, singular
 /// (`tags` reads `tag`).
 fn singular(name: &str) -> String {
+    // Rails' singularize: `x`, `ch`, `ss`, `sh` take `es` (`boxes`, `addresses`); `alias`, `status`
+    // and `bus` do too; `ies` is `y` (`categories`); any other `s` just goes (`courses` reads
+    // `course`, `houses` reads `house`, not `cours`).
     if let Some(stem) = name.strip_suffix("ies") {
         format!("{stem}y")
-    } else if let Some(stem) = name.strip_suffix("ses") {
-        format!("{stem}s")
+    } else if [
+        "xes", "ches", "sses", "shes", "aliases", "statuses", "buses",
+    ]
+    .iter()
+    .any(|suffix| name.ends_with(suffix))
+    {
+        name.strip_suffix("es").unwrap_or(name).to_owned()
     } else if let Some(stem) = name.strip_suffix('s') {
         stem.to_owned()
     } else {
@@ -5157,10 +5165,13 @@ impl<'a> Generator<'a> {
         let (default_loads_ty, default_loads_val) = {
             let module = &self.module;
             let mut ty = quote!(());
-            let mut val = quote!(());
-            for name in self.default_load.iter().rev() {
+            // Empty list: an empty body already evaluates to `()`, and a literal
+            // `()` tail expression trips `clippy::unused_unit` in every model.
+            let mut val = quote!();
+            for (i, name) in self.default_load.iter().rev().enumerate() {
+                let rest = if i == 0 { quote!(()) } else { val };
                 ty = quote!((#p::Include<#module::#name, ()>, #ty));
-                val = quote!((#p::Include::<#module::#name, ()>::new(), #val));
+                val = quote!((#p::Include::<#module::#name, ()>::new(), #rest));
             }
             (ty, val)
         };
@@ -5253,14 +5264,14 @@ impl<'a> Generator<'a> {
             .collect::<Vec<_>>();
         let state = quote!((#(#state,)*));
         let remove = if self.has_key() {
-            quote!(#p::remove_keyed_rows::<Self, E>(rows, column, how, db))
+            quote!(#p::remove_keyed_rows::<Self, E>(rows, columns, how, db))
         } else {
-            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, column, how, db))
+            quote!(#p::remove_unkeyed_rows::<Self, E>(rows, columns, how, db))
         };
         let retarget = if self.has_key() {
-            quote!(#p::retarget_keyed_row::<Self, E>(row, column, value, db))
+            quote!(#p::retarget_keyed_row::<Self, E>(row, sets, db))
         } else {
-            quote!(#p::retarget_unkeyed_row::<Self, E>(row, column, value, db))
+            quote!(#p::retarget_unkeyed_row::<Self, E>(row, sets, db))
         };
         let soft_impl = (self.fields.iter().any(|f| f.soft_delete) && self.has_key())
             .then(|| quote!(impl #p::SoftDelete for #model {}));
@@ -5273,7 +5284,7 @@ impl<'a> Generator<'a> {
                 impl #p::Joined for #model {
                     fn __remove<E: #p::Executor>(
                         rows: &[Self],
-                        column: &'static str,
+                        columns: &[&'static str],
                         how: ::core::option::Option<#p::Dependent>,
                         db: &E,
                     ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
@@ -5282,8 +5293,7 @@ impl<'a> Generator<'a> {
 
                     fn __retarget<E: #p::Executor>(
                         row: &Self,
-                        column: &'static str,
-                        value: #p::Bind,
+                        sets: ::std::vec::Vec<(&'static str, #p::Bind)>,
                         db: &E,
                     ) -> impl #p::Future<Output = #p::Result<Self>> + ::core::marker::Send {
                         #retarget
@@ -5351,6 +5361,7 @@ impl<'a> Generator<'a> {
                 type Changes<T> = #changes<T>;
                 type DefaultLoads = #default_loads_ty;
 
+                #[allow(clippy::unused_unit)]
                 fn __default_loads() -> Self::DefaultLoads {
                     #default_loads_val
                 }
@@ -5827,6 +5838,7 @@ impl<'a> Generator<'a> {
                     }
                 };
                 if relation.kind == RelationKind::BelongsTo {
+                    let mut return_composite_belongs = None;
                     let mut columns = Vec::new();
                     let mut nullable = false;
                     for fk in &fks {
@@ -5839,29 +5851,81 @@ impl<'a> Generator<'a> {
                         nullable |= field.nullable;
                         columns.push(field.column.clone());
                     }
-                    if relation.primary_key.is_some() {
-                        return Err(Error::new(
-                            name.span(),
-                            "`primary_key` over a composite foreign key is not built: the link follows the target's key",
+                    if let Some(pk) = &relation.primary_key {
+                        // The target side is named, not its key: `primary_key = (a, b)` are
+                        // columns of the target, matched in order with the foreign-key fields.
+                        let mut pks = vec![pk.clone()];
+                        pks.extend(relation.primary_key_rest.iter().cloned());
+                        if pks.len() != n {
+                            return Err(Error::new(
+                                pk.span(),
+                                "`primary_key` and `foreign_key` name a different number of fields",
+                            ));
+                        }
+                        let card = if nullable {
+                            quote!(#p::OptionalOne)
+                        } else {
+                            quote!(#p::One)
+                        };
+                        let types: Vec<_> = fks
+                            .iter()
+                            .map(|fk| {
+                                let f = self.fields.iter().find(|f| &f.ident == fk).unwrap();
+                                f.ty.clone()
+                            })
+                            .collect();
+                        let first = &columns[0];
+                        let to_first = pks[0].unraw().to_string();
+                        let rest = columns[1..].iter().zip(&pks[1..]).map(|(c, t)| {
+                            let t = t.unraw().to_string();
+                            quote!((#c, #t))
+                        });
+                        let parts = fks
+                            .iter()
+                            .zip(&types)
+                            .map(|(f, ty)| quote!(#p::KeyField::<#ty>::key_option(&__source.#f)?));
+                        let key_ty = quote!(#p::CompositeKey<(#(#types,)*)>);
+                        return_composite_belongs = Some((
+                            card,
+                            key_ty,
+                            quote! {
+                                ::std::vec![#p::Hop {
+                                    from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
+                                    from_col: #first,
+                                    to_table: <#target as #p::Model>::TABLE,
+                                    to_col: #to_first,
+                                    extra: ::core::option::Option::None,
+                                    scope: #p::default_hop_scope::<#target>(),
+                                    rest: {
+                                        const REST: &[(&str, &str)] = &[#(#rest),*];
+                                        REST
+                                    },
+                                }]
+                            },
+                            quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
                         ));
                     }
-                    checks.push(arity(
-                        "the target",
-                        quote!(<#target as #p::Keyed>::KEY_COLUMNS),
-                    ));
-                    let card = if nullable {
-                        quote!(#p::OptionalOne)
+                    if let Some(done) = return_composite_belongs.take() {
+                        done
                     } else {
-                        quote!(#p::One)
-                    };
-                    let rest = columns[1..].iter().enumerate().map(|(i, c)| {
-                        let i = i + 1;
-                        quote!((#c, <#target as #p::Keyed>::KEY_COLUMNS[#i]))
-                    });
-                    let first = &columns[0];
-                    // One typed read per foreign-key field: the target's key component is the
-                    // type asked for, so a field that cannot hold it is named, with both types.
-                    let parts = fks.iter().enumerate().map(|(i, fk)| {
+                        checks.push(arity(
+                            "the target",
+                            quote!(<#target as #p::Keyed>::KEY_COLUMNS),
+                        ));
+                        let card = if nullable {
+                            quote!(#p::OptionalOne)
+                        } else {
+                            quote!(#p::One)
+                        };
+                        let rest = columns[1..].iter().enumerate().map(|(i, c)| {
+                            let i = i + 1;
+                            quote!((#c, <#target as #p::Keyed>::KEY_COLUMNS[#i]))
+                        });
+                        let first = &columns[0];
+                        // One typed read per foreign-key field: the target's key component is the
+                        // type asked for, so a field that cannot hold it is named, with both types.
+                        let parts = fks.iter().enumerate().map(|(i, fk)| {
                         let message = format!(
                             "`belongs_to({relation_name}: ..)`: foreign key column `{fk}` is `{{Self}}`, \
                              but component {i} of the key of the target is `{{__T}}`"
@@ -5884,26 +5948,27 @@ impl<'a> Generator<'a> {
                             #read
                         }}
                     });
-                    (
-                        card,
-                        quote!(<#target as #p::Keyed>::Key),
-                        quote! {
-                            ::std::vec![#p::Hop {
-                                from_table: <#model as #p::Model>::TABLE,
-                                key: ::core::option::Option::None,
-                                from_col: #first,
-                                to_table: <#target as #p::Model>::TABLE,
-                                to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
-                                extra: ::core::option::Option::None,
-                                scope: #p::default_hop_scope::<#target>(),
-                                rest: {
-                                    const REST: &[(&str, &str)] = &[#(#rest),*];
-                                    REST
-                                },
-                            }]
-                        },
-                        quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
-                    )
+                        (
+                            card,
+                            quote!(<#target as #p::Keyed>::Key),
+                            quote! {
+                                ::std::vec![#p::Hop {
+                                    from_table: <#model as #p::Model>::TABLE,
+                                    key: ::core::option::Option::None,
+                                    from_col: #first,
+                                    to_table: <#target as #p::Model>::TABLE,
+                                    to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
+                                    extra: ::core::option::Option::None,
+                                    scope: #p::default_hop_scope::<#target>(),
+                                    rest: {
+                                        const REST: &[(&str, &str)] = &[#(#rest),*];
+                                        REST
+                                    },
+                                }]
+                            },
+                            quote!((|| ::core::option::Option::Some(#p::CompositeKey((#(#parts,)*))))()),
+                        )
+                    }
                 } else {
                     let card = if relation.kind == RelationKind::HasMany {
                         quote!(#p::Many)
@@ -6569,6 +6634,9 @@ impl<'a> Generator<'a> {
                 card.clone(),
                 quote!(#p::Reached<#name, N>),
             ));
+            if matches!(relation.kind, RelationKind::HasMany | RelationKind::Habtm) {
+                items.push(self.count_trait(name));
+            }
             if matches!(
                 relation.kind,
                 RelationKind::BelongsTo | RelationKind::HasOne
@@ -6660,6 +6728,79 @@ impl<'a> Generator<'a> {
                 }
             }
         })
+    }
+
+    /// The accessor trait of `Query::with_count(Model::name)`: implemented for load lists that
+    /// hold the count of the relation, and the serialized `<name>_count` field.
+    fn count_trait(&self, name: &Ident) -> Tokens {
+        let krate = &self.krate;
+        let p = quote!(#krate::__private);
+        let model = self.model;
+        let model_name = &self.model_name;
+        let module = &self.module;
+        let has = format_ident!("__count_{}", name.unraw());
+        let message = format!(
+            "the count of `{module}::{}` is not loaded; add `.with_count({model_name}::{})` to the query",
+            name.unraw(),
+            name.unraw(),
+        );
+        let label = format!("`{}` was not counted with `.with_count(..)`", name.unraw());
+        let key = format!("{}_count", name.unraw());
+        // A model with a column of that name already serializes it (a counter cache).
+        let taken = self
+            .fields
+            .iter()
+            .any(|f| f.ident.unraw().to_string() == key);
+        let serialize = if taken {
+            quote! {
+                fn __ser<S: #p::serde::ser::SerializeMap>(
+                    _value: &<Self as #p::Load<#model>>::Value,
+                    _map: &mut S,
+                ) -> ::core::result::Result<(), S::Error> {
+                    ::core::result::Result::Ok(())
+                }
+            }
+        } else {
+            quote! {
+                fn __ser<S: #p::serde::ser::SerializeMap>(
+                    value: &<Self as #p::Load<#model>>::Value,
+                    map: &mut S,
+                ) -> ::core::result::Result<(), S::Error> {
+                    map.serialize_entry(#key, value)
+                }
+            }
+        };
+        quote! {
+            impl __ser_head for #p::WithCount<#name> {
+                #serialize
+            }
+
+            #[doc(hidden)]
+            #[diagnostic::on_unimplemented(message = #message, label = #label)]
+            pub trait #has<I>: #p::LoadSet<#model> {
+                fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64;
+            }
+
+            impl<T> #has<#p::Here> for (#p::WithCount<#name>, T)
+            where
+                T: #p::LoadSet<#model>,
+            {
+                fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64 {
+                    __values.0
+                }
+            }
+
+            #[diagnostic::do_not_recommend]
+            impl<I, H, T> #has<#p::There<I>> for (H, T)
+            where
+                H: #p::Load<#model>,
+                T: #has<I>,
+            {
+                fn __count(__values: &<Self as #p::LoadSet<#model>>::Values) -> i64 {
+                    <T as #has<I>>::__count(&__values.1)
+                }
+            }
+        }
     }
 
     /// The accessor for a relation that was filled from the other side (`inverse_of`).
@@ -9467,6 +9608,19 @@ impl<'a> Generator<'a> {
                     (f.ident == fk || relation.foreign_key_rest.contains(&f.ident)) && f.nullable
                 })
             };
+            if matches!(relation.kind, RelationKind::HasMany | RelationKind::Habtm) {
+                let count_name = format_ident!("{}_count", name.unraw());
+                let count_has = format_ident!("__count_{}", name.unraw());
+                accessors.push(quote! {
+                    pub fn #count_name<I, W>(&self) -> i64
+                    where
+                        L: #p::SameSet<#model, Me = W>,
+                        W: #module::#count_has<I>,
+                    {
+                        <W as #module::#count_has<I>>::__count(<L as #p::SameSet<#model>>::same(&self.values))
+                    }
+                });
+            }
             let accessor = match relation.kind {
                 RelationKind::HasMany | RelationKind::Habtm => quote! {
                     pub fn #name<I, W>(&self) -> &[#item]
@@ -9605,6 +9759,13 @@ impl<'a> Generator<'a> {
                     self.model
                 }
 
+                /// The record and what was loaded with it: one value per `with(..)`, nested as
+                /// `(first, (second, ()))` in the order loaded (a row, an `Option` or a `Vec`, as
+                /// the accessor returns it).
+                pub fn into_parts(self) -> (#model, <L as #p::LoadSet<#model>>::Values) {
+                    (self.model, self.values)
+                }
+
                 #(#accessors)*
             }
         }
@@ -9664,6 +9825,7 @@ impl<'a> Generator<'a> {
                     #(#record_variants,)*
                 }
 
+                #[allow(unused_imports, reason = "a re-export for the caller: a binary that never names the nested or loaded form leaves it unused")]
                 #vis use #module::{#nested_name, #loaded_name};
 
                 #(#conversions)*
@@ -9687,6 +9849,7 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
     let mut int = false;
     let mut float = false;
+    let mut native: Option<syn::LitStr> = None;
     if !args.is_empty() {
         let metas =
             syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
@@ -9698,11 +9861,14 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 Meta::NameValue(pair) if pair.path.is_ident("crate") => {
                     krate = Some(crate_path(&pair.value)?);
                 }
+                // `native = "mood"`: a PostgreSQL `CREATE TYPE mood AS ENUM` column (D782).
+                Meta::NameValue(pair) if pair.path.is_ident("native") => {
+                    native = Some(syn::parse2(pair.value.to_token_stream())?);
+                }
                 _ => {
-                    // TODO(spec §2.4): `#[db_enum(native = "..")]`.
                     return Err(Error::new(
                         meta.span(),
-                        "only `#[db_enum(text)]`, `#[db_enum(int)]`, `#[db_enum(float)]` (and `crate = path`) are supported yet",
+                        "only `#[db_enum(text)]`, `#[db_enum(int)]`, `#[db_enum(float)]`, `#[db_enum(native = \"type_name\")]` (and `crate = path`) are supported",
                     ));
                 }
             }
@@ -9745,9 +9911,55 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         variants.push(variant.ident.clone());
         stored.push(text.unwrap_or_else(|| snake_case(&variant.ident.to_string())));
     }
+    let (logical, to_bind, from_text, label) = match &native {
+        Some(ty) => (
+            quote!(#p::LogicalType::Enum(#ty)),
+            quote!(#p::Bind::Enum(#ty, ::std::string::String::from(#p::DbEnum::as_db(self)))),
+            quote!(#p::Bind::Text(text) | #p::Bind::Enum(_, text)),
+            quote!(row.get_enum_label(index)?),
+        ),
+        None => (
+            quote!(#p::LogicalType::Text),
+            quote!(#p::Bind::Text(::std::string::String::from(#p::DbEnum::as_db(self)))),
+            quote!(#p::Bind::Text(text)),
+            quote!(row.get_string(index)?),
+        ),
+    };
+    // A native enum is also an array element: `Vec<Mood>` is `mood[]` (D783).
+    let array_item = native.as_ref().map(|ty| {
+        quote! {
+            impl #p::ArrayItem for #name {
+                const ELEMENT: #p::Element = #p::Element::Enum(#ty, ::core::concat!(#ty, "[]"));
+                fn decode_array(
+                    row: &#p::Row,
+                    index: usize,
+                ) -> #p::Result<::core::option::Option<::std::vec::Vec<Self>>> {
+                    let Some(items) = row.get_array_nullable(index, <Self as #p::ArrayItem>::ELEMENT)? else {
+                        return ::core::result::Result::Ok(::core::option::Option::None);
+                    };
+                    let mut out = ::std::vec::Vec::with_capacity(items.len());
+                    for item in items {
+                        match item.as_ref().and_then(<Self as #p::SqlType>::from_bind) {
+                            ::core::option::Option::Some(value) => out.push(value),
+                            ::core::option::Option::None => {
+                                return ::core::result::Result::Err(#p::Error::Decode {
+                                    model: "",
+                                    column: ::std::format!("#{}", index),
+                                    message: ::std::format!("not a value of `{}`", #name_text),
+                                })
+                            }
+                        }
+                    }
+                    ::core::result::Result::Ok(::core::option::Option::Some(out))
+                }
+            }
+        }
+    });
     Ok(quote! {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         #item
+
+        #array_item
 
         impl #p::DbEnum for #name {
             const VALUES: &'static [&'static str] = &[#(#stored,)*];
@@ -9765,18 +9977,18 @@ fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
 
         impl #p::SqlType for #name {
-            const LOGICAL: #p::LogicalType = #p::LogicalType::Text;
+            const LOGICAL: #p::LogicalType = #logical;
             fn to_bind(&self) -> #p::Bind {
-                #p::Bind::Text(::std::string::String::from(#p::DbEnum::as_db(self)))
+                #to_bind
             }
             fn from_bind(bind: &#p::Bind) -> ::core::option::Option<Self> {
                 match bind {
-                    #p::Bind::Text(text) => <#name as #p::DbEnum>::from_db(text),
+                    #from_text => <#name as #p::DbEnum>::from_db(text),
                     _ => ::core::option::Option::None,
                 }
             }
             fn decode(row: &#p::Row, index: usize) -> #p::Result<::core::option::Option<Self>> {
-                match row.get_string(index)? {
+                match #label {
                     ::core::option::Option::None => {
                         ::core::result::Result::Ok(::core::option::Option::None)
                     }
@@ -10269,5 +10481,25 @@ mod tests {
         .unwrap()
         .to_string();
         assert!(!out.contains("loco_orm"), "{out}");
+    }
+
+    #[test]
+    fn singular_follows_the_rails_inflector() {
+        for (plural, one) in [
+            ("tags", "tag"),
+            ("categories", "category"),
+            ("courses", "course"),
+            ("houses", "house"),
+            ("responses", "response"),
+            ("addresses", "address"),
+            ("boxes", "box"),
+            ("branches", "branch"),
+            ("statuses", "status"),
+            ("aliases", "alias"),
+            ("buses", "bus"),
+            ("sheep", "sheep"),
+        ] {
+            assert_eq!(singular(plural), one, "{plural}");
+        }
     }
 }

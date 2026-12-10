@@ -110,6 +110,7 @@ crate::ser_model!(KqBook);
 
 /// `Cpk::NonCpkOrder`: `self.primary_key = :id` over `cpk_orders`.
 #[model(table = "cpk_orders")]
+#[has_many(books_with_composite_primary_key: KqBookWithNonCpkOrder, foreign_key = (shop_id, order_id), primary_key = (shop_id, id), inverse_of = non_cpk_order)]
 pub struct KqNonCpkOrder {
     #[column(default)]
     pub id: Id<KqNonCpkOrder>,
@@ -123,6 +124,20 @@ pub struct KqNonCpkOrder {
     pub updated_at: NaiveDateTime,
 }
 crate::ser_model!(KqNonCpkOrder);
+
+/// `Cpk::BookWithNonCpkOrder`: `belongs_to :non_cpk_order, foreign_key: [:shop_id, :order_id],
+/// primary_key: [:shop_id, :id], inverse_of: :books_with_composite_primary_key`.
+#[model(table = "cpk_books", key = (author_id, id))]
+#[belongs_to(non_cpk_order: KqNonCpkOrder, foreign_key = (shop_id, order_id), primary_key = (shop_id, id), inverse_of = books_with_composite_primary_key)]
+pub struct KqBookWithNonCpkOrder {
+    pub author_id: i32,
+    pub id: i32,
+    pub title: Option<String>,
+    pub revision: Option<i32>,
+    pub order_id: Option<i64>,
+    pub shop_id: Option<i32>,
+}
+crate::ser_model!(KqBookWithNonCpkOrder);
 
 /// `Cpk::NonCpkBook`: `belongs_to :non_cpk_order, foreign_key: [:order_id]` (one column of the
 /// order's own `id`), over the composite-key table `cpk_books`.

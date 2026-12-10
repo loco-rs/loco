@@ -427,6 +427,10 @@ pub struct ExtPost {
 crate::ser_model!(ExtPost);
 
 /// `ProjectsAssociationExtension`: `def find_most_recent; order("id DESC").first`.
+#[allow(
+    async_fn_in_trait,
+    reason = "a test-only extension trait implemented and awaited inside this crate; no `Send` bound is needed"
+)]
 pub trait ProjectsExtension {
     async fn find_most_recent<E: loco_orm::Executor>(
         &self,
@@ -449,6 +453,10 @@ impl<R: loco_orm::load::Habtm + Relation<Target = h1::Project>> ProjectsExtensio
 }
 
 /// `ProjectsAssociationExtension2`: `def find_least_recent; order("id ASC").first`.
+#[allow(
+    async_fn_in_trait,
+    reason = "a test-only extension trait implemented and awaited inside this crate; no `Send` bound is needed"
+)]
 pub trait ProjectsExtension2 {
     async fn find_least_recent<E: loco_orm::Executor>(
         &self,
@@ -479,6 +487,10 @@ impl ProjectsCategory for HabtmOf<'_, developer_with_extend_option::projects> {
 }
 
 /// The `find_most_recent` block of `Post.comments`.
+#[allow(
+    async_fn_in_trait,
+    reason = "a test-only extension trait implemented and awaited inside this crate; no `Send` bound is needed"
+)]
 pub trait CommentsExtension {
     async fn find_most_recent<E: loco_orm::Executor>(
         &self,
@@ -500,6 +512,10 @@ impl<R: loco_orm::write::Owns + Relation<Target = F1Comment>> CommentsExtension
 /// The `find_most_recent` block and the `not_again` scope of `Post.comments`, on the relation the
 /// extension is called on (`comments.offset(1).find_most_recent`, `comments.not_again`): a trait
 /// for the query, so it follows the relation through `offset`/`where`/scopes.
+#[allow(
+    async_fn_in_trait,
+    reason = "a test-only extension trait implemented and awaited inside this crate; no `Send` bound is needed"
+)]
 pub trait CommentsQueryExtension: Sized {
     /// `scope :not_again, -> { where("comments.body NOT LIKE '%again%'") }`.
     #[must_use]

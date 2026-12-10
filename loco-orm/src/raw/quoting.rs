@@ -1,0 +1,178 @@
+//! The adapter's public quoting surface (Rails `Quoting`): `quote`, `quote_string`, `type_cast`,
+//! `quote_rational`, and the wide-integer guard. Values are [`Bind`]s; the dialect picks the spelling.
+
+use crate::error::{Dialect, Error, Result};
+use crate::render::ddl;
+use crate::types::Bind;
+
+/// `quote_string`: the text with `'` doubled (no surrounding quotes).
+#[must_use]
+pub fn quote_string(text: &str) -> String {
+    text.replace('\'', "''")
+}
+
+/// `quote_column_name`: `"foo"`, with `"` doubled.
+#[must_use]
+pub fn quote_column_name(name: &str) -> String {
+    ddl::quote(name)
+}
+
+/// `quote_table_name`: `"schema"."t"`, splitting on the first `.`.
+#[must_use]
+pub fn quote_table_name(name: &str) -> String {
+    ddl::quote_table(name)
+}
+
+/// `quote(value)`: the value as a SQL literal. Non-finite floats are the quoted words PostgreSQL
+/// and SQLite both read (`'NaN'`, `'Infinity'`, `'-Infinity'`); a time of day is pinned to
+/// `2000-01-01` (`quoted_time`); a decimal is bare on both dialects (`BigDecimal#to_s("F")`).
+pub fn quote(value: &Bind, dialect: Dialect) -> Result<String> {
+    Ok(match value {
+        Bind::F32(v) if !v.is_finite() => non_finite(f64::from(*v)),
+        Bind::F64(v) if !v.is_finite() => non_finite(*v),
+        Bind::Decimal(d) => d.to_string(),
+        Bind::Time(t) => format!("'2000-01-01 {}'", t.format("%H:%M:%S%.6f")),
+        other => ddl::literal(other, dialect)?,
+    })
+}
+
+fn non_finite(v: f64) -> String {
+    if v.is_nan() {
+        "'NaN'".to_owned()
+    } else if v > 0.0 {
+        "'Infinity'".to_owned()
+    } else {
+        "'-Infinity'".to_owned()
+    }
+}
+
+/// `quote` for an integer of any width. PostgreSQL raises beyond 64 bits unless
+/// `raise_int_wider_than_64bit` is false (`IntegerOutOf64BitRange`); SQLite writes it as is.
+pub fn quote_integer(
+    value: i128,
+    dialect: Dialect,
+    raise_wider_than_64bit: bool,
+) -> Result<String> {
+    let wide = i64::try_from(value).is_err();
+    if wide && dialect == Dialect::Postgres && raise_wider_than_64bit {
+        return Err(Error::ValueOutOfRange {
+            column: None,
+            message: format!("{value} is out of range for 64-bit integer"),
+        });
+    }
+    Ok(value.to_string())
+}
+
+/// `quote(Rational(n, d))`: `n/d`, bare.
+#[must_use]
+pub fn quote_rational(numerator: i64, denominator: i64) -> String {
+    format!("{numerator}/{denominator}")
+}
+
+/// `type_cast(value)`: the value as the driver is handed it. SQLite has no boolean or decimal
+/// type: `true` is `1`, `false` is `0` and a `BigDecimal` is its float; PostgreSQL keeps them.
+#[must_use]
+pub fn type_cast(value: Bind, dialect: Dialect) -> Bind {
+    if dialect != Dialect::Sqlite {
+        return value;
+    }
+    match value {
+        Bind::Bool(b) => Bind::I64(i64::from(b)),
+        Bind::Decimal(d) => d
+            .to_string()
+            .parse::<f64>()
+            .map_or(Bind::Decimal(d), Bind::F64),
+        other => other,
+    }
+}
+
+/// Rails' PostgreSQL `columns_for_distinct(columns, orders)`: each non-blank order expression with
+/// its `ASC`/`DESC` and `NULLS FIRST`/`NULLS LAST` modifiers removed, as `expr AS alias_N`, ahead of
+/// `columns`. PostgreSQL requires every `ORDER BY` expression of a `SELECT DISTINCT` in its list.
+#[must_use]
+pub fn columns_for_distinct(columns: &str, orders: &[&str]) -> String {
+    let mut parts: Vec<String> = orders
+        .iter()
+        .map(|order| strip_order_modifiers(order))
+        .filter(|order| !order.trim().is_empty())
+        .enumerate()
+        .map(|(i, order)| format!("{order} AS alias_{i}"))
+        .collect();
+    parts.push(columns.to_string());
+    parts.join(", ")
+}
+
+/// `gsub(/\s+(?:ASC|DESC)\b/i, "").gsub(/\s+NULLS\s+(?:FIRST|LAST)\b/i, "")`.
+fn strip_order_modifiers(order: &str) -> String {
+    let without_direction = remove_keyword(order, &["ASC", "DESC"], false);
+    remove_keyword(&without_direction, &["FIRST", "LAST"], true)
+}
+
+/// Remove every `\s+WORD\b` (or, with `nulls`, `\s+NULLS\s+WORD\b`) match, ASCII case-insensitive.
+fn remove_keyword(text: &str, words: &[&str], nulls: bool) -> String {
+    let bytes = text.as_bytes();
+    let is_word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_whitespace() {
+            let mut j = i;
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            let mut k = j;
+            let mut ok = true;
+            if nulls {
+                ok = text[k..].len() >= 5 && text[k..k + 5].eq_ignore_ascii_case("NULLS");
+                if ok {
+                    k += 5;
+                    let ws = k;
+                    while k < bytes.len() && bytes[k].is_ascii_whitespace() {
+                        k += 1;
+                    }
+                    ok = k > ws;
+                }
+            }
+            if ok {
+                for w in words {
+                    let end = k + w.len();
+                    if end <= bytes.len()
+                        && text.is_char_boundary(end)
+                        && text[k..end].eq_ignore_ascii_case(w)
+                        && bytes.get(end).is_none_or(|b| !is_word(*b))
+                    {
+                        i = end;
+                        break;
+                    }
+                }
+                if i >= k {
+                    continue;
+                }
+            }
+        }
+        let ch = text[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+/// `table_alias_length`: the longest table alias the dialect accepts (PostgreSQL 63, SQLite 64).
+#[must_use]
+pub const fn table_alias_length(dialect: Dialect) -> usize {
+    match dialect {
+        Dialect::Postgres => 63,
+        _ => 64,
+    }
+}
+
+/// `table_alias_for(name)` with the dialect's alias length: the name cut to `length` bytes (back to
+/// a character boundary) and `.` written as `_`.
+#[must_use]
+pub fn table_alias_for(name: &str, length: usize) -> String {
+    let mut end = length.min(name.len());
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    name[..end].replace('.', "_")
+}

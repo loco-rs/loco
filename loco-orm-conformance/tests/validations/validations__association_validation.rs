@@ -27,14 +27,6 @@ use loco_orm_conformance::ar::vi::{AlwaysValidReply, ViCreateReply, ViReply, ViR
 
 const TOPICS: &[&str] = &["topics"];
 
-fn gap(slug: &str) -> bool {
-    loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, slug)
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            slug,
-        )
-}
-
 /// The four replies of `test_validates_associated_many`; the first and third have no content
 /// unless `$fill`.
 macro_rules! replies {
@@ -219,7 +211,7 @@ async fn validations__association_validation__test_validates_associated_without_
 async fn validations__association_validation__test_validates_presence_of_belongs_to_association_parent_is_new_record(
 ) {
     let cx = Cx::new(&["humans", "interests"]).await;
-    let tx = cx.tx().await;
+    let _tx = cx.tx().await;
     let graph = loco_orm::Graph::create(loco_orm_conformance::ar::dt::DtHuman::new().name("John"))
         .has_many(
             loco_orm_conformance::ar::dt::DtHuman::interests,

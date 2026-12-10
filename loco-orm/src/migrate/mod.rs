@@ -18,6 +18,7 @@
 
 mod blocks;
 mod catalog;
+mod data;
 mod drift;
 mod dump;
 mod files;
@@ -38,6 +39,7 @@ use crate::error::{Dialect, Error, Result};
 pub use crate::ast::ddl::ColType;
 pub use blocks::Reversible;
 pub use catalog::{identifier_limit, index_name};
+pub use data::{DataFuture, DataStep};
 pub use drift::{Drift, DriftKind};
 pub use dump::{DumpOptions, SchemaDump};
 pub use files::{
@@ -59,7 +61,8 @@ pub use schema::{
     UniqueBuilder,
 };
 pub use tasks::{
-    CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile, SchemaFormat,
+    CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile,
+    SchemaFormat, TaskMessage,
 };
 
 use schema::Op;
@@ -395,6 +398,8 @@ struct Planned {
     description: String,
     statements: Vec<String>,
     rebuild: bool,
+    /// Data steps, each with the index of the statement it runs before.
+    data: Vec<(usize, DataStep)>,
 }
 
 /// Resolve and render one migration's operations against the catalog.
@@ -408,7 +413,18 @@ fn plan_entry(
     for op in ops {
         let mut statements = Vec::new();
         let mut rebuild = false;
+        let mut data = Vec::new();
         for step in &op.steps {
+            if let DdlOp::Data { id } = step {
+                let found = op.data.iter().find(|d| d.id == *id).ok_or_else(|| {
+                    Error::Configuration(format!(
+                        "migration {} {}: a data step lost its closure",
+                        entry.version, entry.name
+                    ))
+                })?;
+                data.push((statements.len(), found.clone()));
+                continue;
+            }
             let resolved = catalog.resolve(step, dialect).map_err(|e| match e {
                 Error::Configuration(message) => Error::Configuration(format!(
                     "migration {} {}: {message}",
@@ -425,6 +441,7 @@ fn plan_entry(
             description: op.description(),
             statements,
             rebuild,
+            data,
         });
     }
     Ok(out)

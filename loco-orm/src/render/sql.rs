@@ -84,9 +84,10 @@ impl<D: SqlDialect> SqlBuf<D> {
 
     /// A buffer that writes `IN` lists as literals.
     pub fn inlining() -> Self {
-        let mut buf = Self::default();
-        buf.inline = true;
-        buf
+        Self {
+            inline: true,
+            ..Self::default()
+        }
     }
 
     /// How many binds the statement has so far.
@@ -151,6 +152,14 @@ impl<D: SqlDialect> SqlBuf<D> {
                 self.sql.push_str("CAST(CAST(");
                 D::placeholder(&mut self.sql, n);
                 self.sql.push_str(" AS numeric) AS money)");
+            }
+            // sqlx cannot describe a multirange type, so the text goes in as `text` (D1611).
+            Some(ty) if ty.ends_with("multirange") => {
+                self.sql.push_str("CAST(CAST(");
+                D::placeholder(&mut self.sql, n);
+                self.sql.push_str(" AS text) AS ");
+                self.sql.push_str(ty);
+                self.sql.push(')');
             }
             Some(ty) => {
                 self.sql.push_str("CAST(");
@@ -355,6 +364,14 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
             }
             (Bind::Null(LogicalType::Text), Some(array_type(*element)))
         }
+        Bind::Enum(ty, label) => match dialect {
+            Dialect::Postgres => (Bind::Text(label.clone()), Some(*ty)),
+            _ => (Bind::Text(label.clone()), None),
+        },
+        Bind::Null(LogicalType::Enum(ty)) => match dialect {
+            Dialect::Postgres => (Bind::Null(LogicalType::Text), Some(*ty)),
+            _ => (Bind::Null(LogicalType::Text), None),
+        },
         Bind::Pg(kind, held) => {
             if dialect != Dialect::Postgres {
                 return Err(pg_unsupported(*kind, dialect));
@@ -379,6 +396,8 @@ pub(crate) fn normalise_owned(b: Bind, dialect: Dialect) -> Result<(Bind, Option
         Bind::Array(..)
         | Bind::Null(LogicalType::Array(_))
         | Bind::Pg(..)
+        | Bind::Enum(..)
+        | Bind::Null(LogicalType::Enum(_))
         | Bind::Null(LogicalType::Pg(_))
         | Bind::Unencodable(_)
         | Bind::Held(_) => normalise(&b, dialect),
@@ -402,6 +421,11 @@ fn array_type(element: Element) -> &'static str {
         Element::Double => "double precision[]",
         Element::Text => "text[]",
         Element::Uuid => "uuid[]",
+        Element::NaiveDateTime => "timestamp[]",
+        Element::Timestamp => "timestamptz[]",
+        Element::Decimal => "numeric[]",
+        Element::Json => "jsonb[]",
+        Element::Enum(_, array) => array,
     }
 }
 
@@ -425,7 +449,23 @@ fn array_literal(items: &[Bind]) -> Result<String> {
             }
             Bind::F64(v) => write!(out, "{v:?}"),
             Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
-            Bind::Text(v) => {
+            Bind::Null(_) => write!(out, "NULL"),
+            Bind::Array(_, inner) => write!(out, "{}", array_literal(inner)?),
+            Bind::Decimal(v) => write!(out, "{v}"),
+            Bind::NaiveDateTime(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f")),
+            Bind::Timestamp(v) => write!(out, "\"{}\"", v.format("%Y-%m-%d %H:%M:%S%.6f+00")),
+            Bind::Json(v) => {
+                out.push('"');
+                for c in v.to_string().chars() {
+                    if matches!(c, '"' | '\\') {
+                        out.push('\\');
+                    }
+                    out.push(c);
+                }
+                out.push('"');
+                Ok(())
+            }
+            Bind::Text(v) | Bind::Enum(_, v) => {
                 out.push('"');
                 for c in v.chars() {
                     if matches!(c, '"' | '\\') {

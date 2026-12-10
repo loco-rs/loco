@@ -6,7 +6,6 @@
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::ar::assoc::s2::{content_columns, rails_type};
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :customers, :companies, :subscribers, :price_estimates`.

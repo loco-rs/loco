@@ -20,7 +20,6 @@ use loco_orm_conformance::ar::assoc::z1::{
 };
 use loco_orm_conformance::ar::sc::{CommentRelation, PostsComments};
 use loco_orm_conformance::models::Developer;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -40,10 +39,10 @@ struct Dev<'a>(&'a Developer);
 impl Ser for Dev<'_> {
     fn ser(&self) -> serde_json::Value {
         let mut v = loco_orm_conformance::ser::record(self.0);
-        if let Some(attrs) = v["attributes"].as_object_mut() {
-            if let Some(name) = attrs.remove("first_name") {
-                attrs.insert("last_name".into(), name);
-            }
+        if let Some(attrs) = v["attributes"].as_object_mut()
+            && let Some(name) = attrs.remove("first_name")
+        {
+            attrs.insert("last_name".into(), name);
         }
         v
     }
@@ -59,10 +58,6 @@ impl Ser for Rel<'_> {
             "records": self.0.iter().map(|d| Dev(d).ser()).collect::<Vec<_>>(),
         })
     }
-}
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
 /// `Developer.order(id desc).reverse_order` (the Arel attribute, the `attr => :desc` hash and the
@@ -563,9 +558,7 @@ mod sti {
 mod ds {
     use loco_orm_conformance::ar::assoc::d1::BySalary;
     use loco_orm_conformance::ar::assoc::f1::Comment;
-    use loco_orm_conformance::ar::ds::{
-        BadReference, DsAuthor, DsPerson, FirstPost, SpecialPostDs,
-    };
+    use loco_orm_conformance::ar::ds::{DsAuthor, DsPerson, FirstPost, SpecialPostDs};
     use loco_orm_conformance::prelude::*;
 
     /// `fixtures :authors, :author_addresses, :developers, :projects, :comments, :posts, :people,

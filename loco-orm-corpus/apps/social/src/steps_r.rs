@@ -427,7 +427,7 @@ async fn thread(db: &Db, root: i64, v: i64) -> Option<(Value, i64, i64)> {
         .collect();
     // Replies whose parent is gone (SET NULL) hang off the root.
     for r in rows.iter_mut() {
-        if r.id != root && r.parent.map_or(true, |p| !ids.contains(&p)) {
+        if r.id != root && r.parent.is_none_or(|p| !ids.contains(&p)) {
             r.parent = Some(root);
         }
     }
@@ -449,36 +449,12 @@ pub async fn s09(db: &Db) -> Value {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 10 likers_preview: ROW_NUMBER per post through a CTE (loco-orm has no limit_per_parent yet).
-
-#[model(table = "liker_rank")]
-pub struct LikerRank {
-    #[key]
-    pub like_id: Id<Like>,
-    pub post_id: Id<Post>,
-    pub username: String,
-    pub rn: i64,
-}
+// 10 likers_preview: the three newest likes per post, `limit_per` (D1022).
 
 pub async fn s10(db: &Db) -> Value {
-    let ranked = Query::<LikerRank>::cte(
-        Like::filter(Like::post_id.in_list([pid(1), pid(2), pid(6)]))
-            .join(Like::user)
-            .select((
-                Like::id,
-                Like::post_id,
-                User::username,
-                row_number().over(
-                    Window::new()
-                        .partition_by(Like::post_id)
-                        .order_by((Like::created_at.desc(), Like::id.desc())),
-                ),
-            )),
-    );
-    let rows = ranked
-        .clone()
-        .filter(LikerRank::rn.le(3))
-        .order_by((LikerRank::post_id.asc(), LikerRank::rn.asc()))
+    let rows = Like::filter(Like::post_id.in_list([pid(1), pid(2), pid(6)]))
+        .with(Like::user)
+        .limit_per(Like::post_id, (Like::created_at.desc(), Like::id.desc()), 3)
         .all(db)
         .await
         .unwrap();
@@ -489,7 +465,7 @@ pub async fn s10(db: &Db) -> Value {
             json!(rows
                 .iter()
                 .filter(|r| *r.post_id.get() == id)
-                .map(|r| r.username.clone())
+                .map(|r| r.user().username.clone())
                 .collect::<Vec<_>>()),
         );
     }
@@ -702,25 +678,19 @@ pub async fn s18(db: &Db) -> Value {
 // 19 who_to_follow_counts.
 
 pub async fn s19(db: &Db) -> Value {
+    // The recount is the database's: the counter column against the live count of accepted
+    // follows, per user (`related_count_where`, D1021).
     let popular = User::filter(User::followers_count.ge(100) & User::suspended_at.is_null());
-    let users = popular.clone().all(db).await.unwrap();
-    let ids: Vec<Id<User>> = users.iter().map(|u| u.id).collect();
-    let recount: Vec<(Id<User>, i64)> = Follow::filter(
-        Follow::followee_id.in_list(ids.iter().copied()) & Follow::status.eq(accepted()),
-    )
-    .group_by(Follow::followee_id)
-    .select((Follow::followee_id, count()))
-    .all(db)
-    .await
-    .unwrap();
-    let mismatches = users
-        .iter()
-        .filter(|u| {
-            let n = recount.iter().find(|r| r.0 == u.id).map_or(0, |r| r.1);
-            i64::from(u.followers_count) != n
-        })
-        .count();
-    json!({"users": users.len(), "mismatches": mismatches})
+    let users = popular.clone().count(db).await.unwrap();
+    let mismatches = popular
+        .filter(
+            cast::<i64, _>(User::followers_count)
+                .ne(User::followers.related_count_where(Follow::status.eq(accepted()))),
+        )
+        .count(db)
+        .await
+        .unwrap();
+    json!({"users": users, "mismatches": mismatches})
 }
 
 // ---------------------------------------------------------------------------------------------

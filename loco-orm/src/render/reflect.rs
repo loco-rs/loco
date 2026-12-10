@@ -59,9 +59,9 @@ pub enum Reflect {
     /// PostgreSQL only: one row when the table exists in the named schema. Binds: the schema,
     /// then the table.
     HasTableIn,
-    /// PostgreSQL: foreign tables (`relkind = 'f'`), by name. `None` on SQLite.
+    /// PostgreSQL only: `(foreign_table)` in the current schema, by name.
     ForeignTables,
-    /// PostgreSQL: one row when the bound name is a foreign table. `None` on SQLite.
+    /// PostgreSQL only: one row when the named foreign table exists. Bind: the name.
     HasForeignTable,
     /// One row when the table has an index of this name. Binds: the table, then the index.
     HasIndex,
@@ -131,12 +131,10 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
             concat!(pg_columns!(), " AND a.attname = $2::text ORDER BY c.relname, a.attnum")
         }
         Reflect::Extensions => {
-            // Rails `extensions`: the name, qualified with its schema unless that schema is on
-            // the search path.
-            "SELECT CASE WHEN n.nspname = ANY (current_schemas(false)) THEN e.extname::text \
+            "SELECT CASE WHEN n.nspname = current_schema() THEN e.extname::text \
                          ELSE n.nspname::text || '.' || e.extname::text END \
-             FROM pg_extension e JOIN pg_namespace n ON e.extnamespace = n.oid \
-             WHERE e.extname <> 'plpgsql' ORDER BY 1"
+             FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace \
+             WHERE e.extname <> 'plpgsql' ORDER BY e.extname, n.nspname"
         }
         Reflect::Schemas => {
             "SELECT nspname::text FROM pg_namespace \
@@ -264,14 +262,6 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
             "SELECT 1 FROM information_schema.tables WHERE table_schema = $1::text \
              AND table_type = 'BASE TABLE' AND table_name = $2::text"
         }
-        Reflect::ForeignTables => {
-            "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE n.nspname = current_schema() AND c.relkind = 'f' ORDER BY c.relname"
-        }
-        Reflect::HasForeignTable => {
-            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE n.nspname = current_schema() AND c.relkind = 'f' AND c.relname = $1::text"
-        }
         Reflect::HasIndex => {
             "SELECT 1 FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \
@@ -360,8 +350,6 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
                   (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
         }
         Reflect::HasTableIn
-        | Reflect::ForeignTables
-        | Reflect::HasForeignTable
         | Reflect::Extensions
         | Reflect::Enums
         | Reflect::Schemas

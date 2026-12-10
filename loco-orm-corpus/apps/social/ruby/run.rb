@@ -3,9 +3,8 @@ require "active_record"
 require "json"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, pool: 40, timeout: 5000)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
-ActiveRecord::Base.connection.execute("PRAGMA busy_timeout = 5000")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path)
 
 class User < ActiveRecord::Base; end
 
@@ -30,10 +29,13 @@ end
 
 
 NOW = "2025-07-01 00:00:00.000000"
-ISO = "replace(p.created_at, ' ', 'T') || 'Z'"
+ISO = DIALECT == :postgres ? %q{to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')} : "replace(p.created_at, ' ', 'T') || 'Z'"
+DAY = DIALECT == :postgres ? "to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')" : "substr(created_at, 1, 10)"
+def norm(v) = v == true ? 1 : v == false ? 0 : v
+def bi(cond) = "(CASE WHEN #{cond} THEN 1 ELSE 0 END)"
 
 def q(sql, *binds)
-  ActiveRecord::Base.connection.select_rows(ActiveRecord::Base.sanitize_sql_array([sql, *binds]))
+  ActiveRecord::Base.connection.select_rows(ActiveRecord::Base.sanitize_sql_array([sql, *binds])).map { |r| r.map { |v| norm(v) } }
 end
 
 def vis(p, v)
@@ -41,7 +43,7 @@ def vis(p, v)
   "AND NOT EXISTS (SELECT 1 FROM users a WHERE a.id = #{p}.author_id AND a.suspended_at IS NOT NULL) " \
   "AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = #{v} AND b.blocked_id = #{p}.author_id) " \
   "OR (b.blocker_id = #{p}.author_id AND b.blocked_id = #{v})) " \
-  "AND ((#{p}.visibility = 0 AND NOT EXISTS (SELECT 1 FROM users a WHERE a.id = #{p}.author_id AND a.private = 1)) " \
+  "AND ((#{p}.visibility = 0 AND NOT EXISTS (SELECT 1 FROM users a WHERE a.id = #{p}.author_id AND a.private)) " \
   "OR #{p}.author_id = #{v} " \
   "OR (#{p}.visibility IN (0, 1) AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = #{v} " \
   "AND f.followee_id = #{p}.author_id AND f.status = 'accepted')) " \
@@ -70,8 +72,8 @@ def home_page(v, limit, cursor)
   cur = cursor ? " AND (t.created_at < ? OR (t.created_at = ? AND t.post_id < ?))" : ""
   binds = cursor ? [cursor[0], cursor[0], cursor[1]] : []
   sql = "SELECT p.id, u.username, p.body, #{ISO}, p.repost_of_id, p.quote_of_id, p.likes_count, " \
-        "(EXISTS (SELECT 1 FROM likes l WHERE l.user_id = #{v} AND l.post_id = p.id)) " \
-        "+ 2 * (EXISTS (SELECT 1 FROM posts rp WHERE rp.author_id = #{v} AND rp.repost_of_id = p.id AND rp.deleted_at IS NULL)) " \
+        "#{bi("EXISTS (SELECT 1 FROM likes l WHERE l.user_id = #{v} AND l.post_id = p.id)")} " \
+        "+ 2 * #{bi("EXISTS (SELECT 1 FROM posts rp WHERE rp.author_id = #{v} AND rp.repost_of_id = p.id AND rp.deleted_at IS NULL)")} " \
         "FROM timeline_entries t JOIN posts p ON p.id = t.post_id JOIN users u ON u.id = p.author_id " \
         "WHERE t.user_id = #{v} AND #{not_muted('p', v)} AND #{vis_full('p', v)}#{cur} " \
         "ORDER BY t.created_at DESC, t.post_id DESC LIMIT #{limit + 1}"
@@ -204,7 +206,7 @@ end
 STEPS["10"] = lambda do
   rows = q("SELECT post_id, username FROM (SELECT l.post_id, u.username, " \
            "ROW_NUMBER() OVER (PARTITION BY l.post_id ORDER BY l.created_at DESC, l.id DESC) AS rn " \
-           "FROM likes l JOIN users u ON u.id = l.user_id WHERE l.post_id IN (1, 2, 6)) WHERE rn <= 3 ORDER BY post_id, rn")
+           "FROM likes l JOIN users u ON u.id = l.user_id WHERE l.post_id IN (1, 2, 6)) t WHERE rn <= 3 ORDER BY post_id, rn")
   [1, 2, 6].to_h { |id| [id.to_s, rows.select { |r| r[0] == id }.map { |r| r[1] }] }
 end
 
@@ -248,23 +250,23 @@ STEPS["16"] = lambda do
 end
 
 STEPS["17"] = lambda do
-  q("SELECT day, n, LAG(n) OVER (ORDER BY day), SUM(n) OVER (ORDER BY day) FROM " \
-    "(SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n FROM posts " \
+  q("SELECT day, n, LAG(n) OVER (ORDER BY day), CAST(SUM(n) OVER (ORDER BY day) AS BIGINT) FROM " \
+    "(SELECT #{DAY} AS day, COUNT(*) AS n FROM posts " \
     "WHERE author_id = 1 AND deleted_at IS NULL AND created_at >= '2025-06-01 00:00:00.000000' " \
-    "AND created_at < '2025-07-01 00:00:00.000000' GROUP BY day) ORDER BY day")
+    "AND created_at < '2025-07-01 00:00:00.000000' GROUP BY day) t ORDER BY day")
     .map { |r| { "day" => r[0], "posts" => r[1], "prev" => r[2], "running" => r[3] } }
 end
 
 STEPS["18"] = lambda do
   q("SELECT id, likes_count, rnk FROM (SELECT p.id, p.likes_count, DENSE_RANK() OVER (ORDER BY p.likes_count DESC) AS rnk " \
     "FROM posts p JOIN users u ON u.id = p.author_id " \
-    "WHERE p.deleted_at IS NULL AND p.visibility = 0 AND u.private = 0 AND u.suspended_at IS NULL " \
-    "AND p.created_at >= '2025-06-24 00:00:00.000000' AND p.created_at < '2025-07-01 00:00:00.000000') " \
+    "WHERE p.deleted_at IS NULL AND p.visibility = 0 AND NOT u.private AND u.suspended_at IS NULL " \
+    "AND p.created_at >= '2025-06-24 00:00:00.000000' AND p.created_at < '2025-07-01 00:00:00.000000') t " \
     "WHERE rnk <= 3 ORDER BY rnk, id").map { |r| { "post_id" => r[0], "likes_count" => r[1], "rank" => r[2] } }
 end
 
 STEPS["19"] = lambda do
-  r = q("SELECT COUNT(*), COALESCE(SUM(u.followers_count <> (SELECT COUNT(*) FROM follows f WHERE f.followee_id = u.id AND f.status = 'accepted')), 0) " \
+  r = q("SELECT COUNT(*), COALESCE(SUM(#{bi("u.followers_count <> (SELECT COUNT(*) FROM follows f WHERE f.followee_id = u.id AND f.status = 'accepted')")}), 0) " \
         "FROM users u WHERE u.followers_count >= 100 AND u.suspended_at IS NULL").first
   { "users" => r[0], "mismatches" => r[1] }
 end
@@ -299,7 +301,7 @@ def xi(sql, *binds) # INSERT: returns affected rows
 end
 
 def v(sql, *binds)
-  c.select_value(ActiveRecord::Base.sanitize_sql_array([sql, *binds]))
+  norm(c.select_value(ActiveRecord::Base.sanitize_sql_array([sql, *binds])))
 end
 
 def in_tx
@@ -310,8 +312,8 @@ rescue ActiveRecord::RecordNotUnique
   { "error" => "unique_violation" }
 rescue ActiveRecord::StatementInvalid => e
   m = e.message
-  label = if m.include?("CHECK constraint") then "check_violation"
-          elsif m.include?("FOREIGN KEY") then "foreign_key_violation"
+  label = if m.include?("CHECK constraint") || m.include?("check constraint") then "check_violation"
+          elsif m.include?("FOREIGN KEY") || m.include?("foreign key constraint") then "foreign_key_violation"
           else raise end
   { "error" => label }
 end
@@ -351,9 +353,9 @@ def follow(a, b)
   x("INSERT INTO follows (follower_id, followee_id, status, accepted_at, created_at) VALUES (#{a},#{b},'accepted','#{NOW}','#{NOW}')")
   bump_follow_counters(a, b)
   notify(b, a, "follow")
-  added = x("INSERT OR IGNORE INTO timeline_entries (user_id, post_id, author_id, created_at) " \
+  added = x("INSERT INTO timeline_entries (user_id, post_id, author_id, created_at) " \
             "SELECT #{a}, p.id, p.author_id, p.created_at FROM posts p WHERE p.author_id = #{b} AND #{vis_full('p', a)} " \
-            "ORDER BY p.created_at DESC, p.id DESC LIMIT 20")
+            "ORDER BY p.created_at DESC, p.id DESC LIMIT 20 ON CONFLICT DO NOTHING")
   ["accepted", added]
 end
 
@@ -397,10 +399,9 @@ def create_post(author, body, reply_to, repost_of, vis)
     root, parent_author = row
   end
   lit = ->(o) { o.nil? ? "NULL" : o.to_s }
-  x("INSERT INTO posts (author_id, body, reply_to_id, root_id, repost_of_id, quote_of_id, visibility, likes_count, replies_count, reposts_count, deleted_at, edited_at, created_at, updated_at) " \
-    "VALUES (#{author}, #{body ? '?' : 'NULL'}, #{lit.call(reply_to)}, #{lit.call(root)}, #{lit.call(repost_of)}, NULL, #{vis}, 0, 0, 0, NULL, NULL, '#{NOW}', '#{NOW}')",
-    *(body ? [body] : []))
-  pid = v("SELECT last_insert_rowid()").to_i
+  pid = v("INSERT INTO posts (author_id, body, reply_to_id, root_id, repost_of_id, quote_of_id, visibility, likes_count, replies_count, reposts_count, deleted_at, edited_at, created_at, updated_at) " \
+    "VALUES (#{author}, #{body ? '?' : 'NULL'}, #{lit.call(reply_to)}, #{lit.call(root)}, #{lit.call(repost_of)}, NULL, #{vis}, 0, 0, 0, NULL, NULL, '#{NOW}', '#{NOW}') RETURNING id",
+    *(body ? [body] : [])).to_i
   tags, names = body ? parse_text(body) : [[], []]
   tags.each do |t|
     x("INSERT INTO hashtags (name, posts_count, created_at) VALUES (?, 0, '2025-07-01 00:00:00.000000') ON CONFLICT(name) DO NOTHING", t)
@@ -663,7 +664,7 @@ def race(n)
     Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do |conn|
         # A busy wait inside SQLite holds the GVL and would stall the writer; wait in Ruby.
-        conn.raw_connection.busy_handler { |n| sleep 0.002; n < 5000 }
+        conn.raw_connection.busy_handler { |n| sleep 0.002; n < 5000 } if conn.raw_connection.respond_to?(:busy_handler)
         m.synchronize do
           ready += 1
           cv.broadcast if ready == n

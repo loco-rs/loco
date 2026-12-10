@@ -673,7 +673,7 @@ async fn table() -> Mig {
          payload json DEFAULT '{}', with_defaults json DEFAULT '{\"list\":[]}', settings json)"
     } else {
         "CREATE TABLE json_data_type (id bigserial PRIMARY KEY, payload jsonb DEFAULT '{}', \
-         with_defaults jsonb DEFAULT '{\"list\":[]}', settings jsonb, objects jsonb)"
+         with_defaults jsonb DEFAULT '{\"list\":[]}', settings jsonb, objects jsonb[])"
     };
     m.execute(ddl)
         .await
@@ -1131,6 +1131,33 @@ async fn adapters__sqlite3__json__test_default_before_type_cast() {
 }
 
 #[tokio::test]
+async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let m = table().await;
+    let model = BmcLenientJsonData::new().create(m.db()).await.unwrap();
+    m.execute("UPDATE json_data_type SET payload = '---'")
+        .await
+        .unwrap_or_else(|e| panic!("update: {e}"));
+    let model = BmcLenientJsonData::find(model.id, m.db()).await.unwrap();
+    let payload = model.payload.clone().unwrap();
+    // `payload_before_type_cast`.
+    check("L35", &payload.raw);
+    // `assert_error_reported(JSON::ParserError) { assert_nil model.payload }`: the load does not
+    // fail, the document is `None`, and there is no error reporter, so the report is the
+    // `None` itself.
+    check("L36", &payload.value.is_none());
+    let model = model
+        .change()
+        .payload(LenientJson::new(serde_json::json!("no longer invalid")))
+        .update(m.db())
+        .await
+        .unwrap();
+    check("L41", &model.payload.unwrap().value.unwrap());
+}
+
+#[tokio::test]
 async fn adapters__postgresql__json__test_noname_columns_of_different_types() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
@@ -1147,4 +1174,32 @@ async fn adapters__postgresql__json__test_noname_columns_of_different_types() {
     .unwrap_or_else(|e| panic!("raw: {e}"));
     let rows: Vec<_> = rows.into_iter().map(|(a, b)| (a.0, b)).collect();
     check("L44", &rows);
+}
+
+/// `x = klass.new(objects: ['foo' => 'bar'])`: a `json[]` column holds an array of documents; the
+/// attribute reads the same before saving, after saving and after a reload.
+#[tokio::test]
+async fn adapters__postgresql__json__test_deserialize_with_array() {
+    if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    let m = table().await;
+    let objects = || vec![loco_orm::Json(serde_json::json!({"foo": "bar"}))];
+    let read = |objects: &Option<Vec<loco_orm::Json<serde_json::Value>>>| {
+        objects
+            .as_ref()
+            .map(|v| v.iter().map(|j| j.0.clone()).collect::<Vec<_>>())
+    };
+    let before = Some(objects());
+    check("L35", &read(&before));
+    let draft = BmcJsonArrayData::new().objects(before);
+    let saved = draft
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("save: {e}"));
+    check("L37", &read(&saved.objects));
+    let reloaded = BmcJsonArrayData::find(saved.id, m.db())
+        .await
+        .unwrap_or_else(|e| panic!("reload: {e}"));
+    check("L39", &read(&reloaded.objects));
 }

@@ -2,7 +2,7 @@
 
 Maps to the Rails guide *Active Record Migrations*. Contract: `../../SPEC.md` §10.
 Conventions as in `basics.md`: lines starting with `#` are hidden when rendered, and
-a block marked *Not yet implemented* is the planned API and is not compiled.
+every Rust block is compiled except the one marked as not compiled, with its reason.
 
 Everything here is in `loco_orm::migrate`; a migration file imports
 `loco_orm::migrate::prelude::*`, which brings `Change`, `Schema`, `Migrations`,
@@ -47,7 +47,7 @@ A migration lives in `src/migrations/`, one file per migration, named
 `m<YYYYMMDD>_<HHMMSS>_<name>.rs`; the number is the version. `cargo loco generate
 migration <name>` writes the file and adds it to the list. The list is one macro:
 
-```rust,ignore
+```text
 // src/migrations/mod.rs — not compiled here: the macro declares file modules.
 loco_orm::migrations![
     m20261202_101500_create_authors,
@@ -528,9 +528,9 @@ assert_eq!(
 );
 ```
 
-`Migrations::recorded(version, direction)` gives the same list for one migration.
+`Migrations::recorded(version, direction)` gives the same list for one migration, as `Result<Vec<RecordedOp>>` (an unknown version is an error).
 `RecordedOp::verb()` is the operation's name (`rename_table`), and an operation with no
-inverse is `RecordedOp::Irreversible(op)` (`is_irreversible()`), so a revert of
+inverse is `RecordedOp::Irreversible(op)` (`is_irreversible()`; it is only ever true in the `Down` direction, where an operation is turned into its inverse: `recorded(version, Direction::Up)` lists the operations as written, so none is irreversible there), so a revert of
 `t.remove("name")` shows which column it could not put back. The arguments are plain
 data: a `CreateTable` carries a `TableSpec` (its `ColumnSpec`s, with a `ColumnType`
 each, `IndexSpec`s, `ForeignKeySpec`s and `CheckSpec`s; `column(name)` finds one), and
@@ -673,7 +673,7 @@ advisory lock; SQLite takes the write lock per migration. Waiting longer than
 ## 7. Checking a model against its table
 
 `db.check_schema::<Book>()` compares the model's columns with the live table and
-returns one `Drift` per difference: `table`, `column`, a `DriftKind` and a sentence.
+returns one `Drift` per difference: `table`, `column` (an `Option<String>`: a missing table has none), a `DriftKind` (`loco_orm::migrate::DriftKind`) and a sentence.
 
 | `DriftKind` | Meaning |
 |---|---|
@@ -736,7 +736,7 @@ suffix)` say whether the `ar_internal_metadata` table is kept and what it is cal
 `db.schema()` is a `SchemaReader`. It answers by typed column or by table name:
 `schema.column_of(Post::title)`, `primary_key_of`, `table_exists_of`, `foreign_keys_of`,
 `check_constraints_of`, `foreign_key_exists_of(Post::author_id)` and `index_exists_of(Post::slug)`
-(an index on exactly that one column) for a model; `index_name_exists("by_slug")`,
+(an index on exactly that one column) for a model; `index_name_exists("posts", "by_slug")` (table, then index name),
 `data_sources()` (tables, then views) and `virtual_tables()` (SQLite; empty elsewhere) by name.
 What it reads is typed: a `DbColumn` (`default_bool()` for a boolean literal, `default_expression()`
 for one like `now()`), a `DbForeignKey` (a composite key has several `columns`; its `DbAction` is
@@ -794,8 +794,36 @@ contains an operation with no inverse.
 
 ## 9. Not covered
 
-- Schema dumps (`schema.rb` / `structure.sql`): not yet implemented — planned
-  (deferred: schema-dump). The migrations are the schema's source.
-- Data steps inside the operation list (`run`, `run_with_down`): not yet implemented
-  — planned (deferred: migration-data-steps); use `up`/`down` with `execute`.
+- Schema dumps (`schema.rb` / `structure.sql`) are built: see "Dumping and database
+  tasks" (`SchemaDump`, `DumpOptions`, `DatabaseTasks::dump_all`).
+- Data steps inside the operation list (`run`, `run_with_down`) are not built; use
+  `execute` / `execute_with_down` in the operation list, or `up`/`down`.
 - Seeds and engines' migrations belong to the Loco app, not the ORM.
+
+## Schemas, extensions, foreign tables, structure loads
+
+`Schema::rename_schema(from, to)` is `ALTER SCHEMA .. RENAME TO ..` on PostgreSQL; its inverse
+swaps the names, and tables in the schema move with it. The `SchemaReader` answers
+`extension_enabled(name)`, `foreign_tables()` and `foreign_table_exists(name)` (PostgreSQL;
+`false` or empty elsewhere). `structure::load_with(url, path, &StructureLoad)` is `structure::load`
+with `psql` flags and environment; `StructureLoad` carries those options.
+
+## Column types, temporary and unlogged tables, composite types
+
+`ColType` is the logical column type the DSL records (what `create_type` takes for each field).
+`t.timestamp_naive(name)` (and `ColumnBuilder::timestamp_naive`) is `timestamp` without time zone
+whatever `set_datetime_type(DatetimeType::Timestamptz)` says; `datetime_type()` reads that setting
+back, and `DatetimeType::Named("..")` names a custom type. `t.bit_varying_unsized(name)` is `bit varying`
+with no length.
+
+`t.temporary()` makes `CREATE TEMPORARY TABLE`; `t.unlogged()` makes `CREATE UNLOGGED TABLE` on
+PostgreSQL. `set_create_unlogged_tables(true)` makes every non-temporary `create_table` unlogged, and
+`create_unlogged_tables()` reads it back.
+
+`schema.create_type("address", [("street", ColType::Text)])` creates a PostgreSQL composite type
+(use it with `t.composite(col, "address")`); `schema.drop_type(name, fields)` is its inverse.
+
+`schema.create_domain("custom_money", ColType::Decimal(Some((8, 2))))` creates a PostgreSQL domain
+(`Error::Unsupported` on SQLite); `schema.drop_domain(name, base)` is its inverse. Use the domain as a
+column with `t.composite(col, "custom_money")` (it names any PostgreSQL type); the model field takes the
+base type's Rust type (`Option<Decimal>`), so a domain column reads and writes like its base type.

@@ -11,7 +11,8 @@ area = "adapters"
 ruby = "test_hstore_included_in_extensions"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_disable_enable_hstore"
@@ -20,7 +21,8 @@ area = "adapters"
 ruby = "test_disable_enable_hstore"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_column"
@@ -29,7 +31,8 @@ area = "adapters"
 ruby = "test_column"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_default"
@@ -38,7 +41,8 @@ area = "adapters"
 ruby = "test_default"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_change_table_supports_hstore"
@@ -47,7 +51,8 @@ area = "adapters"
 ruby = "test_change_table_supports_hstore"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_hstore_migration"
@@ -56,7 +61,8 @@ area = "adapters"
 ruby = "test_hstore_migration"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_cast_value_on_write"
@@ -65,7 +71,9 @@ area = "adapters"
 ruby = "test_cast_value_on_write"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "na(R17)"
+decision = "D1809"
+tags = ["d1809:was:deferred(pg-hstore)"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_type_cast_hstore"
@@ -74,7 +82,8 @@ area = "adapters"
 ruby = "test_type_cast_hstore"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_with_store_accessors"
@@ -83,7 +92,8 @@ area = "adapters"
 ruby = "test_with_store_accessors"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_duplication_with_store_accessors"
@@ -92,7 +102,8 @@ area = "adapters"
 ruby = "test_duplication_with_store_accessors"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_yaml_round_trip_with_store_accessors"
@@ -101,7 +112,9 @@ area = "adapters"
 ruby = "test_yaml_round_trip_with_store_accessors"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "na(R09)"
+decision = "D1809"
+tags = ["d1809:was:deferred(pg-hstore)"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_changes_with_store_accessors"
@@ -110,7 +123,8 @@ area = "adapters"
 ruby = "test_changes_with_store_accessors"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_changes_in_place"
@@ -119,7 +133,8 @@ area = "adapters"
 ruby = "test_changes_in_place"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_dirty_from_user_equal"
@@ -128,7 +143,8 @@ area = "adapters"
 ruby = "test_dirty_from_user_equal"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_hstore_dirty_from_database_equal"
@@ -137,7 +153,8 @@ area = "adapters"
 ruby = "test_hstore_dirty_from_database_equal"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_spaces"
@@ -146,7 +163,8 @@ area = "adapters"
 ruby = "test_spaces"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_commas"
@@ -155,7 +173,8 @@ area = "adapters"
 ruby = "test_commas"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_signs"
@@ -164,7 +183,8 @@ area = "adapters"
 ruby = "test_signs"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_various_null"
@@ -173,7 +193,8 @@ area = "adapters"
 ruby = "test_various_null"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_equal_signs"
@@ -182,7 +203,8 @@ area = "adapters"
 ruby = "test_equal_signs"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_parse5"
@@ -191,7 +213,8 @@ area = "adapters"
 ruby = "test_parse5"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_parse6"
@@ -200,7 +223,8 @@ area = "adapters"
 ruby = "test_parse6"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_parse7"
@@ -209,7 +233,8 @@ area = "adapters"
 ruby = "test_parse7"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_rewrite"
@@ -218,7 +243,8 @@ area = "adapters"
 ruby = "test_rewrite"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_select"
@@ -227,7 +253,8 @@ area = "adapters"
 ruby = "test_select"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_array_cycle"
@@ -236,7 +263,8 @@ area = "adapters"
 ruby = "test_array_cycle"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_array_strings_with_quotes"
@@ -245,7 +273,8 @@ area = "adapters"
 ruby = "test_array_strings_with_quotes"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_array_strings_with_commas"
@@ -254,7 +283,8 @@ area = "adapters"
 ruby = "test_array_strings_with_commas"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_array_strings_with_array_delimiters"
@@ -263,7 +293,8 @@ area = "adapters"
 ruby = "test_array_strings_with_array_delimiters"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_array_strings_with_null_strings"
@@ -272,7 +303,8 @@ area = "adapters"
 ruby = "test_array_strings_with_null_strings"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_contains_nils"
@@ -281,7 +313,8 @@ area = "adapters"
 ruby = "test_contains_nils"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_select_multikey"
@@ -290,7 +323,8 @@ area = "adapters"
 ruby = "test_select_multikey"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_create"
@@ -299,7 +333,8 @@ area = "adapters"
 ruby = "test_create"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_nil"
@@ -308,7 +343,8 @@ area = "adapters"
 ruby = "test_nil"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_quotes"
@@ -317,7 +353,8 @@ area = "adapters"
 ruby = "test_quotes"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_whitespace"
@@ -326,7 +363,8 @@ area = "adapters"
 ruby = "test_whitespace"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_backslash"
@@ -335,7 +373,8 @@ area = "adapters"
 ruby = "test_backslash"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_comma"
@@ -344,7 +383,8 @@ area = "adapters"
 ruby = "test_comma"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_arrow"
@@ -353,7 +393,8 @@ area = "adapters"
 ruby = "test_arrow"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_quoting_special_characters"
@@ -362,7 +403,8 @@ area = "adapters"
 ruby = "test_quoting_special_characters"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_multiline"
@@ -371,7 +413,8 @@ area = "adapters"
 ruby = "test_multiline"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_hstore_with_serialized_attributes"
@@ -380,7 +423,9 @@ area = "adapters"
 ruby = "test_hstore_with_serialized_attributes"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "na(R09)"
+decision = "D1809"
+tags = ["d1809:was:deferred(pg-hstore)"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_clone_hstore_with_serialized_attributes"
@@ -389,7 +434,9 @@ area = "adapters"
 ruby = "test_clone_hstore_with_serialized_attributes"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "na(R09)"
+decision = "D1809"
+tags = ["d1809:was:deferred(pg-hstore)"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_schema_dump_with_shorthand"
@@ -398,7 +445,8 @@ area = "adapters"
 ruby = "test_schema_dump_with_shorthand"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "port"
+decision = "D706"
 
 [[test]]
 id = "adapters__postgresql__hstore__test_supports_to_unsafe_h_values"
@@ -407,4 +455,6 @@ area = "adapters"
 ruby = "test_supports_to_unsafe_h_values"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "deferred(pg-hstore)"
+status = "na(R14)"
+decision = "D1809"
+tags = ["d1809:was:deferred(pg-hstore)"]

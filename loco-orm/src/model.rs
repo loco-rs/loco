@@ -611,6 +611,75 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Self::query().filter(condition)
     }
 
+    /// `INNER JOIN` the target of a relation (Rails `Order.joins(:customer)`): `Self::query().join(..)`.
+    fn join<J, I>(relation: J) -> Query<Self, J::Inner, Self::DefaultLoads>
+    where
+        J: crate::query::JoinArg<Self, I>,
+    {
+        Self::query().join(relation)
+    }
+
+    /// `LEFT JOIN` the target of a relation (Rails `left_joins`): `Self::query().left_join(..)`.
+    fn left_join<J, I>(relation: J) -> Query<Self, J::Outer, Self::DefaultLoads>
+    where
+        J: crate::query::JoinArg<Self, I>,
+    {
+        Self::query().left_join(relation)
+    }
+
+    /// Group the rows (Rails `Order.group(:status)`): `Self::query().group_by(..)`.
+    fn group_by<G, I>(keys: G) -> crate::query::Grouped<Self, Self>
+    where
+        G: crate::query::Projection<Self, I>,
+    {
+        Self::query().group_by(keys)
+    }
+
+    /// `SUM(expr)` over every row (Rails `Order.sum(:total)`); `None` over no rows.
+    fn sum<X, I, E>(
+        expr: X,
+        db: &E,
+    ) -> impl Future<Output = Result<Option<<X::Type as crate::expr::Summable>::Sum>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Type: crate::expr::Summable,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().sum(expr, db).await }
+    }
+
+    /// `MIN(expr)` over every row (Rails `minimum(:col)`); `None` over no rows.
+    fn minimum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().minimum(expr, db).await }
+    }
+
+    /// `MAX(expr)` over every row (Rails `maximum(:col)`); `None` over no rows.
+    fn maximum<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<X::Type>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().maximum(expr, db).await }
+    }
+
+    /// `AVG(expr)` over every row as a double (Rails `average(:col)`); `None` over no rows.
+    fn average<X, I, E>(expr: X, db: &E) -> impl Future<Output = Result<Option<f64>>> + Send
+    where
+        X: crate::expr::IntoExpr + Send,
+        X::Type: crate::expr::Summable,
+        X::Scope: crate::scope::Within<Self, I>,
+        E: Executor,
+    {
+        async move { Self::query().average(expr, db).await }
+    }
+
     /// A query that matches nothing and sends no SQL.
     #[must_use]
     fn none() -> Query<Self, Self, Self::DefaultLoads> {
@@ -1016,7 +1085,7 @@ impl Error {
 pub trait Ordered: Model {}
 
 /// A model with a single-column primary key.
-// TODO(spec §2.2): composite keys (`#[model(key = (a, b))]`) and `key = none`.
+// A composite key (`#[model(key = (a, b))]`) or `key = none` model is `Ordered` but not `Keyed`.
 pub trait Keyed: Ordered {
     /// The key type, usually `Id<Self>`.
     type Key: SqlType + Eq + Hash + Debug;
@@ -1514,7 +1583,8 @@ pub trait Record: Keyed {
         crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
     }
 
-    /// Start a changeset for this record.
+    /// Start a changeset for this record. Takes the record by value: `update` returns the
+    /// new one, so read any field you still need from the old record first (or `clone()` it).
     fn change(self) -> Self::Changes<OneRow>
     where
         Self: Writable,
@@ -1522,7 +1592,7 @@ pub trait Record: Keyed {
         Changes::for_record(self).into()
     }
 
-    /// Delete this row.
+    /// Delete this row. Takes the record by value: copy its `id` first if you still need it.
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,
@@ -1884,4 +1954,68 @@ pub struct DelegatedInfo {
     pub foreign_type: &'static str,
     /// The column holding the delegate's key (Rails `foreign_key`).
     pub foreign_key: &'static str,
+}
+
+impl crate::exec::Transaction<'_> {
+    /// Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this
+    /// transaction: a savepoint block with `options` that re-reads `record`'s row `FOR UPDATE`
+    /// (`lock!`) and runs `f` with the savepoint and the row it got back.
+    pub async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        f: F,
+    ) -> std::result::Result<T, Er>
+    where
+        M: Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
+        self.core.check_nested(&options)?;
+        lock_in(&self.core, record, 1, options.is_joinable(), f).await
+    }
+}
+
+impl crate::exec::Savepoint<'_> {
+    /// [`Transaction::with_lock`](crate::exec::Transaction::with_lock) one level in.
+    pub async fn with_lock<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        f: F,
+    ) -> std::result::Result<T, Er>
+    where
+        M: Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
+        self.core.check_nested(&options)?;
+        lock_in(self.core, record, self.depth + 1, options.is_joinable(), f).await
+    }
+}
+
+async fn lock_in<M, F, T, Er>(
+    core: &crate::exec::TxCore,
+    record: &M,
+    depth: u32,
+    joinable: bool,
+    f: F,
+) -> std::result::Result<T, Er>
+where
+    M: Keyed + Send + Sync,
+    F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+    Er: From<Error>,
+{
+    core.savepoint(
+        async |sp: &crate::exec::Savepoint<'_>| {
+            let locked = Query::<M>::new()
+                .for_update()
+                .find(record.key(), sp)
+                .await?;
+            f(sp, locked).await
+        },
+        depth,
+        joinable,
+    )
+    .await
 }

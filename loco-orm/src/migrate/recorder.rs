@@ -28,6 +28,7 @@ fn fold(recorded: RecordedOp, inverse: RecordedOp, target: &str, ops: &[Op]) -> 
         inverse: undo.map(|undo| (inverse, undo.concat())),
         irreversible: false,
         only: None,
+        data: ops.iter().flat_map(|op| op.data.clone()).collect(),
     }
 }
 

@@ -1,12 +1,7 @@
 //! Rows of unit AU (D209) triaged to a known gap (persistence); see GAPS-PP.
 #![allow(non_snake_case)]
 use loco_orm_conformance::ar::au::{InvalidOwner, TouchPet};
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
 
 #[tokio::test]
 async fn timestamp__test_saving_a_new_record_belonging_to_invalid_parent_with_touch_should_not_raise_exception(

@@ -11,7 +11,6 @@
 //! or `has_many_inversing` is `na(R17)` under D110 and has no test here.
 //!
 //! Rows left as `known_gap` have their slug in `research/orm-eval/state/GAPS-PP.md`.
-use crate::common::gap;
 use loco_orm::{has_inverse, inverse_of};
 use loco_orm_conformance::ar::assoc::i1::{
     reflection, AdminAccount, Bulb, Car, Club, Comment, Face, FacePolymorphicHumanRecord, Human,
@@ -593,13 +592,13 @@ async fn wrong_parent_interest(
         .into_iter()
         .find(|i| i.id == interest.id)
         .unwrap();
-    let found_human = found
+
+    found
         .related(Interest::human)
         .first(tx)
         .await
         .unwrap()
-        .unwrap();
-    found_human
+        .unwrap()
 }
 
 #[tokio::test]
@@ -627,4 +626,84 @@ async fn associations__inverse_associations__test_or_does_not_set_inverse_when_i
     let mut shown = loco_orm_conformance::ser::Ser::ser(&human);
     shown["attributes"]["add_callback_called"] = serde_json::json!(false);
     check("L887", &shown);
+}
+
+/// `with_automatic_scope_inversing(contacts, company)`: an inverse is declared here, so the
+/// block is the declaration (D246, D1200).
+#[tokio::test]
+async fn associations__inverse_associations__test_has_many_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically(
+) {
+    use loco_orm_conformance::ar::assoc::ri::{Company, SpecialContract};
+    let _cx = Cx::new(&[]).await;
+    // L122 `assert contacts_reflection.scope`; L123 `assert_not company_reflection.scope`.
+    if !RelationInfo::describe(Company::special_contracts).scoped {
+        panic!("scope not recorded on the declaration");
+    }
+    check(
+        "L123",
+        &RelationInfo::describe(SpecialContract::company)
+            .scoped
+            .then_some(1),
+    );
+    check("L126", &has_inverse(Company::special_contracts));
+    check("L127", &reflection(inverse_of(Company::special_contracts)));
+    // `company_reflection.inverse_of` is none, so it is not the `special_contracts` reflection.
+    check("L128", &reflection(inverse_of(SpecialContract::company)));
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_has_one_and_belongs_to_with_a_scope_and_automatic_scope_inversing_should_find_inverse_automatically(
+) {
+    use loco_orm_conformance::ar::assoc::ri::{Author, Post};
+    let _cx = Cx::new(&[]).await;
+    // L136 `assert post_reflection.scope`; L137 `assert_not author_reflection.scope`.
+    if !RelationInfo::describe(Author::recent_post).scoped {
+        panic!("scope not recorded on the declaration");
+    }
+    check(
+        "L137",
+        &RelationInfo::describe(Post::author).scoped.then_some(1),
+    );
+    check("L140", &has_inverse(Author::recent_post));
+    check("L141", &reflection(inverse_of(Author::recent_post)));
+    // The inverse of `Post#author` is `Author#post`, not the scoped `recent_post`.
+    check("L142", &reflection(inverse_of(Post::author)));
+}
+
+/// A subscription built through `book.subscriptions` reads its book through the scoped
+/// `belongs_to`, which a book made invisible does not satisfy.
+#[tokio::test]
+async fn associations__inverse_associations__test_has_many_with_scoped_belongs_to_does_not_find_inverse_automatically(
+) {
+    use loco_orm_conformance::ar::assoc::ri::{Book, Subscription};
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    let tlg = loco_orm_conformance::fixtures::books::TLG;
+    // `book.update_attribute(:author_visibility, :invisible)`
+    Book::filter(Book::id.eq(Id::new(tlg)))
+        .change()
+        .author_visibility(Some(1))
+        .update_all(&tx)
+        .await
+        .unwrap();
+    let book = Book::find(tlg, &tx).await.unwrap();
+    let sub = book
+        .assoc(Book::subscriptions)
+        .build(Subscription::new())
+        .create(&tx)
+        .await
+        .unwrap();
+    let read = |sub: &Subscription| sub.related(Subscription::book).first(&tx);
+    check("L150", &read(&sub).await.unwrap().map(|b| b.id));
+    // L155 `assert_not subscription_reflection.scope`; L156 `assert book_reflection.scope`.
+    check(
+        "L155",
+        &RelationInfo::describe(Book::subscriptions)
+            .scoped
+            .then_some(1),
+    );
+    if !RelationInfo::describe(Subscription::book).scoped {
+        panic!("scope not recorded on the declaration");
+    }
+    check("L159", &read(&sub).await.unwrap().map(|b| b.id));
 }

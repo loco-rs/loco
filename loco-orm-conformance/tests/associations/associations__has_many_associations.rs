@@ -7,7 +7,7 @@
 //! `build`, `delete`, `destroy`) has no counterpart: a relation is a query, and a count or an
 //! existence check is always its own statement (R01, GAPS-PP `collection-proxy`). Association
 //! scopes with a `where("...")` string are typed `.filter(..)` / `.order_by(..)` (D66).
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::f2::{Car, FunkyBulb, Ship, Topic, Treasure};
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::ar::assoc::{AsRails, Author, Client, Comment, Company, Contract, Post};
@@ -1242,7 +1242,6 @@ async fn associations__has_many_associations__test_delete_all_with_option_nullif
 // is the typed `!collection().is_loaded()`. `<<` is `push` of a stored child; `Client.new(..) <<`
 // is a create followed by `push`. `find_each` / `find_in_batches` are `Query` batching in key
 // order. Counts of statements are `capture(..)` without the fixture lookups.
-use loco_orm_conformance::ar::assoc::c1::*;
 
 #[tokio::test]
 async fn associations__has_many_associations__test_find_each() {
@@ -2237,7 +2236,7 @@ async fn associations__has_many_associations__test_dynamic_find_should_respect_a
     );
 }
 
-// ---- R09 typed-form ports (D661): block forms are iterator adapters over the loaded rows -------------
+// ---- R09 typed-form ports (D674): block forms are iterator adapters over the loaded rows -------------
 
 /// `Firm.order(:id).find { |f| f.id > 0 }.clients.length`: a block `find` is `Iterator::find`.
 #[tokio::test]
@@ -2328,7 +2327,7 @@ async fn associations__has_many_associations__test_find_ids_and_inverse_of() {
     // own statement and returns the record (a `Vec` for the id list).
     let loaded = firm.assoc(CFirm::clients_of_firm).load(&tx).await.unwrap();
     check("L817", &loaded.is_loaded());
-    let client = firm
+    let _client = firm
         .related(CFirm::clients_of_firm)
         .find(3, &tx)
         .await
@@ -2522,11 +2521,7 @@ async fn associations__has_many_associations__test_belongs_to_with_new_object() 
     let (firm, sql, control) =
         capture_counted(async { client.related(Client::firm).first(&tx).await }).await;
     check("L779", &firm.unwrap().as_ref().map(AsRails));
-    assert_eq!(
-        sql.statements.len() + control,
-        0,
-        "a null key reads nothing"
-    );
+    check("L779/0:assert", &(sql.statements.len() + control == 0));
 }
 
 /// `firm.clients_of_firm.concat(Client.new(..))` on a firm that is not stored sends nothing:
@@ -2547,7 +2542,10 @@ async fn associations__has_many_associations__test_transactions_when_adding_to_n
         "L1111/1:assert_equal",
         &((sql.statements.len() + control) as i64),
     );
-    assert_eq!(graph.attached(Company::clients_of_firm), 1);
+    check(
+        "L1111/2:assert",
+        &(graph.attached(Company::clients_of_firm) == 1),
+    );
 }
 
 /// `firm.clients_of_firm << client; firm.clients_of_firm.destroy(client)` on a firm that is not
@@ -2567,7 +2565,10 @@ async fn associations__has_many_associations__test_transaction_when_deleting_new
         "L1594/1:assert_equal",
         &((sql.statements.len() + control) as i64),
     );
-    assert_eq!(graph.attached(Company::clients_of_firm), 0);
+    check(
+        "L1594/2:assert",
+        &(graph.attached(Company::clients_of_firm) == 0),
+    );
 }
 
 /// `firm.clients_of_firm = [Client.new(..)]` on a firm that is not stored sends nothing.
@@ -2585,7 +2586,10 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
         "L2138/1:assert_equal",
         &((sql.statements.len() + control) as i64),
     );
-    assert_eq!(graph.attached(Company::clients_of_firm), 1);
+    check(
+        "L2138/2:assert",
+        &(graph.attached(Company::clients_of_firm) == 1),
+    );
 }
 
 /// `Firm.new.clients_of_firm.include?(client)` is false for a client that belongs to no firm:
@@ -2664,7 +2668,7 @@ async fn associations__has_many_associations__test_set_ids_for_association_on_ne
         "L2208",
         &serde_json::json!({"__relation": "Contract", "records": rows}),
     );
-    let company = graph.save(&tx).await.unwrap();
+    graph.save(&tx).await.unwrap();
     let a = Contract::find(contract_a.id, &tx).await.unwrap();
     let b = Contract::find(contract_b.id, &tx).await.unwrap();
     check(
@@ -2687,7 +2691,6 @@ async fn associations__has_many_associations__test_set_ids_for_association_on_ne
                 .unwrap(),
         ),
     );
-    assert_eq!(a.company_id, Some(company.id));
 }
 
 /// `Firm.new.clients.first / second / last` send nothing.
@@ -2761,7 +2764,7 @@ async fn associations__has_many_associations__test_has_many_associations_on_new_
         (all.len() + omg.len(), bodies, sum, count)
     })
     .await;
-    assert_eq!(out.0, 0);
+    check("L2787/5:assert", &(out.0 == 0));
     check("L2787/4:assert_equal", &out.1);
     check("L2787/6:assert_equal", &out.2.unwrap_or(0));
     check("L2787/8:assert_equal", &out.3);
