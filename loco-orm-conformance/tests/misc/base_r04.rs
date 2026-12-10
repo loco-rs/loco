@@ -68,11 +68,11 @@ async fn base__test_find_by_slug_with_array() {
             .map(|s| Id::new(cast::integer(s).unwrap() as _))
             .collect()
     };
-    let found = Topic::find_all(ids(["1-meowmeow", "2-hello"]), &tx)
+    let found = Topic::find_many(ids(["1-meowmeow", "2-hello"]), &tx)
         .await
         .unwrap();
     check("L593", &found);
-    let first = Topic::find_all(ids(["2-hello", "1-meowmeow"]), &tx)
+    let first = Topic::find_many(ids(["2-hello", "1-meowmeow"]), &tx)
         .await
         .unwrap();
     check("L594", &first.first().and_then(|t| t.title.clone()));
