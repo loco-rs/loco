@@ -26,6 +26,12 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 15. [CLAIMED XC 14:48, D1853] Corpus app "replicas": connected_to roles (reading/writing), prevent_writes, replica lag tolerance where Loco has it; whatever multi-db Loco supports, compared with Rails.
 16. [CLAIMED XF 14:43, D1849] default_timezone :local as a per-connection option (bind/decode/arrays/ranges/COPY/literals), code after base merge.
 
+17. [CLAIMED XE 14:50, D1854] Corpus app "migrations": 15+ migrations, live + dumped schema compared after each.
+18. Corpus app "scopes": default_scope (and unscoped/unscope), named scopes with args, scope chaining, merge, rewhere/reorder/reselect, none, extending, scoping blocks where Loco has an equivalent.
+19. Corpus app "json": as_json/to_json/serializable_hash options (only/except/methods/include), JSON columns round trip, ActiveModel::Serializers equivalents in Loco.
+20. Corpus app "counters": counter_cache on create/destroy/reassign/polymorphic, reset_counters, counter_cache with touch, custom counter column names.
+21. Guide claims audit (was item 8): every "Unlike Rails"/"Things that look wrong" sentence checked against Rails; coordinate text edits with XH.
+
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
 - merge CO 19b555acd after verify 122 (drop duplicate D1954 row).
