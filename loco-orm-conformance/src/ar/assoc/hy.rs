@@ -1,7 +1,6 @@
 //! Unit HY (D242): models for the rows ported by the hygiene pass.
 
 use loco_orm::prelude::*;
-use loco_orm::Model;
 
 use crate::ar::assoc::Comment;
 use crate::ar::rq::RqAuthor;
@@ -297,7 +296,6 @@ crate::ser_model!(HyNode);
 /// Models named as Rails names them, so a described relation reads `active_record: "Pirate"`.
 pub mod refl {
     use loco_orm::prelude::*;
-    use loco_orm::Model;
 
     use crate::ar::assoc::a2::{Bird, Parrot, Ship};
     use crate::ar::assoc::e4::Matey;

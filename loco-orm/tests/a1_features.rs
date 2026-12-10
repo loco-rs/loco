@@ -385,11 +385,11 @@ fn snapshots() {
 
 /// ann: posts P1 (rust, orm), P2 (rust), P3 (orm); bob: no posts.
 /// Comments: c1 (bob) and c2 (ann) on P1, c3 (bob) on P2, c4 (ann) on the photo.
+#[allow(dead_code)]
 struct Seed {
     ann: Author,
     bob: Author,
     p1: Post,
-    p2: Post,
     p3: Post,
     rust: Tag,
     photo: Photo,
@@ -443,7 +443,6 @@ async fn seed(db: &Db, dialect: Dialect) -> Result<Seed> {
         ann,
         bob,
         p1,
-        p2,
         p3,
         rust,
         photo,

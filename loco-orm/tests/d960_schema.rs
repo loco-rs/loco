@@ -10,7 +10,6 @@
 )]
 
 use loco_orm::migrate::{Change, Collation, Migrations, Migrator, Schema};
-use loco_orm::pg::*;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
@@ -264,10 +263,7 @@ async fn postgres_schema_features() -> Result<()> {
         "cidr",
         "macaddr",
     ] {
-        assert!(
-            names.iter().any(|n| *n == expected),
-            "{expected} in {names:?}"
-        );
+        assert!(names.contains(&expected), "{expected} in {names:?}");
     }
     clean(&db).await
 }

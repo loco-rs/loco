@@ -1,4 +1,4 @@
-//! Deferred two-row buckets (unit AH): `pg-oid`, `pg-sequence-ops`, `pg-constraint-ddl`.
+//! Deferred two-row buckets (unit AH): `pg-constraint-ddl` (the oid and pk-sequence rows landed in pg_oid.rs / pg_sequences.rs).
 //! These Rails files have no oracle trace (D885), so the behaviour is pinned here and the
 //! manifest rows keep their status. Postgres only; skipped when `ORM_PG_URL` is not set.
 
@@ -13,7 +13,6 @@
 mod common;
 
 use common::F;
-use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm::pg::Oid;
 use loco_orm::prelude::*;

@@ -192,8 +192,8 @@ where
     });
     body().await.unwrap();
     on.store(false, std::sync::atomic::Ordering::SeqCst);
-    let out = log.lock().unwrap().clone();
-    out
+
+    log.lock().unwrap().clone()
 }
 
 fn p(dialect: Dialect, n: usize) -> String {

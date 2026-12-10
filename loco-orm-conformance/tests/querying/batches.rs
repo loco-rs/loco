@@ -5,7 +5,6 @@ use loco_orm_conformance::ar::assoc::l1::{
 };
 use loco_orm_conformance::ar::assoc::q2::Comment;
 use loco_orm_conformance::models::Post;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :subscribers, :developers, :cpk_orders` (`batches_test.rb:10`); the

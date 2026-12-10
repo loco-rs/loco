@@ -216,7 +216,7 @@ async fn reflection__test_includes_accepts_symbols() {
 async fn reflection__test_belongs_to_reflection_with_query_constraints_infers_correct_foreign_key()
 {
     let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
+    let _tx = cx.tx().await;
     let blog = RelationInfo::foreign_key_columns(DtShComment::blog);
     let blog_post = RelationInfo::foreign_key_columns(DtShComment::blog_post);
     check(

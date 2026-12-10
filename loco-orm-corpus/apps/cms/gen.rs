@@ -300,11 +300,6 @@ fn pg(
     }
 }
 
-/// Seed `url` (a `sqlite:` URL whose schema Loco's migrations already created).
-pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
-    seed_with(url, seed, scale, &[]).await
-}
-
 /// SPEC 5.3 shapes, applied to generated rows (id >= 1000) before the counters are recomputed.
 /// Unknown ids are ignored; S.tree.self_ref_50, S.blob.edge 1 MiB, S.rows.large_1e5,
 /// S.str.large_1mb and S.time.* are not applied here.
@@ -1011,7 +1006,8 @@ pub async fn seed_with(
 
     // --- comments (anchors, shapes) ---------------------------------------------------------------
     let c0 = day(2024, 10, 1);
-    let anchors_c: [(i64, &str, i64, Option<i64>, &str, i64); 9] = [
+    type AnchorComment<'a> = (i64, &'a str, i64, Option<i64>, &'a str, i64);
+    let anchors_c: [AnchorComment; 9] = [
         (1, "Post", 1, None, "Reader A", 1),
         (2, "Post", 1, Some(1), "Reader B", 1),
         (3, "Post", 1, Some(2), "Reader A", 1),
@@ -1457,7 +1453,7 @@ pub async fn seed_with(
     let atts_base = 1000i64;
     let n_att = 500i64;
     for i in 0..6000i64 {
-        let id = 1000 + i;
+        let _id = 1000 + i;
         // Zipf-ish: index = floor(len * u^3)
         let u = rng.below(1_000_000) as f64 / 1_000_000.0;
         let (tag, site) = tag_ids[((tag_ids.len() as f64) * u * u * u) as usize];

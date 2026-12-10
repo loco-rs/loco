@@ -548,7 +548,7 @@ fn redundant(rng: &mut Rng, depth: usize) -> SelectAst {
         arm.filter = rng
             .chance(50)
             .then(|| expr_node(rng, depth.saturating_sub(1)));
-        arm.limit = rng.chance(20).then(|| 5);
+        arm.limit = rng.chance(20).then_some(5);
         inner.set_ops.push((random_op(rng), arm));
     }
     let mut ast = SelectAst::new(table, columns);

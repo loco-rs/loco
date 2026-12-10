@@ -93,6 +93,31 @@ fn unscope_sql() {
         r#"SELECT "sc_items"."id", "sc_items"."name", "sc_items"."delta" FROM "sc_items" HAVING "sc_items"."name" = ?"#,
         r#"SELECT "sc_items"."id", "sc_items"."name", "sc_items"."delta" FROM "sc_items" HAVING "sc_items"."name" = $1"#,
     );
+    snap(
+        "grouped unscope having",
+        |d| {
+            Item::query()
+                .group_by(Item::name)
+                .having(Item::name.eq("a"))
+                .unscope(Clause::Having)
+                .records()
+                .to_sql(d)
+        },
+        r#"SELECT "sc_items"."id", "sc_items"."name", "sc_items"."delta" FROM "sc_items" GROUP BY "sc_items"."name""#,
+        r#"SELECT "sc_items"."id", "sc_items"."name", "sc_items"."delta" FROM "sc_items" GROUP BY "sc_items"."name""#,
+    );
+    snap(
+        "unscope Clause::Group",
+        |d| {
+            Item::query()
+                .group_by(Item::name)
+                .unscope(Clause::Group)
+                .records()
+                .to_sql(d)
+        },
+        r#"SELECT "sc_items"."id", "sc_items"."name", "sc_items"."delta" FROM "sc_items""#,
+        r#"SELECT "sc_items"."id", "sc_items"."name", "sc_items"."delta" FROM "sc_items""#,
+    );
 }
 
 #[test]

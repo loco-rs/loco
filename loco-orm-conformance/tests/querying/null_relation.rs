@@ -214,7 +214,7 @@ async fn null_relation__test_async_query_on_null_relation() {
     let tx = cx.tx().await;
     let (rows, sql) = capture(async {
         let mut loading = Developer::query().none().load_async(&tx);
-        loading.get().await.map(Clone::clone)
+        loading.get().await.cloned()
     })
     .await;
     check("L35", &sql.statements.len());

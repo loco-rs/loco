@@ -153,7 +153,7 @@ async fn transactions__test_accessing_raw_connection_materializes_transaction() 
 async fn transactions__test_accessing_raw_connection_disables_lazy_transactions() {
     let cx = Cx::new(FIXTURES).await;
     // `Topic.lease_connection.raw_connection`.
-    cx.db().raw_connection();
+    let _ = cx.db().raw_connection();
     let seen = record_statements(cx.db());
     // `Topic.transaction { }`: an empty block, whose `BEGIN` is no longer put off.
     cx.db()

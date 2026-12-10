@@ -5,7 +5,7 @@
 //! `PRAGMA foreign_keys`): the typed DDL has no trigger switch.
 
 use crate::error::{Dialect, Error, Result};
-use crate::exec::{AsDbError, Executor, Primary};
+use crate::exec::{AsDbError, Primary};
 use crate::migrate::reflect::Reflect;
 use crate::raw;
 
@@ -66,16 +66,14 @@ where
             raw::execute("PRAGMA foreign_keys = ON").run(db).await?;
         }
     }
-    if !switched {
-        if let Err(e) = &outcome {
-            if matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_))) {
+    if !switched
+        && let Err(e) = &outcome
+            && matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_))) {
                 tracing::warn!(
                     "WARNING: unable to disable referential integrity: the role is not a \
                      superuser. Foreign keys stay enforced inside the block."
                 );
             }
-        }
-    }
     outcome
 }
 

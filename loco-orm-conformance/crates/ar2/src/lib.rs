@@ -2,7 +2,7 @@
 //! crate declares them with `#[path]`. Register a new model file in the lowest layer that
 //! holds everything it references. Modules of lower layers are re-exported, so
 //! `crate::ar::assoc::t3` resolves in every layer.
-#![allow(missing_docs)]
+#![allow(missing_docs, unused_imports, async_fn_in_trait)]
 
 pub use loco_orm_conformance_ar1::*;
 
