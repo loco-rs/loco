@@ -10,10 +10,6 @@ error[E0599]: the method `change` exists for struct `Dashboard`, but its trait b
    = note: the following trait bounds were not satisfied:
            `Dashboard: Keyed`
            which is required by `Dashboard: Record`
-           `&Dashboard: Keyed`
-           which is required by `&Dashboard: Record`
-           `&mut Dashboard: Keyed`
-           which is required by `&mut Dashboard: Record`
 note: the trait `Keyed` must be implemented
   --> $WORKSPACE/loco-orm/src/model.rs
    |

@@ -70,7 +70,7 @@ pub(crate) fn validates<R: Relation>() -> bool {
 
 /// One attached record of a relation with `size(..)`: name, min, max, whether it counts (not
 /// marked for destruction).
-pub(crate) type Sized = (&'static str, Option<usize>, Option<usize>, bool);
+pub(crate) type Sized = (&'static str, Option<usize>, Option<usize>, bool, bool);
 
 /// A `belongs_to` relation (emitted by `#[model]`).
 pub trait Parent: Relation {}
@@ -714,6 +714,14 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         }
         self.kids
             .__validate(&mut errors, self.indexed, &mut Vec::new());
+        // `has_many .. presence` on a new owner: something must be attached under the relation.
+        if matches!(self.root, Root::New(_)) {
+            for name in M::PRESENT_RELATIONS {
+                if self.kids.__count(name) == 0 {
+                    errors.push_named(name, ErrorKind::Blank);
+                }
+            }
+        }
         // `size(min, max)` over the records attached to a relation (D221).
         if sized {
             errors.nest_flat(&self.size_failures(&[]));
@@ -733,14 +741,14 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         let mut sizes = Vec::new();
         self.kids.__sizes(&mut sizes);
         let mut done: Vec<&'static str> = Vec::new();
-        for (name, min, max, _) in &sizes {
+        for (name, min, max, _, presence) in &sizes {
             if done.contains(name) {
                 continue;
             }
             done.push(name);
             let attached = sizes
                 .iter()
-                .filter(|(n, _, _, counted)| n == name && *counted)
+                .filter(|(n, _, _, counted, _)| n == name && *counted)
                 .count();
             let stored = rest
                 .iter()
@@ -753,7 +761,12 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 .sum();
             let len = attached + stored.saturating_sub(named);
             if let Some(count) = min.filter(|c| len < *c) {
-                errors.push_named(name, ErrorKind::TooShort { count });
+                // `presence`: an empty association is `blank` (Rails validates_presence_of), not `too_short`.
+                if *presence && len == 0 {
+                    errors.push_named(name, ErrorKind::Blank);
+                } else {
+                    errors.push_named(name, ErrorKind::TooShort { count });
+                }
             } else if let Some(count) = max.filter(|c| len > *c) {
                 errors.push_named(name, ErrorKind::TooLong { count });
             }
@@ -1007,10 +1020,15 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 if skip {
                     values.push((SKIP_VALIDATION, Bind::Bool(true)));
                 }
+                // The graph checked `has_many .. presence` over what it attached.
+                values.push((
+                    crate::validate::CONTEXT,
+                    Bind::I64(crate::model::ATTACHED_BIT.cast_signed()),
+                ));
                 let names: Vec<&'static str> = values
                     .iter()
                     .map(|(name, _)| *name)
-                    .filter(|name| *name != SKIP_VALIDATION)
+                    .filter(|name| *name != SKIP_VALIDATION && *name != crate::validate::CONTEXT)
                     .collect();
                 let stored = insert_in_with::<M, E, Hook<'_, K>>(values, db, &mut hook).await?;
                 saved_of_insert::<M>(&names, stored)
@@ -1151,7 +1169,9 @@ impl ValidationErrors {
         min: Option<usize>,
         max: Option<usize>,
     ) {
-        if let Some(count) = min.filter(|c| len < *c) {
+        if R::PRESENCE && len == 0 {
+            self.push_named(R::NAME, ErrorKind::Blank);
+        } else if let Some(count) = min.filter(|c| len < *c) {
             self.push_named(R::NAME, ErrorKind::TooShort { count });
         } else if let Some(count) = max.filter(|c| len > *c) {
             self.push_named(R::NAME, ErrorKind::TooLong { count });
@@ -1735,7 +1755,7 @@ where
         if R::SIZE_MIN.is_some() || R::SIZE_MAX.is_some() {
             // A record marked for destruction does not count (Rails' LengthValidator).
             let counted = self.child.as_ref().is_some_and(|c| !c.__marked());
-            out.push((R::NAME, R::SIZE_MIN, R::SIZE_MAX, counted));
+            out.push((R::NAME, R::SIZE_MIN, R::SIZE_MAX, counted, R::PRESENCE));
         }
     }
     async fn __rest<E: Executor>(

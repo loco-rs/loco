@@ -14,6 +14,7 @@ mod copy;
 mod postgres;
 #[cfg(feature = "sqlite")]
 mod sqlite;
+pub(crate) mod warnings;
 
 /// Whether the URL names an in-memory SQLite database (one connection only).
 pub(crate) fn is_in_memory(url: &str) -> bool {
@@ -185,6 +186,23 @@ impl Drop for RowCursor {
 const CURSOR_AHEAD: usize = 16;
 
 impl Pool {
+    /// Replace this pool's warning policy and return the previous one. SQLite has no server
+    /// notices, so it keeps nothing and returns the default.
+    pub(crate) fn set_warnings(
+        &self,
+        policy: self::warnings::WarningPolicy,
+    ) -> self::warnings::WarningPolicy {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(_) => self::warnings::WarningPolicy::default(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(_, o) => {
+                let mut slot = o.warnings.lock().unwrap_or_else(|e| e.into_inner());
+                std::mem::replace(&mut *slot, policy)
+            }
+        }
+    }
+
     /// Run a read on one acquired connection and stream its rows (D927). The acquire happens
     /// here, so a pool with no free connection fails now with `PoolTimeout`.
     pub(crate) async fn stream(&self, statement: Statement) -> Result<RowCursor> {
@@ -201,7 +219,10 @@ impl Pool {
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
                 let mut conn = pg_acquire(pool, o).await?;
-                tokio::spawn(async move { postgres::stream_into(&mut *conn, statement, tx).await })
+                let slot = o.warnings.clone();
+                tokio::spawn(async move {
+                    postgres::stream_into(&mut *conn, statement, tx, &slot).await
+                })
             }
         };
         Ok(RowCursor(Cursor::Live { rows, task }))
@@ -219,6 +240,8 @@ pub struct PgOpts {
     pub(crate) lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Column types read for `COPY`, per table (D767); cleared with the schema cache.
     pub(crate) types: std::sync::Arc<postgres::TypeCache>,
+    /// What to do with a server warning (D1987); shared by every handle on the pool.
+    pub(crate) warnings: self::warnings::Slot,
 }
 
 /// A connection that lost its peer, or was cut short by the deadline, is closed on release.
@@ -323,6 +346,7 @@ impl Pool {
                         timeout: config.client_timeout,
                         lost,
                         types: std::sync::Arc::default(),
+                        warnings: std::sync::Arc::default(),
                     },
                 ))
             }
@@ -341,7 +365,7 @@ impl Pool {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch(&mut *conn, statement),
+                    postgres::fetch(&mut *conn, statement, &o.warnings),
                 )
                 .await;
                 discard_if_lost(&mut conn, &out);
@@ -371,7 +395,7 @@ impl Pool {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch(&mut *conn, statement),
+                    postgres::fetch(&mut *conn, statement, &o.warnings),
                 )
                 .await;
                 discard_if_lost(&mut conn, &out);
@@ -390,7 +414,7 @@ impl Pool {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch_first(&mut *conn, statement),
+                    postgres::fetch_first(&mut *conn, statement, &o.warnings),
                 )
                 .await;
                 discard_if_lost(&mut conn, &out);
@@ -420,7 +444,7 @@ impl Pool {
                     let out = bounded(
                         copy_at.timeout,
                         Phase::AutocommitWrite,
-                        postgres::execute(&mut *conn, statement),
+                        postgres::execute(&mut *conn, statement, &copy_at.warnings),
                     )
                     .await;
                     discard_if_lost(&mut conn, &out);
@@ -476,6 +500,15 @@ impl Pool {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
                 let mut held = Vec::new();
+                // A connection that has just finished a statement may still be on its way back to
+                // the pool: wait a moment for it (only when the pool has one open).
+                if pool.size() > 0
+                    && let Ok(Ok(conn)) =
+                        tokio::time::timeout(std::time::Duration::from_millis(100), pool.acquire())
+                            .await
+                {
+                    held.push(conn);
+                }
                 while let Some(conn) = pool.try_acquire() {
                     held.push(conn);
                 }
@@ -486,6 +519,15 @@ impl Pool {
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, _) => {
                 let mut held = Vec::new();
+                // A connection that has just finished a statement may still be on its way back to
+                // the pool: wait a moment for it (only when the pool has one open).
+                if pool.size() > 0
+                    && let Ok(Ok(conn)) =
+                        tokio::time::timeout(std::time::Duration::from_millis(100), pool.acquire())
+                            .await
+                {
+                    held.push(conn);
+                }
                 while let Some(conn) = pool.try_acquire() {
                     held.push(conn);
                 }
@@ -616,7 +658,7 @@ impl Conn {
                 let out = bounded(
                     o.timeout,
                     Phase::BeforeSend,
-                    postgres::fetch(&mut **live(conn)?, statement),
+                    postgres::fetch(&mut **live(conn)?, statement, &o.warnings),
                 )
                 .await;
                 if let (Err(Error::ConnectionLost { .. }), Some(c)) = (&out, conn.as_mut()) {
@@ -649,7 +691,7 @@ impl Conn {
                     bounded(
                         copy_at.timeout,
                         Phase::AutocommitWrite,
-                        postgres::execute(&mut **live(slot)?, statement),
+                        postgres::execute(&mut **live(slot)?, statement, &copy_at.warnings),
                     )
                     .await
                 }
@@ -725,7 +767,7 @@ impl Tx {
                 bounded(
                     o.timeout,
                     Phase::InTransaction,
-                    postgres::fetch(&mut **live(tx)?, statement),
+                    postgres::fetch(&mut **live(tx)?, statement, &o.warnings),
                 )
                 .await
             }
@@ -761,7 +803,7 @@ impl Tx {
                     bounded(
                         copy_at.timeout,
                         Phase::InTransaction,
-                        postgres::execute(&mut **live(slot)?, statement),
+                        postgres::execute(&mut **live(slot)?, statement, &copy_at.warnings),
                     )
                     .await
                 }
@@ -1253,4 +1295,16 @@ mod by_code_tests {
         let e = by_code(Some("1811".into()), "RAISE() fired".into(), Dialect::Sqlite);
         assert_eq!(e.label(), "database");
     }
+}
+
+/// Whether Rails prepares and remembers this statement: a read (`SELECT`, `WITH`). Writes go through
+/// the adapter's `exec_no_cache`: parameters are sent, nothing is kept (D1901).
+pub(crate) fn is_cached_read(sql: &str) -> bool {
+    let head = sql.trim_start();
+    let word: String = head
+        .chars()
+        .take(6)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    word.starts_with("select") || word.starts_with("with")
 }

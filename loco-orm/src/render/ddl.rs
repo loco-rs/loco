@@ -20,9 +20,10 @@ use crate::types::Bind;
 
 const MAX_NAME: usize = 63;
 const SQLITE_TIMESTAMP: &str = "%Y-%m-%d %H:%M:%S%.6f";
-const SQLITE_TIME: &str = "%H:%M:%S%.6f";
+/// Rails' SQLite spelling of a `time` (ActiveModel::Type::Time serialises onto 2000-01-01).
+const SQLITE_TIME: &str = "2000-01-01 %H:%M:%S%.6f";
 
-const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
+pub(super) const fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
     Error::Unsupported { feature, dialect }
 }
 
@@ -264,7 +265,8 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Timestamp(v) => text_literal(&v.format("%Y-%m-%d %H:%M:%S%.6f+00").to_string()),
         Bind::NaiveDateTime(v) => text_literal(&v.format(SQLITE_TIMESTAMP).to_string()),
         Bind::Date(v) => text_literal(&v.format("%Y-%m-%d").to_string()),
-        Bind::Time(v) => text_literal(&v.format(SQLITE_TIME).to_string()),
+        Bind::Time(v) if sqlite => text_literal(&v.format(SQLITE_TIME).to_string()),
+        Bind::Time(v) => text_literal(&v.format("%H:%M:%S%.6f").to_string()),
         Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
         Bind::Json(v) => text_literal(&v.to_string()),
         Bind::Enum(ty, label) if sqlite => {
@@ -393,11 +395,6 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
             format!("{}[]", type_sql(element, Precision::Default, dialect)?)
         }
         ColType::Array(_) => return Err(unsupported("array columns", dialect)),
-        ColType::Raw(declared)
-            if !pg && matches!(declared.as_str(), "serial" | "bigserial" | "smallserial") =>
-        {
-            return Err(unsupported("serial columns", dialect));
-        }
         ColType::Raw(declared) => declared.clone(),
     })
 }
@@ -790,53 +787,34 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
 }
 
 /// An index name, in the schema of its table when the table is `schema.table`: an index
-/// lives next to its table, which a bare name does not find outside the search path.
+/// lives next to its table, which a bare name does not find outside the search path. A name
+/// that already carries its schema (`test_schema.things_Index`, as Rails accepts) is quoted
+/// part by part instead (D1830).
 fn index_ref(table: &str, name: &str) -> String {
+    // Rails' PostgreSQL `remove_index`: a `schema.` prefix on the name counts only when it is the
+    // table's schema (or the table has none); a generated name such as
+    // `index_m2_schema.values_on_value` keeps its dot and takes the table's schema.
+    let table_schema = table.split_once('.').map(|(schema, _)| schema);
+    if let Some((schema, bare)) = name.split_once('.')
+        && table_schema.is_none_or(|t| t == schema)
+    {
+        return format!("{}.{}", quote(schema), quote(bare));
+    }
     match table.split_once('.') {
         Some((schema, _)) => format!("{}.{}", quote(schema), quote(name)),
         None => quote(name),
     }
 }
 
-/// The name `DROP INDEX` uses. PostgreSQL accepts a schema-qualified index name (Rails
-/// `PostgreSQL::SchemaStatements#remove_index`, `schema_statements.rb:570-582`): the schema moves
-/// onto the table when the table has none, and a schema that differs from the table's is refused
-/// (Rails `ArgumentError "Index schema 'x' does not match table schema 'y'"`).
-fn drop_index_target(index: &IndexDef, dialect: Dialect) -> Result<String> {
-    // A name Loco derived from the table and columns (`index_s.things_on_name`) is not one the
-    // caller qualified: Rails reads a schema only from an explicit `name:`.
-    let derived = index
-        .name
-        .starts_with(&format!("index_{}_on_", index.table));
-    if dialect != Dialect::Postgres || derived {
-        return Ok(index_ref(&index.table, &index.name));
-    }
-    let Some((schema, bare)) = index
-        .name
-        .split_once('.')
-        .filter(|(s, b)| !s.is_empty() && !b.is_empty() && !s.contains('"') && !b.contains('"'))
-    else {
-        return Ok(index_ref(&index.table, &index.name));
-    };
-    if let Some((table_schema, _)) = index.table.split_once('.') {
-        if table_schema != schema {
-            return Err(Error::Configuration(format!(
-                "Index schema '{schema}' does not match table schema '{table_schema}'"
-            )));
-        }
-    }
-    Ok(format!("{}.{}", quote(schema), quote(bare)))
-}
-
-fn drop_index(index: &IndexDef, dialect: Dialect) -> Result<String> {
-    let name = drop_index_target(index, dialect)?;
+fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
+    let name = index_ref(&index.table, &index.name);
     let concurrently = if index.concurrently && dialect == Dialect::Postgres {
         "CONCURRENTLY "
     } else {
         ""
     };
     let if_exists = if index.if_exists { "IF EXISTS " } else { "" };
-    Ok(format!("DROP INDEX {concurrently}{if_exists}{name}"))
+    format!("DROP INDEX {concurrently}{if_exists}{name}")
 }
 
 /// `FOREIGN KEY (…) REFERENCES … [ON …] [DEFERRABLE INITIALLY …] [NOT VALID]`.
@@ -1256,7 +1234,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             c = quote(column)
         )],
         DdlOp::AddIndex(index) => create_index_with_comment(index, dialect, index.if_exists)?,
-        DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)?],
+        DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)],
         DdlOp::RenameIndex { from, to } if pg => vec![format!(
             "ALTER INDEX {} RENAME TO {}",
             index_ref(&to.table, from),

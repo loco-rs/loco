@@ -45,18 +45,15 @@ def norm(v):
         m = _TS.match(v)
         if m:
             return m.group(1) + "." + (m.group(2) or "").ljust(6, "0")
-        # D1036: loco keeps a JSON object's key order, AR's text differs; the document is the same.
-        if v[:1] in "{[" and v[-1:] in "}]":
-            try:
-                return json.loads(v)
-            except ValueError:
-                pass
     return v
 
 
 # D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
-SCHED_IDS = {("cms", "cms.37"): ["taggings"],
+SCHED_IDS = {("cms", "cms.37"): ["taggings",
+                                 # D1831: the cms.37 racers that lose burn tag sequence values, so the
+                                 # ids of tags created afterwards depend on scheduling (v123 PG: 1206 vs 1212).
+                                 "tags"],
              # social.32: 32 tasks race to like one post; which user gets which id (and notification id) is scheduling.
              ("social", "32"): ["likes", "notifications"],
              # D976: which of the 32 racing tasks gets which surrogate id depends on scheduling.
@@ -66,6 +63,8 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
+# D1714: M40 also masks reactions.id: PostgreSQL ON CONFLICT DO NOTHING burns a sequence value per ignored racer,
+# so which id the winning row carries depends on how many racers reached the INSERT first.
 # D1118: Loco derives encryption keys with HKDF, Rails with PBKDF2, so the stored ssn ciphertext differs by
 # design (loco-orm/src/encryption.rs). Steps compare the decrypted values and the lookups; only the raw column is masked.
 MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
@@ -74,8 +73,11 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         # email are deterministic and NOT masked: until D1838 (HKDF -> PBKDF2, supersedes D1118) merges, SC15 and the accounts
         # table dump are expected to differ (EXPECTED_DIFF below). When D1838 is in: delete both EXPECTED_DIFF entries.
         "secrets": ({f"SC{i:02}" for i in range(1, 16)}, {"accounts": ["original_email", "pin", "recovery"]}),
+        # XF/D1863: encrypt. Random-IV columns (bio, note, original_email) are masked (D985); the deterministic ones (ssn, email, nick)
+        # are NOT masked: their stored ciphertext differs until D1838, so EN15 and the people table are in EXPECTED_DIFF.
+        "encrypt": ({f"EN{i:02}" for i in range(1, 16)}, {"people": ["bio", "note", "original_email"]}),
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
-                                              "messages": ["seq"], "reactions": ["user_id"]}),
+                                              "messages": ["seq"], "reactions": ["user_id", "id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
         # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.
         # D1353: G46 (pool exhaustion) interleaves its 4 winning transfers the same way.
@@ -256,17 +258,35 @@ def main_pg(a, app_dir, exe, steps, wd):
 # Steps known to differ until a named decision merges. A listed step that differs is printed as XDIFF and does not fail
 # the run; once it matches, the run fails (XPASS) so the entry is removed and the step becomes a normal gate.
 EXPECTED_DIFF = {("secrets", "SC15"): "D1838: deterministic ciphertext (HKDF vs PBKDF2 key derivation)",
+                 ("querylogs", "QL16"): "sqlx sends its own COMMIT / ROLLBACK text, so the query-log comment cannot be added (UPSTREAM.md, known gap query-log-control-statements)",
+                 ("encrypt", "EN15"): "D1838: deterministic ciphertext (HKDF vs PBKDF2 key derivation)",
+                 ("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
                  ("secrets", "table:accounts"): "D1838: deterministic ciphertext columns token, tier, email in the table dump"}
 # XC/D1845: Loco's update_all stamps updated_at, Rails' does not; D1835 removes it. Delete these when D1835 is in.
 # XC/D1848: Rails runs an around callback's after half when an inner before_* halts; Loco's Finish<M> takes the stored
-# row, so it needs a signature change (Finish -> Option<&M>), reported to the coordinator.
+# row, so it needs a signature change (Finish -> Option<&M>).
 EXPECTED_DIFF.update({("callbackhalt", s): "D1848: around after half on an inner halt (Finish<M> signature)" for s in ("H01", "H02", "H03", "H06", "H12")})
 EXPECTED_DIFF.update({("callbacks", s): "D1848: around after half on an inner halt (Finish<M> signature)" for s in ("C08", "C09")})
 EXPECTED_DIFF.update({("bulkops", s): "D1835: update_all stamps updated_at" for s in ("B08", "B10", "B11", "B16")})
 
+# D1831: values in step OUTPUT that are derived from ids handed out after a racy step. commerce
+# 21-23 burn a scheduling-dependent number of order sequence values (D1360), so the order number
+# ("#" + 1000 + id) printed by later steps (39, 40) differs under load; the rest of the output is compared.
+STEP_SUBS = {"commerce": ({"21", "22", "23"}, [(re.compile(r'"number":"#\d+"'), '"number":"#<seq>"')])}
+
+
+def _sub_steps(app, steps, outs):
+    racy, subs = STEP_SUBS.get(app, (set(), []))
+    if not subs or not (racy & set(steps or outs)):
+        return outs
+    for rx, rep in subs:
+        outs = {k: rx.sub(rep, v) if isinstance(v, str) else v for k, v in outs.items()}
+    return outs
+
 
 def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
     bad = 0
+    loco, ar = _sub_steps(a.app, steps, loco), _sub_steps(a.app, steps, ar)
     for s in sorted(set(loco) | set(ar)):
         why = EXPECTED_DIFF.get((a.app, s))
         if why:

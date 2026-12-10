@@ -4,7 +4,7 @@ error[E0277]: column `binary::data` is `Vec<u8>`; it cannot be compared with `{i
 27 |     Binary::filter(Binary::data.eq(0))
    |                                 ^^ expected `Vec<u8>` or an expression of that type
    |
-   = help: the trait `__data_operand<(Binary, _)>` is not implemented for `{integer}`
+   = help: the trait `__data_ordered<_, _>` is not implemented for `{integer}`
 note: required by a bound in `binary::data::eq`
   --> tests/ui/relation_relation__where__test_where_with_integer_for_binary_column.rs:20:1
    |

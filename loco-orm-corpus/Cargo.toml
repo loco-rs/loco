@@ -85,6 +85,7 @@ futures = "0.3"
 loco-orm = { path = "../loco-orm", features = ["sqlite", "postgres"] }
 tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
 serde_json = "1.0.154"
+indexmap = { version = "2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 # gen.rs seeds through raw sqlx so the generator never depends on the ORM under test.
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "postgres"] }
@@ -194,3 +195,55 @@ path = "apps/fleet/src/main.rs"
 [[bin]]
 name = "callbackhalt"
 path = "apps/callbackhalt/src/main.rs"
+
+[[bin]]
+name = "geodata"
+path = "apps/geodata/src/main.rs"
+
+[[bin]]
+name = "reporting"
+path = "apps/reporting/src/main.rs"
+
+[[bin]]
+name = "secrets"
+path = "apps/secrets/src/main.rs"
+
+[[bin]]
+name = "timekeeper"
+path = "apps/timekeeper/src/main.rs"
+
+[[bin]]
+name = "validations"
+path = "apps/validations/src/main.rs"
+
+[[bin]]
+name = "encrypt"
+path = "apps/encrypt/src/main.rs"
+
+[[bin]]
+name = "dirty"
+path = "apps/dirty/src/main.rs"
+
+[[bin]]
+name = "habtm"
+path = "apps/habtm/src/main.rs"
+
+[[bin]]
+name = "querylogs"
+path = "apps/querylogs/src/main.rs"
+
+[[bin]]
+name = "sti"
+path = "apps/sti/src/main.rs"
+
+[[bin]]
+name = "touch"
+path = "apps/touch/src/main.rs"
+
+[[bin]]
+name = "lifecycle"
+path = "apps/lifecycle/src/main.rs"
+
+[[bin]]
+name = "statements"
+path = "apps/statements/src/main.rs"

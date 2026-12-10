@@ -1,4 +1,4 @@
-error[E0277]: expected a `FnOnce(&mut TableBuilder)` closure, found `&str`
+error[E0277]: expected an `FnOnce(&mut TableBuilder)` closure, found `&str`
  --> tests/ui/mig_migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_block.rs:8:33
   |
 8 |     s.drop_table_with("musics", "artists", |t| {

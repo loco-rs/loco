@@ -434,8 +434,188 @@ fn pg_default(raw: &str, ty: &DumpType) -> DumpDefault {
     literal(text, strip(text), ty)
 }
 
+/// A range default as the Rust value that builds it (Rails `type_cast_for_schema` for ranges:
+/// `1...10`, `nil..10`, `-Float::INFINITY..Float::INFINITY`), or `None` when the text is a
+/// shape the DSL has no literal for (the default then stays `default_sql`).
+fn range_literal(kind: &str, body: &str) -> Option<String> {
+    let elem = match kind {
+        "int4range" => "i32",
+        "int8range" => "i64",
+        "numrange" => "loco_orm::Decimal",
+        "daterange" => "loco_orm::Date",
+        "tsrange" => "loco_orm::NaiveDateTime",
+        "tstzrange" => "loco_orm::Timestamp",
+        _ => return None,
+    };
+    let body = body.trim();
+    if body == "empty" {
+        return Some(format!("loco_orm::pg::PgRange::<{elem}>::empty()"));
+    }
+    let lower_inc = match body.chars().next()? {
+        '[' => true,
+        '(' => false,
+        _ => return None,
+    };
+    let upper_inc = match body.chars().last()? {
+        ']' => true,
+        ')' => false,
+        _ => return None,
+    };
+    let inner = body.get(1..body.len() - 1)?;
+    let (lo, hi) = split_bounds(inner)?;
+    let temporal = matches!(kind, "daterange" | "tsrange" | "tstzrange");
+    let infinite = |t: &str| matches!(t, "infinity" | "-infinity");
+    let wrap = temporal
+        && [&lo, &hi]
+            .iter()
+            .any(|b| b.as_deref().is_some_and(infinite));
+    let bound = |text: &Option<String>| -> Option<Option<String>> {
+        let Some(text) = text else { return Some(None) };
+        if wrap && infinite(text) {
+            let v = if text == "infinity" {
+                "Infinity"
+            } else {
+                "NegInfinity"
+            };
+            return Some(Some(format!("loco_orm::pg::Infinitable::{v}")));
+        }
+        let value = bound_value(kind, text)?;
+        Some(Some(if wrap {
+            format!("loco_orm::pg::Infinitable::Finite({value})")
+        } else {
+            value
+        }))
+    };
+    let (lo, hi) = (bound(&lo)?, bound(&hi)?);
+    let elem = if wrap {
+        format!("loco_orm::pg::Infinitable<{elem}>")
+    } else {
+        elem.to_owned()
+    };
+    let range = format!("loco_orm::pg::PgRange::<{elem}>");
+    Some(match (&lo, &hi, lower_inc, upper_inc) {
+        (None, None, ..) => format!("{range}::from(..)"),
+        (Some(a), None, true, _) => format!("{range}::from({a}..)"),
+        (None, Some(b), _, false) => format!("{range}::from(..{b})"),
+        (Some(a), Some(b), true, false) => format!("{range}::from({a}..{b})"),
+        (Some(a), Some(b), true, true) => format!("{range}::from({a}..={b})"),
+        _ => {
+            let edge = |v: &Option<String>, inc: bool| match (v, inc) {
+                (None, _) => "std::ops::Bound::Unbounded".to_owned(),
+                (Some(v), true) => format!("std::ops::Bound::Included({v})"),
+                (Some(v), false) => format!("std::ops::Bound::Excluded({v})"),
+            };
+            format!(
+                "{range}::new({}, {})",
+                edge(&lo, lower_inc),
+                edge(&hi, upper_inc)
+            )
+        }
+    })
+}
+
+/// `1,10` / `"a b","c"` / `,5` as its two bounds, `None` meaning unbounded.
+fn split_bounds(inner: &str) -> Option<(Option<String>, Option<String>)> {
+    let mut parts: Vec<Option<String>> = vec![];
+    let mut cur = String::new();
+    let mut quoted = false;
+    let mut was_quoted = false;
+    for c in inner.chars() {
+        match c {
+            '\\' => return None,
+            '"' => {
+                quoted = !quoted;
+                was_quoted = true;
+            }
+            ',' if !quoted => {
+                parts.push((was_quoted || !cur.is_empty()).then(|| std::mem::take(&mut cur)));
+                was_quoted = false;
+            }
+            c => cur.push(c),
+        }
+    }
+    parts.push((was_quoted || !cur.is_empty()).then_some(cur));
+    let [lo, hi] = <[_; 2]>::try_from(parts).ok()?;
+    Some((lo, hi))
+}
+
+/// One finite bound as a Rust expression, `None` for text the DSL cannot spell.
+fn bound_value(kind: &str, text: &str) -> Option<String> {
+    match kind {
+        "int4range" => text.parse::<i32>().ok().map(|n| format!("{n}_i32")),
+        "int8range" => text.parse::<i64>().ok().map(|n| format!("{n}_i64")),
+        "numrange" => {
+            let (int, frac) = text.split_once('.').unwrap_or((text, ""));
+            let digits = int.strip_prefix('-').unwrap_or(int);
+            if digits.is_empty()
+                || !digits
+                    .chars()
+                    .chain(frac.chars())
+                    .all(|c| c.is_ascii_digit())
+            {
+                return None;
+            }
+            let mantissa: i64 = format!("{int}{frac}").parse().ok()?;
+            Some(format!(
+                "loco_orm::Decimal::new({mantissa}_i64, {})",
+                frac.len()
+            ))
+        }
+        "daterange" => {
+            let (y, m, d) = ymd(text)?;
+            Some(format!(
+                "loco_orm::Date::from_ymd_opt({y}, {m}, {d}).expect(\"date\")"
+            ))
+        }
+        "tsrange" | "tstzrange" => {
+            let text = if kind == "tstzrange" {
+                text.strip_suffix("+00").unwrap_or(text)
+            } else {
+                text
+            };
+            let (date, time) = text.split_once(' ')?;
+            let (y, m, d) = ymd(date)?;
+            let (hms, frac) = time.split_once('.').unwrap_or((time, ""));
+            let mut t = hms.split(':').map(|p| p.parse::<u32>().ok());
+            let (h, mi, s) = (t.next()??, t.next()??, t.next()??);
+            if t.next().is_some() || frac.len() > 6 || !frac.chars().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+            let micros: u32 = if frac.is_empty() {
+                0
+            } else {
+                format!("{frac:0<6}").parse().ok()?
+            };
+            let base = format!(
+                "loco_orm::Date::from_ymd_opt({y}, {m}, {d}).and_then(|d| d.and_hms_micro_opt({h}, {mi}, {s}, {micros})).expect(\"timestamp\")"
+            );
+            Some(if kind == "tstzrange" {
+                format!("{base}.and_utc()")
+            } else {
+                base
+            })
+        }
+        _ => None,
+    }
+}
+
+fn ymd(text: &str) -> Option<(i32, u32, u32)> {
+    let mut p = text.split('-');
+    let out = (
+        p.next()?.parse().ok()?,
+        p.next()?.parse().ok()?,
+        p.next()?.parse().ok()?,
+    );
+    p.next().is_none().then_some(out)
+}
+
 /// A default as literal or SQL, from the text and, if it was a quoted string, its body.
 fn literal(text: &str, quoted: Option<String>, ty: &DumpType) -> DumpDefault {
+    if let (DumpType::Pg(kind), Some(body)) = (ty, &quoted)
+        && let Some(lit) = range_literal(kind, body)
+    {
+        return DumpDefault::Literal(lit);
+    }
     match (ty, quoted) {
         (DumpType::Boolean, _) => match text.trim_matches('\'').to_ascii_lowercase().as_str() {
             "true" | "1" | "t" => DumpDefault::Literal("true".into()),

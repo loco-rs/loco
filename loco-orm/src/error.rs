@@ -109,6 +109,20 @@ pub enum ErrorKind {
     GreaterThanOrEqualTo { count: String },
     /// `range(max)`: above the bound.
     LessThanOrEqualTo { count: String },
+    /// `numericality(greater_than)`: not above the bound (Rails `:greater_than`).
+    GreaterThan { count: String },
+    /// `numericality(less_than)`: not below the bound (Rails `:less_than`).
+    LessThan { count: String },
+    /// `numericality(equal_to)`: not the value (Rails `:equal_to`).
+    EqualTo { count: String },
+    /// `numericality(other_than)`: the forbidden value (Rails `:other_than`).
+    OtherThan { count: String },
+    /// `numericality(odd)`: the number is even.
+    Odd,
+    /// `numericality(even)`: the number is odd.
+    Even,
+    /// `numericality(only_integer)`: a fraction (Rails `:not_an_integer`).
+    NotAnInteger,
     /// `inclusion`: not in the list.
     Inclusion,
     /// `exclusion`: in the list.
@@ -138,9 +152,12 @@ impl ErrorKind {
             Self::TooShort { count } | Self::TooLong { count } | Self::WrongLength { count } => {
                 Some(count.to_string())
             }
-            Self::GreaterThanOrEqualTo { count } | Self::LessThanOrEqualTo { count } => {
-                Some(count.clone())
-            }
+            Self::GreaterThanOrEqualTo { count }
+            | Self::LessThanOrEqualTo { count }
+            | Self::GreaterThan { count }
+            | Self::LessThan { count }
+            | Self::EqualTo { count }
+            | Self::OtherThan { count } => Some(count.clone()),
             _ => None,
         }
     }
@@ -159,11 +176,20 @@ impl ErrorKind {
             Self::WrongLength { .. } => "wrong_length",
             Self::GreaterThanOrEqualTo { .. } => "greater_than_or_equal_to",
             Self::LessThanOrEqualTo { .. } => "less_than_or_equal_to",
+            Self::GreaterThan { .. } => "greater_than",
+            Self::LessThan { .. } => "less_than",
+            Self::EqualTo { .. } => "equal_to",
+            Self::OtherThan { .. } => "other_than",
+            Self::Odd => "odd",
+            Self::Even => "even",
+            Self::NotAnInteger => "not_an_integer",
             Self::Inclusion => "inclusion",
             Self::Exclusion => "exclusion",
             Self::Invalid => "invalid",
             Self::Taken => "taken",
-            Self::Required => "required",
+            // Rails files a required belongs_to as `errors.add(name, :blank, message: :required)`
+            // (associations/builder/belongs_to.rb): the type is `blank`, only the text is "must exist".
+            Self::Required => "blank",
             Self::NotANumber { .. } => "not_a_number",
             Self::Restricted { many: true, .. } => "restrict_dependent_destroy.has_many",
             Self::Restricted { many: false, .. } => "restrict_dependent_destroy.has_one",
@@ -194,6 +220,13 @@ impl ErrorKind {
                 format!("must be greater than or equal to {count}")
             }
             Self::LessThanOrEqualTo { count } => format!("must be less than or equal to {count}"),
+            Self::GreaterThan { count } => format!("must be greater than {count}"),
+            Self::LessThan { count } => format!("must be less than {count}"),
+            Self::EqualTo { count } => format!("must be equal to {count}"),
+            Self::OtherThan { count } => format!("must be other than {count}"),
+            Self::Odd => "must be odd".into(),
+            Self::Even => "must be even".into(),
+            Self::NotAnInteger => "must be an integer".into(),
             Self::Inclusion => "is not included in the list".into(),
             Self::Exclusion => "is reserved".into(),
             Self::Invalid => "is invalid".into(),
@@ -706,6 +739,8 @@ pub enum Error {
     PoolTimeout,
     /// The pool was closed.
     PoolClosed,
+    /// The server raised a warning and the policy is `Raise` (Rails `SQLWarning`, D1987).
+    Warning(Box<Warning>),
     /// Bad URL, bad options, or misuse detected before a statement was sent.
     Configuration(String),
     /// A file could not be read, written or removed (migration files, the schema dump and
@@ -737,6 +772,9 @@ pub enum Error {
     /// (Rails `ActiveRecord::DeleteRestrictionError`, "Cannot delete record because of dependent
     /// `relation`"); the delete did not happen.
     DeleteRestricted { relation: &'static str },
+    /// A string attribute name no column, alias or attribute of the model answers to (Rails
+    /// `ActiveModel::UnknownAttributeError`: "unknown attribute 'x' for Book.").
+    UnknownAttribute { model: &'static str, name: String },
     /// Nested attributes named an id the owner does not have (Rails `RecordNotFound`:
     /// "Couldn't find Ship with ID=1 for Pirate with ID=2").
     NestedNotFound {
@@ -910,11 +948,13 @@ impl Error {
             Self::ConnectionLost { .. } => "connection_lost",
             Self::PoolTimeout => "pool_timeout",
             Self::PoolClosed => "pool_closed",
+            Self::Warning(_) => "warning",
             Self::Configuration(_) => "configuration",
             Self::Io { .. } => "io",
             Self::UnfilteredWrite { .. } => "unfiltered_write",
             Self::TooManyRecords { .. } => "too_many_records",
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
+            Self::UnknownAttribute { .. } => "unknown_attribute",
             Self::InvalidSignature(_) => "invalid_signature",
             Self::NestedNotFound { .. } => "not_found",
             Self::DeleteRestricted { .. } => "delete_restricted",
@@ -958,6 +998,7 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Warning(w) => write!(f, "[loco_orm::Warning] {w}"),
             Self::NotFound { model, lookup: None } => write!(f, "{model}: record not found"),
             // Rails' `RecordNotFound#message` of `find`.
             Self::NotFound { model, lookup: Some(lookup) } => {
@@ -1053,6 +1094,9 @@ impl fmt::Display for Error {
             Self::InvalidSignature(reason) => f.write_str(reason),
             Self::UnknownPrimaryKey { model, table } => {
                 write!(f, "Unknown primary key for table {table} in model {model}.")
+            }
+            Self::UnknownAttribute { model, name } => {
+                write!(f, "unknown attribute '{name}' for {model}.")
             }
             Self::UnfilteredWrite { operation } => write!(
                 f,
@@ -1392,3 +1436,25 @@ mod pluralize_tests {
         }
     }
 }
+
+/// One warning a statement raised.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Warning {
+    /// `WARNING` (or `NOTICE` for the informational level, which no action sees).
+    pub level: String,
+    /// The server's message.
+    pub message: String,
+    /// The class-level SQLSTATE: `01000` for a `WARNING`, `00000` for a `NOTICE`. sqlx 0.9.1
+    /// does not expose the notice's own code, so a subclass such as `01P01` reads as `01000`.
+    pub sqlstate: String,
+    /// The statement that raised it.
+    pub sql: String,
+}
+
+impl std::fmt::Display for Warning {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} ({})", self.message, self.sqlstate)
+    }
+}
+
+impl std::error::Error for Warning {}
