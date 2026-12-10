@@ -167,6 +167,24 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
     );
 }
 
+/// `Person.find(1).posts_with_comments_sorted_by_comment_id.find_by_title(..)`: the dynamic finder is
+/// a typed `find_by` on the ordered, joined through association (D575).
+#[tokio::test]
+async fn associations__has_many_through_associations__test_dynamic_find_should_respect_association_include(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = k::Person::find(1, &tx).await.unwrap();
+    check(
+        "L886",
+        &person
+            .related(k::Person::posts_with_comments_sorted_by_comment_id)
+            .find_by(k::Post::title.eq("Welcome to the weblog"), &tx)
+            .await
+            .unwrap(),
+    );
+}
+
 #[tokio::test]
 async fn associations__has_many_through_associations__test_count_with_include_should_alias_join_table(
 ) {
@@ -1296,25 +1314,4 @@ mod sti {
             .await;
         check("L1459", &joined);
     }
-}
-
-/// `Person.find(1).posts_with_comments_sorted_by_comment_id.find_by_title(..)`: the association
-/// is `includes(:comments).order("comments.id")`; the join must be in the statement or the sort
-/// clause fails. The recorded value is the found post.
-#[tokio::test]
-async fn associations__has_many_through_associations__test_dynamic_find_should_respect_association_include(
-) {
-    use loco_orm_conformance::ar::assoc::t1::hmt::PostComment;
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let person = Person::find(1, &tx).await.unwrap();
-    let post = person
-        .related(Person::posts)
-        .left_join(Post::comments)
-        .filter(Post::title.eq("Welcome to the weblog"))
-        .order_by(PostComment::id)
-        .first(&tx)
-        .await
-        .unwrap();
-    check("L886", &post);
 }
