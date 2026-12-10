@@ -179,10 +179,10 @@ async fn reset_then_save<'a>(tx: &loco_orm::Transaction<'a>, which: usize) -> i6
 
 #[tokio::test]
 async fn fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence() {
-    let cx = Cx::new(&[]).await;
     if !pg_only() {
         return;
     }
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     for which in 0..3 {
         check("L725", &reset_then_save(&tx, which).await);
@@ -191,10 +191,10 @@ async fn fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence() {
 
 #[tokio::test]
 async fn fixtures__test_resets_to_min_pk_with_default_pk_and_sequence() {
-    let cx = Cx::new(&[]).await;
     if !pg_only() {
         return;
     }
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     for which in 0..3 {
         check("L736", &reset_then_save(&tx, which).await);
@@ -205,10 +205,10 @@ async fn fixtures__test_resets_to_min_pk_with_default_pk_and_sequence() {
 async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
     use loco_orm_conformance::models::{Account, Company};
     // `create_fixtures(table)` is the harness's `fixtures :table`; the new row must get max + 1.
-    let cx = Cx::new(&["accounts", "companies"]).await;
     if !pg_only() {
         return;
     }
+    let cx = Cx::new(&["accounts", "companies"]).await;
     let tx = cx.tx().await;
     // The generated `courses` set carries labels only (`college: FIU` is not loadable by the
     // oracle), so the table is loaded from Rails' own YAML.
