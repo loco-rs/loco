@@ -2305,3 +2305,6 @@ Fixed in code (type aliases for `type_complexity`, let-chains, dead code removed
 
 ## D1622 (CO): corpus apps' ruby/loco JSON key order and steps aligned; D1623 (CO): untyped-bind statements get their own cache text
 D1623: sqlx caches prepared statements per connection by SQL text. A `char(n)` key finder bound `text` for a full-width key and untyped (OID 0) for a blank-padded one, so on a pool of several connections the text-typed statement could be reused for the padded value and miss (the PG-tier `legacy` flake, 3/3 sweep runs). `driver/postgres.rs::prepare` appends `/* untyped-params */` to a statement carrying an untyped bind. Test: `sr_char::postgres` (`mixed_widths`) fails without it. `legacy` on PG: 8/8 clean.
+
+## D1624 (CO): commerce PG races 21/23 also mask the ids that follow the racers' orders
+Which racer draws the lower order id/number is scheduling, so `orders.number` and the `id`/`order_id` columns of `line_items`, `order_discounts`, `stock_movements`, `payments` are masked in `corpus_diff.py` RACY for commerce (steps 21/23 only). Before: 1-in-3..8 PG-tier flake; after: 20/20 clean, SQLite 0 diffs. `social` flaked once in the 3-run sweep (`accepted` row 20004) and passed 14 solo runs since; not reproduced, left as is.

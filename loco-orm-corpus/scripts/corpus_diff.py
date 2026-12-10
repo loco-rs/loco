@@ -65,7 +65,11 @@ RACY = {"messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "membersh
         # D672: commerce.21/.23 race guest checkouts for the last unit / one single-use code; which racer's
         # order lands on the winning row (email, idempotency_key) is scheduling, the set of orders is not.
         # D976: commerce.21 races 32 PLACEs for the last unit; the order id is scheduling-dependent too.
-        "commerce": ({"21", "23"}, {"orders": ["id", "email", "idempotency_key"]}),
+        # D1624: which racer draws the lower id (and order number) is scheduling too, so rows that
+        # point at the racers' orders (lines, discounts, movements) are masked on that column.
+        "commerce": ({"21", "23"}, {"orders": ["id", "number", "email", "idempotency_key"],
+                                    "line_items": ["id", "order_id"], "order_discounts": ["order_id"],
+                                    "stock_movements": ["id", "order_id"], "payments": ["id", "order_id"]}),
         # D977: auction R01/R02 race 16 bidders; which bids land (and so counters, lock_version,
         # the winning bid) depends on scheduling. Step output is outcome-independent; tables are masked.
         "auction": ({"R01", "R02"}, {"auctions": ["bids_count", "lock_version", "current_price_cents", "high_bidder_id"],
