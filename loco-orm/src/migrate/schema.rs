@@ -324,6 +324,15 @@ column_types! {
     hstore_array => ColType::Pg(PgKind::HstoreArray);
     /// PostgreSQL `citext`, case-insensitive text (needs the extension).
     citext => ColType::Pg(PgKind::Citext);
+    /// PostgreSQL `ltree`, a label path (needs the extension; Rails `t.ltree`).
+    ltree => ColType::Pg(PgKind::Ltree);
+    /// PostgreSQL `serial` (`integer` drawing from its own `<table>_<column>_seq`; Rails
+    /// `t.serial`, `NOT NULL` unless `.null()`). `Error::Unsupported` on SQLite.
+    serial => ColType::Raw("serial".to_owned());
+    /// PostgreSQL `bigserial` (Rails `t.bigserial`). `Error::Unsupported` on SQLite.
+    bigserial => ColType::Raw("bigserial".to_owned());
+    /// PostgreSQL `smallserial`. `Error::Unsupported` on SQLite.
+    smallserial => ColType::Raw("smallserial".to_owned());
     /// PostgreSQL `tsvector`, a full-text search document.
     tsvector => ColType::Pg(PgKind::Tsvector);
     /// PostgreSQL `tsquery`, a full-text search query.

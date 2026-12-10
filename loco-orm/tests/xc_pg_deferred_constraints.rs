@@ -73,7 +73,10 @@ async fn postgres_deferred_violation_surfaces_at_set_constraints_immediate() {
 
     // test_defer_constraints: ALL deferred.
     let (created, immediate_ok, out) = run(&db, &[]).await;
-    assert!(created, "the insert is accepted while constraints are deferred");
+    assert!(
+        created,
+        "the insert is accepted while constraints are deferred"
+    );
     assert!(!immediate_ok);
     assert!(matches!(out, Err(Error::ForeignKeyViolation(_))), "{out:?}");
 
@@ -103,7 +106,11 @@ async fn postgres_deferred_violation_surfaces_at_set_constraints_immediate() {
             created.map(|_| ())
         })
         .await;
-    assert_eq!(*steps.lock().unwrap(), Some(false), "the insert fails at once");
+    assert_eq!(
+        *steps.lock().unwrap(),
+        Some(false),
+        "the insert fails at once"
+    );
     assert!(matches!(out, Err(Error::ForeignKeyViolation(_))), "{out:?}");
 
     // Nothing was stored by any of the four.

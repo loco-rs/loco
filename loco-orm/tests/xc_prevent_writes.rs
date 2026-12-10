@@ -19,10 +19,12 @@ async fn postgres_cursor_statements_pass_the_guard_but_a_write_does_not() {
         .run(&db)
         .await
         .unwrap();
-    raw::execute("CREATE TABLE xc_pw_ex (id serial primary key, number integer, data varchar(255))")
-        .run(&db)
-        .await
-        .unwrap();
+    raw::execute(
+        "CREATE TABLE xc_pw_ex (id serial primary key, number integer, data varchar(255))",
+    )
+    .run(&db)
+    .await
+    .unwrap();
     raw::execute("INSERT INTO xc_pw_ex (data) VALUES ('a'), ('b')")
         .run(&db)
         .await

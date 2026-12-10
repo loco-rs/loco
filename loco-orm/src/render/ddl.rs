@@ -393,6 +393,11 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
             format!("{}[]", type_sql(element, Precision::Default, dialect)?)
         }
         ColType::Array(_) => return Err(unsupported("array columns", dialect)),
+        ColType::Raw(declared)
+            if !pg && matches!(declared.as_str(), "serial" | "bigserial" | "smallserial") =>
+        {
+            return Err(unsupported("serial columns", dialect));
+        }
         ColType::Raw(declared) => declared.clone(),
     })
 }
@@ -798,7 +803,10 @@ fn index_ref(table: &str, name: &str) -> String {
 /// onto the table when the table has none, and a schema that differs from the table's is refused
 /// (Rails `ArgumentError "Index schema 'x' does not match table schema 'y'"`).
 fn drop_index_target(index: &IndexDef, dialect: Dialect) -> Result<String> {
-    if dialect != Dialect::Postgres {
+    // A name Loco derived from the table and columns (`index_s.things_on_name`) is not one the
+    // caller qualified: Rails reads a schema only from an explicit `name:`.
+    let derived = index.name.starts_with(&format!("index_{}_on_", index.table));
+    if dialect != Dialect::Postgres || derived {
         return Ok(index_ref(&index.table, &index.name));
     }
     let Some((schema, bare)) = index.name.split_once('.').filter(|(s, b)| {

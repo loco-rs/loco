@@ -102,7 +102,12 @@ async fn setup(db: &Db, models: bool) {
     }
     if models {
         // The models carry `Id<_>` (bigint); Rails' `id integer` column is read by reflection only.
-        for t in ["xc_sq.things", "xc_sq.\"things.table\"", "xc_sq.\"Things\"", "xc_sq2.things"] {
+        for t in [
+            "xc_sq.things",
+            "xc_sq.\"things.table\"",
+            "xc_sq.\"Things\"",
+            "xc_sq2.things",
+        ] {
             raw::execute(&format!("ALTER TABLE {t} ALTER COLUMN id TYPE bigint"))
                 .run(db)
                 .await
@@ -232,7 +237,9 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         .to_sql(Dialect::Postgres)
         .unwrap();
     assert!(sql.contains(r#""xc_sq"."things"."name""#), "{sql}");
-    Thing1::new().id(Id::new(1)).name("thing1")
+    Thing1::new()
+        .id(Id::new(1))
+        .name("thing1")
         .email("thing1@localhost")
         .create(&db)
         .await
@@ -248,14 +255,23 @@ async fn schema_qualified_models_where_pluck_and_counts() {
     assert_eq!(names, ["thing1"]);
     let plucked = Thing1::query().select(Thing1::name).all(&db).await.unwrap();
     assert_eq!(plucked, ["thing1"]);
-    raw::execute("DELETE FROM xc_sq.things").run(&db).await.unwrap();
+    raw::execute("DELETE FROM xc_sq.things")
+        .run(&db)
+        .await
+        .unwrap();
 
     // test_classes_with_qualified_schema_name: four models, four tables, counted one by one.
     assert_eq!(Thing1::query().count(&db).await.unwrap(), 0);
     assert_eq!(Thing2::query().count(&db).await.unwrap(), 0);
     assert_eq!(Thing3::query().count(&db).await.unwrap(), 0);
     assert_eq!(Thing4::query().count(&db).await.unwrap(), 0);
-    Thing1::new().id(Id::new(1)).name("thing1").email("e").create(&db).await.unwrap();
+    Thing1::new()
+        .id(Id::new(1))
+        .name("thing1")
+        .email("e")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(
         [
             Thing1::query().count(&db).await.unwrap(),
@@ -265,7 +281,13 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         ],
         [1, 0, 0, 0]
     );
-    Thing2::new().id(Id::new(1)).name("thing1").email("e").create(&db).await.unwrap();
+    Thing2::new()
+        .id(Id::new(1))
+        .name("thing1")
+        .email("e")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(
         [
             Thing1::query().count(&db).await.unwrap(),
@@ -275,8 +297,20 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         ],
         [1, 1, 0, 0]
     );
-    Thing3::new().id(Id::new(1)).name("thing1").email("e").create(&db).await.unwrap();
-    Thing4::new().id(Id::new(1)).name("thing1").email("e").create(&db).await.unwrap();
+    Thing3::new()
+        .id(Id::new(1))
+        .name("thing1")
+        .email("e")
+        .create(&db)
+        .await
+        .unwrap();
+    Thing4::new()
+        .id(Id::new(1))
+        .name("thing1")
+        .email("e")
+        .create(&db)
+        .await
+        .unwrap();
     assert_eq!(
         [
             Thing1::query().count(&db).await.unwrap(),
@@ -286,6 +320,12 @@ async fn schema_qualified_models_where_pluck_and_counts() {
         ],
         [1, 1, 1, 1]
     );
-    raw::execute("DROP SCHEMA xc_sq CASCADE").run(&db).await.unwrap();
-    raw::execute("DROP SCHEMA xc_sq2 CASCADE").run(&db).await.unwrap();
+    raw::execute("DROP SCHEMA xc_sq CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
+    raw::execute("DROP SCHEMA xc_sq2 CASCADE")
+        .run(&db)
+        .await
+        .unwrap();
 }
