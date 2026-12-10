@@ -1269,7 +1269,8 @@ pub trait Compare: IntoExpr {
             (Bound::Unbounded, Bound::Unbounded) => Node::Const(true),
             // Rails `RangeHandler`: a range whose both ends are infinite is every row (`1=1`).
             (Bound::Included(lo), Bound::Included(hi))
-                if infinite_bind(&lo.clone().into_bind()) && infinite_bind(&hi.clone().into_bind()) =>
+                if infinite_bind(&lo.clone().into_bind())
+                    && infinite_bind(&hi.clone().into_bind()) =>
             {
                 // `attribute.not_in([])`, which Arel writes `1=1`.
                 Node::In {

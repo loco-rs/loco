@@ -337,7 +337,9 @@ pub fn bind(b: &Bind) -> Value {
             .map_or(Value::Null, |n| json!(n)),
         // `infinity` in a date or timestamp column is Ruby's `Float::INFINITY`; a finite one is the usual text.
         Bind::Pg(
-            loco_orm::pg::PgKind::Date | loco_orm::pg::PgKind::Timestamp | loco_orm::pg::PgKind::Timestamptz,
+            loco_orm::pg::PgKind::Date
+            | loco_orm::pg::PgKind::Timestamp
+            | loco_orm::pg::PgKind::Timestamptz,
             held,
         ) => match held.message() {
             "infinity" => float(f64::INFINITY),
