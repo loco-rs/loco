@@ -46,6 +46,8 @@ pub enum LogicalType {
     /// A PostgreSQL-only value type: a range, `hstore`, geometric, `money`, network or
     /// infinite-capable date (D960).
     Pg(crate::pg_value::PgKind),
+    /// A native PostgreSQL enum type, by name (`#[db_enum(native = "mood")]`, D782).
+    Enum(&'static str),
 }
 
 /// The element type of an array column (`Vec<T>`).
@@ -100,6 +102,9 @@ pub enum Bind {
     /// A PostgreSQL-only value (D960): its text literal travels in the [`Held`] message, the
     /// typed Rust value in the [`Held`] payload; it is sent as text under the kind's cast.
     Pg(crate::pg_value::PgKind, Held),
+    /// A label of a native PostgreSQL enum type: sent as text under a cast to the type, and as
+    /// plain text on SQLite (D782).
+    Enum(&'static str, String),
     /// A value that could not be encoded; executing a statement that carries it fails
     /// with `Error::Configuration` before anything is sent.
     Unencodable(String),
@@ -267,6 +272,7 @@ impl Bind {
                 Value::Array(items.iter().map(Self::to_value).collect::<Option<_>>()?)
             }
             Self::Pg(_, held) => Value::Text(held.message().to_owned()),
+            Self::Enum(_, label) => Value::Text(label.clone()),
             Self::Unencodable(_) | Self::Held(_) | Self::Row(_) => return None,
         })
     }

@@ -1395,6 +1395,7 @@ fn bind_of(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Strin
                 .map_err(|e| format!("{e}"))?,
         ),
         L::Text => Bind::Text(scalar_text(value).ok_or_else(|| wrong("text"))?),
+        L::Enum(ty) => Bind::Enum(ty, scalar_text(value).ok_or_else(|| wrong("text"))?),
         L::Bytes => match value {
             // `!binary |` base64, as Rails' binary fixtures are written.
             Yaml::Tagged(t) if t.tag == "!binary" || t.tag == "binary" => Bind::Bytes(

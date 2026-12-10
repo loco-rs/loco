@@ -201,6 +201,11 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::Time(v) => text_literal(&v.format(SQLITE_TIME).to_string()),
         Bind::Uuid(v) => text_literal(&v.hyphenated().to_string()),
         Bind::Json(v) => text_literal(&v.to_string()),
+        Bind::Enum(ty, label) if sqlite => {
+            let _ = ty;
+            text_literal(label)
+        }
+        Bind::Enum(ty, label) => format!("{}::{ty}", text_literal(label)),
         Bind::Pg(kind, _) if sqlite => return Err(unsupported(kind.feature(), dialect)),
         Bind::Pg(kind, held) => format!("{}::{}", text_literal(held.message()), kind.cast()),
         Bind::Array(..) if sqlite => return Err(unsupported("array columns", dialect)),

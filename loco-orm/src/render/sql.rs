@@ -355,6 +355,14 @@ pub(crate) fn normalise(b: &Bind, dialect: Dialect) -> Result<(Bind, Option<&'st
             }
             (Bind::Null(LogicalType::Text), Some(array_type(*element)))
         }
+        Bind::Enum(ty, label) => match dialect {
+            Dialect::Postgres => (Bind::Text(label.clone()), Some(*ty)),
+            _ => (Bind::Text(label.clone()), None),
+        },
+        Bind::Null(LogicalType::Enum(ty)) => match dialect {
+            Dialect::Postgres => (Bind::Null(LogicalType::Text), Some(*ty)),
+            _ => (Bind::Null(LogicalType::Text), None),
+        },
         Bind::Pg(kind, held) => {
             if dialect != Dialect::Postgres {
                 return Err(pg_unsupported(*kind, dialect));
@@ -379,6 +387,8 @@ pub(crate) fn normalise_owned(b: Bind, dialect: Dialect) -> Result<(Bind, Option
         Bind::Array(..)
         | Bind::Null(LogicalType::Array(_))
         | Bind::Pg(..)
+        | Bind::Enum(..)
+        | Bind::Null(LogicalType::Enum(_))
         | Bind::Null(LogicalType::Pg(_))
         | Bind::Unencodable(_)
         | Bind::Held(_) => normalise(&b, dialect),

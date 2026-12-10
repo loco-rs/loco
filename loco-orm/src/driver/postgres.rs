@@ -143,7 +143,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                 LogicalType::Time => query.bind(None::<Time>),
                 LogicalType::Uuid => query.bind(None::<Uuid>),
                 LogicalType::Json => query.bind(None::<serde_json::Value>),
-                LogicalType::Pg(_) => query.bind(None::<String>),
+                LogicalType::Pg(_) | LogicalType::Enum(_) => query.bind(None::<String>),
                 LogicalType::Array(element) => match element {
                     Element::Bool => query.bind(None::<Vec<bool>>),
                     Element::SmallInt => query.bind(None::<Vec<i16>>),
@@ -181,7 +181,7 @@ fn prepare(statement: Statement) -> Result<Query> {
                     .map_err(|e| Error::Configuration(format!("`{v}` is not a numeric: {e}")))?,
             ),
             Bind::Json(v) => query.bind(v),
-            Bind::Pg(..) => {
+            Bind::Pg(..) | Bind::Enum(..) => {
                 return Err(Error::Configuration(
                     "a PostgreSQL value reached the driver without its cast".to_owned(),
                 ))
