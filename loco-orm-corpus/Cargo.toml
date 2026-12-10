@@ -502,6 +502,10 @@ name = "migrationsx"
 path = "apps/migrationsx/src/main.rs"
 
 [[bin]]
+name = "normalizesx"
+path = "apps/normalizesx/src/main.rs"
+
+[[bin]]
 name = "validationsx2"
 path = "apps/validationsx2/src/main.rs"
 

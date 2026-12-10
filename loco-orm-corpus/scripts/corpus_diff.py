@@ -267,7 +267,8 @@ def main_pg(a, app_dir, exe, steps, wd):
 
 # Steps known to differ until a named decision merges. A listed step that differs is printed as XDIFF and does not fail
 # the run; once it matches, the run fails (XPASS) so the entry is removed and the step becomes a normal gate.
-EXPECTED_DIFF = {("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
+EXPECTED_DIFF = {("normalizesx", "table:users"): "D1118: HKDF vs PBKDF2 key derivation, the stored ssn ciphertext differs by design; the steps compare the plain values",
+                 ("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
                  ("timestampsx", "table:entries"): "D1943 (accepted, ctx.clock): insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
                  ("pgtypes", "T10"): "D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
