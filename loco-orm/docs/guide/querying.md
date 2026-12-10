@@ -8550,3 +8550,15 @@ ahead of `columns`.
 columns_for_distinct("posts.id", &["posts.created_at desc nulls last"]);
 // "posts.created_at AS alias_0, posts.id"
 ```
+
+## 438. `distinct_on` (D786)
+
+`Query::distinct_on(cols)` writes PostgreSQL `SELECT DISTINCT ON (cols)`: the first row of each group.
+PostgreSQL requires the `ORDER BY` to start with those expressions, so when the ordering does not,
+they are prepended ascending (Rails' `columns_for_distinct` behaviour). SQLite answers
+`Error::Unsupported`.
+
+```rust,ignore
+// the highest-scoring post of each author
+Post::query().distinct_on(Post::author).order_by(Post::score.desc()).all(&db).await?;
+```

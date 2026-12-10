@@ -766,6 +766,8 @@ pub struct SelectAst {
     pub limit: Option<u64>,
     pub offset: Option<u64>,
     pub distinct: bool,
+    /// `DISTINCT ON (..)` (PostgreSQL only, D786).
+    pub distinct_on: Vec<Node>,
     /// `delete_all`/`update_all` may run without a filter.
     pub all_rows: bool,
     /// `FOR UPDATE`, `FOR SHARE`, …
@@ -935,6 +937,7 @@ impl SelectAst {
             limit: None,
             offset: None,
             distinct: false,
+            distinct_on: Vec::new(),
             all_rows: false,
             lock: None,
             set_ops: Vec::new(),

@@ -987,6 +987,17 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// PostgreSQL `SELECT DISTINCT ON (cols)`: the first row of each group of `cols`. When the
+    /// ordering does not start with `cols` they are prepended to it, ascending (what PostgreSQL
+    /// requires and Rails' `columns_for_distinct` arranges). SQLite answers `Error::Unsupported`.
+    pub fn distinct_on<P, I>(mut self, cols: P) -> Self
+    where
+        P: Projection<S, I>,
+    {
+        cols.nodes(&mut self.ast.distinct_on);
+        self
+    }
+
     /// `INNER JOIN` the target of a relation; its columns join the scope.
     pub fn join<J, I>(mut self, relation: J) -> Query<M, J::Inner, L>
     where
