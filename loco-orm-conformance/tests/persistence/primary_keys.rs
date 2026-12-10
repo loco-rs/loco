@@ -274,7 +274,8 @@ async fn primary_keys__test_schema_dump_primary_key_with_serial_integer() {
         return;
     }
     let m = Mig::new().await;
-    // PostgreSQL's `serial` key (`id: :serial`).
+    // PostgreSQL's `serial` key (`id: :serial`); Rails dumps `id: :serial`, Loco's schema DSL spells the same
+    // column `t.serial("id").primary_key()`.
     m.execute("CREATE TABLE widgets (id serial NOT NULL PRIMARY KEY)")
         .await
         .unwrap_or_else(|e| panic!("create table: {e}"));
@@ -282,6 +283,6 @@ async fn primary_keys__test_schema_dump_primary_key_with_serial_integer() {
     check_match(
         "L573",
         &schema,
-        r#"s\.create_table\("widgets", \|t\| \{\n\s+t\.integer\("id"\)\.primary_key\(\)"#,
+        r#"s\.create_table\("widgets", \|t\| \{\n\s+t\.serial\("id"\)\.primary_key\(\)"#,
     );
 }
