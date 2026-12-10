@@ -20,7 +20,9 @@ area = "adapters"
 ruby = "test_values"
 class = "PostgresqlNumberTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3006"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__numbers__test_update"
@@ -29,7 +31,9 @@ area = "adapters"
 ruby = "test_update"
 class = "PostgresqlNumberTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3006"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__numbers__test_reassigning_infinity_does_not_mark_record_as_changed"
@@ -38,7 +42,9 @@ area = "adapters"
 ruby = "test_reassigning_infinity_does_not_mark_record_as_changed"
 class = "PostgresqlNumberTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3006"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapters__postgresql__numbers__test_reassigning_nan_does_not_mark_record_as_changed"
@@ -47,4 +53,6 @@ area = "adapters"
 ruby = "test_reassigning_nan_does_not_mark_record_as_changed"
 class = "PostgresqlNumberTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D3006"
+dialects = ["postgres"]
