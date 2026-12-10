@@ -394,7 +394,7 @@ let q = Author::query().order_by(Author::id).reverse_order();
 A fixed order of values (Rails `in_order_of`) is `Query::in_order_of(column, values)`: only
 the rows whose column is one of the values, in that order (§98).
 
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let orders = Order::query()
@@ -755,7 +755,7 @@ database), so the same code runs on both; to take the write lock up front, start
 transaction with `TxOptions::immediate()`. `transaction_with`
 takes the options first and the same block as `transaction`:
 
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 db.transaction_with(TxOptions::new().immediate(), async |tx| {
@@ -3376,7 +3376,7 @@ Topic::counter_cache_columns().contains(&"replies_count");
 
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
 model); a string name or a string id is not a form here. `increment_counter`/`decrement_counter`
-are `add(col, n)` with the sign of `n`. Composite-key counters wait for composite keys.
+are `add(col, n)` with the sign of `n`. Counter caches over a composite-key relation are not covered: use a single-column key for a counter.
 
 ## 72. `annotate` and `create_many`
 
@@ -3480,7 +3480,7 @@ the accessor answers `Option<&TaggableRecord>` instead of failing with `Error::N
 owned rows' `updated_at` when the owner is updated, deleted or touched; `touch` on a record also
 touches the parents of its `belongs_to(.., touch)` relations.
 
-```rust,ignore
+```rust
 #[has_one(membership: Membership, foreign_key = club_id, touch)]
 ```
 
@@ -3694,7 +3694,7 @@ let there = Customer::query().offset(1).order_by(Customer::name.asc()).contains(
 ```
 
 A string primary key is `#[key]` on the field (`Subscriber::query().contains("foo".to_owned(), db)`). A
-composite key is not declared yet (`#[model]` takes one key). A value outside `i64` cannot be bound,
+composite key is declared with `#[model(key = (a, b))]` (§89). A value outside `i64` cannot be bound,
 so Rails' behaviour for it is guaranteed by the type.
 
 ## 84. `relations_test` remainder (R5, D181)
@@ -3775,7 +3775,7 @@ relations named with `with(..)` are loaded for rows already in hand. The query's
 are not run (only its loads are), one statement per relation reads the targets, and the rows come
 back wrapped with them, in the order given. A filter on the include is the preload's scope.
 
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, authors: Vec<Author>) -> Result<()> {
 let loaded = Author::query()
@@ -3855,9 +3855,9 @@ renamed.reload(db).await?;
 renamed.delete(db).await?;
 ```
 
-`first`, `last` and `find_each` order by every key column. A relation over a composite key
-(`has_many`, `has_one`, `belongs_to`), `reset_pk_sequence` and Rails' `query_constraints`
-declaration are not built: they are compile errors, not silent single-column queries.
+`first`, `last` and `find_each` order by every key column. Relations over a composite key
+(`has_many`, `has_one`, `belongs_to`, `through`) are built (§108) and so is `query_constraints`;
+`reset_pk_sequence` as a call is not (fixtures reset a sequence after loading).
 `tests/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
 
 ## 90. Dependent cascades that come back, and batches with a bound (G2, D188)
@@ -7030,7 +7030,7 @@ Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
 
 ## 197. Preloading a scope that reads the owner (AH, D448)
 
-```rust,ignore
+```rust
 #[has_many(posts_mentioning_author: Post, foreign_key = author_id,
     scope_with = |q, author| q.filter(Post::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
 #[has_many(comments_on_posts_mentioning_author: Comment, through = posts_mentioning_author, source = comments)]
