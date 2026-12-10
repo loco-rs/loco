@@ -119,3 +119,27 @@ dialect = "postgres"
 reason = "bind-vs-literal"
 rails = '''SELECT "cpk_books".* FROM "cpk_books" WHERE ("cpk_books"."author_id" = 1 AND "cpk_books"."id" = 4 OR "cpk_books"."author_id" = 3 AND "cpk_books"."id" = 2)'''
 loco = '''SELECT "cpk_books"."author_id", "cpk_books"."id", "cpk_books"."title", "cpk_books"."revision", "cpk_books"."order_id", "cpk_books"."shop_id" FROM "cpk_books" WHERE (("cpk_books"."author_id" = ? AND "cpk_books"."id" = ?) OR ("cpk_books"."author_id" = ? AND "cpk_books"."id" = ?))'''
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_contains_should_generate_in_sql"
+key = "L1095"
+dialect = "postgres"
+reason = "array-cast+bind-vs-literal"
+rails = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" @> '{foo,bar}'"
+loco = "SELECT \"products\".\"id\" FROM \"products\" WHERE CAST(\"products\".\"tags\" AS TEXT[]) @> CAST(? AS TEXT[])"
+
+[[equivalent]]
+test = "arel__attributes__attribute__test_overlaps_should_generate_in_sql"
+key = "L1109"
+dialect = "postgres"
+reason = "array-cast+bind-vs-literal"
+rails = "SELECT \"products\".\"id\" FROM \"products\" WHERE \"products\".\"tags\" && '{foo,bar}'"
+loco = "SELECT \"products\".\"id\" FROM \"products\" WHERE CAST(\"products\".\"tags\" AS TEXT[]) && CAST(? AS TEXT[])"
+
+[[equivalent]]
+test = "arel__visitors__postgres__test_nodes_infixoperation_should_handle_overlaps"
+key = "L15"
+dialect = "postgres"
+reason = "array-cast+bind-vs-literal"
+rails = "\"products\".\"tags\" && '{foo,bar,baz}'"
+loco = "SELECT \"products\".\"id\" FROM \"products\" WHERE CAST(\"products\".\"tags\" AS TEXT[]) && CAST(? AS TEXT[])"

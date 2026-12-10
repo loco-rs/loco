@@ -11,7 +11,7 @@ area = "arel"
 ruby = "test_backwards compat to_sql takes an engine"
 class = "Arel::Nodes::EqualityTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
 
 [[test]]
 id = "arel__nodes__equality__test_or_makes_an_or_node"

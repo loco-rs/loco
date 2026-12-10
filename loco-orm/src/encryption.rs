@@ -82,6 +82,15 @@ pub struct EncryptionConfig {
     /// Compress payloads over 140 bytes (`config.compress`).
     #[serde(default = "default_true")]
     pub compress: bool,
+    /// The digest keys are derived with (`config.hash_digest_class`): `sha256` unless set, as a
+    /// new Rails application (`load_defaults 7.1`); `sha1` reads data of an application that kept
+    /// Rails' bare default.
+    #[serde(default = "default_digest")]
+    pub hash_digest_class: crate::crypto::Digest,
+}
+
+fn default_digest() -> crate::crypto::Digest {
+    crate::crypto::Digest::Sha256
 }
 
 /// A built key set: key providers for both modes, encrypts and decrypts messages.
@@ -114,8 +123,8 @@ impl Encryptor {
         let deterministic = list(&config.deterministic_key)?;
         let salt = &config.key_derivation_salt;
         Ok(Self::with_providers(
-            DerivedSecretKeyProvider::new(&primary, salt),
-            DeterministicKeyProvider::new(&deterministic, salt)?,
+            DerivedSecretKeyProvider::with_digest(&primary, salt, config.hash_digest_class),
+            DeterministicKeyProvider::with_digest(&deterministic, salt, config.hash_digest_class)?,
             config.support_unencrypted_data,
             config.compress,
         ))
@@ -195,6 +204,19 @@ impl Encryptor {
 
     pub fn content(&self) -> &ContentEncryptor<Zlib> {
         &self.content
+    }
+
+    /// The compressor of this key set (Rails `encryptor.compressor`), as its type: [`crate::crypto::Zlib`]
+    /// unless [`Encryptor::with_compressor`] set another (D2129).
+    #[must_use]
+    pub fn compressor_id(&self) -> std::any::TypeId {
+        self.codec().compressor_id()
+    }
+
+    /// Whether payloads over the threshold are compressed (Rails `encryptor.compress?`).
+    #[must_use]
+    pub fn compress(&self) -> bool {
+        self.codec().compress()
     }
 
     /// Whether plain text in the column is read as is (`support_unencrypted_data`).
@@ -900,6 +922,78 @@ where
             Bind::Bytes(stored) => {
                 let json = open_bytes::<S>(stored).ok()?;
                 serde_json::from_slice(&json).ok().map(Self::new)
+            }
+            _ => None,
+        }
+    }
+}
+
+// ---- json columns (Rails `encrypts :metadata` on a `json` column, D2131) ------------------------
+
+/// A `json` column holding an encrypted document (Rails `encrypts :metadata` on a json column): `T`
+/// is written as JSON, the JSON text is encrypted, and the encrypted message (itself a JSON
+/// object) is stored as the column's value, so PostgreSQL accepts it for a `json` column where
+/// [`Encrypted`] (a text bind) would be refused.
+pub struct EncryptedDocument<T, S: Scheme>(pub T, PhantomData<S>);
+
+impl<T, S: Scheme> EncryptedDocument<T, S> {
+    /// Wrap a document for a write.
+    pub fn new(value: T) -> Self {
+        Self(value, PhantomData)
+    }
+}
+
+impl<T: Clone, S: Scheme> Clone for EncryptedDocument<T, S> {
+    fn clone(&self) -> Self {
+        Self::new(self.0.clone())
+    }
+}
+
+impl<T, S: Scheme> std::fmt::Debug for EncryptedDocument<T, S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("EncryptedDocument([FILTERED])")
+    }
+}
+
+impl<T: PartialEq, S: Scheme> PartialEq for EncryptedDocument<T, S> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl<T, S: Scheme> SqlType for EncryptedDocument<T, S>
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    const LOGICAL: LogicalType = LogicalType::Json;
+    fn to_bind(&self) -> Bind {
+        let text = match serde_json::to_string(&self.0) {
+            Ok(text) => text,
+            Err(e) => return Bind::Unencodable(format!("JSON value cannot be serialized: {e}")),
+        };
+        match Encrypted::<S>::ciphertext_for(&text) {
+            Ok(sealed) => match serde_json::from_str(&sealed) {
+                Ok(value) => Bind::Json(value),
+                Err(e) => Bind::Unencodable(format!("the encrypted message is not JSON: {e}")),
+            },
+            Err(e) => Bind::Unencodable(format!("value cannot be encrypted: {e}")),
+        }
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        match row.get_json(index)? {
+            None => Ok(None),
+            Some(stored) => Encrypted::<S>::decrypt_text(&stored.to_string())
+                .map_err(|e| e.to_string())
+                .and_then(|json| serde_json::from_str(&json).map_err(|e| e.to_string()))
+                .map(|v| Some(Self::new(v)))
+                .map_err(|e| Error::decode(index, e)),
+        }
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        match bind {
+            Bind::Json(stored) => {
+                let json = Encrypted::<S>::decrypt_text(&stored.to_string()).ok()?;
+                serde_json::from_str(&json).ok().map(Self::new)
             }
             _ => None,
         }

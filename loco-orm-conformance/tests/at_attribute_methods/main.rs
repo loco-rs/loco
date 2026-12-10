@@ -15,4 +15,5 @@ mod attribute_methods;
 mod gaps;
 mod models;
 mod predicates;
+mod r04;
 mod time_zone_converter;
