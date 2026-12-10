@@ -221,7 +221,7 @@ area = "attributes"
 ruby = "test_integers_as_nil"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -261,7 +261,7 @@ area = "attributes"
 ruby = "test_id_before_type_cast_with_a_custom_primary_key"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -291,7 +291,7 @@ area = "attributes"
 ruby = "test_read_attributes_before_type_cast"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -312,7 +312,7 @@ area = "attributes"
 ruby = "test_read_attributes_before_type_cast_on_a_datetime"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -503,7 +503,7 @@ area = "attributes"
 ruby = "test_read_attribute_when_false"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -513,7 +513,7 @@ area = "attributes"
 ruby = "test_read_attribute_when_true"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -523,7 +523,7 @@ area = "attributes"
 ruby = "test_boolean_attributes_writing_and_reading"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -593,7 +593,7 @@ area = "attributes"
 ruby = "test_boolean_attribute_predicate"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]

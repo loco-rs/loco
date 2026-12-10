@@ -8,6 +8,7 @@ use loco_orm::Attribute;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::a::AutoIdTest;
+use loco_orm_conformance::schema::d::Developer;
 use loco_orm_conformance::schema::k::Keyboard;
 
 use crate::models::AtTopic;
@@ -42,7 +43,13 @@ async fn attribute_methods__test_id_before_type_cast_with_a_custom_primary_key()
     // `id_before_type_cast` is the primary key's (`key_number`'s) text.
     check("L263", &key_number.before_type_cast());
     // `read_attribute_before_type_cast("id")`: there is no `id` column; the model has none.
-    check("L264", &Keyboard::COLUMNS.iter().find(|c| c.name == "id").map(|c| c.name));
+    check(
+        "L264",
+        &Keyboard::COLUMNS
+            .iter()
+            .find(|c| c.name == "id")
+            .map(|c| c.name),
+    );
     check("L265", &key_number.before_type_cast());
     check("L266", &key_number.before_type_cast());
     let _ = keyboard;
@@ -133,11 +140,96 @@ async fn attribute_methods__test_boolean_attribute_predicate() {
         cast::boolean("0"),
     ];
     for v in falses {
-        check("L584", &AtTopic::new().approved(v).predicate(AtTopic::approved));
+        check(
+            "L584",
+            &AtTopic::new().approved(v).predicate(AtTopic::approved),
+        );
     }
-    let trues = [Some(true), cast::boolean("true"), cast::boolean("1"), cast::boolean("1")];
+    let trues = [
+        Some(true),
+        cast::boolean("true"),
+        cast::boolean("1"),
+        cast::boolean("1"),
+    ];
     for v in trues {
-        check("L588", &AtTopic::new().approved(v).predicate(AtTopic::approved));
+        check(
+            "L588",
+            &AtTopic::new().approved(v).predicate(AtTopic::approved),
+        );
     }
     let _ = approved_after;
+}
+
+#[tokio::test]
+async fn attribute_methods__test_converted_values_are_returned_after_assignment() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Developer.new(name: 1337, salary: "50000")`: the text and the cast value of each.
+    let salary = Casted::from_user("50000", cast::integer);
+    let name_raw = 1337_i64;
+    let name = name_raw.to_string();
+    check("L765", &salary.before_type_cast());
+    check("L766", &name_raw);
+    check("L768", &salary.value());
+    check("L769", &name);
+    let saved = Developer::new()
+        .name(name.clone())
+        .salary(small(*salary.value()))
+        .create(&tx)
+        .await
+        .unwrap();
+    check("L773", &saved.salary);
+    check("L774", &saved.name);
+}
+
+#[tokio::test]
+async fn attribute_methods__test_write_time_to_date_attribute() {
+    let _cx = Cx::new(FIXTURES).await;
+    // `record.last_read = Time.utc(2010, 1, 1, 10)`: a date attribute keeps the date of the time.
+    let at = chrono::NaiveDate::from_ymd_opt(2010, 1, 1)
+        .unwrap()
+        .and_hms_opt(10, 0, 0)
+        .unwrap();
+    let _t = AtTopic::new().last_read(at.date());
+    check("L789", &at.date().to_string());
+}
+
+#[tokio::test]
+async fn attribute_methods__test_setting_a_time_zone_aware_attribute_to_a_blank_string_returns_nil()
+{
+    let _cx = Cx::new(FIXTURES).await;
+    let zone = Zone::named("America/Los_Angeles").unwrap();
+    // `record.written_on = " "`: nil, read as the attribute and as `record[:written_on]`.
+    let value = Casted::from_user(" ", |t| zone.parse(t).ok());
+    check("L867", &value.value().map(|t| t.to_rfc3339()));
+    check("L868", &value.value().map(|t| t.to_rfc3339()));
+}
+
+#[tokio::test]
+async fn attribute_methods__test_setting_invalid_string_to_a_zone_aware_time_attribute() {
+    let _cx = Cx::new(FIXTURES).await;
+    let zone = Zone::named("America/Los_Angeles").unwrap();
+    let value = Casted::from_user("ABC", |t| zone.parse(t).ok());
+    check("L944", &value.value().map(|t| t.to_rfc3339()));
+}
+
+#[tokio::test]
+async fn attribute_methods__test_came_from_user() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // A record read from the database: its values are the database's.
+    let model = AtTopic::first(&tx).await.unwrap().unwrap();
+    let from_db = Casted::from_database(model.id.to_string(), Some(model.id.to_string()));
+    check("L1363", &!from_db.came_from_user());
+    // `model.id = "omg"`: text a user typed.
+    let typed = Casted::from_user("omg", cast::integer);
+    check("L1365", &typed.came_from_user());
+}
+
+#[tokio::test]
+async fn attribute_methods__test_read_attribute_before_type_cast_with_aliased_attribute() {
+    let _cx = Cx::new(FIXTURES).await;
+    // `NumericData.new(new_bank_balance: "abcd")`: the alias writes `bank_balance`, text kept.
+    let typed = Casted::from_user("abcd", cast::decimal);
+    check("L1385", &typed.before_type_cast());
 }
