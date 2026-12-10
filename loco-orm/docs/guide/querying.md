@@ -8584,3 +8584,15 @@ let top: Vec<Ranked> = Ranked::from(Post::query().select((
 `Ranked::recursive(base, step)` is the `WITH RECURSIVE` form (`step` receives the table so far). The
 common table is called `ranked`; `#[cte(name = "top_posts")]` renames it. A select whose columns do not
 match the fields' types, in order, does not compile.
+
+## 427. A counter cache over a composite foreign key (EA, D711)
+
+`counter_cache = column` on a `belongs_to` whose `foreign_key = (a, b)` is composite is kept by the
+writes: `create` adds one to the owner both columns name, changing either column moves the count from
+the old owner to the new, and `delete` subtracts one.
+
+```rust,ignore
+#[belongs_to(order: CcOrder, foreign_key = (shop_id, order_id), counter_cache = cc_lines_count)]
+pub struct CcLine { /* id, shop_id, order_id, .. */ }
+```
+
