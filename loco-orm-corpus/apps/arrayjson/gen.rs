@@ -15,7 +15,11 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
         (7, r#"{"a.b":"dot","kind":"pro","rank":"11"}"#),
         (8, r#"{"kind":{"nested":"pro"},"rank":"4"}"#),
     ] {
-        sqlx::query("INSERT INTO docs (id, meta) VALUES (?, ?)").bind(id).bind(meta).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO docs (id, meta) VALUES (?, ?)")
+            .bind(id)
+            .bind(meta)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     Ok(())

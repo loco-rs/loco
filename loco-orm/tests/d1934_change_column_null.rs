@@ -3,8 +3,8 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::migrate::prelude::*;
-use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm::migrate::reflect::Reflect;
+use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm::{raw, Db};
 
 struct Create;
@@ -92,10 +92,16 @@ async fn change_column_leaves_nullability_unless_asked() {
     );
     // PostgreSQL: the null statement is sent for the columns that name it only.
     let plan = Migrator::new(&db, Migrations::new().add(2, "change1", Change1))
-        .plan(loco_orm::migrate::Direction::Up, loco_orm::Dialect::Postgres)
+        .plan(
+            loco_orm::migrate::Direction::Up,
+            loco_orm::Dialect::Postgres,
+        )
         .unwrap();
     let nulls: Vec<&String> = plan.iter().filter(|l| l.contains("NOT NULL")).collect();
     assert_eq!(nulls.len(), 1, "{plan:?}");
-    assert!(nulls[0].contains("\"c\"") && nulls[0].contains("DROP NOT NULL"), "{nulls:?}");
+    assert!(
+        nulls[0].contains("\"c\"") && nulls[0].contains("DROP NOT NULL"),
+        "{nulls:?}"
+    );
     let _ = raw::execute("SELECT 1");
 }

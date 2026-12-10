@@ -2,7 +2,6 @@
 
 use sqlx::{Connection, SqliteConnection};
 
-
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut conn = SqliteConnection::connect(url).await?;
     sqlx::query("INSERT INTO items (id, qty) VALUES (1, 7)")
