@@ -63,7 +63,13 @@ async fn db(in_order: Option<bool>) -> Db {
     db
 }
 
+/// One test: the callbacks log to one shared list, so the two halves must not run in parallel.
 #[tokio::test]
+async fn commit_callback_order() {
+    the_default_is_the_written_order().await;
+    the_pool_setting_reverses_it_and_a_chain_overrides_it().await;
+}
+
 async fn the_default_is_the_written_order() {
     let db = db(None).await;
     take();
@@ -78,7 +84,6 @@ async fn the_default_is_the_written_order() {
     assert_eq!(take(), ["plain:rb1", "plain:rb2"]);
 }
 
-#[tokio::test]
 async fn the_pool_setting_reverses_it_and_a_chain_overrides_it() {
     let db = db(Some(false)).await;
     take();
