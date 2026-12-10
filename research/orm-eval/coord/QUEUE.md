@@ -16,9 +16,9 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 5. [CLAIMED XF 14:36, D1844] Corpus app "timekeeper": time zones, timestamp precision (6 vs 0), date/time/datetime columns, travel, touch, updated_at on no-op saves.
 6. [CLAIMED XC 14:37, D1845] Corpus app "bulkops": insert_all/upsert_all (unique_by, returning, on_duplicate), update_all/delete_all with joins/limit/order, update_counters, in_batches.update_all.
 7. [CLAIMED XA 14:37, D1846] Corpus app "locks": with_lock, lock!, pessimistic locking SQL, optimistic retries, advisory locks (PG), transaction isolation levels.
-8. Guide claims audit: every "Things that look wrong" / "Unlike Rails" sentence in the guide checked against Rails source; fix code or text.
+8. [DUPLICATE of 21] Guide claims audit: every "Things that look wrong" / "Unlike Rails" sentence in the guide checked against Rails source; fix code or text.
 9. [CLAIMED XA 14:42, D1847] Compile-error quality: for the 20 most common newcomer mistakes (newcomer-trial-xj.md, KPI5 probes) make the first rustc error name the fix (diagnostic::on_unimplemented, #[deprecated] hints); ui stderr re-recorded on 1.98.
-10. Benchmark: loco-orm-bench vs ActiveRecord on 3 corpus apps (wall time, queries issued); report N+1 or extra-statement regressions as findings with tests.
+10. [CLAIMED XA 14:54, D1858] Benchmark: loco-orm-bench vs ActiveRecord on 3 corpus apps (wall time, queries issued); report N+1 or extra-statement regressions as findings with tests.
 11. [CLAIMED XC 14:42, D1848] Corpus app "callbacks": full callback order across save/create/update/destroy/touch/commit/rollback, halting with throw(:abort), conditional (if/unless) callbacks, after_*_commit across several records in one transaction, around callbacks.
 12. [CLAIMED XF 14:44, D1850] Corpus app "validations": uniqueness (scope, case_sensitive, conditions), presence of associations, numericality/length/format/inclusion, custom validators, validate on: contexts, errors.details/full_messages.
 13. [CLAIMED XA 14:45, D1851] Corpus app "attributes": attribute API custom types, normalizes, serialize/store/store_accessor, enum (prefix/suffix/scopes/validate), readonly attributes, attr changes (saved_changes, previous_changes, will_save_change_to).
@@ -31,6 +31,11 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 19. [CLAIMED XH 14:53, D1857] Corpus app "json": as_json/to_json/serializable_hash options (only/except/methods/include), JSON columns round trip, ActiveModel::Serializers equivalents in Loco.
 20. [CLAIMED XC 14:52, D1856] Corpus app "counters": counter_cache on create/destroy/reassign/polymorphic, reset_counters, counter_cache with touch, custom counter column names.
 21. Guide claims audit (was item 8): every "Unlike Rails"/"Things that look wrong" sentence checked against Rails; coordinate text edits with XH.
+22. Corpus app "nested": accepts_nested_attributes_for (allow_destroy, reject_if, limit, update_only), autosave on has_many/has_one/belongs_to, dependent: destroy/delete_all/nullify/restrict_with_error/restrict_with_exception/destroy_async.
+23. Corpus app "preload": includes/preload/eager_load choice, strict_loading (model, association, n_plus_one_only), preload of polymorphic + through, query counts asserted per step.
+24. Corpus app "advquery": with/with_recursive CTEs, subqueries in where/from, group/having/count by multiple columns, pluck/pick/ids, find_each/find_in_batches order + cursor, explain output shape.
+25. Corpus app "txn": nested transactions (requires_new, joinable: false), after_commit/after_rollback ordering across nesting, rollback via raise ActiveRecord::Rollback, isolation levels, transaction callbacks on touch.
+26. Corpus app "encrypt": encrypts (non-deterministic/deterministic, ignore_case, downcase), key rotation (previous keys), querying encrypted columns, unencrypted-data support; coordinate with XF EXPECTED_DIFF SC15.
 
 ## Coordinator-only (not for units)
 - bootstrap.sh: install AR gems (bundle install) and psycopg[binary] (protected script, own decision).
