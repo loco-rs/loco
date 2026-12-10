@@ -81,6 +81,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3018 | XK | enum_test: 3 R17 rows ported (validate:, id value), 11 kept R17 with a Rust-forced decision | decisions/D3018.md |
 | D3019 | XK | oracle/bin/record_isolated.sh: isolated re-record; adapter_test PG L164 now 2 | decisions/D3019.md |
 | D3020 | XK | reflection_test: 16 R17 rows kept with a Rust-forced decision (string class names, lookup by string) | decisions/D3020.md |
+| D3021 | XK | Bulk-write statement names (Insert/Bulk Insert/Upsert/Bulk Upsert) built; 5 insert_all R17 rows ported | decisions/D3021.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
