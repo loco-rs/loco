@@ -1,0 +1,426 @@
+//! `adapters/postgresql/transaction_test.rb` and `transaction_nested_test.rb`
+//! (`db-error-classes`): serialization failures, deadlocks, lock timeouts and cancelled
+//! queries, plain and inside a savepoint. Rails runs each side on a thread with its own
+//! connection; these run each side as a task on a pool of several connections, with
+//! barriers where Rails has latches. The tables are the scratch schema's `samples` and `bits`.
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use loco_orm::prelude::*;
+use loco_orm::{raw, ConnectOptions, Lockable, Primary};
+use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::prelude::*;
+use tokio::sync::Barrier;
+
+/// `Sample`: `samples (id, value)`.
+#[model(table = "samples")]
+pub struct Sample {
+    #[key]
+    pub id: i32,
+    pub value: i32,
+}
+
+async fn local<T>(f: impl std::future::Future<Output = T>) -> T {
+    tokio::task::LocalSet::new().run_until(f).await
+}
+
+/// `setup`: `samples` and `bits`, each `(id, value integer)`, on a pool wide enough for
+/// two transactions and a third session (`pg_cancel_backend`).
+async fn setup() -> (Mig, Db) {
+    let m = Mig::new().await;
+    let url = std::env::var("ORM_PG_URL").unwrap_or_default();
+    let sep = if url.contains('?') { '&' } else { '?' };
+    let url = format!(
+        "{url}{sep}options=-c%20search_path%3Dmig_p{}",
+        std::process::id()
+    );
+    let db = Db::connect_with(ConnectOptions::new(&url).max_connections(6))
+        .await
+        .unwrap_or_else(|e| panic!("pool: {e}"));
+    for t in ["samples", "bits"] {
+        run(&db, &format!("CREATE TABLE {t} (id serial PRIMARY KEY, value integer)")).await;
+    }
+    (m, db)
+}
+
+async fn run(db: &impl Primary, sql: &str) {
+    raw::execute(sql)
+        .run(db)
+        .await
+        .unwrap_or_else(|e| panic!("{sql}: {e}"));
+}
+
+async fn sum(tx: &impl Executor) -> i64 {
+    raw::query::<(i64,)>("SELECT COALESCE(SUM(value), 0)::bigint FROM samples")
+        .one(tx)
+        .await
+        .unwrap_or_else(|e| panic!("sum: {e}"))
+        .0
+}
+
+/// `Model.pluck(:value)`.
+async fn values(db: &Db, table: &str) -> Vec<i32> {
+    raw::query::<(i32,)>(&format!("SELECT value FROM {table} ORDER BY id"))
+        .all(db)
+        .await
+        .unwrap_or_else(|e| panic!("pluck: {e}"))
+        .into_iter()
+        .map(|r| r.0)
+        .collect()
+}
+
+/// What the `assert_raises` block raised: the one side that failed, or `Ok` when none did.
+fn raised(results: [Result<()>; 2]) -> Result<()> {
+    let mut failed: Vec<Error> = results.into_iter().filter_map(Result::err).collect();
+    match failed.len() {
+        0 => Ok(()),
+        _ => Err(failed.remove(0)),
+    }
+}
+
+/// `make_parent_transaction_dirty`: `Bit.take`.
+async fn dirty(tx: &impl Primary) {
+    run(tx, "SELECT * FROM bits LIMIT 1").await;
+}
+
+// ---- serialization failure ------------------------------------------------------------
+
+async fn skew_body(tx: &impl Primary, before: &Barrier, after: &Barrier) -> Result<()> {
+    before.wait().await;
+    let total = sum(tx).await;
+    raw::execute("INSERT INTO samples (value) VALUES ($1)")
+        .bind(i32::try_from(total).unwrap_or(0))
+        .run(tx)
+        .await?;
+    after.wait().await;
+    Ok(())
+}
+
+/// `Sample.transaction(isolation: :serializable) { Sample.create value: Sample.sum(:value) }`,
+/// in a `requires_new` savepoint after dirtying the parent when `nested`.
+async fn write_skew(db: Db, before: Arc<Barrier>, after: Arc<Barrier>, nested: bool) -> Result<()> {
+    db.transaction_with(
+        TxOptions::new().isolation(Isolation::Serializable),
+        async |tx| {
+            if nested {
+                dirty(tx).await;
+                tx.transaction(async |sp| {
+                    skew_body(sp, &before, &after).await?;
+                    Ok::<_, Error>(())
+                })
+                .await
+            } else {
+                skew_body(tx, &before, &after).await
+            }
+        },
+    )
+    .await
+}
+
+async fn serialization(db: &Db, nested: bool) -> Result<()> {
+    let before = Arc::new(Barrier::new(2));
+    let after = Arc::new(Barrier::new(2));
+    let (a, b) = local(async {
+        let a = tokio::task::spawn_local(write_skew(db.clone(), before.clone(), after.clone(), nested));
+        let b = tokio::task::spawn_local(write_skew(db.clone(), before, after, nested));
+        (a.await.unwrap_or(Ok(())), b.await.unwrap_or(Ok(())))
+    })
+    .await;
+    raised([a, b])
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn adapters__postgresql__transaction__test_raises_serializationfailure_when_a_serialization_failure_occurs(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, db) = setup().await;
+    check_err("L39", &serialization(&db, false).await);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn adapters__postgresql__transaction_nested__test_unserializable_transaction_raises_serializationfailure_inside_nested_savepointtransaction(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, db) = setup().await;
+    check_err("L48", &serialization(&db, true).await);
+}
+
+// ---- deadlock -------------------------------------------------------------------------
+
+async fn cross(tx: &(impl Primary + Lockable), lock: i32, then: i32, barrier: &Barrier) -> Result<()> {
+    Sample::filter(Sample::id.eq(lock)).for_update().one(tx).await?;
+    barrier.wait().await;
+    Sample::filter(Sample::id.eq(then))
+        .change()
+        .value(7)
+        .update_all(tx)
+        .await?;
+    Ok(())
+}
+
+async fn two_rows(db: &Db) {
+    run(db, "INSERT INTO samples (id, value) VALUES (1, 1), (2, 2)").await;
+}
+
+async fn deadlock(db: &Db, nested: bool) -> Result<()> {
+    two_rows(db).await;
+    let barrier = Arc::new(Barrier::new(2));
+    let side = |lock: i32, then: i32| {
+        let (db, barrier) = (db.clone(), barrier.clone());
+        tokio::task::spawn_local(async move {
+            db.transaction(async |tx| {
+                if nested {
+                    dirty(tx).await;
+                    tx.transaction(async |sp| {
+                        cross(sp, lock, then, &barrier).await?;
+                        Ok::<_, Error>(())
+                    })
+                    .await
+                } else {
+                    cross(tx, lock, then, &barrier).await
+                }
+            })
+            .await
+        })
+    };
+    let (a, b) = local(async {
+        let (a, b) = (side(1, 2), side(2, 1));
+        (a.await.unwrap_or(Ok(())), b.await.unwrap_or(Ok(())))
+    })
+    .await;
+    raised([a, b])
+}
+
+/// `assert connections.all?(&:active?)`: the pool still answers.
+async fn alive(db: &Db) -> bool {
+    raw::query::<(i32,)>("SELECT 1").one(db).await.is_ok()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn adapters__postgresql__transaction__test_raises_deadlocked_when_a_deadlock_is_encountered() {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, db) = setup().await;
+    check_err("L70", &deadlock(&db, false).await);
+    check("L96", &alive(&db).await);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn adapters__postgresql__transaction_nested__test_deadlock_raises_deadlocked_inside_nested_savepointtransaction(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, db) = setup().await;
+    check_err("L128", &deadlock(&db, true).await);
+    check("L162", &alive(&db).await);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn adapters__postgresql__transaction_nested__test_deadlock_inside_nested_savepointtransaction_is_recoverable(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, db) = setup().await;
+    two_rows(&db).await;
+    let barrier = Arc::new(Barrier::new(2));
+    let deadlocks = Arc::new(AtomicU32::new(0));
+    let side = |lock: i32, then: i32, last: i32| {
+        let (db, barrier, deadlocks) = (db.clone(), barrier.clone(), deadlocks.clone());
+        tokio::task::spawn_local(async move {
+            db.transaction(async |tx| {
+                dirty(tx).await;
+                // `rescue ActiveRecord::Deadlocked; deadlocks += 1`
+                let inner: Result<()> = tx
+                    .transaction(async |sp| {
+                        cross(sp, lock, then, &barrier).await?;
+                        Ok::<_, Error>(())
+                    })
+                    .await;
+                if matches!(inner, Err(Error::Deadlock)) {
+                    deadlocks.fetch_add(1, Ordering::SeqCst);
+                }
+                Sample::filter(Sample::id.eq(last))
+                    .change()
+                    .value(10)
+                    .update_all(tx)
+                    .await?;
+                Ok::<_, Error>(())
+            })
+            .await
+        })
+    };
+    let (a, b) = local(async {
+        let (a, b) = (side(1, 2, 2), side(2, 1, 1));
+        (a.await.unwrap_or(Ok(())), b.await.unwrap_or(Ok(())))
+    })
+    .await;
+    a.unwrap_or_else(|e| panic!("left: {e}"));
+    b.unwrap_or_else(|e| panic!("right: {e}"));
+    check("L209", &deadlocks.load(Ordering::SeqCst));
+    check("L210", &values(&db, "samples").await);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn adapters__postgresql__transaction_nested__test_serializationfailure_inside_nested_savepointtransaction_is_recoverable(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, db) = setup().await;
+    run(&db, "INSERT INTO samples (value) VALUES (1)").await;
+    let start_right = Arc::new(Barrier::new(2));
+    let commit_left = Arc::new(Barrier::new(2));
+    let finish_right = Arc::new(Barrier::new(2));
+    let seen: Arc<Mutex<Option<Result<()>>>> = Arc::new(Mutex::new(None));
+    local(async {
+        let (s, c, f, dbl) = (
+            start_right.clone(),
+            commit_left.clone(),
+            finish_right.clone(),
+            db.clone(),
+        );
+        let left = tokio::task::spawn_local(async move {
+            dbl.transaction_with(
+                TxOptions::new().isolation(Isolation::Serializable),
+                async |tx| {
+                    run(tx, "UPDATE samples SET value = 2").await;
+                    s.wait().await;
+                    c.wait().await;
+                    Ok::<_, Error>(())
+                },
+            )
+            .await
+            .unwrap_or_else(|e| panic!("left: {e}"));
+            f.wait().await;
+        });
+        start_right.wait().await;
+        let seen2 = seen.clone();
+        db.transaction_with(
+            TxOptions::new().isolation(Isolation::Serializable),
+            async |tx| {
+                dirty(tx).await;
+                let inner: Result<()> = tx
+                    .transaction(async |sp| {
+                        raw::execute("INSERT INTO samples (value) VALUES (3)")
+                            .run(sp)
+                            .await?;
+                        commit_left.wait().await;
+                        finish_right.wait().await;
+                        raw::execute("UPDATE samples SET value = 4").run(sp).await?;
+                        Ok(())
+                    })
+                    .await;
+                *seen2.lock().unwrap_or_else(|e| e.into_inner()) = Some(inner);
+                run(tx, "INSERT INTO bits (value) VALUES (1)").await;
+                Ok::<_, Error>(())
+            },
+        )
+        .await
+        .unwrap_or_else(|e| panic!("right: {e}"));
+        left.await.unwrap_or_default();
+    })
+    .await;
+    let inner = seen
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
+        .unwrap_or(Ok(()));
+    check_err("L106", &inner);
+    check("L121", &values(&db, "samples").await);
+    check("L122", &values(&db, "bits").await);
+}
+
+// ---- lock timeout and cancelled queries -------------------------------------------------
+
+/// A second session holds the row (`Sample.lock.find`); this one runs `setup_sql` and waits
+/// for it. `cancel` also has a third session `pg_cancel_backend` the waiting one.
+async fn blocked(db: &Db, setup_sql: Option<&'static str>, cancel: bool) -> Result<()> {
+    run(db, "INSERT INTO samples (id, value) VALUES (1, 1)").await;
+    let held = Arc::new(Barrier::new(2));
+    let done = Arc::new(Barrier::new(2));
+    let (holder, waiter) = local(async {
+        let (h1, h2, dbh) = (held.clone(), done.clone(), db.clone());
+        let holder = tokio::task::spawn_local(async move {
+            dbh.transaction(async |tx| {
+                Sample::filter(Sample::id.eq(1)).for_update().one(tx).await?;
+                h1.wait().await;
+                h2.wait().await;
+                Ok::<_, Error>(())
+            })
+            .await
+        });
+        held.wait().await;
+        let canceller = cancel.then(|| {
+            let admin = db.clone();
+            tokio::task::spawn_local(async move {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                raw::query::<(bool,)>(
+                    "SELECT pg_cancel_backend(pid) FROM pg_stat_activity \
+                     WHERE query LIKE '%FOR UPDATE' AND state = 'active' AND pid <> pg_backend_pid()",
+                )
+                .all(&admin)
+                .await
+                .ok();
+            })
+        });
+        let out: Result<()> = db
+            .transaction(async |tx| {
+                if let Some(sql) = setup_sql {
+                    run(tx, sql).await;
+                }
+                Sample::filter(Sample::id.eq(1)).for_update().one(tx).await?;
+                Ok(())
+            })
+            .await;
+        if let Some(c) = canceller {
+            c.await.unwrap_or_default();
+        }
+        done.wait().await;
+        (holder.await.unwrap_or(Ok(())), out)
+    })
+    .await;
+    holder?;
+    waiter
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn adapters__postgresql__transaction__test_raises_lockwaittimeout_when_lock_wait_timeout_exceeded(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, db) = setup().await;
+    check_err("L101", &blocked(&db, Some("SET LOCAL lock_timeout = 1"), false).await);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn adapters__postgresql__transaction__test_raises_querycanceled_when_statement_timeout_exceeded(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, db) = setup().await;
+    check_err(
+        "L129",
+        &blocked(&db, Some("SET LOCAL statement_timeout = 1"), false).await,
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn adapters__postgresql__transaction__test_raises_querycanceled_when_canceling_statement_due_to_user_request(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let (_m, db) = setup().await;
+    check_err("L157", &blocked(&db, None, true).await);
+}
