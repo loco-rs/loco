@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2708 | XH | `Cx::with_second` (arunit2); five sharding rows ported through the typed Registry | decisions/D2708.md |
 | D2707 | XH | R07 narrowed: pool and reaper rows deferred to XO, 38 typed-multidb rows deferred for a port, 39 ambient rows stay na | decisions/D2707.md |
 | D2706 | XH | test_fixtures_test.rb (14 rows) stays na(R14): the Minitest TestFixtures mixin's class settings | decisions/D2706.md |
 | D2705 | XH | the 12 query_assertions rows ported (`oracle::check_failed`, label `failed`) | decisions/D2705.md |
