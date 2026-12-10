@@ -2297,3 +2297,4 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D979 | RF | Encryption deferred bucket ported as verbatim-id per-row tests (enc_rows_*.rs); protected mode, TextCodec/ContentCodec, stored_forms unique check; impossible-by-type rows listed not marked | decisions/D979.md |
 | D2050 | AH | schema-qualified rename_table renames the owned sequence via its schema (was: bare name, failed on PG); live PG schema DDL/index/FK tests; pg-schema-* rows stay deferred (no traces, D960) | decisions/D2050.md |
 | D2051 | AH | postgresql/quoting_test audit: all behaviours already live-tested in in_quoting.rs; fixed its table-name assertion to Rails' quote_column_name; inverse L611/L619 already port (D1112) | decisions/D2051.md |
+| D2052 | AH | deferred(pool-config) audit: 36 hash_config rows already ported by QR/ST tests, all agree with PoolSettings; 3 compile-fail proposals; statuses unchanged | decisions/D2052.md |
