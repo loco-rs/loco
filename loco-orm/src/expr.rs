@@ -2379,6 +2379,16 @@ where
     Expr::from_node(Node::Func(Func::Avg, vec![expr.into_node()]))
 }
 
+/// `AVG(DISTINCT expr)` as a [`Decimal`], sent as written: Rails' `distinct.average(:col)` of an
+/// integer or decimal column, a `BigDecimal` (see [`avg_decimal`]); NULL over no rows.
+pub fn avg_distinct_decimal<X>(expr: X) -> Expr<Agg<X::Scope>, Decimal, Nullable>
+where
+    X: IntoExpr,
+    X::Type: DecimalAverage,
+{
+    Expr::from_node(Node::Func(Func::AvgDistinct, vec![expr.into_node()]))
+}
+
 /// `AVG(expr)` of an interval column, an interval (Rails averages an interval column to a
 /// duration); NULL over no rows.
 pub fn avg_interval<X>(expr: X) -> Expr<Agg<X::Scope>, crate::pg_value::PgInterval, Nullable>

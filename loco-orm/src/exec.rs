@@ -22,7 +22,8 @@ mod explain;
 mod guard;
 mod routing;
 pub use explain::{
-    exec_explain, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload,
+    exec_explain, exec_explain_with, explainable, inspect_binds, pretty_plan, ExplainBind,
+    ExplainOptions, ExplainPayload,
     ExplainRegistry, IGNORED_NAMES,
 };
 mod instrument;

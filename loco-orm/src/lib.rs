@@ -121,7 +121,7 @@ pub use exec::{
     Suppressed, SystemClock, Transact, Transaction, TransactionEvent, TransactionHandle,
     TransactionKind, TransactionOutcome, TransactionState,
 };
-pub use exec::{exec_explain, inspect_binds, ExplainBind};
+pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
 pub use exec::{Base, On, Registry, Routed, Scope, ShardKey};
 pub use expr::{
@@ -144,7 +144,7 @@ pub use model::{
 };
 pub use present::{Attribute, Attributes};
 pub use query::{
-    aggregate_of, explain_collected, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert,
+    aggregate_of, explain_collected, explain_collected_with, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert,
     ConvertNil, Part, Writes,
 };
 pub use query::{
@@ -190,7 +190,7 @@ pub mod prelude {
     pub use crate::types::{
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
-    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum};
+    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum, EnumLabels};
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
@@ -291,8 +291,8 @@ pub mod __private {
     pub use crate::scope::{Eagered, End, Opt, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;
     pub use crate::types::{
-        decode_key_at, decode_nullable, decode_required, named_nullable, named_required, ArrayItem,
-        Bind, CompositeKey, DbEnum, DbFloatEnum, DbIntEnum, Element, LogicalType, NotNull,
+        decode_key_at, decode_nullable, decode_nullable_strict, unknown_enum_is_null, decode_required, named_nullable, named_required, ArrayItem,
+        Bind, CompositeKey, DbEnum, DbFloatEnum, DbIntEnum, Element, EnumLabels, LogicalType, NotNull,
         Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};

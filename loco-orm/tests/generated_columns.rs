@@ -89,7 +89,11 @@ async fn check(db: &Db, virtuals: bool) -> Result<()> {
 
     // The model has no setter for a generated column; a copy leaves it for the database.
     let copy = VirtualColumn::new_from(&read).create(db).await?;
-    assert_eq!(copy.upper_name.as_deref(), Some("RAILS"));
+    // Rails' SQLite adapter does not read a generated column back after an insert (nil until a
+    // reload); PostgreSQL returns it (D1904).
+    let created = if db.dialect() == Dialect::Sqlite { None } else { Some("RAILS") };
+    assert_eq!(copy.upper_name.as_deref(), created);
+    assert_eq!(VirtualColumn::find(copy.id, db).await?.upper_name.as_deref(), Some("RAILS"));
     // A write to a generated column is refused by the database.
     for col in ["upper_name", "column2"] {
         let write = raw::execute(&format!("UPDATE {TABLE} SET {col} = NULL"))

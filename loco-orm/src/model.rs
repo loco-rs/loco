@@ -576,7 +576,24 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
                 "`becomes_as_changes` needs a target that declares `sti(..)`".to_string(),
             ));
         };
-        let record: T = self.becomes()?;
+        let record: T = match self.becomes() {
+            Ok(record) => record,
+            Err(first) => {
+                // The row's discriminator is NULL (a base row), which the target's `Kind` cannot
+                // hold: read it with the target's own kind and remember the stored NULL.
+                let Ok(record) = self.becomes_as::<T>() else {
+                    return Err(first);
+                };
+                let was = Bind::Null(match &value {
+                    Bind::I32(_) => LogicalType::Integer,
+                    _ => LogicalType::Text,
+                });
+                return Ok(Changes::for_record(record)
+                    .set_named(column, value)
+                    .stored_as(column, was)
+                    .into());
+            }
+        };
         Ok(Changes::for_record(record).set_named(column, value).into())
     }
 

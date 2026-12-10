@@ -2480,6 +2480,16 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1826 | IN | pg-money/network/serial audit: Money::cast, network dirty, serial long names | decisions/D1826.md |
 | D1827 | IN | PG index opclass: builder, render, reflect, dump | decisions/D1827.md |
 | D1509 | CW | pg_parallel.sh 3 full run: 7 red binaries, cw_pg_partials fixed, 5 owned, kpi15_faults2 load flake reported | decisions/D1509.md |
+| D1833 | XB | deferred-audit part 1 (non-PG families): from_utf8_lossy, SQLite pragma value checks, restored adapter-alias lookup, stale ignore_case test fixed; deferred-audit-xb.md | decisions/D1833.md |
+| D1876 | XB | enumsx corpus app: EnumLabels, validate::enum_label, Option enum reads unknown stored value as None (supersedes D191 for Option); 14 steps, 0 diffs | decisions/D1876.md |
+| D1883 | XB | calcs corpus app (12 steps, 0 diffs): avg_distinct_decimal, REAL to Decimal 16-digit truncation | decisions/D1883.md |
+| D1894 | XB | composedof corpus app (9 steps, 0 diffs): composed_of traits and Attr<AttributeType> already cover it; nothing built | decisions/D1894.md |
+| D1896 | XB | tenancy corpus app (9 steps, 0 diffs): default_scope + task-local tenant, scoped unique, table_prefix models, search_path per pool / SET LOCAL block; nothing built | decisions/D1896.md |
+| D1899 | XB | explain corpus app (8 steps, 0 diffs): ExplainOptions, explain_with, explain_collected_with, JSON plan text | decisions/D1899.md |
+| D1904 | XB | defaults corpus app (8 steps, 0 diffs); generated columns: stale after update, NULL after SQLite insert (Rails) | decisions/D1904.md |
+| D1910 | XB | datetimes corpus app (7 steps, 0 diffs): SQLite time-of-day stored as Rails does; time zones stay application code (D1849 is XF) | decisions/D1910.md |
+| D1916 | XB | dupclone corpus app (9 steps, 0 diffs): new_from setters on set columns, lock_version starts at 0, becomes_as_changes from NULL kind; n_a list in SPEC | decisions/D1916.md |
+| D1921 | XB | pagination corpus app (9 steps, 0 diffs): aggregates keep limit/offset like Rails (limit 0 or offset>0 = no row); negative limit/offset n_a | decisions/D1921.md |
 | D2019 | AR | SQLite remove_column of a missing column raises the typed error; TableBuilder foreign_key_exists / check_constraint_exists | decisions/D2019.md |
 | D2020 | AR | database_configurations url rows: DatabaseConfigs::env_url (url: sub-key beats DATABASE_URL) and resolve_all (current env only); 27 id-named tests | decisions/D2020.md |
 | D2021 | AR | invalid-type compile-fail probe recorded; virtual_column, foreign_table and connection_adapters deferred rows audited, already covered | decisions/D2021.md |

@@ -890,6 +890,18 @@ where
     } else {
         record.__with_binds(&kept)
     };
+    // Rails' SQLite adapter does not read a generated column back after an insert (its value is
+    // nil until the record is reloaded); PostgreSQL returns it.
+    let record = if db.dialect() == crate::exec::Dialect::Sqlite && M::COLUMNS.iter().any(|c| c.generated) {
+        let nulls: Vec<(&'static str, Bind)> = M::COLUMNS
+            .iter()
+            .filter(|c| c.generated)
+            .map(|c| (c.name, Bind::Null(c.logical)))
+            .collect();
+        record.__with_binds(&nulls)
+    } else {
+        record
+    };
     if M::TOUCHES {
         record.__touch_parents(None, M::COUNTS, db).await?;
     }
@@ -2040,6 +2052,15 @@ impl<M: Model, T> Changes<M, T> {
         self.set(column, Node::Bind(bind))
     }
 
+    /// Mark `column` as stored with `was` although the record in hand holds another value (a
+    /// `becomes!` from a row whose discriminator is NULL, which the target cannot hold): the
+    /// update writes the pending value and `attribute_change` reads `(was, pending)`.
+    pub(crate) fn stored_as(mut self, column: &'static str, was: crate::types::Bind) -> Self {
+        self.forced.retain(|(name, _)| *name != column);
+        self.forced.push((column, was));
+        self
+    }
+
     /// Set the column to a bound value (`set_some`): the PATCH setter's single write
     /// path. A later call for the same column replaces the earlier one.
     #[doc(hidden)]
@@ -2366,7 +2387,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         );
         for (name, was) in &self.forced {
             if !changes.iter().any(|c| c.column().name() == *name) {
-                changes.push(AttributeChange::new(name, was.clone(), Some(was.clone())));
+                // A forced column with a different value pending was stored as `was`.
+                let now = self
+                    .sets
+                    .iter()
+                    .find(|(set, _)| set == name)
+                    .and_then(|(_, node)| match node {
+                        Node::Bind(bind) => Some(bind.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| was.clone());
+                changes.push(AttributeChange::new(name, was.clone(), Some(now)));
             }
         }
         changes
@@ -2674,6 +2705,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         let stored = match rows.first() {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
             _ => decode_returned::<M>(&rows)?,
+        };
+        // A generated column is not refreshed by an update (Rails reads it again only on
+        // `reload`): the record keeps the value it was loaded with.
+        let stored = if M::COLUMNS.iter().any(|c| c.generated) {
+            let held: Vec<(&'static str, Bind)> = M::COLUMNS
+                .iter()
+                .zip(record.__binds())
+                .filter(|(c, _)| c.generated)
+                .map(|(c, bind)| (c.name, bind))
+                .collect();
+            stored.__with_binds(&held)
+        } else {
+            stored
         };
         if M::TOUCHES && !no_touch {
             stored.__touch_parents(Some(&record), false, db).await?;

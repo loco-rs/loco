@@ -1705,6 +1705,18 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// row); PostgreSQL answers `EXPLAIN` (`QUERY PLAN`, then one line per plan row). The
     /// binds are named by position (`$1`, `$2`, ..): a bound value carries no column name.
     pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
+        self.explain_with(db, &crate::exec::ExplainOptions::new())
+            .await
+    }
+
+    /// [`explain`](Self::explain) with options, Rails' `relation.explain(:analyze, :buffers)`:
+    /// `EXPLAIN (ANALYZE, BUFFERS) <sql>` on PostgreSQL. SQLite ignores the options, as Rails'
+    /// SQLite adapter does. `ANALYZE` runs the statement.
+    pub async fn explain_with<E: Executor>(
+        self,
+        db: &E,
+        options: &crate::exec::ExplainOptions,
+    ) -> Result<String> {
         let statement = crate::render::select(&self.ast, db.dialect())?;
         let mut binds = Vec::with_capacity(statement.binds.len());
         for (i, bind) in statement.binds.iter().enumerate() {
@@ -1715,10 +1727,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             binds.push(crate::exec::ExplainBind::new(format!("${}", i + 1), value));
         }
         let sql = statement.sql.to_string();
-        let prefix = match db.dialect() {
-            crate::exec::Dialect::Sqlite => "EXPLAIN QUERY PLAN ",
-            crate::exec::Dialect::Postgres => "EXPLAIN ",
-        };
+        let prefix = options.prefix(db.dialect());
         let rows = db
             .__fetch(crate::ast::Statement {
                 sql: format!("{prefix}{sql}").into(),
@@ -1734,9 +1743,10 @@ impl<M: Model, S, L> Query<M, S, L> {
             })
             .await?;
         let plan = plan_text(db.dialect(), &rows)?;
-        Ok(crate::exec::exec_explain(
+        Ok(crate::exec::exec_explain_with(
             db.dialect(),
             &[(sql, binds)],
+            options,
             |_, _| plan.clone(),
         ))
     }
@@ -2258,8 +2268,15 @@ impl<M: Model, S, L> Query<M, S, L> {
         // One aggregate over the matching rows: a limit, offset or order would change
         // which rows (or break the statement on a grouped database).
         self.ast.order.clear();
+        // Rails keeps the limit and offset on the statement, where they bound the single
+        // aggregate row: `limit(0)` and any offset leave no row, a larger limit all of them
+        // (`SELECT SUM(x) FROM t LIMIT 0` / `OFFSET 1`, calculations.rb `execute_simple_calculation`).
+        let no_row = self.ast.limit == Some(0) || self.ast.offset.is_some_and(|o| o > 0);
         self.ast.limit = None;
         self.ast.offset = None;
+        if no_row {
+            return Ok(None);
+        }
         // Rails `calculate` over a relation that matches nothing sends no statement.
         if self.ast.is_empty_set() {
             return Ok(None);
@@ -2825,8 +2842,16 @@ where
     fn decode(row: &Row, index: &mut usize) -> Result<Self::Output> {
         let at = *index;
         *index += 1;
-        let value = <X::Type as SqlType>::decode(row, at)?;
-        <<X::Null as Nullability>::Or<<X::Scope as Within<S, I>>::Null> as Nullability>::wrap(value)
+        type Nullish<X, S, I> = <<X as IntoExpr>::Null as Nullability>::Or<
+            <<X as IntoExpr>::Scope as Within<S, I>>::Null,
+        >;
+        // A nullable enum projection reads a value that names no variant as NULL.
+        let value = if <Nullish<X, S, I> as Nullability>::NULLABLE {
+            <X::Type as SqlType>::decode_optional(row, at)?
+        } else {
+            <X::Type as SqlType>::decode(row, at)?
+        };
+        <Nullish<X, S, I> as Nullability>::wrap(value)
             .ok_or_else(|| Error::decode(at, "NULL in an expression typed NOT NULL"))
     }
 }
@@ -3837,6 +3862,19 @@ pub async fn explain_collected<E: crate::exec::Executor>(
     registry: &crate::exec::ExplainRegistry,
     db: &E,
 ) -> Result<String> {
+    explain_collected_with(registry, db, &crate::exec::ExplainOptions::new()).await
+}
+
+/// [`explain_collected`] with options (`relation.includes(:posts).explain(:analyze)`): every
+/// collected statement is sent as `EXPLAIN (ANALYZE) <sql>`, one entry per query the read ran.
+///
+/// # Errors
+/// As [`explain_collected`].
+pub async fn explain_collected_with<E: crate::exec::Executor>(
+    registry: &crate::exec::ExplainRegistry,
+    db: &E,
+    options: &crate::exec::ExplainOptions,
+) -> Result<String> {
     let dialect = db.dialect();
     let mut entries = Vec::new();
     let mut plans = Vec::new();
@@ -3853,10 +3891,7 @@ pub async fn explain_collected<E: crate::exec::Executor>(
                 value.clone(),
             ));
         }
-        let prefix = match dialect {
-            crate::exec::Dialect::Sqlite => "EXPLAIN QUERY PLAN ",
-            crate::exec::Dialect::Postgres => "EXPLAIN ",
-        };
+        let prefix = options.prefix(dialect);
         let rows = db
             .__fetch(crate::ast::Statement {
                 sql: format!("{prefix}{sql}").into(),
@@ -3876,10 +3911,15 @@ pub async fn explain_collected<E: crate::exec::Executor>(
         plans.push(plan);
     }
     let mut at = 0;
-    Ok(crate::exec::exec_explain(dialect, &entries, |_, _| {
-        at += 1;
-        plans[at - 1].clone()
-    }))
+    Ok(crate::exec::exec_explain_with(
+        dialect,
+        &entries,
+        options,
+        |_, _| {
+            at += 1;
+            plans[at - 1].clone()
+        },
+    ))
 }
 
 /// The plan text of an `EXPLAIN` answer: SQLite's `EXPLAIN QUERY PLAN` rows as `id|parent|notused|detail`
@@ -3903,7 +3943,11 @@ fn plan_text(dialect: crate::exec::Dialect, rows: &[Row]) -> Result<String> {
         crate::exec::Dialect::Postgres => {
             let mut lines = Vec::with_capacity(rows.len());
             for row in rows {
-                let line = <String as crate::types::SqlType>::decode(row, 0)?;
+                // `FORMAT JSON` answers one `json` value (Rails prints its text as the line).
+                let line = match <String as crate::types::SqlType>::decode(row, 0) {
+                    Ok(line) => line,
+                    Err(_) => row.get_json(0)?.map(|doc| doc.to_string()),
+                };
                 lines.push(line.unwrap_or_default());
             }
             plan = crate::exec::pretty_plan("QUERY PLAN", &lines);

@@ -450,6 +450,20 @@ pub fn range_digits(
         })
 }
 
+/// Rails' `enum :x, .., validate: true`: text naming no variant is an `inclusion` error on the
+/// column instead of the `ArgumentError` an assignment raises. A NULL value (`None`) passes.
+///
+/// # Errors
+/// `ErrorKind::Inclusion` when `label` names no variant of `E`.
+pub fn enum_label<E: crate::types::EnumLabels>(
+    label: Option<&str>,
+) -> Result<Option<E>, ErrorKind> {
+    match label {
+        None => Ok(None),
+        Some(text) => E::from_label(text).map(Some).ok_or(ErrorKind::Inclusion),
+    }
+}
+
 /// `inclusion(list)`; a NULL value passes.
 #[must_use]
 pub fn inclusion<T, L: Members<T> + ?Sized>(value: Option<&T>, list: &L) -> Option<ErrorKind> {

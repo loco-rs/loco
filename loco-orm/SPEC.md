@@ -3624,3 +3624,11 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - D1425 (ST): DECLARE, MOVE, FETCH and CLOSE are reads under `preventing_writes()`; an INSERT in the same guarded transaction is `Error::ReadOnly`.
 - RF D987: `Fixtures::encrypted::<S>(column)` and `join_table`/`join_table_in`/`join_source_ref`/`join_target_ref` take typed columns/relations (no raw table/column strings); guide §314.
 - D1426 (ST): `render/ddl.rs` and `render/sql.rs` are pinned by a lib-level golden DDL transcript (`render/testdata/st_ddl_golden.txt`) and sink/normalise unit tests, so `cargo mutants --lib` kills their branch mutants.
+- D1833 (XB): `Encrypted::from_utf8_lossy` (forced UTF-8 with replacement, Rails `encryptor.rb:179-180`); `ConnectOptions::pragma` refuses a `journal_mode`, `synchronous`, `journal_size_limit`, `mmap_size` or `cache_size` value Rails rejects (guide §515).
+- D1876 (XB): `EnumLabels` on `#[db_enum]` (`label`, `from_label`, `LABELS`) and `validate::enum_label` (Rails `validate: true`); guide §515.
+- D1883 (XB): `expr::avg_distinct_decimal`; a SQLite `REAL` read as `Decimal` keeps 16 significant digits (Ruby `Float#to_d`); guide §515.
+- D1899 (XB): `ExplainOptions`, `Query::explain_with`, `explain_collected_with` (Rails `explain(:analyze, ..)`, PostgreSQL; SQLite ignores); guide §515.
+- D1904 (XB): a `#[column(generated)]` field is not refreshed by `update` (kept as loaded) and reads NULL after an insert on SQLite, as Rails; guide §515.
+- D1910 (XB): SQLite stores and reads a `Time` column as Rails does (`2000-01-01 HH:MM:SS[.ffffff]`, bare time still read); guide §515.
+- D1916 (XB): a required column of a `new_from` copy takes a new value; a `#[lock_version]` model starts at 0 in `new()`/`column_defaults()`; `becomes_as_changes` from a NULL discriminator; guide §515.
+- D1921 (XB): `sum`/`minimum`/`maximum`/`average` over a relation with `limit(0)` or an offset above 0 find no row (Rails keeps both on the statement, where they bound the one aggregate row); a limit above 0 still aggregates every row; guide §515.

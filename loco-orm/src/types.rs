@@ -340,6 +340,13 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// Read a value at a column position; `None` for SQL NULL.
     #[doc(hidden)]
     fn decode(row: &Row, index: usize) -> Result<Option<Self>>;
+    /// [`decode`](Self::decode) for an `Option<Self>` field. A `#[db_enum]` reads a stored value
+    /// that names no variant as `None` here, as Rails reads `nil`; a required field keeps the
+    /// `Error::Decode`, since Rust has no nil to give it.
+    #[doc(hidden)]
+    fn decode_optional(row: &Row, index: usize) -> Result<Option<Self>> {
+        Self::decode(row, index)
+    }
     /// The value a bind of this type carries; `None` for NULL or another type.
     #[doc(hidden)]
     fn from_bind(bind: &Bind) -> Option<Self>;
@@ -1145,6 +1152,20 @@ pub trait DbIntEnum: Sized + Clone + Send + Sync + 'static {
     fn from_int(value: i32) -> Option<Self>;
 }
 
+/// The Rails keys of an enum (`Post.states.keys`): every `#[db_enum]` names its variants by
+/// label, whatever the column stores. A text or native enum's label is its stored text; an
+/// integer or float enum's is the variant's `snake_case` name (`Archived` is `"archived"`).
+pub trait EnumLabels: Sized + 'static {
+    /// Every label, in declaration order.
+    const LABELS: &'static [&'static str];
+    /// This variant's label.
+    fn label(&self) -> &'static str;
+    /// The variant a label names: what Rails does with `state = "archived"`. `None` for a label
+    /// that names no variant, which is Rails' `ArgumentError` on assignment (or an `inclusion`
+    /// validation error under `validate: true`, see [`crate::validate::enum_label`]).
+    fn from_label(label: &str) -> Option<Self>;
+}
+
 /// An enum stored as a float (`#[db_enum(float)]`): each variant names its stored value with
 /// `#[stored(0.5)]`, as in Rails' `enum :rating, { low: 0.0, medium: 0.5, high: 1.0 }`.
 pub trait DbFloatEnum: Sized + Clone + Send + Sync + 'static {
@@ -1222,7 +1243,28 @@ pub fn decode_nullable<T: SqlType>(
     model: &'static str,
     column: &'static str,
 ) -> Result<Option<T>> {
+    T::decode_optional(row, index).map_err(|e| e.in_column(model, column))
+}
+
+/// [`decode_nullable`] without the enum leniency: an STI discriminator that names no variant is an
+/// error (Rails `SubclassNotFound`), not NULL.
+#[doc(hidden)]
+pub fn decode_nullable_strict<T: SqlType>(
+    row: &Row,
+    index: usize,
+    model: &'static str,
+    column: &'static str,
+) -> Result<Option<T>> {
     T::decode(row, index).map_err(|e| e.in_column(model, column))
+}
+
+/// An unknown stored value of a `#[db_enum]` is NULL for an `Option` field.
+#[doc(hidden)]
+pub fn unknown_enum_is_null<T>(read: Result<Option<T>>) -> Result<Option<T>> {
+    match read {
+        Err(Error::Decode { message, .. }) if message.contains(" is not a value of ") => Ok(None),
+        other => other,
+    }
 }
 
 /// Read a NOT NULL field from named values (`becomes`, D116).
