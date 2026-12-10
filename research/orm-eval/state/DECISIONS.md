@@ -1974,3 +1974,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D952 | SA | Database error classes: all nine PG transaction rows driven (serialization failure, deadlock, lock timeout, statement timeout, user cancel, each plain and in a savepoint, savepoint recovery); no new variants; tests/db_error_classes.rs; statuses stay per D960 | decisions/D952.md |
 | D694 | EA | pg-schema-qualified: pre-quoted table parts, qualified rename_table/join tables/index+FK ops built and tested; manifest statuses stay deferred(pg-schema-qualified) per D960 | decisions/D694.md |
 | D695 | EA | PG conformance fixes: long-name rename_table skips colliding pkey/sequence renames; interval dump test matches t.interval | decisions/D695.md |
+| D696 | EA | KPI16 rentals round: property-rental corpus app written from the guide alone, 15 steps agree with ActiveRecord on SQLite and PG; 0 Loco defects, 6 guide gaps recorded | decisions/D696.md |
