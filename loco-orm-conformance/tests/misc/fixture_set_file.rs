@@ -23,12 +23,18 @@ fn accounts() -> Fixtures {
 
 #[tokio::test]
 async fn fixture_set__file__test_open() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     check("L11", &accounts().labels::<Account>().len());
 }
 
 #[tokio::test]
 async fn fixture_set__file__test_open_with_block() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     // The block runs once and `called` is true (L20): there is no block form to call.
     check("L18", &accounts().labels::<Account>().len());
@@ -36,6 +42,9 @@ async fn fixture_set__file__test_open_with_block() {
 
 #[tokio::test]
 async fn fixture_set__file__test_names() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let fx = accounts();
     let mut names: Vec<String> = fx
@@ -49,6 +58,9 @@ async fn fixture_set__file__test_names() {
 
 #[tokio::test]
 async fn fixture_set__file__test_values() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let fx = accounts();
     let mut ids: Vec<i64> = fx
@@ -62,6 +74,9 @@ async fn fixture_set__file__test_values() {
 
 #[tokio::test]
 async fn fixture_set__file__test_erb_processing() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let fx = Fixtures::new()
         .table_file::<Developer>(file("developers.yml"))
@@ -76,6 +91,9 @@ async fn fixture_set__file__test_erb_processing() {
 
 #[tokio::test]
 async fn fixture_set__file__test_empty_file() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let fx = Fixtures::new().table::<Account>("").unwrap();
     check("L51", &fx.labels::<Account>());
@@ -83,6 +101,9 @@ async fn fixture_set__file__test_empty_file() {
 
 #[tokio::test]
 async fn fixture_set__file__test_wrong_fixture_format_string() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     check_err(
         "L59",
@@ -92,6 +113,9 @@ async fn fixture_set__file__test_wrong_fixture_format_string() {
 
 #[tokio::test]
 async fn fixture_set__file__test_wrong_fixture_format_nested() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     check_err(
         "L67",
@@ -101,6 +125,9 @@ async fn fixture_set__file__test_wrong_fixture_format_nested() {
 
 #[tokio::test]
 async fn fixture_set__file__test_wrong_config_row() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let yaml = "---\n_fixture:\n  class_name: Foo\n";
     check_err("L75", &Fixtures::new().table::<Account>(yaml).map(|_| ()));
@@ -108,6 +135,9 @@ async fn fixture_set__file__test_wrong_config_row() {
 
 #[tokio::test]
 async fn fixture_set__file__test_removes_fixture_config_row() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let fx = Fixtures::new()
         .table_file::<Post>(file("other_posts.yml"))
@@ -117,6 +147,9 @@ async fn fixture_set__file__test_removes_fixture_config_row() {
 
 #[tokio::test]
 async fn fixture_set__file__test_extracts_model_class_from_config_row() {
+    if oracle::rails_skipped() {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let fx = Fixtures::new()
         .table_file::<Post>(file("other_posts.yml"))

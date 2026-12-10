@@ -242,7 +242,7 @@ async fn migration__columns__test_change_type_of_not_null_column() {
     for _ in 0..2 {
         step(&mut m, "change_column", |s| {
             s.change_column("test_models", "updated_at", |c| {
-                c.datetime();
+                c.datetime().not_null();
             });
         })
         .await;
@@ -266,7 +266,7 @@ async fn migration__columns__test_change_column_nullability() {
 
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "funny", |c| {
-            c.boolean().default(true);
+            c.boolean().not_null().default(true);
         });
     })
     .await;
