@@ -94,6 +94,69 @@ STEPS["L05"] = lambda do
   { rev: after, update: stale, delete: del, stored: Item.find(3).attributes.slice("balance", "rev") }
 end
 
+STEPS["L06"] = lambda do
+  a = Item.create!(name: "f")
+  b = Item.find(a.id)
+  a.update!(balance: 1)
+  update = begin
+    b.update!(balance: 2)
+    nil
+  rescue ActiveRecord::StaleObjectError => e
+    e.message
+  end
+  del = begin
+    b.destroy
+    nil
+  rescue ActiveRecord::StaleObjectError => e
+    e.message
+  end
+  { update: update, delete: del }
+end
+
+STEPS["L07"] = lambda do
+  a = Item.create!(name: "g")
+  id = a.id
+  copy = Item.find(id)
+  a.update_columns(balance: 5)
+  after_cols = Item.find(id)
+  copy.update!(balance: 6)
+  after_update = Item.find(id)
+  all = Item.where(id: id).update_all(balance: 7)
+  after_all = Item.find(id)
+  stale = begin
+    copy.update!(balance: 8)
+    nil
+  rescue ActiveRecord::StaleObjectError
+    "stale"
+  end
+  { cols: [a.balance, a.rev, after_cols.rev], update: [copy.rev, after_update.rev], all: [all, after_all.balance, after_all.rev], stale: stale }
+end
+
+STEPS["L08"] = lambda do
+  a = Item.create!(name: "h")
+  id = a.id
+  copy = Item.find(id)
+  Item.find(id).update!(balance: 11)
+  stale = begin
+    copy.update!(balance: 12)
+    nil
+  rescue ActiveRecord::StaleObjectError
+    "stale"
+  end
+  a.reload
+  held = Item.find(id)
+  fresh = Item.find(id)
+  fresh.update!(balance: 13)
+  again = begin
+    held.update!(balance: 14)
+    nil
+  rescue ActiveRecord::StaleObjectError
+    "stale"
+  end
+  stored = Item.find(id)
+  { stale: stale, reloaded: [fresh.rev, fresh.balance], again: again, stored: [stored.balance, stored.rev] }
+end
+
 STEPS.sort_by { |id, _| id }.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
 
