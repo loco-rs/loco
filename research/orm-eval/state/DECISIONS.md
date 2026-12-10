@@ -1943,6 +1943,23 @@ D871: change_column using/using_back (PG USING), tests + guide; change-table row
 | D1030 | BE | pg-hstore/pg-citext/pg-bit-string: `HstoreArray`, `Citext`, `BitString` typed values and migration columns | decisions/D1030.md |
 | D1031 | BE | pool-config: flush/prepopulate tests on D1050's API; rows stay deferred (no traces) | decisions/D1031.md |
 | D1033 | BE | pool-config: `PoolStatus::waiting`, keepalive timer (`ConnectOptions::keepalive_interval`); D1032 dropped (sqlite shared cache is RF's D970) | decisions/D1033.md |
+| D969 | RF | hstore key tests and edits: has_all_keys, has_any_key, merge, without_key | decisions/D969.md |
+| D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |
+| D784 | SR | KPI 3 follow-up: 3 rows ported, persistence _3 stays na(R15) (MySQL-only; corrected 4/244 = 1.6%), polymorphic exists open, 11 reason codes fixed | decisions/D784.md |
+| D847 | AH | typed `%` / Rem operator in the expression DSL; calculations L402 ported | decisions/D847.md |
+| D848 | AH | KPI 6 no-Ruby-idioms scan: 0 leaks/dyn-any/ambient/unwrap; rulings needed for MorphLoaded Deref, 10 str-name, 12 expect | decisions/D848.md |
+| D629 | HP | `ConnectOptions::client_timeout(Duration)` (PG, default off, SQLite Unsupported): bounds each statement, commit and rollback; expiry returns `ConnectionLost{phase}` (deviation from `Timeout{Client}`, to match faults.toml) and discards the connection; per-query override not built | decisions/D629.md |
+| D588 | coord | KPI 6 (D848) scan rulings applied to scripts/orm/api_scan.py: str-name skips 8 more output-only fields (Error.association/relation/table, ErrorKind.relation, AssociationUse.association, UseContext.association, KeyLookup.columns, RuleInfo.column), the raw:: module (result column names by definition) and Messages::nested_attribute_name (i18n key); deref skips MorphLoaded (no query, transparent access to a loaded record). Production .expect() on stated invariants accepted. Unguided items go to guide coverage |
+| D587 | coord | KPI 13 corpus: the loco side of every step uses the typed loco-orm API; raw::query only where no typed form exists, recorded as a gap and counted deferred(<feature>), never agree (same SQL text on both sides tests nothing). corpus_diff.py lives at loco-orm-corpus/scripts/ |
+| D944 | SA | typed `date_trunc(TruncUnit, ts)` (hour/day/month/year buckets; PG `date_trunc`, SQLite `strftime`) for analytics.04 | decisions/D944.md |
+| D945 | SA | typed `json_text(doc, key)` (PG `->>`, SQLite `json_extract` with a quoted path) for analytics.23 | decisions/D945.md |
+| D947 | SA | typed correlated scalar subquery `Correlated::scalar(expr)` and `seconds_between(later, earlier)` (PG `EXTRACT(EPOCH ..)`, SQLite `julianday`) for analytics.36 | decisions/D947.md |
+| D971 | RF | DbColumn::pg_kind reflection, geometric operator and NULL tests | decisions/D971.md |
+| D948 | SA | typed `add_days(date, n)` (SQLite `date(x,'+N day')`, PG `x + INTERVAL`) so a recursive CTE can generate a day series; analytics.03 typed | decisions/D948.md |
+| D786 | SR | sql::days_between (typed date difference, SQLite+PG): closes G2; legacy L26 on the typed API | decisions/D786.md |
+| D787 | SR | Query::descendants_of/ancestors_of (typed recursive CTE tree walk, SQLite+PG): closes G-TREE; legacy L13-L15 on the typed API | decisions/D787.md |
+| D788 | SR | #[column(char = N)] blank-padded text columns (pad on write/compare, trim on read; find normalizes keys): closes G-CHAR | decisions/D788.md |
+| D789 | SR | L43 stock_transfer_race: real PostgreSQL deadlock with TxOptions::retry (tests/sr_deadlock.rs), SQLite dialect skip | decisions/D789.md |
 | D906 | CM | PG parity across the corpus: untyped bind for blank-padded char(n) lookups on PG, adapter-conditional Ruby and dialect placeholders in the six apps, harness SCHED_IDS/PG_SKIP; 0 differences on booking, legacy, messaging, saas, ledger, analytics | decisions/D906.md |
 | D648 | SX | jobs SPEC 5.3 shapes via CORPUS_SHAPES/CORPUS_SCALE env on setup; 2 shape sets x SQLite+PG 0 diffs; pg_load jsonb number fix | decisions/D648.md |
 | D1021 | HP | `RelationOps::related_count` / `related_count_where`: a correlated `COUNT(*)` expression of the source row; social.19 switched | decisions/D1021.md |
@@ -1958,6 +1975,20 @@ D865: KPI 13 ledger typed-aggregate redo: 13/15 agree on typed API; G07,G13 DIFF
 D866: SQLite Decimal binds as REAL when it round-trips (else TEXT); fixes HAVING SUM <> 0; regression test ag_decimal_aggregate; ledger G07 agrees
 D867: aggregate Select already has limit/offset; ledger G10 uses typed limit(10)
 D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; corpus_diff normalises zero-fraction timestamps; 18/19 agree (G13 deferred)
+| D768 | IN | `Query::from_raw`: verbatim source after `FROM` (Rails `from("edges /*! USE INDEX .. */")`); DELETE/UPDATE ignore it. Ports calculations from_option_with_specified_index and delete_all_with_index_hint | decisions/D768.md |
+| D769 | IN | sql-equivalences for from_option_with_specified_index L892 (raw string where) | decisions/D769.md |
+| D634 | HP | au_features runs on a 64 MiB thread (default 2 MiB stack passes); features_* tags; report.py ignores the implicit E.none pair of fault-less F (1-way 55/303, 2-way 174/7650) | decisions/D634.md |
+| D880 | BK | corpus app booking: 43/43 steps agree with ActiveRecord (reads, writes, concurrency B40-B43); no loco-orm bug found | decisions/D880.md |
+| D885 | BK | deferred(database-tasks) 36 and deferred(structure-dump) 24: none of the 60 rows has a recorded Ruby trace (sqlite_rake, postgresql_rake, active_schema, postgresql_adapter absent from oracle/traces), so none can be ported; ST's D1003-D1005 API and tests (st_structure, st_database_tasks) already cover the behaviour. Merged orm-unit-st; its guide sections renumbered 179-181 | decisions/D885.md |
+| D946 | SA | `json_text` becomes a one-line wrapper over `JsonPath::text_at`; `Func::JsonText` removed | decisions/D946.md |
+| D949 | SA | `raw::execute/query(..).portable()`: `?` placeholders rewritten per dialect (`raw::portable_sql`); saas.39 uses one text, still deferred(null-into-not-null) | decisions/D949.md |
+| D907 | CM | ledger G13: Decimal bind is already numeric (decimal_as_real); the residual diff is SQLite float SUM, so SA's round(sum, 4) stays, no library change | decisions/D907.md |
+| D908 | CM | Encrypted attributes: `Encrypted<S>` (AES-256-GCM, deterministic and random schemes, keys from config, rotation); manifest rows untouched | decisions/D908.md |
+| D909 | CM | ENCRYPTION-MAP.md: 206 deferred(encryption) rows mapped to AR (key providers, contexts, MessagePack, uniqueness, fixtures: 46) and CM (primitives 63, attributes 97) | decisions/D909.md |
+| D910 | CM | Encryption primitives (`loco_orm::crypto`): Cipher, Key/KeyGenerator, Message/Properties, JSON serializer, zlib compression, Null/EncryptingOnly/ReadOnly encryptors; ErrorKind on EncryptionError | decisions/D910.md |
+| D911 | CM | Encrypted attribute options: downcase, previous schemes, ciphertext_for/is_encrypted/decrypt_text, extended deterministic queries via candidates() | decisions/D911.md |
+| D972 | RF | ignore_case encrypted attributes: IgnoreCase<Folded, Original> pair over the original_* column | decisions/D972.md |
+| D973 | RF | encryption row tests: message, properties, serializer, support_unencrypted_data | decisions/D973.md |
 | D634 | HP | au_features runs on a 64 MiB thread (default 2 MiB stack passes); features_* tags; report.py ignores the implicit E.none pair of fault-less F (1-way 55/303, 2-way 174/7650) | decisions/D634.md |
 | D649 | SX | deferred(fixtures) 95 rows: all scope=out with no trace, so none ported; added composite_identify and PG serial reset to the fixtures loader | decisions/D649.md |
 | D650 | SX | fixtures loader: FK-violation check after load, record_timestamps=false honoured, !omap files; SQLite+PG tests; rows stay deferred(fixtures) | decisions/D650.md |
@@ -2052,3 +2083,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1038 | BE | KPI 16 logistics round: new corpus app (recursive CTEs, lock_version state machine, numeric ranges, bulk update + read-back, soft delete, morph events, insert_many returning); corpus_diff SQLite + PG 0 differences; no code change; statuses unchanged | decisions/D1038.md |
 | D1108 | SX | KPI 16 round 1: new `library` corpus app (21 steps, SQLite + PG, 0 differences vs ActiveRecord); 0 loco-orm defects, 2 workload mistakes fixed in the workload | decisions/D1108.md |
 | D1109 | SX | KPI 16 round 2: new `ticketing` corpus app (14 steps: concurrency, morph/through, JSON, savepoints, upserts, windows; SQLite + PG, 0 differences vs ActiveRecord); 0 loco-orm defects; 3 guide clarifications | decisions/D1109.md |
+| D975 | RF | pre-verify sweep: CTE delete_all stays UnfilteredWrite (test follows D925); p3 diagnostic shortened via do_not_recommend | decisions/D975.md |

@@ -32,6 +32,7 @@ pub mod crypto;
 pub mod database_url;
 pub mod encryption;
 pub mod encryption_context;
+pub mod encryption_case;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -100,6 +101,7 @@ pub use encryption::{
     Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
     Previous, Scheme,
 };
+pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::{
     after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,

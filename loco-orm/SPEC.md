@@ -3578,3 +3578,6 @@ SQLite config and structure dump (ST, D1003/D1004, guide §175-176): `structure:
 Database tasks (ST, D1005, guide §177): create/drop return acted-or-not, Postgres create options, `database_exists`, `charset()`/`collation()` verified on both dialects.
 hstore keys and edits (RF, D969): `has_all_keys`, `has_any_key`, `merge`, `without_key` on hstore columns, `Hstore` helpers; update_all edits keys in place (PG only, SQLite `Unsupported`).
 SQLite connection settings (RF, D970): shared cache, read uncommitted and strict strings are PY's D666/D668 (merged); `tests/d970_sqlite_config.rs` checks them with encoding and `lock_timeout`.
+PostgreSQL type reflection (RF, D971): `DbColumn::pg_kind() -> Option<PgKind>` names each PG-only type (point .. daterange, bit, citext, hstore); `array` flags arrays.
+Encrypted ignore_case (RF, D972): `IgnoreCase<Folded, Original>::{pair, query, queries, read}` ties the downcased queryable column to its `original_*` sibling.
+Encryption row tests (RF, D973): `tests/crypto_messages.rs` (16) and `tests/d973_unencrypted.rs` (2) cover message, properties, serializer and `support_unencrypted_data` rows.
