@@ -1,10 +1,10 @@
-error[E0277]: column `Expr<(Post, ()), String>` is `String`; it cannot be compared with `{integer}`
+error[E0277]: column `Expr<(Post, ()), std::string::String>` is `std::string::String`; it cannot be compared with `{integer}`
  --> tests/ui/q2_case_of_branch_types.rs:6:49
   |
 6 |     let _ = case_of(Post::votes).when(1, "one").otherwise(0);
-  |                                                 ^^^^^^^^^ expected `String` or an expression of that type
+  |                                                 ^^^^^^^^^ expected `std::string::String` or an expression of that type
   |
-  = help: the trait `loco_orm::expr::Operand<Expr<(Post, ()), String>, String>` is not implemented for `{integer}`
+  = help: the trait `loco_orm::expr::Operand<Expr<(Post, ()), std::string::String>, std::string::String>` is not implemented for `{integer}`
   = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
             `f32` implements `loco_orm::expr::Operand<X, f32>`
             `f64` implements `loco_orm::expr::Operand<X, f64>`

@@ -10,13 +10,13 @@ error[E0599]: the method `ilike` exists for struct `post::votes`, but its trait 
   | -------- method `ilike` not found for this struct because it doesn't satisfy `<_ as IntoExpr>::Type = String` or `post::votes: loco_orm::Text`
   |
   = note: the following trait bounds were not satisfied:
-          `<post::votes as loco_orm::expr::IntoExpr>::Type = String`
+          `<post::votes as loco_orm::expr::IntoExpr>::Type = std::string::String`
           which is required by `post::votes: loco_orm::Text`
-          `<&post::votes as loco_orm::expr::IntoExpr>::Type = String`
+          `<&post::votes as loco_orm::expr::IntoExpr>::Type = std::string::String`
           which is required by `&post::votes: loco_orm::Text`
           `&post::votes: loco_orm::expr::IntoExpr`
           which is required by `&post::votes: loco_orm::Text`
-          `<&mut post::votes as loco_orm::expr::IntoExpr>::Type = String`
+          `<&mut post::votes as loco_orm::expr::IntoExpr>::Type = std::string::String`
           which is required by `&mut post::votes: loco_orm::Text`
           `&mut post::votes: loco_orm::expr::IntoExpr`
           which is required by `&mut post::votes: loco_orm::Text`

@@ -1,8 +1,8 @@
-error[E0277]: the trait bound `String: loco_orm::validate::Numeric` is not satisfied
+error[E0277]: the trait bound `std::string::String: loco_orm::validate::Numeric` is not satisfied
  --> tests/ui/ab_numericality_text.rs:4:1
   |
 4 | #[model(table = "ab_notes")]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::validate::Numeric` is not implemented for `String`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::validate::Numeric` is not implemented for `std::string::String`
   |
   = help: the following other types implement trait `loco_orm::validate::Numeric`:
             f32
