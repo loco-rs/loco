@@ -310,3 +310,18 @@ test = "kpi12_rel::rel_rt_current_thread"
 D = ["sqlite", "postgres"]
 C = ["rt.current_thread"]
 F = ["rel.belongs_to", "rel.has_one", "rel.has_many", "rel.has_many_through", "rel.has_one_through", "rel.many_to_many", "rel.create_child", "rel.attach", "rel.detach", "rel.counter_cache", "rel.dependent_delete", "rel.dependent_nullify"]
+[[tag]]
+test = "kpi12_stream::stream_interleaved_same_executor"
+D = ["sqlite", "postgres"]
+C = ["stream.interleaved"]
+F = ["batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_stream::stream_interleaved_pool"
+D = ["sqlite", "postgres"]
+C = ["stream.interleaved"]
+F = ["batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]
+[[tag]]
+test = "kpi12_stream::stream_interleaved_pool_size_1"
+D = ["sqlite", "postgres"]
+C = ["stream.interleaved", "pool_size_1"]
+F = ["batch.find_each", "batch.in_batches", "find.by_key", "find.all", "agg.count", "write.update", "write.create", "write.delete", "conn.raw_query", "tx.transaction"]

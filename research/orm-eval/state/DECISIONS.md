@@ -2032,3 +2032,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D973 | RF | encryption row tests: message, properties, serializer, support_unencrypted_data | decisions/D973.md |
 | D693 | EA | schema_search_path (ConnectOptions + Schema::set_schema_search_path) and qualified column keys (typed, already worked); schema_test rows stay deferred for want of a PG trace | decisions/D693.md |
 | D924 | CM | KPI 12 relation battery (belongs_to/has_one/has_many/through/counter_cache/dependent/attach/detach) across pool, tx, savepoints, pool_size_1, current_thread on SQLite and PG | decisions/D924.md |
+| D925 | CM | KPI 12 stream.interleaved: batch iterators with inner operations on the same executor, the pool and a one-connection pool, SQLite and PG | decisions/D925.md |
