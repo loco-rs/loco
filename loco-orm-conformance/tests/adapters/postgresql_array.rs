@@ -144,7 +144,12 @@ async fn adapters__postgresql__array__test_change_column_default_with_array() {
     }
     let mut m = with_table().await;
     m.apply(|s| {
-        s.change_default("pg_arrays", "tags", DefaultValue::sql("'{foo,bar}'"), DefaultValue::sql("'{}'"));
+        s.change_default(
+            "pg_arrays",
+            "tags",
+            DefaultValue::sql("'{foo,bar}'"),
+            DefaultValue::sql("'{}'"),
+        );
     })
     .await
     .unwrap_or_else(|e| panic!("change_column_default: {e}"));

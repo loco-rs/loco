@@ -34,9 +34,13 @@ async fn cleanup(m: &Mig, schema: Option<&str>) {
             .await
             .ok();
     }
-    m.execute("DROP EXTENSION IF EXISTS hstore CASCADE").await.ok();
+    m.execute("DROP EXTENSION IF EXISTS hstore CASCADE")
+        .await
+        .ok();
     // The shared database has `hstore` installed for the other tests; put it back.
-    m.execute("CREATE EXTENSION IF NOT EXISTS hstore").await.ok();
+    m.execute("CREATE EXTENSION IF NOT EXISTS hstore")
+        .await
+        .ok();
 }
 
 /// `@connection.extensions`, one entry per line.
@@ -98,8 +102,8 @@ async fn adapters__postgresql__postgresql_adapter__test_extensions_omits_current
 }
 
 #[tokio::test]
-async fn adapters__postgresql__postgresql_adapter__test_extensions_includes_non_current_schema_name()
- {
+async fn adapters__postgresql__postgresql_adapter__test_extensions_includes_non_current_schema_name(
+) {
     if rails_skipped() {
         return;
     }

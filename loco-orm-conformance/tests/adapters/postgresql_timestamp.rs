@@ -78,8 +78,8 @@ async fn adapters__postgresql__timestamp__test_adds_column_as_timestamp() {
 }
 
 #[tokio::test]
-async fn adapters__postgresql__timestamp__test_adds_column_as_timestamptz_if_datetime_type_changed(
-) {
+async fn adapters__postgresql__timestamp__test_adds_column_as_timestamptz_if_datetime_type_changed()
+{
     if rails_skipped() {
         return;
     }
