@@ -2311,3 +2311,5 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D979 | RF | Encryption deferred bucket ported as verbatim-id per-row tests (enc_rows_*.rs); protected mode, TextCodec/ContentCodec, stored_forms unique check; impossible-by-type rows listed not marked | decisions/D979.md |
 | D1709 | CM | kpi12_sval: value-shape S cells on SQLite and PG | decisions/D1709.md |
 | D1710 | CM | kpi12_sshape: size and structure S cells on SQLite and PG | decisions/D1710.md |
+| D1711 | CM | find_many chunks composite-key lists under the bind limit (inlining a 32k-term OR hangs the PG planner) | decisions/D1711.md |
+| D1712 | CM | SQLite check_schema: single-column INTEGER PRIMARY KEY is NOT NULL (rowid alias) | decisions/D1712.md |

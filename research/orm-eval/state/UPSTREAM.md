@@ -24,3 +24,4 @@ the released version) → `checked-upstream` (searched upstream issues/PRs and m
 ## CM D1710: shape findings (ours)
 - Composite-key `find_many` / `filter_keys` are not chunked past the bind limit (SQLite "too many SQL variables", PG 65536 arguments); single-key `in_list` chunks fine.
 - SQLite `check_schema` reports `NullabilityMismatch` on `id INTEGER PRIMARY KEY AUTOINCREMENT` with no explicit NOT NULL.
+- D1711/D1712: fixed (find_many chunks composite keys; rowid-alias PK is NOT NULL). filter_keys past the limit stays the driver error.

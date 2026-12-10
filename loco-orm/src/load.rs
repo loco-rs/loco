@@ -24,7 +24,7 @@ const BIND_CHUNK: usize = 10_000;
 
 /// Keys per statement for a key of `width` columns: a statement binds at most 32766 values on
 /// SQLite, so a composite key takes `30000 / width` keys (D206).
-fn chunk_of(width: usize) -> usize {
+pub(crate) fn chunk_of(width: usize) -> usize {
     (30_000 / width.max(1)).clamp(1, BIND_CHUNK)
 }
 
