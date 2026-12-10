@@ -50,10 +50,20 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
     let zone = pacific();
     let at = |t: Option<NaiveDateTime>| t.map(|n| zone.local(n.and_utc()));
 
-    let lo = at(Topic::query().select(min(Topic::written_on)).one(&tx).await.unwrap()).unwrap();
+    let lo = at(Topic::query()
+        .select(min(Topic::written_on))
+        .one(&tx)
+        .await
+        .unwrap())
+    .unwrap();
     check("L1577", &utc(&lo));
     check("L1578", &zoned(&lo));
-    let hi = at(Topic::query().select(max(Topic::written_on)).one(&tx).await.unwrap()).unwrap();
+    let hi = at(Topic::query()
+        .select(max(Topic::written_on))
+        .one(&tx)
+        .await
+        .unwrap())
+    .unwrap();
     check("L1581", &utc(&hi));
     check("L1582", &zoned(&hi));
 
@@ -63,13 +73,22 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
         .all(&tx)
         .await
         .unwrap();
-    let zoned_min: Vec<_> = grouped_min.iter().map(|(k, v)| (*k, at(*v).unwrap())).collect();
+    let zoned_min: Vec<_> = grouped_min
+        .iter()
+        .map(|(k, v)| (*k, at(*v).unwrap()))
+        .collect();
     check(
         "L1589",
         &grouped::map(zoned_min.iter().map(|(k, v)| (*k, utc(v)))),
     );
-    check("L1590", &zoned(&zoned_min.iter().find(|(k, _)| *k == Some(true)).unwrap().1));
-    check("L1591", &zoned(&zoned_min.iter().find(|(k, _)| *k == Some(true)).unwrap().1));
+    check(
+        "L1590",
+        &zoned(&zoned_min.iter().find(|(k, _)| *k == Some(true)).unwrap().1),
+    );
+    check(
+        "L1591",
+        &zoned(&zoned_min.iter().find(|(k, _)| *k == Some(true)).unwrap().1),
+    );
 
     let grouped_max: Vec<(Option<bool>, Option<NaiveDateTime>)> = Topic::query()
         .group_by(Topic::approved)
@@ -77,22 +96,41 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
         .all(&tx)
         .await
         .unwrap();
-    let zoned_max: Vec<_> = grouped_max.iter().map(|(k, v)| (*k, at(*v).unwrap())).collect();
+    let zoned_max: Vec<_> = grouped_max
+        .iter()
+        .map(|(k, v)| (*k, at(*v).unwrap()))
+        .collect();
     check(
         "L1598",
         &grouped::map(zoned_max.iter().map(|(k, v)| (*k, utc(v)))),
     );
-    check("L1599", &zoned(&zoned_max.iter().find(|(k, _)| *k == Some(true)).unwrap().1));
-    check("L1600", &zoned(&zoned_max.iter().find(|(k, _)| *k == Some(true)).unwrap().1));
+    check(
+        "L1599",
+        &zoned(&zoned_max.iter().find(|(k, _)| *k == Some(true)).unwrap().1),
+    );
+    check(
+        "L1600",
+        &zoned(&zoned_max.iter().find(|(k, _)| *k == Some(true)).unwrap().1),
+    );
 
     // `assert_minimum_and_maximum_on_time_attributes_joins_with_column`, once for `:"topics.written_on"` and once
     // for `:written_on`: both name the joined table's column.
     for _ in 0..2 {
         let joined = || TzAuthor::query().join(TzAuthor::topics);
-        let hi = at(joined().select(max(TzTopic::written_on)).one(&tx).await.unwrap()).unwrap();
+        let hi = at(joined()
+            .select(max(TzTopic::written_on))
+            .one(&tx)
+            .await
+            .unwrap())
+        .unwrap();
         check("L1609", &utc(&hi));
         check("L1610", &zoned(&hi));
-        let lo = at(joined().select(min(TzTopic::written_on)).one(&tx).await.unwrap()).unwrap();
+        let lo = at(joined()
+            .select(min(TzTopic::written_on))
+            .one(&tx)
+            .await
+            .unwrap())
+        .unwrap();
         check("L1613", &utc(&lo));
         check("L1614", &zoned(&lo));
         let by_max: Vec<(Id<TzAuthor>, Option<NaiveDateTime>)> = joined()
@@ -102,8 +140,14 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
             .all(&tx)
             .await
             .unwrap();
-        let by_max: Vec<_> = by_max.into_iter().map(|(k, v)| (*k.get(), at(v).unwrap())).collect();
-        check("L1622", &grouped::map(by_max.iter().map(|(k, v)| (*k, utc(v)))));
+        let by_max: Vec<_> = by_max
+            .into_iter()
+            .map(|(k, v)| (*k.get(), at(v).unwrap()))
+            .collect();
+        check(
+            "L1622",
+            &grouped::map(by_max.iter().map(|(k, v)| (*k, utc(v)))),
+        );
         check("L1623", &zoned(&by_max[0].1));
         check("L1624", &zoned(&by_max[1].1));
         let by_min: Vec<(Id<TzAuthor>, Option<NaiveDateTime>)> = joined()
@@ -113,8 +157,14 @@ async fn calculations__test_minimum_and_maximum_on_tz_aware_attributes() {
             .all(&tx)
             .await
             .unwrap();
-        let by_min: Vec<_> = by_min.into_iter().map(|(k, v)| (*k.get(), at(v).unwrap())).collect();
-        check("L1627", &grouped::map(by_min.iter().map(|(k, v)| (*k, utc(v)))));
+        let by_min: Vec<_> = by_min
+            .into_iter()
+            .map(|(k, v)| (*k.get(), at(v).unwrap()))
+            .collect();
+        check(
+            "L1627",
+            &grouped::map(by_min.iter().map(|(k, v)| (*k, utc(v)))),
+        );
         check("L1628", &zoned(&by_min[0].1));
         check("L1629", &zoned(&by_min[1].1));
     }

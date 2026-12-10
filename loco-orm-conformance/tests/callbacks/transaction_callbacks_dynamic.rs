@@ -14,13 +14,23 @@ type History = Arc<Mutex<Vec<&'static str>>>;
 
 fn declare(db: &loco_orm::Db, name: &'static str, history: &History) {
     let history = history.clone();
-    db.set_callback::<Topic>(CallbackPhase::AfterCommit, name, Some(Op::Update), move |_, _| {
-        history.lock().unwrap().push(name);
-    });
+    db.set_callback::<Topic>(
+        CallbackPhase::AfterCommit,
+        name,
+        Some(Op::Update),
+        move |_, _| {
+            history.lock().unwrap().push(name);
+        },
+    );
 }
 
 fn seen(history: &History) -> Vec<Sym> {
-    history.lock().unwrap().iter().map(|n| Sym::new(n)).collect()
+    history
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|n| Sym::new(n))
+        .collect()
 }
 
 #[tokio::test]
@@ -34,15 +44,31 @@ async fn transaction_callbacks__test_set_callback_with_on() {
     let topic = Topic::new().title("New topic").create(db).await.unwrap();
     check("L1071", &seen(&history));
 
-    topic.clone().change().title("Updated topic 1").update(db).await.unwrap();
+    topic
+        .clone()
+        .change()
+        .title("Updated topic 1")
+        .update(db)
+        .await
+        .unwrap();
     check("L1075", &seen(&history));
 
     db.skip_callback::<Topic>(CallbackPhase::AfterCommit, "after_commit_on_update_2");
-    topic.change().title("Updated topic 2").update(db).await.unwrap();
+    topic
+        .change()
+        .title("Updated topic 2")
+        .update(db)
+        .await
+        .unwrap();
     check("L1080", &seen(&history));
 
     declare(db, "after_commit_on_update_2", &history);
     let topic = Topic::new().title("New topic").create(db).await.unwrap();
-    topic.change().title("Updated topic 3").update(db).await.unwrap();
+    topic
+        .change()
+        .title("Updated topic 3")
+        .update(db)
+        .await
+        .unwrap();
     check("L1087", &seen(&history));
 }

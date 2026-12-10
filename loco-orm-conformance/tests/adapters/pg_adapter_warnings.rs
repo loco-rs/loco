@@ -225,3 +225,71 @@ async fn adapters__postgresql__postgresql_adapter__test_warning_action_does_not_
     after.unwrap();
     check("L820", &select_one_result());
 }
+
+/// A subscriber that keeps the message of every event on target `loco_orm::warning` (what
+/// `Rails.error.subscribe` receives for `db_warnings_action = :report`).
+struct Reports(Arc<Mutex<Vec<String>>>);
+
+struct Message(String);
+
+impl tracing::field::Visit for Message {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            self.0 = format!("{value:?}");
+        }
+    }
+}
+
+impl tracing::Subscriber for Reports {
+    fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+        true
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        if event.metadata().target() == "loco_orm::warning" {
+            let mut message = Message(String::new());
+            event.record(&mut message);
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(message.0);
+        }
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_reports_when_behavior_report() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let db = cx.db();
+    let events: Arc<Mutex<Vec<String>>> = Arc::default();
+    let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events)));
+    with_policy(db, WarningPolicy::new(WarningAction::Report), async {
+        raw::execute(WARN).run(db).await.unwrap()
+    })
+    .await;
+    drop(guard);
+    // `warning_event, * = subscriber.events.first`; its message (L752). The `SQLWarning` class
+    // of the event (L751) is the `Error::Warning` the `Raise` action returns, not a logged object.
+    let first = events
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .first()
+        .cloned()
+        .unwrap_or_default();
+    let message = first
+        .trim_start_matches("[loco_orm::Warning] ")
+        .split(" (")
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    check("L752", &message);
+}

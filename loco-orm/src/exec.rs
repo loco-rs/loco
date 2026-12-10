@@ -42,8 +42,9 @@ pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
-    CachedColumn, CallbackPhase, DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation,
-    StatementEvent, StrictLoadingEvent, TransactionEvent, TransactionKind, TransactionOutcome,
+    CachedColumn, CallbackPhase, DeprecatedAssociations, DeprecationMode, InstantiationEvent,
+    Operation, StatementEvent, StrictLoadingEvent, TransactionEvent, TransactionKind,
+    TransactionOutcome,
 };
 pub(crate) use instrument::{DynamicRun, Hooks, TxEvents};
 pub use routing::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
