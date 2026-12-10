@@ -2354,3 +2354,4 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D1507 | CW | First half of ST PARTIAL rows: 9 built in cw_pg_partials (pk reset, cursors under preventing_writes, cidr nil, citext+json, tsvector/ltree, infinity), rest already built or sent for ruling | decisions/D1507.md |
 | D1508 | CW | in_native_enum: the array test gets its own PG type (in_mood_set) so the two tests no longer race | decisions/D1508.md |
 | D1509 | CW | pg_parallel.sh 3 full run: 7 red binaries, cw_pg_partials fixed, 5 owned, kpi15_faults2 load flake reported | decisions/D1509.md |
+| D1510 | CW | kpi15_faults2 cancelled_insert_many: settle the row count before TRUNCATE, outside the timed region; bound unchanged | decisions/D1510.md |
