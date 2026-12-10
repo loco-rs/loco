@@ -35,7 +35,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use crate::ast::Node;
-use crate::crypto::{ContentCodec, ContentEncryptor, JsonSerializer, Res, TextEncryptor, Zlib};
+use crate::crypto::{ContentCodec, ContentEncryptor, JsonSerializer, Res, Zlib};
 pub use crate::crypto::{EncryptionError, ErrorKind};
 use crate::driver::Row;
 use crate::encryption_context;
@@ -358,15 +358,16 @@ impl<S: Scheme> Encrypted<S> {
     /// The text stored for `plaintext` (Rails `ciphertext_for`): the current scheme, or with
     /// `FIXED` the oldest deterministic previous one.
     pub fn ciphertext_for(plaintext: &str) -> Res<String> {
-        if S::FIXED && S::DETERMINISTIC {
-            if let Some(prev) = S::previous().iter().find(|p| p.deterministic) {
-                let clear = if prev.downcase {
-                    plaintext.to_lowercase()
-                } else {
-                    plaintext.to_owned()
-                };
-                return (prev.encryptor)().encrypt(&clear, true);
-            }
+        if S::FIXED
+            && S::DETERMINISTIC
+            && let Some(prev) = S::previous().iter().find(|p| p.deterministic)
+        {
+            let clear = if prev.downcase {
+                plaintext.to_lowercase()
+            } else {
+                plaintext.to_owned()
+            };
+            return (prev.encryptor)().encrypt(&clear, true);
         }
         Self::current_ciphertext(plaintext)
     }
@@ -474,7 +475,8 @@ impl<S: Scheme> Encrypted<S> {
             }
         }
         if Self::plain_supported() {
-            push(plaintext.to_owned());
+            // Rails' clean-text type downcases like the scheme does.
+            push(Self::lowered(plaintext));
         }
         out
     }
@@ -498,6 +500,70 @@ impl<S: Scheme> std::fmt::Debug for Encrypted<S> {
 impl<S: Scheme> PartialEq for Encrypted<S> {
     fn eq(&self, other: &Self) -> bool {
         self.0 == other.0
+    }
+}
+
+/// A dumped record carries the ciphertext, never the plaintext (Rails `Marshal.dump` of a record
+/// keeps the encrypted attribute encrypted).
+impl<S: Scheme> serde::Serialize for Encrypted<S> {
+    fn serialize<Z: serde::Serializer>(
+        &self,
+        serializer: Z,
+    ) -> std::result::Result<Z::Ok, Z::Error> {
+        match self.to_bind() {
+            Bind::Text(text) => serializer.serialize_str(&text),
+            _ => Err(serde::ser::Error::custom("value cannot be encrypted")),
+        }
+    }
+}
+
+/// Loading a dumped record decrypts the ciphertext again.
+impl<'de, S: Scheme> serde::Deserialize<'de> for Encrypted<S> {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::decrypt_text(&text)
+            .map(Self::new)
+            .map_err(serde::de::Error::custom)
+    }
+}
+
+type DeclaredListener = fn(&'static str, &'static str);
+
+static LISTENERS: std::sync::Mutex<Vec<DeclaredListener>> = std::sync::Mutex::new(Vec::new());
+static DECLARED: std::sync::Mutex<Vec<(&'static str, &'static str)>> =
+    std::sync::Mutex::new(Vec::new());
+static LISTENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Rails `ActiveRecord::Encryption.on_encrypted_attribute_declared`: `listener(table, attribute)`
+/// runs once for each encrypted column of a model, the first time that model is registered
+/// ([`declare_encrypted_attributes`], also called by every query on it). Encrypted columns are
+/// declared by type here, so registration is the closest run-time event to Rails' `encrypts`.
+pub fn on_encrypted_attribute_declared(listener: fn(&'static str, &'static str)) {
+    if let Ok(mut list) = LISTENERS.lock() {
+        list.push(listener);
+        LISTENING.store(true, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// Register `M`'s encrypted columns: each one not seen before is announced to the listeners.
+pub fn declare_encrypted_attributes<M: crate::model::Model>() {
+    if !LISTENING.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
+    let (Ok(listeners), Ok(mut seen)) = (LISTENERS.lock(), DECLARED.lock()) else {
+        return;
+    };
+    for column in M::COLUMNS.iter().filter(|c| c.encryption.is_some()) {
+        let key = (M::TABLE, column.name);
+        if seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        for listener in listeners.iter() {
+            listener(M::TABLE, column.name);
+        }
     }
 }
 

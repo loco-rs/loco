@@ -230,7 +230,7 @@ async fn finder__test_last_with_integer_and_order_should_keep_the_order() {
     check("L1081", &last_two);
 }
 
-/// `Topic.exists?(...)` with typed conditions (D784). Not ported: L197 (`exists?(["parent_id = ?", 1])`
+/// `Topic.exists?(...)` with typed conditions (D1961). Not ported: L197 (`exists?(["parent_id = ?", 1])`
 /// is a string-array subject), L201 (an id outside bigint, no typed form), L202 and L204 (nil
 /// and array argument shapes).
 #[tokio::test]

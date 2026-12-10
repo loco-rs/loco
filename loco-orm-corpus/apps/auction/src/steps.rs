@@ -61,10 +61,7 @@ async fn a02(db: &Db) -> Value {
 }
 
 /// Close one due auction: sold when the reserve is met (no reserve: any bid), else unsold.
-async fn close_one(
-    tx: &(impl loco_orm::exec::Executor + loco_orm::Primary),
-    a: Auction,
-) -> loco_orm::Result<&'static str> {
+async fn close_one(tx: &impl loco_orm::Primary, a: Auction) -> loco_orm::Result<&'static str> {
     let met = match a.reserve_price_cents {
         Some(r) => a.current_price_cents >= r && a.bids_count > 0,
         None => a.bids_count > 0,

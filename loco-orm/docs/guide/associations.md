@@ -319,6 +319,44 @@ Counters on the rows themselves (`update_counters`, `increment_counter`, `decrem
 `reset_counters` takes a `CounterReset`: a has-many relation that names its column with
 `counter_cache = col`, or a tuple of them.
 
+Rails' `update_counters`, `increment_counter` and `decrement_counter` are one builder here:
+`Model::counters(keys).add(column, by)` (negative takes away) ends in `.update(db)`, and
+`.reset(relation)` is `reset_counters`.
+
+```rust,no_run
+# fn main() {}
+# use loco_orm::prelude::*;
+# #[model]
+# #[has_many(replies: Reply, counter_cache = replies_count)]
+# pub struct Topic { pub id: Id<Topic>, #[column(default)] pub replies_count: i32 }
+# #[model]
+# #[belongs_to(topic: Topic, counter_cache = replies_count)]
+# pub struct Reply { pub id: Id<Reply>, pub topic_id: Id<Topic> }
+# #[model]
+# #[has_and_belongs_to_many(projects: Project, join_table = "dev_projects")]
+# pub struct Dev { pub id: Id<Dev>, pub name: String }
+# #[model]
+# #[has_and_belongs_to_many(devs: Dev, join_table = "dev_projects")]
+# pub struct Project { pub id: Id<Project>, pub name: String }
+# async fn demo(db: &Db, topic: Topic, dev: Dev, a: Project, b: Project, replies: Vec<Reply>) -> Result<()> {
+// `Topic.increment_counter` / `decrement_counter` / `update_counters`:
+Topic::counters([topic.id]).add(Topic::replies_count, 2).update(db).await?;
+Topic::counters([topic.id]).add(Topic::replies_count, -1).update(db).await?;
+// `Topic.reset_counters(id, :replies)`: set the column to the live row count.
+Topic::counters([topic.id]).reset(Topic::replies).update(db).await?;
+
+// `developer.projects.concat(a, b)`, then unlink both again.
+let projects = dev.assoc(Dev::projects);
+projects.push_all(&[a.clone(), b.clone()], db).await?;
+let unlinked: u64 = projects.delete_all_of(&[a, b], db).await?;
+
+// A has_many collection: take some children out, or make it exactly these.
+let owned = topic.assoc(Topic::replies);
+let removed: u64 = owned.delete_many(&replies, db).await?;
+let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new()], db).await?;
+# let _ = (unlinked, removed, now); Ok(()) }
+```
+
 A child that fails validation is reported to its owner as a `NestedError`
 (`ActiveRecord::Associations::NestedError`): `base()` is the owner and `inner_error()` is the
 child's own failure as an `InnerError` (`attribute`, `kind`, `message`).
@@ -543,95 +581,24 @@ One table mapped to several models, chosen by the discriminator column, is built
 query adds `WHERE kind IN (..)` and its create writes its own kind. A `#[sti_enum]` says what a
 base row is.
 
-```rust
 One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
 `inheritance_column` is a `#[db_enum]` whose `#[stored("..")]` names are the class names. The base model
 declares `sti(column = kind)` and holds every column; each subtype is its own model over the same table with
 `sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
 condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
 
-```rust,no_run
+```rust
 # fn main() {}
 use loco_orm::prelude::*;
 
 #[db_enum]
-pub enum Kind { #[stored("Car")] Car, #[stored("Motorcycle")] Motorcycle }
-
-#[model(table = "vehicles", sti(column = kind))]
-pub struct Vehicle {
-    pub id: Id<Vehicle>,
-    pub kind: Option<Kind>,
-    pub color: String,
-}
-
-#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Car]))]
-pub struct Car {
-    pub id: Id<Car>,
-    pub kind: Kind,
-    pub color: String,
-}
-
-#[model(table = "vehicles", sti(column = kind, kinds = [Kind::Motorcycle]))]
-pub struct Motorcycle {
-    pub id: Id<Motorcycle>,
-    pub kind: Kind,
-    pub color: String,
-}
-
-#[sti_enum(base = Vehicle, kind = Kind, column = kind)]
-pub enum AnyVehicle { #[base] Vehicle(Vehicle), Car(Car), Motorcycle(Motorcycle) }
-
-pub async fn cars(db: &Db) -> Result<i64> {
-    Car::query().count(db).await                     // WHERE kind IN ('Car')
 pub enum Kind {
     #[stored("Painting")]
     Painting,
     #[stored("Sculpture")]
     Sculpture,
 }
-
-#[model(table = "artworks", sti(column = kind))]
-pub struct Artwork {
-    pub id: Id<Artwork>,
-    pub title: String,
-    pub kind: Option<Kind>, // NULL is a base row
-}
-
-#[model(table = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
-pub struct Painting {
-    pub id: Id<Painting>,
-    pub title: String,
-    pub kind: Kind,
-}
-
-#[model(table = "artworks", sti(column = kind, kinds = [Kind::Sculpture]))]
-pub struct Sculpture {
-    pub id: Id<Sculpture>,
-    pub title: String,
-    pub kind: Kind,
-}
-
-#[sti_enum(base = Artwork, kind = Kind, column = kind)]
-pub enum AnyArtwork {
-    #[base]
-    Artwork(Artwork),
-    Painting(Painting),
-    Sculpture(Sculpture),
-}
-
-# async fn demo(db: &Db) -> Result<()> {
-let made = Sculpture::new().title("Kinetic").create(db).await?; // kind = Sculpture
-let paintings = Painting::query().count(db).await?; // WHERE kind = 'Painting'
-let all = AnyArtwork::all(Artwork::query().order_by(Artwork::id.asc()), db).await?;
-let one = AnyArtwork::find(Id::<Artwork>::new(made.id.into_inner()), db).await?;
-let first = Artwork::find(1, db).await?;
-let same_attrs: Sculpture = first.becomes()?; // Rails `becomes`: attributes kept, kind kept
-let rewritten: Sculpture = first.becomes_as()?; // Rails `becomes!`: kind set to Sculpture
-# let _ = (paintings, all, one, same_attrs, rewritten); Ok(()) }
 ```
-
-`Sculpture::find(id, db)` of a painting's id is `RecordNotFound`. A subtype declares its own associations and
-`#[lock_version]`; a family variant is matched exhaustively.
 
 ## 6. Delegated types
 
@@ -733,11 +700,22 @@ statement until the save:
   `.attached(rel)`, `.targets(rel)` and `.ids(rel)` read the graph (Rails `size`, `to_a` and
   `book_ids` of a record that is not stored); `.save(db)` writes everything in one transaction.
 
-```rust,ignore
+```rust,no_run
+# fn main() {}
+# use loco_orm::{prelude::*, Graph};
+# #[model]
+# #[has_many(contracts: Contract)]
+# pub struct Company { pub id: Id<Company>, pub name: String }
+# #[model]
+# #[belongs_to(company: Company)]
+# pub struct Contract { pub id: Id<Contract>, pub company_id: Option<Id<Company>> }
+# async fn run(db: &Db, a: Contract, b: Contract) -> Result<()> {
 let graph = Graph::create(Company::new().name("Some Company"))
     .set_ids(Company::contracts, [a.id, b.id]);
 assert_eq!(graph.ids(Company::contracts), vec![a.id, b.id]); // nothing was read
 let company = graph.save(db).await?; // links both contracts to the new company
+# let _ = company;
+# Ok(()) }
 ```
 
 `ids(rel)` answers the keys `set_ids` was given, in order, and `[]` when none was. Rails' `loaded?`
@@ -766,11 +744,13 @@ Already covered by the type system, so there is no option: `class_name` (the typ
 written in the attribute), `optional` (`Option<Id<_>>`) and `polymorphic` (the
 `#[morph_to]` field).
 
-Not built: `strict_loading` (needs a design ruling: a row marked strict that refuses an
-explicit `related(..)` query; the loaded type of §8.3 already makes the caller load) and a
+`strict_loading` is built as a mark on the query or the row, as a call-site form on an
+association, `with(Book::reviews.strict_loading())`, and as a declaration:
+`#[has_many(books: Book, strict_loading)]` or `#[model(strict_loading_by_default)]`; see
+querying.md §353. The `n_plus_one_only` mode and
+propagation into nested includes are querying.md §358. Not built: a
 `has_many` `extend` option (an extension is a trait implemented for the writer proxy,
-querying.md §118, so there is no option). For the first, write the logic in the function that
-performs the write, inside one `db.transaction(..)`.
+querying.md §118, so there is no option).
 
 Every option is checked by the compiler: it expands to a reference to the named
 field or relation, so a typo is an "no associated item" error at the attribute.
@@ -862,7 +842,10 @@ let (book, (author, ())) = first.into_parts();   // the Book, and what was loade
 | `query.with(R)` | load for every row |
 | `R.with(nested)` | nested load |
 | `R.filter(c)`, `R.order_by(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `with` loads |
+| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (querying §115) | refine what `with` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
+| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (planned, deferred: soft-delete) | refine what `with` loads |
+| `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists (over a `through` chain Rails' `where.missing`, a left join along the chain) |
 | `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _, _>(condition)` | join |
 | `Model::query().with(R).preload(rows, db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
 | `record.assoc(R).push(&target, db)`, `.delete(&target, db)`, `.replace(&targets, db)`, `.set_ids(ids, db)` | write a habtm or a `through` over a pure join model |

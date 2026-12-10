@@ -765,6 +765,41 @@ def purge(rows)
   end
 end
 
+STEPS["B44"] = lambda do
+  w = "PARTITION BY bookings.resource_id ORDER BY bookings.starts_at, bookings.id"
+  wd = "PARTITION BY bookings.resource_id ORDER BY bookings.local_date"
+  rows = Booking.joins("JOIN resources ON resources.id = bookings.resource_id")
+                .where("resources.name" => ["NY Chair 1", "London Room A", "Lord Howe Studio"], status: LIVE)
+                .order("resources.name", "bookings.starts_at", "bookings.id")
+                .pluck("resources.name", "bookings.local_date",
+                       Arel.sql("ROW_NUMBER() OVER (#{w})"), Arel.sql("RANK() OVER (#{wd})"),
+                       Arel.sql("DENSE_RANK() OVER (#{wd})"), Arel.sql("LEAD(bookings.local_date) OVER (#{w})"))
+  rows.select { |r| r[2] <= 3 }.map do |name, date, n, rk, dr, nxt|
+    { resource: name, date: date.to_s, n: n, rank: rk, dense: dr, next: nxt&.to_s }
+  end
+end
+
+STEPS["B45"] = lambda do
+  next({ unsupported: true }) unless DIALECT == :postgres
+  key = 7_300_045
+  pool = ActiveRecord::Base.connection_pool
+  a = pool.checkout
+  b = pool.checkout
+  begin
+    a_first = a.get_advisory_lock(key)
+    b_blocked = b.get_advisory_lock(key)
+    a_release = a.release_advisory_lock(key)
+    b_second = b.get_advisory_lock(key)
+    b_release = b.release_advisory_lock(key)
+    a_again = a.release_advisory_lock(key)
+    { a_first: a_first, b_blocked: b_blocked, a_release: a_release, b_second: b_second,
+      b_release: b_release, a_release_again: a_again }
+  ensure
+    pool.checkin(a)
+    pool.checkin(b)
+  end
+end
+
 STEPS["B40"] = lambda do
   _, z = resource_named("NY Chair 1")
   jobs = (1..8).map { |i| [format("race%02d@example.com", i), d(2026, 3, 12), 9 * 3600] }

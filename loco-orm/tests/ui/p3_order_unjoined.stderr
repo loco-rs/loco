@@ -20,7 +20,7 @@ help: the trait `loco_orm::scope::Within<Post, _>` is not implemented for `User`
             `(O5, O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I5, I6, I7, I8)>`
             `(O6, O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I6, I7, I8)>`
             `(O7, O8)` implements `loco_orm::expr::IntoOrder<S, (I7, I8)>`
-            `Sort<T>` implements `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>`
+            `Sort<T, K>` implements `loco_orm::expr::IntoOrder<S, loco_orm::expr::BySort<I>>`
   = note: required for `user::email` to implement `loco_orm::expr::IntoOrder<Post, loco_orm::expr::ByExpr<_>>`
 note: required by a bound in `Query::<M, S, L>::order_by`
  --> src/query.rs

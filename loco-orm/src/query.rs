@@ -4,6 +4,8 @@
 mod alias;
 mod batches;
 mod compose;
+#[doc(hidden)]
+pub use compose::SameRows;
 mod keyset;
 pub use keyset::{KeyTerm, KeyTerms, Keyset, KeysetPage, KeysetQuery, Term};
 pub(crate) mod disabled;
@@ -487,11 +489,13 @@ pub trait PreloadArg<M: Model, L, I> {
 #[doc(hidden)]
 pub struct PreloadOne;
 
-impl<M: Model, L, P: Preload<M>> PreloadArg<M, L, PreloadOne> for P {
-    type Out = (P::Spec, L);
+impl<M: Model, L: crate::load::Adopt<M, P::Spec>, P: Preload<M>> PreloadArg<M, L, PreloadOne>
+    for P
+{
+    type Out = (<L as crate::load::Adopt<M, P::Spec>>::Out, L);
 
-    fn add(self, loads: L) -> (P::Spec, L) {
-        (self.into_load(), loads)
+    fn add(self, loads: L) -> Self::Out {
+        (loads.adopt(self.into_load()), loads)
     }
 }
 
@@ -616,6 +620,7 @@ impl<M: Model> Query<M, M, ()> {
     /// A query over every row of `M`, with the model's default scope (D109).
     #[must_use]
     pub fn new() -> Self {
+        crate::encryption::declare_encrypted_attributes::<M>();
         let query = Self::raw();
         if M::SCOPED {
             M::__default_scope(query)
@@ -626,9 +631,13 @@ impl<M: Model> Query<M, M, ()> {
 
     /// This query with the load list `loads` (the model's `default_load`, D246).
     #[must_use]
-    pub(crate) fn with_loads<L>(self, loads: L) -> Query<M, M, L> {
+    pub(crate) fn with_loads<L: LoadSet<M>>(self, loads: L) -> Query<M, M, L> {
+        let mut ast = self.ast;
+        // `default_eager_load` (D1340): the relation is read from this statement, so its join
+        // goes in with the load; a preload adds none.
+        loads.eager_joins(&mut ast, None);
         Query {
-            ast: self.ast,
+            ast,
             loads,
             create_with: self.create_with,
             _marker: PhantomData,
@@ -792,6 +801,18 @@ pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
         create_with: query.create_with,
         _marker: PhantomData,
     }
+}
+
+/// Apply a default scope `scope` (a `fn` or a closure written in `#[model(default_scope = ..)]`)
+/// to a blank query of `M`. The scope may join (`|q| q.join(Post::comments)`): the joined table
+/// is read by the scope only, so the result is a query of `M` again (D1337).
+#[doc(hidden)]
+#[must_use]
+pub fn scoped<M: Model, S>(
+    scope: impl FnOnce(Query<M>) -> Query<M, S>,
+    query: Query<M>,
+) -> Query<M> {
+    requery(scope(query))
 }
 
 impl<M: Model, S, L> Query<M, S, L> {
@@ -1063,6 +1084,17 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
+    /// PostgreSQL `SELECT DISTINCT ON (cols)`: the first row of each group of `cols`. When the
+    /// ordering does not start with `cols` they are prepended to it, ascending (what PostgreSQL
+    /// requires and Rails' `columns_for_distinct` arranges). SQLite answers `Error::Unsupported`.
+    pub fn distinct_on<P, I>(mut self, cols: P) -> Self
+    where
+        P: Projection<S, I>,
+    {
+        cols.nodes(&mut self.ast.distinct_on);
+        self
+    }
+
     /// `INNER JOIN` the target of a relation; its columns join the scope.
     pub fn join<J, I>(mut self, relation: J) -> Query<M, J::Inner, L>
     where
@@ -1074,7 +1106,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// `INNER JOIN` the target of a relation without the target's default scope (Rails
     /// `Target.unscoped { Source.joins(:assoc) }`): the `ON` keeps the relation's own scope and the
-    /// single-table-inheritance `type IN (..)`, not the `default_scope`. There is no `left_join` variant.
+    /// single-table-inheritance `type IN (..)`, not the `default_scope`. [`left_join_unscoped`](Self::left_join_unscoped) is the `LEFT` form.
     pub fn join_unscoped<R, I>(mut self, _relation: R) -> Query<M, S::Plus<R::Target>, L>
     where
         R: Relation,
@@ -1085,6 +1117,28 @@ impl<M: Model, S, L> Query<M, S, L> {
         crate::load::push_forward_joins::<R>(
             &mut self.ast,
             false,
+            true,
+            Some(crate::load::Deleted::Unscoped),
+            None,
+            None,
+        );
+        self.rescope()
+    }
+
+    /// `LEFT JOIN` the target of a relation without the target's default scope: the
+    /// `left_outer_joins` form of [`join_unscoped`](Self::join_unscoped) (D1338). The `ON` keeps
+    /// the relation's own scope, the single-table-inheritance `type IN (..)` and the soft-delete
+    /// term, not the `default_scope`; the target's columns are nullable in projections.
+    pub fn left_join_unscoped<R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<R::Target>>, L>
+    where
+        R: Relation,
+        R::Source: Within<S, I>,
+        S: Scope,
+    {
+        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
+        crate::load::push_forward_joins::<R>(
+            &mut self.ast,
+            true,
             true,
             Some(crate::load::Deleted::Unscoped),
             None,
@@ -1257,7 +1311,6 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// Load a relation with the rows: one extra statement, and the result type gains
     /// the accessor.
-    // TODO(spec §5.3): `with_count`.
     pub fn with<P, I>(self, preload: P) -> Query<M, S, P::Out>
     where
         P: PreloadArg<M, L, I>,
@@ -1268,6 +1321,72 @@ impl<M: Model, S, L> Query<M, S, L> {
             create_with: self.create_with,
             _marker: PhantomData,
         }
+    }
+
+    /// Load the number of rows a has_many relation reaches from each row, next to the rows: one
+    /// extra statement whatever the number of rows, and the result type gains the accessor
+    /// `<relation>_count() -> i64` (SPEC §5.3). A row with no related row counts `0`. The count
+    /// follows the relation's own links and scope, so `through`, scoped and composite-key
+    /// relations count what `related` would read.
+    ///
+    /// `with_count(Post::comments.filter(Comment::approved.eq(true)))` counts only the related rows
+    /// matching the condition (D1342).
+    pub fn with_count<A, I>(self, relation: A) -> Query<M, S, (crate::load::WithCount<A::Rel>, L)>
+    where
+        A: crate::load::CountArg<M, I>,
+    {
+        Query {
+            ast: self.ast,
+            loads: (relation.into_count(), self.loads),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
+    /// Mark the rows `strict_loading` (Rails `relation.strict_loading`, D1326): each row comes back
+    /// strict, and its `related(..)` / `related_unscoped(..)` / `related_through(..)` fail with
+    /// [`Error::StrictLoading`] while what the query preloaded with `with(..)` reads as usual.
+    /// The mark propagates into the includes the query holds when it is called (Rails marks the
+    /// preloaded records too, D1343), including includes added after the call (D1346). A relation loaded by
+    /// `with(Rel.strict_loading())` marks its rows in turn.
+    pub fn strict_loading(self) -> Query<M, S, (crate::load::StrictMark, L::Out)>
+    where
+        L: crate::load::MarkSet<M, crate::load::StrictMark>,
+    {
+        let loads = self.loads.mark_set(&crate::load::StrictMark);
+        Query {
+            ast: self.ast,
+            loads: (crate::load::StrictMark, loads),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
+    /// `strict_loading` in Rails' `mode: :n_plus_one_only` (D1343): a row refuses a lazy
+    /// association read only when it was read together with other rows, which is the read that
+    /// repeats per row. A query that returns one row (`first`, `find`, a one-row page) leaves it
+    /// free to lazy-load. Propagates into the held includes like [`Query::strict_loading`].
+    pub fn strict_loading_n_plus_one(self) -> Query<M, S, (crate::load::NPlusOneMark, L::Out)>
+    where
+        L: crate::load::MarkSet<M, crate::load::NPlusOneMark>,
+    {
+        let loads = self.loads.mark_set(&crate::load::NPlusOneMark);
+        Query {
+            ast: self.ast,
+            loads: (crate::load::NPlusOneMark, loads),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
+    /// The query refuses to run: a strict record read an association it did not preload.
+    pub(crate) fn strict_violation(
+        mut self,
+        model: &'static str,
+        association: &'static str,
+    ) -> Self {
+        self.ast.strict_violation = Some((model, association));
+        self
     }
 
     /// Hand the rows the record they were read through, for the `inverse_of` that names it: the
@@ -1368,6 +1487,12 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row
+    /// into it (Rails `select(:a, :b)`, as a type of its own, D1336):
+    /// `Book::query().select_as::<BookLine>().all(db)`.
+    pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
+        self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
+    }
     /// `GROUP BY` one expression or a tuple of expressions.
     // TODO(spec §4.6): the type does not yet check that every selected plain column
     // is grouped; the database reports it.
@@ -2592,6 +2717,57 @@ fn key_bind_of(
     })
 }
 
+/// A struct declared with `#[projection(M)]` (D1336): the select list it stands for and the way it
+/// reads one row of it, by position. `Query::select_as::<T>()` selects it.
+#[doc(hidden)]
+pub trait ProjectionOf<M>: Sized + 'static {
+    /// The select list: one node per field, in field order.
+    fn __nodes(out: &mut ProjectionNodes);
+    /// Read the fields from `index` on, advancing it.
+    fn __decode(row: &Row, index: &mut usize) -> Result<Self>;
+}
+
+/// The select list a `#[projection]` struct builds.
+#[doc(hidden)]
+pub type ProjectionNodes = Vec<Node>;
+
+/// Marks the [`Projection`] impl of a `#[projection]` struct.
+#[doc(hidden)]
+pub struct ByProjection;
+
+/// A `#[projection(M)]` struct as something [`Query::select`] can take.
+#[doc(hidden)]
+pub struct AsProjection<M, T>(PhantomData<fn() -> (M, T)>);
+
+impl<S, M, T: ProjectionOf<M>> Projection<S, ByProjection> for AsProjection<M, T> {
+    type Output = T;
+
+    fn nodes(self, out: &mut Vec<Node>) {
+        T::__nodes(out);
+    }
+
+    fn decode(row: &Row, index: &mut usize) -> Result<T> {
+        T::__decode(row, index)
+    }
+}
+
+/// One field of a `#[projection]` struct: the expression's node, pushed (the macro's `__nodes`).
+#[doc(hidden)]
+pub fn __projection_node<S, I, X: Projection<S, I>>(expr: X, out: &mut ProjectionNodes) {
+    expr.nodes(out);
+}
+
+/// One field of a `#[projection]` struct, read at the expression's own type (the macro's
+/// `__decode`); the struct's field type must equal it.
+#[doc(hidden)]
+pub fn __projection_read<S, I, X: Projection<S, I>>(
+    _expr: X,
+    row: &Row,
+    index: &mut usize,
+) -> Result<X::Output> {
+    X::decode(row, index)
+}
+
 /// Something that can be selected: an expression or a tuple of expressions. The
 /// output is the Rust type of the row: `T`, `Option<T>` where the expression can be
 /// NULL (a nullable column, or a column of a left-joined table), or a tuple of those.
@@ -2831,6 +3007,11 @@ impl<S, M> Grouped<S, M> {
     {
         self.ast.and_having(condition.into_cond_node());
         self
+    }
+
+    /// What to return per group, read into a `#[projection(M)]` struct (D1336).
+    pub fn select_as<T: ProjectionOf<M>>(self) -> Select<S, T> {
+        self.select::<AsProjection<M, T>, ByProjection>(AsProjection(PhantomData))
     }
 
     /// What to return per group: grouped expressions and aggregates.

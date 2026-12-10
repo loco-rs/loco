@@ -859,7 +859,8 @@ end
 def ledger_check
   per_journal = Entry.group(:journal_id).sum(:amount)
   counts = Entry.group(:journal_id).count
-  per_account = Entry.group(:account_id).sum(:amount)
+  # the cached balance ignores a pending journal (inv04)
+  per_account = Entry.joins("JOIN journals ON journals.id = entries.journal_id").where(journals: { status: "posted" }).group(:account_id).sum(:amount)
   journals = Journal.pluck(:id)
   { unbalanced: per_journal.values.count { |v| !v.zero? },
     partial: counts.values.count { |n| n < 2 },
@@ -982,6 +983,103 @@ STEPS["G46"] = lambda do
   outs = threads.map(&:value)
   reconnect(path)
   { outcomes: outs.tally.sort.to_h, ledger: ledger_check }
+end
+
+# --- G47-G50: bulk import, typed constraint errors, rollup, pluck/pick over joins
+def rate_rows(range, r)
+  range.map { |n| { base: "GBP", quote: "USD", as_of: Date.new(2030, 1, n), rate: BigDecimal(r) } }
+end
+
+STEPS["G47"] = lambda do
+  first = ExchangeRate.insert_all(rate_rows(1..5, "1.2500")).length
+  second = ExchangeRate.insert_all(rate_rows(3..9, "1.3000")).length
+  third = ExchangeRate.upsert_all(rate_rows(8..11, "1.4000"), unique_by: %i[base quote as_of]).length
+  mine = ExchangeRate.where(base: "GBP").where("as_of >= ?", "2030-01-01")
+  { inserted: first, ignored_batch_inserted: second, upserted: third,
+    rows: mine.order(:as_of).map { |r| { as_of: r.as_of.to_s, rate: dec(r.rate, 8) } },
+    total: dec(mine.sum(:rate), 8) }
+end
+
+def lab
+  yield
+  "inserted"
+rescue ActiveRecord::CheckViolation
+  "check_violation"
+rescue ActiveRecord::InvalidForeignKey
+  "foreign_key_violation"
+rescue ActiveRecord::RecordNotUnique
+  "unique_violation"
+end
+
+STEPS["G48"] = lambda do
+  book = book_id("acme-us")
+  aid = Account.find_by!(book_id: book, code: "W-ALICE").id
+  jid = Journal.where(book_id: book).order(:id).first.id
+  entry = ->(line, account, amount) { Entry.create!(journal_id: jid, line_no: line, account_id: account, amount: BigDecimal(amount), currency: "USD") }
+  hold = lambda do |ref, amount, status|
+    Hold.create!(reference: ref, account_id: aid, amount: BigDecimal(amount), status: status, expires_at: NOW, journal_id: nil)
+  end
+  e0, h0, r0 = Entry.count, Hold.count, ExchangeRate.count
+  labels = {
+    zero_entry: lab { entry.(98, aid, "0") },
+    orphan_entry: lab { entry.(97, 999_999, "1.00") },
+    duplicate_line: lab { entry.(1, aid, "1.00") },
+    negative_hold: lab { hold.("G48-NEG", "-1.00", "active") },
+    bad_status: lab { hold.("G48-BAD", "1.00", "bogus") },
+    hold_ok: lab { hold.("G48-OK", "1.00", "active") },
+    hold_dup: lab { hold.("G48-OK", "2.00", "active") },
+    zero_rate: lab { ExchangeRate.create!(base: "GBP", quote: "USD", as_of: Date.new(2030, 1, 20), rate: BigDecimal("0")) }
+  }
+  { labels: labels, added: { entries: Entry.count - e0, holds: Hold.count - h0, rates: ExchangeRate.count - r0 } }
+end
+
+POSTED_JOIN = "INNER JOIN journals ON journals.id = entries.journal_id INNER JOIN accounts ON accounts.id = entries.account_id".freeze
+
+STEPS["G49"] = lambda do
+  book = book_id("acme-us")
+  base = Entry.joins(POSTED_JOIN).where(journals: { book_id: book, status: "posted" })
+  cell = ->((k, c, s, n)) { { kind: k, currency: c, sum: dec(s || BigDecimal("0"), 4), n: n } }
+  plain = base.group("accounts.kind", "entries.currency").having("COUNT(entries.id) > 2")
+              .pluck(Arel.sql("accounts.kind"), Arel.sql("entries.currency"), Arel.sql("SUM(entries.amount)"), Arel.sql("COUNT(entries.id)"))
+              .sort_by { |k, c, _, _| [k, c] }
+  rolled =
+    if IS_PG
+      rows = base.group(Arel.sql("ROLLUP (accounts.kind, entries.currency)"))
+                 .pluck(Arel.sql("COALESCE(accounts.kind, 'ALL')"), Arel.sql("COALESCE(entries.currency, 'ALL')"),
+                        Arel.sql("SUM(entries.amount)"), Arel.sql("COUNT(entries.id)"))
+      rows.sort_by { |k, c, _, _| [k == "ALL" ? 1 : 0, k, c == "ALL" ? 1 : 0, c] }.map(&cell)
+    else
+      { unsupported: true }
+    end
+  { plain: plain.map(&cell), rollup: rolled }
+end
+
+STEPS["G50"] = lambda do
+  book = book_id("acme-us")
+  base = Entry.joins(POSTED_JOIN).where(journals: { book_id: book, status: "posted" }).where(accounts: { code: "W-ALICE" })
+  pairs = base.order("entries.id").pluck("journals.effective_date", "entries.amount")
+  last = base.order("entries.id DESC").pick("entries.amount")
+  accounts = Entry.joins(POSTED_JOIN).where(journals: { book_id: book, status: "posted" })
+                  .where(entries: { currency: "USD" }).where(accounts: { kind: "liability" })
+                  .distinct.order("accounts.code").pluck("accounts.code")
+  { n: pairs.length, first: pairs.first && [pairs.first[0].to_s, dec(pairs.first[1], 4)],
+    last_amount: last && dec(last, 4), sum: dec(pairs.sum { |p| p[1] }, 4), liability_accounts: accounts }
+end
+
+STEPS["G51"] = lambda do
+  ActiveRecord::Base.connection.add_foreign_key :holds, :journals, column: :journal_id, name: "fk_holds_journal", deferrable: :deferred
+  Hold.reset_column_information
+  book = book_id("acme-us")
+  aid = Account.find_by!(book_id: book, code: "W-ALICE").id
+  hold = ->(ref) { Hold.create!(reference: ref, account_id: aid, amount: BigDecimal("1.00"), status: "active", expires_at: NOW, journal_id: 888_888) }
+  repaired = lab do
+    ActiveRecord::Base.transaction do
+      hold.("G51-A")
+      Hold.where(reference: "G51-A").delete_all
+    end
+  end
+  dangling = lab { ActiveRecord::Base.transaction { hold.("G51-B") } }
+  { repaired: repaired, dangling: dangling, left: Hold.where("reference LIKE 'G51-%'").count }
 end
 
 STEPS.each do |id, f|

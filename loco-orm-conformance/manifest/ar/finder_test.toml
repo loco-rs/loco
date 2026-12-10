@@ -172,7 +172,7 @@ ruby = "test_exists"
 class = "FinderTest"
 kind = "def"
 status = "port"
-decision = "D784"
+decision = "D1961"
 tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
@@ -211,7 +211,7 @@ ruby = "test_exists_with_polymorphic_relation"
 class = "FinderTest"
 kind = "def"
 status = "deferred(fixture-post-taggings-comment)"
-decision = "D784"
+decision = "D1961"
 tags = ["t1e:was:port", "was:na(R03)"]
 
 [[test]]

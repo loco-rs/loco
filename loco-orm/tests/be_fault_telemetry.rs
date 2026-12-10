@@ -82,6 +82,9 @@ async fn count(db: &Db, table: &str) -> i64 {
         .0
 }
 
+/// The Postgres runs share the fixed `kt_*` tables, so they take turns inside this binary.
+static PG_TABLES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 async fn pg(options: impl FnOnce(ConnectOptions) -> ConnectOptions) -> Option<Db> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
         eprintln!("be_fault_telemetry: ORM_PG_URL is not set; the Postgres runs are skipped");
@@ -124,6 +127,7 @@ async fn sqlite_unique_violation_in_a_later_chunk_leaves_no_rows() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn pg_unique_violation_in_a_later_chunk_leaves_no_rows() {
+    let _serial = PG_TABLES.lock().await;
     let Some(db) = pg(|o| o.max_connections(2)).await else {
         return;
     };
@@ -152,6 +156,7 @@ async fn pg_unique_violation_in_a_later_chunk_leaves_no_rows() {
 /// and a new run through a healed proxy lands whole.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows() {
+    let _serial = PG_TABLES.lock().await;
     let Some(direct) = pg(|o| o.max_connections(2)).await else {
         return;
     };
@@ -209,6 +214,7 @@ async fn pg_connection_cut_mid_insert_many_is_typed_and_leaves_no_rows() {
 /// transaction, the pool whole.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn pg_dropped_insert_many_future_leaves_no_rows() {
+    let _serial = PG_TABLES.lock().await;
     let Some(db) = pg(|o| o.max_connections(1).acquire_timeout(Duration::from_secs(2))).await
     else {
         return;
@@ -274,6 +280,7 @@ macro_rules! devices {
 /// same with a typed error.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing() {
+    let _serial = PG_TABLES.lock().await;
     let Some(db) = pg(|o| {
         o.max_connections(4)
             .statement_timeout(Some(Duration::from_millis(300)))
@@ -343,6 +350,7 @@ async fn pg_upsert_many_cancelled_while_blocked_is_typed_and_applies_nothing() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pg_upsert_many_cancelled_by_the_server_is_typed() {
+    let _serial = PG_TABLES.lock().await;
     let Some(db) = pg(|o| o.max_connections(4)).await else {
         return;
     };
@@ -414,6 +422,7 @@ async fn pg_upsert_many_cancelled_by_the_server_is_typed() {
 /// `PoolTimeout` without having stored a row; once the holders end, it lands.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn pg_exhausted_pool_refuses_insert_many_typed_and_stores_nothing() {
+    let _serial = PG_TABLES.lock().await;
     let Some(db) = pg(|o| {
         o.max_connections(2)
             .min_connections(0)

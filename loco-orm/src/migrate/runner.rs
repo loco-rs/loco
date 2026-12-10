@@ -197,6 +197,20 @@ struct Session {
     busy_timeout: Option<i64>,
     /// The ledger table, with the table-name affixes.
     table: String,
+    /// Set once the lock is released; a session dropped before that was cancelled mid-run.
+    released: bool,
+}
+
+impl Drop for Session {
+    /// A runner future dropped between two statements leaves its connection inside the
+    /// migration's transaction, holding the advisory lock (PostgreSQL) or the write lock
+    /// (SQLite). Retire the connection so the pool closes it instead of reusing it: the lock
+    /// ends with the connection.
+    fn drop(&mut self) {
+        if !self.released {
+            self.conn.retire_now();
+        }
+    }
 }
 
 fn stmt(sql: impl Into<String>, binds: Vec<Bind>) -> Statement {
@@ -395,7 +409,7 @@ impl Session {
         .map(|_| ())
     }
 
-    async fn release(self) {
+    async fn release(mut self) {
         // Releasing is best effort: the lock and the pragma end with the connection.
         match self.dialect {
             Dialect::Postgres => {
@@ -409,6 +423,7 @@ impl Session {
                 }
             }
         }
+        self.released = true;
     }
 }
 
@@ -613,6 +628,7 @@ impl<'a> Migrator<'a> {
             dialect,
             busy_timeout: None,
             table: self.ledger.clone(),
+            released: false,
         };
         let (dirty_default, applied_type) = match dialect {
             Dialect::Postgres => ("false", "timestamp(6)"),

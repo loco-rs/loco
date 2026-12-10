@@ -47,12 +47,12 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         .table::<Cat>("general:\n  name: General\n")?
         // Labels resolve to the ids the model fixtures got; a literal id is written as given.
         .join_table(
-            "jt_cats_posts",
+            Post::cats,
             "a:\n  cat: general\n  post: welcome\nb:\n  cat: general\n  post: second\n\
              c:\n  cat_id: 777\n  post_id: 888\n",
         )?
-        .join_ref("jt_cats_posts", "cat", "cat_id")
-        .join_ref("jt_cats_posts", "post", "post_id");
+        .join_target_ref(Post::cats, "cat")
+        .join_source_ref(Post::cats, "post");
     let tx = db.begin().await?;
     assert_eq!(fx.load(&tx).await?, 2 + 1 + 3, "model rows plus join rows");
     let welcome: Post = fx.get("welcome", &tx).await?;
@@ -92,11 +92,11 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
         "x:\n  cat_id: 1\n  post_id: 2\n",
     )
     .unwrap();
-    let fx = Fixtures::new().join_table_in("jt_cats_posts", &dir)?;
+    let fx = Fixtures::new().join_table_in(Post::cats, &dir)?;
     let tx = db.begin().await?;
     assert_eq!(fx.load(&tx).await?, 1);
     drop(tx);
-    let bad = Fixtures::new().join_table("jt_cats_posts", "x:\n  cat_id: [1]\n")?;
+    let bad = Fixtures::new().join_table(Post::cats, "x:\n  cat_id: [1]\n")?;
     let tx = db.begin().await?;
     assert!(bad.load(&tx).await.is_err());
     Ok(())

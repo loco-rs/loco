@@ -4,7 +4,7 @@ error[E0277]: column `post::user_id` is `Id<User>`; it cannot be compared with `
 5 |     let _ = Post::user_id.eq(Id::<Post>::new(1));
   |                           ^^ expected `Id<User>` or an expression of that type
   |
-  = help: the trait `__user_id_operand<(Post, _)>` is not implemented for `loco_orm::Id<Post>`
+  = help: the trait `__user_id_ordered<_, _>` is not implemented for `loco_orm::Id<Post>`
 note: required by a bound in `post::user_id::eq`
  --> tests/ui/support/models.rs
   |

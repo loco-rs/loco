@@ -770,6 +770,8 @@ pub struct SelectAst {
     pub limit: Option<u64>,
     pub offset: Option<u64>,
     pub distinct: bool,
+    /// `DISTINCT ON (..)` (PostgreSQL only, D786).
+    pub distinct_on: Vec<Node>,
     /// `delete_all`/`update_all` may run without a filter.
     pub all_rows: bool,
     /// `FOR UPDATE`, `FOR SHARE`, …
@@ -795,6 +797,10 @@ pub struct SelectAst {
     /// The query was built wrongly (`or` over structurally different queries, D118);
     /// rendering reports `Error::Configuration` with this text.
     pub invalid: Option<String>,
+    /// The query is a lazy association read of a strict-loading record (Rails
+    /// `StrictLoadingViolationError`): the model and the association; rendering reports
+    /// `Error::StrictLoading` and no statement is sent.
+    pub strict_violation: Option<(&'static str, &'static str)>,
     /// An explicit `join` / `left_join` followed a collection relation (EP, D248): an eager load under
     /// a limit windows the parents' keys then, as Rails' `limited_ids_for`.
     pub joins_collection: bool,
@@ -941,6 +947,7 @@ impl SelectAst {
             limit: None,
             offset: None,
             distinct: false,
+            distinct_on: Vec::new(),
             all_rows: false,
             lock: None,
             set_ops: Vec::new(),
@@ -956,6 +963,7 @@ impl SelectAst {
             readonly: None,
             none: false,
             invalid: None,
+            strict_violation: None,
             joins_collection: false,
             skip_cache: false,
             reports: Vec::new(),

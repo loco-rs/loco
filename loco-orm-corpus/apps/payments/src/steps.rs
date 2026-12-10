@@ -76,14 +76,15 @@ macro_rules! usd {
 
 /// P01 per currency: count, sum, min, max, avg.
 async fn p01(db: &Db) -> Value {
-    let rows: Vec<(
+    type Row = (
         String,
         i64,
         Option<Decimal>,
         Option<Decimal>,
         Option<Decimal>,
         Option<Decimal>,
-    )> = Payment::query()
+    );
+    let rows: Vec<Row> = Payment::query()
         .group_by(Payment::currency)
         .select((
             Payment::currency,
@@ -370,7 +371,8 @@ async fn p09(db: &Db) -> Value {
 
 /// P10 running captured total per payment, in capture order.
 async fn p10(db: &Db) -> Value {
-    let rows: Vec<(Id<Payment>, Id<Capture>, Decimal, Option<Decimal>)> = Capture::query()
+    type Row = (Id<Payment>, Id<Capture>, Decimal, Option<Decimal>);
+    let rows: Vec<Row> = Capture::query()
         .select((
             Capture::payment_id,
             Capture::id,

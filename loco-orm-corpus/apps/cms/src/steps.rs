@@ -1276,7 +1276,7 @@ async fn s39(db: &Db) -> Value {
                     .unwrap()
                     .insert("description".into(), json!("Café & more"));
                 obj.insert("big".into(), json!(9007199254740993i64));
-                obj.remove("nav");
+                obj.shift_remove("nav"); // Hash#delete keeps order; preserve_order `remove` is swap_remove
             }
             // Rails `update_all`: the stamp is set by hand and the lock version stays.
             Page::filter(Page::id.eq(page_id))
