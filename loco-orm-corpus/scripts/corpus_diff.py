@@ -164,7 +164,22 @@ def pg_conn(url, dbname=None):
         sys.exit('corpus_diff --pg needs: pip install "psycopg[binary]"')
     if dbname:
         url = re.sub(r"/[^/?]*(\?|$)", f"/{dbname}\\1", url, count=1)
-    return psycopg.connect(url, autocommit=True)
+    conn = psycopg.connect(url, autocommit=True)
+    # PostgreSQL `infinity` / `-infinity` have no Python date: keep their text (datetimex).
+    from psycopg.types.datetime import DateLoader, TimestampLoader, TimestamptzLoader
+
+    def lenient(base):
+        class Lenient(base):
+            def load(self, data):
+                try:
+                    return super().load(data)
+                except Exception:
+                    return bytes(data).decode()
+        return Lenient
+
+    for oid, base in (("date", DateLoader), ("timestamp", TimestampLoader), ("timestamptz", TimestamptzLoader)):
+        conn.adapters.register_loader(oid, lenient(base))
+    return conn
 
 
 def pg_url(url, dbname):
