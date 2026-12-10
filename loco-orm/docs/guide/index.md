@@ -375,8 +375,8 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 535 | [Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)](callbacks-and-validations.md#535-numericality-order-in_range-and-when-unless-on-a-field-xc-d2200) | callbacks-and-validations |
 | 536 | [`default_timezone`: local wall time (XF, D2500)](connections-and-schema.md#536-default_timezone-local-wall-time-xf-d2500) | connections-and-schema |
 
-| 538 | [Constraint names are Rails' (XC, D1934)](migrations.md#538-constraint-names-are-rails-xc-d1934) | migrations |
 
+| 538 | [Constraint names are Rails' (XC, D1934)](migrations.md#538-constraint-names-are-rails-xc-d1934) | migrations |
 | 537 | [`normalizes` with `apply_to_nil` (XA, D2001)](writes.md#537-normalizes-with-apply_to_nil-xa-d2001) | writes |
 
 | 540 | [Function and sequence defaults: `default_function` (XB, D2103)](models-and-types.md#540-function-and-sequence-defaults-default_function-xb-d2103) | models-and-types |
@@ -385,3 +385,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 539 | [`dependent = delete` on a polymorphic reference (XC, D2202)](associations-loading.md#539-dependent--delete-on-a-polymorphic-reference-xc-d2202) | associations-loading |
 
 | 542 | [Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)](callbacks-and-validations.md#542-saved-changes-inherited-and-skipped-callbacks-destroy-order-xi-d1925) | callbacks-and-validations |
+

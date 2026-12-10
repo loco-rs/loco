@@ -1,4 +1,4 @@
-# arrayjson (D1952)
+# arrayjson (D2608)
 
 Top-level JSON keys in `where` and `order` (`json_text(meta, "kind")`: `->>` on PostgreSQL, `json_extract`
 on SQLite), compared with Rails raw SQL fragments per adapter. Table `docs` (`meta` json). Seed rows cover a string

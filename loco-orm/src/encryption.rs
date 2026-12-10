@@ -461,7 +461,11 @@ impl<S: Scheme> Encrypted<S> {
     /// forms are kept (see `EncryptedColumn::unique_forms`).
     pub fn unique_forms(plaintext: &str) -> Vec<String> {
         let mut out = Vec::new();
-        if let Ok(t) = Self::current_ciphertext(plaintext) {
+        // The first query serializes as a write does: with `FIXED` (a deterministic attribute with a
+        // deterministic previous scheme) that is the oldest scheme (`serialize_with_oldest`,
+        // encrypted_attribute_type.rb:126), so it and the oldest previous scheme's query are one form
+        // twice, and a duplicate is reported once per query.
+        if let Ok(t) = Self::ciphertext_for(plaintext) {
             out.push(t);
         }
         for prev in S::previous().iter().filter(|p| p.deterministic) {
