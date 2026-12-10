@@ -793,15 +793,38 @@ fn index_ref(table: &str, name: &str) -> String {
     }
 }
 
-fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
-    let name = index_ref(&index.table, &index.name);
+/// The name `DROP INDEX` uses. PostgreSQL accepts a schema-qualified index name (Rails
+/// `PostgreSQL::SchemaStatements#remove_index`, `schema_statements.rb:570-582`): the schema moves
+/// onto the table when the table has none, and a schema that differs from the table's is refused
+/// (Rails `ArgumentError "Index schema 'x' does not match table schema 'y'"`).
+fn drop_index_target(index: &IndexDef, dialect: Dialect) -> Result<String> {
+    if dialect != Dialect::Postgres {
+        return Ok(index_ref(&index.table, &index.name));
+    }
+    let Some((schema, bare)) = index.name.split_once('.').filter(|(s, b)| {
+        !s.is_empty() && !b.is_empty() && !s.contains('"') && !b.contains('"')
+    }) else {
+        return Ok(index_ref(&index.table, &index.name));
+    };
+    if let Some((table_schema, _)) = index.table.split_once('.') {
+        if table_schema != schema {
+            return Err(Error::Configuration(format!(
+                "Index schema '{schema}' does not match table schema '{table_schema}'"
+            )));
+        }
+    }
+    Ok(format!("{}.{}", quote(schema), quote(bare)))
+}
+
+fn drop_index(index: &IndexDef, dialect: Dialect) -> Result<String> {
+    let name = drop_index_target(index, dialect)?;
     let concurrently = if index.concurrently && dialect == Dialect::Postgres {
         "CONCURRENTLY "
     } else {
         ""
     };
     let if_exists = if index.if_exists { "IF EXISTS " } else { "" };
-    format!("DROP INDEX {concurrently}{if_exists}{name}")
+    Ok(format!("DROP INDEX {concurrently}{if_exists}{name}"))
 }
 
 /// `FOREIGN KEY (…) REFERENCES … [ON …] [DEFERRABLE INITIALLY …] [NOT VALID]`.
@@ -1221,7 +1244,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             c = quote(column)
         )],
         DdlOp::AddIndex(index) => create_index_with_comment(index, dialect, index.if_exists)?,
-        DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)],
+        DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)?],
         DdlOp::RenameIndex { from, to } if pg => vec![format!(
             "ALTER INDEX {} RENAME TO {}",
             index_ref(&to.table, from),
