@@ -1,8 +1,8 @@
 //! `adapters/postgresql/citext_test.rb` (D2911): the `citext` column type.
 use loco_orm::migrate::prelude::*;
 use loco_orm::pg::Citext;
-use loco_orm::reflect::PgKind;
 use loco_orm::prelude::*;
+use loco_orm::reflect::PgKind;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
@@ -43,7 +43,10 @@ async fn adapters__postgresql__citext__test_citext_enabled() {
         return;
     }
     let m = with_table().await;
-    check("L28", &m.db().schema().extension_enabled("citext").await.unwrap());
+    check(
+        "L28",
+        &m.db().schema().extension_enabled("citext").await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -52,12 +55,21 @@ async fn adapters__postgresql__citext__test_column() {
         return;
     }
     let m = with_table().await;
-    let c = m.db().schema().column("citexts", "cival").await.unwrap().unwrap();
+    let c = m
+        .db()
+        .schema()
+        .column("citexts", "cival")
+        .await
+        .unwrap()
+        .unwrap();
     check("L33", &sym(&c));
     check("L34", &c.sql_type);
     // `assert_not_predicate column, :array?` and `type.binary?`
     check("L35", &!c.array);
-    check("L38", &!matches!(c.ty, loco_orm::reflect::DbColumnType::Blob));
+    check(
+        "L38",
+        &!matches!(c.ty, loco_orm::reflect::DbColumnType::Blob),
+    );
 }
 
 #[tokio::test]
@@ -73,7 +85,13 @@ async fn adapters__postgresql__citext__test_change_table_supports_json() {
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    let c = m.db().schema().column("citexts", "username").await.unwrap().unwrap();
+    let c = m
+        .db()
+        .schema()
+        .column("citexts", "username")
+        .await
+        .unwrap()
+        .unwrap();
     check("L48", &sym(&c));
 }
 
@@ -83,10 +101,19 @@ async fn adapters__postgresql__citext__test_write() {
         return;
     }
     let m = with_table().await;
-    CitextRow::new().cival(Some(Citext::new("Some CI Text"))).create(m.db()).await.unwrap();
+    CitextRow::new()
+        .cival(Some(Citext::new("Some CI Text")))
+        .create(m.db())
+        .await
+        .unwrap();
     let first = CitextRow::query().first(m.db()).await.unwrap().unwrap();
     check("L60", &first.cival.as_ref().map(Citext::as_str));
-    let updated = first.change().cival(Some(Citext::new("Some NEW CI Text"))).update(m.db()).await.unwrap();
+    let updated = first
+        .change()
+        .cival(Some(Citext::new("Some NEW CI Text")))
+        .update(m.db())
+        .await
+        .unwrap();
     let again = CitextRow::find(updated.id, m.db()).await.unwrap();
     check("L65", &again.cival.as_ref().map(Citext::as_str));
 }
@@ -97,8 +124,15 @@ async fn adapters__postgresql__citext__test_select_case_insensitive() {
         return;
     }
     let m = with_table().await;
-    loco_orm::raw::execute("insert into citexts (cival) values('Cased Text')").run(m.db()).await.unwrap();
-    let x = CitextRow::filter(CitextRow::cival.eq(Citext::new("cased text"))).first(m.db()).await.unwrap().unwrap();
+    loco_orm::raw::execute("insert into citexts (cival) values('Cased Text')")
+        .run(m.db())
+        .await
+        .unwrap();
+    let x = CitextRow::filter(CitextRow::cival.eq(Citext::new("cased text")))
+        .first(m.db())
+        .await
+        .unwrap()
+        .unwrap();
     check("L71", &x.cival.as_ref().map(Citext::as_str));
 }
 
@@ -109,7 +143,9 @@ async fn adapters__postgresql__citext__test_case_insensitiveness() {
     }
     let _m = with_table().await;
     // `case_insensitive_comparison(attr, nil).to_sql`: a citext column compares as it is, no `lower(..)`.
-    let sql = CitextRow::filter(CitextRow::cival.is_null()).to_sql_inline(loco_orm::Dialect::Postgres).unwrap();
+    let sql = CitextRow::filter(CitextRow::cival.is_null())
+        .to_sql_inline(loco_orm::Dialect::Postgres)
+        .unwrap();
     let cond = sql.split(" WHERE ").nth(1).unwrap_or_default().to_owned();
     check("L77", &cond);
 }

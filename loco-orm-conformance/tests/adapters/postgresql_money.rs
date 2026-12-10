@@ -19,12 +19,17 @@ pub struct PostgresqlMoney {
 /// `setup`: `set lc_monetary = 'C'` and the table.
 async fn with_table() -> Mig {
     let mut m = Mig::new().await;
-    raw::execute("set lc_monetary = 'C'").run(m.db()).await.unwrap();
+    raw::execute("set lc_monetary = 'C'")
+        .run(m.db())
+        .await
+        .unwrap();
     m.apply(|s| {
         s.create_table("postgresql_moneys", |t| {
             t.id();
             t.money("wealth").null();
-            t.money("depth").default(Money("150.55".parse().unwrap())).null();
+            t.money("depth")
+                .default(Money("150.55".parse().unwrap()))
+                .null();
         });
     })
     .await
@@ -34,7 +39,8 @@ async fn with_table() -> Mig {
 
 /// A `BigDecimal` as the oracle writes it.
 fn dec(m: &Option<Money>) -> Value {
-    m.as_ref().map_or(Value::Null, |m| json!({"__decimal": m.0.to_string()}))
+    m.as_ref()
+        .map_or(Value::Null, |m| json!({"__decimal": m.0.to_string()}))
 }
 
 #[tokio::test]
@@ -43,12 +49,21 @@ async fn adapters__postgresql__money__test_column() {
         return;
     }
     let m = with_table().await;
-    let c = m.db().schema().column("postgresql_moneys", "wealth").await.unwrap().unwrap();
+    let c = m
+        .db()
+        .schema()
+        .column("postgresql_moneys", "wealth")
+        .await
+        .unwrap()
+        .unwrap();
     check("L28", &json!({"__sym": c.sql_type}));
     check("L29", &c.sql_type);
     check("L30", &c.scale);
     check("L31", &!c.array);
-    check("L34", &!matches!(c.ty, loco_orm::reflect::DbColumnType::Blob));
+    check(
+        "L34",
+        &!matches!(c.ty, loco_orm::reflect::DbColumnType::Blob),
+    );
 }
 
 #[tokio::test]
@@ -58,11 +73,17 @@ async fn adapters__postgresql__money__test_default() {
     }
     let m = with_table().await;
     // `column_defaults["depth"]`, then `new.depth`, then its text before the type cast.
-    let c = m.db().schema().column("postgresql_moneys", "depth").await.unwrap().unwrap();
+    let c = m
+        .db()
+        .schema()
+        .column("postgresql_moneys", "depth")
+        .await
+        .unwrap()
+        .unwrap();
     let default = match c.default {
-        Some(loco_orm::reflect::DbDefault::Literal(s) | loco_orm::reflect::DbDefault::Expression(s)) => {
-            Some(Money::cast(s.split('\'').nth(1).unwrap_or(&s)))
-        }
+        Some(
+            loco_orm::reflect::DbDefault::Literal(s) | loco_orm::reflect::DbDefault::Expression(s),
+        ) => Some(Money::cast(s.split('\'').nth(1).unwrap_or(&s))),
         None => None,
     };
     check("L38", &dec(&default));
@@ -77,15 +98,31 @@ async fn adapters__postgresql__money__test_money_values() {
         return;
     }
     let m = with_table().await;
-    raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '567.89'::money)").run(m.db()).await.unwrap();
-    raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (2, '-567.89'::money)").run(m.db()).await.unwrap();
+    raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '567.89'::money)")
+        .run(m.db())
+        .await
+        .unwrap();
+    raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (2, '-567.89'::money)")
+        .run(m.db())
+        .await
+        .unwrap();
     let first = PostgresqlMoney::find(Id::new(1), m.db()).await.unwrap();
     let second = PostgresqlMoney::find(Id::new(2), m.db()).await.unwrap();
     check("L49", &dec(&first.wealth));
     check("L50", &dec(&second.wealth));
     // `query_value("SELECT wealth ..")`: the same value through the raw API.
-    let v1 = raw::query::<(Money,)>("SELECT wealth FROM postgresql_moneys WHERE id = 1").all(m.db()).await.unwrap().remove(0).0;
-    let v2 = raw::query::<(Money,)>("SELECT wealth FROM postgresql_moneys WHERE id = 2").all(m.db()).await.unwrap().remove(0).0;
+    let v1 = raw::query::<(Money,)>("SELECT wealth FROM postgresql_moneys WHERE id = 1")
+        .all(m.db())
+        .await
+        .unwrap()
+        .remove(0)
+        .0;
+    let v2 = raw::query::<(Money,)>("SELECT wealth FROM postgresql_moneys WHERE id = 2")
+        .all(m.db())
+        .await
+        .unwrap()
+        .remove(0)
+        .0;
     check("L51", &dec(&Some(v1)));
     check("L52", &dec(&Some(v2)));
 }
@@ -96,8 +133,16 @@ async fn adapters__postgresql__money__test_sum_with_type_cast() {
         return;
     }
     let m = with_table().await;
-    raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '123.45'::money)").run(m.db()).await.unwrap();
-    let sum = raw::query::<(Money,)>("SELECT SUM(id * wealth) FROM postgresql_moneys").all(m.db()).await.unwrap().remove(0).0;
+    raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '123.45'::money)")
+        .run(m.db())
+        .await
+        .unwrap();
+    let sum = raw::query::<(Money,)>("SELECT SUM(id * wealth) FROM postgresql_moneys")
+        .all(m.db())
+        .await
+        .unwrap()
+        .remove(0)
+        .0;
     check("L86", &dec(&Some(sum)));
 }
 
@@ -107,9 +152,21 @@ async fn adapters__postgresql__money__test_pluck_with_type_cast() {
         return;
     }
     let m = with_table().await;
-    raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '123.45'::money)").run(m.db()).await.unwrap();
-    let rows = raw::query::<(Money,)>("SELECT id * wealth FROM postgresql_moneys").all(m.db()).await.unwrap();
-    check("L92", &rows.into_iter().map(|r| dec(&Some(r.0))).collect::<Vec<_>>());
+    raw::execute("INSERT INTO postgresql_moneys (id, wealth) VALUES (1, '123.45'::money)")
+        .run(m.db())
+        .await
+        .unwrap();
+    let rows = raw::query::<(Money,)>("SELECT id * wealth FROM postgresql_moneys")
+        .all(m.db())
+        .await
+        .unwrap();
+    check(
+        "L92",
+        &rows
+            .into_iter()
+            .map(|r| dec(&Some(r.0)))
+            .collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
@@ -119,10 +176,19 @@ async fn adapters__postgresql__money__test_create_and_update_money() {
     }
     let m = with_table().await;
     // `create(wealth: +"987.65")`: the string cast to money
-    let money = PostgresqlMoney::new().wealth(Some(Money::cast("987.65"))).create(m.db()).await.unwrap();
+    let money = PostgresqlMoney::new()
+        .wealth(Some(Money::cast("987.65")))
+        .create(m.db())
+        .await
+        .unwrap();
     check("L103", &dec(&money.wealth));
     let new_value = Money("123.45".parse().unwrap());
-    let saved = money.change().wealth(Some(new_value)).update(m.db()).await.unwrap();
+    let saved = money
+        .change()
+        .wealth(Some(new_value))
+        .update(m.db())
+        .await
+        .unwrap();
     let back = PostgresqlMoney::find(saved.id, m.db()).await.unwrap();
     check("L109", &dec(&back.wealth));
 }

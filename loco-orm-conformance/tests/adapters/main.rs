@@ -12,9 +12,11 @@
 
 mod adapter;
 mod database_statements;
+mod pg_adapter_exec;
 mod pg_adapter_warnings;
 mod pg_array;
 mod pg_bytea;
+mod pg_distinct;
 mod pg_enum;
 mod pg_numbers;
 mod pg_quoting;
@@ -27,10 +29,10 @@ mod postgresql_citext;
 mod postgresql_collation;
 mod postgresql_date;
 mod postgresql_enum;
-mod postgresql_interval;
 mod postgresql_extension_migration;
 mod postgresql_foreign_table;
 mod postgresql_infinity;
+mod postgresql_interval;
 mod postgresql_invertible_migration;
 mod postgresql_money;
 mod postgresql_network;
@@ -50,9 +52,11 @@ mod sqlite3_quoting;
 // unit XM (D3203..)
 mod sqlite3_virtual_column;
 mod xm_pg_bit_string;
+mod xm_pg_composite;
 mod xm_pg_connection;
 mod xm_pg_datatype;
 mod xm_pg_deferred;
 mod xm_pg_integrity;
+mod xm_pg_prepared;
 mod xm_pg_support;
 mod xm_pg_types;

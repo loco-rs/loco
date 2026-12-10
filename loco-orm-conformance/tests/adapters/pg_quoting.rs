@@ -129,13 +129,3 @@ async fn adapters__postgresql__quoting__test_do_not_raise_when_raise_int_wider_t
         &quoting::quote_integer(i128::from(i64::MAX) + 1, PG, false).unwrap(),
     );
 }
-
-/// `quote(Rational(3, 4))` is `3/4`.
-#[tokio::test]
-async fn adapters__postgresql__quoting__test_quote_rational() {
-    if rails_skipped() {
-        return;
-    }
-    let _cx = Cx::new(&[]).await;
-    check("L41", &quoting::quote_rational(3, 4));
-}

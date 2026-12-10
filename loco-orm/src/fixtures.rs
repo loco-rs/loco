@@ -60,6 +60,14 @@ use crate::types::{Bind, CompositeKey, DbIntEnum, Element, Id, LogicalType, SqlT
 /// Encrypts one fixture value into the bind the column stores.
 type EncryptFn = fn(&str) -> Bind;
 
+/// What a name of an `enum` stands for in the column (`{ unread: 0, forgotten: nil, enabled: true }`).
+#[derive(Clone, Copy, Debug)]
+enum EnumStored {
+    Int(i32),
+    Null,
+    Bool(bool),
+}
+
 /// Rails' `ActiveRecord::FixtureSet::MAX_ID`.
 const MAX_ID: u32 = (1 << 30) - 1;
 
@@ -67,6 +75,46 @@ const MAX_ID: u32 = (1 << 30) - 1;
 #[must_use]
 pub fn identify(label: &str) -> i64 {
     i64::from(crc32(label.as_bytes()) % MAX_ID)
+}
+
+/// The fixture set names `fixtures :all` loads (Rails `test_fixtures.rb`): every `*.yml` under
+/// each of `paths`, at any depth, named by its path below that directory without `.yml`
+/// (`namespaced/accounts`), sorted and without repeats. A file under `file_fixture_path` is
+/// left out (it holds a test's data files, not fixtures). `owner` names the test class in the
+/// error for no paths.
+///
+/// # Errors
+/// `Error::Configuration` with Rails' message ("No fixture path found. Please set
+/// `<owner>.fixture_paths`.") when `paths` is empty.
+pub fn all_table_names(
+    owner: &str,
+    paths: &[std::path::PathBuf],
+    file_fixture_path: Option<&std::path::Path>,
+) -> Result<Vec<String>> {
+    if paths.is_empty() {
+        return Err(Error::Configuration(format!(
+            "No fixture path found. Please set `{owner}.fixture_paths`."
+        )));
+    }
+    let mut names = Vec::new();
+    for dir in paths {
+        let mut files = Vec::new();
+        collect_yml(dir, &mut files).map_err(|e| {
+            Error::Configuration(format!("fixtures: cannot read {}: {e}", dir.display()))
+        })?;
+        for file in files {
+            if file_fixture_path.is_some_and(|skip| file.starts_with(skip)) {
+                continue;
+            }
+            if let Ok(rest) = file.strip_prefix(dir) {
+                let name = rest.with_extension("").to_string_lossy().replace('\\', "/");
+                names.push(name);
+            }
+        }
+    }
+    names.sort();
+    names.dedup();
+    Ok(names)
 }
 
 /// The `created_at` / `updated_at` / `created_on` / `updated_on` columns a join table has.
@@ -227,7 +275,7 @@ impl CustomKey {
              To fix this, change your fixture from\n\n{label}:\n  {key}: {value}\n\nto\n\n\
              {label}:\n  {foreign_key}: **value**\n\n\
              where **value** is the {target_column} value for the\n\
-             associated {target_model} record."
+             associated {target_model} record.\n"
         )
     }
 }
@@ -252,7 +300,7 @@ struct TableSet {
     /// `#[morph_to]`: `(key in the YAML, type column, id column)`.
     morphs: Vec<(&'static str, &'static str, &'static str)>,
     /// Integer enum names: `(column, [(name, stored)])`.
-    enums: Vec<(&'static str, Vec<(&'static str, i32)>)>,
+    enums: Vec<(&'static str, Vec<(&'static str, EnumStored)>)>,
     /// `encrypted::<S>(table, column)`: the column's value is encrypted before it is written.
     encrypted: Vec<(&'static str, EncryptFn)>,
     /// The `_fixture: model_class:` the file named.
@@ -548,7 +596,72 @@ impl Fixtures {
             .unwrap_or_else(|| panic!("fixtures: `enum_names({table}.{column})` before its table"));
         set.enums.push((
             column,
-            names.iter().map(|(n, v)| (*n, v.as_int())).collect(),
+            names
+                .iter()
+                .map(|(n, v)| (*n, EnumStored::Int(v.as_int())))
+                .collect(),
+        ));
+        self
+    }
+
+    /// [`enum_names`](Self::enum_names) for an enum with a name for NULL (Rails'
+    /// `enum :last_read, { unread: 0, forgotten: nil }`): `None` stands for NULL.
+    #[must_use]
+    pub fn enum_names_nullable<C: crate::model::Column, E: DbIntEnum>(
+        mut self,
+        _column: C,
+        names: &[(&'static str, Option<E>)],
+    ) -> Self {
+        let table = <C::Model as Model>::TABLE;
+        let column = C::NAME;
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == table)
+            .unwrap_or_else(|| {
+                panic!("fixtures: `enum_names_nullable({table}.{column})` before its table")
+            });
+        set.enums.push((
+            column,
+            names
+                .iter()
+                .map(|(n, v)| {
+                    (
+                        *n,
+                        v.as_ref()
+                            .map_or(EnumStored::Null, |v| EnumStored::Int(v.as_int())),
+                    )
+                })
+                .collect(),
+        ));
+        self
+    }
+
+    /// [`enum_names`](Self::enum_names) for a boolean enum (Rails'
+    /// `enum :boolean_status, { enabled: true, disabled: false }`).
+    #[must_use]
+    pub fn enum_names_bool<C: crate::model::Column>(
+        mut self,
+        _column: C,
+        names: &[(&'static str, bool)],
+    ) -> Self {
+        let table = <C::Model as Model>::TABLE;
+        let column = C::NAME;
+        let set = self
+            .tables
+            .iter_mut()
+            .rev()
+            .find(|t| t.table == table)
+            .unwrap_or_else(|| {
+                panic!("fixtures: `enum_names_bool({table}.{column})` before its table")
+            });
+        set.enums.push((
+            column,
+            names
+                .iter()
+                .map(|(n, v)| (*n, EnumStored::Bool(*v)))
+                .collect(),
         ));
         self
     }
@@ -697,6 +810,16 @@ impl Fixtures {
             .filter(|t| t.table == M::TABLE)
             .flat_map(|t| t.rows.iter().map(|r| r.label.as_str()))
             .collect()
+    }
+
+    /// The table `M`'s fixture set was read for (Rails `FixtureSet#table_name`): the model's
+    /// own table, whatever the file or the set was named. `None` when `M` has no set.
+    #[must_use]
+    pub fn table_name<M: Model>(&self) -> Option<&'static str> {
+        self.tables
+            .iter()
+            .find(|t| t.table == M::TABLE)
+            .map(|t| t.table)
     }
 
     /// The `_fixture: model_class:` that `M`'s file named (Rails `FixtureSet::File#model_class`).
@@ -939,11 +1062,12 @@ impl Fixtures {
         M: Keyed<Key = Id<M>>,
         E: Executor,
     {
-        let row = self
+        let found = self
             .tables
             .iter()
             .filter(|t| t.table == M::TABLE)
-            .find_map(|t| t.rows.iter().find(|r| r.label == label));
+            .find_map(|t| t.rows.iter().find(|r| r.label == label).map(|r| (t, r)));
+        let row = found.map(|(_, r)| r);
         let Some(row) = row else {
             // Rails: `StandardError`, "No fixture named 'x' found for fixture set 'topics'".
             return Err(Error::not_found_where(
@@ -972,11 +1096,12 @@ impl Fixtures {
         M: Keyed,
         M::Key: CompositeFixtureKey,
     {
-        let row = self
+        let found = self
             .tables
             .iter()
             .filter(|t| t.table == M::TABLE)
-            .find_map(|t| t.rows.iter().find(|r| r.label == label));
+            .find_map(|t| t.rows.iter().find(|r| r.label == label).map(|r| (t, r)));
+        let row = found.map(|(_, r)| r);
         let Some(row) = row else {
             return Err(Error::Configuration(format!(
                 "fixtures: no `{label}` in the {} fixtures",
@@ -988,11 +1113,24 @@ impl Fixtures {
             .iter()
             .zip(generated)
             .map(|(column, generated)| {
-                row.values
-                    .get(*column)
-                    .and_then(scalar_text)
-                    .and_then(|text| text.parse::<i64>().ok())
-                    .unwrap_or(generated)
+                // A `belongs_to` label on one key column (`author: great`) is written as
+                // `identify(label)` (Rails' `table_row.rb` replaces the generated part).
+                let referred = found.and_then(|(table, row)| {
+                    table
+                        .refs
+                        .iter()
+                        .find(|(_, columns)| columns.as_slice() == [*column])
+                        .and_then(|(key, _)| row.values.get(*key))
+                        .and_then(scalar_text)
+                        .map(|label| identify(&label))
+                });
+                referred.unwrap_or_else(|| {
+                    row.values
+                        .get(*column)
+                        .and_then(scalar_text)
+                        .and_then(|text| text.parse::<i64>().ok())
+                        .unwrap_or(generated)
+                })
             })
             .collect();
         <M::Key as CompositeFixtureKey>::from_parts(&parts).ok_or_else(|| {
@@ -1279,8 +1417,15 @@ fn parse(
     let mut doc: Yaml =
         serde_yaml::from_str(yaml).map_err(|e| bad(format!("invalid YAML: {e}")))?;
     // `<<: *anchor` merge keys, as Psych resolves them.
-    doc.apply_merge()
-        .map_err(|e| bad(format!("invalid YAML merge key: {e}")))?;
+    // A merged anchor may itself hold `<<` (`PUBLISHED_PAPERBACK` merges `PUBLISHED`), which one
+    // pass leaves in the copy, so merge until none is left.
+    for _ in 0..8 {
+        doc.apply_merge()
+            .map_err(|e| bad(format!("invalid YAML merge key: {e}")))?;
+        if !has_merge_key(&doc) {
+            break;
+        }
+    }
     let map = match doc {
         Yaml::Null => return Ok((Vec::new(), None)),
         Yaml::Mapping(map) => map,
@@ -1390,6 +1535,18 @@ fn parse(
     }
     rows.retain(|row| !ignore.contains(&row.label));
     Ok((rows, model_class))
+}
+
+/// Whether any mapping in `doc` still has a `<<` merge key.
+fn has_merge_key(doc: &Yaml) -> bool {
+    match doc {
+        Yaml::Mapping(map) => map
+            .iter()
+            .any(|(k, v)| k.as_str() == Some("<<") || has_merge_key(v)),
+        Yaml::Sequence(items) => items.iter().any(has_merge_key),
+        Yaml::Tagged(t) => has_merge_key(&t.value),
+        _ => false,
+    }
 }
 
 /// `: <path>` as Rails ends a fixture-file error, nothing for YAML given as text.
@@ -1621,14 +1778,18 @@ impl TableSet {
                 let label =
                     scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
                 if let Some(custom) = self.custom_keys.iter().find(|c| c.key == *key) {
-                    return Err(at(custom.message(&row.label, &label)));
+                    // Rails' `PrimaryKeyError` message is not prefixed with the table and label.
+                    return Err(Error::Configuration(custom.message(&row.label, &label)));
                 }
                 if let [one] = column.as_slice() {
                     given.insert(one, self.id_bind(one, &label));
                 } else {
                     // A composite key: Rails' `composite_identify`, one value per key column.
+                    // Rails (`table_row.rb`): a column the row already gives is not replaced.
                     for (name, id) in column.iter().zip(composite_identify(&label, column.len())) {
-                        given.insert(name, Bind::I64(id));
+                        if !row.values.contains_key(*name) {
+                            given.insert(name, Bind::I64(id));
+                        }
                     }
                 }
                 continue;
@@ -1644,6 +1805,8 @@ impl TableSet {
                 value.as_str(),
             ) {
                 {
+                    // `status: :published` is a Ruby Symbol in Psych: the name without its colon.
+                    let text = text.strip_prefix(':').unwrap_or(text);
                     let stored = names.iter().find(|(n, _)| *n == text).ok_or_else(|| {
                         at(format!(
                             "`{}`: `{text}` is not one of {}",
@@ -1651,7 +1814,11 @@ impl TableSet {
                             names.iter().map(|(n, _)| *n).collect::<Vec<_>>().join(", ")
                         ))
                     })?;
-                    value = Yaml::Number(i64::from(stored.1).into());
+                    value = match stored.1 {
+                        EnumStored::Int(n) => Yaml::Number(i64::from(n).into()),
+                        EnumStored::Bool(b) => Yaml::Bool(b),
+                        EnumStored::Null => Yaml::Null,
+                    };
                 }
             }
             let bind = if let Some((_, encrypt)) =

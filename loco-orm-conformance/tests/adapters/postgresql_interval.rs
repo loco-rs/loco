@@ -28,10 +28,11 @@ async fn with_table() -> Mig {
             t.interval("maximum_term").null();
             t.interval("minimum_term").precision(3).null();
             t.interval("default_term").default("P3Y").null();
-            t.interval("all_terms").array(|e| {
-                e.interval();
-            })
-            .null();
+            t.interval("all_terms")
+                .array(|e| {
+                    e.interval();
+                })
+                .null();
             t.interval("legacy_term").null();
         });
     })
@@ -47,8 +48,16 @@ fn iso(v: &Option<PgInterval>) -> Value {
 /// The `setup` assertions: `@column_max.precision` is nil and `@column_min.precision` is 3.
 async fn precisions(m: &Mig) -> (Option<u32>, Option<u32>) {
     let schema = m.db().schema();
-    let max = schema.column("interval_data_types", "maximum_term").await.unwrap().unwrap();
-    let min = schema.column("interval_data_types", "minimum_term").await.unwrap().unwrap();
+    let max = schema
+        .column("interval_data_types", "maximum_term")
+        .await
+        .unwrap()
+        .unwrap();
+    let min = schema
+        .column("interval_data_types", "minimum_term")
+        .await
+        .unwrap()
+        .unwrap();
     (max.precision, min.precision)
 }
 
@@ -59,8 +68,16 @@ async fn adapters__postgresql__interval__test_column() {
     }
     let m = with_table().await;
     let schema = m.db().schema();
-    let max = schema.column("interval_data_types", "maximum_term").await.unwrap().unwrap();
-    let min = schema.column("interval_data_types", "minimum_term").await.unwrap().unwrap();
+    let max = schema
+        .column("interval_data_types", "maximum_term")
+        .await
+        .unwrap()
+        .unwrap();
+    let min = schema
+        .column("interval_data_types", "minimum_term")
+        .await
+        .unwrap()
+        .unwrap();
     let (pmax, pmin) = precisions(&m).await;
     check("L28", &pmax);
     check("L29", &pmin);
@@ -90,17 +107,30 @@ async fn adapters__postgresql__interval__test_interval_type() {
     IntervalDataType::new()
         .maximum_term(Some(max))
         .minimum_term(Some(min))
-        .all_terms(Some(vec![PgInterval::months(1), PgInterval::years(1), PgInterval::hours(1)]))
+        .all_terms(Some(vec![
+            PgInterval::months(1),
+            PgInterval::years(1),
+            PgInterval::hours(1),
+        ]))
         // `legacy_term: "33 years"`, read back as the ISO text
         .legacy_term(Some(PgInterval::years(33)))
         .create(m.db())
         .await
         .unwrap();
-    let i = IntervalDataType::query().last(m.db()).await.unwrap().unwrap();
+    let i = IntervalDataType::query()
+        .last(m.db())
+        .await
+        .unwrap()
+        .unwrap();
     check("L51", &iso(&i.maximum_term));
     check("L52", &iso(&i.minimum_term));
     check("L53", &iso(&i.default_term));
-    check("L54", &i.all_terms.as_ref().map(|v| v.iter().map(|t| t.iso8601()).collect::<Vec<_>>()));
+    check(
+        "L54",
+        &i.all_terms
+            .as_ref()
+            .map(|v| v.iter().map(|t| t.iso8601()).collect::<Vec<_>>()),
+    );
     check("L55", &iso(&i.legacy_term));
 }
 
@@ -158,8 +188,16 @@ async fn adapters__postgresql__interval__test_average_interval_type() {
         return;
     }
     let m = with_table().await;
-    IntervalDataType::new().maximum_term(Some(PgInterval::years(6))).create(m.db()).await.unwrap();
-    IntervalDataType::new().maximum_term(Some(PgInterval::months(4))).create(m.db()).await.unwrap();
+    IntervalDataType::new()
+        .maximum_term(Some(PgInterval::years(6)))
+        .create(m.db())
+        .await
+        .unwrap();
+    IntervalDataType::new()
+        .maximum_term(Some(PgInterval::months(4)))
+        .create(m.db())
+        .await
+        .unwrap();
     let value: Vec<Option<PgInterval>> = IntervalDataType::query()
         .select(avg_interval(IntervalDataType::maximum_term))
         .all(m.db())
@@ -167,5 +205,8 @@ async fn adapters__postgresql__interval__test_average_interval_type() {
         .unwrap();
     check("L83", &json!({"__duration": value[0].map(|i| i.iso8601())}));
     // `assert_instance_of ActiveSupport::Duration`: an interval, not a number
-    check("L84", &value[0].map(|_| json!({"__class": "ActiveSupport::Duration"})));
+    check(
+        "L84",
+        &value[0].map(|_| json!({"__class": "ActiveSupport::Duration"})),
+    );
 }
