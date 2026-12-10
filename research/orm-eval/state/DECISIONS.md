@@ -2367,3 +2367,4 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D1990 | BE | Array of custom range (`PgKind::CustomRange`); dumper range-default literals and uuid dump pinned (ruling D1820) | decisions/D1990.md |
 | D2030 | BE | postgresql schema_test/adapter_test audit: schema DDL + qualified-table rows; rename_table sequence and remove_index qualified-name fixes | decisions/D2030.md |
 | D2031 | BE | base reds root-caused (uuid-ossp search_path, cross-schema relation count, unterminated quote, rustc String spelling); rake_test audit: all rows already covered | decisions/D2031.md |
+| D2060 | BE | fixtures_test/file_test audit: PrimaryKeyError, _fixture messages, symbol keys, explicit-id get, ui probes | decisions/D2060.md |
