@@ -11,8 +11,8 @@ area = "adapters"
 ruby = "test_establishing_a_connection_in_connected_to_block_uses_current_role_and_shard"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_establish_connection_using_3_levels_config"
@@ -61,8 +61,8 @@ area = "adapters"
 ruby = "test_retrieves_proper_connection_with_nested_connected_to"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_connected_to_raises_without_a_shard_or_role"
@@ -71,8 +71,8 @@ area = "adapters"
 ruby = "test_connected_to_raises_without_a_shard_or_role"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_connects_to_raises_with_a_shard_and_database_key"
@@ -81,8 +81,8 @@ area = "adapters"
 ruby = "test_connects_to_raises_with_a_shard_and_database_key"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_retrieve_connection_pool_with_invalid_shard"
@@ -91,8 +91,8 @@ area = "adapters"
 ruby = "test_retrieve_connection_pool_with_invalid_shard"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_calling_connected_to_on_a_non_existent_shard_raises"
@@ -101,8 +101,8 @@ area = "adapters"
 ruby = "test_calling_connected_to_on_a_non_existent_shard_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_calling_connected_to_on_a_non_existent_role_for_shard_raises"
@@ -111,8 +111,8 @@ area = "adapters"
 ruby = "test_calling_connected_to_on_a_non_existent_role_for_shard_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_calling_connected_to_on_a_default_role_for_non_existent_shard_raises"
@@ -121,8 +121,8 @@ area = "adapters"
 ruby = "test_calling_connected_to_on_a_default_role_for_non_existent_shard_raises"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_cannot_swap_shards_while_prohibited"
@@ -131,8 +131,8 @@ area = "adapters"
 ruby = "test_cannot_swap_shards_while_prohibited"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_can_swap_roles_while_shard_swapping_is_prohibited"
@@ -141,8 +141,8 @@ area = "adapters"
 ruby = "test_can_swap_roles_while_shard_swapping_is_prohibited"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_default_shard_is_chosen_by_first_key_or_default"
@@ -151,8 +151,8 @@ area = "adapters"
 ruby = "test_default_shard_is_chosen_by_first_key_or_default"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_same_shards_across_clusters"
@@ -161,8 +161,8 @@ area = "adapters"
 ruby = "test_same_shards_across_clusters"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_sharding_separation"
@@ -171,8 +171,8 @@ area = "adapters"
 ruby = "test_sharding_separation"
 class = "ActiveRecord::ConnectionAdapters::ConnectionHandlersShardingDbTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_handlers_sharding_db__test_swapping_shards_globally_in_a_multi_threaded_environment"

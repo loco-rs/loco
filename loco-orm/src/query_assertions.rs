@@ -2,14 +2,16 @@
 //! block sends. The `assert_*` forms panic with Rails' message; the `check_*` forms hand the failure back as
 //! a value, for a test that expects it.
 //!
-//! ```no_run
+//! ```
 //! # use loco_orm::prelude::*;
 //! # use loco_orm::query_assertions::*;
-//! # async fn run(db: &Db) {
-//! assert_queries_count(db, 1, async { let _ = raw::select_value("SELECT 1").one(db).await; }).await;
-//! assert_no_queries(db, async {}).await;
-//! assert_queries_match(db, "SELECT", Some(1), async { let _ = raw::select_value("SELECT 1").one(db).await; }).await;
-//! # }
+//! # use loco_orm::raw;
+//! # #[tokio::main] async fn main() -> Result<()> {
+//! let db = Db::connect("sqlite::memory:").await?;
+//! assert_queries_count(&db, 1, async { raw::execute("SELECT 1").run(&db).await.unwrap(); }).await;
+//! assert_no_queries(&db, async {}).await;
+//! assert_queries_match(&db, "SELECT", Some(1), async { raw::execute("SELECT 1").run(&db).await.unwrap(); }).await;
+//! # Ok(()) }
 //! ```
 
 use std::future::Future;

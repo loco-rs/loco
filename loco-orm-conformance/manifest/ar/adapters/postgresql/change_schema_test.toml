@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_change_string_to_date"
 class = "ActiveRecord::Migration::PGChangeSchemaTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__change_schema__test_change_type_with_symbol"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_change_type_with_symbol"
 class = "ActiveRecord::Migration::PGChangeSchemaTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__change_schema__test_change_type_with_symbol_with_timestamptz"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_change_type_with_symbol_with_timestamptz"
 class = "ActiveRecord::Migration::PGChangeSchemaTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__change_schema__test_change_type_with_symbol_using_datetime"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_change_type_with_symbol_using_datetime"
 class = "ActiveRecord::Migration::PGChangeSchemaTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__change_schema__test_change_type_with_symbol_using_timestamp_with_timestamptz_as_default"
@@ -47,7 +47,7 @@ area = "adapters"
 ruby = "test_change_type_with_symbol_using_timestamp_with_timestamptz_as_default"
 class = "ActiveRecord::Migration::PGChangeSchemaTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__change_schema__test_change_type_with_symbol_with_timestamptz_as_default"
@@ -56,7 +56,7 @@ area = "adapters"
 ruby = "test_change_type_with_symbol_with_timestamptz_as_default"
 class = "ActiveRecord::Migration::PGChangeSchemaTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__change_schema__test_change_type_with_symbol_using_datetime_with_timestamptz_as_default"
@@ -65,7 +65,7 @@ area = "adapters"
 ruby = "test_change_type_with_symbol_using_datetime_with_timestamptz_as_default"
 class = "ActiveRecord::Migration::PGChangeSchemaTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__change_schema__test_change_type_with_array"
@@ -74,4 +74,4 @@ area = "adapters"
 ruby = "test_change_type_with_array"
 class = "ActiveRecord::Migration::PGChangeSchemaTest"
 kind = "def"
-status = "deferred(change-table)"
+status = "port"

@@ -208,7 +208,7 @@ impl Entry {
         let reader = SchemaReader::internal(conn);
         let mut live = std::collections::BTreeMap::new();
         for table in wanted {
-            let columns = reader.columns(&table).await?;
+            let columns = reader.columns_if_exists(&table).await?;
             if columns.is_empty() {
                 continue; // no such table
             }
