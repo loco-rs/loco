@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_migrate_revert_create_enum"
 class = "PostgresqlInvertibleMigrationTest"
 kind = "def"
-status = "deferred(pg-enum-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__invertible_migration__test_migrate_revert_drop_enum"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_migrate_revert_drop_enum"
 class = "PostgresqlInvertibleMigrationTest"
 kind = "def"
-status = "deferred(pg-enum-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__invertible_migration__test_migrate_revert_rename_enum_value"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_migrate_revert_rename_enum_value"
 class = "PostgresqlInvertibleMigrationTest"
 kind = "def"
-status = "deferred(pg-enum-ddl)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__invertible_migration__test_migrate_revert_add_and_validate_check_constraint"

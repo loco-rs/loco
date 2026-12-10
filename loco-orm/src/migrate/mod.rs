@@ -208,7 +208,7 @@ impl Entry {
         let reader = SchemaReader::internal(conn);
         let mut live = std::collections::BTreeMap::new();
         for table in wanted {
-            let columns = reader.columns(&table).await?;
+            let columns = reader.columns_if_exists(&table).await?;
             if columns.is_empty() {
                 continue; // no such table
             }
@@ -408,7 +408,7 @@ impl Migrations {
             }
             for op in entry.ops(Direction::Up, Some(dialect))? {
                 for step in &op.steps {
-                    catalog.apply(step);
+                    catalog.apply_for(step, dialect);
                 }
             }
         }
@@ -444,13 +444,13 @@ impl Migrations {
             {
                 for op in ops.iter().rev() {
                     for step in op.inverse.iter().flat_map(|(_, steps)| steps) {
-                        catalog.apply(step);
+                        catalog.apply_for(step, dialect);
                     }
                 }
             } else {
                 for op in entry.ops(Direction::Up, Some(dialect))? {
                     for step in &op.steps {
-                        catalog.apply(step);
+                        catalog.apply_for(step, dialect);
                     }
                 }
             }

@@ -11,7 +11,7 @@ area = "adapters"
 ruby = "test_enable_extension_migration_ignores_prefix_and_suffix"
 class = "PostgresqlExtensionMigrationTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__extension_migration__test_enable_extension_migration_with_schema"
@@ -20,7 +20,7 @@ area = "adapters"
 ruby = "test_enable_extension_migration_with_schema"
 class = "PostgresqlExtensionMigrationTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__extension_migration__test_disable_extension_migration_ignores_prefix_and_suffix"
@@ -29,7 +29,7 @@ area = "adapters"
 ruby = "test_disable_extension_migration_ignores_prefix_and_suffix"
 class = "PostgresqlExtensionMigrationTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__extension_migration__test_disable_extension_raises_when_dependent_objects_exist"
@@ -38,7 +38,7 @@ area = "adapters"
 ruby = "test_disable_extension_raises_when_dependent_objects_exist"
 class = "PostgresqlExtensionMigrationTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__extension_migration__test_disable_extension_drops_extension_when_cascading"
@@ -47,4 +47,4 @@ area = "adapters"
 ruby = "test_disable_extension_drops_extension_when_cascading"
 class = "PostgresqlExtensionMigrationTest"
 kind = "def"
-status = "deferred(pg-extensions)"
+status = "port"
