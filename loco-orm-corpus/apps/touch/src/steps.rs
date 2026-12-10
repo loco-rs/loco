@@ -324,14 +324,12 @@ async fn tc08(db: &Db) -> Value {
         .change()
         .created_at(fixed)
         .updated_at(fixed)
-        .no_touch()
         .update_all(db)
         .await
         .unwrap();
     Author::filter(Author::id.eq(Id::<Author>::new(2)))
         .change()
         .updated_at(fixed)
-        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -339,7 +337,6 @@ async fn tc08(db: &Db) -> Value {
         .change()
         .created_at(fixed)
         .updated_at(fixed)
-        .no_touch()
         .update_all(db)
         .await
         .unwrap();
@@ -391,7 +388,6 @@ async fn tc11(db: &Db) -> Value {
     let n = Post::filter(Post::id.eq(Id::<Post>::new(1)))
         .change()
         .title("first!")
-        .no_touch()
         .update_all(&later)
         .await
         .unwrap();
@@ -399,7 +395,6 @@ async fn tc11(db: &Db) -> Value {
     let n = Post::filter(Post::id.eq(Id::<Post>::new(1)))
         .change()
         .seen_at(at_s("2026-12-13T00:00:00Z"))
-        .no_touch()
         .update_all(&later)
         .await
         .unwrap();

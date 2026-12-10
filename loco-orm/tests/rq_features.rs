@@ -273,8 +273,8 @@ fn in_order_of_sql() {
                 .in_order_of(Book::format, [Some("ebook"), None])
                 .to_sql(d)
         }),
-        r#"SELECT "rq_books"."id", "rq_books"."title", "rq_books"."format" FROM "rq_books" WHERE "rq_books"."format" IN (?) OR "rq_books"."format" IS NULL ORDER BY (CASE WHEN ("rq_books"."format" = ?) THEN ? WHEN ("rq_books"."format" IS NULL) THEN ? END) ASC"#,
-        r#"SELECT "rq_books"."id", "rq_books"."title", "rq_books"."format" FROM "rq_books" WHERE "rq_books"."format" IN ($1) OR "rq_books"."format" IS NULL ORDER BY (CASE WHEN ("rq_books"."format" = $2) THEN $3 WHEN ("rq_books"."format" IS NULL) THEN $4 END) ASC"#,
+        r#"SELECT "rq_books"."id", "rq_books"."title", "rq_books"."format" FROM "rq_books" WHERE ("rq_books"."format" IN (?) OR "rq_books"."format" IS NULL) ORDER BY (CASE WHEN ("rq_books"."format" = ?) THEN ? WHEN ("rq_books"."format" IS NULL) THEN ? END) ASC"#,
+        r#"SELECT "rq_books"."id", "rq_books"."title", "rq_books"."format" FROM "rq_books" WHERE ("rq_books"."format" IN ($1) OR "rq_books"."format" IS NULL) ORDER BY (CASE WHEN ("rq_books"."format" = $2) THEN $3 WHEN ("rq_books"."format" IS NULL) THEN $4 END) ASC"#,
     );
     same(
         sql(|d| {

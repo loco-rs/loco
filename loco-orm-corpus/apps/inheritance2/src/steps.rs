@@ -28,10 +28,12 @@ async fn stored(db: &Db) -> Vec<Value> {
 }
 
 async fn raw_rows(db: &Db) -> Vec<(i64, Option<String>, String)> {
-    loco_orm::raw::query::<(i64, Option<String>, String)>("SELECT id, type, name FROM staff ORDER BY id")
-        .all(db)
-        .await
-        .unwrap()
+    loco_orm::raw::query::<(i64, Option<String>, String)>(
+        "SELECT id, type, name FROM staff ORDER BY id",
+    )
+    .all(db)
+    .await
+    .unwrap()
 }
 
 fn kind_name(k: &Option<Kind>) -> Value {
@@ -45,7 +47,11 @@ fn kind_name(k: &Option<Kind>) -> Value {
 
 /// I01 reading through the base: the stored type and the class each row is.
 async fn i01(db: &Db) -> Value {
-    let rows = Employee::query().order_by(Employee::id.asc()).all(db).await.unwrap();
+    let rows = Employee::query()
+        .order_by(Employee::id.asc())
+        .all(db)
+        .await
+        .unwrap();
     json!(rows
         .iter()
         .map(|e| json!([e.id.into_inner(), kind_name(&e.r#type), e.name]))
@@ -94,12 +100,28 @@ async fn i05(db: &Db) -> Value {
         .update(db)
         .await
         .unwrap();
-    json!(stored(db).await.into_iter().filter(|r| r[0] == 2).collect::<Vec<_>>())
+    json!(stored(db)
+        .await
+        .into_iter()
+        .filter(|r| r[0] == 2)
+        .collect::<Vec<_>>())
 }
 
 /// I06 `inheritance_column = nil`: `type` is an ordinary column, whatever it holds.
 async fn i06(db: &Db) -> Value {
-    Note::new().r#type("Other::Thing").body("made").create(db).await.unwrap();
-    let rows = Note::query().order_by(Note::id.asc()).all(db).await.unwrap();
-    json!(rows.iter().map(|n| json!([n.id.into_inner(), n.r#type, n.body])).collect::<Vec<_>>())
+    Note::new()
+        .r#type("Other::Thing")
+        .body("made")
+        .create(db)
+        .await
+        .unwrap();
+    let rows = Note::query()
+        .order_by(Note::id.asc())
+        .all(db)
+        .await
+        .unwrap();
+    json!(rows
+        .iter()
+        .map(|n| json!([n.id.into_inner(), n.r#type, n.body]))
+        .collect::<Vec<_>>())
 }

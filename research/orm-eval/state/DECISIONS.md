@@ -2287,6 +2287,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1847 | XA | compile-error quality: `on_unimplemented` on IntoCond/Relation/Executor, `hints` shims (save, update, destroy_all, pluck, update_all); 21 probes, table in compile-errors-xa.md | compile-errors-xa.md |
 | D1931 | XA | corpus app `querymethods`: 18 steps vs or+joins, rewhere/reorder/reselect/unscope, only/except, extending, excluding, in_order_of, invert_where; 0 diffs, no Loco change | decisions/D1931.md |
 | D2000 | XA | corpus app `storedproc`: 12 steps vs views/materialized views as models, schema-qualified view, from-subquery, CTE/recursive CTE; 0 diffs, no Loco change | decisions/D2000.md |
+| D2001 | XA | corpus app `normalizesx`: 14 steps vs normalizes (blank→nil, apply_to_nil, normalize_value_for, finders, encrypted); adds `apply_to_nil` | decisions/D2001.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |
 | D2012 | AR | change_table `column_exists`/`index_exists` overlay the block's own timestamps/references/morphs (and removals) | decisions/D2012.md |
 | D2013 | AR | probes (Schema and change_table) fold the migration's earlier ops over the live read: tables/columns/indexes made, dropped, renamed | decisions/D2013.md |
@@ -2587,3 +2588,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1942 | coord | mappings.toml: ActiveRecord::IrreversibleOrderError = Error::IrreversibleOrder (D1892 raises the real variant; XA report) | decisions/D1942.md |
 | D1943 | coord | rulings: nullrel NR03/NR06 Rails wins (no or-folding, parenthesised OR); insert_all stamps with ctx.clock (accepted divergence); SQLite DDL text Rails order (queue 125); throughx scope | decisions/D1943.md |
 | D2200 | XC | corpus app `validationsx2` (10 steps, 0 differences SQLite+PG): numericality order and `in_range`, `when`/`unless` on a field, length/format options | decisions/D2200.md |
+| D2102 | XB | #[transient] rules run in a changeset validate (Draft::__effective), errors filed as `nickname`; rr_features and va_features green | decisions/D2102.md |

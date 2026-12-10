@@ -669,6 +669,19 @@ fn length_of<S: Sink>(out: &mut S, literal: &str) -> R {
 
 /// Writes one expression. One arm per `Node`.
 #[allow(clippy::too_many_lines)]
+/// A `WHERE` / `HAVING` condition: a whole condition that is one `OR` is parenthesised, as Arel groups it
+/// (`WHERE (a OR b)`); an `OR` inside an `AND` is by precedence.
+pub(crate) fn condition<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
+    if matches!(node, Node::Binary(_, BinOp::Or, _)) {
+        out.push_char('(');
+        expr::<D, S>(node, out)?;
+        out.push_char(')');
+        Ok(())
+    } else {
+        expr::<D, S>(node, out)
+    }
+}
+
 pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     let dialect = D::DIALECT;
     match node {
@@ -748,6 +761,26 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 bin_op(*op),
                 (prec::<D>(&cast), |o: &mut S| expr::<D, S>(&cast, o)),
                 (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
+            )
+        }
+        // A `none` side of an `OR` is the bare `1=0` (Arel's `WhereClause#or` writes `(x OR 1=0)`; the
+        // parentheses of `(1=0)` are the ones a lone string condition gets).
+        Node::Binary(left, BinOp::Or, right)
+            if matches!(**left, Node::NoRows) || matches!(**right, Node::NoRows) =>
+        {
+            let side = |n: &Node, o: &mut S| {
+                if matches!(n, Node::NoRows) {
+                    o.push("1=0");
+                    Ok(())
+                } else {
+                    expr::<D, S>(n, o)
+                }
+            };
+            binary(
+                out,
+                Op::Or,
+                (prec::<D>(left), |o: &mut S| side(left, o)),
+                (prec::<D>(right), |o: &mut S| side(right, o)),
             )
         }
         Node::Binary(left, op, right) => binary(
