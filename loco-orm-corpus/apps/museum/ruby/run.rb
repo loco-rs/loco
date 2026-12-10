@@ -72,8 +72,15 @@ STEPS["M02"] = lambda do
   per_kind = Artwork.group(:kind).order(:kind).pluck(:kind, Arel.sql("COUNT(*)"), Arel.sql("SUM(value)"))
   paintings = Painting.count
   made = Sculpture.create!(gallery_id: 3, title: "Kinetic", status: "draft", year: 1970, value: 200)
+  sculptures = Sculpture.order(:id).pluck(:title)
+  family = Artwork.order(:id).map { |a| a.class.name }
+  first = Artwork.find(1)
+  as_sculpture = first.becomes(Sculpture)
+  bang = Artwork.find(1).becomes!(Sculpture)
+  wrong = begin; Sculpture.find(1); false; rescue ActiveRecord::RecordNotFound; true; end
   { per_kind: per_kind.map { |k, n, s| [k, n, s&.to_i] }, paintings: paintings, new_id: made.id,
-    new_kind: made.kind, sculptures: Sculpture.order(:id).pluck(:title) }
+    new_kind: made.kind, sculptures: sculptures, family: family,
+    becomes: as_sculpture.class.name, becomes_kind: as_sculpture.kind, becomes_bang: bang.kind, sculpture_find_painting_fails: wrong }
 end
 
 STEPS["M03"] = lambda do

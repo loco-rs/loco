@@ -9,7 +9,17 @@ use loco_orm::prelude::*;
 use loco_orm::sql::*;
 use serde_json::{json, Value};
 
-use crate::schema::{Artwork, Gallery, Loan, Note, Noteable, NoteableRecord, Status};
+use crate::schema::{
+    AnyArtwork, Artwork, Gallery, Kind, Loan, Note, Noteable, NoteableRecord, Painting, Sculpture,
+    Status,
+};
+
+fn class(k: Option<Kind>) -> &'static str {
+    match k {
+        Some(k) => loco_orm::__private::DbEnum::as_db(&k),
+        None => "Artwork",
+    }
+}
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 
@@ -106,38 +116,46 @@ async fn m01(db: &Db) -> Value {
     json!({"of_artworks": of_artworks, "g2": of_g2, "loaded": targets, "art1": owned})
 }
 
-/// museum.02 single table inheritance by the discriminator: per kind counts and sums, a new sculpture.
+/// museum.02 single table inheritance: subtype queries, kind written on create, the closed family, `becomes`.
 async fn m02(db: &Db) -> Value {
-    let per_kind: Vec<(String, i64, Option<i64>)> = Artwork::query()
+    let per_kind: Vec<(Option<Kind>, i64, Option<i64>)> = Artwork::query()
         .order_by(Artwork::kind)
         .group_by(Artwork::kind)
         .select((Artwork::kind, count(), sum(Artwork::value)))
         .all(db)
         .await
         .unwrap();
-    let paintings = Artwork::filter(Artwork::paintings())
-        .count(db)
-        .await
-        .unwrap();
-    let new = Artwork::new()
+    let paintings = Painting::query().count(db).await.unwrap();
+    let new = Sculpture::new()
         .gallery_id(Id::new(3))
         .title("Kinetic")
-        .kind("Sculpture")
         .status(Status::Draft)
         .year(1970)
         .value(200)
         .create(db)
         .await
         .unwrap();
-    let sculptures: Vec<String> = Artwork::filter(Artwork::sculptures())
-        .order_by(Artwork::id)
-        .select(Artwork::title)
+    let sculptures: Vec<String> = Sculpture::query()
+        .order_by(Sculpture::id)
+        .select(Sculpture::title)
         .all(db)
         .await
         .unwrap();
-    json!({"per_kind": per_kind.iter().map(|(k, n, s)| json!([k, n, s])).collect::<Vec<_>>(),
-           "paintings": paintings, "new_id": new.id.into_inner(), "new_kind": new.kind,
-           "sculptures": sculptures})
+    let family: Vec<&str> = AnyArtwork::all(Artwork::query().order_by(Artwork::id.asc()), db)
+        .await
+        .unwrap()
+        .iter()
+        .map(|a| class(a.kind()))
+        .collect();
+    let first = Artwork::find(1, db).await.unwrap();
+    let as_sculpture: Sculpture = first.becomes().unwrap();
+    let bang: Sculpture = first.becomes_as().unwrap();
+    let wrong = Sculpture::find(1, db).await.is_err();
+    json!({"per_kind": per_kind.iter().map(|(k, n, s)| json!([class(*k), n, s])).collect::<Vec<_>>(),
+           "paintings": paintings, "new_id": new.id.into_inner(), "new_kind": class(Some(new.kind)),
+           "sculptures": sculptures, "family": family,
+           "becomes": <Sculpture as loco_orm::model::Model>::NAME, "becomes_kind": class(Some(as_sculpture.kind)), "becomes_bang": class(Some(bang.kind)),
+           "sculpture_find_painting_fails": wrong})
 }
 
 /// museum.03 enum: grouped by status, a transition, negation and a list over the enum.
@@ -192,17 +210,15 @@ async fn m04(db: &Db) -> Value {
 
 /// museum.05 scopes with arguments, composed.
 async fn m05(db: &Db) -> Value {
-    let a: Vec<i64> = Artwork::filter(
-        Artwork::paintings() & Artwork::older_than(1920) & Artwork::worth_at_least(100),
-    )
-    .order_by(Artwork::id)
-    .select(Artwork::id)
-    .all(db)
-    .await
-    .unwrap()
-    .into_iter()
-    .map(|i: Id<Artwork>| i.into_inner())
-    .collect();
+    let a: Vec<i64> = Painting::filter(Painting::year.lt(1920) & Painting::value.ge(100))
+        .order_by(Painting::id)
+        .select(Painting::id)
+        .all(db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|i: Id<Painting>| i.into_inner())
+        .collect();
     let b: Vec<String> =
         Artwork::filter(Artwork::between_years(1900, 1930) & Artwork::in_gallery(2))
             .order_by(Artwork::id)
@@ -214,7 +230,7 @@ async fn m05(db: &Db) -> Value {
         .count(db)
         .await
         .unwrap();
-    let d = Artwork::filter(Artwork::sculptures() & !Artwork::on_view())
+    let d = Sculpture::filter(!Sculpture::status.eq(Status::OnView))
         .count(db)
         .await
         .unwrap();
@@ -270,10 +286,9 @@ async fn m07(db: &Db) -> Value {
 
 /// museum.08 touch: a child create, a child update and `touch` itself reach the parent's updated_at.
 async fn m08(db: &Db) -> Value {
-    let made = Artwork::new()
+    let made = Painting::new()
         .gallery_id(Id::new(3))
         .title("Fresco")
-        .kind("Painting")
         .status(Status::Draft)
         .year(1500)
         .value(10)

@@ -77,7 +77,16 @@ pub struct Gallery {
     pub updated_at: Timestamp,
 }
 
-#[model]
+/// The class names stored in `artworks.kind` (Rails' `inheritance_column`).
+#[db_enum]
+pub enum Kind {
+    #[stored("Painting")]
+    Painting,
+    #[stored("Sculpture")]
+    Sculpture,
+}
+
+#[model(table = "artworks", sti(column = kind))]
 #[belongs_to(gallery: Gallery, counter_cache = artworks_count, touch)]
 #[has_many(loans: Loan, dependent = delete)]
 #[has_many(notes: Note, as = noteable, dependent = delete)]
@@ -85,7 +94,7 @@ pub struct Artwork {
     pub id: Id<Artwork>,
     pub gallery_id: Id<Gallery>,
     pub title: String,
-    pub kind: String,
+    pub kind: Option<Kind>,
     pub status: Status,
     pub year: i32,
     pub value: i32,
@@ -93,6 +102,47 @@ pub struct Artwork {
     pub lock_version: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+#[model(table = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
+#[belongs_to(gallery: Gallery, counter_cache = artworks_count, touch)]
+pub struct Painting {
+    pub id: Id<Painting>,
+    pub gallery_id: Id<Gallery>,
+    pub title: String,
+    pub kind: Kind,
+    pub status: Status,
+    pub year: i32,
+    pub value: i32,
+    #[lock_version]
+    pub lock_version: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+#[model(table = "artworks", sti(column = kind, kinds = [Kind::Sculpture]))]
+#[belongs_to(gallery: Gallery, counter_cache = artworks_count, touch)]
+pub struct Sculpture {
+    pub id: Id<Sculpture>,
+    pub gallery_id: Id<Gallery>,
+    pub title: String,
+    pub kind: Kind,
+    pub status: Status,
+    pub year: i32,
+    pub value: i32,
+    #[lock_version]
+    pub lock_version: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// What an `artworks` row is, as Rails' `Artwork.find` answers.
+#[sti_enum(base = Artwork, kind = Kind, column = kind)]
+pub enum AnyArtwork {
+    #[base]
+    Artwork(Artwork),
+    Painting(Painting),
+    Sculpture(Sculpture),
 }
 
 #[model]
@@ -113,14 +163,8 @@ pub struct Note {
     pub created_at: Timestamp,
 }
 
-/// STI-style scopes over the `kind` column (the guide's workaround for single table inheritance).
+/// Scopes with arguments.
 impl Artwork {
-    pub fn paintings() -> Cond<Artwork> {
-        Artwork::kind.eq("Painting".to_string())
-    }
-    pub fn sculptures() -> Cond<Artwork> {
-        Artwork::kind.eq("Sculpture".to_string())
-    }
     pub fn on_view() -> Cond<Artwork> {
         Artwork::status.eq(Status::OnView)
     }

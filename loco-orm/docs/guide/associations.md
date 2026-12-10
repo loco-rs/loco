@@ -491,39 +491,66 @@ let named: Vec<(String, String)> = Employee::query()
 
 ## 5. Single table inheritance
 
-Not yet implemented — planned (deferred: sti): one table mapped to a closed Rust
-enum of record types, chosen by the discriminator column.
+One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
+`inheritance_column` is a `#[db_enum]` whose `#[stored("..")]` names are the class names. The base model
+declares `sti(column = kind)` and holds every column; each subtype is its own model over the same table with
+`sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
+condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
 
-Today's workaround keeps the same table shape — one table, a discriminator column —
-as one model with an enum column and a `match`:
-
-```rust
+```rust,no_run
 # fn main() {}
 use loco_orm::prelude::*;
 
-#[db_enum(text)]
-pub enum VehicleKind { Car, Motorcycle, Bicycle }
-
-#[model]
-pub struct Vehicle {
-    pub id: Id<Vehicle>,
-    pub kind: VehicleKind,
-    pub color: String,
-    pub price: i32,
+#[db_enum]
+pub enum Kind {
+    #[stored("Painting")]
+    Painting,
+    #[stored("Sculpture")]
+    Sculpture,
 }
 
-impl Vehicle {
-    pub fn cars() -> Cond<Vehicle> {
-        Vehicle::kind.eq(VehicleKind::Car)
-    }
-    pub fn wheels(&self) -> u8 {
-        match self.kind {
-            VehicleKind::Car => 4,
-            VehicleKind::Motorcycle | VehicleKind::Bicycle => 2,
-        }
-    }
+#[model(table = "artworks", sti(column = kind))]
+pub struct Artwork {
+    pub id: Id<Artwork>,
+    pub title: String,
+    pub kind: Option<Kind>, // NULL is a base row
 }
+
+#[model(table = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
+pub struct Painting {
+    pub id: Id<Painting>,
+    pub title: String,
+    pub kind: Kind,
+}
+
+#[model(table = "artworks", sti(column = kind, kinds = [Kind::Sculpture]))]
+pub struct Sculpture {
+    pub id: Id<Sculpture>,
+    pub title: String,
+    pub kind: Kind,
+}
+
+#[sti_enum(base = Artwork, kind = Kind, column = kind)]
+pub enum AnyArtwork {
+    #[base]
+    Artwork(Artwork),
+    Painting(Painting),
+    Sculpture(Sculpture),
+}
+
+# async fn demo(db: &Db) -> Result<()> {
+let made = Sculpture::new().title("Kinetic").create(db).await?; // kind = Sculpture
+let paintings = Painting::query().count(db).await?; // WHERE kind = 'Painting'
+let all = AnyArtwork::all(Artwork::query().order_by(Artwork::id.asc()), db).await?;
+let one = AnyArtwork::find(Id::<Artwork>::new(made.id.into_inner()), db).await?;
+let first = Artwork::find(1, db).await?;
+let same_attrs: Sculpture = first.becomes()?; // Rails `becomes`: attributes kept, kind kept
+let rewritten: Sculpture = first.becomes_as()?; // Rails `becomes!`: kind set to Sculpture
+# let _ = (paintings, all, one, same_attrs, rewritten); Ok(()) }
 ```
+
+`Sculpture::find(id, db)` of a painting's id is `RecordNotFound`. A subtype declares its own associations and
+`#[lock_version]`; a family variant is matched exhaustively.
 
 ## 6. Delegated types
 
