@@ -8187,3 +8187,19 @@ let back = Author::join(Author::books).join(Book::author).to_sql(Dialect::Sqlite
 Typed columns name the table the query started from, so a condition on `Employee::name` reads the
 employee, not the manager. To filter on the aliased read, join it under an alias you choose with
 `join_alias` (§5.1).
+## 236. A JSON array column, `Vec<Json<T>>` (IN, D774)
+
+Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here it is `Vec<Json<T>>`
+(`Option<..>` when it may be NULL), the same way `Vec<String>` is a `text[]`:
+
+```rust,ignore
+#[model(table = "events")]
+pub struct Event {
+    pub id: Id<Event>,
+    pub objects: Option<Vec<Json<serde_json::Value>>>,
+}
+Event::new().objects(Some(vec![Json(json!({"foo": "bar"}))])).create(&db).await?;
+```
+
+Both `json[]` and `jsonb[]` columns read and take it (PostgreSQL casts the bound `jsonb[]` on assignment).
+SQLite has no arrays: reading or binding one is `Unsupported`.

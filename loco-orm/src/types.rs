@@ -60,6 +60,8 @@ pub enum Element {
     Double,
     Text,
     Uuid,
+    /// `jsonb[]` (a `json[]` column reads and takes the same values).
+    Json,
 }
 
 /// A value sent to the database with a statement.
@@ -446,7 +448,7 @@ impl SqlType for i128 {
 }
 
 /// A type that can be the element of an array column: `bool`, `i16`, `i32`, `i64`,
-/// `f64`, `String` and `Uuid`.
+/// `f64`, `String`, `Uuid` and `Json<T>` (`jsonb[]`).
 #[diagnostic::on_unimplemented(
     message = "`Vec<{Self}>` is not a column type",
     note = "array columns hold `bool`, `i16`, `i32`, `i64`, `f64`, `String` or `Uuid`; bytes are `Vec<u8>`"
@@ -472,6 +474,24 @@ macro_rules! array_item {
             }
         )+
     };
+}
+
+impl<T> ArrayItem for Json<T>
+where
+    T: Serialize + DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    const ELEMENT: Element = Element::Json;
+    fn decode_array(row: &Row, index: usize) -> Result<Option<Vec<Self>>> {
+        match row.get_array_json(index)? {
+            None => Ok(None),
+            Some(values) => values
+                .into_iter()
+                .map(|v| serde_json::from_value(v).map(Self))
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map(Some)
+                .map_err(|e| Error::decode(index, e.to_string())),
+        }
+    }
 }
 
 array_item! {
