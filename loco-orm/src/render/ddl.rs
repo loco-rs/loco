@@ -357,6 +357,14 @@ fn derived_checks(table: &str, column: &ColumnDef, dialect: Dialect) -> Vec<Stri
                 "CONSTRAINT {} CHECK ({name} BETWEEN {low} AND {high})",
                 quote(&constraint)
             ));
+        } else if matches!(column.ty, ColType::BigInt) {
+            // SQLite turns an overflowing `big + 1` into a REAL and stores it in the column;
+            // PostgreSQL raises 22003. Only an integer (or NULL) may live in a bigint column.
+            let constraint = short_name(&format!("loco_range_{table}_{}", column.name));
+            out.push(format!(
+                "CONSTRAINT {} CHECK (typeof({name}) IN ('integer', 'null'))",
+                quote(&constraint)
+            ));
         }
         let limit = match column.ty {
             ColType::String(Some(n)) | ColType::Char(n) => Some(n),

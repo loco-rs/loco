@@ -149,15 +149,21 @@ async fn postgres() -> Result<()> {
         eprintln!("x1_features: ORM_PG_URL is not set; the Postgres run is skipped");
         return Ok(());
     };
-    let db = fresh(&url).await?;
-    every_check(&db, DUMP).await?;
-    tasks(&db).await?;
-    for table in ["x1_posts", "x1_authors", "schema_migrations"] {
-        raw::execute(&format!("DROP TABLE IF EXISTS {table}"))
-            .run(&db)
-            .await?;
+    // A database of its own, made and dropped here: the dump lists the database's extensions, so
+    // another test's `postgres_fdw` (or any leftover) in the shared database would change it.
+    let (head, _) = url.rsplit_once('/').unwrap();
+    let config = DbConfig::primary(&format!("{head}/x1_dump_{}", std::process::id()));
+    DatabaseTasks::create(&config).await?;
+    let result = async {
+        let db = fresh(&config.url).await?;
+        every_check(&db, DUMP).await?;
+        tasks(&db).await?;
+        db.close().await;
+        Ok(())
     }
-    Ok(())
+    .await;
+    DatabaseTasks::drop(&config).await?;
+    result
 }
 
 async fn tasks(db: &Db) -> Result<()> {

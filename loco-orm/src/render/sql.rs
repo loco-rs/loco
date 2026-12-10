@@ -402,6 +402,7 @@ fn array_type(element: Element) -> &'static str {
         Element::Double => "double precision[]",
         Element::Text => "text[]",
         Element::Uuid => "uuid[]",
+        Element::Json => "jsonb[]",
     }
 }
 
@@ -425,6 +426,17 @@ fn array_literal(items: &[Bind]) -> Result<String> {
             }
             Bind::F64(v) => write!(out, "{v:?}"),
             Bind::Uuid(v) => write!(out, "{}", v.hyphenated()),
+            Bind::Json(v) => {
+                out.push('"');
+                for c in v.to_string().chars() {
+                    if matches!(c, '"' | '\\') {
+                        out.push('\\');
+                    }
+                    out.push(c);
+                }
+                out.push('"');
+                Ok(())
+            }
             Bind::Text(v) => {
                 out.push('"');
                 for c in v.chars() {

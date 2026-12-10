@@ -19,7 +19,7 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
 note: required by a bound in `RawExecute::run`
  --> src/raw.rs
   |
-  |     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
+  |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
   |                         ^^^^^^^ required by this bound in `RawExecute::run`
 
 error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
@@ -41,7 +41,7 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
 note: required by a bound in `RawExecute::run`
  --> src/raw.rs
   |
-  |     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
+  |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
   |                         ^^^^^^^ required by this bound in `RawExecute::run`
 
 error[E0277]: `Replica` is a read-only executor; typed writes need the primary (`Db`, `Connection`, `Transaction` or `Savepoint`)
@@ -63,5 +63,5 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
 note: required by a bound in `RawExecute::run`
  --> src/raw.rs
   |
-  |     pub async fn run<E: Primary>(self, db: &E) -> Result<u64> {
+  |     pub async fn run<E: Primary>(mut self, db: &E) -> Result<u64> {
   |                         ^^^^^^^ required by this bound in `RawExecute::run`

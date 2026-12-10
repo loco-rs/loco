@@ -24,7 +24,7 @@ ActiveRecord.default_timezone = :utc
 
 # AR drops a zero fraction when it quotes a Time ("2026-03-01 12:00:00"); Loco and gen.rs always
 # write six digits. Every write here happens at NOW (zero fraction), so the AR side pads to the
-# stored form. Harness normalisation, not a Loco defect (D663).
+# stored form. Harness normalisation, not a Loco defect (D676).
 module PadFraction
   def quoted_date(value)
     result = super

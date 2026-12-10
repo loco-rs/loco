@@ -106,6 +106,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         None
     }
 
+    /// Rails `Model.filter_attributes`: the column names or name fragments the model filters, in order
+    /// (its own list, else the process-wide default; a typed pattern or proc has no name and is left out).
+    #[must_use]
+    fn filter_attributes() -> Vec<String> {
+        crate::filter::names_for::<Self>()
+    }
+
     /// The text `Debug` shows for the column's value (Rails `attribute_for_inspect`): `[FILTERED]` when a
     /// `filter_attributes` entry applies, else the value's `Debug` text; `"None"` for NULL.
     #[must_use]
@@ -937,7 +944,7 @@ impl<'a, M: Model> Draft<'a, M> {
                         .and_then(|at| self.record.and_then(|r| r.__binds().into_iter().nth(at)));
                     !stored
                         .as_ref()
-                        .is_some_and(|s| crate::write::same_bind(s, bind))
+                        .is_some_and(|s| crate::write::same_value::<M>(name, s, bind))
                 }
                 Some(_) => true,
             },
@@ -1576,7 +1583,8 @@ pub trait Record: Keyed {
         crate::write::valid_record_in(self, crate::validate::ValidationContext::mask(context))
     }
 
-    /// Start a changeset for this record.
+    /// Start a changeset for this record. Takes the record by value: `update` returns the
+    /// new one, so read any field you still need from the old record first (or `clone()` it).
     fn change(self) -> Self::Changes<OneRow>
     where
         Self: Writable,
@@ -1584,7 +1592,7 @@ pub trait Record: Keyed {
         Changes::for_record(self).into()
     }
 
-    /// Delete this row.
+    /// Delete this row. Takes the record by value: copy its `id` first if you still need it.
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,

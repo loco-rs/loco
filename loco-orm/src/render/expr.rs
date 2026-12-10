@@ -13,7 +13,8 @@ use super::select::select_into;
 use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::ddl::CollationDef;
 use crate::ast::{
-    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, TruncUnit, WindowAst,
+    BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, RoundMode, TruncUnit,
+    WindowAst,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, LogicalType};
@@ -288,6 +289,88 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         Node::Scalar(_) | Node::Grouping(..) => Prec::Atom,
         Node::InQuery { negated, .. } => Prec::Binary(if *negated { Op::NotIn } else { Op::In }),
     }
+}
+
+/// `|x| * 10^digits`.
+fn scaled_abs<D: SqlDialect, S: Sink>(x: &Node, scale: &str, out: &mut S) -> R {
+    out.push("(ABS(");
+    expr::<D, S>(x, out)?;
+    out.push(&format!(") * {scale})"));
+    Ok(())
+}
+
+/// The floor of the non-negative scaled value: `ROUND(a - 0.5)` rounds half away from zero, so
+/// it is exact for `a >= 1`; below 1 the answer is 0 (and `ROUND(-0.5)` would be -1).
+fn scaled_floor<D: SqlDialect, S: Sink>(x: &Node, scale: &str, out: &mut S) -> R {
+    out.push("CASE WHEN ");
+    scaled_abs::<D, S>(x, scale, out)?;
+    out.push(" < 1 THEN 0 ELSE ROUND(");
+    scaled_abs::<D, S>(x, scale, out)?;
+    out.push(" - 0.5) END");
+    Ok(())
+}
+
+/// [`Func::RoundMode`] (D1551): rounding modes built from `ROUND` (half away from zero), `ABS`
+/// and `CASE`, which both dialects share, on the magnitude and with the sign put back. Exact on
+/// PostgreSQL `numeric`; on SQLite the value is a double, so a tie that is not exact in binary
+/// (2.675) is not seen as a tie.
+fn render_round_mode<D: SqlDialect, S: Sink>(
+    mode: RoundMode,
+    digits: i32,
+    x: &Node,
+    out: &mut S,
+) -> R {
+    let scale = format!("{:?}", 10f64.powi(digits));
+    // The magnitude, scaled, rounded; `negative` says which sign it is for (Floor and Ceiling
+    // round the magnitude up on one side only).
+    let magnitude = |out: &mut S, negative: bool| -> R {
+        match mode {
+            RoundMode::HalfDown | RoundMode::HalfEven => tie_rounded::<D, S>(mode, x, &scale, out),
+            RoundMode::TowardZero | RoundMode::Floor | RoundMode::Ceiling => {
+                let up = (negative && mode == RoundMode::Floor)
+                    || (!negative && mode == RoundMode::Ceiling);
+                scaled_floor::<D, S>(x, &scale, out)?;
+                if up {
+                    out.push(" + CASE WHEN ");
+                    scaled_floor::<D, S>(x, &scale, out)?;
+                    out.push(" < ");
+                    scaled_abs::<D, S>(x, &scale, out)?;
+                    out.push(" THEN 1 ELSE 0 END");
+                }
+                Ok(())
+            }
+        }
+    };
+    out.push("(CASE WHEN ");
+    expr::<D, S>(x, out)?;
+    out.push(" < 0 THEN -(");
+    magnitude(out, true)?;
+    out.push(&format!(") / {scale} ELSE ("));
+    magnitude(out, false)?;
+    out.push(&format!(") / {scale} END)"));
+    Ok(())
+}
+
+/// The magnitude rounded by half-down or half-even: a tie is `a - floor(a) = 0.5`.
+fn tie_rounded<D: SqlDialect, S: Sink>(mode: RoundMode, x: &Node, scale: &str, out: &mut S) -> R {
+    out.push("CASE WHEN ");
+    scaled_abs::<D, S>(x, scale, out)?;
+    out.push(" - (");
+    scaled_floor::<D, S>(x, scale, out)?;
+    out.push(") = 0.5 THEN ");
+    if mode == RoundMode::HalfEven {
+        out.push("2 * ROUND(");
+        scaled_abs::<D, S>(x, scale, out)?;
+        out.push(" / 2)");
+    } else {
+        out.push("(");
+        scaled_floor::<D, S>(x, scale, out)?;
+        out.push(")");
+    }
+    out.push(" ELSE ROUND(");
+    scaled_abs::<D, S>(x, scale, out)?;
+    out.push(") END");
+    Ok(())
 }
 
 fn unsupported(feature: &'static str, dialect: Dialect) -> Error {
@@ -1058,7 +1141,32 @@ fn extract<D: SqlDialect, S: Sink>(part: DatePart, args: &[Node], out: &mut S) -
             "function called without an argument".to_string(),
         ));
     };
-    // Arel's ToSql renders `EXTRACT(PART FROM x)` on every dialect; SQLite rejects it at run time.
+    if D::DIALECT == Dialect::Sqlite {
+        // SQLite has no EXTRACT: read the field with `strftime` (D956). The text is the integer
+        // field, so cast it; `Date` is the calendar date itself.
+        if part == DatePart::Date {
+            out.push("date(");
+            expr::<D, S>(arg, out)?;
+            out.push_char(')');
+            return Ok(());
+        }
+        out.push("CAST(strftime('");
+        out.push(match part {
+            DatePart::Year => "%Y",
+            DatePart::Month => "%m",
+            DatePart::Day => "%d",
+            DatePart::Hour => "%H",
+            DatePart::Minute => "%M",
+            DatePart::Second => "%S",
+            DatePart::DayOfWeek => "%w",
+            DatePart::DayOfYear => "%j",
+            _ => "%s",
+        });
+        out.push("', ");
+        expr::<D, S>(arg, out)?;
+        out.push(") AS INTEGER)");
+        return Ok(());
+    }
     out.push("EXTRACT(");
     out.push(match part {
         DatePart::Year => "YEAR",
@@ -1165,6 +1273,29 @@ fn days_between<D: SqlDialect, S: Sink>(args: &[Node], out: &mut S) -> R {
     Ok(())
 }
 
+/// `name(CAST(config AS regconfig), rest..)`: a full-text function that takes the text search
+/// configuration first. PostgreSQL only.
+fn ts_config<D: SqlDialect, S: Sink>(name: &str, args: &[Node], out: &mut S) -> R {
+    if D::DIALECT != Dialect::Postgres {
+        return Err(unsupported("full-text search", D::DIALECT));
+    }
+    let Some((config, rest)) = args.split_first() else {
+        return Err(Error::Configuration(
+            "function called without an argument".to_string(),
+        ));
+    };
+    out.push(name);
+    out.push("(CAST(");
+    expr::<D, S>(config, out)?;
+    out.push(" AS regconfig)");
+    for arg in rest {
+        out.push(", ");
+        expr::<D, S>(arg, out)?;
+    }
+    out.push_char(')');
+    Ok(())
+}
+
 fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R {
     if let Func::Extract(part) = func {
         return extract::<D, S>(part, args, out);
@@ -1174,6 +1305,23 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::JsonNumberAt | Func::JsonTextAt | Func::JsonBoolAt
     ) {
         return json_at::<D, S>(func, args, out);
+    }
+    if let Func::TsSetWeight(weight) = func {
+        if D::DIALECT != Dialect::Postgres {
+            return Err(unsupported("full-text search", D::DIALECT));
+        }
+        let Some(vector) = args.first() else {
+            return Err(Error::Configuration(
+                "function called without an argument".to_string(),
+            ));
+        };
+        out.push("setweight(");
+        expr::<D, S>(vector, out)?;
+        out.push(&format!(", '{weight}')"));
+        return Ok(());
+    }
+    if let Func::TsConfig(name) = func {
+        return ts_config::<D, S>(name, args, out);
     }
     if let Func::DaysBetween = func {
         return days_between::<D, S>(args, out);
@@ -1197,17 +1345,25 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         }
         return Ok(());
     }
+    if let Func::RoundMode(mode, digits) = func {
+        let Some(x) = args.first() else {
+            return Err(missing());
+        };
+        return render_round_mode::<D, S>(mode, digits, x, out);
+    }
     if func == Func::SecondsBetween {
         let (Some(later), Some(earlier)) = (args.first(), args.get(1)) else {
             return Err(missing());
         };
         match D::DIALECT {
             Dialect::Sqlite => {
-                out.push("CAST((julianday(");
+                out.push("CAST(ROUND((julianday(");
                 expr::<D, S>(later, out)?;
                 out.push(") - julianday(");
                 expr::<D, S>(earlier, out)?;
-                out.push(")) * 86400 AS INTEGER)");
+                // Round to the millisecond first: a julian day is a double with ~40 microseconds of
+                // resolution, so a whole 5 seconds comes out as 4.99996 and truncates to 4.
+                out.push(")) * 86400000.0) / 1000 AS INTEGER)");
             }
             Dialect::Postgres => {
                 out.push("CAST(FLOOR(EXTRACT(EPOCH FROM (");
@@ -1290,6 +1446,11 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         Func::DenseRank => ("DENSE_RANK", false, 0),
         Func::Lag => ("LAG", false, 1),
         Func::Lead => ("LEAD", false, 1),
+        Func::LagBy => ("LAG", false, 3),
+        Func::LeadBy => ("LEAD", false, 3),
+        Func::FirstValue => ("FIRST_VALUE", false, 1),
+        Func::LastValue => ("LAST_VALUE", false, 1),
+        Func::Ntile => ("NTILE", false, 1),
         Func::Pg(name) => {
             if D::DIALECT != Dialect::Postgres {
                 return Err(unsupported("PostgreSQL functions", D::DIALECT));
@@ -1304,6 +1465,9 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
         | Func::DateTrunc(_)
         | Func::DaysBetween
         | Func::SecondsBetween
+        | Func::RoundMode(..)
+        | Func::TsConfig(_)
+        | Func::TsSetWeight(_)
         | Func::AddDays(_) => {
             unreachable!("rendered above")
         }

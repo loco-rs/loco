@@ -15,7 +15,6 @@ IS_PG = DIALECT == :postgres
 
 class Book < ActiveRecord::Base; end
 class Account < ActiveRecord::Base
-  self.locking_column = nil
 end
 class Period < ActiveRecord::Base; end
 class Journal < ActiveRecord::Base; end
@@ -434,8 +433,560 @@ STEPS["G29"] = lambda do
   { expired: n, references: refs }
 end
 
+STEPS["G30"] = lambda do
+  book = book_id("acme-us")
+  copies = [Account.find_by!(book_id: book, code: "5100"), Account.find_by!(book_id: book, code: "5100")]
+  copies.map do |copy|
+    outcome = begin
+      copy.update!(name: "Cost centre A (North)")
+      "updated"
+    rescue ActiveRecord::StaleObjectError
+      { error: "stale" }
+    end
+    { outcome: outcome, name: Account.find_by!(book_id: book, code: "5100").name }
+  end
+end
+
+STEPS["G31"] = lambda do
+  book = book_id("acme-us")
+  accepted = []
+  rejected = []
+  ActiveRecord::Base.transaction do
+    period = Period.where(book_id: book).where("starts_on <= ? AND ends_on >= ?", "2026-03-01", "2026-03-01").first
+    (1..20).each do |i|
+      ext = i == 12 ? "anchor-j-1" : "imp-#{i}"
+      debit = BigDecimal("#{i}.00")
+      credit = [4, 9, 16].include?(i) ? debit - BigDecimal("0.01") : debit
+      begin
+        ActiveRecord::Base.transaction(requires_new: true) do
+          cash = Account.find_by!(book_id: book, code: "1000")
+          rev = Account.find_by!(book_id: book, code: "4000")
+          j = Journal.create!(book_id: book, period_id: period.id, external_ref: ext, description: "import",
+                              effective_date: "2026-03-01", status: "posted", posted_at: NOW)
+          Entry.create!(journal_id: j.id, line_no: 1, account_id: cash.id, amount: debit, currency: cash.currency)
+          Entry.create!(journal_id: j.id, line_no: 2, account_id: rev.id, amount: -credit, currency: rev.currency)
+          sums = Entry.where(journal_id: j.id).group(:currency).sum(:amount)
+          raise ValidationError, "unbalanced" if sums.values.any? { |v| !v.zero? }
+          cash.update!(balance: cash.balance + debit, entries_count: cash.entries_count + 1)
+          rev.update!(balance: rev.balance - credit, entries_count: rev.entries_count + 1)
+        end
+        accepted << ext
+      rescue ValidationError => e
+        rejected << { ref: ext, error: "validation:#{e.message}" }
+      rescue ActiveRecord::RecordNotUnique
+        rejected << { ref: ext, error: "unique_violation" }
+      end
+    end
+  end
+  { accepted: accepted, rejected: rejected }
+end
+
+STEPS["G32"] = lambda do
+  book = book_id("acme-us")
+  conn = ActiveRecord::Base.connection
+  conn.begin_transaction(joinable: false)
+  begin
+    sp = %w[s1 s2 s3 s4 s5]
+    (1..5).each do |n|
+      conn.create_savepoint(sp[n - 1])
+      post(book, "nest-#{n}", "2026-03-01", "nest",
+           [["9000", BigDecimal("#{n}.0000")], ["3000", -BigDecimal("#{n}.0000")]])
+    end
+    j5 = Journal.find_by!(book_id: book, external_ref: "nest-5")
+    begin
+      Entry.create!(journal_id: j5.id, line_no: 3, account_id: -1, amount: 1, currency: "USD")
+      raise "expected foreign key violation"
+    rescue ActiveRecord::InvalidForeignKey
+      nil
+    end
+    conn.rollback_to_savepoint("s5")
+    conn.release_savepoint("s5")
+    conn.rollback_to_savepoint("s4")
+    conn.release_savepoint("s4")
+    %w[s3 s2 s1].each { |s| conn.release_savepoint(s) }
+    conn.commit_transaction
+  rescue StandardError
+    conn.rollback_transaction
+    raise
+  end
+  refs = Journal.where(book_id: book).where("external_ref LIKE 'nest-%'").pluck(:external_ref).sort
+  { refs: refs, suspense_balance: dec(Account.find_by!(book_id: book, code: "9000").balance, 4) }
+end
+
+STEPS["G33"] = lambda do
+  book = book_id("acme-us")
+  before = Account.find_by!(book_id: book, code: "1000").balance
+  begin
+    ActiveRecord::Base.transaction do
+      (1..3).each do |n|
+        post(book, "rb-#{n}", "2026-03-01", "rollback", [["1000", d("1.00")], ["4000", d("-1.00")]])
+      end
+      raise ValidationError, "application_error"
+    end
+  rescue ValidationError
+    nil
+  end
+  { journals: Journal.where(book_id: book).where("external_ref LIKE 'rb-%'").count,
+    cash_balance_unchanged: before == Account.find_by!(book_id: book, code: "1000").balance }
+end
+
+STEPS["G34"] = lambda do
+  book = book_id("acme-us")
+  a5000 = Account.find_by!(book_id: book, code: "5000")
+  a1000 = Account.find_by!(book_id: book, code: "1000")
+  before5, before1 = a5000.balance, a1000.balance
+  journals = entries = 0
+  ActiveRecord::Base.transaction do
+    period = Period.where(book_id: book).where("starts_on <= ? AND ends_on >= ?", "2026-03-01", "2026-03-01").first
+    (1..5000).each_slice(1000) do |chunk|
+      journals += Journal.insert_all!(chunk.map do |i|
+        { book_id: book, period_id: period.id, external_ref: "bf-#{i}", description: "backfill",
+          effective_date: "2026-03-01", status: "posted", posted_at: NOW, reverses_id: nil, created_at: NOW }
+      end).length
+    end
+    ids = Journal.where(book_id: book).where("external_ref LIKE 'bf-%'").pluck(:external_ref, :id).to_h
+    delta = BigDecimal("0")
+    (1..5000).each_slice(500) do |chunk|
+      rows = chunk.flat_map do |i|
+        amt = BigDecimal("#{i % 97}.25")
+        delta += amt
+        [{ journal_id: ids["bf-#{i}"], line_no: 1, account_id: a5000.id, amount: amt, currency: "USD" },
+         { journal_id: ids["bf-#{i}"], line_no: 2, account_id: a1000.id, amount: -amt, currency: "USD" }]
+      end
+      entries += Entry.insert_all!(rows).length
+    end
+    Account.where(id: a5000.id).update_all(["balance = balance + ?, entries_count = entries_count + 5000", delta])
+    Account.where(id: a1000.id).update_all(["balance = balance - ?, entries_count = entries_count + 5000", delta])
+  end
+  { journals: journals, entries: entries,
+    delta_5000: dec(Account.find(a5000.id).balance - before5, 4),
+    delta_1000: dec(Account.find(a1000.id).balance - before1, 4) }
+end
+
+STEPS["G35"] = lambda do
+  book = book_id("acme-us")
+  sums = Hash.new { |h, k| h[k] = [BigDecimal("0"), 0] }
+  lines(book).each { |l| s = sums[l[:account].id]; s[0] += l[:amount]; s[1] += 1 }
+  changed = 0
+  ActiveRecord::Base.transaction do
+    accounts(book).each_value do |a|
+      balance, n = sums.key?(a.id) ? sums[a.id] : [BigDecimal("0"), 0]
+      next if a.balance == balance && a.entries_count == n
+      a.update!(balance: balance, entries_count: n)
+      changed += 1
+    end
+  end
+  { changed: changed }
+end
+
+STEPS["G36"] = lambda do
+  book = book_id("acme-us")
+  %w[X-MIN X-MAX].each do |code|
+    Account.create!(book_id: book, code: code, name: code, kind: "asset", currency: "USD", parent_id: nil,
+                    is_header: false, allow_negative: false, overdraft_group: nil, balance: 0, entries_count: 0,
+                    closed_at: nil)
+  end
+  post_in_tx = lambda do |legs|
+    ActiveRecord::Base.transaction { post(book, nil, "2026-03-01", "extremes", legs) }
+  end
+  small = begin
+    post_in_tx.call([["X-MIN", d("0.0001")], ["X-MAX", d("-0.0001")]])
+    "posted"
+  rescue ValidationError => e
+    { error: "validation:#{e.message}" }
+  end
+  big = d("9999999999999999.99")
+  post_in_tx.call([["X-MAX", big], ["9000", -big]])
+  { small: small, max_balance: dec(Account.find_by!(book_id: book, code: "X-MAX").balance, 4) }
+end
+
+# --- G37-G43: concurrency and fault steps (PG-only ones are skipped on SQLite, see GAPS_concurrency.md)
+PG_ONLY = %w[G37 G38 G39 G42 G43 G44 G45 G46].freeze
+
+class Gate
+  def initialize(n) = (@n = n; @count = 0; @m = Mutex.new; @cv = ConditionVariable.new)
+
+  def wait
+    @m.synchronize do
+      @count += 1
+      if @count >= @n then @cv.broadcast else @cv.wait(@m) while @count < @n end
+    end
+  end
+end
+
+# n threads released together, each on its own connection; returns the block results in order.
+def race(n)
+  gate = Gate.new(n)
+  threads = (0...n).map do |k|
+    Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do |c|
+        c.raw_connection.busy_handler { |i| sleep 0.002; i < 5000 } unless IS_PG
+        gate.wait
+        yield k
+      end
+    end
+  end
+  threads.map(&:value)
+end
+
+RETRYABLE = [ActiveRecord::SerializationFailure, ActiveRecord::Deadlocked,
+             ActiveRecord::StaleObjectError].freeze
+
+def with_retry(times)
+  attempt = 0
+  begin
+    yield attempt
+  rescue *RETRYABLE
+    attempt += 1
+    raise if attempt > times
+    sleep rand(1..20) / 1000.0
+    retry
+  end
+end
+
+def display_balance(book, code)
+  a = Account.find_by!(book_id: book, code: code)
+  dec(display(a.kind, a.balance), 4)
+end
+
+STEPS["G37"] = lambda do
+  book = book_id("acme-us")
+  outs = race(16) do |_|
+    (0...5).map do
+      with_retry(50) do
+        ActiveRecord::Base.transaction(isolation: :serializable) do
+          post(book, nil, "2026-03-01", "G37", [["W-BOB", d("10.00")], ["W-CAROL", d("-10.00")]])
+        end
+        "ok"
+      end
+    rescue ValidationError => e
+      raise unless e.message == "insufficient_funds"
+      "rejected"
+    end
+  end.flatten
+  { succeeded: outs.count("ok"), rejected: outs.count("rejected"),
+    bob: display_balance(book, "W-BOB"), carol: display_balance(book, "W-CAROL") }
+end
+
+STEPS["G38"] = lambda do
+  book = book_id("acme-us")
+  gate = Gate.new(2)
+  outs = race(2) do |k|
+    mine = k.zero? ? "W-JOINT-A" : "W-JOINT-B"
+    first = true
+    begin
+      with_retry(50) do
+        ActiveRecord::Base.transaction(isolation: :serializable) do
+          members = Account.where(book_id: book).where("code LIKE 'W-JOINT-%'").to_a
+          sum = members.sum { |a| display(a.kind, a.balance) }
+          if first
+            first = false
+            gate.wait
+          end
+          raise ValidationError, "insufficient_funds" if sum - d("150.00") < 0
+          post(book, nil, "2026-03-01", "G38", [[mine, d("150.00")], ["1000", d("-150.00")]])
+        end
+        "ok"
+      end
+    rescue ValidationError => e
+      raise unless e.message == "insufficient_funds"
+      "rejected"
+    end
+  end.sort
+  group = Account.where(book_id: book).where("code LIKE 'W-JOINT-%'").sum { |a| display(a.kind, a.balance) }
+  { outcomes: outs, group_sum: dec(group, 4) }
+end
+
+STEPS["G39"] = lambda do
+  book = book_id("acme-us")
+  gate = Gate.new(2)
+  race(2) do |k|
+    src, dst = k.zero? ? %w[W-ALICE W-CAROL] : %w[W-CAROL W-ALICE]
+    first = true
+    with_retry(5) do
+      ActiveRecord::Base.transaction do
+        Account.where(book_id: book, code: src).lock.first!
+        if first
+          first = false
+          gate.wait
+        end
+        Account.where(book_id: book, code: dst).lock.first!
+        post(book, nil, "2026-03-01", "G39", [[src, d("5.00")], [dst, d("-5.00")]])
+      end
+    end
+  end
+  { alice: display_balance(book, "W-ALICE"), carol: display_balance(book, "W-CAROL") }
+end
+
+STEPS["G40"] = lambda do
+  book = book_id("acme-us")
+  outs = race(8) do |_|
+    r = nil
+    4.times do
+      r = begin
+        _, created = ActiveRecord::Base.transaction do
+          post(book, "race-1", "2026-03-01", "G40", [["1000", d("10.00")], ["4000", d("-10.00")]])
+        end
+        created ? "created" : "existing"
+      rescue ActiveRecord::RecordNotUnique
+        nil
+      end
+      break if r
+    end
+    raise "race-1 never settled" unless r
+    r
+  end.sort
+  { outcomes: outs, journals: Journal.where(book_id: book, external_ref: "race-1").count,
+    cash_balance: dec(Account.find_by!(book_id: book, code: "1000").balance, 4) }
+end
+
+STEPS["G41"] = lambda do
+  book = book_id("acme-us")
+  outs = race(8) do |k|
+    ActiveRecord::Base.transaction do
+      a = Account.where(book_id: book, code: "W-BOB").lock.first!
+      avail = display(a.kind, a.balance) - active_holds(a.id).sum(0.to_d, &:amount)
+      raise ValidationError, "insufficient_funds" if avail < d("150.0000")
+      Hold.create!(reference: "race-#{k}", account_id: a.id, amount: d("150.0000"), status: "active",
+                   expires_at: NOW + 7 * 86_400)
+    end
+    "ok"
+  rescue ValidationError => e
+    raise unless e.message == "insufficient_funds"
+    "rejected"
+  end
+  bob = Account.find_by!(book_id: book, code: "W-BOB")
+  { succeeded: outs.count("ok"), rejected: outs.count("rejected"),
+    active_total: dec(active_holds(bob.id).sum(0.to_d, &:amount), 4) }
+end
+
+# A tiny TCP proxy. With cut_on_commit it closes both sides when a client chunk contains
+# "COMMIT" (not forwarded). Returns [server, port, close_all].
+def cut_proxy(target_url, cut_on_commit: true)
+  require "socket"
+  require "uri"
+  u = URI.parse(target_url)
+  server = TCPServer.new("127.0.0.1", 0)
+  socks = []
+  lock = Mutex.new
+  close_all = lambda do
+    lock.synchronize { socks.each { |s| s.close rescue nil }; socks.clear }
+  end
+  Thread.new do
+    loop do
+      client = server.accept
+      Thread.new do
+        up = TCPSocket.new(u.host || "127.0.0.1", u.port || 5432)
+        lock.synchronize { socks << client << up }
+        pump = lambda do |from, to, cut|
+          loop do
+            data = from.readpartial(16_384)
+            if cut && cut_on_commit && data.include?("COMMIT")
+              client.close rescue nil
+              up.close rescue nil
+              break
+            end
+            to.write(data)
+          end
+        rescue StandardError
+          client.close rescue nil
+          up.close rescue nil
+        end
+        Thread.new { pump.call(up, client, false) }
+        pump.call(client, up, true)
+      rescue StandardError
+        client.close rescue nil
+      end
+    end
+  end
+  [server, server.addr[1], close_all]
+end
+
+STEPS["G42"] = lambda do
+  book = book_id("acme-us")
+  by = ->(code) { Account.find_by!(book_id: book, code: code).balance }
+  before = [by.("1000"), by.("4000")]
+  server, port, = cut_proxy(path)
+  via = path.sub(%r{@[^/]+/}, "@127.0.0.1:#{port}/") + "?sslmode=disable"
+  ActiveRecord::Base.establish_connection(url: via, pool: 1)
+  error =
+    begin
+      ActiveRecord::Base.transaction do
+        post(book, "cut-1", "2026-03-01", "G42", [["1000", d("1.00")], ["4000", d("-1.00")]])
+      end
+      nil
+    rescue ActiveRecord::ConnectionFailed, ActiveRecord::ConnectionNotEstablished,
+           ActiveRecord::StatementInvalid => e
+      warn "G42 #{e.class}: #{e.message[0, 120]}" if ENV["LEDGER_DEBUG"]
+      "connection_lost"
+    end
+  ActiveRecord::Base.connection_handler.clear_all_connections!
+  ar_connect(path)
+  server.close
+  journals = Journal.where(book_id: book, external_ref: "cut-1").to_a
+  after = [by.("1000"), by.("4000")]
+  all_or_nothing =
+    case journals.size
+    when 0 then after == before
+    when 1
+      Entry.where(journal_id: journals[0].id).count == 2 &&
+        after[0] == before[0] + d("1.00") && after[1] == before[1] - d("1.00")
+    else false
+    end
+  { error: error, all_or_nothing: all_or_nothing }
+end
+
+STEPS["G43"] = lambda do
+  book = book_id("acme-us")
+  report =
+    begin
+      ActiveRecord::Base.transaction do
+        ActiveRecord::Base.connection.execute("SET LOCAL statement_timeout = 1")
+        n = Entry.joins("INNER JOIN journals ON journals.id = entries.journal_id " \
+                        "INNER JOIN accounts ON accounts.id = entries.account_id " \
+                        "INNER JOIN entries e2 ON e2.account_id = entries.account_id")
+                 .where(journals: { book_id: book, status: "posted" }).count
+        { rows: n }
+      end
+    rescue ActiveRecord::QueryCanceled
+      { error: "statement_timeout" }
+    end
+  { report: report, after: Journal.count }
+end
+
+
+# --- G44-G46: KPI15 faults, the ledger must balance with no partial posting (D1353)
+def ledger_check
+  per_journal = Entry.group(:journal_id).sum(:amount)
+  counts = Entry.group(:journal_id).count
+  per_account = Entry.group(:account_id).sum(:amount)
+  journals = Journal.pluck(:id)
+  { unbalanced: per_journal.values.count { |v| !v.zero? },
+    partial: counts.values.count { |n| n < 2 },
+    orphan_entries: per_journal.keys.count { |k| !journals.include?(k) },
+    empty_journals: journals.count { |j| !per_journal.key?(j) },
+    balance_mismatch: Account.all.count { |a| a.balance != (per_account[a.id] || BigDecimal("0")) } }
+end
+
+def reconnect(path)
+  ActiveRecord::Base.connection_handler.clear_all_connections!
+  ar_connect(path)
+end
+
+STEPS["G44"] = lambda do
+  book = book_id("acme-us")
+  alice = Account.find_by!(book_id: book, code: "W-ALICE")
+  carol = Account.find_by!(book_id: book, code: "W-CAROL")
+  period = Period.where(book_id: book).where("starts_on <= ? AND ends_on >= ?", "2026-03-01", "2026-03-01").first
+  server, port, close_all = cut_proxy(path, cut_on_commit: false)
+  ActiveRecord::Base.establish_connection(url: path.sub(%r{@[^/]+/}, "@127.0.0.1:#{port}/") + "?sslmode=disable", pool: 1)
+  error =
+    begin
+      ActiveRecord::Base.transaction do
+        j = Journal.create!(book_id: book, period_id: period.id, external_ref: "kill-1", description: "G44",
+                            effective_date: "2026-03-01", status: "posted", posted_at: NOW)
+        Entry.create!(journal_id: j.id, line_no: 1, account_id: alice.id, amount: d("5.00"), currency: "USD")
+        close_all.call
+        Entry.create!(journal_id: j.id, line_no: 2, account_id: carol.id, amount: d("-5.00"), currency: "USD")
+      end
+      nil
+    rescue ActiveRecord::ConnectionFailed, ActiveRecord::ConnectionNotEstablished, ActiveRecord::StatementInvalid => e
+      warn "G44 #{e.class}: #{e.message[0, 120]}" if ENV["LEDGER_DEBUG"]
+      "connection_lost"
+    end
+  reconnect(path)
+  server.close
+  { error: error, journals: Journal.where(book_id: book, external_ref: "kill-1").count, ledger: ledger_check }
+end
+
+STEPS["G45"] = lambda do
+  book = book_id("acme-us")
+  c = ActiveRecord::Base.connection
+  c.execute("CREATE FUNCTION ledger_balanced() RETURNS trigger AS $$ BEGIN " \
+            "IF (SELECT sum(amount) FROM entries WHERE journal_id = NEW.journal_id) <> 0 THEN " \
+            "RAISE EXCEPTION 'journal does not balance' USING ERRCODE = 'check_violation'; END IF; " \
+            "RETURN NULL; END $$ LANGUAGE plpgsql")
+  c.execute("CREATE CONSTRAINT TRIGGER ledger_balanced AFTER INSERT ON entries DEFERRABLE " \
+            "INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_balanced()")
+  alice = Account.find_by!(book_id: book, code: "W-ALICE")
+  carol = Account.find_by!(book_id: book, code: "W-CAROL")
+  period = Period.where(book_id: book).where("starts_on <= ? AND ends_on >= ?", "2026-03-01", "2026-03-01").first
+  bad =
+    begin
+      ActiveRecord::Base.transaction do
+        j = Journal.create!(book_id: book, period_id: period.id, external_ref: "def-bad", description: "G45",
+                            effective_date: "2026-03-01", status: "posted", posted_at: NOW)
+        [[alice, d("10.00")], [carol, d("-5.00")]].each_with_index do |(a, amt), i|
+          Entry.create!(journal_id: j.id, line_no: i + 1, account_id: a.id, amount: amt, currency: "USD")
+        end
+      end
+      "committed"
+    rescue ActiveRecord::CheckViolation
+      "check_violation"
+    end
+  good =
+    begin
+      ActiveRecord::Base.transaction do
+        post(book, "def-ok", "2026-03-01", "G45", [["W-ALICE", d("2.00")], ["W-CAROL", d("-2.00")]])
+      end
+      true
+    rescue StandardError
+      false
+    end
+  c.execute("DROP TRIGGER ledger_balanced ON entries")
+  c.execute("DROP FUNCTION ledger_balanced()")
+  { bad: bad, bad_journals: Journal.where(book_id: book, external_ref: "def-bad").count, good: good,
+    good_journals: Journal.where(book_id: book, external_ref: "def-ok").count, ledger: ledger_check }
+end
+
+STEPS["G46"] = lambda do
+  book = book_id("acme-us")
+  url = path
+  ActiveRecord::Base.connection_handler.clear_all_connections!
+  ActiveRecord::Base.establish_connection(url: url, pool: 4, checkout_timeout: 0.3)
+  held = Gate.new(12)
+  done = Gate.new(12)
+  transfer = lambda do
+    ActiveRecord::Base.transaction do
+      post(book, nil, "2026-03-01", "G46", [["W-ALICE", d("1.00")], ["W-CAROL", d("-1.00")]])
+    end
+  end
+  threads = (0...12).map do |k|
+    Thread.new do
+      if k < 4
+        first = true
+        with_retry(20) do
+          ActiveRecord::Base.transaction do
+            if first
+              first = false
+              held.wait
+              done.wait
+            end
+            post(book, nil, "2026-03-01", "G46", [["W-ALICE", d("1.00")], ["W-CAROL", d("-1.00")]])
+          end
+        end
+        "ok"
+      else
+        held.wait
+        r = begin
+          transfer.call
+          "ok"
+        rescue ActiveRecord::ConnectionTimeoutError
+          "pool_timeout"
+        end
+        done.wait
+        r
+      end
+    end
+  end
+  outs = threads.map(&:value)
+  reconnect(path)
+  { outcomes: outs.tally.sort.to_h, ledger: ledger_check }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
+  next if !IS_PG && PG_ONLY.include?(id)
   travel_to(NOW)
   puts JSON.generate({ step: id, value: f.call })
 end

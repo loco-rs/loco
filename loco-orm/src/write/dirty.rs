@@ -235,7 +235,7 @@ pub(crate) fn diff<M: Model>(
         let Some(was) = stored.get(at) else { continue };
         let same = match (&now, was) {
             (Some(Bind::Null(_)), Bind::Null(_)) => true,
-            (Some(now), was) => now == was,
+            (Some(now), was) => crate::write::same_value::<M>(name, now, was),
             (None, _) => false,
         };
         if !same {
@@ -452,7 +452,7 @@ pub fn new_record_changes<M: Model>(values: &[(&'static str, Bind)]) -> Vec<Attr
             continue;
         }
         // A value equal to the starting one is not a change (`Developer.new(salary: 70000)`).
-        if initial.is_some_and(|was| crate::write::same_bind(was, bind)) {
+        if initial.is_some_and(|was| crate::write::same_value::<M>(name, was, bind)) {
             continue;
         }
         out.push(AttributeChange::new(

@@ -79,16 +79,9 @@ both, and for a model with a primary key `find`, `find_many` and `ids`.
 Rails `take` (any row, no order) is `.limit(1).all(db)`; Loco has no verb that
 returns an arbitrary row because the answer would differ between dialects.
 
-Composite keys are tuples:
-
-> Not yet implemented — planned (deferred: composite-keys).
-```rust,ignore
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# async fn run(db: &Db, book: Id<Book>, tag: Id<Tag>) -> Result<()> {
-let tagging: Tagging = Tagging::find((book, tag), db).await?;
-# let _ = tagging;
-# Ok(()) }
-```
+Composite keys are tuples: `Tagging::find((book, tag), db)` is `WHERE book_id = .. AND
+tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key does (§89 and
+`basics.md` §20 declare a composite-key model and run `find`, `find_many` and `filter_keys`).
 
 ### 2.2 Many records in batches
 
@@ -507,21 +500,58 @@ Page 0 is page 1 and a page size of 0 is 1 (as kaminari, and as a `?page=0` from
 browser expects): `paginate` never answers an error for the numbers it is given. The
 fields are `items`, `page`, `page_size`, `total_items` and `total_pages`.
 
-> Not yet implemented — planned (deferred: keyset-pagination).
-```rust,ignore
+Keyset pagination seeks past the last row of the previous page instead of counting
+rows to skip, so it is stable under concurrent inserts and as fast at page 4000 as at
+page 1:
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-// Keyset: stable under concurrent inserts and fast at any depth.
 let newest = Keyset::by((Book::created_at.desc(), Book::id.desc()));
-let first = Book::query().keyset(&newest).limit(25).page(db).await?;
-let second = Book::query().keyset(&newest).after(first.next).limit(25).page(db).await?;
+let first = Book::query()
+    .keyset(&newest)
+    .limit(25)
+    .page(db, |book| (book.created_at, book.id))
+    .await?;
+let second = Book::query()
+    .keyset(&newest)
+    .after(first.next) // `None` on the last page
+    .limit(25)
+    .page(db, |book| (book.created_at, book.id))
+    .await?;
 # let _ = second;
 # Ok(()) }
 ```
 
-`page(db)` returns the rows with the cursor of the next page; `all(db)` returns the
-rows alone. There is no separate `fetch` verb. The cursor is a typed tuple (`(Timestamp, Id<Book>)` here); encode it for a URL with
+`Query::keyset(&keyset)` orders the query by the keyset (any other `order_by` is replaced; the
+filter stays). `after(cursor)` adds "strictly after this row in this order"; the cursor is the
+tuple of the terms' values, typed, so `(Timestamp, Id<Book>)` here, and `.after(first.next)`
+takes the `Option` as it is. `page(db, cursor_of)` returns a `KeysetPage { items, next }`: it
+reads one row more than the limit to know whether a next page exists, so `next` is `None` on
+the last page and a page that ends exactly at the end of the data is not followed by an empty
+one. `cursor_of` reads the cursor from a row, and its type is the keyset's, so a column of the
+wrong type does not compile. `all(db)` returns the rows alone. Encode a cursor for a URL with
 serde.
+
+Four rules, the same on SQLite and Postgres:
+
+- **The order is total.** The terms must include every column of the primary key
+  (`Book::id` here, last). Two rows then never tie, so the seek neither skips nor repeats a
+  row. A keyset without the key fails when the query runs (`Error::Configuration`). For a
+  unique column that is not the key (a unique index), `Keyset::by_unique((.., Book::isbn.asc()))`
+  takes the caller's word for it.
+- **Directions mix freely**: `(Book::year_published.asc(), Book::id.desc())`. One to four terms.
+- **NULLs sort last in either direction**, unless the term says `.nulls_first()`; the placement
+  is written into the `ORDER BY` as `NULLS LAST` / `NULLS FIRST`, so the dialects do not
+  disagree (Postgres' default is "NULL is the largest", SQLite's "NULL is the smallest"). The
+  cursor component of a nullable column is an `Option`: `None` stands in the group of NULL rows
+  and the next term orders inside it.
+- **The condition is the expanded form**, `a < $1 OR (a = $2 AND id < $3)`, and never the row
+  value `(a, id) < ($1, $2)`: row values cannot mix directions or place NULLs, and the
+  expanded form uses an index on `(a, id)` where the dialect can.
+
+`tests/ar_keyset.rs` snapshots the SQL for both dialects and walks pages of several sizes over
+ties and NULLs against the same list sorted in memory, on SQLite and Postgres.
 
 ## 7. Grouping
 
@@ -555,9 +585,9 @@ let per_status: Vec<(OrderStatus, i64)> = Order::query()
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: date-functions).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let per_day: Vec<(Date, i64, Option<Decimal>)> = Order::query()
     .group_by(date(Order::created_at))
@@ -580,16 +610,18 @@ Rails returns a hash from `group(:status).count`; Loco returns the rows, and
 # async fn run(db: &Db) -> Result<()> {
 let big_spenders: Vec<(Id<Customer>, Option<Decimal>)> = Order::query()
     .group_by(Order::customer_id)
-    .having(sum(Order::total).gt(Decimal::new(200, 0)))
+    .having(sum(Order::total).gt(Decimal::new(200, 0)))   // `having` comes before `select`
     .select((Order::customer_id, sum(Order::total)))
     .all(db).await?;
 # let _ = big_spenders;
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: date-functions).
-```rust,ignore
+`date(expr)` groups by the calendar day, as above:
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
     .group_by(date(Order::created_at))
@@ -651,8 +683,7 @@ writes impossible, hand the code a replica: `db.replica()` is an executor on whi
 A model with a `#[lock_version]` field (here `Customer`) checks the version on every
 update and delete:
 
-> Not yet implemented — planned (deferred: lock-version).
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let c1 = Customer::find(1, db).await?;
@@ -1065,7 +1096,8 @@ the create shape (`Tag::new().name("rust")`) in a variable instead.
 Two verbs, named for what comes back: `raw::query` returns rows, `raw::execute`
 returns the number of rows affected. Both bind parameters and end in a terminal
 that takes the executor, like every other call. `bind` takes any column type and also a
-`&str` (bound as text).
+`&str` (bound as text). `raw` comes with the prelude, so `raw::query(..)` needs no extra import (it is also
+reachable as `loco_orm::raw`).
 
 ```rust
 # use loco_orm::{prelude::*, raw, guide::bookstore::*};
@@ -1187,6 +1219,9 @@ let mean: Option<f64> = Order::query().average(Order::total, db).await?;
 # let _ = (revenue, cheapest, priciest, mean);
 # Ok(()) }
 ```
+
+`average` returns an `f64` (Rails returns a `BigDecimal` for a decimal column); for the exact
+value use `avg_decimal` (§37).
 
 `count` is a terminal because it is so common; every other aggregate is an
 expression in `select`, so several can share one round trip. An aggregate takes
@@ -6989,8 +7024,8 @@ let years = Event::query()
 ```
 
 Rails' Arel `Arel::Nodes::Extract` (`attr.extract("year")`, `.as("y")`). `extract(DatePart::Year, col)` renders
-`EXTRACT(YEAR FROM "events"."at")` on every dialect, the text Arel's ToSql writes. PostgreSQL runs it; SQLite has no
-`EXTRACT` and rejects the statement when it runs, as it does in Rails. The part is a closed enum (`Year`, `Month`,
+`EXTRACT(YEAR FROM "events"."at")` on PostgreSQL, the text Arel's ToSql writes. SQLite has no `EXTRACT`, so there the
+part is read with `strftime` (see "Portable date parts, SQLite extract (SA, D956)"). The part is a closed enum (`Year`, `Month`,
 `Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`, `DayOfYear`, `Epoch`, `Date`), never a string. The expression is `i64`
 and nullable, as sent: PostgreSQL 14+ answers `numeric`, so wrap it in `cast::<i64, _>(..)` when you read it into an
 integer.
@@ -7458,7 +7493,7 @@ let buckets: Vec<(Timestamp, i64)> = Event::query()
 `date_trunc(unit, expr)` cuts a timestamp to the start of its `Hour`, `Day`, `Month` or `Year` and reads back as a
 `Timestamp`. It renders `date_trunc('hour', x)` on PostgreSQL and `strftime('%Y-%m-%d %H:00:00', x)` on SQLite. The
 cut is made on the stored (UTC) value, so a local-time bucket needs the bounds computed in the application. NULL in,
-NULL out. (`extract` is Arel's `EXTRACT` and SQLite rejects it; use `date_trunc` or `date` for SQLite buckets.)
+NULL out. (`extract` reads one part as an integer on both dialects; see "Portable date parts, SQLite extract (SA, D956)".)
 
 ## 205. Read a JSON key (SA, D945)
 
@@ -7498,6 +7533,17 @@ let n = Edge::query()
 # let _ = n;
 # Ok(()) }
 ```
+
+## 188. `tsvector` and domain columns (AH, D1250)
+
+```rust,ignore
+use loco_orm::pg::Tsvector;
+
+// A `tsvector` column is a typed field; migration spelling is `t.tsvector("body_tsv")`.
+Doc::new().body_tsv(Tsvector::new("'a':1A,3 'b':2")).create(&db).await?;
+```
+
+A column of a `CREATE DOMAIN` type reads and writes as its base type (a `text` domain is a `String`).
 
 ## 206. PostgreSQL intervals (RF, D961)
 
@@ -7958,6 +8004,19 @@ column seals the current value afresh; it does not return the ciphertext already
 `EncryptedRecord` is in the prelude.
 
 
+**Binary columns.** `Option<EncryptedBytes<S>>` on a `bytea`/`blob` column encrypts raw bytes (the
+stored value is the JSON message as bytes, as in Rails). `Option<EncryptedJson<T, S>>` encrypts a
+serialized value (`serialize :logo, coder: JSON` + `encrypts :logo`): `T` is written as JSON and the
+JSON is encrypted. Both honour `previous` schemes and `support_unencrypted_data`; neither appears in
+`encrypted_attributes()` or `encrypt`/`decrypt` (those read text columns).
+
+**Defaults.** `#[column(default)]` is the database's default, so it is stored as plain text and read
+back through `support_unencrypted_data`. For Rails' app-side default (the default is encrypted on
+insert) use `#[column(generate = untitled)]` with `fn untitled() -> Encrypted<Det>`.
+
+**Changes.** Dirty tracking compares encrypted columns by plaintext: writing the value a column
+already holds is no change (`saved_change_to_attribute` is false), though a fresh seal of it differs.
+
 ## 226. Typed JSON reads, trimming, pinned values, raw conditions
 
 A `Json<T>` expression has `JsonPath` reads on both dialects: `text_at(path)`, `number_at(path)` and
@@ -7992,10 +8051,105 @@ Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create(&db).await?;
 // the lexemes come back sorted, as the server stores them. SQLite: `Unsupported`.
 ```
 
-`raw::try_advisory_lock(&conn, key)` takes a session-level advisory lock without waiting and returns
-whether this connection now holds it; `raw::advisory_unlock(&conn, key)` releases it and returns `false`
-when it was not held. Both take a pinned `Connection` (`db.acquire().await?`), because the lock belongs to
-one session, and are `Unsupported` on SQLite.
+Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)` (another unit's API; D1153 only adds their test).
+
+## 400. Typed full-text search (PY, D679)
+
+`loco_orm::pg` has the PostgreSQL full-text functions as typed expressions. The first argument of each is the
+text-search configuration (a name such as `"english"`).
+
+```text
+use loco_orm::pg::{to_tsvector, websearch_to_tsquery, TsvectorOps, Weight};
+
+let doc = to_tsvector("english", Article::title).set_weight(Weight::A)
+    .concat_vector(to_tsvector("english", Article::body).set_weight(Weight::B));
+let query = websearch_to_tsquery("english", "rust -java");
+let hits: Vec<(Id<Article>, f64)> = Article::query()
+    .filter(Article::status.eq("published") & doc.clone().matches(query.clone()))   // doc @@ query
+    .select((Article::id, doc.clone().rank(query.clone())))                         // ts_rank
+    .order_by(doc.rank(query).desc())
+    .order_by(Article::id)
+    .all(&db).await?;
+```
+
+Query builders: `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery`, `websearch_to_tsquery`. On a document:
+`matches`, `rank`, `rank_cd` (both `f64`), `set_weight`, `concat_vector`; `ts_headline(config, text, query, options)`
+marks matches in a text. Every one is `Unsupported` on SQLite; use `ilike` there. A query value has no readable
+form, so use it in a condition or a rank, not as a selected column.
+
+## 401. Event-sourced projections: windows, causation chains, buckets (PY, D1550)
+
+An append-only `events` table (`stream_id`, `seq`, `payload` json, `caused_by` self-reference) is
+read four ways, all typed; the `auditlog` corpus app runs each against ActiveRecord.
+
+```rust,ignore
+use loco_orm::expr::{Window, first_value, last_value, lag_by, lag_or, lead_or, ntile, row_number};
+
+// every window helper takes a Window; build one per use with a macro (Window is generic)
+macro_rules! per_stream { () => { Window::partition_by(Event::stream_id).order_by(Event::seq.asc()) } }
+
+let n   = row_number().over(per_stream!());          // 1, 2, 3 .. per stream
+let prv = lag_by(Event::kind, 2).over(per_stream!()); // Nullable: NULL for the first two rows
+let nxt = lead_or(Event::seq, 1, -1).over(per_stream!()); // NotNull: -1 past the last row
+let q   = ntile(4).over(Window::order_by(Event::id.asc())); // quartile 1..4
+```
+
+`lag_by`/`lead_by` take an offset and return a nullable column; `lag_or`/`lead_or` add a default and
+return a not-null one. `first_value`/`last_value` need an explicit frame, because the default
+frame ends at the current row and `last_value` would just echo it:
+`.frame(Frame::rows(Bound::UnboundedPreceding, Bound::UnboundedFollowing))`.
+
+**Projection rebuild.** "Newest event per stream" is a derived table over `row_number` (a window
+cannot sit in `WHERE`): `Query::<Ranked>::derived(select)` with `.as_(Ranked::rn)`, then filter
+`rn = 1`. Fold the sums with `group_by`, upsert into `snapshots`, and rerun: the rebuild is idempotent.
+
+**Causation chains.** `Query::<Chain>::recursive_cte(base, |q| q.join_on::<Event, _, _>(..).select(..))`
+walks `caused_by` upward (ancestors of one event) or downward (descendants per root, then
+`group_by(root).having(count > 1)`). Carry a `depth` column so the result is orderable.
+
+**Time buckets.** `date_trunc(TruncUnit::Day, Event::occurred_at)` (unit first) with `FILTER`
+sums; the same code renders `date_trunc` on PostgreSQL and a `strftime` form on SQLite.
+
+**Append-only.** A trigger refusing UPDATE/DELETE surfaces through `Error`; match on the message
+or label, not on a driver code. `seconds_between` on SQLite rounds to the millisecond before
+truncating, so a whole 5 s gap is 5, not 4 (negative fractions still truncate toward zero, PG floors).
+
+## 402. Money: Decimal columns, rounding modes, FX tables (PY, D1551)
+
+Amounts are `Decimal` columns (`decimal(18,4)`), rates `decimal(18,8)`. Arithmetic stays in SQL and
+stays exact on PostgreSQL; the `payments` corpus app runs every pattern below against ActiveRecord.
+
+```rust,ignore
+use loco_orm::expr::{round, round_mode, sum};
+use loco_orm::sql::RoundMode;
+
+// a join on the currency and one rate date, then Payment::amount * FxRate::usd_per_unit
+let usd = Payment::amount * FxRate::usd_per_unit;
+let rows: Vec<(String, Decimal, Decimal)> = Payment::query()
+    .join_on::<FxRate, _, _>(FxRate::currency.eq(Payment::currency) & FxRate::as_of.eq(day))
+    .select((Payment::reference, round(usd.clone(), 2),
+             round_mode(usd, 2, RoundMode::HalfEven)))
+    .all(db).await?;
+```
+
+`round` is half away from zero (Rails' `:half_up`). `round_mode(expr, digits, mode)` adds
+`HalfDown`, `HalfEven` (banker's), `TowardZero`, `Floor` and `Ceiling`, built in `render/` for both
+dialects and checked against `rust_decimal`'s strategies on SQLite and PostgreSQL. On SQLite a
+decimal is a double, so a tie that is not exact in binary (12.345) is not seen as a tie: keep
+rates and test amounts binary-exact there, or compare on PostgreSQL.
+
+**Rate at a date with gaps.** "The newest rate on or before the day" is `row_number()` over
+`(partition by currency order by as_of desc)` in a derived table, filtered to `rn = 1`; a weekend
+gets Friday's rate and a day before any rate gets nothing. A currency with no rate at all is a
+`left_join_on` whose conversion is NULL (`Option<Decimal>`), never zero.
+
+**Idempotent capture.** Look up the `idem_key` first (a failed INSERT burns a PostgreSQL sequence
+value), insert on a miss, and answer a `unique_violation` with the winner's row. Rebuild
+`payments.captured` from `sum(captures.amount)` in the same transaction; a CHECK
+(`captured <= amount`) refuses an over-capture, the transaction rolls back whole, and the label is
+`check_violation`. Drift between `sum(round(x))` and `round(sum(x))` is real money: decide which
+one the ledger books, and round once.
+
 ## 229. Encrypted attributes that ignore case (RF, D972)
 
 Rails' `encrypts :name, deterministic: true, ignore_case: true` keeps a downcased, queryable column
@@ -8022,7 +8176,7 @@ of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `Encr
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
 
 
-## 231. Ordering groups, and the model-level shortcuts
+## 232. Ordering groups, and the model-level shortcuts
 
 A grouped query orders its groups by a grouped column or by an aggregate, with the same
 `order_by` a plain query has (Rails `group(..).order(Arel.sql("COUNT(*) DESC"))`). It comes
@@ -8065,7 +8219,7 @@ let per_customer = Order::filter(Order::status.eq(OrderStatus::Shipped))
 # Ok(()) }
 ```
 
-## 232. Date arithmetic
+## 233. Date arithmetic
 
 `Date` is `chrono::NaiveDate`: a calendar day with no time zone. Subtracting two dates gives a
 duration whose `num_days()` is the count of days between them, with the end excluded (a stay
@@ -8088,7 +8242,7 @@ Keep date ranges half-open (`check_in <= day AND day < check_out`), so the day o
 and the next begins belongs to one of them. A `Timestamp` is the same with a time of day;
 `.date()` takes the day out of it.
 
-## 233. Rounding a `Decimal`
+## 234. Rounding a `Decimal`
 
 `Decimal::round_dp(n)` rounds half to even (banker's rounding): `2.345` is `2.34`. Rails'
 `round(2)` rounds half away from zero, `2.345` is `2.35`. To get Rails' answer, name the
@@ -8109,7 +8263,7 @@ Round once, at the end: summing rounded values is not the rounded sum. A `decima
 column stores the value as the database rounds it on write (PostgreSQL rounds half away from
 zero), so round in Rust first when the stored number must match what was shown.
 
-## 234. Joining back to the table you started from
+## 235. Joining back to the table you started from
 
 `Author.joins(books: :author)` and `Employee.joins(:manager)` read a table twice. Rails names
 the second read for you; so does `join`: it is read under an alias (`<table>_1`), so the statement
@@ -8205,3 +8359,195 @@ round-trips through serde and the `Key::hstore` accessors keep working on the re
 typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and declare the column as
 `CodedHstore<MyCoder>`; the value is `.0` and the column is `Clone`. A point column also takes a
 `Point { x, y }` literal or `Point::from((x, y))`. `tests/ea_pg_hstore.rs` and `ea_pg_geometric.rs` run this.
+
+## 236. A JSON array column, `Vec<Json<T>>` (IN, D774)
+
+Rails' `t.json :objects, array: true` is a `json[]` (or `jsonb[]`) column. Here it is `Vec<Json<T>>`
+(`Option<..>` when it may be NULL), the same way `Vec<String>` is a `text[]`:
+
+```rust,ignore
+#[model(table = "events")]
+pub struct Event {
+    pub id: Id<Event>,
+    pub objects: Option<Vec<Json<serde_json::Value>>>,
+}
+Event::new().objects(Some(vec![Json(json!({"foo": "bar"}))])).create(&db).await?;
+```
+
+Both `json[]` and `jsonb[]` columns read and take it (PostgreSQL casts the bound `jsonb[]` on assignment).
+SQLite has no arrays: reading or binding one is `Unsupported`.
+
+## 231. Names added by other units, as the guide now states them (HP, D1154)
+
+**Encryption** (`loco_orm::crypto`, `loco_orm::encryption`). `Cipher` is AES-256-GCM, whose `iv_length()`
+is its nonce size. A `Compressor` turns a payload into bytes with `deflate` and back with `inflate`;
+`Zlib` is the default. `Digest` names the hash of a key derivation, `Key::derive_from(password, salt)`
+derives a `Key`, and a `KeyGenerator` makes keys: `random_key(len)` bytes, `random_hex_key(len)` as hex,
+`derive_key_from(password, len)` from a password. A `ContentEncryptor` encrypts with `encrypt_message`
+and reads with `decrypt_message`; `NullEncryptor` passes data through, `EncryptingOnly` encrypts and
+returns data to decrypt as it is, and `ReadOnlyNull` returns data as it is and refuses to encrypt. A
+`TextEncryptor` is what `encrypts` calls, with `is_encrypted(stored)`. A `Message` takes headers with
+`add_header` and `add_headers`; `Header` is one header value, and `Properties` reads them back (`iv`,
+`auth_tag`, `encrypted_data_key`, `encrypted_data_key_id`, `compressed`) and merges with `add_all`.
+`EncryptionError` is the error and `Res<T>` the result of the module. In `loco_orm::encryption`, an
+`Encryptor` is a built key set, a `Scheme` says which keys a column uses (`Scheme::encryptor` builds
+its `Encryptor`), `OneOrMany` is one key or several, `Previous` is a scheme data may still be stored
+under, `Encrypted::is_encrypted` and `Encrypted::decrypt_text` read a stored value, and
+`Encryptor::supports_unencrypted` says whether plain stored values are accepted. `EncryptedColumn`
+describes how a column is encrypted (deterministic, downcased).
+
+**Connections and queries.** `ConnectOptions::schema_search_path(&["a", "b"])` sets `search_path` on
+every new connection, `Db::prepared_statements_enabled()` reads whether the pool prepares statements,
+`Connection::advisory_lock(key)` and `release_advisory_lock(key)` take and release a session advisory
+lock (PostgreSQL). `avg_interval(expr)` averages an interval column. `Query::with_owner(Inverse::rel,
+&owner)` hands the rows the record they were read through, so the inverse needs no statement.
+`IntoBind` is what `raw::query(..).bind(..)` accepts: any `SqlType`, and `&str` as text.
+`Fixtures::with_template(hook)` expands `<%= expr %>` tags in a fixture file before it is read.
+
+**Migrations.** `t.oid(name)` (`TableBuilder::oid`, `ColumnBuilder::oid`) is a PostgreSQL `oid` column.
+Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)` (drop then create),
+`create_schema_with(name, force, if_not_exists)`, `drop_schema_if_exists(name)` and
+`set_schema_search_path(&[..])`. `SchemaReader::schema_names()` lists schemas,
+`pk_and_sequence_for(table)` returns a `PkSequence` (the key column and its sequence), and
+`set_pk_sequence(table, value)` sets that sequence so the next key is `value + 1`.
+
+## 410. Row-value ordering, the keyset predicate (HP, D1155)
+
+```rust,ignore
+// Book.where("(created_at, id) > (?, ?)", cursor_at, cursor_id).order(:created_at, :id).limit(25)
+let page = Book::filter((Book::created_at, Book::id).gt((cursor_at, cursor_id)))
+    .order_by(Book::created_at)
+    .order_by(Book::id)
+    .limit(25)
+    .all(db)
+    .await?;
+```
+
+A tuple of 2-4 columns or expressions compares as a row value. Beside `in_list` and `not_in_list` it has
+`gt`, `ge`, `lt` and `le`, each taking one tuple of values typed like the columns (a `Timestamp` and an
+`Id<Book>` here, so a cursor of the wrong type does not compile). The comparison is lexicographic, as SQL
+defines it: `(day, seq) > (1, 2)` is true for `(2, 1)`, which a column-by-column `AND` would miss. It renders
+`(a, b) > (?, ?)` on SQLite (3.15 and later) and `(a, b) > ($1, $2)` on PostgreSQL. Order by the same columns,
+in the same direction, so the pages do not overlap; an index over them is what makes any page cheap. A NULL in
+either side makes the comparison NULL, so the rows it reaches are left out, as with any SQL comparison.
+`tests/d1155_row_compare.rs` runs it on both backends and pins the SQL. The `Keyset` cursor type of the note in
+§4 is still planned; this predicate is the part of it that needs the database.
+
+## 237. Portable date parts, SQLite extract (SA, D956)
+
+`extract(DatePart::Month, Loan::due_on)` runs on both dialects. PostgreSQL gets `EXTRACT(MONTH FROM x)`. SQLite has no
+`EXTRACT`, so it gets `CAST(strftime('%m', x) AS INTEGER)`; `Year`, `Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`
+(`%w`, Sunday 0, as PostgreSQL's `dow`), `DayOfYear` (`%j`) and `Epoch` (`%s`) map the same way, and `Date` is `date(x)`.
+The value stays `Option<i64>` (NULL in, NULL out). Earlier text said SQLite rejects `extract`; that was wrong, and it was
+the cause of a failure the first workload found ("near FROM: syntax error"). `tests/cw_extract.rs` runs the same
+values on both dialects.
+
+Maturity-round notes (a library workload found it; `loco-orm-corpus/apps/clinic`, 16 steps, 0 differences on SQLite and PG, now covers it):
+one Loco defect (this one), one Ruby-side artifact (ActiveRecord `upsert_all` stamps `updated_at` from the database clock
+unless it is set explicitly), no spec ambiguity. Friction, not bugs: a foreign-key column is a plain `i64` while a
+primary key is `Id<Model>`, so `in_query`/`not_in_query` and joins compare against `Model::id.raw()`; and
+`Model::find(key, db)` answers `NotFound` as an error, so use `Model::filter(..).first(db)` when absence is expected.
+
+## 300. Relation-chain differential generator (ST, D1402)
+
+`loco-orm/tests/qgen_kpi14b.rs` extends the KPI 14 random-query rounds to relations. A parent
+table and a child table (with a nullable column) are seeded; each random tree is a kid predicate
+(comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
+Rust oracle for:
+
+```rust
+Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
+exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
+Parent::kids.any(cond)
+Kid::query().distinct().select(Kid::a)         // distinct + count / count_distinct
+Kid::query().filter(cond).select(Kid::b).all(db) // pluck; .first(db) is pick
+Parent::query().with(Parent::kids.order_by(Kid::id)) // preload; .eager_load(Parent::kids)
+```
+
+`NOT IN` over a set holding NULL yields no rows, and `count_distinct` skips NULL; both are
+checked. Each tree's digest is compared between SQLite and PostgreSQL (`ORM_PG_URL`).
+Run: `QGEN_SEED=<n> QGEN_TREES=1500 cargo test -p loco-orm --test qgen_kpi14b -- --test-threads=1`.
+
+## 301. Bulk-write differential generator (ST, D1403)
+
+`tests/qgen_kpi14c.rs` applies random bulk writes to two identical databases, SQLite and
+PostgreSQL (`ORM_PG_URL`), and compares the returned count and a digest of the whole table after
+every op. Ops: `update_all` (values, `hits + n`, `NULL`, `IN` subquery, joined `SET`),
+`delete_all` (predicate, `IN` subquery, joined), `insert_many` (plain and `on_conflict_ignore`),
+`upsert_many` (`update_all_columns`, `update(col)`, `set(col, expr / excluded)`, `.filter(..)`,
+`ignore()`), `counters(..).add`, `touch_all` and `in_batches(n).update_all`.
+
+```rust,ignore
+Item::filter(cond).change().hits(Item::hits + 2).update_all(db).await?;
+Item::query().join(Item::owner).filter(Owner::a.lt(3))
+    .change().hits(joined::<Item, _>(Owner::a)).update_all(db).await?;
+Item::upsert_many(rows).on_conflict(Item::code)
+    .set(Item::hits, Item::hits + excluded(Item::hits)).run(db).await?;
+```
+
+Surrogate ids are left out of the digest (a Postgres sequence skips on `DO NOTHING`, SQLite's
+does not); rows are keyed by the unique `code`. `.target_where(..)` needs a partial unique index
+and raises `Configuration` otherwise, which both dialects do alike.
+Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test qgen_kpi14c -- --test-threads=1`.
+
+## 430. Raw statements: an empty read keeps its columns, `exec_query`, `insert` (IN, D776)
+
+`raw::exec_query(sql)` is Rails' `exec_query`: a read returns a `ResultSet` whose `column_names()`
+are right even with no rows (the columns of an empty `SELECT` are probed, on SQLite and PostgreSQL);
+a write returns an empty set with `affected_rows`; a statement with `RETURNING` returns its rows.
+`raw::insert(sql)` returns the new id: `.returning("id")` appends `RETURNING "id"`,
+`.read_back(table, "id")` is `insert_returning: false` (the connection's counter is read after the
+insert, so use one pinned connection), and `.id_value(n)` passes a caller-chosen id through.
+
+```rust,ignore
+let rs = raw::exec_query("SELECT id, title FROM posts WHERE 1 = 0").run(&db).await?;
+assert_eq!(rs.column_names(), ["id", "title"]);
+let id = raw::insert("INSERT INTO posts (title) VALUES ('a')").returning("id").run(&db).await?;
+```
+
+## 431. Lenient `UuidAttr` and `ArrayAttr<T>` casts (IN, D777)
+
+`Attr<UuidAttr>::cast(text)` is PostgreSQL's uuid cast: braces, a hyphen after any group of four
+digits, any case and no hyphens all give the same `Uuid`; a blank or invalid string is `None`.
+`Attr<ArrayAttr<T>>::cast("{1,2,3}")` reads an array literal and casts each element by `T`
+(`""` and a non-literal give `[]`; `NULL` elements are left out). `parse_uuid_lenient` and
+`parse_pg_array_literal` are the underlying parsers.
+
+## 320. Listings: ranges, exclusion constraints, geometry and saved searches (CO, D1600-D1602)
+
+The `listings` corpus app (`loco-orm-corpus/apps/listings`) is the worked example. A booking window is a
+`PgRange<Timestamp>` (`tstzrange`); the "no two bookings of a listing overlap" rule is an exclusion constraint,
+added after the table with `s.add_exclusion_constraint("availabilities", "listing_id WITH =, period WITH &&").using("gist")`
+(needs `s.enable_extension("btree_gist")`; `create_table` has no `exclusion_constraint`). A clash is
+`Error::ExclusionViolation` (label `exclusion_violation`); a range that only touches the next one is accepted.
+
+```rust,ignore
+Availability::filter(Availability::period.overlaps(PgRange::from(from..to)))   // &&
+Availability::filter(Availability::period.contains_value(at))                  // @>  a point in time
+Availability::filter(Availability::period.adjacent_to(PgRange::from(a..b)))    // -|-
+```
+
+Geometry: a `point` column is searched by a viewport with `Listing::loc.lies_in(Box2D { upper_right, lower_left })`
+(`point <@ box`, new in D1600), a `box` column with `area.contains_point(p)` and `area.overlaps(b)`, and nearest-first is
+`order_by(loc.distance(Point::new(x, y)))` (`<->`). Prices are plain `i64` cents; price drops are
+`lag(price_cents).over(Window::new().partition_by(listing_id).order_by(changed_at))`.
+
+A saved search is a `Json<serde_json::Value>` column (jsonb on PostgreSQL). `criteria.text_at(&["city"])` and
+`number_at(&["max_price"])` work on both dialects; `criteria.contains(Json(doc))` (`@>`) is PostgreSQL only and
+`Error::Unsupported` on SQLite. The range, exclusion and geometry steps are PostgreSQL only: SQLite has no such types.
+
+## 432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard (IN, D778)
+
+`loco_orm::raw::quoting` is Rails' adapter `Quoting`: `quote(&Bind, dialect)` writes a value as a SQL literal
+(`'NaN'`, `'Infinity'` and `'-Infinity'` for non-finite floats; a bare decimal; a time of day pinned to
+`'2000-01-01 12:30:00.999999'`; a boolean as `1`/`0` on SQLite and `TRUE`/`FALSE` on PostgreSQL),
+`quote_string` doubles `'`, `quote_column_name` / `quote_table_name` quote identifiers, `quote_rational(3, 4)`
+is `3/4`, and `type_cast` hands SQLite a boolean as `1`/`0` and a decimal as its float.
+`quote_integer(n, dialect, raise_wider_than_64bit)` raises `ValueOutOfRange` for a PostgreSQL integer beyond
+64 bits unless the switch is false.
+
+```rust,ignore
+use loco_orm::raw::quoting::{quote, quote_integer};
+assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
+assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
+```
