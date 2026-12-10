@@ -10,7 +10,7 @@ use loco_orm::encryption::{EncryptedRecord, EncryptedSerialized, Previous};
 use loco_orm::encryption_context::{
     with_encryption_context, without_encryption, EncryptionContext,
 };
-use loco_orm::key_provider::{KeyProvider, StaticKeyProvider};
+use loco_orm::key_provider::{DerivedSecretKeyProvider, KeyProvider, StaticKeyProvider};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Encrypted, EncryptedBytes, EncryptedJson, Encryptor, IgnoreCase, Scheme};
@@ -25,18 +25,21 @@ use super::models::config;
 // ---- schemes ---------------------------------------------------------------------------------
 
 /// Rails' test derivation: `hash_digest_class` is SHA-1 unless configured (`encryption/config.rb:58`).
-fn provider(secret: &str) -> StaticKeyProvider {
-    StaticKeyProvider::new(vec![Key::derive_from_with(secret, SALT, Digest::Sha1)])
+fn provider(secret: &str) -> DerivedSecretKeyProvider {
+    DerivedSecretKeyProvider::with_digest(&[secret], SALT, Digest::Sha1)
 }
 
-/// `ActiveRecord::Encryption.config` of `cases/helper.rb` with its SHA-1 derivation.
+/// `ActiveRecord::Encryption.config` of `cases/helper.rb`, with its SHA-1 `hash_digest_class`.
 fn rails_encryptor(support_unencrypted: bool) -> Encryptor {
-    Encryptor::with_providers(
-        provider("test master key"),
-        provider("test deterministic key"),
-        support_unencrypted,
-        true,
-    )
+    let config: loco_orm::EncryptionConfig = serde_json::from_value(json!({
+        "primary_key": "test master key",
+        "deterministic_key": "test deterministic key",
+        "key_derivation_salt": SALT,
+        "support_unencrypted_data": support_unencrypted,
+        "hash_digest_class": "sha1",
+    }))
+    .unwrap();
+    Encryptor::new(&config).unwrap()
 }
 static LENIENT: OnceLock<Encryptor> = OnceLock::new();
 pub(super) fn lenient() -> &'static Encryptor {
@@ -80,8 +83,8 @@ scheme!(
     const DOWNCASE: bool = true;
 );
 
-static BODY_PROV: OnceLock<StaticKeyProvider> = OnceLock::new();
-fn body_provider() -> &'static StaticKeyProvider {
+static BODY_PROV: OnceLock<DerivedSecretKeyProvider> = OnceLock::new();
+fn body_provider() -> &'static DerivedSecretKeyProvider {
     BODY_PROV.get_or_init(|| provider("my post body secret!"))
 }
 #[rustfmt::skip]
@@ -101,8 +104,8 @@ scheme!(
     }
 );
 
-static WRONG: OnceLock<StaticKeyProvider> = OnceLock::new();
-fn wrong_provider() -> &'static StaticKeyProvider {
+static WRONG: OnceLock<DerivedSecretKeyProvider> = OnceLock::new();
+fn wrong_provider() -> &'static DerivedSecretKeyProvider {
     WRONG.get_or_init(|| provider("a different secret"))
 }
 #[rustfmt::skip]
@@ -114,8 +117,8 @@ scheme!(
     }
 );
 
-static AUTHOR_KEY: OnceLock<StaticKeyProvider> = OnceLock::new();
-fn author_provider() -> &'static StaticKeyProvider {
+static AUTHOR_KEY: OnceLock<DerivedSecretKeyProvider> = OnceLock::new();
+fn author_provider() -> &'static DerivedSecretKeyProvider {
     AUTHOR_KEY.get_or_init(|| provider("some test key"))
 }
 #[rustfmt::skip]
