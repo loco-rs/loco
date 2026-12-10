@@ -620,3 +620,58 @@ async fn fixtures__test_association_with_custom_primary_key() {
         .unwrap();
     check("L1834", &order);
 }
+
+#[tokio::test]
+async fn fixtures__test_resolves_enums() {
+    use loco_orm_conformance::ar::assoc::xo::{Difficulty, FontSize, Visibility};
+    use loco_orm_conformance::int_enums::{BookStatus, LastRead};
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let statuses = [
+        ("proposed", BookStatus::Proposed),
+        ("written", BookStatus::Written),
+        ("published", BookStatus::Published),
+    ];
+    let fx = Fixtures::new()
+        .table_file::<Book>(file("books.yml"))
+        .unwrap()
+        .enum_names(Book::status, &statuses)
+        .enum_names_nullable(
+            Book::last_read,
+            &[
+                ("unread", Some(LastRead::Unread)),
+                ("reading", Some(LastRead::Reading)),
+                ("read", Some(LastRead::Read)),
+                ("forgotten", None),
+            ],
+        )
+        .enum_names(
+            Book::language,
+            &[("english", Language::English), ("spanish", Language::Spanish), ("french", Language::French)],
+        )
+        .enum_names(
+            Book::author_visibility,
+            &[("visible", Visibility::Visible), ("invisible", Visibility::Invisible)],
+        )
+        .enum_names(
+            Book::illustrator_visibility,
+            &[("visible", Visibility::Visible), ("invisible", Visibility::Invisible)],
+        )
+        .enum_names(
+            Book::font_size,
+            &[("small", FontSize::Small), ("medium", FontSize::Medium), ("large", FontSize::Large)],
+        )
+        .enum_names(
+            Book::difficulty,
+            &[("easy", Difficulty::Easy), ("medium", Difficulty::Medium), ("hard", Difficulty::Hard)],
+        )
+        .enum_names_bool(Book::boolean_status, &[("enabled", true), ("disabled", false)]);
+    fx.load(&tx).await.unwrap();
+    let awdr: Book = fx.get("awdr", &tx).await.unwrap();
+    let rfr: Book = fx.get("rfr", &tx).await.unwrap();
+    let ddd: Book = fx.get("ddd", &tx).await.unwrap();
+    check("L1499", &(awdr.status == Some(BookStatus::Published)));
+    check("L1500", &(awdr.last_read == Some(LastRead::Read)));
+    check("L1501", &(rfr.status == Some(BookStatus::Proposed)));
+    check("L1502", &(ddd.status == Some(BookStatus::Published)));
+}
