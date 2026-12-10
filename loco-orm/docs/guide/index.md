@@ -397,4 +397,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 
 | 551 | [Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names (XI, D2800)](callbacks-and-validations.md#551-message-catalogs-formats-value-model-scopes-and-plural-names-xi-d2800) | callbacks-and-validations |
 
-| 551 | [Booleans in DDL, and comments on SQLite (XC, D2206)](migrations.md#551-booleans-in-ddl-and-comments-on-sqlite-xc-d2206) | migrations |
+| 552 | [Booleans in DDL, and comments on SQLite (XC, D2206)](migrations.md#552-booleans-in-ddl-and-comments-on-sqlite-xc-d2206) | migrations |

@@ -1175,7 +1175,7 @@ names its columns with Rails' `singularize` (`people` is `person_id`).
 PostgreSQL adapter, leaves nullability and the default alone unless the builder says them: `null()`, `not_null()`, `default(..)`.
 On SQLite Rails rebuilds the column from the given options only (a bare call drops NOT NULL and the default); Loco follows Rails there too.
 
-## 551. Booleans in DDL, and comments on SQLite (XC, D2206)
+## 552. Booleans in DDL, and comments on SQLite (XC, D2206)
 
 A boolean default in a migration (`default(true)`, `change_default`, and the value `change_null(..).backfill(..)` writes) is
 `DEFAULT TRUE` / `DEFAULT FALSE` on SQLite, as Rails writes it; a query's bound boolean is still `1` / `0`. SQLite has no
