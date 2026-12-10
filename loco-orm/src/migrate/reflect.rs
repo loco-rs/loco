@@ -179,6 +179,13 @@ pub struct DbColumn {
 }
 
 impl DbColumn {
+    /// Rails `column.sql_type`: the declared type without the array suffix
+    /// (`character varying(255)` for a `varchar(255)[]`; [`array`](Self::array) says it is one).
+    #[must_use]
+    pub fn rails_sql_type(&self) -> &str {
+        self.sql_type.strip_suffix("[]").unwrap_or(&self.sql_type)
+    }
+
     /// Which PostgreSQL-only type this column is (`point`, `inet`, `int4range`, `hstore`, ..),
     /// `None` for every other type; [`array`](Self::array) says whether it is an array of it.
     #[must_use]
@@ -798,8 +805,44 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(tables)
     }
 
-    /// Rails' `connection.columns(table)`, in table order. Empty for an unknown table.
+    /// Rails' `connection.columns(table)`, in table order. A table the connection cannot
+    /// see raises (Rails' `StatementInvalid`: PostgreSQL's `relation "t" does not exist`,
+    /// SQLite's `Could not find table 't'`).
     pub async fn columns(&self, table: &str) -> Result<Vec<DbColumn>> {
+        let columns: Vec<DbColumn> = self
+            .load_columns(Some(table), None)
+            .await?
+            .into_iter()
+            .map(|(_, c)| c)
+            .collect();
+        if columns.is_empty()
+            && !self.table_exists(table).await?
+            && !self.view_exists(table).await?
+        {
+            let (code, message) = if self.postgres() {
+                (
+                    Some("42P01".to_owned()),
+                    format!("relation \"{table}\" does not exist"),
+                )
+            } else {
+                (None, format!("Could not find table '{table}'"))
+            };
+            return Err(Error::Database(crate::error::DatabaseError {
+                code,
+                message,
+                dialect: if self.postgres() {
+                    Dialect::Postgres
+                } else {
+                    Dialect::Sqlite
+                },
+                statement: None,
+            }));
+        }
+        Ok(columns)
+    }
+
+    /// [`columns`](Self::columns) for a table that may not exist: empty when it does not.
+    pub async fn columns_if_exists(&self, table: &str) -> Result<Vec<DbColumn>> {
         Ok(self
             .load_columns(Some(table), None)
             .await?

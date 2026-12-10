@@ -1,0 +1,188 @@
+//! `adapters/postgresql/infinity_test.rb` (D2910): `infinity` in float, `timestamp` and `date` columns.
+use loco_orm::migrate::prelude::*;
+use loco_orm::pg::Infinitable;
+use loco_orm::prelude::*;
+use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::Ser;
+use serde_json::{json, Value};
+
+#[model(table = "postgresql_infinities")]
+pub struct PostgresqlInfinity {
+    pub id: Id<PostgresqlInfinity>,
+    pub float: Option<f64>,
+    pub datetime: Option<Infinitable<NaiveDateTime>>,
+    pub date: Option<Infinitable<Date>>,
+}
+
+loco_orm_conformance::ser_model!(PostgresqlInfinity);
+
+/// `Float::INFINITY` read from a date or datetime column.
+fn inf<T>(v: &Option<Infinitable<T>>) -> Value {
+    match v {
+        Some(Infinitable::Infinity) => json!({"__float": "Infinity"}),
+        Some(Infinitable::NegInfinity) => json!({"__float": "-Infinity"}),
+        Some(Infinitable::Finite(_)) => json!("finite"),
+        None => Value::Null,
+    }
+}
+
+/// `setup`: `create_table(:postgresql_infinities) { |t| t.float; t.datetime; t.date }`.
+async fn with_table() -> Mig {
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("postgresql_infinities", |t| {
+            t.id();
+            t.float("float").null();
+            t.datetime("datetime").null();
+            t.date("date").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
+    m.db().on_statement(loco_orm_conformance::sql::record);
+    m
+}
+
+/// `relation.to_sql`.
+fn to_sql_star(q: &Query<PostgresqlInfinity, PostgresqlInfinity, ()>) -> String {
+    q.to_sql_inline(loco_orm::Dialect::Postgres).unwrap()
+}
+
+async fn reload(m: &Mig, id: Id<PostgresqlInfinity>) -> PostgresqlInfinity {
+    PostgresqlInfinity::find(id, m.db()).await.unwrap()
+}
+
+#[tokio::test]
+async fn adapters__postgresql__infinity__test_type_casting_infinity_on_a_float_column() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let r = PostgresqlInfinity::new()
+        .float(Some(f64::INFINITY))
+        .create(m.db())
+        .await
+        .unwrap();
+    check("L27", &reload(&m, r.id).await.float);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__infinity__test_update_all_with_infinity_on_a_float_column() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let r = PostgresqlInfinity::new().create(m.db()).await.unwrap();
+    PostgresqlInfinity::filter(PostgresqlInfinity::id.ne(Id::new(0)))
+        .change()
+        .float(Some(f64::INFINITY))
+        .update_all(m.db())
+        .await
+        .unwrap();
+    check("L43", &reload(&m, r.id).await.float);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__infinity__test_type_casting_infinity_on_a_datetime_column() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let r = PostgresqlInfinity::new()
+        .datetime("infinity".parse::<Infinitable<NaiveDateTime>>().ok())
+        .create(m.db())
+        .await
+        .unwrap();
+    check("L49", &inf(&reload(&m, r.id).await.datetime));
+    let r = PostgresqlInfinity::new()
+        .datetime(Some(Infinitable::Infinity))
+        .create(m.db())
+        .await
+        .unwrap();
+    check("L53", &inf(&reload(&m, r.id).await.datetime));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__infinity__test_type_casting_infinity_on_a_date_column() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let r = PostgresqlInfinity::new()
+        .date("infinity".parse::<Infinitable<Date>>().ok())
+        .create(m.db())
+        .await
+        .unwrap();
+    check("L59", &inf(&reload(&m, r.id).await.date));
+    let r = PostgresqlInfinity::new()
+        .date(Some(Infinitable::Infinity))
+        .create(m.db())
+        .await
+        .unwrap();
+    check("L63", &inf(&reload(&m, r.id).await.date));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__infinity__test_update_all_with_infinity_on_a_datetime_column() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let r = PostgresqlInfinity::new().create(m.db()).await.unwrap();
+    PostgresqlInfinity::filter(PostgresqlInfinity::id.ne(Id::new(0)))
+        .change()
+        .datetime(Some(Infinitable::Infinity))
+        .update_all(m.db())
+        .await
+        .unwrap();
+    check("L70", &inf(&reload(&m, r.id).await.datetime));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__infinity__test_where_clause_with_infinite_range_on_a_datetime_column(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let now = chrono::Utc::now().naive_utc();
+    let r = PostgresqlInfinity::new()
+        .datetime(Some(Infinitable::Finite(now)))
+        .create(m.db())
+        .await
+        .unwrap();
+    let all = || {
+        PostgresqlInfinity::query().filter(
+            PostgresqlInfinity::datetime.in_range(Infinitable::NegInfinity..=Infinitable::Infinity),
+        )
+    };
+    let found = all().take(m.db()).await;
+    check("L100", &found.as_ref().ok().and_then(|f| f.as_ref()));
+    check("L103", &found.as_ref().ok().and_then(|f| f.as_ref()));
+    check("L105", &to_sql_star(&all()));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__infinity__test_where_clause_with_infinite_range_on_a_date_column() {
+    if rails_skipped() {
+        return;
+    }
+    let m = with_table().await;
+    let today = chrono::Utc::now().date_naive();
+    let r = PostgresqlInfinity::new()
+        .date(Some(Infinitable::Finite(today)))
+        .create(m.db())
+        .await
+        .unwrap();
+    let all = || {
+        PostgresqlInfinity::query().filter(
+            PostgresqlInfinity::date.in_range(Infinitable::NegInfinity..=Infinitable::Infinity),
+        )
+    };
+    let found = all().take(m.db()).await;
+    check("L112", &found.as_ref().ok().and_then(|f| f.as_ref()));
+    check("L115", &found.as_ref().ok().and_then(|f| f.as_ref()));
+    check("L117", &to_sql_star(&all()));
+}

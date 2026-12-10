@@ -25,6 +25,9 @@ pub struct RoundTrip;
 
 impl Codec for RoundTrip {
     type Value = RoundTripValue;
+    // `attribute :body, EnsureRoundTripTypeCasting.new` is a plain attribute type, not `serialize`:
+    // a value equal to `load(nil)` is not written as NULL.
+    const NULL_FOR_DEFAULT: bool = false;
     fn dump(_value: &RoundTripValue) -> Option<String> {
         Some("type cast for database".to_owned())
     }
