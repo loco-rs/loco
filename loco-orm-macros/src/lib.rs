@@ -357,7 +357,7 @@ struct ModelArgs {
     krate: Option<syn::Path>,
     /// `#[model(default_scope = f)]` and `default_scope_all_queries = f`, in the order
     /// written; the flag is `all_queries` (D109).
-    scopes: Vec<(syn::Path, bool)>,
+    scopes: Vec<(Expr, bool)>,
     /// `#[model(default_load = [a, b])]`: relations every `Model::query()` loads (D246).
     default_load: Vec<Ident>,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
@@ -712,14 +712,14 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 out.filter = Some(list.elems.iter().cloned().collect());
             }
             ("default_scope" | "default_scope_all_queries", Meta::NameValue(pair)) => {
-                let Expr::Path(path) = &pair.value else {
+                if !matches!(&pair.value, Expr::Path(_) | Expr::Closure(_)) {
                     return Err(Error::new(
                         pair.value.span(),
-                        "`default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>`",
+                        "`default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>` or a closure `|q| q.join(..)` (a scope that joins, D1337)",
                     ));
-                };
+                }
                 out.scopes
-                    .push((path.path.clone(), name == "default_scope_all_queries"));
+                    .push((pair.value.clone(), name == "default_scope_all_queries"));
             }
             ("default_load", Meta::NameValue(pair)) => {
                 let Expr::Array(array) = &pair.value else {
@@ -3330,7 +3330,7 @@ struct Generator<'a> {
     aliases: Vec<(String, String)>,
     /// The path of the ORM crate.
     krate: Tokens,
-    scopes: Vec<(syn::Path, bool)>,
+    scopes: Vec<(Expr, bool)>,
     default_load: Vec<Ident>,
     implicit: Vec<Ident>,
     implicit_only: bool,
@@ -5190,12 +5190,12 @@ impl<'a> Generator<'a> {
             let all = self
                 .scopes
                 .iter()
-                .map(|(path, _)| quote!(let __q = #path(__q);));
+                .map(|(path, _)| quote!(let __q = #p::scoped(#path, __q);));
             let some = self
                 .scopes
                 .iter()
                 .filter(|(_, all_queries)| *all_queries)
-                .map(|(path, _)| quote!(let __q = #path(__q);));
+                .map(|(path, _)| quote!(let __q = #p::scoped(#path, __q);));
             let has_all = self.scopes.iter().any(|(_, all_queries)| *all_queries);
             quote! {
                 const SCOPED: bool = true;

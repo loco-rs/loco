@@ -267,7 +267,7 @@ pub mod __private {
     pub use crate::query::Lockable;
     pub use crate::query::Readonly;
     pub use crate::query::ValuesOf;
-    pub use crate::query::{parent_missing, requery, Query, Shaped};
+    pub use crate::query::{parent_missing, requery, scoped, Query, Shaped};
     pub use crate::scope::Scope as ScopeOf;
     pub use crate::scope::{End, ScopeKey, Within, H, Q0, Q1, Q2, Q3};
     pub use crate::types::Timestamp;

@@ -718,6 +718,18 @@ pub fn requery<M, S>(query: Query<M, S>) -> Query<M> {
     }
 }
 
+/// Apply a default scope `scope` (a `fn` or a closure written in `#[model(default_scope = ..)]`)
+/// to a blank query of `M`. The scope may join (`|q| q.join(Post::comments)`): the joined table
+/// is read by the scope only, so the result is a query of `M` again (D1337).
+#[doc(hidden)]
+#[must_use]
+pub fn scoped<M: Model, S>(
+    scope: impl FnOnce(Query<M>) -> Query<M, S>,
+    query: Query<M>,
+) -> Query<M> {
+    requery(scope(query))
+}
+
 impl<M: Model, S, L> Query<M, S, L> {
     pub(crate) fn into_ast(self) -> SelectAst {
         self.ast
@@ -998,7 +1010,7 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// `INNER JOIN` the target of a relation without the target's default scope (Rails
     /// `Target.unscoped { Source.joins(:assoc) }`): the `ON` keeps the relation's own scope and the
-    /// single-table-inheritance `type IN (..)`, not the `default_scope`. There is no `left_join` variant.
+    /// single-table-inheritance `type IN (..)`, not the `default_scope`. [`left_join_unscoped`](Self::left_join_unscoped) is the `LEFT` form.
     pub fn join_unscoped<R, I>(mut self, _relation: R) -> Query<M, S::Plus<R::Target>, L>
     where
         R: Relation,
@@ -1009,6 +1021,28 @@ impl<M: Model, S, L> Query<M, S, L> {
         crate::load::push_forward_joins::<R>(
             &mut self.ast,
             false,
+            true,
+            Some(crate::load::Deleted::Unscoped),
+            None,
+            None,
+        );
+        self.rescope()
+    }
+
+    /// `LEFT JOIN` the target of a relation without the target's default scope: the
+    /// `left_outer_joins` form of [`join_unscoped`](Self::join_unscoped) (D1338). The `ON` keeps
+    /// the relation's own scope, the single-table-inheritance `type IN (..)` and the soft-delete
+    /// term, not the `default_scope`; the target's columns are nullable in projections.
+    pub fn left_join_unscoped<R, I>(mut self, _relation: R) -> Query<M, S::Plus<Opt<R::Target>>, L>
+    where
+        R: Relation,
+        R::Source: Within<S, I>,
+        S: Scope,
+    {
+        self.ast.joins_collection |= !<R::Card as crate::load::Cardinality>::SINGLE;
+        crate::load::push_forward_joins::<R>(
+            &mut self.ast,
+            true,
             true,
             Some(crate::load::Deleted::Unscoped),
             None,

@@ -4547,9 +4547,8 @@ let any = Shop::query().filter(Shop::hot_items.exists()).all(db).await?;
 ```
 
 `tests/js_features.rs` runs this page on SQLite and Postgres (`guide_js_page`) and snapshots the
-statements. A `default_scope` that joins (`includes(..).references(..)`) is not built
-(`scope-includes-filter`: the join would have to appear in the scope type of every
-`Model::query()`).
+statements. A `default_scope` that joins (`joins(..)`) is built: see §355. Only the same-statement eager default
+(`includes(..).references(..)` that also loads the association) is not, for the reason given there.
 
 ## 115. Soft delete (SO, D215)
 
@@ -5949,7 +5948,7 @@ let comments = post.related_unscoped(Post::special_comments).all(db).await?;
 let eager = Post::query().with(Post::special_comments.unscoped()).all(db).await?;
 ```
 
-The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is always an `INNER` join: there is no `left_join_unscoped`. `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
+The STI `type IN (...)` condition and the soft-delete term stay; only the target's `default_scope` filter comes off. `join_unscoped` is an `INNER` join and `left_join_unscoped` (D1338) a `LEFT` one; both also drop the scope's own joins (§355). `tests/t3_features.rs` (`unscoped_association`) runs this on SQLite and Postgres.
 
 ### 140.5 Collection counters and commit-callback dedupe (AW round 3)
 
@@ -8772,3 +8771,112 @@ use loco_orm::raw::quoting::{quote, quote_integer};
 assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
 assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
 ```
+
+## 355. A `default_scope` that joins, and joining to a scoped model (AR, D1337, D1338)
+
+Rails' `default_scope { joins(:author).where(authors: { active: true }) }` is a `default_scope`
+that joins. `#[model(default_scope = ..)]` takes a path to a function **or a closure**, and the
+scope may join: `Model::query()` applies the join and its condition to every read.
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(table = "sj_authors")]
+#[has_many(posts: Post, foreign_key = author_id)]
+pub struct Author { pub id: Id<Author>, pub name: String, pub active: bool }
+
+#[model(table = "sj_posts", default_scope = |q| q.join(Post::author).filter(Author::active.eq(true)))]
+#[belongs_to(author: Author)]
+#[has_many(comments: Comment, foreign_key = post_id)]
+pub struct Post { pub id: Id<Post>, pub author_id: Id<Author>, pub title: String }
+
+#[model(table = "sj_comments")]
+#[belongs_to(post: Post)]
+pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
+
+// A named function works the same; its return type is `Query<Self, impl Sized>`.
+fn with_live_author(q: Query<Note>) -> Query<Note, impl Sized> {
+    q.join(Note::author).filter(Author::active.eq(true))
+}
+#[model(table = "sj_posts", default_scope = with_live_author)]
+#[belongs_to(author: Author)]
+pub struct Note { pub id: Id<Note>, pub author_id: Id<Author>, pub title: String }
+
+# async fn guide_scope_join(db: &Db) -> Result<()> {
+let live = Post::query().count(db).await?;      // SELECT COUNT(*) FROM sj_posts INNER JOIN sj_authors
+                                                //   ON .. WHERE sj_authors.active = ?
+let all = Post::unscoped().count(db).await?;    // no join, no condition
+let one = Post::query().find(1, db).await;      // NotFound for a post of an inactive author
+let n = Post::query().change().title("x").update_all(db).await?;
+let m = Post::query().delete_all(db).await?;
+# let _ = (live, all, one, n, m);
+# Ok(()) }
+```
+
+`count`, `exists`, `all`, `find`, `first`, `pluck` and the other reads carry the join. The
+joined table's columns are not selected (the rows are `Post`s), and `unscoped()` drops the join
+with the condition, exactly as it drops any scope.
+
+**Writes.** A joined scope cannot sit in an `UPDATE` or `DELETE` as written, so it is
+rewritten, not refused. `delete_all` becomes `DELETE FROM sj_posts WHERE sj_posts.id IN (SELECT
+sj_posts.id FROM sj_posts INNER JOIN sj_authors ON .. WHERE sj_authors.active = ?)`, and
+`update_all` an `UPDATE .. FROM` the joined select keyed on the primary key. A query that
+cannot be a subselect (`distinct`, a set operation, a CTE) is `Error::Unsupported`, as it is for
+any joined bulk write. A scope that joins a `has_many` repeats rows in `SELECT`; the writes are
+unaffected (the key set is a set), and `count` counts the repeats, so use `belongs_to` and
+`has_one` in a scope or `distinct` where you read.
+
+With `default_scope_all_queries` the scope also applies to a record's own `reload`, `update`
+and `delete`: the record's key is matched `AND id IN (SELECT ..)`, so a record the scope hides
+is `NotFound` to write, as in Rails. `reload_unscoped` and `unscoped()` skip it.
+
+**Joining to a scoped model.** `join`, `left_join`, `eager_load`, `with`, `related` and the
+preloads read the target's scope: its condition goes in the ON of the join, and the scope's own
+join comes with it.
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table = "sj2_authors")]
+# #[has_many(posts: Post, foreign_key = author_id)]
+# pub struct Author { pub id: Id<Author>, pub active: bool }
+# #[model(table = "sj2_posts", default_scope = |q| q.join(Post::author).filter(Author::active.eq(true)))]
+# #[belongs_to(author: Author)]
+# pub struct Post { pub id: Id<Post>, pub author_id: Id<Author> }
+# #[model(table = "sj2_comments")]
+# #[belongs_to(post: Post)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post> }
+# async fn guide_scope_join_to(db: &Db) -> Result<()> {
+// INNER JOIN sj2_posts ON sj2_posts.id = sj2_comments.post_id
+//   INNER JOIN sj2_authors ON sj2_authors.id = sj2_posts.author_id AND sj2_authors.active = ?
+let a = Comment::query().join(Comment::post).count(db).await?;
+let b = Comment::query().left_join(Comment::post).count(db).await?;     // LEFT JOIN sj2_posts, same ON
+let c = Comment::query().join_unscoped(Comment::post).count(db).await?;       // only sj2_posts
+let d = Comment::query().left_join_unscoped(Comment::post).count(db).await?;  // LEFT, only sj2_posts
+# let _ = (a, b, c, d);
+# Ok(()) }
+```
+
+`join_unscoped` and the new `left_join_unscoped` (D1338) drop the target's scope **including
+its joins**; the STI `type IN` and the soft-delete term stay. `with(Comment::post.unscoped())`
+and `related_unscoped` do the same for a preload and a lazy read.
+
+What this does not do, and why:
+
+- **`left_join` keeps the scope's own join `INNER`.** `LEFT JOIN sj_posts .. INNER JOIN
+  sj_authors ..` narrows the comments to those whose post is visible, as Rails' `includes` with
+  a joining scope does. A comment with no post is lost with the hidden ones. Use
+  `left_join_unscoped` to keep every comment.
+- **A preload of a required `belongs_to` whose target is hidden** is `Error::NotFound`
+  (`with(Comment::post)`), not a missing association; make the association optional or use
+  `with(Comment::post.unscoped())`.
+- **A scope that joins the table the statement already reads** (`Author::query().join(Author::posts)`
+  with `Post`'s scope joining `sj_authors`) aliases the scope's join (`authors_sj_posts`, D214),
+  and its condition still names `sj_authors`, the outer table, as Rails leaves it.
+- **No same-statement eager default.** Rails' `default_scope { includes(:author).references(:author) }`
+  also loads the association. Here `Model::query()` has one fixed type, and a default eager load
+  would change its scope type, so the scope joins and filters (`left_join(..).filter(..)`) and
+  carries no accessor. Pair it with `default_load = [author]` for the accessor: a second
+  statement, whose rows are not filtered the way `eager_load`'s are.
+
+`tests/ar_scope_join.rs` runs this page on SQLite and Postgres and checks the statements.
