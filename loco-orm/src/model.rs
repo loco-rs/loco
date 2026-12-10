@@ -1808,7 +1808,7 @@ pub trait Record: Keyed {
 
     /// Rails `readonly!`: this loaded record as a readonly row. [`Readonly`](crate::Readonly) has no
     /// `change`, `delete`, `touch` or `update_column(s)`, so a write through it does not compile
-    /// (Rails raises `ReadOnlyRecord`); [`into_writable`](crate::Readonly::into_writable) is `dup`.
+    /// (Rails raises `ReadOnlyRecord`); a `clone` stays readonly (Rails `dup` keeps the flag); [`into_writable`](crate::Readonly::into_writable) is the explicit way out.
     fn readonly(self) -> crate::query::Readonly<Self>
     where
         Self: Sized,

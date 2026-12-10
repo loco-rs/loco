@@ -54,10 +54,17 @@ STEPS = {}
 
 STEPS["RO01"] = lambda do
   g = Gadget.readonly.order(:id).first
-  { readonly: g.readonly?, qty: g.qty,
+  qty = g.qty
+  { readonly: g.readonly?, qty: qty,
     save: outcome { g.qty = 9; g.save }, destroy: outcome { g.destroy }, touch: outcome { g.touch },
     update_column: outcome { g.update_column(:qty, 9) }, update_columns: outcome { g.update_columns(qty: 9) },
-    increment: outcome { g.increment!(:qty) }, row: row(1) }
+    row: row(1) }
+end
+
+# `increment!` goes through `update_counters`, a class-level UPDATE: Rails does not check `readonly?` there.
+STEPS["RO01b"] = lambda do
+  g = Gadget.readonly.order(:id).first
+  { increment: outcome { g.increment!(:qty) }, row: row(1) }
 end
 
 STEPS["RO02"] = lambda do
@@ -70,8 +77,9 @@ STEPS["RO03"] = lambda do
   g = Gadget.joins(:owner).order(:id).first
   g.update!(qty: 6)
   ro = Gadget.joins(:owner).readonly.order(:id).first
+  ro_qty = ro.qty
   { joins_readonly: Gadget.joins(:owner).order(:id).first.readonly?, after_write: g.qty, joins_readonly_scope: ro.readonly?,
-    save: outcome { ro.qty = 1; ro.save }, qty: ro.qty, row: row(1) }
+    save: outcome { ro.qty = 1; ro.save }, qty: ro_qty, row: row(1) }
 end
 
 STEPS["RO04"] = lambda do
