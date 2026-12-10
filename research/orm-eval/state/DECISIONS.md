@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1835 | XD | Rails-parity audit: change_table refuses if_exists/if_not_exists, update_all is a bare UPDATE, references add no FK by default, SQLite remove_column keeps narrowed indexes; open: SQLite LIKE case, JSON time format | decisions/D1835.md |
 | D1426 | ST | mutation pass over render/ddl.rs and render/sql.rs: golden DDL transcript + sink unit tests | decisions/D1426.md |
 | D1419 | ST | pg-bit-string quote row + bad-prepare row pinned (st_pg_bit_prepare) | decisions/D1419.md |
 | D1418 | ST | truncate(table), truncate_tables, truncate_model on DatabaseTasks | decisions/D1418.md |
