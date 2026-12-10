@@ -5,7 +5,7 @@
 //! build: [`Messages`] holds overrides keyed by the typed [`ErrorKind`], the model type and the
 //! typed column, and resolves them in Rails' order (attribute, model, record-wide, global, built-in
 //! default). It is passed explicitly (`messages.translate::<M>(&errors)`), never a global.
-//! Locale switching is not built: one `Messages` is one locale.
+//! Locale switching is `crate::locale`: [`Locales`](crate::locale::Locales) holds one `Messages` per tag.
 
 use crate::error::{ErrorKind, ValidationErrors};
 use crate::model::{Column, Model};

@@ -49,10 +49,11 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     }
     if !in_memory {
         // Rails creates the missing parent directories of the database file.
-        if let Some(parent) = options.get_filename().parent() {
-            if !parent.as_os_str().is_empty() && !config.read_only {
-                std::fs::create_dir_all(parent).map_err(|e| Error::Configuration(e.to_string()))?;
-            }
+        if let Some(parent) = options.get_filename().parent()
+            && !parent.as_os_str().is_empty()
+            && !config.read_only
+        {
+            std::fs::create_dir_all(parent).map_err(|e| Error::Configuration(e.to_string()))?;
         }
         options = options.create_if_missing(!config.read_only);
         // Rails 8's defaults for a file database (activerecord sqlite3_adapter.rb
@@ -145,10 +146,9 @@ fn inline_limit(statement: &mut Statement) -> Option<String> {
     let sql = statement.sql.as_str();
     let (head, count) = if let Some(head) = sql.strip_suffix(BOTH) {
         (head, 2)
-    } else if let Some(head) = sql.strip_suffix(LIMIT) {
-        (head, 1)
     } else {
-        return None;
+        let head = sql.strip_suffix(LIMIT)?;
+        (head, 1)
     };
     let at = statement.binds.len().checked_sub(count)?;
     let ints: Vec<i64> = statement.binds[at..]
@@ -236,6 +236,42 @@ where
         .into_iter()
         .map(|row| Row::new(RowInner::Sqlite(row)))
         .collect())
+}
+
+/// Run a read and hand its rows over one at a time (D927): the receiver sets the pace, the
+/// connection stays with this task until the cursor is drained or dropped.
+pub(super) async fn stream_into<'c, X>(
+    executor: X,
+    statement: Statement,
+    out: tokio::sync::mpsc::Sender<Result<Row>>,
+) where
+    X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
+{
+    let read = super::is_read(&statement.sql);
+    let sql = statement.sql.shared();
+    let query = match prepare(statement) {
+        Ok(query) => query,
+        Err(error) => {
+            out.send(Err(error)).await.ok();
+            return;
+        }
+    };
+    let mut rows = query.fetch(executor);
+    loop {
+        let next = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await;
+        let item = match next {
+            None => return,
+            Some(Ok(row)) => Ok(Row::new(RowInner::Sqlite(row))),
+            Some(Err(e)) => Err(super::attach(
+                super::translate_for(e, Dialect::Sqlite, read),
+                &sql,
+            )),
+        };
+        let failed = item.is_err();
+        if out.send(item).await.is_err() || failed {
+            return;
+        }
+    }
 }
 
 /// The first row only (`fetch_optional`): a statement that returns at most one row does not
@@ -407,6 +443,9 @@ no_arrays! {
     get_array_f64 -> Vec<f64>;
     get_array_string -> Vec<String>;
     get_array_uuid -> Vec<Uuid>;
+    get_array_naive_datetime -> Vec<NaiveDateTime>;
+    get_array_timestamp -> Vec<Timestamp>;
+    get_array_decimal -> Vec<Decimal>;
     get_array_json -> Vec<serde_json::Value>;
 }
 
@@ -446,13 +485,11 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
         let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
         let real = !raw.is_null() && raw.type_info().name().eq_ignore_ascii_case("REAL");
         drop(raw);
-        if real {
-            if let Some(f) = get_f64(row, index)? {
-                return Decimal::from_str(&format!("{f}"))
-                    .or_else(|_| Decimal::from_scientific(&format!("{f:e}")))
-                    .map(Some)
-                    .map_err(|e| fail(index, format!("`{f}` is not a decimal: {e}")));
-            }
+        if real && let Some(f) = get_f64(row, index)? {
+            return Decimal::from_str(&format!("{f}"))
+                .or_else(|_| Decimal::from_scientific(&format!("{f:e}")))
+                .map(Some)
+                .map_err(|e| fail(index, format!("`{f}` is not a decimal: {e}")));
         }
     }
     match text(row, index)? {

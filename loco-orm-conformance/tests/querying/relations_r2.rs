@@ -110,7 +110,7 @@ async fn relations__test_any() {
         Ok::<_, loco_orm::Error>((held, rows))
     })
     .await;
-    let (held, rows) = r.unwrap();
+    let (held, _rows) = r.unwrap();
     check("L1202", &counted(&sql, held));
 }
 
@@ -125,7 +125,7 @@ async fn relations__test_many() {
         Ok::<_, loco_orm::Error>((held, rows))
     })
     .await;
-    let (held, rows) = r.unwrap();
+    let (held, _rows) = r.unwrap();
     check("L1219", &counted(&sql, held));
 }
 

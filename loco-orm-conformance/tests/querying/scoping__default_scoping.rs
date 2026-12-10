@@ -18,18 +18,12 @@ use loco_orm_conformance::ar::sc::{
     SpecialPostWithDefaultScope, ThreadsafeDeveloper,
 };
 use loco_orm_conformance::models::{Developer, Mentor};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
 /// `fixtures :developers, :posts, :comments` (`default_scoping_test.rb:14`); the rows ported
 /// here read developers only.
 const FIXTURES: &[&str] = &["developers"];
-
-/// A gap on both dialects.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 /// `rows.collect(&:name)` for a relation whose order the test does not fix: by key, as the
 /// database returns them.
@@ -1022,7 +1016,7 @@ async fn scoping__default_scoping__test_default_scope_with_references_works_thro
         .create(&tx)
         .await
         .unwrap();
-    let comment = post
+    let _comment = post
         .assoc(RefPost::comment_with_default_scope_references_associations)
         .create(
             RefComment::new()
@@ -1050,7 +1044,7 @@ async fn scoping__default_scoping__test_default_scope_with_references_works_thro
         .create(&tx)
         .await
         .unwrap();
-    let comment = post
+    let _comment = post
         .assoc(RefPost::comment_with_default_scope_references_associations)
         .create(
             RefComment::new()
@@ -1398,18 +1392,12 @@ mod r3 {
     use loco_orm_conformance::ar::assoc::r3::RLion;
     use loco_orm_conformance::ar::assoc::Developer as JDeveloper;
     use loco_orm_conformance::models::Developer;
-    use loco_orm_conformance::oracle::Dialect as OracleDialect;
+
     use loco_orm_conformance::prelude::*;
 
     const FIXTURES: &[&str] = &["developers"];
 
     /// `Developer.all.collect(&:name)`.
-    async fn all_names(tx: &impl Executor) -> Vec<Option<String>> {
-        let mut rows = Developer::query().all(tx).await.unwrap();
-        rows.sort_by_key(|d| d.id);
-        rows.into_iter().map(|d| d.name).collect()
-    }
-
     #[tokio::test]
     async fn scoping__default_scoping__test_default_scope_is_unscoped_on_create() {
         let cx = Cx::new(FIXTURES).await;

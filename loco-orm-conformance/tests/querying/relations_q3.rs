@@ -5,7 +5,7 @@
 //! `#[model(implicit_order = [..])]`.
 
 use loco_orm_conformance::ar::assoc::q3::*;
-use loco_orm_conformance::ar::assoc::{Comment, Post};
+use loco_orm_conformance::ar::assoc::Post;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]

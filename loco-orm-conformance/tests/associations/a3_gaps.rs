@@ -1,7 +1,6 @@
 //! Rows of unit A3 (D127) that need something loco-orm does not build: the port stops on both
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::bk::BkCompany;
 use loco_orm_conformance::ar::au::{
     before_iris, take_log, AuCbPerson, AuComment, AuDestroyByParentAuthor, AuDestroyByParentBook,

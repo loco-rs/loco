@@ -60,7 +60,7 @@ async fn relations__test_joins_with_select() {
         .all(&tx)
         .await
         .unwrap();
-    let ids: Vec<_> = rows.iter().map(|(id, _)| id.clone()).collect();
+    let ids: Vec<_> = rows.iter().map(|(id, _)| *id).collect();
     check("L2273", &ids);
     let addresses: Vec<_> = rows.iter().map(|(_, address)| *address).collect();
     check("L2274", &addresses);

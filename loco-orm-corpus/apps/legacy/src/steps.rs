@@ -692,10 +692,7 @@ async fn l28(db: &Db) -> Value {
     .unwrap()
 }
 
-async fn recompute_total(
-    tx: &(impl Executor + loco_orm::exec::Primary),
-    order_no: i32,
-) -> Result<Decimal> {
+async fn recompute_total(tx: &impl loco_orm::exec::Primary, order_no: i32) -> Result<Decimal> {
     let t = OrdLine::filter(OrdLine::order_no.eq(order_no))
         .sum(OrdLine::ext, tx)
         .await?

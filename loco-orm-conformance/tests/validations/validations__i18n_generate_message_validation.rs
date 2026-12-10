@@ -6,12 +6,7 @@
 use loco_orm::error::{ErrorKind, ValidationErrors};
 use loco_orm::messages::Messages;
 use loco_orm_conformance::ar::va::VaTopic;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
 
 #[tokio::test]
 async fn validations__i18n_generate_message_validation__test_generate_message_invalid_with_default_message(

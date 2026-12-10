@@ -19,7 +19,21 @@ type Out<T> = crate::error::Result<T>;
 fn returning<S: Sink>(out: &mut S, columns: &[&'static str]) {
     if !columns.is_empty() {
         out.push(" RETURNING ");
-        out.idents(columns);
+        for (at, name) in columns.iter().enumerate() {
+            if at > 0 {
+                out.push(", ");
+            }
+            if let Some(column) = name.strip_prefix(crate::pg_value::MULTIRANGE_MARK) {
+                // A multirange column is read as an array of ranges (D1611).
+                out.push("CASE WHEN ");
+                out.ident(column);
+                out.push(" IS NULL THEN NULL ELSE ARRAY(SELECT unnest(");
+                out.ident(column);
+                out.push(")) END");
+            } else {
+                out.ident(name);
+            }
+        }
     }
 }
 

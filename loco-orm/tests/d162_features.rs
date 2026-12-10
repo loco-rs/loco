@@ -92,7 +92,7 @@ fn composed_sql() {
     ];
     for (d, want) in expected {
         let got = Note::query()
-            .filter((&home).matches())
+            .filter(home.matches())
             .select(Note::id)
             .to_sql(d)
             .unwrap();
@@ -147,10 +147,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         street: "Elm".into(),
         city: "Oslo".into(),
     };
-    assert_eq!(
-        Note::query().filter((&home).matches()).all(db).await?.len(),
-        1
-    );
+    assert_eq!(Note::query().filter(home.matches()).all(db).await?.len(), 1);
     let both = Note::query()
         .filter(Cond::any_of(
             [&home, &elm].into_iter().map(Composed::matches),

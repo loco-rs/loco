@@ -3,8 +3,6 @@
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW: &str = "2025-03-10 15:30:00.000000";
-
 /// "2025-03-01T10:00[:SS[.ffffff]][Z]" or "2025-03-01" -> "2025-03-01 10:00:00.000000".
 pub fn t(s: &str) -> String {
     let s = s.trim_end_matches('Z').replace('T', " ");
@@ -57,18 +55,19 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     let mut tx = c.begin().await?;
 
     // accounts
-    let a_rows: [(
+    type ARowsRow<'a> = (
         i64,
-        &str,
-        &str,
-        &str,
+        &'a str,
+        &'a str,
+        &'a str,
         i64,
         Option<i64>,
-        Option<&str>,
-        Option<&str>,
-        &str,
-        &str,
-    ); 6] = [
+        Option<&'a str>,
+        Option<&'a str>,
+        &'a str,
+        &'a str,
+    );
+    let a_rows: [ARowsRow; 6] = [
         (
             1,
             "Acme Corp",
@@ -182,7 +181,8 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     }
 
     // memberships: (id, account, user, role, deleted_at, accepted?)
-    let m: [(i64, i64, i64, &str, Option<&str>, bool); 12] = [
+    type MRow<'a> = (i64, i64, i64, &'a str, Option<&'a str>, bool);
+    let m: [MRow; 12] = [
         (1, 1, 1, "owner", None, true),
         (2, 1, 2, "admin", None, true),
         (3, 1, 4, "member", None, true),
@@ -206,16 +206,17 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     }
 
     // projects: (id, account, key, name, lead, position, archived, deleted)
-    let p: [(
+    type PRow<'a> = (
         i64,
         i64,
-        &str,
-        &str,
+        &'a str,
+        &'a str,
         Option<i64>,
         i64,
-        Option<&str>,
-        Option<&str>,
-    ); 9] = [
+        Option<&'a str>,
+        Option<&'a str>,
+    );
+    let p: [PRow; 9] = [
         (1, 1, "OPS", "Operations", Some(2), 1, None, None),
         (2, 1, "WEB", "Website", None, 2, None, None),
         (
@@ -573,7 +574,7 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     let mut next = [(1i64, 8i64), (2, 14), (4, 2)];
     for i in 0..120i64 {
         let (proj, slot) = match i % 5 {
-            0 | 1 | 2 => (1, 0),
+            0..=2 => (1, 0),
             3 => (2, 1),
             _ => (4, 2),
         };
@@ -668,7 +669,8 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     }
 
     // comments: (id, issue, author, body, deleted, created)
-    let cm: [(i64, i64, Option<i64>, &str, Option<&str>, &str); 5] = [
+    type CmRow<'a> = (i64, i64, Option<i64>, &'a str, Option<&'a str>, &'a str);
+    let cm: [CmRow; 5] = [
         (
             1,
             1,
@@ -717,17 +719,18 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     }
 
     // api_keys: (id, account, name, digit, scopes, last_used, expires, revoked, created)
-    let keys: [(
+    type KeysRow<'a> = (
         i64,
         i64,
-        &str,
+        &'a str,
         char,
-        &str,
-        Option<&str>,
-        Option<&str>,
-        Option<&str>,
-        &str,
-    ); 8] = [
+        &'a str,
+        Option<&'a str>,
+        Option<&'a str>,
+        Option<&'a str>,
+        &'a str,
+    );
+    let keys: [KeysRow; 8] = [
         (
             1,
             1,
@@ -806,7 +809,8 @@ pub async fn seed(url: &str, _seed: u64, _scale: u32) -> Result<(), sqlx::Error>
     }
 
     // invitations
-    let inv: [(i64, i64, &str, &str, char, i64, &str); 4] = [
+    type InvRow<'a> = (i64, i64, &'a str, &'a str, char, i64, &'a str);
+    let inv: [InvRow; 4] = [
         (
             1,
             1,

@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use super::{decode_row, default_order, model_columns, Grouped, Projection, Query, Select};
+use super::{default_order, model_columns, Grouped, Projection, Query, Select};
 use crate::ast::{
     BinOp, CteAst, JoinAst, LockAst, LockStrength, LockWait, Node, OrderAst, SelectAst, SetOp,
 };
@@ -148,7 +148,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// `SELECT … FOR UPDATE`: the rows stay locked until the transaction ends. Only a
-    /// primary executor runs it; SQLite returns `Error::Unsupported`.
+    /// primary executor runs it. SQLite has no row locks and renders no clause (as Rails does).
     pub const fn for_update(self) -> Locked<M, S, L> {
         self.locked(LockStrength::Update)
     }

@@ -11,7 +11,7 @@ use loco_orm_conformance::ar::assoc::Company;
 use loco_orm_conformance::ar::assoc::Contract;
 use loco_orm_conformance::ar::assoc::{Comment as AComment, Post as APost};
 use loco_orm_conformance::ar::rt::{RtBrokenCar, RtComment, RtCommentAuthor, RtContract};
-use loco_orm_conformance::models::{Author, Developer, Post};
+use loco_orm_conformance::models::{Author, Post};
 use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::h::Having;
@@ -83,7 +83,7 @@ async fn stored(name: &str, db: &impl Executor) -> bool {
 #[tokio::test]
 async fn relations__test_build() {
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _tx = cx.tx().await;
     let post = Post::query().build(Post::new().title("built").body("body"));
     check("L1303", &class_of(&post));
 }

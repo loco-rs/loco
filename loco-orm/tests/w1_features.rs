@@ -275,7 +275,9 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(Tagging::query().count(db).await?, 1);
     assert_eq!(Tag::query().count(db).await?, 2);
     // replace links exactly the given tags.
-    book.assoc(Book::tags).replace(&[tag.clone()], db).await?;
+    book.assoc(Book::tags)
+        .replace(std::slice::from_ref(&tag), db)
+        .await?;
     let names: Vec<String> = book
         .related(Book::tags)
         .order_by(Tag::id)

@@ -7,13 +7,11 @@
 //! queries" is `na`. Whole-record values carry sequence ids and are not compared: the ports
 //! check the scalar lines.
 #![allow(non_snake_case)]
-use crate::common::gap;
 use loco_orm_conformance::ar::assoc::a5::*;
 use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
-const HAS_ONE: &[&str] = &["companies", "accounts"];
 const BELONGS_TO: &[&str] = &["companies", "posts", "tags", "taggings"];
 const HAS_MANY: &[&str] = &["companies", "developers"];
 
@@ -382,7 +380,7 @@ async fn autosave_association__test_invalid_build() {
 async fn autosave_association__test_adding_before_save() {
     let cx = Cx::new(HAS_MANY).await;
     let tx = cx.tx().await;
-    let (firms_before, clients_before) = (firms(&tx).await, clients(&tx).await);
+    let (_firms_before, clients_before) = (firms(&tx).await, clients(&tx).await);
     let graph = Graph::create(Firm::new().type_("Firm").name("A New Firm, Inc"))
         .has_many(Firm::clients_of_firm, client!("Natural Company"))
         .has_many(Firm::clients_of_firm, client!("Apple"));

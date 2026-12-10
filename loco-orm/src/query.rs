@@ -50,7 +50,7 @@ use crate::write::{Changes, ManyRows, PartialRow};
 pub(crate) fn model_columns<M: Model>() -> Vec<Node> {
     M::COLUMNS
         .iter()
-        .map(|c| Node::column(M::TABLE, c.name))
+        .map(|c| crate::pg_func::read_node(Node::column(M::TABLE, c.name), c.logical))
         .collect()
 }
 
@@ -143,6 +143,80 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
         Some(shape) => shape.arrange(out),
         None => out,
     })
+}
+
+/// The rows of [`Query::stream`], one at a time.
+pub struct RowStream<M: Model> {
+    source: StreamSource<M>,
+    model: PhantomData<fn() -> M>,
+}
+
+enum StreamSource<M> {
+    Rows(crate::driver::RowCursor),
+    Models(std::vec::IntoIter<M>),
+}
+
+impl<M: Model> RowStream<M> {
+    /// The next record; `None` when the query has no more.
+    pub async fn next(&mut self) -> Result<Option<M>> {
+        match &mut self.source {
+            StreamSource::Models(models) => Ok(models.next()),
+            StreamSource::Rows(cursor) => match cursor.next().await? {
+                Some(row) => M::__found(&row, 0).map(Some),
+                None => Ok(None),
+            },
+        }
+    }
+
+    /// Hand every remaining record to `each`; answers how many were handed over.
+    pub async fn each(mut self, mut each: impl AsyncFnMut(M) -> Result<()>) -> Result<u64> {
+        let mut n = 0;
+        while let Some(record) = self.next().await? {
+            each(record).await?;
+            n += 1;
+        }
+        Ok(n)
+    }
+}
+
+impl<M: Model> Query<M, M, ()> {
+    /// The matching records one at a time, read from a database cursor as they are asked for
+    /// (Rails `find_each` without batching, D927). No `LIMIT`/key-order re-queries: one
+    /// statement, in the query's own order.
+    ///
+    /// Over a pool (`Db`, a replica) the statement holds one connection until the stream is
+    /// drained or dropped, so another operation on the same pool needs a second connection (a
+    /// pool of one fails it with `PoolTimeout`). On a transaction or savepoint there is only one
+    /// connection, so its rows are read before the first one is handed over.
+    pub async fn stream<E: Executor>(self, db: &E) -> Result<RowStream<M>> {
+        let mut ast = self.ast;
+        if ast.narrowed {
+            return Err(Error::Configuration(
+                "the query's scope narrows its select list, so it cannot read whole records: read it with `select(..)` or `reselect(..)`"
+                    .to_owned(),
+            ));
+        }
+        let in_memory = disabled::resolve(&mut ast, db, disabled::Window::Memory).await?;
+        let source = if ast.is_empty_set() {
+            StreamSource::Models(Vec::new().into_iter())
+        } else if let Some(shape) = in_memory {
+            let rows = fetch_models_in::<M, E>(&ast, db).await?;
+            StreamSource::Models(shape.arrange(rows).into_iter())
+        } else {
+            let statement = crate::render::select(&ast, db.dialect())?;
+            StreamSource::Rows(db.__stream(statement).await?)
+        };
+        Ok(RowStream {
+            source,
+            model: PhantomData,
+        })
+    }
+}
+
+async fn fetch_models_in<M: Model, E: Executor>(ast: &SelectAst, db: &E) -> Result<Vec<M>> {
+    let statement = crate::render::select(ast, db.dialect())?;
+    let rows = db.__fetch(statement).await?;
+    rows.iter().map(|row| M::__found(row, 0)).collect()
 }
 
 /// The number of rows the query returns: `SELECT COUNT(*)`, over a derived table when
@@ -449,6 +523,7 @@ impl Unscope for Clause {
             Self::Offset => ast.offset = None,
             Self::Distinct => ast.distinct = false,
             Self::Lock => ast.lock = None,
+            Self::Group => ast.group_by.clear(),
             Self::Having => ast.having = None,
             Self::Annotate => ast.annotations.clear(),
             Self::With => ast.ctes.clear(),
@@ -675,13 +750,14 @@ impl<M: Model> Query<M, M, ()> {
     {
         let mut ast = self.ast;
         ast.columns = model_columns::<N>();
-        if N::SCOPED && N::TABLE == M::TABLE {
-            if let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter {
-                ast.filter = Some(match ast.filter.take() {
-                    Some(filter) => filter.and(scope),
-                    None => scope,
-                });
-            }
+        if N::SCOPED
+            && N::TABLE == M::TABLE
+            && let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter
+        {
+            ast.filter = Some(match ast.filter.take() {
+                Some(filter) => filter.and(scope),
+                None => scope,
+            });
         }
         if N::TABLE != M::TABLE {
             ast.invalid = Some(format!(
@@ -1349,11 +1425,11 @@ impl<M: Model, S, L> Query<M, S, L> {
                 dialect: db.dialect(),
             });
         };
-        let width = hop.from_cols().len();
+        let width = hop.source_cols().len();
         let mut ast = self.ast;
         let mut columns = Vec::new();
-        let Node::Row(parts) = hop.from_node(M::TABLE) else {
-            let one = hop.from_node(M::TABLE);
+        let Node::Row(parts) = hop.source_node(M::TABLE) else {
+            let one = hop.source_node(M::TABLE);
             ast.group_by = vec![one.clone()];
             columns.push(one);
             return Self::finish_group::<R, E>(ast, columns, hop, width, db).await;
@@ -1634,10 +1710,9 @@ impl<M: Model, S, L> Query<M, S, L> {
                     if let Some(bind) = logical
                         .and_then(|l| key_bind_of(&row, key_at, l).transpose())
                         .transpose()?
+                        && seen.insert(format!("{bind:?}"))
                     {
-                        if seen.insert(format!("{bind:?}")) {
-                            ids.push(bind);
-                        }
+                        ids.push(bind);
                     }
                 }
                 if ids.is_empty() {
@@ -2243,10 +2318,10 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                 (_, Some(o)) if total > o => total - o,
                 _ => total,
             };
-            if let Some(o) = offset {
-                if total.saturating_sub(o) < expected {
-                    expected = total.saturating_sub(o);
-                }
+            if let Some(o) = offset
+                && total.saturating_sub(o) < expected
+            {
+                expected = total.saturating_sub(o);
             }
             self.ast.and_filter(in_list(&keys));
             let rows = self.all(db).await?;
@@ -2384,7 +2459,7 @@ pub(crate) fn related_query_of_values<R: Relation>(
         return Query::<R::Target>::new().none();
     };
     let mut parts = Vec::new();
-    for column in first.from_cols() {
+    for column in first.source_cols() {
         match owner.iter().find(|(name, _)| *name == column) {
             Some((_, bind)) if !matches!(bind, Bind::Null(_)) => parts.push(bind.clone()),
             _ => return unowned_related_query::<R>(&hops, owner),
@@ -2418,7 +2493,10 @@ fn unowned_related_query<R: Relation>(
     let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
     ast.joins = chain.joins;
     ast.pending = chain.pending;
-    let names = hops.first().map(|hop| hop.from_cols()).unwrap_or_default();
+    let names = hops
+        .first()
+        .map(|hop| hop.source_cols())
+        .unwrap_or_default();
     let items = match first {
         Node::Row(items) if items.len() == names.len() => items,
         Node::Row(_) => return Query::<R::Target>::new().none(),
@@ -2555,7 +2633,10 @@ where
         >;
 
     fn nodes(self, out: &mut Vec<Node>) {
-        out.push(self.into_node());
+        out.push(crate::pg_func::read_node(
+            self.into_node(),
+            <X::Type as SqlType>::LOGICAL,
+        ));
     }
 
     fn decode(row: &Row, index: &mut usize) -> Result<Self::Output> {
@@ -2706,6 +2787,15 @@ impl<S, M> Grouped<S, M> {
         self
     }
 
+    /// Remove part of the grouped query (Rails `unscope(:having)`, `unscope(:order)`): a clause
+    /// (`Clause::Having`, `Clause::Order`, `Clause::Where`) or the conditions on one column. The
+    /// grouping stays; [`unscope_group`](Self::unscope_group) takes it off.
+    #[must_use]
+    pub fn unscope<U: Unscope>(mut self, what: U) -> Self {
+        what.apply(&mut self.ast);
+        self
+    }
+
     /// The query without its grouping (Rails `unscope(:group)`): the rows again, with the
     /// conditions, order and `HAVING` it had.
     #[must_use]
@@ -2802,10 +2892,7 @@ impl<S, T> Select<S, T> {
     /// record to hold the loaded target, so the join only joins: the target's columns join the
     /// scope, nullable, for conditions and order, and the rows are the projection's.
     #[must_use]
-    pub fn eager_load<E, I>(
-        mut self,
-        spec: E,
-    ) -> Select<S::Plus<Opt<<E::Rel as Relation>::Target>>, T>
+    pub fn eager_load<E, I>(mut self, spec: E) -> Select<Added<S, <E::Rel as Relation>::Target>, T>
     where
         E: crate::load::EagerSpec,
         <E::Rel as Relation>::Source: Within<S, I>,
@@ -3100,7 +3187,6 @@ impl<M: Writable, S> Query<M, S, ()> {
     /// Rails `create_with(children_attributes: [..])`: new rows of this query are saved with
     /// nested entries for the relation (D459). `create(new, db)` and
     /// `find_or_create_by(cond, new, db)` write the row and its children in one transaction.
-    #[must_use]
     pub fn create_with_nested<R, N>(
         self,
         relation: R,
@@ -3210,7 +3296,6 @@ impl<M: Writable, S> Query<M, S, ()> {
     /// An unsaved row that starts as [`Query::create`] would start it (Rails `relation.new`
     /// / `build`): `new`'s values over the `create_with` values over the query's equality
     /// conditions. Nothing is written; `Built::create` inserts it.
-    #[must_use]
     pub fn build<N: PartialRow<M>>(&self, new: N) -> crate::write::Built<M> {
         self.scoped_rows([new])
             .pop()
@@ -3679,3 +3764,6 @@ pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
     }
     Ok(!exists_rows::<E>(ast, false, db).await?)
 }
+
+/// The scope `S` widened by one optional table `X`.
+type Added<S, X> = <S as crate::scope::Scope>::Plus<Opt<X>>;
