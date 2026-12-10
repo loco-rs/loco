@@ -4,9 +4,9 @@
 #![allow(non_snake_case)]
 
 use loco_orm::integrity::disable_referential_integrity;
+use loco_orm::migrate::DatabaseTasks;
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::migrate::DatabaseTasks;
 use loco_orm::{Db, Error};
 
 #[model(table = "tr_subscribers")]
@@ -37,7 +37,10 @@ async fn setup(db: &Db) {
     } else {
         "INTEGER PRIMARY KEY AUTOINCREMENT"
     };
-    raw::execute("DROP TABLE IF EXISTS tr_kids").run(db).await.unwrap();
+    raw::execute("DROP TABLE IF EXISTS tr_kids")
+        .run(db)
+        .await
+        .unwrap();
     for t in ["tr_subscribers", "tr_movies"] {
         raw::execute(&format!("DROP TABLE IF EXISTS {t}"))
             .run(db)
@@ -68,9 +71,15 @@ async fn adapter__test_truncate() {
     let _g = LOCK.lock().await;
     for db in dbs().await {
         setup(&db).await;
-        DatabaseTasks::truncate_model::<Subscriber>(&db).await.unwrap();
+        DatabaseTasks::truncate_model::<Subscriber>(&db)
+            .await
+            .unwrap();
         assert_eq!(count(&db, "tr_subscribers").await, 0);
-        assert_eq!(count(&db, "tr_movies").await, 2, "other tables are untouched");
+        assert_eq!(
+            count(&db, "tr_movies").await,
+            2,
+            "other tables are untouched"
+        );
     }
 }
 
@@ -79,7 +88,9 @@ async fn adapter__test_truncate_tables() {
     let _g = LOCK.lock().await;
     for db in dbs().await {
         setup(&db).await;
-        DatabaseTasks::truncate_tables(&db, &[Subscriber::TABLE, Movie::TABLE]).await.unwrap();
+        DatabaseTasks::truncate_tables(&db, &[Subscriber::TABLE, Movie::TABLE])
+            .await
+            .unwrap();
         assert_eq!(count(&db, "tr_subscribers").await, 0);
         assert_eq!(count(&db, "tr_movies").await, 0);
         DatabaseTasks::truncate_tables(&db, &[]).await.unwrap();
@@ -95,7 +106,10 @@ async fn adapter__test_reset_empty_table_with_custom_pk() {
         if db.dialect() == loco_orm::Dialect::Postgres {
             db.schema().reset_pk_sequence("tr_movies").await.unwrap();
         }
-        raw::execute("INSERT INTO tr_movies (name) VALUES ('x')").run(&db).await.unwrap();
+        raw::execute("INSERT INTO tr_movies (name) VALUES ('x')")
+            .run(&db)
+            .await
+            .unwrap();
         let id = raw::query::<(i64,)>("SELECT MAX(id) FROM tr_movies")
             .first(&db)
             .await
@@ -110,12 +124,18 @@ async fn adapter__test_reset_empty_table_with_custom_pk() {
 async fn adapter__test_reset_table_with_non_integer_pk() {
     let _g = LOCK.lock().await;
     for db in dbs().await {
-        raw::execute("DROP TABLE IF EXISTS tr_words").run(&db).await.unwrap();
+        raw::execute("DROP TABLE IF EXISTS tr_words")
+            .run(&db)
+            .await
+            .unwrap();
         raw::execute("CREATE TABLE tr_words (word VARCHAR(20) PRIMARY KEY)")
             .run(&db)
             .await
             .unwrap();
-        raw::execute("INSERT INTO tr_words VALUES ('a')").run(&db).await.unwrap();
+        raw::execute("INSERT INTO tr_words VALUES ('a')")
+            .run(&db)
+            .await
+            .unwrap();
         // no key sequence: a no-op, never an error
         let reset = db.schema().reset_pk_sequence("tr_words").await;
         let set = db.schema().set_pk_sequence("tr_words", 5).await;
@@ -135,7 +155,10 @@ async fn adapter__test_disable_referential_integrity() {
     let _g = LOCK.lock().await;
     for db in dbs().await {
         setup(&db).await;
-        raw::execute("DROP TABLE IF EXISTS tr_kids").run(&db).await.unwrap();
+        raw::execute("DROP TABLE IF EXISTS tr_kids")
+            .run(&db)
+            .await
+            .unwrap();
         raw::execute(
             "CREATE TABLE tr_kids (id INTEGER PRIMARY KEY, parent_id BIGINT NOT NULL \
              REFERENCES tr_subscribers(id))",
@@ -154,7 +177,10 @@ async fn adapter__test_disable_referential_integrity() {
         if db.dialect() == loco_orm::Dialect::Sqlite {
             r.unwrap();
         } else {
-            assert!(r.is_ok() || matches!(r, Err(Error::ForeignKeyViolation(_))), "{r:?}");
+            assert!(
+                r.is_ok() || matches!(r, Err(Error::ForeignKeyViolation(_))),
+                "{r:?}"
+            );
         }
         raw::execute("DROP TABLE tr_kids").run(&db).await.unwrap();
     }
