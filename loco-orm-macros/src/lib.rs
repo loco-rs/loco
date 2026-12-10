@@ -11161,6 +11161,19 @@ impl<'a> Generator<'a> {
 
                 #(#accessors)*
             }
+
+            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                /// Rails `reload`: the row read again. The strict-loading mark stays and what was
+                /// preloaded goes (Rails clears the association cache), so the record comes back
+                /// strict with nothing loaded.
+                pub async fn reload<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
+                    let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
+                    ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
+                }
+            }
         }
     }
 
