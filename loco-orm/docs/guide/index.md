@@ -400,3 +400,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 552 | [Booleans in DDL, and comments on SQLite (XC, D2206)](migrations.md#552-booleans-in-ddl-and-comments-on-sqlite-xc-d2206) | migrations |
 
 | 553 | [Commit callback order: `run_after_transaction_callbacks_in_order_defined` (XB, D2108)](callbacks-and-validations.md#553-commit-callback-order-run_after_transaction_callbacks_in_order_defined-xb-d2108) | callbacks-and-validations |
+| 554 | [Promises chained with `then` (XB, D2110)](querying.md#554-promises-chained-with-then-xb-d2110) | querying |

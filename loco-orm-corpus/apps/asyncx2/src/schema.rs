@@ -23,10 +23,13 @@ impl Change for CreateTables {
 }
 
 pub async fn migrate(db: &Db) {
-    Migrator::new(db, Migrations::new().add(20260401000001, "create_asyncx2", CreateTables))
-        .up()
-        .await
-        .expect("migrate");
+    Migrator::new(
+        db,
+        Migrations::new().add(20260401000001, "create_asyncx2", CreateTables),
+    )
+    .up()
+    .await
+    .expect("migrate");
 }
 
 #[model]

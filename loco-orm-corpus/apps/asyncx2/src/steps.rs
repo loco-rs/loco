@@ -30,7 +30,10 @@ async fn counted<T>(db: &Db, run: impl Future<Output = T>) -> (T, usize) {
     HOOK.call_once(|| {
         db.on_statement(|e| {
             let sql = e.sql().trim_start().to_ascii_lowercase();
-            if ["select", "insert", "update", "delete"].iter().any(|w| sql.starts_with(w)) {
+            if ["select", "insert", "update", "delete"]
+                .iter()
+                .any(|w| sql.starts_with(w))
+            {
                 STATEMENTS.fetch_add(1, Ordering::SeqCst);
             }
         });
@@ -43,11 +46,28 @@ async fn counted<T>(db: &Db, run: impl Future<Output = T>) -> (T, usize) {
 /// B01 `load_async` with a preload: the association is read with the load.
 async fn b01(db: &Db) -> Value {
     let (rows, statements) = counted(db, async {
-        Post::query().with(Post::author).order_by(Post::id).load_async(db).wait().await.unwrap()
+        Post::query()
+            .with(Post::author)
+            .order_by(Post::id)
+            .load_async(db)
+            .wait()
+            .await
+            .unwrap()
     })
     .await;
-    let (names, after) = counted(db, async { rows.iter().map(|p| p.author().name.clone()).collect::<Vec<_>>() }).await;
-    let nested = Author::query().with(Author::posts).order_by(Author::id).load_async(db).wait().await.unwrap();
+    let (names, after) = counted(db, async {
+        rows.iter()
+            .map(|p| p.author().name.clone())
+            .collect::<Vec<_>>()
+    })
+    .await;
+    let nested = Author::query()
+        .with(Author::posts)
+        .order_by(Author::id)
+        .load_async(db)
+        .wait()
+        .await
+        .unwrap();
     let nested: Vec<Value> = nested
         .iter()
         .map(|a| {
@@ -63,9 +83,21 @@ async fn b01(db: &Db) -> Value {
 async fn b02(db: &Db) -> Value {
     let count = Post::query().count_async(db).unwrap();
     let sum = Post::query().sum_async(Post::views, db).unwrap();
-    let pluck = Post::filter(Post::published.eq(true)).order_by(Post::id).select(Post::title).load_async(db).unwrap();
-    let rows = Post::filter(Post::author_id.eq(Id::new(1))).order_by(Post::id).load_async(db);
-    let rows: Vec<String> = rows.wait().await.unwrap().into_iter().map(|p| p.title).collect();
+    let pluck = Post::filter(Post::published.eq(true))
+        .order_by(Post::id)
+        .select(Post::title)
+        .load_async(db)
+        .unwrap();
+    let rows = Post::filter(Post::author_id.eq(Id::new(1)))
+        .order_by(Post::id)
+        .load_async(db);
+    let rows: Vec<String> = rows
+        .wait()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|p| p.title)
+        .collect();
     json!({"rows": rows, "pluck": pluck.wait().await.unwrap(), "sum": sum.wait().await.unwrap(), "count": count.wait().await.unwrap()})
 }
 
@@ -113,8 +145,21 @@ async fn b05(db: &Db) -> Value {
         .into_iter()
         .map(|(id, t)| (id.into_inner(), t))
         .collect();
-    let pick: Option<(String, i32)> = Post::query().order_by(Post::views.desc()).select((Post::title, Post::views)).first_async(db).unwrap().wait().await.unwrap();
-    let pick_none: Option<String> = none().select(Post::title).first_async(db).unwrap().wait().await.unwrap();
+    let pick: Option<(String, i32)> = Post::query()
+        .order_by(Post::views.desc())
+        .select((Post::title, Post::views))
+        .first_async(db)
+        .unwrap()
+        .wait()
+        .await
+        .unwrap();
+    let pick_none: Option<String> = none()
+        .select(Post::title)
+        .first_async(db)
+        .unwrap()
+        .wait()
+        .await
+        .unwrap();
     json!({"count": none().count_async(db).unwrap().wait().await.unwrap(),
            "sum": none().sum_async(Post::views, db).unwrap().wait().await.unwrap().unwrap_or(0),
            "min": none().minimum_async(Post::views, db).unwrap().wait().await.unwrap(),
@@ -124,8 +169,26 @@ async fn b05(db: &Db) -> Value {
 
 /// B06 a joined relation, a distinct count, ids.
 async fn b06(db: &Db) -> Value {
-    let joined = Post::query().join(Post::author).filter(Author::name.eq("bob")).count_async(db).unwrap().wait().await.unwrap();
-    let distinct = Post::query().select(Post::author_id).distinct().count(db).await.unwrap();
-    let ids = Post::filter(Post::published.eq(false)).ids_async(db).unwrap().wait().await.unwrap().len();
+    let joined = Post::query()
+        .join(Post::author)
+        .filter(Author::name.eq("bob"))
+        .count_async(db)
+        .unwrap()
+        .wait()
+        .await
+        .unwrap();
+    let distinct = Post::query()
+        .select(Post::author_id)
+        .distinct()
+        .count(db)
+        .await
+        .unwrap();
+    let ids = Post::filter(Post::published.eq(false))
+        .ids_async(db)
+        .unwrap()
+        .wait()
+        .await
+        .unwrap()
+        .len();
     json!({"joined": joined, "distinct": distinct, "exists": ids})
 }

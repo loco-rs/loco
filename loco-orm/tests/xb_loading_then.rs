@@ -28,7 +28,10 @@ async fn then_maps_chains_and_skips_on_error() {
     assert!(total.is_scheduled());
     assert_eq!(total.wait().await.unwrap(), 61);
     // A failed query is the read's error; the block does not run.
-    loco_orm::raw::execute("drop table xb_lt_notes").run(&db).await.unwrap();
+    loco_orm::raw::execute("drop table xb_lt_notes")
+        .run(&db)
+        .await
+        .unwrap();
     let ran = std::sync::atomic::AtomicBool::new(false);
     let failed = LtNote::query().count_async(&db).unwrap().then(|n| {
         ran.store(true, std::sync::atomic::Ordering::SeqCst);
