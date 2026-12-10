@@ -9763,3 +9763,13 @@ let titles: Vec<String> = Post::query().distinct().select(Post::title)
 ```
 
 Note that the extra column takes part in the distinct, as it does in Rails.
+
+## §511 Truncating tables
+
+```rust
+DatabaseTasks::truncate_model::<Post>(&db).await?;               // one model's table
+DatabaseTasks::truncate_tables(&db, &["posts", "comments"]).await?; // several at once
+```
+
+PostgreSQL truncates in one statement with `RESTART IDENTITY CASCADE`; SQLite deletes the rows and clears the
+`AUTOINCREMENT` counters. A table with a text primary key just empties.
