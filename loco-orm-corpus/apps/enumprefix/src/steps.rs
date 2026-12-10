@@ -32,26 +32,48 @@ fn s<E: EnumLabels>(v: &Option<E>) -> String {
     v.as_ref().map_or(String::new(), |e| e.label().to_owned())
 }
 async fn names(db: &Db, q: Query<Gadget>) -> Value {
-    json!(q.order_by(Gadget::id).select(Gadget::name).all(db).await.unwrap())
+    json!(q
+        .order_by(Gadget::id)
+        .select(Gadget::name)
+        .all(db)
+        .await
+        .unwrap())
 }
 async fn by_id(db: &Db, id: i64) -> Gadget {
     Gadget::find(Id::new(id), db).await.unwrap()
 }
 async fn raw2(db: &Db, sql: &str) -> Value {
-    let rows = raw::query::<(String, Option<String>)>(sql).all(db).await.unwrap();
+    let rows = raw::query::<(String, Option<String>)>(sql)
+        .all(db)
+        .await
+        .unwrap();
     json!(rows.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>())
 }
 async fn raw_ints(db: &Db, sql: &str, n: usize) -> Value {
     // Every column cast to text so each reads as one type; NULL stays null.
-    let rows = raw::query::<(Option<String>, Option<String>, Option<String>, Option<String>, Option<String>)>(sql)
-        .all(db)
-        .await
-        .unwrap();
+    let rows = raw::query::<(
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    )>(sql)
+    .all(db)
+    .await
+    .unwrap();
     json!(rows
         .iter()
         .map(|r| {
             let all = [&r.0, &r.1, &r.2, &r.3, &r.4];
-            json!(all.iter().take(n).map(|v| v.as_ref().and_then(|t| t.parse::<i64>().ok().map(Value::from).or_else(|| Some(json!(t))))).collect::<Vec<_>>())
+            json!(all
+                .iter()
+                .take(n)
+                .map(|v| v.as_ref().and_then(|t| t
+                    .parse::<i64>()
+                    .ok()
+                    .map(Value::from)
+                    .or_else(|| Some(json!(t)))))
+                .collect::<Vec<_>>())
         })
         .collect::<Vec<_>>())
 }
@@ -142,7 +164,12 @@ async fn p06(db: &Db) -> Value {
     let map = |_: ()| -> Value {
         Tag::LABELS
             .iter()
-            .map(|l| ((*l).to_owned(), json!(Tag::from_label(l).map(|t| loco_orm::types::DbEnum::as_db(&t)))))
+            .map(|l| {
+                (
+                    (*l).to_owned(),
+                    json!(Tag::from_label(l).map(|t| loco_orm::types::DbEnum::as_db(&t))),
+                )
+            })
             .collect::<serde_json::Map<_, _>>()
             .into()
     };
@@ -203,13 +230,29 @@ async fn p09(db: &Db) -> Value {
         if input.is_none() {
             e.add_kind(Gadget::strictv, ErrorKind::Inclusion);
         }
-        (e.is_empty(), e.full_messages(), e.details().map(|(_, k, _)| k.code().to_owned()).collect())
+        (
+            e.is_empty(),
+            e.full_messages(),
+            e.details().map(|(_, k, _)| k.code().to_owned()).collect(),
+        )
     };
     let a = attempt(Strictv::from_label("bogus"));
     let b = attempt(Strictv::from_int(7));
     let c = attempt(Strictv::from_label("z"));
-    let saved = if a.0 { Gadget::new().name("p09a").strictv(Strictv::X).create(db).await.is_ok() } else { false };
-    let count = Gadget::filter(Gadget::name.like("p09%")).count(db).await.unwrap();
+    let saved = if a.0 {
+        Gadget::new()
+            .name("p09a")
+            .strictv(Strictv::X)
+            .create(db)
+            .await
+            .is_ok()
+    } else {
+        false
+    };
+    let count = Gadget::filter(Gadget::name.like("p09%"))
+        .count(db)
+        .await
+        .unwrap();
     json!({"a": [a.0, a.1, a.2, saved], "b": [b.0, b.1], "c": [c.0, "z"], "saved": count})
 }
 
@@ -245,7 +288,12 @@ async fn p11(db: &Db) -> Value {
 }
 
 async fn p12(db: &Db) -> Value {
-    let grouped: Vec<(Option<Level>, i64)> = Gadget::query().group_by(Gadget::level).select((Gadget::level, count())).all(db).await.unwrap();
+    let grouped: Vec<(Option<Level>, i64)> = Gadget::query()
+        .group_by(Gadget::level)
+        .select((Gadget::level, count()))
+        .all(db)
+        .await
+        .unwrap();
     let mut g: Vec<(String, i64)> = grouped.into_iter().map(|(k, n)| (s(&k), n)).collect();
     g.sort();
     let two: Vec<(Option<Level>, Option<Tier>, i64)> = Gadget::query()
@@ -254,9 +302,17 @@ async fn p12(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let mut two: Vec<Value> = two.into_iter().map(|(a, b, n)| json!([[s(&a), s(&b)], n])).collect();
+    let mut two: Vec<Value> = two
+        .into_iter()
+        .map(|(a, b, n)| json!([[s(&a), s(&b)], n]))
+        .collect();
     two.sort_by_key(ToString::to_string);
-    let pairs: Vec<(Option<Level>, Option<Stage>)> = Gadget::query().order_by(Gadget::id).select((Gadget::level, Gadget::stage)).all(db).await.unwrap();
+    let pairs: Vec<(Option<Level>, Option<Stage>)> = Gadget::query()
+        .order_by(Gadget::id)
+        .select((Gadget::level, Gadget::stage))
+        .all(db)
+        .await
+        .unwrap();
     json!({
         "chain": names(db, Gadget::filter(Gadget::level.eq(Level::High) & Gadget::tier.eq(Tier::Paid) & Gadget::stage.eq(Stage::Late))).await,
         "none": names(db, Gadget::filter(Gadget::level.eq(Level::Low) & Gadget::tier.eq(Tier::Paid) & Gadget::stage.eq(Stage::Late) & Gadget::grade.eq(Grade::Silver))).await,
@@ -288,13 +344,23 @@ async fn p14(db: &Db) -> Value {
     let g = by_id(db, 1).await;
     let c = g.clone().change().level(Some(Level::High));
     let now = c.attribute(Gadget::level);
-    let mem = json!([now == Some(Level::High), now == Some(Level::Low), c.is_changed(), lab(&c.attribute_was(Gadget::level)),
-        c.attribute_change(Gadget::level).map(|(a, b)| json!([lab(&a), lab(&b)]))]);
+    let mem = json!([
+        now == Some(Level::High),
+        now == Some(Level::Low),
+        c.is_changed(),
+        lab(&c.attribute_was(Gadget::level)),
+        c.attribute_change(Gadget::level)
+            .map(|(a, b)| json!([lab(&a), lab(&b)]))
+    ]);
     let c2 = c.stage(Stage::from_label("late"));
     let mut changed: Vec<String> = c2.changed().iter().map(|x| x.name().to_owned()).collect();
     changed.sort();
     let stage = c2.attribute(Gadget::stage);
-    let mem2 = json!([stage == Some(Stage::Late), stage == Some(Stage::Early), changed]);
+    let mem2 = json!([
+        stage == Some(Stage::Late),
+        stage == Some(Stage::Early),
+        changed
+    ]);
     let g = by_id(db, 1).await;
     json!({"mem": mem, "mem2": mem2, "reloaded": [lab(&g.level), lab(&g.stage), []]})
 }
@@ -318,14 +384,40 @@ async fn p15(db: &Db) -> Value {
 async fn p16(db: &Db) -> Value {
     let g = by_id(db, 2).await;
     let mut out = serde_json::Map::new();
-    let g = g.change().level(Level::from_label("low")).update(db).await.unwrap();
+    let g = g
+        .change()
+        .level(Level::from_label("low"))
+        .update(db)
+        .await
+        .unwrap();
     out.insert("sym".into(), lab(&g.level));
-    let g = g.change().level(Level::from_label("high")).update(db).await.unwrap();
+    let g = g
+        .change()
+        .level(Level::from_label("high"))
+        .update(db)
+        .await
+        .unwrap();
     out.insert("str".into(), lab(&g.level));
-    let g = g.change().level(Level::from_int(0)).update(db).await.unwrap();
+    let g = g
+        .change()
+        .level(Level::from_int(0))
+        .update(db)
+        .await
+        .unwrap();
     out.insert("int".into(), lab(&g.level));
     let c = g.clone().change().level(Some(Level::Low));
-    out.insert("noop".into(), json!([c.is_changed(), c.will_save_change_to(Gadget::level)]));
-    out.insert("raw".into(), raw_ints(db, "SELECT CAST(level AS TEXT), NULL, NULL, NULL, NULL FROM gadgets WHERE id = 2", 1).await);
+    out.insert(
+        "noop".into(),
+        json!([c.is_changed(), c.will_save_change_to(Gadget::level)]),
+    );
+    out.insert(
+        "raw".into(),
+        raw_ints(
+            db,
+            "SELECT CAST(level AS TEXT), NULL, NULL, NULL, NULL FROM gadgets WHERE id = 2",
+            1,
+        )
+        .await,
+    );
     Value::Object(out)
 }

@@ -39,11 +39,27 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
 
     Item::new().name("a").tag(Tag::Red).create(db).await?;
     Item::new().name("b").tag(Tag::Blue).create(db).await?;
-    let stored: Vec<(String, Option<String>)> = raw::query("SELECT name, tag FROM xi_enum_tags ORDER BY id").all(db).await?;
-    assert_eq!(stored, [("a".to_owned(), Some("r".to_owned())), ("b".to_owned(), Some("b".to_owned()))]);
-    let red = Item::filter(Item::tag.eq(Tag::Red)).select(Item::name).all(db).await?;
+    let stored: Vec<(String, Option<String>)> =
+        raw::query("SELECT name, tag FROM xi_enum_tags ORDER BY id")
+            .all(db)
+            .await?;
+    assert_eq!(
+        stored,
+        [
+            ("a".to_owned(), Some("r".to_owned())),
+            ("b".to_owned(), Some("b".to_owned()))
+        ]
+    );
+    let red = Item::filter(Item::tag.eq(Tag::Red))
+        .select(Item::name)
+        .all(db)
+        .await?;
     assert_eq!(red, ["a"]);
-    Item::filter(Item::tag.eq(Tag::Red)).change().tag(Tag::Blue).update_all(db).await?;
+    Item::filter(Item::tag.eq(Tag::Red))
+        .change()
+        .tag(Tag::Blue)
+        .update_all(db)
+        .await?;
     let blues = Item::filter(Item::tag.eq(Tag::Blue)).count(db).await?;
     assert_eq!(blues, 2);
     let read = Item::query().order_by(Item::id).first(db).await?.unwrap();
@@ -66,7 +82,10 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     run(
         &db,
-        &["DROP TABLE IF EXISTS xi_enum_tags", "CREATE TABLE xi_enum_tags (id bigserial PRIMARY KEY, name text NOT NULL, tag text)"],
+        &[
+            "DROP TABLE IF EXISTS xi_enum_tags",
+            "CREATE TABLE xi_enum_tags (id bigserial PRIMARY KEY, name text NOT NULL, tag text)",
+        ],
     )
     .await?;
     raw::execute("DROP TABLE xi_enum_tags").run(&db).await?;

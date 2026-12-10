@@ -1776,3 +1776,24 @@ SQLite, like Rails on SQLite, stores what it is given. `tests/xf_decimal_scale.r
 ## 545. The password reset token (XB, D2107)
 
 Every `#[column(secure_password)]` column has Rails 8's reset token unless it says `reset_token = false`: `User::password_digest.reset_token(&user, db)` is `user.password_reset_token`, `User::password_digest.find_by_reset_token(token, db)` is `User.find_by_password_reset_token(token)` (`None` for a bad, expired or superseded token; `find_by_reset_token_or_fail` raises `InvalidSignature` or `NotFound`). The token lives 15 minutes (`secure_password(reset_token(expires_in = 3600))` changes it) and carries the last ten characters of the digest's salt, so a new password, even the same text, ends it. A second attribute has its own purpose (`recovery_password_reset`). `ResetToken<user::password_digest>` is the same token as a `find_by_token_for` purpose. `reset_token = false` leaves the column without `ResetsPassword`: calling it does not compile (Rails: NoMethodError). `loco-orm-corpus/apps/securepass2` matches ActiveRecord on SQLite and PostgreSQL.
+
+## 554. A text enum whose key is not its stored text: `#[label]` (XI, D2801)
+
+Rails' `enum :tag, { red: "r", blue: "b" }` keys a variant by one word and stores another. `#[stored("r")]` is the stored text; `#[label("red")]`
+is the key `EnumLabels` answers with (`label()`, `from_label`, `LABELS`, the mapping `Post.tags`). A variant without `#[label]` keeps the stored text as its key.
+
+```rust,ignore
+#[db_enum]
+pub enum Tag {
+    #[stored("r")] #[label("red")]  Red,
+    #[stored("b")] #[label("blue")] Blue,
+}
+Tag::from_label("red");   // Some(Tag::Red)
+Tag::Red.as_db();         // "r": what the column holds (`DbEnum`)
+Item::filter(Item::tag.eq(Tag::Red))   // WHERE tag = 'r'
+```
+
+An integer enum's key is the snake_case variant name, as before. Rails' generated names (`level_high?`, `Post.level_high`, `paid_tier`, `phase_late!`,
+`blue_tag`) are not generated: the typed form is `Post::level.eq(Level::High)` and an assignment `.level(Level::High)` (`spec:type-guaranteed:no-generated-enum-methods`).
+`loco-orm/tests/xi_enum_label.rs` runs this on SQLite and Postgres; the corpus app `enumprefix` (16 steps) diffs prefixes, suffixes, shared labels, the array form,
+`default:`, `validate:` and `scopes: false` against ActiveRecord.
