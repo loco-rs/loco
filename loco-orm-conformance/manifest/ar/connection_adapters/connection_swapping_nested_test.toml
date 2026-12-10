@@ -11,8 +11,8 @@ area = "adapters"
 ruby = "test_roles_can_be_swapped_granularly"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_shards_can_be_swapped_granularly"
@@ -21,8 +21,8 @@ area = "adapters"
 ruby = "test_shards_can_be_swapped_granularly"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_shard_swapping_prohibition_exception_recovery"
@@ -31,8 +31,8 @@ area = "adapters"
 ruby = "test_shard_swapping_prohibition_exception_recovery"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_roles_and_shards_can_be_swapped_granularly"
@@ -41,8 +41,8 @@ area = "adapters"
 ruby = "test_roles_and_shards_can_be_swapped_granularly"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_connected_to_many"
@@ -51,8 +51,8 @@ area = "adapters"
 ruby = "test_connected_to_many"
 class = "ActiveRecord::ConnectionAdapters::ConnectionSwappingNestedTest"
 kind = "def"
-status = "na(R07)"
-decision = "D2707"
+status = "deferred(multidb-typed)"
+tags = ["was:na(R07)", "d2707:typed-api"]
 
 [[test]]
 id = "connection_adapters__connection_swapping_nested__test_prevent_writes_can_be_changed_granularly"
