@@ -526,8 +526,8 @@ fn alias_snapshots() {
                 .order_by(Parent::col(Item::name))
                 .to_sql(d)
         },
-        r#"{ITEM} LEFT JOIN "q2_items" AS "parents" ON "q2_items"."parent_id" = "parents"."id" WHERE "parents"."price" < ? ORDER BY "parents"."name" ASC"#,
-        r#"{ITEM} LEFT JOIN "q2_items" AS "parents" ON "q2_items"."parent_id" = "parents"."id" WHERE "parents"."price" < $1 ORDER BY "parents"."name" ASC"#,
+        r#"{ITEM} LEFT OUTER JOIN "q2_items" AS "parents" ON "q2_items"."parent_id" = "parents"."id" WHERE "parents"."price" < ? ORDER BY "parents"."name" ASC"#,
+        r#"{ITEM} LEFT OUTER JOIN "q2_items" AS "parents" ON "q2_items"."parent_id" = "parents"."id" WHERE "parents"."price" < $1 ORDER BY "parents"."name" ASC"#,
     );
 }
 

@@ -478,8 +478,8 @@ name = "attrapi2"
 path = "apps/attrapi2/src/main.rs"
 
 [[bin]]
-name = "multidb"
-path = "apps/multidb/src/main.rs"
+name = "storedproc"
+path = "apps/storedproc/src/main.rs"
 
 [[bin]]
 name = "lockingx"
@@ -496,3 +496,11 @@ path = "apps/serialize/src/main.rs"
 [[bin]]
 name = "migrationsx"
 path = "apps/migrationsx/src/main.rs"
+
+[[bin]]
+name = "validationsx2"
+path = "apps/validationsx2/src/main.rs"
+
+[[bin]]
+name = "multidb"
+path = "apps/multidb/src/main.rs"
