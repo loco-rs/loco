@@ -1298,7 +1298,7 @@ async fn s41(db: &Db) -> Value {
                 .expect("features is an object");
             features.insert("beta_board".to_string(), json!(true));
             features.insert("audit_export".to_string(), json!("csv"));
-            obj.remove("legacy_theme");
+            obj.shift_remove("legacy_theme"); // Hash#delete keeps order
             acct.change().settings(Json(s)).update(tx).await?;
             Ok::<_, E>(())
         })

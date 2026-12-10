@@ -887,3 +887,6 @@ The `x1_features::postgres` dump check failed whenever another test left an exte
 | pool-config (jitter) | EA | PARTIAL (D1953): jitter range and spread asserted in `exec::jitter_tests`; per-connection jitter is not typed (sqlx has one max_lifetime per pool) | D1953 |
 | native-enum-write | EA | deferred (D1954): reads of a native PG enum column work via `#[db_enum]`; writes of a text bind into an enum column fail (42804) until text binds carry an unknown OID/cast; `#[db_enum(native=..)]` TODO | D1954 |
 | adapter-retry-reconnect | EA | deferred (D1954): ar/adapter_test retry/deadline/transaction-invalidation rows and `table_alias_for`/relation-select have no typed form (sqlx owns reconnect) | D1954 |
+
+## CO: loco-orm tests failing on the zen-cerf base (2a6a856ee), not from the clippy work
+Measured on a clean worktree of 2a6a856ee, then again on `claude/orm-unit-co`; the two sets match: `in_quoting::quoting_surface` (D694 pre-quoted table names split `hel"lo.wol\d` as one quoted part, the D778 test expects two), `proof_pg`, `qr_pg_rename_table` (uuid pk index rename), `rf_reflect_roundtrip` (schema_sqlite dump drift), `so_features`, and `ui` (11 of 303 trybuild snapshots). Deferred; owners are the units that own those tests.

@@ -1364,6 +1364,8 @@ async fn read_paths(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// Each phase is boxed: their debug-build futures are large, and awaiting them
+/// inline in one frame overflows the 2 MiB test-thread stack.
 async fn every_check(db: &Db, ddl: &[&str], clock: &Moving) -> Result<()> {
     let world = seed(db, ddl, clock).await?;
     snapshots(db, &world).await?;
