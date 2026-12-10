@@ -53,6 +53,12 @@ pub enum Reflect {
     Enums,
     /// PostgreSQL only: `(schema)` of every user-visible schema.
     Schemas,
+    /// PostgreSQL only: `(name)`, `current_database()`.
+    CurrentDatabase,
+    /// PostgreSQL only: `(name)` of the database's encoding (`UTF8`).
+    Encoding,
+    /// PostgreSQL only: `(length)`, `SHOW max_identifier_length` (Rails `table_alias_length`).
+    MaxIdentifierLength,
     /// `(version)` of every applied migration, newest first.
     Versions,
     /// One row (`1`) when the named table exists. Bind: the table.
@@ -146,6 +152,12 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
             "SELECT nspname::text FROM pg_namespace \
              WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' ORDER BY nspname"
         }
+        Reflect::CurrentDatabase => "SELECT current_database()::text",
+        Reflect::Encoding => {
+            "SELECT pg_encoding_to_char(encoding)::text FROM pg_database \
+             WHERE datname = current_database()"
+        }
+        Reflect::MaxIdentifierLength => "SHOW max_identifier_length",
         Reflect::Enums => {
             "SELECT t.typname::text, \
                     array(SELECT e.enumlabel::text FROM pg_enum e WHERE e.enumtypid = t.oid \
@@ -371,6 +383,9 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
         | Reflect::Extensions
         | Reflect::Enums
         | Reflect::Schemas
+        | Reflect::CurrentDatabase
+        | Reflect::Encoding
+        | Reflect::MaxIdentifierLength
         | Reflect::Uniques
         | Reflect::Exclusions => return None,
     })
@@ -437,6 +452,9 @@ mod tests {
             Reflect::Exclusions,
             Reflect::Enums,
             Reflect::Schemas,
+            Reflect::CurrentDatabase,
+            Reflect::Encoding,
+            Reflect::MaxIdentifierLength,
             Reflect::Extensions,
         ] {
             assert!(statement(Dialect::Sqlite, read).is_none(), "{read:?}");

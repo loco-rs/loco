@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2712 | XH | `Session` / `SelectorContext` / `Resolver` for the database selector, `Error::ConnectionNotDefined` with Rails' attributes; seven more selector rows ported | decisions/D2712.md |
 | D1969 | coord | layers.py: `multiparameter` module ranked 6 (XC, D2214) | decisions/D1969.md |
 | D1968 | coord | mappings: ActiveRecord::MultiparameterAssignmentErrors = Error::MultiparameterAssignment (XC multiparameter rows) | decisions/D1968.md |
 | D1967 | coord | layers.py: `inspect` module ranked 6 (recorded after XM changed it in a merge commit) | decisions/D1967.md |
@@ -86,6 +87,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3019 | XK | oracle/bin/record_isolated.sh: isolated re-record; adapter_test PG L164 now 2 | decisions/D3019.md |
 | D3020 | XK | reflection_test: 16 R17 rows kept with a Rust-forced decision (string class names, lookup by string) | decisions/D3020.md |
 | D3021 | XK | Bulk-write statement names (Insert/Bulk Insert/Upsert/Bulk Upsert) built; 5 insert_all R17 rows ported | decisions/D3021.md |
+| D3022 | XK | strict_loading_test: 4 R17 rows compile-fail with probes, 24 to na(R01) | decisions/D3022.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
@@ -2751,4 +2753,6 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2129 | XB | encryption ports group 9: leftovers (6 rows -> port); Encryptor::compressor_id/compress | decisions/D2129.md |
 | D2130 | XB | encryption ports: fixtures (2 rows -> port); json-column fixture row open | decisions/D2130.md |
 | D2912 | XJ | pg-range: 39 rows ported, 8 type_cast_for_schema na(R10) | decisions/D2912.md |
+| D2913 | XJ | cidr + leftover adapter rows (datatype, active_schema, bind_parameter, connection, case_insensitive) ported; index order text | decisions/D2913.md |
 | D2131 | XB | EncryptedDocument (encrypted json column) + Fixtures::encrypted_document; encrypted_fixtures json row -> port | decisions/D2131.md |
+| D2619 | XG | audit of na(R11) and na(R13): 20 of 115 rows re-triaged to port (explain 7, SCHEMA logs_name 7, query cache 1, ignored/permitted columns 4, custom-key read_attribute 1); the rest keep their reason with this decision | decisions/D2619.md |

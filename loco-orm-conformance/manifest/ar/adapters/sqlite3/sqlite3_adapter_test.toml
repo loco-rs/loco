@@ -302,6 +302,7 @@ ruby = "test_insert_logged"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_insert_id_value_returned"
@@ -355,6 +356,7 @@ ruby = "test_select_rows_logged"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_transaction"
@@ -386,6 +388,7 @@ ruby = "test_tables_logs_name"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_table_exists_logs_name"
@@ -395,6 +398,7 @@ ruby = "test_table_exists_logs_name"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_columns"
@@ -448,6 +452,7 @@ ruby = "test_indexes_logs"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_no_indexes"

@@ -267,6 +267,7 @@ ruby = "test_exceptions_from_notifications_are_not_translated"
 class = "ActiveRecord::AdapterTest"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapter__test_database_related_exceptions_are_translated_to_statement_invalid"
@@ -393,7 +394,7 @@ area = "adapters"
 ruby = "test_create_with_query_cache"
 class = "ActiveRecord::AdapterTestWithoutTransaction"
 kind = "def"
-status = "na(R13)"
+status = "port"
 
 [[test]]
 id = "adapter__test_truncate"
@@ -413,6 +414,7 @@ ruby = "test_truncate_with_query_cache"
 class = "ActiveRecord::AdapterTestWithoutTransaction"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapter__test_truncate_tables"
@@ -432,6 +434,7 @@ ruby = "test_truncate_tables_with_query_cache"
 class = "ActiveRecord::AdapterTestWithoutTransaction"
 kind = "def"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapter__test_reset_empty_table_with_custom_pk"
@@ -608,6 +611,7 @@ ruby = "test_query_cacheable_idempotent_SELECT_queries_allow_retries"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
 status = "na(R13)"
+decision = "D2619"
 
 [[test]]
 id = "adapter__test_queries_containing_sql_fragments_do_not_allow_retries"

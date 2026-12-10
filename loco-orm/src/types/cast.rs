@@ -417,8 +417,62 @@ pub fn datetime(text: &str) -> Option<DateTime<Utc>> {
         }
         return None;
     }
+    // A date in one of the free forms, then a clock: `04/07/2017 2:19pm`, `2017/07/04 14:19:00`.
+    if let Some((day_text, clock_text)) = text.trim().split_once(' ') {
+        if let (Some(d), Some((h, mi, s))) = (date(day_text), clock(clock_text)) {
+            let naive = d.and_hms_opt(h, mi, s)?;
+            return Some(Utc.from_utc_datetime(&naive));
+        }
+    }
     let d = date(text)?;
     Some(Utc.from_utc_datetime(&d.and_hms_opt(0, 0, 0)?))
+}
+
+/// `ActiveRecord::Type::Time#cast` of text: the time of day, on `2000-01-01` in Rails. A clock
+/// (`5:42:00AM`, `14:19`) or a date and time (its time of day); anything else is `nil`.
+#[must_use]
+pub fn time(text: &str) -> Option<chrono::NaiveTime> {
+    let t = text.trim();
+    if t.is_empty() {
+        return None;
+    }
+    if let Some((h, mi, s)) = clock(t) {
+        return chrono::NaiveTime::from_hms_opt(h, mi, s);
+    }
+    datetime(t).map(|d| d.time())
+}
+
+/// `H:MM[:SS]` with an optional `am` / `pm` (`2:19pm`, `12:00 AM`, `14:19:00`).
+fn clock(text: &str) -> Option<(u32, u32, u32)> {
+    let lower = text.trim().to_ascii_lowercase();
+    let (body, pm) = match lower.strip_suffix("pm") {
+        Some(b) => (b.trim_end(), Some(true)),
+        None => match lower.strip_suffix("am") {
+            Some(b) => (b.trim_end(), Some(false)),
+            None => (lower.as_str(), None),
+        },
+    };
+    let parts: Vec<&str> = body.split(':').collect();
+    if !(2..=3).contains(&parts.len())
+        || parts
+            .iter()
+            .any(|p| p.is_empty() || p.len() > 2 || !p.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return None;
+    }
+    let mut h: u32 = parts[0].parse().ok()?;
+    let mi: u32 = parts[1].parse().ok()?;
+    let s: u32 = parts.get(2).map_or(Some(0), |x| x.parse().ok())?;
+    if let Some(pm) = pm {
+        if !(1..=12).contains(&h) {
+            return None;
+        }
+        h %= 12;
+        if pm {
+            h += 12;
+        }
+    }
+    (h < 24 && mi < 60 && s < 60).then_some((h, mi, s))
 }
 
 /// A value together with the text it came from (Rails `<attr>_before_type_cast` and

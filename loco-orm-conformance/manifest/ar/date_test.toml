@@ -11,7 +11,7 @@ area = "attributes"
 ruby = "test_date_with_time_value"
 class = "DateTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -21,7 +21,7 @@ area = "attributes"
 ruby = "test_date_with_string_value"
 class = "DateTest"
 kind = "def"
-status = "na(R04)"
+status = "port"
 decision = "D254"
 
 [[test]]
