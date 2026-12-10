@@ -515,7 +515,7 @@ area = "adapters"
 ruby = "test_only_warn_on_first_encounter_of_unrecognized_oid"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_adapter__test_unparsed_defaults_are_at_least_set_when_saving"
