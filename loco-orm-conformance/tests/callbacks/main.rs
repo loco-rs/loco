@@ -22,3 +22,4 @@ mod rr;
 mod suppressor {}
 /// `transaction_callbacks_test.rb`: 57 manifest rows, 21 `port`.
 mod transaction_callbacks;
+mod transaction_callbacks_dynamic;

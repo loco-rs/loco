@@ -1,9 +1,7 @@
-//! `adapters/postgresql/array_test.rb`, the `deferred(oracle-trace)` rows over one-dimensional
-//! arrays (unit XN, D3300). Left out, each with its reason:
-//! * `test_where_by_attribute_with_array` (Rails records the whole `PgArray` record, with the
-//!   `datetimes`, `hstores` and `decimals` columns this model does not map);
-//! * `test_mutate_value_in_array` (`hstore[]`), `test_default*` and `test_column` (column
-//!   metadata objects: `column.array?`, `column_defaults`).
+//! `adapters/postgresql/array_test.rb`, the `deferred(oracle-trace)` rows (unit XN, D3300): every
+//! row of the file that has a recording is ported across this file and `postgresql_array.rs`.
+//! Two rows have no counterpart: `test_not_compatible_with_serialize_array` and
+//! `test_datetime_with_timezone_awareness` (Rails' `serialize` and `in_time_zone`).
 use loco_orm::array_text::{ArrayText, ArrayValue};
 use loco_orm::prelude::*;
 use loco_orm::raw;
@@ -406,4 +404,186 @@ async fn adapters__postgresql__array__test_encoding_arrays_of_utf8_strings() {
         })
         .collect();
     check("L368", &rows);
+}
+
+/// `validates_uniqueness_of :tags`.
+#[model(table = "pg_arrays")]
+pub struct PgArrayUnique {
+    pub id: Id<PgArrayUnique>,
+    #[validate(unique)]
+    pub tags: Vec<String>,
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_uniqueness_validation() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let tags = vec!["black".to_owned(), "blue".to_owned()];
+    let e1 = PgArrayUnique::new()
+        .tags(tags.clone())
+        .create(cx.db())
+        .await;
+    check("L357", &e1.is_ok());
+    let e2 = PgArrayUnique::new().tags(tags).create(cx.db()).await;
+    check("L360", &e2.is_ok());
+    let messages: Vec<String> = match &e2 {
+        Err(Error::Validation(e)) => e.on(PgArrayUnique::tags).map(str::to_owned).collect(),
+        _ => Vec::new(),
+    };
+    check("L361", &!messages.is_empty());
+    check("L362", &messages);
+}
+
+/// `PgArray.new(tags: value)` then `save`, `reload`: the attribute, its raw input and the
+/// round trip. Assigning a string casts it through the array literal.
+async fn assign_string(input: &str, keys: [&str; 4]) {
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let cast = flat(ArrayText::default().cast(input));
+    check(keys[0], &cast);
+    check(keys[1], &input);
+    let record = PgArray::new()
+        .tags(Some(cast.clone()))
+        .create(cx.db())
+        .await;
+    check(keys[2], &record.is_ok());
+    let record = record.unwrap();
+    let reloaded = record.reload(cx.db()).await.unwrap();
+    check(keys[3], &reloaded.tags);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_assigning_non_array_value() {
+    if rails_skipped() {
+        return;
+    }
+    assign_string("not-an-array", ["L322", "L323", "L324", "L325"]).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_assigning_empty_string() {
+    if rails_skipped() {
+        return;
+    }
+    assign_string("", ["L330", "L331", "L332", "L333"]).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_assigning_valid_pg_array_literal() {
+    if rails_skipped() {
+        return;
+    }
+    assign_string("{1,2,3}", ["L338", "L339", "L340", "L341"]).await;
+}
+
+/// All the columns `array_test.rb` creates.
+#[model(table = "pg_arrays")]
+pub struct PgArrayFull {
+    pub id: Id<PgArrayFull>,
+    pub tags: Option<Vec<Option<String>>>,
+    pub ratings: Option<Vec<i32>>,
+    pub datetimes: Option<Vec<NaiveDateTime>>,
+    pub hstores: Option<loco_orm::pg::HstoreArray>,
+    pub decimals: Option<Vec<loco_orm::Decimal>>,
+    pub timestamps: Option<Vec<NaiveDateTime>>,
+}
+
+async fn setup_full(cx: &Cx) {
+    raw::execute("CREATE EXTENSION IF NOT EXISTS hstore")
+        .run(cx.db())
+        .await
+        .unwrap();
+    raw::execute(
+        "CREATE TABLE pg_arrays (id bigserial PRIMARY KEY, tags character varying(255)[], \
+         ratings integer[], datetimes timestamp[], hstores hstore[], \
+         decimals numeric(10,2)[] DEFAULT '{}', timestamps timestamp(6)[] DEFAULT '{}')",
+    )
+    .run(cx.db())
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_where_by_attribute_with_array() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup_full(&cx).await;
+    let tags = vec![Some("black".to_owned()), Some("blue".to_owned())];
+    PgArrayFull::new()
+        .tags(Some(tags.clone()))
+        .decimals(Some(Vec::new()))
+        .timestamps(Some(Vec::new()))
+        .create(cx.db())
+        .await
+        .unwrap();
+    let found = PgArrayFull::filter(PgArrayFull::tags.eq(tags))
+        .take(cx.db())
+        .await
+        .unwrap();
+    // The whole record, as Rails records it: `PgArray` with every column.
+    let record = found.as_ref().map(|r| {
+        use loco_orm_conformance::ser::Ser;
+        serde_json::json!({
+            "__record": "PostgresqlArrayTest::PgArray",
+            "attributes": {
+                "id": r.id.ser(),
+                "tags": r.tags.ser(),
+                "ratings": r.ratings.ser(),
+                "datetimes": r.datetimes.ser(),
+                "hstores": r.hstores.as_ref().map(|_| serde_json::Value::Null),
+                "decimals": r.decimals.ser(),
+                "timestamps": r.timestamps.ser(),
+            }
+        })
+    });
+    check("L347", &record);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_mutate_value_in_array() {
+    if rails_skipped() {
+        return;
+    }
+    use loco_orm::pg::{Hstore, HstoreArray};
+    let cx = Cx::isolated(&[]).await;
+    setup_full(&cx).await;
+    let x = PgArrayFull::new()
+        .hstores(Some(HstoreArray::of([
+            Hstore::new().with("a", "a"),
+            Hstore::new().with("b", "b"),
+        ])))
+        .decimals(Some(Vec::new()))
+        .timestamps(Some(Vec::new()))
+        .create(cx.db())
+        .await
+        .unwrap();
+    // `x.hstores.first["a"] = "c"`: the first store's value changes in place.
+    let mut stores = x.hstores.clone().unwrap();
+    if let Some(Some(first)) = stores.0.first_mut() {
+        first.0.insert("a".to_owned(), Some("c".to_owned()));
+    }
+    let x = x
+        .change()
+        .hstores(Some(stores))
+        .update(cx.db())
+        .await
+        .unwrap();
+    let x = x.reload(cx.db()).await.unwrap();
+    let stores: Vec<Option<serde_json::Value>> = x
+        .hstores
+        .as_ref()
+        .map(|h| {
+            h.0.iter()
+                .map(|s| s.as_ref().map(|s| serde_json::json!(s.0)))
+                .collect()
+        })
+        .unwrap_or_default();
+    check("L296", &stores);
+    // `assert_not_predicate x, :changed?`
+    check("L297", &!x.change().is_changed());
 }

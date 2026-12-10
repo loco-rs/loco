@@ -1,7 +1,8 @@
 //! `adapters/postgresql/bytea_test.rb`, the `deferred(oracle-trace)` rows that loco-orm can ask
-//! (unit XN, D3300). The three `@type.deserialize` rows (`test_type_cast_binary_converts_the_encoding`,
-//! `test_type_cast_binary_value`, `test_type_case_nil`) call Rails' attribute type object, which
-//! has no counterpart: a column's bytes are read through the model.
+//! (unit XN, D3300). `test_type_cast_binary_converts_the_encoding` asserts Ruby `String#encoding`
+//! names (`UTF-8`, `ASCII-8BIT`) and has no counterpart: a Rust `String` is always UTF-8 and a
+//! `Vec<u8>` carries no encoding. `test_type_cast_binary_value` and `test_type_case_nil` ask the
+//! attribute type to deserialize; here the value is written and read back through the model.
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm_conformance::mig::Mig;
@@ -182,4 +183,37 @@ async fn adapters__postgresql__bytea__test_write_nil() {
             .unwrap()
             .payload,
     );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__bytea__test_type_cast_binary_value() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    // `@type.deserialize(data)` of binary data is the same bytes: stored and read back.
+    let record = ByteaDataType::new()
+        .payload(Some(vec![0x1f, 0x8b]))
+        .create(cx.db())
+        .await
+        .unwrap();
+    let stored = ByteaDataType::find(record.id, cx.db()).await.unwrap();
+    check("L51", &stored.payload);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__bytea__test_type_case_nil() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup(&cx).await;
+    let record = ByteaDataType::new()
+        .payload(None)
+        .create(cx.db())
+        .await
+        .unwrap();
+    let stored = ByteaDataType::find(record.id, cx.db()).await.unwrap();
+    check("L55", &stored.payload);
 }
