@@ -265,8 +265,6 @@ EXPECTED_DIFF = {("secrets", "SC15"): "D1838: deterministic ciphertext (HKDF vs 
                  ("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
                  ("secrets", "table:accounts"): "D1838: deterministic ciphertext columns token, tier, email in the table dump",
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
-                 ("largedata", "D06"): "sqlite: D1908 (queue 79): Loco sets PRAGMA case_sensitive_like, Rails' LIKE is ASCII-case-insensitive on SQLite (D49 superseded)",
-                 ("largedata", "D08"): "sqlite: D1908 (queue 79): same, a hand-written LIKE string",
                  ("bulkwrites", "B08"): "D1911 (queue 80): update_all stamps updated_at here, Rails' bare UPDATE does not",
                  ("bulkwrites", "table:topics"): "D1911 (queue 80): follows from B08"}
 PG_RUN = False

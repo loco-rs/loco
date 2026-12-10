@@ -150,10 +150,17 @@ fn like_snapshots() {
 }
 
 async fn like_checks(db: &Db) -> Result<()> {
-    // `like` is case-sensitive on both dialects; `ilike` is not.
+    // `like` is the database's own LIKE (Rails): case-sensitive on Postgres,
+    // ASCII case-insensitive on SQLite; `ilike` is case-insensitive on both.
+    let sqlite = db.dialect() == Dialect::Sqlite;
+    let want: &[&str] = if sqlite {
+        &["Tea 100%", "tea_pot", "TEA cup"]
+    } else {
+        &["tea_pot"]
+    };
     assert_eq!(
         names(Item::filter(Item::name.like("tea%")), db).await?,
-        ["tea_pot"]
+        want
     );
     assert_eq!(
         names(Item::filter(Item::name.ilike("tea%")), db).await?,
