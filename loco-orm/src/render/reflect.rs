@@ -262,14 +262,6 @@ const fn postgres(what: Reflect) -> Option<&'static str> {
             "SELECT 1 FROM information_schema.tables WHERE table_schema = $1::text \
              AND table_type = 'BASE TABLE' AND table_name = $2::text"
         }
-        Reflect::ForeignTables => {
-            "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE n.nspname = current_schema() AND c.relkind = 'f' ORDER BY c.relname"
-        }
-        Reflect::HasForeignTable => {
-            "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
-             WHERE n.nspname = current_schema() AND c.relkind = 'f' AND c.relname = $1::text"
-        }
         Reflect::HasIndex => {
             "SELECT 1 FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid \
              JOIN pg_class t ON t.oid = ix.indrelid \
@@ -358,8 +350,6 @@ const fn sqlite(what: Reflect) -> Option<&'static str> {
                   (SELECT name FROM pragma_index_info(il.name) ORDER BY seqno)) = ?2"
         }
         Reflect::HasTableIn
-        | Reflect::ForeignTables
-        | Reflect::HasForeignTable
         | Reflect::Extensions
         | Reflect::Enums
         | Reflect::Schemas

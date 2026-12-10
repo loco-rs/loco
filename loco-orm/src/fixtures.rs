@@ -140,7 +140,9 @@ pub struct Fixtures {
 
 /// The closure behind [`Fixtures::with_template`].
 #[derive(Clone)]
-struct TemplateHook(std::sync::Arc<dyn Fn(&str) -> Result<String> + Send + Sync>);
+struct TemplateHook(TemplateFn);
+
+type TemplateFn = std::sync::Arc<dyn Fn(&str) -> Result<String> + Send + Sync>;
 
 impl std::fmt::Debug for TemplateHook {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
