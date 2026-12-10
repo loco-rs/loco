@@ -1810,6 +1810,9 @@ struct FieldInfo {
     /// `#[column(normalize = path)]` (Rails `normalizes`, D219): `path` runs on every value the
     /// create shape or a changeset writes to the column.
     normalize: Option<syn::Path>,
+    /// `#[column(normalize = f, apply_to_nil)]` (Rails `normalizes .., apply_to_nil: true`, D1890):
+    /// `f` is `fn(Option<T>) -> Option<T>` and also runs when the column is written `None`.
+    apply_to_nil: bool,
     /// `#[column(secure_token)]` / `secure_token(length = n)` (Rails `has_secure_token`, D219).
     secure_token: Option<usize>,
     /// `#[column(secure_password)]` / `secure_password(cost = n)` (Rails `has_secure_password`, D255):
@@ -2562,6 +2565,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut has_default = false;
     let mut generate: Option<Generate> = None;
     let mut normalize: Option<syn::Path> = None;
+    let mut apply_to_nil = false;
     let mut precision: Option<u32> = None;
     let mut secure_token: Option<usize> = None;
     let mut secure_password: Option<u32> = None;
@@ -2611,6 +2615,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                         };
                         normalize = Some(path.path.clone());
                     }
+                    ("apply_to_nil", Meta::Path(_)) => apply_to_nil = true,
                     ("secure_password", Meta::Path(_)) => secure_password = Some(12),
                     ("secure_password", Meta::List(list)) => {
                         let mut cost = 12u32;
@@ -2976,6 +2981,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         rules,
         generate,
         normalize,
+        apply_to_nil,
         secure_token,
         secure_password,
         secure_initialize,
@@ -5122,6 +5128,18 @@ impl<'a> Generator<'a> {
                 let column = &f.column;
                 let ty = &f.ty;
                 let path = f.normalize.as_ref();
+                if f.apply_to_nil && f.nullable {
+                    // Rails `apply_to_nil: true`: a NULL write goes through the normalizer too.
+                    return quote! {
+                        #column => {
+                            let __in = <#ty as #p::SqlType>::from_bind(&__bind);
+                            match #path(__in) {
+                                ::core::option::Option::Some(__n) => #p::SqlType::to_bind(&__n),
+                                ::core::option::Option::None => #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL),
+                            }
+                        },
+                    };
+                }
                 let rebind = if f.nullable {
                     quote! {
                         match #path(__v) {
@@ -8444,6 +8462,15 @@ impl<'a> Generator<'a> {
                 let doc = format!(
                     "`{ident}` as `#[column(normalize = ..)]` writes it (Rails `normalizes`): the value a finder compares with."
                 );
+                if f.apply_to_nil && f.nullable {
+                    return Some(quote! {
+                        #[doc = #doc]
+                        #[must_use]
+                        pub fn #name(value: impl ::core::convert::Into<::core::option::Option<#ty>>) -> ::core::option::Option<#ty> {
+                            #path(value.into())
+                        }
+                    });
+                }
                 let (out, body) = if f.nullable {
                     (quote!(::core::option::Option<#ty>), quote!(#path(value.into())))
                 } else {
@@ -8487,6 +8514,14 @@ impl<'a> Generator<'a> {
                 let path = f.normalize.as_ref()?;
                 let ident = &f.ident;
                 let ty = &f.ty;
+                // `apply_to_nil`: the normalizer takes an `Option`; a finder's value is a `Some`.
+                let wrapped;
+                let path = if f.apply_to_nil && f.nullable {
+                    wrapped = quote!((|__x: #ty| #path(::core::option::Option::Some(__x))));
+                    &wrapped
+                } else {
+                    &quote!(#path)
+                };
                 // `Some(v)` is a value to compare with; `None` (a blank value normalized away) is NULL.
                 let (norm, one_eq, one_ne) = if f.nullable {
                     (

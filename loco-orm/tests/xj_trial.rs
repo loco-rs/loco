@@ -113,6 +113,33 @@ async fn guide_morph_optional(db: &Db) -> Result<()> {
     Ok(())
 }
 
+fn anon(n: Option<String>) -> Option<String> {
+    let t = n.unwrap_or_default().trim().to_owned();
+    Some(if t.is_empty() { "anon".to_owned() } else { t })
+}
+
+#[model(table = "xj_profiles")]
+pub struct Profile {
+    pub id: Id<Profile>,
+    #[column(normalize = anon, apply_to_nil)]
+    pub nick: Option<String>,
+}
+
+/// Rails `normalizes :nick, with: .., apply_to_nil: true`: an explicit nil goes through the normalizer,
+/// an unset attribute stays NULL, and a finder's value is normalized too.
+async fn guide_apply_to_nil(db: &Db) -> Result<()> {
+    let unset = Profile::new().create(db).await?;
+    assert_eq!(unset.nick, None);
+    let nil = Profile::new().nick(None::<String>).create(db).await?;
+    assert_eq!(nil.nick.as_deref(), Some("anon"));
+    let spaced = Profile::new().nick("  x ").create(db).await?;
+    assert_eq!(spaced.nick.as_deref(), Some("x"));
+    assert_eq!(Profile::normalize_nick(None::<String>).as_deref(), Some("anon"));
+    let found = Profile::filter(Profile::nick.eq("  ")).ids(db).await?;
+    assert_eq!(found, vec![nil.id]);
+    Ok(())
+}
+
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
@@ -122,8 +149,10 @@ async fn sqlite() -> Result<()> {
     raw::execute("CREATE TABLE xj_stickers (id INTEGER PRIMARY KEY AUTOINCREMENT, subject_type TEXT NOT NULL, subject_id INTEGER NOT NULL)")
         .run(&db)
         .await?;
+    raw::execute("CREATE TABLE xj_profiles (id INTEGER PRIMARY KEY AUTOINCREMENT, nick TEXT)").run(&db).await?;
     guide_soft_delete_keeps_join_rows(&db).await?;
-    guide_morph_optional(&db).await
+    guide_morph_optional(&db).await?;
+    guide_apply_to_nil(&db).await
 }
 
 #[tokio::test]
@@ -141,8 +170,11 @@ async fn postgres() -> Result<()> {
         .run(&db)
         .await?;
     guide_soft_delete_keeps_join_rows(&db).await?;
+    raw::execute("DROP TABLE IF EXISTS xj_profiles").run(&db).await?;
+    raw::execute("CREATE TABLE xj_profiles (id bigserial PRIMARY KEY, nick text)").run(&db).await?;
     guide_morph_optional(&db).await?;
-    for statement in ["DROP TABLE xj_stickers", "DROP TABLE xj_issues_labels", "DROP TABLE xj_issues", "DROP TABLE xj_labels"] {
+    guide_apply_to_nil(&db).await?;
+    for statement in ["DROP TABLE xj_profiles", "DROP TABLE xj_stickers", "DROP TABLE xj_issues_labels", "DROP TABLE xj_issues", "DROP TABLE xj_labels"] {
         raw::execute(statement).run(&db).await?;
     }
     Ok(())

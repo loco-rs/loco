@@ -2511,3 +2511,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1842 | XJ | newcomer trial: tracker app from the guide alone; habtm join rows survive a soft delete; guide fixes, §517; ranked leftovers | decisions/D1842.md |
 | D1852 | XJ | corpus app inheritance: 18 steps, STI custom column, abstract via trait, becomes, delegated_type, polymorphic over STI; optional morph preload | decisions/D1852.md |
 | D1880 | XJ | corpus app views: 12 steps; materialized views (PG), refresh, schema dump of views, views() counts matviews | decisions/D1880.md |
+| D1890 | XJ | corpus app normalizes: 9 steps; `normalize = f, apply_to_nil`; encrypts+normalizes; finders normalize | decisions/D1890.md |

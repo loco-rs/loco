@@ -61,3 +61,8 @@ and `change(..).from(..)` over seeded rows on SQLite (table rebuild) and PG, and
 5. **R5** strip `tests/*.rs` and `Dxxx` ids from prose, or move them to a "Provenance" footnote.
 6. **R6** a "start here" page: Rails method -> Loco method for the 40 methods a first app uses (querying §1 has the table, but basics does not link it).
 7. **R7** the `SQLite -wal` copy gotcha belongs in the testing/fixtures guide.
+
+## Addendum (D1890, normalizes app)
+| # | Where | What happened | Class | Cost | Status |
+|---|---|---|---|---|---|
+| 19 | macro | A nullable column with `normalize = f` where `f: fn(String) -> String` fails with ``error[E0308]: mismatched types expected `String`, found `Option<_>` `` pointing at the `#[model]` line, not at the field or at `f`. The guide says only "a nullable column's `f` may return `None`" (it must) | confusing error | 6 | listed |

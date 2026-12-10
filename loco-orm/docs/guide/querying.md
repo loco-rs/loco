@@ -5898,6 +5898,13 @@ Widget::query().filter(Widget::code.eq(Widget::normalize_code(" ab1"))).one(db).
 # Ok(()) }
 ```
 
+A normalizer of a nullable column returns an `Option` (`None` stores NULL). Rails' `apply_to_nil: true` is
+`#[column(normalize = f, apply_to_nil)]` on an `Option` column, with `f: fn(Option<T>) -> Option<T>`: an explicit
+`.nick(None::<String>)` or a changeset that clears the column goes through `f`; a column the create shape never
+sets stays NULL, and `Model::normalize_nick(None::<String>)` is `normalize_value_for(:nick, nil)`. `normalizes`
+over an `Option<Encrypted<S>>` column takes `fn(Encrypted<S>) -> Option<Encrypted<S>>` and runs before the value
+is sealed. `tests/xj_trial.rs`, corpus app `normalizes` (D1890).
+
 **`has_secure_token` is `#[column(secure_token)]`.** A `String` column gets a random base58 token on
 create unless the caller set one; `secure_token(length = 36)` sets the length (under 24 does not
 compile), `secure_token(initialize)` puts it in `Model::new()` already. `record.regenerate(Widget::token, db)`
