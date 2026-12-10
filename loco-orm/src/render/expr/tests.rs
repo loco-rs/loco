@@ -328,10 +328,10 @@ fn update_sets_and_returning_snapshot() {
 
 // Transcript digests (`snap.rs`). Pinned from the writer after it matched sea-query on these
 // seeds (D142 S2-S6, 20,000 trees; the strict-fallback verify before S7).
-const DIGEST_DELETE: u64 = 0xf1e6feda892ac826;
-const DIGEST_UPDATE: u64 = 0x88253b1c0f23e656;
-const DIGEST_INSERT: u64 = 0xf31582ae5d5fc2ef;
-const DIGEST_INSERT_SELECT: u64 = 0xf0ee5eb93446fe08;
+const DIGEST_DELETE: u64 = 0x4f83485e13ffa15b;
+const DIGEST_UPDATE: u64 = 0xf8bf95938bb4bea6;
+const DIGEST_INSERT: u64 = 0x4fcb88bef66f2b96;
+const DIGEST_INSERT_SELECT: u64 = 0x80b09fa5cf871f9e;
 
 // ---- the prec table ----------------------------------------------------------------
 
@@ -609,7 +609,17 @@ fn prec_table_matches_written_parenthesisation() {
                 Dialect::Postgres => prec::<Postgres>(&node),
             };
             let wrapped = format!("({alone})");
+            // An integer operand of arithmetic is written into the SQL, not bound (D2510).
+            let int_bind = matches!(
+                &node,
+                Node::Bind(Bind::I16(_) | Bind::I32(_) | Bind::I64(_))
+            );
             for outer in outers() {
+                if int_bind
+                    && matches!(outer.op, Op::Add | Op::Sub | Op::Mul | Op::Div | Op::Mod)
+                {
+                    continue;
+                }
                 let sides = [
                     (Side::Left, outer.left, true),
                     (Side::Right, outer.right, false),
