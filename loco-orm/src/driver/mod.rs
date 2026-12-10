@@ -10,11 +10,11 @@ use crate::types::{Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
 #[cfg(feature = "postgres")]
 mod copy;
+mod opentx;
 #[cfg(feature = "postgres")]
 mod postgres;
 #[cfg(feature = "sqlite")]
 mod sqlite;
-mod opentx;
 pub(crate) mod warnings;
 
 /// Whether the URL names an in-memory SQLite database (one connection only).
@@ -750,9 +750,13 @@ impl Tx {
             #[cfg(feature = "postgres")]
             Conn::Postgres(conn, copy_at) => {
                 let conn = conn.ok_or_else(gone)?;
-                let tx = opentx::PgTx::begin(conn, sql, copy_at.timeout.map(|d| (d, copy_at.lost.clone())))
-                    .await
-                    .map_err(|e| begin_error(translate(e, Dialect::Postgres)))?;
+                let tx = opentx::PgTx::begin(
+                    conn,
+                    sql,
+                    copy_at.timeout.map(|d| (d, copy_at.lost.clone())),
+                )
+                .await
+                .map_err(|e| begin_error(translate(e, Dialect::Postgres)))?;
                 *self = Self::Postgres(Some(tx), copy_at);
             }
         }
@@ -868,10 +872,7 @@ impl Tx {
             Self::Pending(_) => Ok(()),
             Self::Gone => Err(not_begun()),
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(tx) => tx
-                .end(sql)
-                .await
-                .map_err(|e| translate(e, Dialect::Sqlite)),
+            Self::Sqlite(tx) => tx.end(sql).await.map_err(|e| translate(e, Dialect::Sqlite)),
             #[cfg(feature = "postgres")]
             Self::Postgres(tx, o) => {
                 bounded(o.timeout, Phase::InTransaction, async move {
