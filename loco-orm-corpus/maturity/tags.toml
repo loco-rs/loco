@@ -567,7 +567,7 @@ F = ["page.paginate"]
 test = "kpi12_types::t_pool"
 D = ["sqlite", "postgres"]
 C = ["pool"]
-F = ["type.i16", "type.i32", "type.i64", "type.f32", "type.f64", "type.bool", "type.string", "type.text", "type.bytes", "type.date", "type.time", "type.datetime", "type.decimal", "type.uuid", "type.json", "type.enum", "type.option", "type.id"]
+F = ["type.i16", "type.i32", "type.i64", "type.f32", "type.f64", "type.bool", "type.string", "type.text", "type.bytes", "type.date", "type.time", "type.datetime", "type.decimal", "type.uuid", "type.json", "type.enum", "enumv.column", "type.option", "type.id"]
 [[tag]]
 test = "kpi12_types::t_tx"
 D = ["sqlite", "postgres"]
@@ -583,6 +583,11 @@ test = "kpi12_types::t_pool_size_1"
 D = ["sqlite", "postgres"]
 C = ["pool_size_1"]
 F = []
+[[tag]]
+test = "kpi12_types::t_array_pg"
+D = ["postgres"]
+C = ["pool"]
+F = ["type.array", "type.enum", "enumv.column"]
 # ---- KPI 12 join cells (D1700)
 [[tag]]
 test = "kpi12_join::j_pool"

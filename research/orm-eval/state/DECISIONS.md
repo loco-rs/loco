@@ -2139,3 +2139,4 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D782 | IN | native PG enum column #[db_enum(native = "type")] | decisions/D782.md |
 | D783 | IN | native enum arrays Vec<Mood> / Vec<Option<Mood>> | decisions/D783.md |
 | D784 | IN | contains/overlaps/any on native enum arrays (test) | decisions/D784.md |
+| D1705 | CM | kpi12_types: native PG enum + array columns (type.array, enumv.column) | decisions/D1705.md |
