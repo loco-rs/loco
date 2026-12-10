@@ -16,7 +16,7 @@ class Post < ActiveRecord::Base
   enum :stage, { early: 0, late: 1 }, prefix: :phase
   enum :grade, { gold: 0, silver: 1 }, suffix: :medal
   enum :visibility, { pub: 0, priv: 1 }, scopes: false, instance_methods: false
-  enum :review, { pending: 0, ok: 1, bad: 2 }, validate: true
+  enum :review, { pending: 0, ok: 1, bad: 2 }, validate: true, default: :pending
   enum :mood, { happy: "happy", sad: "sad", calm: "calm" }
 end
 
@@ -136,7 +136,7 @@ STEPS["S11"] = lambda do
   { "group" => Post.group(:state).count.sort_by { |k, _| k.to_s }.to_h,
     "group_kind" => Post.group(:kind).count.sort_by { |k, _| k.to_s }.to_h,
     "pluck" => Post.order(:id).limit(6).pluck(:state), "pluck_two" => Post.order(:id).limit(3).pluck(:title, :kind),
-    "distinct" => Post.distinct.order(:state).pluck(:state),
+    "distinct" => Post.distinct.pluck(:state).sort_by { |k| k.nil? ? -1 : Post.states[k] },
     "order" => Post.where.not(state: nil).order(:state, :id).limit(6).pluck(:title),
     "min" => Post.minimum(:state), "max_level" => Post.maximum(:level) }
 end

@@ -14369,3 +14369,8 @@ let book = Book::new()
 one of `delete`, `truncate`, `persist`, `memory`, `wal`, `off` (`unrecognized journal_mode false`),
 `synchronous` one of `off`, `normal`, `full`, `extra`, `0`..`3`, and `journal_size_limit`, `mmap_size`
 and `cache_size` an integer. Anything else is `Error::Configuration` when the pool opens.
+
+Every `#[db_enum]` also names its variants by label (Rails' enum keys): `EnumLabels::LABELS`, `State::Archived.label()` is
+`"archived"`, `State::from_label("archived")`. A text or native enum's label is its stored text; an integer or float enum's is the
+`snake_case` variant name. `validate::enum_label::<Review>(Some("bogus"))` is `validate: true`: `Err(ErrorKind::Inclusion)` for text that
+names no variant, where Rails' plain assignment raises `ArgumentError` (`from_label` returning `None`).

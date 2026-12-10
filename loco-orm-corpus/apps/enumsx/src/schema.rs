@@ -109,6 +109,10 @@ fn draft() -> State {
     State::Draft
 }
 
+fn pending() -> Review {
+    Review::Pending
+}
+
 #[model]
 pub struct Post {
     pub id: Id<Post>,
@@ -121,6 +125,7 @@ pub struct Post {
     pub stage: Option<Stage>,
     pub grade: Option<Grade>,
     pub visibility: Option<Visibility>,
+    #[column(initial = pending)]
     pub review: Option<Review>,
     pub mood: Option<Mood>,
 }

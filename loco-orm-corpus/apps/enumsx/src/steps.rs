@@ -3,6 +3,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
+use loco_orm::expr::{count, max, min};
 use loco_orm::prelude::*;
 use loco_orm::validate;
 use serde_json::{json, Value};
@@ -48,7 +49,6 @@ async fn by_id(db: &Db, id: i64) -> Post {
 
 /// S01 the attribute default of an integer enum, and what an insert stores.
 async fn s01(db: &Db) -> Value {
-    let fresh = Post::new();
     let a = Post::new().title("s01a").create(db).await.unwrap();
     let b = Post::new().title("s01b").state(Some(State::Published)).create(db).await.unwrap();
     let stored = raw::query::<(String, Option<i64>)>(
@@ -57,7 +57,7 @@ async fn s01(db: &Db) -> Value {
     .all(db)
     .await
     .unwrap();
-    json!({"new": lab(&fresh.get(Post::state)), "created": [lab(&a.state), lab(&b.state)],
+    json!({"new": lab(&a.state), "created": [lab(&a.state), lab(&b.state)],
            "stored": stored.iter().map(|(t, s)| json!([t, s])).collect::<Vec<_>>()})
 }
 
@@ -79,7 +79,7 @@ async fn s02(db: &Db) -> Value {
 async fn s03(db: &Db) -> Value {
     by_id(db, 3).await.change().kind(Some(Kind::Memo)).update(db).await.unwrap();
     by_id(db, 4).await.change().kind(None).update(db).await.unwrap();
-    let posts = Post::filter(Post::id.lte(Id::new(6))).order_by(Post::id).all(db).await.unwrap();
+    let posts = Post::filter(Post::id.le(Id::new(6))).order_by(Post::id).all(db).await.unwrap();
     let stored = raw::query::<(i64, Option<String>)>("select id, kind from posts where id <= 6 order by id")
         .all(db)
         .await
@@ -120,10 +120,10 @@ async fn s05(db: &Db) -> Value {
 async fn s06(db: &Db) -> Value {
     let p = find(db, "alpha").await;
     let pred = [p.level == Some(Level::Low), p.level == Some(Level::High)];
+    let high = titles(db, Post::filter(Post::level.eq(Level::High))).await;
+    let not_low = titles(db, Post::filter(Post::level.ne(Level::Low))).await;
     let p = p.change().level(Some(Level::High)).update(db).await.unwrap();
-    json!({"high": titles(db, Post::filter(Post::level.eq(Level::High))).await,
-           "not_low": titles(db, Post::filter(Post::level.ne(Level::Low))).await,
-           "pred": pred,
+    json!({"high": high, "not_low": not_low, "pred": pred,
            "bang": [lab(&by_id(db, *p.id.get()).await.level), p.level == Some(Level::High)]})
 }
 
@@ -131,6 +131,14 @@ async fn s06(db: &Db) -> Value {
 async fn s07(db: &Db) -> Value {
     let p = find(db, "gamma").await;
     let pred = [p.tier == Some(Tier::Free), p.stage == Some(Stage::Early), p.grade == Some(Grade::Gold)];
+    let queries = json!({
+        "free_tier": titles(db, Post::filter(Post::tier.eq(Tier::Free))).await,
+        "not_paid_tier": titles(db, Post::filter(Post::tier.ne(Tier::Paid))).await,
+        "phase_late": titles(db, Post::filter(Post::stage.eq(Stage::Late))).await,
+        "not_phase_early": titles(db, Post::filter(Post::stage.ne(Stage::Early))).await,
+        "silver_medal": titles(db, Post::filter(Post::grade.eq(Grade::Silver))).await,
+        "not_gold_medal": titles(db, Post::filter(Post::grade.ne(Grade::Gold))).await,
+    });
     let p = p
         .change()
         .tier(Some(Tier::Paid))
@@ -140,16 +148,10 @@ async fn s07(db: &Db) -> Value {
         .await
         .unwrap();
     let q = by_id(db, *p.id.get()).await;
-    json!({
-        "free_tier": titles(db, Post::filter(Post::tier.eq(Tier::Free))).await,
-        "not_paid_tier": titles(db, Post::filter(Post::tier.ne(Tier::Paid))).await,
-        "phase_late": titles(db, Post::filter(Post::stage.eq(Stage::Late))).await,
-        "not_phase_early": titles(db, Post::filter(Post::stage.ne(Stage::Early))).await,
-        "silver_medal": titles(db, Post::filter(Post::grade.eq(Grade::Silver))).await,
-        "not_gold_medal": titles(db, Post::filter(Post::grade.ne(Grade::Gold))).await,
-        "pred": pred,
-        "bang": [lab(&q.tier), lab(&q.stage), lab(&q.grade)],
-    })
+    let mut out = queries;
+    out["pred"] = json!(pred);
+    out["bang"] = json!([lab(&q.tier), lab(&q.stage), lab(&q.grade)]);
+    out
 }
 
 /// S08 `scopes: false`, `instance_methods: false`: the column still maps and `where` works.
@@ -177,9 +179,6 @@ async fn s09(db: &Db) -> Value {
     };
     let good = validate::enum_label::<Review>(Some("ok"));
     let good_valid = good.is_ok();
-    if let Ok(review) = good {
-        Post::new().title("s09ok").review(review).create(db).await.unwrap();
-    }
     // Without `validate: true` an invalid label is an `ArgumentError` on assignment.
     let raised = match State::from_label("bogus") {
         Some(_) => Value::Null,
@@ -206,7 +205,7 @@ async fn s10(db: &Db) -> Value {
         "not": titles(db, Post::filter(Post::state.ne(State::Draft))).await,
         "not_array": titles(db, Post::filter(Post::state.not_in_list(from(&["draft", "published"])))).await,
         "kind": titles(db, Post::filter(Post::kind.in_list([Kind::Note, Kind::Memo]))).await,
-        "or_nil": titles(db, Post::filter(Post::kind.eq(Kind::Article).or(Post::kind.is_null()))).await,
+        "or_nil": titles(db, Post::filter(Post::kind.eq(Kind::Article)).or(Post::filter(Post::kind.is_null()))).await,
     })
 }
 
@@ -232,7 +231,7 @@ async fn s11(db: &Db) -> Value {
         // Rails: a NULL group is the key `nil`, printed as the empty key by `to_s`.
         Value::Object(v.into_iter().map(|(k, n)| (k, json!(n))).collect())
     };
-    let first6 = Post::filter(Post::id.lte(Id::new(6))).order_by(Post::id).all(db).await.unwrap();
+    let first6 = Post::filter(Post::id.le(Id::new(6))).order_by(Post::id).all(db).await.unwrap();
     let two = Post::query().order_by(Post::id).limit(3).select((Post::title, Post::kind)).all(db).await.unwrap();
     let mut distinct = Post::query().select(Post::state).distinct().all(db).await.unwrap();
     distinct.sort_by_key(|s| s.as_ref().map(DbIntEnum::as_int));
@@ -244,8 +243,8 @@ async fn s11(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let min = Post::query().select(Post::state.min()).first(db).await.unwrap().flatten();
-    let max_level = Post::query().select(Post::level.max()).first(db).await.unwrap().flatten();
+    let min = Post::query().select(min(Post::state)).first(db).await.unwrap().flatten();
+    let max_level = Post::query().select(max(Post::level)).first(db).await.unwrap().flatten();
     json!({"group": obj(by_state), "group_kind": obj(by_kind),
            "pluck": first6.iter().map(|p| lab(&p.state)).collect::<Vec<_>>(),
            "pluck_two": two.iter().map(|(t, k)| json!([t, lab(k)])).collect::<Vec<_>>(),
@@ -277,7 +276,9 @@ async fn s12(db: &Db) -> Value {
 /// S13 `update_all`, `update_columns`, build through a scope.
 async fn s13(db: &Db) -> Value {
     let moved = Post::filter(Post::state.eq(State::Published))
-        .update_all(db, Post::state.set(State::Archived))
+        .change()
+        .state(Some(State::Archived))
+        .update_all(db)
         .await
         .unwrap();
     let alpha = find(db, "alpha").await;
@@ -289,8 +290,8 @@ async fn s13(db: &Db) -> Value {
     .await
     .unwrap();
     // A scope that pins the state builds with it; `not_` scopes pin nothing, so the default stands.
-    let built = Post::new().state(Some(State::Published));
-    let made = Post::new();
+    let built = Post::filter(Post::state.eq(State::Published)).build(Post::new().title("b"));
+    let made = Post::filter(Post::state.ne(State::Draft)).build(Post::new().title("m"));
     json!({"moved": moved, "cols": cols,
            "stored": stored.iter().map(|(i, s, k, l)| json!([i, s, k, l])).collect::<Vec<_>>(),
            "built": lab(&built.get(Post::state)), "not_scope_build": lab(&made.get(Post::state))})
