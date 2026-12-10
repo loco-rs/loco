@@ -229,7 +229,7 @@ mod r3 {
     use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
     use loco_orm_conformance::ar::ds::NamedExtension;
     use loco_orm_conformance::ar::ij::UnreadListing;
-    use loco_orm_conformance::oracle::Dialect as OracleDialect;
+
     use loco_orm_conformance::prelude::*;
 
     /// `fixtures :posts, :authors, :author_addresses, :comments` (`where_chain_test.rb:9`),

@@ -1,5 +1,5 @@
 //! `associations/has_many_through_associations_test.rb`: the rows of unit T4 (D179).
-use crate::common::{gap, relation};
+use crate::common::relation;
 use loco_orm_conformance::ar::assoc::c2::CPost;
 use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
 use loco_orm_conformance::ar::assoc::{en, f1, o1, t3, t4};

@@ -9,7 +9,6 @@ use loco_orm::reflect::{DbExclusion, Reflect};
 use loco_orm::Date;
 use loco_orm_conformance::ar::mg::Invoice;
 use loco_orm_conformance::mig::{self, Mig, Sym};
-use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 const OVERLAP: &str = "daterange(start_date, end_date) WITH &&";

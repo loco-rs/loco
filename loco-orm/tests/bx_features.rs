@@ -89,11 +89,6 @@ fn keys(rows: &[Book]) -> Vec<(i32, i32)> {
     rows.iter().map(|b| (b.author_id, b.id)).collect()
 }
 
-/// The walk's statements, as text.
-fn sql_of<F: Fn(Dialect) -> Result<String>>(build: F) -> [String; 2] {
-    [Dialect::Sqlite, Dialect::Postgres].map(|d| build(d).unwrap())
-}
-
 /// `in_batches(order: [:asc, :desc])` and the bounds it puts on a composite key.
 async fn guide_batches(db: &Db) -> Result<()> {
     // One direction per key column: `author_id` ascending, `id` descending.

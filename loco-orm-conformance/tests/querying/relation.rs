@@ -9,7 +9,6 @@ use loco_orm_conformance::ar::assoc::r1::{Author, Comment, Post, Rating};
 use loco_orm_conformance::ar::cd::{CdAuthor, CdCategorization, CdPost, CdSpecialComment};
 use loco_orm_conformance::ar::ms::{MsJoined, MsPost};
 use loco_orm_conformance::grouped;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :comments, :authors, :author_addresses, :ratings, :categorizations`
@@ -22,10 +21,6 @@ const FIXTURES: &[&str] = &[
     "ratings",
     "categorizations",
 ];
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 /// `relation.readonly(false)` and its merge in both directions: `readonly(false)` is
 /// `readonly().writable()`, which records `Some(false)`; a merge takes the merged query's value

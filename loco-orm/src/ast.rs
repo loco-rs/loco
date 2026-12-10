@@ -110,6 +110,9 @@ pub enum Func {
     TsConfig(&'static str),
     /// `setweight(vector, 'A')` (PostgreSQL only); the weight letter is `A`..`D`.
     TsSetWeight(char),
+    /// `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END`: a multirange read as an
+    /// array of ranges, because sqlx cannot describe a multirange type (D1611).
+    MultirangeRead,
 }
 
 /// How [`Func::RoundMode`] settles the digits it drops.
@@ -528,10 +531,11 @@ impl Node {
     /// `None` when the term mixes columns (`a.x = b.y`) or reads none.
     #[must_use]
     pub fn subject(&self) -> Option<Self> {
-        if let Self::Binary(left, BinOp::Eq, right) = self {
-            if right.columns_of().is_empty() && !left.columns_of().is_empty() {
-                return Some((**left).clone());
-            }
+        if let Self::Binary(left, BinOp::Eq, right) = self
+            && right.columns_of().is_empty()
+            && !left.columns_of().is_empty()
+        {
+            return Some((**left).clone());
         }
         let mut seen = self.columns_of();
         seen.dedup();
@@ -865,6 +869,8 @@ pub enum Clause {
     Distinct,
     /// `FOR UPDATE` and its relatives.
     Lock,
+    /// `GROUP BY` (Rails `unscope(:group)`).
+    Group,
     /// `HAVING` (of a grouped query).
     Having,
     /// The `annotate` comments.

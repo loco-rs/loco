@@ -246,7 +246,7 @@ impl Sums {
 
     /// Check against posts `1..=n` of the seed. b4 renames post 1, so its title is taken from what was
     /// read (`post1_title`) rather than from the seed; every other column and post must match the seed.
-    pub fn assert_seeded(mut self, n: i64, post1_title: Option<&str>) {
+    pub fn assert_seeded(self, n: i64, post1_title: Option<&str>) {
         let mut want = Sums::seeded(n);
         if let Some(t) = post1_title {
             want.title_bytes = want.title_bytes - "P0-0".len() + t.len();

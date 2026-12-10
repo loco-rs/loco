@@ -148,14 +148,12 @@ impl Seeder {
     }
 
     async fn flush_execs(&mut self) -> Result<(), sqlx::Error> {
-        let mut id = 1;
-        for (job, attempt, worker, started, fin, outcome, class, msg, ms) in
-            std::mem::take(&mut self.execs)
+        for (id, (job, attempt, worker, started, fin, outcome, class, msg, ms)) in
+            (1..).zip(std::mem::take(&mut self.execs))
         {
             sqlx::query("INSERT INTO job_executions (id, job_id, attempt, worker_name, started_at, finished_at, outcome, error_class, error_message, duration_ms) VALUES (?,?,?,?,?,?,?,?,?,?)")
                 .bind(id).bind(job).bind(attempt).bind(worker).bind(started).bind(fin).bind(outcome)
                 .bind(class).bind(msg).bind(ms).execute(&mut self.c).await?;
-            id += 1;
         }
         Ok(())
     }
@@ -187,11 +185,6 @@ impl Seeder {
             None,
         ));
     }
-}
-
-/// Seed `url` (a `sqlite:` URL whose schema Loco's migrations already created).
-pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
-    seed_with(url, seed, scale, &[]).await
 }
 
 /// `(seed, scale, shape-set)` (CONVENTIONS section 1). `base` is always on; each id in `shapes`
@@ -696,7 +689,8 @@ async fn generated(s: &mut Seeder, rng: &mut Rng, scale: u32) -> Result<(), sqlx
     }
 
     // Recurring tasks 5..12 and their ticks (about 2,000), each tick's job of the task's class.
-    let tasks: [(i64, &str, &str, i64, bool, &str, i64, i64); 8] = [
+    type TaskRow<'a> = (i64, &'a str, &'a str, i64, bool, &'a str, i64, i64);
+    let tasks: [TaskRow; 8] = [
         (
             5,
             "gen-task-05",
