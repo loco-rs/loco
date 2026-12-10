@@ -51,12 +51,23 @@ impl Ser for AsTopic<'_> {
         // Print it the way Rails does: that day and time in the process zone, as UTC.
         // `Topic` declares `serialize :content` (YAML): the table holds `--- Have a nice day\n...\n`, Rails prints the value.
         if let Some(yaml) = &self.0.content {
-            let plain = yaml.strip_prefix("--- ").unwrap_or(yaml).trim_end_matches('\n').trim_end_matches("...").trim_end_matches('\n');
+            let plain = yaml
+                .strip_prefix("--- ")
+                .unwrap_or(yaml)
+                .trim_end_matches('\n')
+                .trim_end_matches("...")
+                .trim_end_matches('\n');
             v["attributes"]["content"] = serde_json::Value::String(plain.to_owned());
         }
         if let Some(time) = self.0.bonus_time {
-            let day = chrono::NaiveDate::from_ymd_opt(2000, 1, 1).unwrap().and_time(time);
-            let instant = chrono::Local.from_local_datetime(&day).single().unwrap().with_timezone(&chrono::Utc);
+            let day = chrono::NaiveDate::from_ymd_opt(2000, 1, 1)
+                .unwrap()
+                .and_time(time);
+            let instant = chrono::Local
+                .from_local_datetime(&day)
+                .single()
+                .unwrap()
+                .with_timezone(&chrono::Utc);
             v["attributes"]["bonus_time"] = instant.ser();
         }
         v
@@ -67,7 +78,12 @@ impl Ser for AsTopic<'_> {
 async fn finder__test_condition_utc_time_interpolation_with_default_timezone_local() {
     let cx = Cx::in_zone(TOPICS, "America/New_York").await;
     let tx = cx.tx().await;
-    let topic = LocalTopic::query().order_by(LocalTopic::id).first(&tx).await.unwrap().unwrap();
+    let topic = LocalTopic::query()
+        .order_by(LocalTopic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let found = LocalTopic::filter(LocalTopic::written_on.eq(topic.written_on.unwrap()))
         .order_by(LocalTopic::id)
         .first(&tx)
@@ -80,7 +96,12 @@ async fn finder__test_condition_utc_time_interpolation_with_default_timezone_loc
 async fn finder__test_hash_condition_utc_time_interpolation_with_default_timezone_local() {
     let cx = Cx::in_zone(TOPICS, "America/New_York").await;
     let tx = cx.tx().await;
-    let topic = LocalTopic::query().order_by(LocalTopic::id).first(&tx).await.unwrap().unwrap();
+    let topic = LocalTopic::query()
+        .order_by(LocalTopic::id)
+        .first(&tx)
+        .await
+        .unwrap()
+        .unwrap();
     let found = LocalTopic::query()
         .order_by(LocalTopic::id)
         .find_by(LocalTopic::written_on.eq(topic.written_on.unwrap()), &tx)
