@@ -239,9 +239,12 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
         Bind::I64(v) => v.to_string(),
         Bind::F32(v) if v.is_finite() => format!("{v:?}"),
         Bind::F64(v) if v.is_finite() => format!("{v:?}"),
-        Bind::F32(_) | Bind::F64(_) => {
+        // PostgreSQL spells them as quoted words (Rails `quote(Float::NAN)` is `'NaN'`).
+        Bind::F32(_) | Bind::F64(_) if sqlite => {
             return Err(unsupported("a non-finite float in DDL", dialect));
         }
+        Bind::F32(v) => nonfinite_literal(f64::from(*v)),
+        Bind::F64(v) => nonfinite_literal(*v),
         Bind::Decimal(v) if sqlite => text_literal(&v.to_string()),
         Bind::Decimal(v) => v.to_string(),
         // A bare literal on both dialects, as Rails writes a `BigDecimal` or a big integer.
@@ -281,6 +284,16 @@ pub fn literal(bind: &Bind, dialect: Dialect) -> Result<String> {
             ))
         }
     })
+}
+
+fn nonfinite_literal(v: f64) -> String {
+    if v.is_nan() {
+        "'NaN'".to_owned()
+    } else if v > 0.0 {
+        "'Infinity'".to_owned()
+    } else {
+        "'-Infinity'".to_owned()
+    }
 }
 
 fn default_sql(default: &DefaultDef, dialect: Dialect) -> Result<String> {
@@ -775,11 +788,13 @@ fn index_ref(table: &str, name: &str) -> String {
 
 fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
     let name = index_ref(&index.table, &index.name);
-    if index.concurrently && dialect == Dialect::Postgres {
-        format!("DROP INDEX CONCURRENTLY {name}")
+    let concurrently = if index.concurrently && dialect == Dialect::Postgres {
+        "CONCURRENTLY "
     } else {
-        format!("DROP INDEX {name}")
-    }
+        ""
+    };
+    let if_exists = if index.if_exists { "IF EXISTS " } else { "" };
+    format!("DROP INDEX {concurrently}{if_exists}{name}")
 }
 
 /// `FOREIGN KEY (…) REFERENCES … [ON …] [DEFERRABLE INITIALLY …] [NOT VALID]`.
@@ -1198,7 +1213,7 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
             literal(value, dialect)?,
             c = quote(column)
         )],
-        DdlOp::AddIndex(index) => create_index_with_comment(index, dialect, false)?,
+        DdlOp::AddIndex(index) => create_index_with_comment(index, dialect, index.if_exists)?,
         DdlOp::RemoveIndex(index) => vec![drop_index(index, dialect)],
         DdlOp::RenameIndex { from, to } if pg => vec![format!(
             "ALTER INDEX {} RENAME TO {}",
