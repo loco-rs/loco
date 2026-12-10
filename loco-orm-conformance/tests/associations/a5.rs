@@ -12,7 +12,6 @@ use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
-const HAS_ONE: &[&str] = &["companies", "accounts"];
 const BELONGS_TO: &[&str] = &["companies", "posts", "tags", "taggings"];
 const HAS_MANY: &[&str] = &["companies", "developers"];
 

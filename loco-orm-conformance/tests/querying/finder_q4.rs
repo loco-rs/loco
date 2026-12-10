@@ -65,15 +65,6 @@ async fn finder__test_exists_with_nil_arg() {
     check("L339", &replies().exists(&tx).await);
 }
 
-async fn customer_ids(q: Query<Customer>, tx: &Transaction<'_>) -> Vec<i64> {
-    q.all(tx)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| *c.id.get())
-        .collect()
-}
-
 #[tokio::test]
 async fn finder__test_exists_with_order() {
     // `order(Arel.sql("invalid sql here"))` is dropped by `exists?`; a typed order is dropped too.

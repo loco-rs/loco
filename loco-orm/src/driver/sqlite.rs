@@ -50,11 +50,9 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
     if !in_memory {
         // Rails creates the missing parent directories of the database file.
         if let Some(parent) = options.get_filename().parent()
-            && !parent.as_os_str().is_empty()
-            && !config.read_only
-        {
-            std::fs::create_dir_all(parent).map_err(|e| Error::Configuration(e.to_string()))?;
-        }
+            && !parent.as_os_str().is_empty() && !config.read_only {
+                std::fs::create_dir_all(parent).map_err(|e| Error::Configuration(e.to_string()))?;
+            }
         options = options.create_if_missing(!config.read_only);
         // Rails 8's defaults for a file database (activerecord sqlite3_adapter.rb
         // DEFAULT_PRAGMAS); the explicit options and `pragmas` below override them.
@@ -485,12 +483,13 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
         let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
         let real = !raw.is_null() && raw.type_info().name().eq_ignore_ascii_case("REAL");
         drop(raw);
-        if real && let Some(f) = get_f64(row, index)? {
-            return Decimal::from_str(&format!("{f}"))
-                .or_else(|_| Decimal::from_scientific(&format!("{f:e}")))
-                .map(Some)
-                .map_err(|e| fail(index, format!("`{f}` is not a decimal: {e}")));
-        }
+        if real
+            && let Some(f) = get_f64(row, index)? {
+                return Decimal::from_str(&format!("{f}"))
+                    .or_else(|_| Decimal::from_scientific(&format!("{f:e}")))
+                    .map(Some)
+                    .map_err(|e| fail(index, format!("`{f}` is not a decimal: {e}")));
+            }
     }
     match text(row, index)? {
         None => Ok(None),

@@ -592,7 +592,7 @@ async fn wrong_parent_interest(
         .into_iter()
         .find(|i| i.id == interest.id)
         .unwrap();
-    
+
     found
         .related(Interest::human)
         .first(tx)

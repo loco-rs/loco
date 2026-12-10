@@ -20,7 +20,6 @@ use loco_orm_conformance::ar::assoc::z1::{
 };
 use loco_orm_conformance::ar::sc::{CommentRelation, PostsComments};
 use loco_orm_conformance::models::Developer;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -58,10 +57,6 @@ impl Ser for Rel<'_> {
             "records": self.0.iter().map(|d| Dev(d).ser()).collect::<Vec<_>>(),
         })
     }
-}
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
 /// `Developer.order(id desc).reverse_order` (the Arel attribute, the `attr => :desc` hash and the

@@ -11,7 +11,7 @@ use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::v1::*;
 use loco_orm_conformance::ar::ql::*;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect};
+use loco_orm_conformance::oracle::{rails_skipped, Dialect};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "warehouse-things"];
@@ -23,8 +23,6 @@ async fn ddl(db: &Db, sql: &str) {
         .await
         .unwrap_or_else(|e| panic!("{sql}: {e}"));
 }
-
-const TAKEN: &str = "has already been taken";
 
 /// `record.errors[:column]` of a failed write or `valid?`; empty when it succeeded.
 fn msgs<T>(result: &Result<T>, column: impl ErrorKey) -> Vec<String> {
@@ -39,9 +37,13 @@ fn errors_of<T>(result: &Result<T>) -> serde_json::Value {
     let mut map = serde_json::Map::new();
     if let Err(Error::Validation(errors)) = result {
         for (column, message) in errors.iter() {
-            if let Some(list) = map.entry(column.to_owned())
+            if let Some(list) = map
+                .entry(column.to_owned())
                 .or_insert_with(|| serde_json::json!([]))
-                .as_array_mut() { list.push(serde_json::json!(message)) }
+                .as_array_mut()
+            {
+                list.push(serde_json::json!(message))
+            }
         }
     }
     serde_json::json!({ "__errors": map })
@@ -797,10 +799,6 @@ async fn validations__uniqueness_validation__test_validate_straight_inheritance_
 // ---- unit VA (D221): `conditions:` and the index-aware rows -------------------------------
 
 use loco_orm_conformance::ar::va::{VaCondTopic, VaDayTopic};
-
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_uniqueness_with_conditions() {

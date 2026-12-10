@@ -19,18 +19,8 @@ use loco_orm::Value;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::{Author, Topic};
 use loco_orm_conformance::prelude::*;
-use serde_json::{json, Value as Json};
 
 const FIXTURES: &[&str] = &["topics", "authors", "author_addresses", "posts"];
-
-/// A recorded `{"__opaque": class}`.
-struct Opaque(&'static str);
-
-impl Ser for Opaque {
-    fn ser(&self) -> Json {
-        json!({ "__opaque": self.0 })
-    }
-}
 
 type Seen = Arc<Mutex<Vec<(String, Vec<Value>)>>>;
 

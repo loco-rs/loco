@@ -74,19 +74,18 @@ async fn associations__eager_load_nested_include__test_include_query() {
     }
     // `assert_no_queries { each se.paint.non_poly / se.shape not nil }`
     let (seen, sql) = capture(async {
-        res.iter()
-            .all(|se| {
-                let paint = se.paint();
-                let non_poly = match paint.as_ref().expect("paint") {
-                    MpPaintRecord::MpPaintColor(_) => {
-                        paint.nested::<MpPaintColor, _>().expect("slot").is_some()
-                    }
-                    MpPaintRecord::MpPaintTexture(_) => {
-                        paint.nested::<MpPaintTexture, _>().expect("slot").is_some()
-                    }
-                };
-                non_poly && se.shape().is_some()
-            })
+        res.iter().all(|se| {
+            let paint = se.paint();
+            let non_poly = match paint.as_ref().expect("paint") {
+                MpPaintRecord::MpPaintColor(_) => {
+                    paint.nested::<MpPaintColor, _>().expect("slot").is_some()
+                }
+                MpPaintRecord::MpPaintTexture(_) => {
+                    paint.nested::<MpPaintTexture, _>().expect("slot").is_some()
+                }
+            };
+            non_poly && se.shape().is_some()
+        })
     })
     .await;
     if !seen {

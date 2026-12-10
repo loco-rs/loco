@@ -1223,22 +1223,22 @@ fn qualify_columns(toks: &[Tok], schema: &Schema) -> (Vec<Tok>, usize) {
         };
         if let (Some(t), Some(Tok::Op(dot)), Some(Tok::Word(c))) =
             (qualifier, toks.get(k + 1), toks.get(k + 2))
-            && dot == "." {
-                let hit = schema.columns(&t.to_ascii_lowercase()).and_then(|cols| {
-                    cols.iter()
-                        .find(|(name, _)| name.eq_ignore_ascii_case(c))
-                        .map(|(name, _)| name.clone())
-                });
-                if let Some(col) = hit {
-                    owned.extend([
-                        Tok::Ident(t.to_ascii_lowercase()),
-                        Tok::Op(".".into()),
-                        Tok::Ident(col),
-                    ]);
-                    bare += 1;
-                    k += 3;
-                    continue;
-                }
+            && dot == "."
+        {
+            let hit = schema.columns(&t.to_ascii_lowercase()).and_then(|cols| {
+                cols.iter()
+                    .find(|(name, _)| name.eq_ignore_ascii_case(c))
+                    .map(|(name, _)| name.clone())
+            });
+            if let Some(col) = hit {
+                owned.extend([
+                    Tok::Ident(t.to_ascii_lowercase()),
+                    Tok::Op(".".into()),
+                    Tok::Ident(col),
+                ]);
+                bare += 1;
+                k += 3;
+                continue;
             }
         owned.push(toks[k].clone());
         k += 1;
@@ -1722,7 +1722,9 @@ fn and_terms(toks: &[Tok], (start, end): (usize, usize)) -> Option<Vec<Vec<Tok>>
             }
             _ => {}
         }
-        if let Some(term) = terms.last_mut() { term.push(t.clone()) }
+        if let Some(term) = terms.last_mut() {
+            term.push(t.clone());
+        }
     }
     Some(terms)
 }

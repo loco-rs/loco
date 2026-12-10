@@ -98,6 +98,6 @@ mod tests {
     fn dialect_tags() {
         assert_eq!(Sqlite::DIALECT, Dialect::Sqlite);
         assert_eq!(Postgres::DIALECT, Dialect::Postgres);
-        assert!(!Sqlite::ARRAYS && Postgres::ARRAYS);
+        const { assert!(!Sqlite::ARRAYS && Postgres::ARRAYS) };
     }
 }

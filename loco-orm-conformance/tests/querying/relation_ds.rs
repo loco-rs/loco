@@ -7,16 +7,10 @@ use loco_orm_conformance::ar::assoc::q3::Relation;
 use loco_orm_conformance::ar::assoc::r5::RDeveloper;
 use loco_orm_conformance::ar::sc::{DeveloperFilteredOnJoins, StarSelect};
 use loco_orm_conformance::models::Developer;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :developers, :projects, :developers_projects`.
 const JOIN_FIXTURES: &[&str] = &["developers", "projects", "developers_projects"];
-
-/// A gap on both dialects.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_default_scope_filters_on_joins() {
@@ -86,7 +80,6 @@ async fn scoping__default_scoping__test_create_with_nested_attributes() {
 // ---- ported rows ---------------------------------------------------------------------------------
 
 use loco_orm_conformance::ar::ds::{AnonymousExtension, DsTopic};
-use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :comments` (`null_relation_test.rb:11`).
 const NULL_FIXTURES: &[&str] = &["topics"];

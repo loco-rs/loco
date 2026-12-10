@@ -866,9 +866,10 @@ fn mask_later_rows(v: &mut Value, path: &str) {
     };
     for row in rows {
         if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after))
-            && cell.is_string() {
-                *cell = json!({ "__masked": true });
-            }
+            && cell.is_string()
+        {
+            *cell = json!({ "__masked": true });
+        }
     }
 }
 
@@ -902,9 +903,10 @@ fn mask_timestamps_like_expected(v: &mut Value, path: &str) {
     };
     for row in rows {
         if let Some(cell) = row.get_mut("attributes").and_then(|a| a.get_mut(after))
-            && cell.is_string() {
-                *cell = json!({ "__masked": true });
-            }
+            && cell.is_string()
+        {
+            *cell = json!({ "__masked": true });
+        }
     }
 }
 
@@ -931,9 +933,10 @@ fn mask_date_sibling(v: &mut Value, path: &str) {
         .map(str::to_owned);
     let on = format!("{name}_on");
     if let (Some(day), Some(cell)) = (day, row.get_mut(&on))
-        && cell.as_str() == Some(day.as_str()) {
-            *cell = json!({ "__masked": true });
-        }
+        && cell.as_str() == Some(day.as_str())
+    {
+        *cell = json!({ "__masked": true });
+    }
 }
 
 /// Replace the part of `v` at the recorder's path (`[0].attributes.updated_at`)

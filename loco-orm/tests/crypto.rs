@@ -111,7 +111,7 @@ fn content_encryptor_compresses_long_payloads_and_merges_public_tags() {
     assert!(m.payload.as_ref().unwrap().len() < 500);
     assert!(m.headers.contains("tag"));
     assert_eq!(
-        enc.decrypt_message(&m, &[k.clone()]).unwrap(),
+        enc.decrypt_message(&m, std::slice::from_ref(&k)).unwrap(),
         long.as_bytes()
     );
     let short = enc.encrypt_message(b"hi", &k, false).unwrap();

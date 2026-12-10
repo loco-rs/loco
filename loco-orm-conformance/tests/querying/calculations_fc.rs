@@ -17,7 +17,7 @@ use loco_orm_conformance::fixtures;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::int_enums::enum_name;
 use loco_orm_conformance::models::{Book, Club, CpkBook, CpkChapter, Having, Post, T1NeedQuoting};
-use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{rails_skipped, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -43,11 +43,6 @@ fn first_bind() -> &'static str {
         OracleDialect::Postgres => "$1",
         OracleDialect::Sqlite => "?",
     }
-}
-
-/// A row loco-orm cannot express yet: the report records the gap on whichever dialect runs.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
 }
 
 /// The class names the `Client` subclasses store in `companies.type`.

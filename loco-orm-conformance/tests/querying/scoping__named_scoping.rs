@@ -192,7 +192,7 @@ mod r3 {
     use loco_orm_conformance::ar::assoc::r3::RTopic as Topic;
     use loco_orm_conformance::ar::assoc::r3::{RAuthor, RComment, RPost};
     use loco_orm_conformance::models::Developer;
-    
+
     use loco_orm_conformance::prelude::*;
     use loco_orm_conformance::ser::Ser;
 

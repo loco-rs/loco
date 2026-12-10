@@ -153,9 +153,10 @@ impl Callbacks for TxTopic {
             }
         }
         if (op == Op::Create || op == Op::Update)
-            && let Some(message) = PLAN.with(|p| p.borrow().raise_after_save) {
-                return Err(Error::Configuration(message.to_owned()));
-            }
+            && let Some(message) = PLAN.with(|p| p.borrow().raise_after_save)
+        {
+            return Err(Error::Configuration(message.to_owned()));
+        }
         Ok(())
     }
 }

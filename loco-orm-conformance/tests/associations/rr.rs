@@ -9,25 +9,6 @@ use loco_orm_conformance::ar::rr::{RrAuthor, RrClient, RrFirm, RrPost, RrProject
 use loco_orm_conformance::fixtures::companies;
 use loco_orm_conformance::prelude::*;
 
-/// `fixtures :authors, :author_addresses, :essays, :posts, :comments, :categories,
-/// :categories_posts, :categorizations, :taggings, :tags, :people, :sharded_comments,
-/// :sharded_blog_posts` (`inner_join_association_test.rb:17`).
-const INNER_JOIN: &[&str] = &[
-    "authors",
-    "author_addresses",
-    "essays",
-    "posts",
-    "comments",
-    "categories",
-    "categories_posts",
-    "categorizations",
-    "taggings",
-    "tags",
-    "people",
-    "sharded_comments",
-    "sharded_blog_posts",
-];
-
 const HABTM: &[&str] = &[
     "accounts",
     "companies",

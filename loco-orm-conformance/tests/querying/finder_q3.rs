@@ -61,17 +61,11 @@ async fn finder__test_exists_with_aggregate_having_three_mappings_with_one_diffe
     );
     check(
         "L444",
-        &Customer::query()
-            .filter(city.matches())
-            .exists(&tx)
-            .await,
+        &Customer::query().filter(city.matches()).exists(&tx).await,
     );
     check(
         "L445",
-        &Customer::query()
-            .filter(street.matches())
-            .exists(&tx)
-            .await,
+        &Customer::query().filter(street.matches()).exists(&tx).await,
     );
 }
 

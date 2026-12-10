@@ -327,7 +327,7 @@ pub(super) async fn cascade_key<M: Model, E: Executor>(
     hop: &Hop,
     db: &E,
 ) -> Result<()> {
-    let (table, from, to) = (hop.to_table, hop.from_cols(), hop.to_cols());
+    let (table, from, to) = (hop.to_table, hop.source_cols(), hop.to_cols());
     let value = |row: &M, column: &str| {
         M::COLUMNS
             .iter()
@@ -452,7 +452,7 @@ pub(super) fn one_hop<R: Relation>() -> Hop {
 /// `belongs_to`, the type column (what Rails' `parent_changed?` reads).
 pub(super) fn link_columns<R: Relation>() -> Vec<&'static str> {
     let hop = one_hop::<R>();
-    let mut columns = hop.from_cols();
+    let mut columns = hop.source_cols();
     if let Some((_, type_column, _)) = hop.extra {
         columns.push(type_column);
     }
@@ -1341,7 +1341,7 @@ where
     }
     let key = crate::load::split_bind(target.key().to_bind());
     let mut sets = Vec::new();
-    for (i, (from, to)) in hop.from_cols().into_iter().zip(hop.to_cols()).enumerate() {
+    for (i, (from, to)) in hop.source_cols().into_iter().zip(hop.to_cols()).enumerate() {
         let bind = crate::model::bind_of(target, to).unwrap_or_else(|| key[i].clone());
         sets.push((from, bind));
     }
@@ -1515,7 +1515,7 @@ where
         // the owner's primary key when the target is nil): a chapter keyed `(author_id, id)` that
         // belongs to a book over `(author_id, book_id)` keeps `author_id`.
         let sets = hop
-            .from_cols()
+            .source_cols()
             .into_iter()
             .filter(|c| !hop.is_composite() || !<R::Source as Keyed>::KEY_COLUMNS.contains(c))
             .map(|c| (c, null_bind::<R::Source>(c)))
@@ -1548,7 +1548,7 @@ pub(super) fn through_hops<R: Relation>(dialect: crate::error::Dialect) -> Resul
 /// composite link (D243).
 fn join_row_target<J: Joined>(row: &J, to_target: &Hop) -> Option<Bind> {
     let mut parts = to_target
-        .from_cols()
+        .source_cols()
         .into_iter()
         .map(|col| crate::model::bind_of::<J>(row, col))
         .collect::<Option<Vec<Bind>>>()?;
@@ -1578,17 +1578,16 @@ fn join_values<R: ThroughJoin>(
 ) -> Vec<(&'static str, Bind)> {
     let mut values = link_values::<R>(to_join, owner);
     // A column both links name (`blog_id` of a sharded join row) is set once.
-    extend_missing(&mut values, to_target.from_sets(target));
+    extend_missing(&mut values, to_target.source_sets(target));
     // A polymorphic source (`source_type = Post`) is a join row that also stores the target's
     // type next to its id (`taggable_type = 'Post'`).
     if let Some((table, type_column, stored)) = to_target.extra
-        && table == to_join.to_table
-    {
-        extend_missing(
-            &mut values,
-            vec![(type_column, Bind::Text(stored.to_owned()))],
-        );
-    }
+        && table == to_join.to_table {
+            extend_missing(
+                &mut values,
+                vec![(type_column, Bind::Text(stored.to_owned()))],
+            );
+        }
     if let Some(filter) = to_join.scope.filter.clone() {
         extend_missing(&mut values, super::equalities::<R::Join>(filter));
     }
@@ -1635,17 +1634,16 @@ where
         );
     }
     if let Some(target) = target {
-        ast.and_filter(to_target.from_eq(to_join.to_table, target));
+        ast.and_filter(to_target.source_eq(to_join.to_table, target));
     }
     // A polymorphic source reaches the join rows of its own type only.
     if let Some((table, column, stored)) = to_target.extra
-        && table == to_join.to_table
-    {
-        ast.and_filter(
-            Node::column(table, column)
-                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
-        );
-    }
+        && table == to_join.to_table {
+            ast.and_filter(
+                Node::column(table, column)
+                    .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+            );
+        }
     // Rails reads the through link with its scope (`has_one :current_membership` is
     // `type = 1`): a writer only touches the join rows the link itself reaches.
     if let Some(filter) = to_join.scope.filter.clone() {
@@ -1999,7 +1997,7 @@ where
         E: Executor,
     {
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
-        #[allow(clippy::too_many_arguments)]
+        #[allow(clippy::too_many_arguments, reason = "a local helper threading one write's fixed facts; a params struct would only rename them")]
         async fn run<R, E>(
             owner_row: &R::Source,
             hops: &(Hop, Hop),

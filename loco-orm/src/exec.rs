@@ -970,14 +970,12 @@ fn percent_decode(text: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%'
-            && i + 2 < bytes.len()
-            && let Ok(byte) = u8::from_str_radix(&text[i + 1..i + 3], 16)
-        {
-            out.push(byte);
-            i += 3;
-            continue;
-        }
+        if bytes[i] == b'%' && i + 2 < bytes.len()
+            && let Ok(byte) = u8::from_str_radix(&text[i + 1..i + 3], 16) {
+                out.push(byte);
+                i += 3;
+                continue;
+            }
         out.push(bytes[i]);
         i += 1;
     }
@@ -1167,11 +1165,10 @@ impl Db {
                     return Ok(false);
                 }
                 if let Some(parent) = std::path::Path::new(path).parent()
-                    && !parent.as_os_str().is_empty()
-                {
-                    std::fs::create_dir_all(parent)
-                        .map_err(|e| Error::Configuration(e.to_string()))?;
-                }
+                    && !parent.as_os_str().is_empty() {
+                        std::fs::create_dir_all(parent)
+                            .map_err(|e| Error::Configuration(e.to_string()))?;
+                    }
                 let db = Self::connect(url).await?;
                 db.close().await;
                 Ok(true)
@@ -3392,9 +3389,9 @@ pub fn after_all_commit<F: FnOnce() + Send + 'static>(blocks: &[&dyn QueuesCommi
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .take()
-            {
-                f();
-            }
+                {
+                    f();
+                }
         }));
     }
 }

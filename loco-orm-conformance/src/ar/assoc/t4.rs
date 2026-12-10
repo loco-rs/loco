@@ -170,13 +170,14 @@ pub static MAKE_COMMENTS: std::sync::atomic::AtomicBool = std::sync::atomic::Ato
 impl Callbacks for Reference {
     async fn before_delete_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
         if MAKE_COMMENTS.load(std::sync::atomic::Ordering::SeqCst)
-            && let Some(person) = self.person_id {
-                PersonComments::filter(PersonComments::id.eq(Id::new(*person.get())))
-                    .change()
-                    .comments("Reference destroyed".to_owned())
-                    .update_all(db)
-                    .await?;
-            }
+            && let Some(person) = self.person_id
+        {
+            PersonComments::filter(PersonComments::id.eq(Id::new(*person.get())))
+                .change()
+                .comments("Reference destroyed".to_owned())
+                .update_all(db)
+                .await?;
+        }
         Ok(())
     }
 }

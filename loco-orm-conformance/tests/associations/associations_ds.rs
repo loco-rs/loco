@@ -372,7 +372,6 @@ use loco_orm_conformance::ar::sc::{
     EagerDeveloperWithDefaultScope, EagerDeveloperWithLambdaDefaultScope, ScAuthor,
     ScCategorization, ScCategory, SpecialCategorizationsCategories,
 };
-use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
     "posts",

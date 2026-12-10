@@ -1240,7 +1240,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
 }
 // ---- STI rows (unit T3, D126) --------------------------------------------------------------------
 mod sti {
-    
+
     use loco_orm_conformance::ar::assoc::t3::Developer;
     use loco_orm_conformance::prelude::*;
 

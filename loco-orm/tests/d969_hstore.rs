@@ -99,14 +99,8 @@ async fn key_tests_and_edits() -> Result<()> {
         let db = &db;
         async move { Store::query().filter(c).count(db).await }
     };
-    assert_eq!(
-        count(Store::attrs.has_all_keys(&["a", "b"])).await?,
-        1
-    );
-    assert_eq!(
-        count(Store::attrs.has_any_key(&["b", "c"])).await?,
-        2
-    );
+    assert_eq!(count(Store::attrs.has_all_keys(&["a", "b"])).await?, 1);
+    assert_eq!(count(Store::attrs.has_any_key(&["b", "c"])).await?, 2);
     assert_eq!(count(Store::attrs.has_all_keys(&[])).await?, 3);
     assert_eq!(count(Store::attrs.has_any_key(&[])).await?, 0);
 

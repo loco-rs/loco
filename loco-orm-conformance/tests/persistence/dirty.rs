@@ -218,11 +218,7 @@ async fn dirty__test_saved_change_to_attribute_returns_the_change_that_occurred_
         .await
         .unwrap();
     // `first_name` is NOT NULL here, so the first value Rails calls `nil` is a missing one.
-    check(
-        "L855",
-        &person
-            .saved_change_to(Person::first_name),
-    );
+    check("L855", &person.saved_change_to(Person::first_name));
     check("L856", &person.saved_change_to(Person::gender));
     let person = person
         .into_record()

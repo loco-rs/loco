@@ -27,14 +27,6 @@ use loco_orm_conformance::ar::vi::{AlwaysValidReply, ViCreateReply, ViReply, ViR
 
 const TOPICS: &[&str] = &["topics"];
 
-fn gap(slug: &str) -> bool {
-    loco_orm_conformance::oracle::known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, slug)
-        || loco_orm_conformance::oracle::known_gap(
-            loco_orm_conformance::oracle::Dialect::Postgres,
-            slug,
-        )
-}
-
 /// The four replies of `test_validates_associated_many`; the first and third have no content
 /// unless `$fill`.
 macro_rules! replies {

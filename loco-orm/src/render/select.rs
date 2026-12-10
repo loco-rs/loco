@@ -25,14 +25,9 @@ type Out<T> = crate::error::Result<T>;
 /// The compound select inside a derived table that adds nothing to it:
 /// `SELECT <cols> FROM (<cols of a> UNION <cols of b>) AS t` with no clause of its own
 /// returns the rows of the compound itself, so that is what gets rendered
-/// (`legacy::redundant_wrapper`). The compound writer renders `inner`.
-#[allow(dead_code)]
-pub(crate) fn redundant_wrapper(ast: &SelectAst) -> Option<&SelectAst> {
-    redundant_wrapper_with(ast, false)
-}
-
-/// [`redundant_wrapper`] of `ast` as if its own set operations were empty (`cleared`): the
-/// first arm of a compound is the select without them.
+/// (`legacy::redundant_wrapper`). The compound writer renders `inner`; `cleared` reads `ast`
+/// as if its own set operations were empty: the first arm of a compound is the select without
+/// them.
 pub(crate) fn redundant_wrapper_with(ast: &SelectAst, cleared: bool) -> Option<&SelectAst> {
     let inner = ast.from.as_deref()?;
     let plain = ast.joins.is_empty()

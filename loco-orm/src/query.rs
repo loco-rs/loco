@@ -750,15 +750,13 @@ impl<M: Model> Query<M, M, ()> {
     {
         let mut ast = self.ast;
         ast.columns = model_columns::<N>();
-        if N::SCOPED
-            && N::TABLE == M::TABLE
-            && let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter
-        {
-            ast.filter = Some(match ast.filter.take() {
-                Some(filter) => filter.and(scope),
-                None => scope,
-            });
-        }
+        if N::SCOPED && N::TABLE == M::TABLE
+            && let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter {
+                ast.filter = Some(match ast.filter.take() {
+                    Some(filter) => filter.and(scope),
+                    None => scope,
+                });
+            }
         if N::TABLE != M::TABLE {
             ast.invalid = Some(format!(
                 "`widen` reads a query of `{}` as `{}`, which is over another table",
@@ -1409,11 +1407,11 @@ impl<M: Model, S, L> Query<M, S, L> {
                 dialect: db.dialect(),
             });
         };
-        let width = hop.from_cols().len();
+        let width = hop.source_cols().len();
         let mut ast = self.ast;
         let mut columns = Vec::new();
-        let Node::Row(parts) = hop.from_node(M::TABLE) else {
-            let one = hop.from_node(M::TABLE);
+        let Node::Row(parts) = hop.source_node(M::TABLE) else {
+            let one = hop.source_node(M::TABLE);
             ast.group_by = vec![one.clone()];
             columns.push(one);
             return Self::finish_group::<R, E>(ast, columns, hop, width, db).await;
@@ -1694,10 +1692,9 @@ impl<M: Model, S, L> Query<M, S, L> {
                     if let Some(bind) = logical
                         .and_then(|l| key_bind_of(&row, key_at, l).transpose())
                         .transpose()?
-                        && seen.insert(format!("{bind:?}"))
-                    {
-                        ids.push(bind);
-                    }
+                        && seen.insert(format!("{bind:?}")) {
+                            ids.push(bind);
+                        }
                 }
                 if ids.is_empty() {
                     return Ok(Vec::new());
@@ -2303,10 +2300,9 @@ impl<M: Keyed, S, L> Query<M, S, L> {
                 _ => total,
             };
             if let Some(o) = offset
-                && total.saturating_sub(o) < expected
-            {
-                expected = total.saturating_sub(o);
-            }
+                && total.saturating_sub(o) < expected {
+                    expected = total.saturating_sub(o);
+                }
             self.ast.and_filter(in_list(&keys));
             let rows = self.all(db).await?;
             if rows.len() as u64 == expected {
@@ -2443,7 +2439,7 @@ pub(crate) fn related_query_of_values<R: Relation>(
         return Query::<R::Target>::new().none();
     };
     let mut parts = Vec::new();
-    for column in first.from_cols() {
+    for column in first.source_cols() {
         match owner.iter().find(|(name, _)| *name == column) {
             Some((_, bind)) if !matches!(bind, Bind::Null(_)) => parts.push(bind.clone()),
             _ => return unowned_related_query::<R>(&hops, owner),
@@ -2477,7 +2473,7 @@ fn unowned_related_query<R: Relation>(
     let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
     ast.joins = chain.joins;
     ast.pending = chain.pending;
-    let names = hops.first().map(|hop| hop.from_cols()).unwrap_or_default();
+    let names = hops.first().map(|hop| hop.source_cols()).unwrap_or_default();
     let items = match first {
         Node::Row(items) if items.len() == names.len() => items,
         Node::Row(_) => return Query::<R::Target>::new().none(),
@@ -2876,7 +2872,7 @@ impl<S, T> Select<S, T> {
     pub fn eager_load<E, I>(
         mut self,
         spec: E,
-    ) -> Select<S::Plus<Opt<<E::Rel as Relation>::Target>>, T>
+    ) -> Select<Added<S, <E::Rel as Relation>::Target>, T>
     where
         E: crate::load::EagerSpec,
         <E::Rel as Relation>::Source: Within<S, I>,
@@ -3748,3 +3744,6 @@ pub async fn parent_missing<M: Model, P: Keyed + Model, E: Executor>(
     }
     Ok(!exists_rows::<E>(ast, false, db).await?)
 }
+
+/// The scope `S` widened by one optional table `X`.
+type Added<S, X> = <S as crate::scope::Scope>::Plus<Opt<X>>;

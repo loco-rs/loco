@@ -16,7 +16,6 @@ use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::check_relation_sql;
 use loco_orm_conformance::prelude::*;
 
-
 const FIXTURES: &[&str] = &["companies", "accounts"];
 
 const CATCH: &str = "Don' botharrr talkin' like one, savvy?";

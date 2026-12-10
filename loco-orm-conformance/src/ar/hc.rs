@@ -232,13 +232,14 @@ crate::ser_model!(CountBulb);
 impl Callbacks for CountBulb {
     async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
         if op == Op::Create
-            && let Some(car) = self.car_id {
-                let count = CountBulb::unscoped()
-                    .filter(CountBulb::car_id.eq(car))
-                    .count(db)
-                    .await?;
-                COUNT_AFTER_CREATE.store(count, Ordering::SeqCst);
-            }
+            && let Some(car) = self.car_id
+        {
+            let count = CountBulb::unscoped()
+                .filter(CountBulb::car_id.eq(car))
+                .count(db)
+                .await?;
+            COUNT_AFTER_CREATE.store(count, Ordering::SeqCst);
+        }
         Ok(())
     }
 }

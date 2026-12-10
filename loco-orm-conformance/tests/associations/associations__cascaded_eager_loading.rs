@@ -487,9 +487,7 @@ mod sti {
         "edges",
         "topics",
     ];
-    use loco_orm_conformance::ar::assoc::t3::{
-        Author, Post, Reply, SpecialComment, Topic,
-    };
+    use loco_orm_conformance::ar::assoc::t3::{Author, Post, Reply, SpecialComment, Topic};
 
     /// `Topic.includes(:replies).order("topics.id")`.
     #[tokio::test]

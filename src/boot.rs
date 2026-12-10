@@ -924,7 +924,7 @@ mod tests {
         // The server boot builds its router on the same, already filled,
         // table.
         let declared = journal::fresh(|| RoutedHooks::routes(&ctx));
-        declared
+        let _router = declared
             .to_router::<RoutedHooks>(ctx.clone(), axum::Router::new())
             .expect("router");
         assert_eq!(ctx.routes.entries().len(), 1);

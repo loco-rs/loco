@@ -14,12 +14,7 @@ use loco_orm_conformance::ar::rr::{
 };
 use loco_orm_conformance::models::Aircraft;
 use loco_orm_conformance::models::{Developer, Task};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 fn size(text: &Option<String>) -> usize {
     text.as_ref().map_or(0, String::len)

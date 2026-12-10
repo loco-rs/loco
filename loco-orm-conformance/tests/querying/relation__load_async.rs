@@ -40,8 +40,6 @@ impl Ser for Rel {
     }
 }
 
-const TITLES: &str = "Welcome to the weblog";
-
 // ---- LoadAsyncTest -------------------------------------------------------------------------
 
 #[tokio::test]
@@ -378,7 +376,7 @@ async fn relation__load_async__test_contradiction_2() {
     })
     .await;
     check("L399", &sql.statements.len());
-    rows.unwrap();
+    let _ = rows.unwrap();
 }
 
 #[tokio::test]

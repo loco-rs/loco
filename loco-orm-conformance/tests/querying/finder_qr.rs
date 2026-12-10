@@ -150,10 +150,7 @@ async fn finder__test_find_by_nil_and_not_nil_attributes() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topic = Topic::find_by(
-        Cond::all_of([
-            Topic::last_read.is_null(),
-            Topic::author_name.eq("Mary"),
-        ]),
+        Cond::all_of([Topic::last_read.is_null(), Topic::author_name.eq("Mary")]),
         &tx,
     )
     .await

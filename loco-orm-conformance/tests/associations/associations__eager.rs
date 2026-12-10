@@ -31,8 +31,7 @@ use loco_orm_conformance::ar::cr::{
     CrBook, CrCpkComment, CrCpkPost, CrOrder, CrOrderAgreement, ShBlogPost, ShComment,
 };
 use loco_orm_conformance::ar::eg::{
-    ClientRow, EgClient, EgFirm, EgMember, EgRating, EgTempAuthor,
-    TaggingsTags,
+    ClientRow, EgClient, EgFirm, EgMember, EgRating, EgTempAuthor, TaggingsTags,
 };
 use loco_orm_conformance::ar::hm::HmAuthor;
 use loco_orm_conformance::ar::js::{
@@ -2519,7 +2518,9 @@ async fn associations__eager__test_preloading_polymorphic_with_custom_foreign_ty
     check("L1351/1:assert_equal", &sql.statements.len());
     // `assert_no_queries { assert_equal groucho, sponsor.thing }`
     let (read, sql) = capture(async {
-        sponsor.thing().map(|AhThingRecord::AhMember(member)| record(member))
+        sponsor
+            .thing()
+            .map(|AhThingRecord::AhMember(member)| record(member))
     })
     .await;
     check("L1354/0:assert_equal", &read);

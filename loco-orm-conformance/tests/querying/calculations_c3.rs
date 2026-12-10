@@ -463,19 +463,6 @@ async fn company_with_five_contracts(tx: &Transaction<'_>, scope: Option<[i64; 2
     company
 }
 
-/// `Company.all.map(&:id).sort`.
-async fn company_ids_sorted(tx: &Transaction<'_>) -> Vec<i64> {
-    let mut ids: Vec<i64> = Company::query()
-        .all(tx)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| c.id.into_inner())
-        .collect();
-    ids.sort_unstable();
-    ids
-}
-
 fn sorted(ids: Vec<Id<Company>>) -> Vec<i64> {
     let mut ids: Vec<i64> = ids.into_iter().map(Id::into_inner).collect();
     ids.sort_unstable();

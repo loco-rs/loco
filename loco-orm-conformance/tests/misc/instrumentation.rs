@@ -14,12 +14,7 @@ use loco_orm_conformance::ar::as_::Author as AsAuthor;
 use loco_orm_conformance::ar::assoc::h1::Developer as DevH1;
 use loco_orm_conformance::ar::assoc::hb::{HbLesson, HbStudent};
 use loco_orm_conformance::models::Book;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
-
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 /// What one `sql.active_record` notification carried.
 #[derive(Clone, Debug)]
@@ -79,10 +74,13 @@ fn payload_name<M: Model>(seen: &Seen) -> String {
     seen.name.clone().unwrap_or_default()
 }
 
+/// The `(level, message)` lines a test logger collected.
+type Lines = Arc<Mutex<Vec<(tracing::Level, String)>>>;
+
 /// `ActiveRecord::Base.logger` at `level`: what the `loco_orm::sql` target wrote.
 struct Logger {
     level: tracing::Level,
-    lines: Arc<Mutex<Vec<(tracing::Level, String)>>>,
+    lines: Lines,
 }
 
 struct Message(String);
@@ -127,14 +125,8 @@ impl tracing::Subscriber for Logger {
 
 /// `@logger = ActiveSupport::Logger.new; logger.level = level`, with the SQL log on `db`.
 /// The guard keeps the logger installed for this test's thread; `logged(:debug)` is `debugs`.
-fn install_logger(
-    db: &Db,
-    level: tracing::Level,
-) -> (
-    tracing::subscriber::DefaultGuard,
-    Arc<Mutex<Vec<(tracing::Level, String)>>>,
-) {
-    let lines: Arc<Mutex<Vec<(tracing::Level, String)>>> = Arc::default();
+fn install_logger(db: &Db, level: tracing::Level) -> (tracing::subscriber::DefaultGuard, Lines) {
+    let lines: Lines = Arc::default();
     let guard = tracing::subscriber::set_default(Logger {
         level,
         lines: Arc::clone(&lines),
@@ -144,7 +136,7 @@ fn install_logger(
 }
 
 /// `@logger.logged(:debug)`.
-fn debugs(lines: &Arc<Mutex<Vec<(tracing::Level, String)>>>) -> Vec<String> {
+fn debugs(lines: &Lines) -> Vec<String> {
     lines
         .lock()
         .unwrap_or_else(PoisonError::into_inner)

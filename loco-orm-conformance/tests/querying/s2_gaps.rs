@@ -132,7 +132,6 @@ fn rows_3() -> ResultSet {
 }
 
 fn as_object<V: loco_orm_conformance::ser::Ser>(pairs: Vec<(String, V)>) -> serde_json::Value {
-    use loco_orm_conformance::ser::Ser;
     serde_json::Value::Object(pairs.into_iter().map(|(k, v)| (k, v.ser())).collect())
 }
 

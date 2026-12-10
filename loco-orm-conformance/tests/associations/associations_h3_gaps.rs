@@ -161,10 +161,7 @@ async fn associations__test_loading_cpk_association_when_persisted_and_in_memory
         .await
         .unwrap();
     order.related(CrOrder::books).all(&tx).await.unwrap();
-    check(
-        "L95",
-        &vec![(*book.author_id.get()), i64::from(book.id)],
-    );
+    check("L95", &vec![(*book.author_id.get()), i64::from(book.id)]);
 }
 
 #[tokio::test]
@@ -916,7 +913,6 @@ async fn associations__test_some_already_loaded_associations() {
     check("L1080", &reads.statements.len());
 }
 
-/// `PreloaderTest`'s fixtures the second-level rows read.
 /// Rails L1110/L1131: `includes(thinking_posts: :comments, welcome_posts: :comments)` is four
 /// statements (the one `comments` read serves both second-level loads).
 #[tokio::test]
