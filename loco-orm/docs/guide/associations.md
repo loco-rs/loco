@@ -942,6 +942,56 @@ let (book, (author, ())) = first.into_parts();   // the Book, and what was loade
 | nested (`Book::reviews.with(Review::customer)`) | `&[review::With<(review::customer,)>]` |
 | `#[morph_to]` | `&ImageableRecord` |
 
+### `strict_loading`: refusing the lazy read
+
+Rails' `strict_loading` raises when a record reads an association it did not preload. Here the
+mark makes an explicit `related(..)` on that row return `Error::StrictLoading` and send no
+statement; an association loaded with `with(..)` reads as usual.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db) -> Result<(), Error> {
+// the whole query's rows are strict; the preloaded author is still readable
+let books = Book::query().with(Book::author).strict_loading().all(db).await?;
+let book = &books[0];
+assert!(book.is_strict_loading());
+assert!(matches!(
+    book.related(Book::reviews).all(db).await,
+    Err(Error::StrictLoading { .. })
+));
+
+// one association only: the loaded authors are strict, the books are not
+let books = Book::query().with(Book::author.strict_loading()).all(db).await?;
+assert!(!books[0].is_strict_loading());
+# Ok(()) }
+```
+
+Declared on the model, every row it loads is strict, and a relation can opt in on its own
+(Rails `has_many :books, strict_loading: true`). These two only declare, so they compile and are
+not run here:
+
+```rust,no_run
+# use loco_orm::prelude::*;
+# fn main() {}
+#[model(strict_loading_by_default)]
+#[has_many(posts: Post)]
+pub struct Blog { pub id: Id<Blog>, pub name: String }
+
+#[model]
+#[belongs_to(blog: Blog)]
+pub struct Post { pub id: Id<Post>, pub blog_id: Id<Blog>, pub title: String }
+
+#[model]
+#[has_many(entries: Entry, strict_loading)]
+pub struct Journal { pub id: Id<Journal> }
+
+#[model]
+#[belongs_to(journal: Journal)]
+pub struct Entry { pub id: Id<Entry>, pub journal_id: Id<Journal> }
+```
+
+The `n_plus_one_only` mode and propagation into nested includes are querying.md §358.
+
 ### 8.4 Relation methods
 
 | Method | Result |

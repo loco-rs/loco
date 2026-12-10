@@ -376,6 +376,27 @@ compile; neither does `Book::isnb`. Every terminal of a query is also on the mod
 found" with `.required()`: `Book::find_by(cond, db).await.required()?`. The
 querying chapter covers the rest.
 
+**A column named by a string.** Rails' `find_by("name" => value)` is the one place a column
+name is a string. `Book::column_named(name)` answers a `DynColumn<Book>` (by database name or
+field name, `None` when there is no such column); `eq` / `eq_text` build the condition, and
+`info()` is the column's `ColumnInfo` (name, field, SQL type, nullability, key, default,
+read-only, generated, encryption). Prefer the typed constant (`Book::title`) when the name is
+known at compile time.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let col = Book::column_named("isbn").expect("a column called isbn");
+assert_eq!(col.name(), "isbn");
+assert!(!col.info().primary_key);
+assert!(Book::column_named("no_such_column").is_none());
+
+let found: Option<Book> = Book::find_by(col.eq_text("978-1593278281"), db).await?;
+let same: Vec<Book> = Book::filter(col.eq("978-1593278281".to_owned())).all(db).await?;
+# let _ = (found, same);
+# Ok(()) }
+```
+
 ### 5.3 Update
 
 ```rust
