@@ -2429,3 +2429,4 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D1178 | HP | SQLite rebuild reflects tables unknown to the catalog live (raw-SQL / execute); ColType::Raw; plan stays offline | decisions/D1178.md |
 | D2061 | BE | sqlite3_adapter_test: merge HP D1175-1178, strict_strings_by_default (process-wide, explicit wins) | decisions/D2061.md |
 | D2062 | BE | Fixtures::composite_key/get_composite; be_sqlite_no_db, be_sqlite_bad_timeout probes; sqlite roundtrip test | decisions/D2062.md |
+| D2063 | BE | ui_probe_lint: be_add_index_algorithm_copy / be_remove_index_unknown_option rewritten (E0061 on typed flags), stderr re-recorded; ui suite 39 stale-wording mismatches listed | decisions/D2063.md |
