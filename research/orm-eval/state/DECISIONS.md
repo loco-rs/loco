@@ -2272,6 +2272,11 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D1043 | BE | museum moved to real STI (sti(..), #[sti_enum], becomes/becomes_as); STI was already implemented, guide associations §5 rewritten; 0 diffs SQLite+PG | decisions/D1043.md |
 | D1044 | BE | deferred(sti) flip ruling: no manifest row has an sti status (all are historical `was:` tags on port rows); nothing to flip | decisions/D1044.md |
 | D1045 | BE | KPI 17 round 3 conference corpus app: nested has_many through, preload vs eager_load, merge, or/and/not, calculations over joins; 10 steps 0 diffs SQLite+PG; `missing` NOT EXISTS vs Rails left-join noted | decisions/D1045.md |
+| D1046 | BE | `missing()` over a `through` chain follows Rails (left join along the chain, nested EXISTS); 1/2/3-hop tests; C07 uses missing() directly | decisions/D1046.md |
+| D1980 | BE | fixtures gaps: `table_dir` (directory tree = one table), path-named format errors, all unknown columns in one Rails-style error; rows stay deferred(fixtures) | decisions/D1980.md |
+| D1981 | BE | pg-serial: `serial` reflected only when the default draws `<table>_<column>_seq[N]` (Rails `serial?`, 63-byte truncation); SET CONSTRAINTS multi-name test; extensions/db-error/session-vars audited, no gap; rows stay deferred | decisions/D1981.md |
+| D1982 | BE | oracle-trace bucket: NaN reassignment not dirty, PG NaN/Infinity float DDL defaults, IF [NOT] EXISTS rendered for add/remove_index; rows stay deferred | decisions/D1982.md |
+| D1983 | BE | trybuild compile-fail probes for remove_index unknown option, add_index algorithm :copy, set_constraints invalid mode; status change to compile-fail proposed | decisions/D1983.md |
 | D1115 | SX | structure-dump audit: all 24 rows covered by ST structure.rs and its tests; no gap, no new API | decisions/D1115.md |
 | D1116 | SX | KPI17 stockroom corpus round: I01..I10 0 diffs on SQLite and PG, no loco-orm defect | decisions/D1116.md |
 | D1117 | SX | insert_many with mixed keys stays lenient: unset column is DEFAULT per row, test on SQLite and PG | decisions/D1117.md |

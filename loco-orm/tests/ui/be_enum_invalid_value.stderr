@@ -1,0 +1,33 @@
+error[E0277]: column `row::mood` is `Mood` and NOT NULL; it cannot take `&str`
+  --> tests/ui/be_enum_invalid_value.rs:18:29
+   |
+18 |     let _ = Row::new().mood("unknown");
+   |                        ---- ^^^^^^^^^ expected a `Mood` value
+   |                        |
+   |                        required by a bound introduced by this call
+   |
+help: the trait `Value<row::mood, Mood>` is not implemented for `&str`
+      but trait `Value<row::mood, std::string::String>` is implemented for it
+  --> src/expr.rs
+   |
+   |               impl<X> Value<X, $t> for $v {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | / values! {
+   | |     bool => [bool];
+   | |     i16 => [i16];
+   | |     i32 => [i32];
+...  |
+   | |     serde_json::Value => [serde_json::Value];
+   | | }
+   | |_- in this macro invocation
+   = help: for that trait implementation, expected `std::string::String`, found `Mood`
+note: required by a bound in `NewRow::<(loco_orm::write::Unset,)>::mood`
+  --> tests/ui/be_enum_invalid_value.rs:11:1
+   |
+11 | #[model(table = "moods")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `NewRow::<(Unset,)>::mood`
+...
+14 |     pub mood: Mood,
+   |         ---- required by a bound in this associated function
+   = note: this error originates in the macro `values` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
