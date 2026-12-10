@@ -403,3 +403,9 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 554 | [A text enum whose key is not its stored text: `#[label]` (XI, D2801)](models-and-types.md#554-a-text-enum-whose-key-is-not-its-stored-text-label-xi-d2801) | models-and-types |
 
 | 555 | [Promises chained with `then` (XB, D2110)](querying.md#555-promises-chained-with-then-xb-d2110) | querying |
+| 556 | [`reload` keeps strict loading (XB, D2111)](associations-loading.md#556-reload-keeps-strict-loading-xb-d2111) | associations-loading |
+| 557 | [`clear_changes()`: Rails' `clear_changes_information` (XI, D2802)](writes.md#557-clear_changes-rails-clear_changes_information-xi-d2802) | writes |
+| 558 | [A store that clears to NULL: `AsText<Serialized<T>>` (XB, D2113)](models-and-types.md#558-a-store-that-clears-to-null-astextserializedt-xb-d2113) | models-and-types |
+
+| 559 | [An around callback that does not yield, and when a parent is touched (XC, D2207)](callbacks-and-validations.md#559-an-around-callback-that-does-not-yield-and-when-a-parent-is-touched-xc-d2207) | callbacks-and-validations |
+| 560 | [Turning strict loading off, and `strict_loading_mode` (XB, D2114)](associations-loading.md#560-turning-strict-loading-off-and-strict_loading_mode-xb-d2114) | associations-loading |

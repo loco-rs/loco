@@ -265,9 +265,10 @@ pub struct ValidationErrors {
     explicit: Vec<usize>,
     /// The attempted value of some entries (Rails `errors.details[:email]` `value:`), by index.
     values: Vec<(usize, serde_json::Value)>,
-    /// The attempted value as text, by entry index: what a message's `%{value}` reads (Rails
-    /// `generate_message` passes `value:` for every rule).
-    shown: Vec<(usize, String)>,
+    /// The value of the attribute when the entry was recorded, for every rule (Rails
+    /// `generate_message` always passes `value:`, so `%{value}` fills in a message whatever the kind),
+    /// by index. `values` is the subset Rails prints in `errors.details`.
+    attempts: Vec<(usize, serde_json::Value)>,
 }
 
 impl ValidationErrors {
@@ -275,8 +276,82 @@ impl ValidationErrors {
     /// `errors.details` shows it).
     pub fn with_last_value(&mut self, value: serde_json::Value) {
         if let Some(last) = self.errors.len().checked_sub(1) {
+            if !self.attempts.iter().any(|(at, _)| *at == last) {
+                self.attempts.push((last, value.clone()));
+            }
             self.values.push((last, value));
         }
+    }
+
+    /// The attribute's value for every entry added since `from` that has none yet: what
+    /// `%{value}` reads in a message (it is not shown in `details`).
+    #[doc(hidden)]
+    pub fn attempted_since(&mut self, from: usize, value: &serde_json::Value) {
+        for at in from..self.errors.len() {
+            if !self.attempts.iter().any(|(i, _)| *i == at) {
+                self.attempts.push((at, value.clone()));
+            }
+            // A message the rule wrote (`message: "%{value} is not a role"`) is interpolated, as Rails'
+            // `generate_message` does with its `default:` text.
+            if self.explicit.contains(&at) && self.errors[at].2.contains("%{") {
+                let text = self.attempt_text(at);
+                let count = self.errors[at].1.count();
+                let attribute = humanize(&self.errors[at].0);
+                self.errors[at].2 = interpolate(
+                    &self.errors[at].2,
+                    Some(&attribute),
+                    count.as_deref(),
+                    text.as_deref(),
+                );
+            }
+        }
+    }
+
+    /// The text `%{value}` gives for entry `at` (`nil` is empty, a string is itself).
+    pub(crate) fn attempt_text(&self, at: usize) -> Option<String> {
+        self.attempts
+            .iter()
+            .find(|(i, _)| *i == at)
+            .map(|(_, v)| match v {
+                serde_json::Value::Null => String::new(),
+                serde_json::Value::String(s) => s.clone(),
+                other => other.to_string(),
+            })
+    }
+
+    /// Keep the entries `keep` says yes to, with `explicit`, `values` and `attempts` following
+    /// their entries to their new places; the entries that went.
+    fn retain_entries(
+        &mut self,
+        keep: impl Fn(&(String, ErrorKind, String)) -> bool,
+    ) -> Vec<(String, ErrorKind, String)> {
+        let mut map = Vec::new();
+        let mut kept = 0;
+        let mut errors = Vec::new();
+        let mut gone = Vec::new();
+        for entry in std::mem::take(&mut self.errors) {
+            if keep(&entry) {
+                map.push(Some(kept));
+                errors.push(entry);
+                kept += 1;
+            } else {
+                map.push(None);
+                gone.push(entry);
+            }
+        }
+        self.errors = errors;
+        self.explicit = self
+            .explicit
+            .iter()
+            .filter_map(|at| map.get(*at).copied().flatten())
+            .collect();
+        for list in [&mut self.values, &mut self.attempts] {
+            *list = std::mem::take(list)
+                .into_iter()
+                .filter_map(|(at, v)| map.get(at).copied().flatten().map(|to| (to, v)))
+                .collect();
+        }
+        gone
     }
 
     /// [`details`](Self::details) with the refused value, where the rule recorded one (`unique`
@@ -297,23 +372,6 @@ impl ValidationErrors {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// Record the attempted value of every entry added since the set held `from` entries.
-    #[doc(hidden)]
-    pub fn stamp_shown(&mut self, from: usize, text: &str) {
-        for at in from..self.errors.len() {
-            self.shown.push((at, text.to_owned()));
-        }
-    }
-
-    /// The attempted value of entry `index` as text, where the rule recorded one.
-    #[must_use]
-    pub fn shown_at(&self, index: usize) -> Option<&str> {
-        self.shown
-            .iter()
-            .find(|(at, _)| *at == index)
-            .map(|(_, t)| t.as_str())
     }
 
     /// Record a failure for a column: `errors.add(Review::rating, "must be 1 to 5")`.
@@ -415,26 +473,7 @@ impl ValidationErrors {
     /// Drop the failures of `kind` filed under `name`: a graph's child is not blank on the
     /// foreign key its owner is about to give it (D235).
     pub(crate) fn forgive(&mut self, name: &str, kind: &ErrorKind) {
-        let mut kept = 0;
-        let mut explicit = Vec::new();
-        let mut shown = Vec::new();
-        let mut errors = Vec::new();
-        for (at, entry) in std::mem::take(&mut self.errors).into_iter().enumerate() {
-            if entry.0 == name && &entry.1 == kind {
-                continue;
-            }
-            if self.explicit.contains(&at) {
-                explicit.push(kept);
-            }
-            if let Some(t) = self.shown_at(at) {
-                shown.push((kept, t.to_owned()));
-            }
-            errors.push(entry);
-            kept += 1;
-        }
-        self.errors = errors;
-        self.explicit = explicit;
-        self.shown = shown;
+        self.retain_entries(|entry| !(entry.0 == name && &entry.1 == kind));
     }
 
     /// File a failure as is.
@@ -456,29 +495,10 @@ impl ValidationErrors {
     }
 
     fn delete_where(&mut self, matches: impl Fn(&str, &ErrorKind) -> bool) -> Vec<String> {
-        let mut gone = Vec::new();
-        let mut kept = 0;
-        let mut explicit = Vec::new();
-        let mut shown = Vec::new();
-        let mut errors = Vec::new();
-        for (at, entry) in std::mem::take(&mut self.errors).into_iter().enumerate() {
-            if matches(&entry.0, &entry.1) {
-                gone.push(entry.2);
-                continue;
-            }
-            if self.explicit.contains(&at) {
-                explicit.push(kept);
-            }
-            if let Some(t) = self.shown_at(at) {
-                shown.push((kept, t.to_owned()));
-            }
-            errors.push(entry);
-            kept += 1;
-        }
-        self.errors = errors;
-        self.explicit = explicit;
-        self.shown = shown;
-        gone
+        self.retain_entries(|entry| !matches(&entry.0, &entry.1))
+            .into_iter()
+            .map(|entry| entry.2)
+            .collect()
     }
 
     /// Rails `errors.full_messages_for(:title)`: the full messages of one column.
@@ -526,8 +546,11 @@ impl ValidationErrors {
         if other.explicit.contains(&index) {
             self.explicit.push(at);
         }
-        if let Some(t) = other.shown_at(index) {
-            self.shown.push((at, t.to_owned()));
+        if let Some((_, v)) = other.values.iter().find(|(i, _)| *i == index) {
+            self.values.push((at, v.clone()));
+        }
+        if let Some((_, v)) = other.attempts.iter().find(|(i, _)| *i == index) {
+            self.attempts.push((at, v.clone()));
         }
         true
     }
@@ -568,8 +591,10 @@ impl ValidationErrors {
         let base = self.errors.len();
         self.explicit
             .extend(other.explicit.iter().map(|i| i + base));
-        self.shown
-            .extend(other.shown.iter().map(|(i, t)| (i + base, t.clone())));
+        self.values
+            .extend(other.values.iter().map(|(i, v)| (i + base, v.clone())));
+        self.attempts
+            .extend(other.attempts.iter().map(|(i, v)| (i + base, v.clone())));
         self.errors.append(&mut other.errors);
     }
 

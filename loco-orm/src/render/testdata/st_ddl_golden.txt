@@ -240,9 +240,9 @@ type Bits { varying: false, length: None } p7 [lite] ERR bit string columns is n
 type Bits { varying: false, length: None } p7 [pg] bit
 literal Null(Text) [lite] NULL
 literal Null(Text) [pg] NULL
-literal Bool(true) [lite] TRUE
+literal Bool(true) [lite] 1
 literal Bool(true) [pg] TRUE
-literal Bool(false) [lite] FALSE
+literal Bool(false) [lite] 0
 literal Bool(false) [pg] FALSE
 literal I16(-3) [lite] -3
 literal I16(-3) [pg] -3

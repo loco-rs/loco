@@ -381,6 +381,8 @@ struct ModelArgs {
     default_eager: Vec<Ident>,
     /// `#[model(strict_loading_by_default)]` (Rails `self.strict_loading_by_default = true`, D1345).
     strict_by_default: bool,
+    /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`, D2114).
+    n_plus_one: bool,
     /// `#[model(params)]`: generate `<Model>Params`, the serde shape nested attributes take (D124).
     params: bool,
     /// `#[model(implicit_order = [a, b])]` / `[a, none]` (D162): the columns `first` and `last`
@@ -634,6 +636,7 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         default_load: Vec::new(),
         default_eager: Vec::new(),
         strict_by_default: false,
+        n_plus_one: false,
         params: false,
         implicit: Vec::new(),
         implicit_only: false,
@@ -743,6 +746,22 @@ fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
             }
             ("crate", Meta::NameValue(pair)) => out.krate = Some(crate_path(&pair.value)?),
             ("params", Meta::Path(_)) => out.params = true,
+            ("strict_loading_mode", Meta::NameValue(pair)) => match &pair.value {
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(mode),
+                    ..
+                }) if mode.value() == "n_plus_one_only" => out.n_plus_one = true,
+                Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(mode),
+                    ..
+                }) if mode.value() == "all" => out.n_plus_one = false,
+                _ => {
+                    return Err(Error::new(
+                        pair.value.span(),
+                        "`strict_loading_mode` takes \"all\" or \"n_plus_one_only\"",
+                    ))
+                }
+            },
             ("strict_loading_by_default", Meta::Path(_)) => out.strict_by_default = true,
             ("strict_loading_by_default", Meta::NameValue(pair)) => match &pair.value {
                 Expr::Lit(syn::ExprLit {
@@ -1950,6 +1969,20 @@ fn add_with(col: &Tokens, add: &Tokens, message: Option<String>) -> Tokens {
     }
 }
 
+/// `add`, then the refused value on the entry it added (Rails records `value:` in `errors.details`
+/// for `inclusion`, `exclusion`, `format`: `{error: :inclusion, value: "x"}`).
+fn add_valued(p: &Tokens, col: &Tokens, add: &Tokens) -> Tokens {
+    quote! {
+        let __bad = __r.is_some();
+        #add
+        if __bad {
+            if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                __e.with_last_value(__val);
+            }
+        }
+    }
+}
+
 /// The `message = ".."` of a rule that takes nothing else (`email(message = "..")`).
 fn message_only(meta: &Meta) -> Result<Option<String>> {
     let Meta::List(list) = meta else {
@@ -2268,6 +2301,13 @@ fn parse_validate(
                     Some(message) => quote! { __e.add_kind_with(#col, __k, #message); },
                     None => quote! { __e.add_kind(#col, __k); },
                 };
+                // Rails' numericality errors carry the number refused (`value:` in `errors.details`).
+                let record = quote! {
+                    if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                        __e.with_last_value(__val);
+                    }
+                };
+                let push = quote! { #push #record };
                 let check_kinds: Vec<&Tokens> = checks.iter().map(|c| &c.0).collect();
                 let check_bounds: Vec<&Tokens> = checks.iter().map(|c| &c.1).collect();
                 let missing = if allow_nil {
@@ -2284,6 +2324,7 @@ fn parse_validate(
                                 __e.add_kind(#col, #p::error::ErrorKind::In {
                                     count: ::std::format!("{}..{}", __range.start(), __range.end()),
                                 });
+                                #record
                             }
                         }
                     }
@@ -2371,7 +2412,7 @@ fn parse_validate(
                     bounds[at] = quote!(::core::option::Option::Some(&(#value)));
                 }
                 let [min, max] = bounds;
-                let add = add_with(&col, &add, message);
+                let add = add_valued(&p, &col, &add_with(&col, &add, message));
                 match digits {
                     Some(d) if text => {
                         let ty_text = ty.to_token_stream().to_string().replace(' ', "");
@@ -2397,7 +2438,7 @@ fn parse_validate(
                     ));
                 }
                 let message = message_only(&meta)?;
-                let add = add_with(&col, &add, message);
+                let add = add_valued(&p, &col, &add_with(&col, &add, message));
                 let func = format_ident!("{}", name);
                 quote! { let __r = #p::validate::#func(__v.map(::std::string::String::as_str)); #add }
             }
@@ -2447,6 +2488,11 @@ fn parse_validate(
                     }
                 };
                 let add = add_with(&col, &add, message.clone());
+                let add = if name == "custom" {
+                    add
+                } else {
+                    add_valued(&p, &col, &add)
+                };
                 match name.as_str() {
                     "inclusion" => {
                         quote! { let __r = #p::validate::inclusion(__v, &(#value)); #add }
@@ -2491,13 +2537,36 @@ fn parse_validate(
         .into_iter()
         .filter(|(_, _, name)| name != "on")
         .map(|(stmt, query, name)| Rule {
-            stmt: match &gate {
-                Some(gate) => quote! { if #gate { #stmt } },
-                None => stmt,
+            // What `%{value}` reads in a message: the attribute's value, for every entry the rule adds.
+            stmt: {
+                let stmt = quote! {
+                    {
+                        let __from = __e.len();
+                        #stmt
+                        if __e.len() > __from {
+                            if let ::core::option::Option::Some(__val) = #p::__private::unique_value::<Self>(__d, #p::validate::column_name(#col)) {
+                                __e.attempted_since(__from, &__val);
+                            }
+                        }
+                    }
+                };
+                stmt
             },
             query,
             name,
             contexts: contexts.clone(),
+        })
+        .map(|rule: Rule| Rule {
+            stmt: match &gate {
+                Some(gate) => {
+                    let stmt = &rule.stmt;
+                    quote! { if #gate { #stmt } }
+                }
+                None => rule.stmt,
+            },
+            query: rule.query,
+            name: rule.name,
+            contexts: rule.contexts,
         })
         .collect())
 }
@@ -3814,6 +3883,8 @@ struct Generator<'a> {
     default_load: Vec<Ident>,
     default_eager: Vec<Ident>,
     strict_by_default: bool,
+    /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`, D2114).
+    n_plus_one: bool,
     implicit: Vec<Ident>,
     implicit_only: bool,
     no_record_timestamps: bool,
@@ -3892,7 +3963,8 @@ impl<'a> Generator<'a> {
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
             default_eager: args.default_eager.clone(),
-            strict_by_default: args.strict_by_default,
+            strict_by_default: args.strict_by_default && !args.n_plus_one,
+            n_plus_one: args.strict_by_default && args.n_plus_one,
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
@@ -5265,20 +5337,6 @@ impl<'a> Generator<'a> {
         };
         let validated = self.has_rules().then(|| {
             let ctx_enum = self.context_enum_name();
-            // The attempted value of a rule that failed, for the `%{value}` of a message catalog.
-            let stamp = |stmt: &Tokens, query: bool| -> Tokens {
-                if query {
-                    return stmt.clone();
-                }
-                quote! {
-                    let __from = __e.len();
-                    #stmt
-                    if __e.len() > __from {
-                        use #krate::validate::{ShowDisplay as _, ShowNothing as _};
-                        __e.stamp_shown(__from, &(&#krate::validate::Probe(__v)).shown());
-                    }
-                }
-            };
             let blocks_of = |query: bool| -> Vec<Tokens> {
                 self.fields
                     .iter()
@@ -5287,7 +5345,7 @@ impl<'a> Generator<'a> {
                     .map(|f| {
                         let ident = &f.ident;
                         let rules = f.rules.iter().filter(|r| r.query == query).map(|r| {
-                            let stmt = &stamp(&r.stmt, r.query);
+                            let stmt = &r.stmt;
                             if r.contexts.is_empty() {
                                 stmt.clone()
                             } else {
@@ -5329,7 +5387,7 @@ impl<'a> Generator<'a> {
                     let ident = &f.ident;
                     let rules = f.rules.iter().map(|r| {
                         let stmt = &r.stmt;
-                        let stmt = &stamp(stmt, r.query);
+                        let stmt = stmt;
                         let body = if r.contexts.is_empty() {
                             stmt.clone()
                         } else {
@@ -7561,6 +7619,15 @@ impl<'a> Generator<'a> {
                     }
                 }
 
+                impl __ser_head for #p::LooseMark {
+                    fn __ser<S: #p::serde::ser::SerializeMap>(
+                        _value: &<Self as #p::Load<#model>>::Value,
+                        _map: &mut S,
+                    ) -> ::core::result::Result<(), S::Error> {
+                        ::core::result::Result::Ok(())
+                    }
+                }
+
                 /// Every loaded thing of a load list, as fields.
                 #[doc(hidden)]
                 pub trait __ser_set: #p::LoadSet<#model> {
@@ -9430,8 +9497,31 @@ impl<'a> Generator<'a> {
         });
         let normalize_impl = (!normalize_fns.is_empty())
             .then(|| quote! { impl #model { #(#normalize_fns)* } #(#normalize_cmp)* });
+        // `strict_loading_by_default` with `strict_loading_mode = "n_plus_one_only"` (D2114): a plain
+        // record lazy-loads, and the rows a `has_many` reads come back strict (`NPlusOneRecord`).
+        // The inherent methods shadow `Record`'s, so the mode applies to `row.related(..)` of the model.
+        let n_plus_one_impl = self.n_plus_one.then(|| {
+            quote! {
+                impl #model {
+                    /// The mode's `related`: reads any association; a collection comes back strict.
+                    pub fn related<R>(&self, relation: R) -> <R::Card as #krate::__private::Cardinality>::RowsInN<R>
+                    where
+                        R: #krate::__private::Relation<Source = #model>,
+                    {
+                        #krate::__private::NPlusOneRecord(self).related(relation)
+                    }
+
+                    /// Rails `strict_loading?`: a row of this model is strict-loading (`n_plus_one_only`).
+                    #[must_use]
+                    pub const fn is_strict_loading(&self) -> bool {
+                        true
+                    }
+                }
+            }
+        });
         quote! {
             #normalize_impl
+            #n_plus_one_impl
             #(#tokens)*
 
             #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
@@ -10816,6 +10906,13 @@ impl<'a> Generator<'a> {
                         Self(self.0.clear_change(column))
                     }
 
+                    /// Keep every value in memory and drop all pending writes
+                    /// (`clear_changes_information`).
+                    #[must_use]
+                    pub fn clear_changes(self) -> Self {
+                        Self(self.0.clear_changes())
+                    }
+
                     /// Drop every pending change (`restore_attributes`).
                     #[must_use]
                     pub fn restore_all(self) -> Self {
@@ -10914,6 +11011,23 @@ impl<'a> Generator<'a> {
         let loaded = &self.loaded;
         let loaded_name = loaded.to_string();
         let mut accessors = Vec::new();
+        // `reload` reads by key: a keyless model has none (Rails: no primary key, no reload).
+        let reload_impl = self.has_key().then(|| {
+            quote! {
+            impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                /// Rails `reload`: the row read again. The strict-loading mark stays and what was
+                /// preloaded goes (Rails clears the association cache), so the record comes back
+                /// strict with nothing loaded.
+                pub async fn reload<E: #p::Executor>(
+                    &self,
+                    db: &E,
+                ) -> #p::Result<#loaded<(#p::StrictMark, ())>> {
+                    let fresh = <#model as #p::Record>::reload(&self.model, db).await?;
+                    ::core::result::Result::Ok(#loaded { model: fresh, values: ((), ()) })
+                }
+            }
+            }
+        });
 
         for relation in self.relations {
             let name = &relation.name;
@@ -11124,6 +11238,12 @@ impl<'a> Generator<'a> {
                     #loaded { model: self.model, values: ((), self.values) }
                 }
 
+                /// This record with strict loading switched off (Rails `strict_loading!(false)`, D2114).
+                #[must_use]
+                pub fn strict_loading_off(self) -> #loaded<(#p::LooseMark, L)> {
+                    #loaded { model: self.model, values: ((), self.values) }
+                }
+
                 /// This record in `strict_loading!(mode: :n_plus_one_only)` (D1907).
                 #[must_use]
                 pub fn strict_loading_n_plus_one(self) -> #p::NPlusOneRecord<Self> {
@@ -11161,6 +11281,8 @@ impl<'a> Generator<'a> {
 
                 #(#accessors)*
             }
+
+            #reload_impl
         }
     }
 

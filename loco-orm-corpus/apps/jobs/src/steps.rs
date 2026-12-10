@@ -607,6 +607,7 @@ async fn j22(db: &Db) -> Value {
         .filter(Job::run_at.le(now()))
         .change()
         .status("ready".to_string())
+        .touch()
         .update_all(db)
         .await
         .unwrap();
@@ -623,6 +624,7 @@ async fn j23(db: &Db) -> Value {
         .change()
         .status("ready".to_string())
         .run_at(now())
+        .touch()
         .update_all(db)
         .await
         .unwrap();
@@ -917,6 +919,7 @@ async fn j29(db: &Db) -> Value {
         .filter(Job::finished_at.lt(now() - chrono::Duration::days(30)))
         .change()
         .status("discarded".to_string())
+        .touch()
         .update_all(db)
         .await
         .unwrap();
