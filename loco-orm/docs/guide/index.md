@@ -379,10 +379,9 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 
 | 537 | [`normalizes` with `apply_to_nil` (XA, D2001)](writes.md#537-normalizes-with-apply_to_nil-xa-d2001) | writes |
 
-| 531 | [Function and sequence defaults: `default_function` (XB, D2103)](models-and-types.md#531-function-and-sequence-defaults-default_function-xb-d2103) | models-and-types |
+| 540 | [Function and sequence defaults: `default_function` (XB, D2103)](models-and-types.md#540-function-and-sequence-defaults-default_function-xb-d2103) | models-and-types |
 
-| 537 | [Constraint names are Rails' (XC, D1934)](migrations.md#537-constraint-names-are-rails-xc-d1934) | migrations |
-| 538 | [`references` types and `change_column` nullability (XC, D2203, D2204)](migrations.md#538-references-types-and-change_column-nullability-xc-d2203-d2204) | migrations |
+| 541 | [`references` types and `change_column` nullability (XC, D2203, D2204)](migrations.md#541-references-types-and-change_column-nullability-xc-d2203-d2204) | migrations |
 | 539 | [`dependent = delete` on a polymorphic reference (XC, D2202)](associations-loading.md#539-dependent--delete-on-a-polymorphic-reference-xc-d2202) | associations-loading |
 
-| 537 | [Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)](callbacks-and-validations.md#537-saved-changes-inherited-and-skipped-callbacks-destroy-order-xi-d1925) | callbacks-and-validations |
+| 542 | [Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)](callbacks-and-validations.md#542-saved-changes-inherited-and-skipped-callbacks-destroy-order-xi-d1925) | callbacks-and-validations |

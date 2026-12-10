@@ -749,7 +749,7 @@ arounds that began run innermost first (D1848, D1917).
 `in_range`, and only an inclusive range is offered. `#[validate(presence, when = f)]` / `unless = f` is `if:` / `unless:`:
 `f: fn(&Draft<Self>) -> bool` gates every rule of the field (`if` is a keyword too).
 
-## 537. Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)
+## 542. Saved changes, inherited and skipped callbacks, destroy order (XI, D1925)
 
 **Saved changes.** `after_create_changes`, `after_update_changes` and `after_save_changes` take a second argument, the
 `SavedChanges` of the write (Rails `saved_change_to_<attr>?`, `saved_change_to_<attr>`, `attribute_before_last_save`,
