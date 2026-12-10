@@ -480,3 +480,99 @@ async fn adapters__postgresql__array__test_assigning_valid_pg_array_literal() {
     }
     assign_string("{1,2,3}", ["L338", "L339", "L340", "L341"]).await;
 }
+
+/// All the columns `array_test.rb` creates.
+#[model(table = "pg_arrays")]
+pub struct PgArrayFull {
+    pub id: Id<PgArrayFull>,
+    pub tags: Option<Vec<Option<String>>>,
+    pub ratings: Option<Vec<i32>>,
+    pub datetimes: Option<Vec<NaiveDateTime>>,
+    pub hstores: Option<loco_orm::pg::HstoreArray>,
+    pub decimals: Option<Vec<loco_orm::Decimal>>,
+    pub timestamps: Option<Vec<NaiveDateTime>>,
+}
+
+async fn setup_full(cx: &Cx) {
+    raw::execute("CREATE EXTENSION IF NOT EXISTS hstore")
+        .run(cx.db())
+        .await
+        .unwrap();
+    raw::execute(
+        "CREATE TABLE pg_arrays (id bigserial PRIMARY KEY, tags character varying(255)[], \
+         ratings integer[], datetimes timestamp[], hstores hstore[], \
+         decimals numeric(10,2)[] DEFAULT '{}', timestamps timestamp(6)[] DEFAULT '{}')",
+    )
+    .run(cx.db())
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_where_by_attribute_with_array() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    setup_full(&cx).await;
+    let tags = vec![Some("black".to_owned()), Some("blue".to_owned())];
+    PgArrayFull::new()
+        .tags(Some(tags.clone()))
+        .decimals(Some(Vec::new()))
+        .timestamps(Some(Vec::new()))
+        .create(cx.db())
+        .await
+        .unwrap();
+    let found = PgArrayFull::filter(PgArrayFull::tags.eq(tags))
+        .take(cx.db())
+        .await
+        .unwrap();
+    check(
+        "L347",
+        &found.as_ref().map(loco_orm_conformance::ser::record),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__array__test_mutate_value_in_array() {
+    if rails_skipped() {
+        return;
+    }
+    use loco_orm::pg::{Hstore, HstoreArray};
+    let cx = Cx::isolated(&[]).await;
+    setup_full(&cx).await;
+    let x = PgArrayFull::new()
+        .hstores(Some(HstoreArray::of([
+            Hstore::new().with("a", "a"),
+            Hstore::new().with("b", "b"),
+        ])))
+        .decimals(Some(Vec::new()))
+        .timestamps(Some(Vec::new()))
+        .create(cx.db())
+        .await
+        .unwrap();
+    // `x.hstores.first["a"] = "c"`: the first store's value changes in place.
+    let mut stores = x.hstores.clone().unwrap();
+    if let Some(Some(first)) = stores.0.first_mut() {
+        first.0.insert("a".to_owned(), Some("c".to_owned()));
+    }
+    let x = x
+        .change()
+        .hstores(Some(stores))
+        .update(cx.db())
+        .await
+        .unwrap();
+    let x = x.reload(cx.db()).await.unwrap();
+    let stores: Vec<Option<serde_json::Value>> = x
+        .hstores
+        .as_ref()
+        .map(|h| {
+            h.0.iter()
+                .map(|s| s.as_ref().map(|s| serde_json::json!(s.0)))
+                .collect()
+        })
+        .unwrap_or_default();
+    check("L296", &stores);
+    // `assert_not_predicate x, :changed?`
+    check("L297", &x.change().is_changed());
+}
