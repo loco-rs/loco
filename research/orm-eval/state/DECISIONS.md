@@ -2143,3 +2143,5 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D785 | IN | columns_for_distinct helper | decisions/D785.md |
 | D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
 | D1706 | CM | kpi12_distinct: page.distinct_on in four contexts after merging IN D786 | decisions/D1706.md |
+| D1707 | CM | kpi12_elock: lock/violation/race/pool/schema E cells | decisions/D1707.md |
+| D1708 | CM | kpi12_efault: connection fault E cells via proxy | decisions/D1708.md |

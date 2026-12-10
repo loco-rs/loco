@@ -8293,6 +8293,19 @@ returns to the pool, and `check_schema` reports `DriftKind::MissingTable` for a 
 `delete_all` needs `.all_rows()`, and an update to the value a record already holds sends nothing, so it touches nothing.
 
 
+### 339.2 Typed faults, lock errors and native enums across contexts (CM, D1705-D1708)
+
+The error a caller sees is a typed `Error` variant, never a message to match on. Measured on
+PostgreSQL and SQLite (tests `kpi12_elock`, `kpi12_efault`): a deadlock is `Deadlock`, a failed
+serialisable transaction `SerializationFailure` (both retryable), a lock wait over the limit
+`LockTimeout`, a statement over `statement_timeout` `StatementTimeout` (not retryable), an
+exhausted pool `PoolTimeout`, a closed pool `PoolClosed`, a write on a read-only session
+`ReadOnly`, and a cut connection `ConnectionLost { phase }` where `BeforeSend` and `InTransaction`
+are safe to retry and `AutocommitWrite` and `Commit` leave the outcome unknown. SQLite maps both
+`SQLITE_BUSY` and `SQLITE_BUSY_SNAPSHOT` to `LockTimeout`; only the first is helped by a longer
+`busy_timeout`. `#[db_enum(native = "type")]` and `Vec<T>` columns round-trip on PostgreSQL
+(`kpi12_types`), and `distinct_on` is `Unsupported` on SQLite (`kpi12_distinct`).
+
 ## 232. Ordering groups, and the model-level shortcuts
 
 A grouped query orders its groups by a grouped column or by an aggregate, with the same
