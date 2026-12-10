@@ -862,6 +862,7 @@ let (book, (author, ())) = first.into_parts();   // the Book, and what was loade
 | `query.with(R)` | load for every row |
 | `R.with(nested)` | nested load |
 | `R.filter(c)`, `R.order_by(o)`, `R.with_deleted()`; `Query::limit_per(partition, order, n)` for a newest-n-per-parent read | refine what `with` loads |
+| `R.filter(c)`, `R.order_by(o)`, `R.limit_per_parent(n)` (planned, deferred: eager-load-options), `R.with_deleted()` (querying §115) | refine what `with` loads |
 | `R.any(c)`, `R.exists()`, `R.missing()` | a condition on the source model: some related row matches, some exists, none exists |
 | `query.join(R)`, `.left_join(R)`, `.join_as::<Alias, _, _>(condition)` | join |
 | `Model::query().with(R).preload(rows, db)` | wrap rows already in hand as loaded values, one statement per relation (Rails `Preloader`) |
