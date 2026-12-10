@@ -617,3 +617,65 @@ async fn adapter__test_queries_containing_sql_fragments_do_not_allow_retries() {
         check("L793", &f);
     }
 }
+
+/// Rails `remote_disconnect`: end the server backend of `conn` from another connection.
+async fn remote_disconnect(db: &loco_orm::Db, conn: &loco_orm::Connection) {
+    let pid = raw::query::<(i32,)>("SELECT pg_backend_pid()")
+        .one(conn)
+        .await
+        .unwrap()
+        .0;
+    raw::query::<(bool,)>("SELECT pg_terminate_backend($1)")
+        .bind(pid)
+        .one(db)
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+}
+
+#[tokio::test]
+async fn adapter__test_querying_after_a_failed_non_retryable_query_restores_and_succeeds() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&["posts", "authors", "author_addresses"]).await;
+    let db = cx.db();
+    let conn = db.acquire().await.unwrap();
+    Post::query().first(&conn).await.unwrap();
+    remote_disconnect(db, &conn).await;
+    let r = raw::execute("INSERT INTO posts(title, body) VALUES ('foo', 'bar')")
+        .run(&conn)
+        .await;
+    check_err("L731", &r);
+    let post = Post::query().first(db).await.unwrap();
+    check("L735", &post.unwrap());
+    check("L736", &db.ping().await.is_ok());
+}
+
+/// `execute("SELECT 1", allow_retry: true)` after the server killed the connection: the statement runs on a new one.
+#[tokio::test]
+async fn adapter__test_execute_is_retryable() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&["posts"]).await;
+    let db = cx.db();
+    let conn = db.acquire().await.unwrap();
+    let initial = raw::query::<(i32,)>("SELECT pg_backend_pid()")
+        .one(&conn)
+        .await
+        .unwrap()
+        .0;
+    remote_disconnect(db, &conn).await;
+    let retried = db
+        .with_raw_connection(Some(Retry::times(1)), || async {
+            raw::query::<(i32,)>("SELECT pg_backend_pid()")
+                .one(db)
+                .await
+                .map(|r| r.0)
+        })
+        .await
+        .unwrap();
+    // `assert_not_equal initial_connection_id, connection_id_from_server`: Rails records the new id; a process id is volatile.
+    check("L908", &(retried != initial));
+}
