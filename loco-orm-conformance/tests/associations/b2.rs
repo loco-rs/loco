@@ -69,16 +69,19 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_to
     let topic = BTopic::new().title("topic").create(&tx).await.unwrap();
     check("L775", &replies_count(topic.id, &tx).await);
     check("L776", &after_touch_called(*topic.id.get()));
-    let reply = BReply::new()
-        .title("blah!")
-        .parent_title("topic")
-        .type_("Reply")
-        .create(&tx)
+    // `Reply.create!(topic_with_primary_key: topic)`: the parent is given as a record, so its
+    // `after_touch` runs (Rails `target.increment!(touch:)` on a loaded target, D3100).
+    let reply = Graph::create(BReply::new().title("blah!").type_("Reply"))
+        .belongs_to(BReply::topic_with_primary_key, Graph::of(&topic))
+        .save(&tx)
         .await
         .unwrap();
     check("L780", &replies_count(topic.id, &tx).await);
     check("L781", &after_touch_called(*topic.id.get()));
-    reply.delete(&tx).await.unwrap();
+    reply
+        .delete_with(BReply::topic_with_primary_key, &topic, &tx)
+        .await
+        .unwrap();
     check("L785", &replies_count(topic.id, &tx).await);
     check("L786", &after_touch_called(*topic.id.get()));
 }

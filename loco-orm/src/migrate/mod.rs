@@ -66,7 +66,7 @@ pub use schema::{
 };
 pub use schema_migration::SchemaMigration;
 pub use tasks::{
-    CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile,
+    CreateReport, DatabaseTasks, DbConfig, EnvConfigs, MigrateOptions, MigrateOutcome, SchemaFile,
     SchemaFormat, TaskMessage,
 };
 
@@ -475,10 +475,15 @@ struct Planned {
 }
 
 /// Resolve and render one migration's operations against the catalog.
+///
+/// `before` is the catalog from before the migration when it is run down: a foreign key a
+/// `remove_foreign_key` took out is restored under the name it had (Rails' revert re-adds the
+/// constraint it found), not the name its columns derive today.
 fn plan_entry(
     entry: &Entry,
     ops: &[Op],
     catalog: &mut catalog::Catalog,
+    before: Option<&catalog::Catalog>,
     dialect: Dialect,
 ) -> Result<Vec<Planned>> {
     let mut out = Vec::with_capacity(ops.len());
@@ -497,6 +502,14 @@ fn plan_entry(
                 data.push((statements.len(), found.clone()));
                 continue;
             }
+            let restored;
+            let step = match (step, before) {
+                (DdlOp::AddForeignKey(fk), Some(before)) => {
+                    restored = before.restored_foreign_key(fk);
+                    restored.as_ref().unwrap_or(step)
+                }
+                _ => step,
+            };
             let resolved = catalog.resolve(step, dialect).map_err(|e| match e {
                 Error::Configuration(message) => Error::Configuration(format!(
                     "migration {} {}: {message}",

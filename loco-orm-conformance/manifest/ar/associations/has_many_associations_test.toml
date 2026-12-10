@@ -1087,7 +1087,7 @@ area = "associations"
 ruby = "test_new_aliased_to_build"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 
@@ -1098,7 +1098,7 @@ area = "associations"
 ruby = "test_build"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 
@@ -1109,7 +1109,7 @@ area = "associations"
 ruby = "test_collection_size_after_building"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 
@@ -1164,7 +1164,7 @@ area = "associations"
 ruby = "test_build_many"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 
@@ -1197,7 +1197,7 @@ area = "associations"
 ruby = "test_build_via_block"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 
@@ -1208,7 +1208,7 @@ area = "associations"
 ruby = "test_build_many_via_block"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R17)"
+status = "port"
 decision = "D115"
 tags = ["was:na(R18)"]
 

@@ -48,6 +48,7 @@ Hash = "serde_json::Value | Json<T>"
 # D1956: a server warning raised under db_warnings_action :raise (pg adapter warnings rows).
 "ActiveRecord::SQLWarning" = "Error::Warning"
 "ActiveRecord::ConnectionNotDefined" = "Error::Configuration"
+"ActiveRecord::MultiparameterAssignmentErrors" = "Error::MultiparameterAssignment"
 # D1957: a failed query assertion (assert_queries_count / _match, assertions/query_assertions_test.rb): the `Err` of loco_orm::query_assertions::check_*.
 "Minitest::Assertion" = "QueryAssertion::Failed"
 "ActiveRecord::CheckViolation" = "Error::CheckViolation"
