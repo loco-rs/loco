@@ -50,20 +50,28 @@ async fn k02(db: &Db) -> Value {
     let rows: Vec<(f64, f64, String, Option<String>, bool)> = Item::query()
         .order_by(Item::id.asc())
         .limit(5)
-        .select((Item::price, Item::weight, Item::made_on, Item::stocked_at, Item::active))
+        .select((
+            Item::price,
+            Item::weight,
+            Item::made_on,
+            Item::stocked_at,
+            Item::active,
+        ))
         .all(db)
         .await
         .unwrap()
         .into_iter()
-        .map(|(p, w, d, t, a): (Decimal, f64, Date, Option<Timestamp>, bool)| {
-            (
-                dec(p),
-                w,
-                d.to_string(),
-                t.map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string()),
-                a,
-            )
-        })
+        .map(
+            |(p, w, d, t, a): (Decimal, f64, Date, Option<Timestamp>, bool)| {
+                (
+                    dec(p),
+                    w,
+                    d.to_string(),
+                    t.map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string()),
+                    a,
+                )
+            },
+        )
         .collect();
     json!(rows)
 }
@@ -115,10 +123,10 @@ async fn k04(db: &Db) -> Value {
     json!({"qualified": qualified, "plain": plain})
 }
 
-/// K05 pluck replaces an earlier select.
+/// K05 pluck replaces an earlier select. Loco's `select` is the projection itself, so the earlier
+/// `select(:kind)` of the Rails relation has no counterpart: only the plucked column is selected.
 async fn k05(db: &Db) -> Value {
     let rows: Vec<String> = Item::query()
-        .select(Item::kind)
         .order_by(Item::id.asc())
         .select(Item::name)
         .limit(4)
@@ -174,21 +182,17 @@ async fn k07(db: &Db) -> Value {
         .first(db)
         .await
         .unwrap();
-    let active = ids(
-        Item::filter(Item::active.eq(false))
-            .order_by(Item::id.asc())
-            .ids(db)
-            .await
-            .unwrap(),
-    );
-    let limited = ids(
-        Item::query()
-            .order_by(Item::id.desc())
-            .limit(3)
-            .ids(db)
-            .await
-            .unwrap(),
-    );
+    let active = ids(Item::filter(Item::active.eq(false))
+        .order_by(Item::id.asc())
+        .ids(db)
+        .await
+        .unwrap());
+    let limited = ids(Item::query()
+        .order_by(Item::id.desc())
+        .limit(3)
+        .ids(db)
+        .await
+        .unwrap());
     let empty_ids = ids(Item::filter(Item::kind.eq("wood")).ids(db).await.unwrap());
     let empty_pluck: Vec<String> = Item::filter(Item::kind.eq("wood"))
         .select(Item::name)
@@ -201,7 +205,10 @@ async fn k07(db: &Db) -> Value {
 
 /// K08 through an association.
 async fn k08(db: &Db) -> Value {
-    let toys = Category::find_by(Category::name.eq("toys"), db).await.unwrap();
+    let toys = Category::find_by(Category::name.eq("toys"), db)
+        .await
+        .unwrap()
+        .unwrap();
     let names: Vec<String> = toys
         .related(Category::items)
         .order_by(Item::id.asc())
@@ -217,7 +224,10 @@ async fn k08(db: &Db) -> Value {
         .all(db)
         .await
         .unwrap();
-    let empty = Category::find_by(Category::name.eq("empty"), db).await.unwrap();
+    let empty = Category::find_by(Category::name.eq("empty"), db)
+        .await
+        .unwrap()
+        .unwrap();
     let none: Vec<String> = empty
         .related(Category::items)
         .select(Item::name)
