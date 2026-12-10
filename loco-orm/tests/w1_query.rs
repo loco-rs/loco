@@ -129,8 +129,8 @@ fn snapshots() {
                 .offset(20)
                 .to_sql(d)
         },
-        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" WHERE ("w1_books"."year" >= ? AND "w1_books"."views" > ?) OR "w1_books"."year" < ? OR "w1_books"."views" >= ? ORDER BY "w1_books"."year" DESC, "w1_books"."id" ASC LIMIT ? OFFSET ?"#,
-        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" WHERE ("w1_books"."year" >= $1 AND "w1_books"."views" > $2) OR "w1_books"."year" < $3 OR "w1_books"."views" >= $4 ORDER BY "w1_books"."year" DESC, "w1_books"."id" ASC LIMIT $5 OFFSET $6"#,
+        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" WHERE (("w1_books"."year" >= ? AND "w1_books"."views" > ?) OR "w1_books"."year" < ? OR "w1_books"."views" >= ?) ORDER BY "w1_books"."year" DESC, "w1_books"."id" ASC LIMIT ? OFFSET ?"#,
+        r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" WHERE (("w1_books"."year" >= $1 AND "w1_books"."views" > $2) OR "w1_books"."year" < $3 OR "w1_books"."views" >= $4) ORDER BY "w1_books"."year" DESC, "w1_books"."id" ASC LIMIT $5 OFFSET $6"#,
     );
     snap(
         "Cond::all_of / any_of",
@@ -202,8 +202,8 @@ fn snapshots() {
                 .filter(Book::author_id.eq(Author::id));
             Author::filter(exists(has_recent) | not_exists(has_any)).to_sql(d)
         },
-        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" WHERE EXISTS(SELECT 1 FROM "w1_books" WHERE "w1_books"."author_id" = "w1_authors"."id" AND "w1_books"."year" >= ?) OR (NOT EXISTS(SELECT 1 FROM "w1_books" WHERE "w1_books"."author_id" = "w1_authors"."id"))"#,
-        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" WHERE EXISTS(SELECT 1 FROM "w1_books" WHERE "w1_books"."author_id" = "w1_authors"."id" AND "w1_books"."year" >= $1) OR (NOT EXISTS(SELECT 1 FROM "w1_books" WHERE "w1_books"."author_id" = "w1_authors"."id"))"#,
+        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" WHERE (EXISTS(SELECT 1 FROM "w1_books" WHERE "w1_books"."author_id" = "w1_authors"."id" AND "w1_books"."year" >= ?) OR (NOT EXISTS(SELECT 1 FROM "w1_books" WHERE "w1_books"."author_id" = "w1_authors"."id")))"#,
+        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" WHERE (EXISTS(SELECT 1 FROM "w1_books" WHERE "w1_books"."author_id" = "w1_authors"."id" AND "w1_books"."year" >= $1) OR (NOT EXISTS(SELECT 1 FROM "w1_books" WHERE "w1_books"."author_id" = "w1_authors"."id")))"#,
     );
     snap(
         "union / union_all of queries, arms keep their order and limit",

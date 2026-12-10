@@ -682,16 +682,6 @@ pub(crate) fn condition<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     }
 }
 
-/// An operand of a binary operator: a `none` side of an `OR` is the bare `1=0` (Arel's `WhereClause#or` writes
-/// `(x OR 1=0)`; the parentheses of `(1=0)` are the ones a lone string condition gets).
-fn operand_expr<D: SqlDialect, S: Sink>(node: &Node, op: BinOp, out: &mut S) -> R {
-    if op == BinOp::Or && matches!(node, Node::NoRows) {
-        out.push("1=0");
-        return Ok(());
-    }
-    expr::<D, S>(node, out)
-}
-
 pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
     let dialect = D::DIALECT;
     match node {
@@ -773,15 +763,31 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
             )
         }
+        // A `none` side of an `OR` is the bare `1=0` (Arel's `WhereClause#or` writes `(x OR 1=0)`; the
+        // parentheses of `(1=0)` are the ones a lone string condition gets).
+        Node::Binary(left, BinOp::Or, right)
+            if matches!(**left, Node::NoRows) || matches!(**right, Node::NoRows) =>
+        {
+            let side = |n: &Node, o: &mut S| {
+                if matches!(n, Node::NoRows) {
+                    o.push("1=0");
+                    Ok(())
+                } else {
+                    expr::<D, S>(n, o)
+                }
+            };
+            binary(
+                out,
+                Op::Or,
+                (prec::<D>(left), |o: &mut S| side(left, o)),
+                (prec::<D>(right), |o: &mut S| side(right, o)),
+            )
+        }
         Node::Binary(left, op, right) => binary(
             out,
             bin_op(*op),
-            (prec::<D>(left), |o: &mut S| {
-                operand_expr::<D, S>(left, *op, o)
-            }),
-            (prec::<D>(right), |o: &mut S| {
-                operand_expr::<D, S>(right, *op, o)
-            }),
+            (prec::<D>(left), |o: &mut S| expr::<D, S>(left, o)),
+            (prec::<D>(right), |o: &mut S| expr::<D, S>(right, o)),
         ),
         Node::Not(inner) => {
             out.push("NOT ");

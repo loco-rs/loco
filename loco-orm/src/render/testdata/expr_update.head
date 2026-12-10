@@ -153,7 +153,7 @@
 76 Sqlite ERR configuration Configuration("function called without an argument")
 76 Postgres ERR configuration Configuration("function called without an argument")
 77 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-77 Postgres OK UPDATE "we""ird" SET "n" = left(NOT $1, length($2)) = $3 AND CAST($4 AS integer[]) WHERE COUNT(DISTINCT (TRUE) IS NOT DISTINCT FROM (COUNT(*))) OR ($5 BETWEEN $6 AND "posts"."title") < CAST($7 AS boolean[]) RETURNING "c""d" | [Time(21:05:06), Text("a"), Text("a"), Null(Text), Text("a"), Uuid(00000000-0000-0000-bbbf-860dc1c54c4f), Text("{}")] | [] false
+77 Postgres OK UPDATE "we""ird" SET "n" = left(NOT $1, length($2)) = $3 AND CAST($4 AS integer[]) WHERE (COUNT(DISTINCT (TRUE) IS NOT DISTINCT FROM (COUNT(*))) OR ($5 BETWEEN $6 AND "posts"."title") < CAST($7 AS boolean[])) RETURNING "c""d" | [Time(21:05:06), Text("a"), Text("a"), Null(Text), Text("a"), Uuid(00000000-0000-0000-bbbf-860dc1c54c4f), Text("{}")] | [] false
 78 Sqlite OK UPDATE "users" SET "c""d" = ((*) IS NULL) * "we""ird", "title" = length("s"."t"."n") WHERE substr(substr("s"."t"."n", ? - length(?)) = ?, ?, length(?)) = ? | [I32(0), Text("ü🦀"), Text("ü🦀"), I32(1), Text("ü🦀"), Text("ü🦀")] | [] false
 78 Postgres OK UPDATE "users" SET "c""d" = ((*) IS NULL) * "we""ird", "title" = length("s"."t"."n") WHERE left(right("s"."t"."n", length($1)) = $2, length($3)) = $4 | [Text("ü🦀"), Text("ü🦀"), Text("ü🦀"), Text("ü🦀")] | [] false
 79 Sqlite OK UPDATE "posts" SET  WHERE substr((? = (FALSE)) LIKE ("we""ird"."id" BETWEEN (*) AND ?), ?, length(?)) = ? RETURNING "title" | [Null(Integer), Text(""), I32(1), Text("a"), Text("a")] | [] false
