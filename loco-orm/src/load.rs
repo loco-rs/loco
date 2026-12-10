@@ -1841,6 +1841,88 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
     }
 }
 
+/// The number of rows a has_many relation reaches from each parent, loaded next to the parents
+/// by [`Query::with_count`] (SPEC §5.3): one statement per chunk of parents, whatever the
+/// number of parents, and a parent with no related row counts `0`.
+///
+/// The statement reads the parents' key and a correlated `(SELECT COUNT(*) ..)` over the
+/// relation's own links, so a scoped, `through`, polymorphic or composite-key relation is
+/// counted by the same rules as [`RelationOps::related_count`].
+#[doc(hidden)]
+pub struct WithCount<R: Relation>(PhantomData<fn() -> R>);
+
+impl<R: Relation> WithCount<R> {
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn new() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<R: Relation> Default for WithCount<R> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<R: Relation> Clone for WithCount<R> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<R: Relation> Copy for WithCount<R> {}
+
+impl<R: Relation> Load<R::Source> for WithCount<R> {
+    type Value = i64;
+    fn load<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<i64>>> + Send {
+        async move {
+            let hops = R::hops();
+            let first = hops.first().ok_or_else(no_decoder)?;
+            let decode = first.key.ok_or_else(no_decoder)?;
+            let keys: Vec<Option<String>> = parents
+                .iter()
+                .map(|parent| R::source_key(parent).map(|key| format!("{:?}", key.to_bind())))
+                .collect();
+            let mut unique: Vec<Bind> = Vec::new();
+            let mut seen = std::collections::HashSet::new();
+            for key in parents.iter().filter_map(R::source_key) {
+                let bind = key.to_bind();
+                if seen.insert(format!("{bind:?}")) {
+                    unique.push(bind);
+                }
+            }
+            let width = first.from_cols().len();
+            let mut counts: crate::error::fx::FxHashMap<String, i64> = Default::default();
+            for chunk in unique.chunks(chunk_of(width)) {
+                let from = first.from_node(first.from_table);
+                let mut columns = flat_columns(from.clone());
+                let mut count = subquery::<R>(None);
+                count.columns = vec![Node::CountStar];
+                columns.push(Node::Scalar(Box::new(count)));
+                let mut ast = SelectAst::new(first.from_table, columns);
+                ast.and_filter(in_keys(from, chunk.iter().cloned()));
+                let statement = crate::render::select(&ast, db.dialect())?;
+                for row in &db.__fetch(statement).await? {
+                    let Some(key) = decode(row, 0)? else {
+                        continue;
+                    };
+                    let n = row.get_i64(width)?.unwrap_or(0);
+                    counts.insert(format!("{key:?}"), n);
+                }
+            }
+            Ok(keys
+                .into_iter()
+                .map(|key| key.and_then(|key| counts.get(&key).copied()).unwrap_or(0))
+                .collect())
+        }
+    }
+}
+
 /// What `R::Target` rows reached through `R` carry: their own loads `N`, and the row they
 /// came from when `R` declares an `inverse_of` that reaches one row.
 #[doc(hidden)]

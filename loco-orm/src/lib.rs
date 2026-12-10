@@ -248,7 +248,7 @@ pub mod __private {
         LoadSet, LoadedRow, Many, MorphLoaded, MorphTarget, MorphVariant, MorphView, MorphWith,
         NoInverse, One, OptionalOne, PolymorphicInverse, Preload, Reached, Reflected, RelColumn,
         Relation, RelationInfo, SameSet, Seeded, SingleCard, There, ThroughScope, Under, UnderSet,
-        ViaKeyed, ViaNone, With,
+        ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;

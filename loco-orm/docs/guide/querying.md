@@ -1,3 +1,6 @@
+A child count loaded with the parent is `with_count` (§351); the newest `n` rows of each parent in one
+statement is `limit_per_parent` on the preload (§352).
+
 # Querying
 
 Maps to the Rails guide *Active Record Query Interface*, section by section.
@@ -8152,3 +8155,47 @@ memo.assoc(Memo::main_tag).clear(db).await?;    // DELETE of the join row
 ```
 
 `tests/ck_through_more.rs` runs this page's behaviour and statements on SQLite and Postgres.
+
+## 351. `with_count`: a has_many count loaded with the rows (AR, D1324)
+
+`Query::with_count(Model::relation)` loads, next to each row, the number of rows a has_many (or
+`has_and_belongs_to_many`, or a `through` of one) reaches. It is one extra statement whatever the number of
+rows: the parents' key and a correlated `(SELECT COUNT(*) ..)` over the relation's own links, filtered by the
+page of keys. The result type gains `<relation>_count() -> i64`; a row with no related row counts `0`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::query()
+    .with(Book::author)                 // a preload ...
+    .with_count(Book::reviews)          // ... and a count, in any order
+    .with_count(Book::tags)             // a `through` counts the far table
+    .all(db).await?;                    // 1 statement for the books + 1 per `with` / `with_count`
+
+for book in &books {
+    println!("{}: {} reviews, {} tags", book.title, book.reviews_count(), book.tags_count());
+}
+# Ok(()) }
+```
+
+The count follows the relation's links and its `scope`, so it is the number `related(..)` would read (it is not
+a cached counter: for that, declare `counter_cache` and read the field). `into_parts` hands the count over in the
+order of the calls (`(book, (tags, (reviews, (author, ()))))`: the last call is first), and `Serialize` writes it
+as `<relation>_count` (a model that already has a column of that name keeps its own). Asking for the count
+of a relation that was not counted is a compile error naming `with_count`. Only a has_many-shaped relation can be
+counted; a belongs_to or has_one is `with(..)`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let book = Book::query().with_count(Book::reviews).first(db).await?.expect("a book");
+let (book, (reviews, ())) = book.into_parts();
+println!("{} has {reviews} reviews", book.title);
+# Ok(()) }
+```
+
+Rails has no built-in `with_count` (it is `left_joins(:reviews).group(:id).select("COUNT(..)")`, or a counter
+cache); Laravel's `withCount` is the model. A count over a filtered subset of the children
+(`withCount(['reviews as x' => ..])`) is `rel.related_count_where(cond)` as a selected expression, not built into
+`with_count`. `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
+SQLite and Postgres.
