@@ -2,7 +2,7 @@
 # (status, decision, dialects, raw, tags); source fields are rewritten on regeneration.
 source = "activerecord/test/cases/connection_adapters/connection_handler_test.rb"
 area = "adapters"
-scope = "out"
+scope = "in"
 
 [[test]]
 id = "connection_adapters__connection_handler__test_default_env_fall_back_to_default_env_when_rails_env_or_rack_env_is_empty_string"
