@@ -916,7 +916,7 @@ let authors = Author::query()
 Rows you already hold can be loaded after the fact:
 
 `Query::preload(rows, db)` is Rails' `ActiveRecord::Associations::Preloader`: it loads what the
-query names onto rows already in hand (`count_for`, §357, answers the per-parent count; a `load_for` that answers a map is not built).
+query names onto rows already in hand (`count_for`, §357, answers the per-parent count; `count_for_keyed` answers it as a map; a `load_for` that answers a map is not built).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -8989,13 +8989,19 @@ let posts = Post::query().all(db).await?;
 let counts = Post::count_for(Post::comments, &posts, db).await?;     // [2, 0, 5]: one value per post
 let same = Post::comments.count_for(&posts, db).await?;              // the relation form
 let approved = Post::count_for(Post::comments.filter(Comment::approved.eq(true)), &posts, db).await?;
-# let _ = (counts, same, approved);
+// The keyed form answers a `HashMap` from the parent's key to its count: one statement, repeated
+// parents collapse to one entry, a parent with no related row is present as `0`.
+let by_key = Post::count_for_keyed(Post::comments, &posts, db).await?;   // HashMap<Id<Post>, i64>
+let same_key = Post::comments.count_for_keyed(&posts, db).await?;        // the relation form
+# let _ = (counts, same, approved, by_key, same_key);
 # Ok(()) }
 ```
 
 Pass the plain model rows (`Post::query().all(db)`); rows that carry other loads are read with
-`into_parts` first. SPEC planned a `HashMap` keyed by the parent's key; the aligned
-vector is what a caller zips with the rows and what a composite key needs no key type for.
+`into_parts` first. `count_for` is the aligned vector (what a caller zips with the rows);
+`count_for_keyed` (D1347) is the map to look a parent up by. A composite-key parent is keyed by
+`CompositeKey((shop_id, id))`, the wrapper every composite key already uses; a parent whose key is
+null is left out of the map. `tests/ar_count_keyed.rs` runs both on SQLite and Postgres.
 
 **A filtered `with_count`.** `with_count(rel.filter(cond))` counts only the related rows matching the condition
 (Laravel `withCount(['comments as approved' => ..])`); the condition goes in the count subselect, so the

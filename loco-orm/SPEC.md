@@ -1447,7 +1447,7 @@ pub trait RelationOps: Relation {
     fn load_for<'a, E: Executor>(self, sources: &'a [Self::Source], db: &E)
         -> impl Future<Output = Result<HashMap<<Self::Source as Keyed>::Key, Vec<Self::Target>>>> + Send;
     fn count_for<E: Executor>(self, sources: &[Self::Source], db: &E)
-        -> impl Future<Output = Result<Vec<i64>>> + Send;  // D1341: aligned to `sources` (not a map); `Model::count_for(rel, &rows, db)` too
+        -> impl Future<Output = Result<Vec<i64>>> + Send;  // D1341: aligned to `sources`; `Model::count_for(rel, &rows, db)` too; `count_for_keyed` (D1347) answers `HashMap<Key, i64>`
     fn with_count<A, I>(self, rel: A) -> Include<Self, (WithCount<A::Rel>, ())>;  // D1342: nested count
 }
 pub trait Preloadable: Model {
@@ -3137,8 +3137,8 @@ Eloquent (and the Rust framework modelled on it, `research/orm-eval/laravel/REPO
 | `joins`, `left_outer_joins` / `join`, `leftJoin` | `.join(rel)`, `.left_join(rel)`, `.join_on`, `.left_join_on` | shipped |  |
 | `includes`, `preload`, `eager_load` / `with` | `.with(rel)` | shipped | always separate statements |
 | `eager_load(:rel)` (one JOINed statement) | `.eager_load(rel)` | shipped (D174) | `LEFT JOIN` the target, read it from the same rows; a parent the join repeats is one record; a `limit`/`offset` over a `has_many` windows the parents in a `GROUP BY` key subquery (order on a parent column only) |
-| `ActiveRecord::Associations::Preloader` / `load` | `Post::query().with(rel).preload(rows, &db)` | shipped | `load_for` answering a map is not built |
-| — / `withCount`, `loadCount` | `.with_count(rel)` | shipped (D1324) | one extra statement; `<rel>_count() -> i64`; a `through`/scoped relation counts what `related` reads. `count_for(..)` (D1341) answers an aligned `Vec<i64>` for rows in hand; `with_count(rel.filter(..))` counts a subset and `with(rel.with_count(..))` counts for a preload (D1342); `rel.related_count()` is the expression form |
+| `ActiveRecord::Associations::Preloader` / `load` | `Post::query().with(rel).preload(rows, &db)` | shipped | `count_for_keyed` answers a count map; `load_for` answering a map is not built |
+| — / `withCount`, `loadCount` | `.with_count(rel)` | shipped (D1324) | one extra statement; `<rel>_count() -> i64`; a `through`/scoped relation counts what `related` reads. `count_for(..)` (D1341) answers an aligned `Vec<i64>` for rows in hand and `count_for_keyed(..)` (D1347) a `HashMap` keyed by the parent's key (`CompositeKey` for a composite one); `with_count(rel.filter(..))` counts a subset and `with(rel.with_count(..))` counts for a preload (D1342); `rel.related_count()` is the expression form |
 | `none` | `Post::none()` | shipped |  |
 | `readonly` | `.readonly()` | shipped (D219) | rows come back as `Readonly<M>`: `attribute(col)`, `Serialize`, `into_writable()`; no `change`, `delete`, `touch` or association writer, so a write does not compile (Rails raises `ReadOnlyRecord`). `.writable()` is `readonly(false)`; `readonly_value()` is `None` until asked. A `readonly` in a relation scope is a gap (`readonly-association`) |
 | `lock`, `lock("FOR UPDATE SKIP LOCKED")` / `lockForUpdate`, `sharedLock` | `.for_update()`, `.for_share()`, `.skip_locked()`, `.nowait()` | shipped | typed |

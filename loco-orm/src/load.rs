@@ -2046,6 +2046,23 @@ impl<R: Relation> Clone for WithCount<R> {
     }
 }
 
+impl<R: Relation> WithCount<R> {
+    /// The counts keyed by the parents' key, one entry per distinct key (a parent without a
+    /// key has none). The aligned list of [`Load::load`] read the other way (D1347).
+    pub(crate) async fn load_keyed<E: Executor>(
+        &self,
+        parents: &[R::Source],
+        db: &E,
+    ) -> Result<std::collections::HashMap<R::Key, i64>> {
+        let counts = self.load(parents, db).await?;
+        Ok(parents
+            .iter()
+            .zip(counts)
+            .filter_map(|(parent, n)| R::source_key(parent).map(|key| (key, n)))
+            .collect())
+    }
+}
+
 impl<R: Relation> Load<R::Source> for WithCount<R> {
     type Value = i64;
     fn load<E: Executor>(
@@ -4996,6 +5013,21 @@ pub trait RelationOps: Relation {
     {
         let count = WithCount::<Self>::new();
         async move { count.load(parents, db).await }
+    }
+
+    /// [`count_for`](RelationOps::count_for) keyed by the parents' key instead of aligned to the
+    /// list: `counts[&post.id]` (D1347). A composite key is a tuple. A parent without a key has
+    /// no entry; one with no related rows has `0`.
+    fn count_for_keyed<E: Executor>(
+        self,
+        parents: &[Self::Source],
+        db: &E,
+    ) -> impl Future<Output = Result<std::collections::HashMap<Self::Key, i64>>> + Send
+    where
+        Self: Relation<Card = Many>,
+    {
+        let count = WithCount::<Self>::new();
+        async move { count.load_keyed(parents, db).await }
     }
 
     /// Load the rows strict: their own lazy `related(..)` reads fail (D1326).

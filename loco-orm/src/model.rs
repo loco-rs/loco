@@ -626,6 +626,25 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async move { crate::load::Load::load(&count, parents, db).await }
     }
 
+    /// [`Model::count_for`] keyed by the parents' key instead of aligned to the list (D1347):
+    /// `Post::count_for_keyed(Post::comments, &posts, db)` is a `HashMap<Id<Post>, i64>`. A
+    /// composite key is a tuple; a parent without a key has no entry.
+    fn count_for_keyed<'a, A, I, E>(
+        relation: A,
+        parents: &'a [Self],
+        db: &'a E,
+    ) -> impl std::future::Future<
+        Output = Result<std::collections::HashMap<<A::Rel as crate::load::Relation>::Key, i64>>,
+    > + Send
+           + 'a
+    where
+        A: crate::load::CountArg<Self, I> + 'a,
+        E: Executor,
+    {
+        let count = relation.into_count();
+        async move { count.load_keyed(parents, db).await }
+    }
+
     /// A query over every row without the default scope (Rails `unscoped`, D109).
     #[must_use]
     fn unscoped() -> Query<Self> {
