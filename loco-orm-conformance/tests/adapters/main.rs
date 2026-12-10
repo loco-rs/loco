@@ -1,0 +1,13 @@
+//! Conformance tests, area `adapters`: one module per Rails file, one test per manifest row, named exactly after
+//! its id. See PORTING.md.
+#![allow(
+    non_snake_case,
+    dead_code,
+    unused_must_use,
+    unused_imports,
+    clippy::useless_conversion,
+    clippy::await_holding_lock,
+    clippy::type_complexity
+)]
+
+mod sqlite3_adapter;
