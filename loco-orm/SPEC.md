@@ -3738,3 +3738,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 
 - D2126 (XB): encryption ports group 6 (extended deterministic queries, 14 rows -> port); crypto.rs serializer test follows Rails (Encoding); contexts port without assert!.
 - D2213 (XC): `Db::with_raw_connection(retry, f)` retries a lost connection within `Retry`; `ConnectOptions::advisory_locks(false)` / `Db::advisory_locks_enabled()`; a PostgreSQL `Transaction` is invalidated by a deadlock or serialization failure inside `Transaction::with_raw_connection`.
+- D2214 (XC): `loco_orm::multiparameter` assigns `name(1i)`.. pairs to a date, datetime, time or composed attribute (zone-aware with `Zone::Aware`); `Error::MultiparameterAssignment`; `migrate::type_to_sql`.

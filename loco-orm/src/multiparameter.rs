@@ -7,9 +7,11 @@
 //! [`AssignmentError`] naming the attribute, and [`Errors`] collects them (Rails `MultiparameterAssignmentErrors`).
 
 use std::collections::BTreeMap;
+
+pub use chrono_tz::Tz;
 use std::fmt;
 
-use chrono::{FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Timelike};
+use chrono::{NaiveDate, NaiveDateTime, NaiveTime, Offset, TimeZone, Timelike};
 
 use crate::exec::DefaultTimezone;
 
@@ -147,11 +149,17 @@ fn build(
 ) -> Result<NaiveDateTime, Errors> {
     let [y, mo, d, h, mi, s] = values;
     let out_of_range = || error(attribute, "argument out of range");
-    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || !(0..=24).contains(&h) || !(0..=59).contains(&mi) || !(0..=60).contains(&s) {
+    if !(1..=12).contains(&mo)
+        || !(1..=31).contains(&d)
+        || !(0..=24).contains(&h)
+        || !(0..=59).contains(&mi)
+        || !(0..=60).contains(&s)
+    {
         return Err(out_of_range());
     }
     let year = i32::try_from(y).map_err(|_| out_of_range())?;
-    let first = NaiveDate::from_ymd_opt(year, u32::try_from(mo).unwrap_or(1), 1).ok_or_else(out_of_range)?;
+    let first = NaiveDate::from_ymd_opt(year, u32::try_from(mo).unwrap_or(1), 1)
+        .ok_or_else(out_of_range)?;
     let date = first
         .checked_add_signed(chrono::Duration::days(d - 1))
         .ok_or_else(out_of_range)?;
@@ -196,7 +204,11 @@ fn value(
 ///
 /// # Errors
 /// A part out of range.
-pub fn date(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result<Option<NaiveDate>, Errors> {
+pub fn date(
+    attribute: &str,
+    parts: &Parts,
+    zone: DefaultTimezone,
+) -> Result<Option<NaiveDate>, Errors> {
     Ok(value(attribute, parts, &[], zone)?.map(|t| t.date()))
 }
 
@@ -205,7 +217,11 @@ pub fn date(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result<Opt
 ///
 /// # Errors
 /// A date part missing from the parts altogether, or a part out of range.
-pub fn datetime(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result<Option<NaiveDateTime>, Errors> {
+pub fn datetime(
+    attribute: &str,
+    parts: &Parts,
+    zone: DefaultTimezone,
+) -> Result<Option<NaiveDateTime>, Errors> {
     let missing: Vec<u32> = (1..=3).filter(|k| !parts.contains_key(k)).collect();
     if !missing.is_empty() {
         return Err(error(
@@ -220,9 +236,14 @@ pub fn datetime(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result
 ///
 /// # Errors
 /// A part out of range.
-pub fn time_of_day(attribute: &str, parts: &Parts, zone: DefaultTimezone) -> Result<Option<NaiveTime>, Errors> {
+pub fn time_of_day(
+    attribute: &str,
+    parts: &Parts,
+    zone: DefaultTimezone,
+) -> Result<Option<NaiveTime>, Errors> {
     let defaults = [(1, 2000), (2, 1), (3, 1), (4, 0), (5, 0)];
-    Ok(value(attribute, parts, &defaults, zone)?.map(|t| NaiveTime::from_hms_opt(t.hour(), t.minute(), t.second()).unwrap_or_default()))
+    Ok(value(attribute, parts, &defaults, zone)?
+        .map(|t| NaiveTime::from_hms_opt(t.hour(), t.minute(), t.second()).unwrap_or_default()))
 }
 
 /// The instant of a wall-clock reading in `zone` (`Time.local` when [`DefaultTimezone::Local`]).
@@ -240,9 +261,9 @@ pub fn instant(stamp: NaiveDateTime, zone: DefaultTimezone) -> chrono::DateTime<
 /// The wall-clock reading in a time zone-aware attribute's zone (Rails `time_zone_aware_attributes`, `Time.zone`):
 /// the assigned parts are the wall time there, and the instant is that reading minus the zone's offset.
 #[must_use]
-pub fn zoned(stamp: NaiveDateTime, zone: chrono::FixedOffset) -> chrono::DateTime<chrono::FixedOffset> {
+pub fn zoned(stamp: NaiveDateTime, zone: Tz) -> chrono::DateTime<Tz> {
     zone.from_local_datetime(&stamp)
-        .single()
+        .earliest()
         .unwrap_or_else(|| zone.from_utc_datetime(&stamp))
 }
 
@@ -252,11 +273,18 @@ pub fn zoned(stamp: NaiveDateTime, zone: chrono::FixedOffset) -> chrono::DateTim
 ///
 /// # Errors
 /// The number of parts is not the constructor's arity.
-pub fn positional(attribute: &str, parts: &Parts, arity: usize) -> Result<Vec<Option<String>>, Errors> {
+pub fn positional(
+    attribute: &str,
+    parts: &Parts,
+    arity: usize,
+) -> Result<Vec<Option<String>>, Errors> {
     if parts.len() != arity {
         return Err(error(
             attribute,
-            format!("wrong number of arguments (given {}, expected {arity})", parts.len()),
+            format!(
+                "wrong number of arguments (given {}, expected {arity})",
+                parts.len()
+            ),
         ));
     }
     Ok(parts
@@ -282,8 +310,8 @@ pub enum Zone {
     /// `ActiveRecord.default_timezone`, with `time_zone_aware_attributes` off (or the attribute listed in
     /// `skip_time_zone_conversion_for_attributes`): a plain `Time`.
     Default(DefaultTimezone),
-    /// `time_zone_aware_attributes` on: an `ActiveSupport::TimeWithZone` in `Time.zone` (a fixed offset here).
-    Aware(FixedOffset),
+    /// `time_zone_aware_attributes` on: an `ActiveSupport::TimeWithZone` in `Time.zone` (a named zone, with its daylight saving).
+    Aware(Tz),
 }
 
 /// An assembled date and time: a plain wall reading, or one in a time zone.
@@ -292,7 +320,7 @@ pub enum Stamp {
     /// A `Time` with no zone of its own.
     Plain(NaiveDateTime, DefaultTimezone),
     /// A `TimeWithZone`.
-    Zoned(chrono::DateTime<FixedOffset>),
+    Zoned(chrono::DateTime<Tz>),
 }
 
 impl Stamp {
@@ -319,16 +347,16 @@ impl Stamp {
     pub fn is_utc(&self) -> bool {
         match self {
             Self::Plain(_, zone) => *zone == DefaultTimezone::Utc,
-            Self::Zoned(t) => t.offset().local_minus_utc() == 0,
+            Self::Zoned(t) => t.offset().fix().local_minus_utc() == 0,
         }
     }
 
     /// Rails `time_zone` (only a `TimeWithZone` answers to it).
     #[must_use]
-    pub fn time_zone(&self) -> Option<FixedOffset> {
+    pub fn time_zone(&self) -> Option<Tz> {
         match self {
             Self::Plain(..) => None,
-            Self::Zoned(t) => Some(*t.offset()),
+            Self::Zoned(t) => Some(t.timezone()),
         }
     }
 }
