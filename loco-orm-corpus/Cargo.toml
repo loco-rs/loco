@@ -444,6 +444,7 @@ path = "apps/querymethods/src/main.rs"
 name = "nullrel"
 path = "apps/nullrel/src/main.rs"
 
+[[bin]]
 name = "associationcache"
 path = "apps/associationcache/src/main.rs"
 
