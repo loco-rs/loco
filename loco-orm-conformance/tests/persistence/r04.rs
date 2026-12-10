@@ -3,6 +3,7 @@
 //! then answers `changed?` / `changes` / `attribute_change` as Rails does for the cast value.
 use loco_orm::rails_time::Zone;
 use loco_orm::types::cast;
+use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{NumericData, Pirate, Topic};
 use loco_orm_conformance::prelude::*;
 
@@ -41,7 +42,16 @@ async fn dirty__test_float_zero_to_string_zero_not_marked_as_changed() {
     check("L257", &!data.clone().change().is_changed());
     for (key, text) in [("L260", "0"), ("L263", "0.0"), ("L266", "0.00")] {
         let same = data.clone().change().temperature(cast::float(text));
-        check(key, &same.changes().len());
+        let changes = grouped::map(same.changes().iter().map(|ch| {
+            (
+                ch.column().name().to_owned(),
+                (
+                    ch.was(NumericData::temperature),
+                    ch.now(NumericData::temperature),
+                ),
+            )
+        }));
+        check(key, &changes);
     }
 }
 
