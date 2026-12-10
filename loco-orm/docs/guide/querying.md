@@ -539,7 +539,7 @@ let per_status: Vec<(OrderStatus, i64)> = Order::query()
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: date-functions).
+> Implemented (`date(expr)` grouping, used by the billing corpus app B05); this snippet is not yet compiled as a doctest.
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
@@ -571,7 +571,7 @@ let big_spenders: Vec<(Id<Customer>, Option<Decimal>)> = Order::query()
 # Ok(()) }
 ```
 
-> Not yet implemented — planned (deferred: date-functions).
+> Implemented (same `date(expr)` grouping as above); this snippet is not yet compiled as a doctest.
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
@@ -635,7 +635,7 @@ writes impossible, hand the code a replica: `db.replica()` is an executor on whi
 A model with a `#[lock_version]` field (here `Customer`) checks the version on every
 update and delete:
 
-> Not yet implemented — planned (deferred: lock-version).
+> Implemented (`#[lock_version]` -> `Error::Stale`, used by the billing and saas corpus apps); this snippet is not yet compiled as a doctest.
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {

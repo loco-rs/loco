@@ -78,7 +78,7 @@ table (`migrations.md` §7).
 
 The bookstore used throughout the guide:
 
-> Not yet implemented — planned (deferred: model-validate, lock-version, db-enum-int, relation-through, relation-as, composite-keys).
+> Not yet implemented — planned (deferred: model-validate, db-enum-int, relation-through, relation-as, composite-keys).
 ```rust,ignore
 use loco_orm::prelude::*;
 

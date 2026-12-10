@@ -1986,3 +1986,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D952 | SA | Database error classes: all nine PG transaction rows driven (serialization failure, deadlock, lock timeout, statement timeout, user cancel, each plain and in a savepoint, savepoint recovery); no new variants; tests/db_error_classes.rs; statuses stay per D960 | decisions/D952.md |
 | D1304 | AR | layers.py: rank encryption_context/key_provider/msgpack at 6; task_local! allowed in encryption_context | decisions/D1304.md |
 | D1349 | AR | crypto: `{}` (nil payload, no headers) round-trips through JsonSerializer; ErrorKind::ForbiddenClass removed (cannot happen with typed columns) | decisions/D1349.md |
+| D1305 | AR | KPI 16 round: billing corpus app (31 steps, SQLite and PG clean vs ActiveRecord; 0 loco-orm bugs; 3 spec gaps, 1 guide defect fixed) | decisions/D1305.md |
