@@ -4,10 +4,15 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2309 | XD | verify 127 red slice: arel equivalence entries follow D2303/D1943, guide examples, migration ports follow D1934/D2201/D2202, whole decimals exact on SQLite (D1883 regression) | decisions/D2309.md |
 | D3201 | XM | adapter truncate / truncate_tables / reset_pk_sequence / disable_referential_integrity rows ported against traces (5 rows) | decisions/D3201.md |
 | D3202 | XM | inherited_test filter_attributes rows ported (2 rows); gaps_be stubs removed | decisions/D3202.md |
+| D1953 | coord | query_assertions ranks with the API layer in layers.py | decisions/D1953.md |
+| D1952 | coord | XC's 5 adapter_test.rb ports set to port; SQLite3::ConstraintException maps to the constraint variants | decisions/D1952.md |
+| D1951 | coord | StandardError maps to Error::Database or Error::NotFound; every unit may record the Rails files in its own scope (extends D1948) | decisions/D1951.md |
 | D1950 | coord | set XC's 23 sqlite3_adapter_test.rb ports to port (sqlite); id_value becomes generic for the 24th | decisions/D1950.md |
 | D1949 | coord | map Rails encryption errors (Decryption, Encryption, EncryptedContentIntegrity, Configuration) in mappings.toml for XB's encryption ports | decisions/D1949.md |
+| D2702 | XH | item 205 split with XF; `loco_orm::query_assertions` (assert_queries_count / no_queries / queries_match, `Db::subscribed`), R13 rows stay na until the file is recorded (D960); audit of R05/R06/R01/R08/R18/R19 | decisions/D2702.md |
 | D2701 | XH | corpus app `jsonx2` (queue 158): `as_json` keys in `only` / column / `include` order as Rails; 7 steps, 0 diffs SQLite and PG (X01 registered: struct order is a Loco model's column order) | decisions/D2701.md |
 | D3203 | XM | PG connection session variables, advisory lock, oid, quote_rational rows ported against traces (10 rows) | decisions/D3203.md |
 | D3300 | XN | fixtures + pool-config audit: machinery already built; 160 rows wait only for Rails traces (5 test files not in oracle/inscope.tsv; XK to record) | decisions/D3300.md |
@@ -35,6 +40,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3004 | XK | tests/adapters binary; sqlite3 quoting 6 rows ported against traces | decisions/D3004.md |
 | D3005 | XK | adapters/postgresql/quoting_test: 10 rows ported against the PG trace | decisions/D3005.md |
 | D3006 | XK | adapters/postgresql/numbers_test: 4 rows ported against the PG trace | decisions/D3006.md |
+| D3007 | XK | database_statements_test: 3 rows ported against both traces | decisions/D3007.md |
+| D3008 | XK | Remaining adapter-area traces recorded (40 sqlite + 64 pg files, 795 checksummed) for XG/XM/XE | decisions/D3008.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |
@@ -2680,3 +2687,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2804 | XI | decimalx corpus app (10 steps, 0 diffs): `numericality` on a Decimal column, decimal(p,s) cast in projections | decisions/D2804.md |
 | D2909 | XJ | conformance: adapters test binary wired for adapter/postgresql/sqlite3 ports | decisions/D2909.md |
 | D2805 | XI | validatesx3 corpus app (11 steps, 0 diffs): `allow_nil`/`allow_blank`/`strict` beside the rules of a field | decisions/D2805.md |
+| D2121 | XB | encryption ports group 2 (serializers; 12 rows -> port); `ErrorKind::Encoding` | decisions/D2121.md |

@@ -1,0 +1,5999 @@
+{
+  "file": "test/cases/adapters/postgresql/hstore_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_array_cycle",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_array_cycle",
+      "line": 247,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 357,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 248,
+          "expected": [
+            {
+              "AA": "BB",
+              "CC": "DD"
+            },
+            {
+              "AA": null
+            }
+          ],
+          "value": [
+            {
+              "AA": "BB",
+              "CC": "DD"
+            },
+            {
+              "AA": null
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{\"\\\"AA\\\"=>\\\"BB\\\", \\\"CC\\\"=>\\\"DD\\\"\",\"\\\"AA\\\"=>NULL\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 248,
+          "expected": [
+            {
+              "AA": "BB",
+              "CC": "DD"
+            },
+            {
+              "AA": null
+            }
+          ],
+          "value": [
+            {
+              "AA": "BB",
+              "CC": "DD"
+            },
+            {
+              "AA": null
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"payload\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "{\"\\\"AA\\\"=>\\\"BB\\\", \\\"CC\\\"=>\\\"DD\\\"\",\"\\\"AA\\\"=>NULL\"}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_array_strings_with_array_delimiters",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_array_strings_with_array_delimiters",
+      "line": 259,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 357,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 260,
+          "expected": [
+            {
+              "{": "}"
+            }
+          ],
+          "value": [
+            {
+              "{": "}"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{\"\\\"{\\\"=>\\\"}\\\"\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 260,
+          "expected": [
+            {
+              "{": "}"
+            }
+          ],
+          "value": [
+            {
+              "{": "}"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"payload\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "{\"\\\"{\\\"=>\\\"}\\\"\"}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_array_strings_with_commas",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_array_strings_with_commas",
+      "line": 255,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 357,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 256,
+          "expected": [
+            {
+              "this,has": "many,values"
+            }
+          ],
+          "value": [
+            {
+              "this,has": "many,values"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{\"\\\"this,has\\\"=>\\\"many,values\\\"\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 256,
+          "expected": [
+            {
+              "this,has": "many,values"
+            }
+          ],
+          "value": [
+            {
+              "this,has": "many,values"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"payload\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "{\"\\\"this,has\\\"=>\\\"many,values\\\"\"}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_array_strings_with_null_strings",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_array_strings_with_null_strings",
+      "line": 263,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 357,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 264,
+          "expected": [
+            {
+              "NULL": "NULL"
+            }
+          ],
+          "value": [
+            {
+              "NULL": "NULL"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{\"\\\"NULL\\\"=>\\\"NULL\\\"\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 264,
+          "expected": [
+            {
+              "NULL": "NULL"
+            }
+          ],
+          "value": [
+            {
+              "NULL": "NULL"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"payload\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "{\"\\\"NULL\\\"=>\\\"NULL\\\"\"}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_array_strings_with_quotes",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_array_strings_with_quotes",
+      "line": 251,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 357,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 252,
+          "expected": [
+            {
+              "this has": "some \"s that need to be escaped\""
+            }
+          ],
+          "value": [
+            {
+              "this has": "some \"s that need to be escaped\""
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{\"\\\"this has\\\"=>\\\"some \\\\\\\"s that need to be escaped\\\\\\\"\\\"\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 252,
+          "expected": [
+            {
+              "this has": "some \"s that need to be escaped\""
+            }
+          ],
+          "value": [
+            {
+              "this has": "some \"s that need to be escaped\""
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"payload\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "{\"\\\"this has\\\"=>\\\"some \\\\\\\"s that need to be escaped\\\\\\\"\\\"\"}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_arrow",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_arrow",
+      "line": 303,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 304,
+          "expected": {
+            "a=>b": "bar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a=>b": "bar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"a=>b\"=>\"bar\", \"1\\\"foo\"=>\"2\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 304,
+          "expected": {
+            "a=>b": "bar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a=>b": "bar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"a=>b\"=>\"bar\", \"1\\\"foo\"=>\"2\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_backslash",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_backslash",
+      "line": 293,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 294,
+          "expected": {
+            "a\\b": "b\\ar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a\\b": "b\\ar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"a\\\\b\"=>\"b\\\\ar\", \"1\\\"foo\"=>\"2\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 294,
+          "expected": {
+            "a\\b": "b\\ar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a\\b": "b\\ar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"a\\\\b\"=>\"b\\\\ar\", \"1\\\"foo\"=>\"2\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 371,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 295,
+          "expected": {
+            "a\\\"": "b\\ar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a\\\"": "b\\ar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"a\\\\\\\"\"=>\"b\\\\ar\", \"1\\\"foo\"=>\"2\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 295,
+          "expected": {
+            "a\\\"": "b\\ar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a\\\"": "b\\ar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"a\\\\\\\"\"=>\"b\\\\ar\", \"1\\\"foo\"=>\"2\"",
+                4
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                4,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 371,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 296,
+          "expected": {
+            "a\\": "bar\\",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a\\": "bar\\",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"a\\\\\"=>\"bar\\\\\", \"1\\\"foo\"=>\"2\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                5,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 296,
+          "expected": {
+            "a\\": "bar\\",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a\\": "bar\\",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"a\\\\\"=>\"bar\\\\\", \"1\\\"foo\"=>\"2\"",
+                6
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                6,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_cast_value_on_write",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_cast_value_on_write",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "bool": true,
+            "number": 5
+          },
+          "value": {
+            "bool": true,
+            "number": 5
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "bool": "true",
+            "number": "5"
+          },
+          "value": {
+            "bool": "true",
+            "number": "5"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "bool": "true",
+            "number": "5"
+          },
+          "value": {
+            "bool": "true",
+            "number": "5"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"bool\"=>\"true\", \"number\"=>\"5\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_change_table_supports_hstore",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_change_table_supports_hstore",
+      "line": 71,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 72,
+          "expected": {
+            "__sym": "hstore"
+          },
+          "value": {
+            "__sym": "hstore"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"hstores\" ADD \"users\" hstore DEFAULT ''",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_changes_in_place",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_changes_in_place",
+      "line": 173,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "four",
+          "value": "four",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"settings\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"one\"=>\"two\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"settings\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"one\"=>\"two\", \"three\"=>\"four\"",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 180,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_changes_with_store_accessors",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_changes_with_store_accessors",
+      "line": 157,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "language_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 161,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            null,
+            "de"
+          ],
+          "value": [
+            null,
+            "de"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"settings\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"language\"=>\"de\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 168,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "language_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 169,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "de",
+          "value": "de",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 170,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "de",
+            null
+          ],
+          "value": [
+            "de",
+            null
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_clone_hstore_with_serialized_attributes",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_clone_hstore_with_serialized_attributes",
+      "line": 336,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 340,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "one": "two"
+          },
+          "value": {
+            "one": "two"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::HstoreWithSerialize Create",
+              "binds": [
+                "\"one\"=>\"two\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" ORDER BY \"hstores\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlHstoreTest::HstoreWithSerialize Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_column",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_column",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "hstore"
+          },
+          "value": {
+            "__sym": "hstore"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "hstore",
+          "value": "hstore",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "array?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "binary?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 37
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_comma",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_comma",
+      "line": 299,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 300,
+          "expected": {
+            "a, b": "bar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a, b": "bar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"a, b\"=>\"bar\", \"1\\\"foo\"=>\"2\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 300,
+          "expected": {
+            "a, b": "bar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a, b": "bar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"a, b\"=>\"bar\", \"1\\\"foo\"=>\"2\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_commas",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_commas",
+      "line": 206,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 207,
+          "expected": {
+            ",": ""
+          },
+          "value": {
+            ",": ""
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\",\"=>\"\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 207,
+          "expected": {
+            ",": ""
+          },
+          "value": {
+            ",": ""
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\",\"=>\"\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_contains_nils",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_contains_nils",
+      "line": 267,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 357,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 268,
+          "expected": [
+            {
+              "NULL": null
+            }
+          ],
+          "value": [
+            {
+              "NULL": null
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{\"\\\"NULL\\\"=>NULL\"}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 268,
+          "expected": [
+            {
+              "NULL": null
+            }
+          ],
+          "value": [
+            {
+              "NULL": null
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"payload\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "{}"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"payload\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "{\"\\\"NULL\\\"=>NULL\"}",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_create",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_create",
+      "line": 277,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 278,
+          "expected": {
+            "a": "b",
+            "1": "2"
+          },
+          "value": {
+            "1": "2",
+            "a": "b"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"a\"=>\"b\", \"1\"=>\"2\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 278,
+          "expected": {
+            "a": "b",
+            "1": "2"
+          },
+          "value": {
+            "1": "2",
+            "a": "b"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"a\"=>\"b\", \"1\"=>\"2\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_default",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_default",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "users": "read",
+            "articles": "write"
+          },
+          "value": {
+            "users": "read",
+            "articles": "write"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"hstores\" ADD \"permissions\" hstore DEFAULT '\"users\"=>\"read\", \"articles\"=>\"write\"'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "users": "read",
+            "articles": "write"
+          },
+          "value": {
+            "users": "read",
+            "articles": "write"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 40
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_dirty_from_user_equal",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_dirty_from_user_equal",
+      "line": 183,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "alongkey": "anything",
+            "key": "value"
+          },
+          "value": {
+            "key": "value",
+            "alongkey": "anything"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"settings\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"alongkey\"=>\"anything\", \"key\"=>\"value\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_disable_enable_hstore",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_disable_enable_hstore",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP EXTENSION IF EXISTS \"hstore\" CASCADE",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 682,
+      "schema_queries": 176
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_duplication_with_store_accessors",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_duplication_with_store_accessors",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "fr",
+          "value": "fr",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "GMT",
+          "value": "GMT",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "fr",
+          "value": "fr",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "GMT",
+          "value": "GMT",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_equal_signs",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_equal_signs",
+      "line": 218,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 219,
+          "expected": {
+            "=a": "q=w"
+          },
+          "value": {
+            "=a": "q=w"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"=a\"=>\"q=w\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 219,
+          "expected": {
+            "=a": "q=w"
+          },
+          "value": {
+            "=a": "q=w"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"=a\"=>\"q=w\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_hstore_dirty_from_database_equal",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_hstore_dirty_from_database_equal",
+      "line": 192,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "alongkey": "anything",
+            "key": "value"
+          },
+          "value": {
+            "key": "value",
+            "alongkey": "anything"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"settings\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"alongkey\"=>\"anything\", \"key\"=>\"value\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_hstore_included_in_extensions",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_hstore_included_in_extensions",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_respond_to",
+          "expected": "extensions",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "pg_catalog.plpgsql",
+            "uuid-ossp",
+            "pgcrypto",
+            "hstore"
+          ],
+          "expected": "hstore",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "pg_catalog.plpgsql",
+                "uuid-ossp",
+                "pgcrypto",
+                "hstore"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 42
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_hstore_migration",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_hstore_migration",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "at": 95,
+          "value": [
+            "id",
+            "tags",
+            "payload",
+            "settings",
+            "keys"
+          ],
+          "expected": "keys",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "id",
+                "tags",
+                "payload",
+                "settings",
+                "keys"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE \"hstores\" ADD \"keys\" hstore",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "refute_includes",
+          "at": 95,
+          "value": [
+            "id",
+            "tags",
+            "payload",
+            "settings"
+          ],
+          "expected": "keys",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": [
+                "id",
+                "tags",
+                "payload",
+                "settings"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"hstores\" DROP COLUMN \"keys\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 39
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_hstore_with_serialized_attributes",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_hstore_with_serialized_attributes",
+      "line": 326,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 329,
+          "occurrence": 0,
+          "kind": "assert_instance_of",
+          "expected": {
+            "__class": "PostgresqlHstoreTest::TagCollection"
+          },
+          "value": {
+            "__class": "PostgresqlHstoreTest::TagCollection"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::HstoreWithSerialize Create",
+              "binds": [
+                "\"one\"=>\"two\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" ORDER BY \"hstores\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlHstoreTest::HstoreWithSerialize Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 330,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "one": "two"
+          },
+          "value": {
+            "one": "two"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 333,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "three": "four"
+          },
+          "value": {
+            "three": "four"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::HstoreWithSerialize Update",
+              "binds": [
+                "\"three\"=>\"four\"",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" ORDER BY \"hstores\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlHstoreTest::HstoreWithSerialize Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_multiline",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_multiline",
+      "line": 311,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 312,
+          "expected": {
+            "a\nb": "c\nd"
+          },
+          "value": {
+            "a\nb": "c\nd"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"a\nb\"=>\"c\nd\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 312,
+          "expected": {
+            "a\nb": "c\nd"
+          },
+          "value": {
+            "a\nb": "c\nd"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"a\nb\"=>\"c\nd\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_nil",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_nil",
+      "line": 281,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 282,
+          "expected": {
+            "a": null
+          },
+          "value": {
+            "a": null
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"a\"=>NULL"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 282,
+          "expected": {
+            "a": null
+          },
+          "value": {
+            "a": null
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"a\"=>NULL",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_parse5",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_parse5",
+      "line": 222,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 223,
+          "expected": {
+            "=a": "q=w"
+          },
+          "value": {
+            "=a": "q=w"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"=a\"=>\"q=w\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 223,
+          "expected": {
+            "=a": "q=w"
+          },
+          "value": {
+            "=a": "q=w"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"=a\"=>\"q=w\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_parse6",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_parse6",
+      "line": 226,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 227,
+          "expected": {
+            "\"a": "q>w"
+          },
+          "value": {
+            "\"a": "q>w"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"\\\"a\"=>\"q>w\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 227,
+          "expected": {
+            "\"a": "q>w"
+          },
+          "value": {
+            "\"a": "q>w"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"\\\"a\"=>\"q>w\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_parse7",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_parse7",
+      "line": 230,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 231,
+          "expected": {
+            "\"a": "q\"w"
+          },
+          "value": {
+            "\"a": "q\"w"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"\\\"a\"=>\"q\\\"w\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 231,
+          "expected": {
+            "\"a": "q\"w"
+          },
+          "value": {
+            "\"a": "q\"w"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"\\\"a\"=>\"q\\\"w\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_quotes",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_quotes",
+      "line": 285,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 286,
+          "expected": {
+            "a": "b\"ar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a": "b\"ar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"a\"=>\"b\\\"ar\", \"1\\\"foo\"=>\"2\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 286,
+          "expected": {
+            "a": "b\"ar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a": "b\"ar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"a\"=>\"b\\\"ar\", \"1\\\"foo\"=>\"2\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_quoting_special_characters",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_quoting_special_characters",
+      "line": 307,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 308,
+          "expected": {
+            "ca": "cà",
+            "ac": "àc"
+          },
+          "value": {
+            "ac": "àc",
+            "ca": "cà"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"ca\"=>\"cà\", \"ac\"=>\"àc\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 308,
+          "expected": {
+            "ca": "cà",
+            "ac": "àc"
+          },
+          "value": {
+            "ac": "àc",
+            "ca": "cà"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"ca\"=>\"cà\", \"ac\"=>\"àc\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_rewrite",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_rewrite",
+      "line": 234,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "insert into hstores (tags) VALUES ('1=>2')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" ORDER BY \"hstores\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"\\\"a'\"=>\"b\"",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_schema_dump_with_shorthand",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_schema_dump_with_shorthand",
+      "line": 343,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 345,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.hstore \"tags\",\\s+default: {}"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"hstore\"\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"hstores\", force: :cascade do |t|\n    t.hstore \"tags\", default: {}\n    t.hstore \"payload\", array: true\n    t.hstore \"settings\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1021
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 58
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_select",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_select",
+      "line": 241,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 244,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "1": "2"
+          },
+          "value": {
+            "1": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "insert into hstores (tags) VALUES ('1=>2')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" ORDER BY \"hstores\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_select_multikey",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_select_multikey",
+      "line": 271,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "1": "2",
+            "2": "3"
+          },
+          "value": {
+            "1": "2",
+            "2": "3"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "insert into hstores (tags) VALUES ('1=>2,2=>3')",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" ORDER BY \"hstores\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_signs",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_signs",
+      "line": 210,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 211,
+          "expected": {
+            "=": ">"
+          },
+          "value": {
+            "=": ">"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"=\"=>\">\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 211,
+          "expected": {
+            "=": ">"
+          },
+          "value": {
+            "=": ">"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"=\"=>\">\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_spaces",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_spaces",
+      "line": 202,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 203,
+          "expected": {
+            " ": " "
+          },
+          "value": {
+            " ": " "
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\" \"=>\" \""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 203,
+          "expected": {
+            " ": " "
+          },
+          "value": {
+            " ": " "
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\" \"=>\" \"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_supports_to_unsafe_h_values",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_supports_to_unsafe_h_values",
+      "line": 348,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 349,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"hi\"=>\"hi\"",
+          "value": "\"hi\"=>\"hi\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 37
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_type_cast_hstore",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_type_cast_hstore",
+      "line": 111,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "1": "2"
+          },
+          "value": {
+            "1": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {},
+          "value": {},
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 114,
+          "expected": {
+            "key": null
+          },
+          "value": {
+            "key": null
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"key\"=>NULL"
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 114,
+          "expected": {
+            "key": null
+          },
+          "value": {
+            "key": null
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"key\"=>NULL",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 371,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 115,
+          "expected": {
+            "c": "}",
+            "\"a\"": "b \"a b"
+          },
+          "value": {
+            "c": "}",
+            "\"a\"": "b \"a b"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"c\"=>\"}\", \"\\\"a\\\"\"=>\"b \\\"a b\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                3,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 115,
+          "expected": {
+            "c": "}",
+            "\"a\"": "b \"a b"
+          },
+          "value": {
+            "c": "}",
+            "\"a\"": "b \"a b"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"c\"=>\"}\", \"\\\"a\\\"\"=>\"b \\\"a b\"",
+                4
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                4,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_various_null",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_various_null",
+      "line": 214,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 215,
+          "expected": {
+            "a": null,
+            "b": null,
+            "c": "NuLl",
+            "null": "c"
+          },
+          "value": {
+            "a": null,
+            "b": null,
+            "c": "NuLl",
+            "null": "c"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"a\"=>NULL, \"b\"=>NULL, \"c\"=>\"NuLl\", \"null\"=>\"c\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 215,
+          "expected": {
+            "a": null,
+            "b": null,
+            "c": "NuLl",
+            "null": "c"
+          },
+          "value": {
+            "a": null,
+            "b": null,
+            "c": "NuLl",
+            "null": "c"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"a\"=>NULL, \"b\"=>NULL, \"c\"=>\"NuLl\", \"null\"=>\"c\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_whitespace",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_whitespace",
+      "line": 289,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 371,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 290,
+          "expected": {
+            "a b": "b ar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a b": "b ar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"tags\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"a b\"=>\"b ar\", \"1\\\"foo\"=>\"2\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 378,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 290,
+          "expected": {
+            "a b": "b ar",
+            "1\"foo": "2"
+          },
+          "value": {
+            "a b": "b ar",
+            "1\"foo": "2"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" DEFAULT VALUES RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"tags\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"a b\"=>\"b ar\", \"1\\\"foo\"=>\"2\"",
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" WHERE \"hstores\".\"id\" = $1 LIMIT $2",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                2,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_with_store_accessors",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_with_store_accessors",
+      "line": 118,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "fr",
+          "value": "fr",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "GMT",
+          "value": "GMT",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "fr",
+          "value": "fr",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"hstores\" (\"settings\") VALUES ($1) RETURNING \"id\"",
+              "name": "PostgresqlHstoreTest::Hstore Create",
+              "binds": [
+                "\"language\"=>\"fr\", \"timezone\"=>\"GMT\""
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" ORDER BY \"hstores\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "GMT",
+          "value": "GMT",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "de",
+          "value": "de",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"hstores\" SET \"settings\" = $1 WHERE \"hstores\".\"id\" = $2",
+              "name": "PostgresqlHstoreTest::Hstore Update",
+              "binds": [
+                "\"language\"=>\"de\", \"timezone\"=>\"GMT\"",
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"hstores\".* FROM \"hstores\" ORDER BY \"hstores\".\"id\" ASC LIMIT $1",
+              "name": "PostgresqlHstoreTest::Hstore Load",
+              "binds": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "GMT",
+          "value": "GMT",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    },
+    {
+      "id": "test/cases/adapters/postgresql/hstore_test.rb::PostgresqlHstoreTest#test_yaml_round_trip_with_store_accessors",
+      "class": "PostgresqlHstoreTest",
+      "name": "test_yaml_round_trip_with_store_accessors",
+      "line": 146,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 148,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "fr",
+          "value": "fr",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE EXTENSION IF NOT EXISTS \"hstore\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"hstores\" (\"id\" bigserial primary key, \"tags\" hstore DEFAULT '', \"payload\" hstore[], \"settings\" hstore)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "GMT",
+          "value": "GMT",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "fr",
+          "value": "fr",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "GMT",
+          "value": "GMT",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 38
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

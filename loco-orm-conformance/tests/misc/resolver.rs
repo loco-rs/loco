@@ -7,6 +7,7 @@
 //! mysql2, ...`), loco-orm lists the two it has, so the message is not compared (L19).
 use loco_orm::database_url::{Adapters, DatabaseConfigs, DatabaseUrl};
 use loco_orm::Dialect;
+use loco_orm_conformance::oracle;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Map, Value};
 
@@ -49,6 +50,9 @@ fn rails_hash(adapter: &str, u: &DatabaseUrl) -> Value {
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_from_environment() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let url = "abstract://foo?encoding=utf8";
@@ -59,6 +63,9 @@ async fn database_configurations__resolver__test_url_from_environment() {
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_sub_key() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let url = "abstract://foo?encoding=utf8";
@@ -69,6 +76,9 @@ async fn database_configurations__resolver__test_url_sub_key() {
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_sub_key_merges_correctly() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         // `{ "url" => .., "adapter" => "sqlite3", "host" => "bar", "max_connections" => "3" }`: the
@@ -87,6 +97,9 @@ async fn database_configurations__resolver__test_url_sub_key_merges_correctly() 
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_sub_key_merges_correctly_when_query_param() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let url = "abstract:///?user=user&password=passwd&dbname=app";
@@ -97,6 +110,9 @@ async fn database_configurations__resolver__test_url_sub_key_merges_correctly_wh
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_host_no_db() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let url = "abstract://foo?encoding=utf8";
@@ -107,6 +123,9 @@ async fn database_configurations__resolver__test_url_host_no_db() {
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_missing_scheme() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         check_err("L79", &DatabaseUrl::parse_with("foo", &adapters()));
@@ -115,6 +134,9 @@ async fn database_configurations__resolver__test_url_missing_scheme() {
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_host_db() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let url = "abstract://foo/bar?encoding=utf8";
@@ -125,6 +147,9 @@ async fn database_configurations__resolver__test_url_host_db() {
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_port() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let url = "abstract://foo:123?encoding=utf8";
@@ -135,6 +160,9 @@ async fn database_configurations__resolver__test_url_port() {
 
 #[tokio::test]
 async fn database_configurations__resolver__test_encoded_password() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let u = parse("abstract://foo:am%40z1ng_p%40ssw0rd%23%21@localhost/bar");
@@ -144,6 +172,9 @@ async fn database_configurations__resolver__test_encoded_password() {
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_with_authority_for_sqlite3() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let u = parse("sqlite3:///foo_test");
@@ -153,6 +184,9 @@ async fn database_configurations__resolver__test_url_with_authority_for_sqlite3(
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_absolute_path_for_sqlite3() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let u = parse("sqlite3:/foo_test");
@@ -162,6 +196,9 @@ async fn database_configurations__resolver__test_url_absolute_path_for_sqlite3()
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_relative_path_for_sqlite3() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let u = parse("sqlite3:foo_test");
@@ -171,6 +208,9 @@ async fn database_configurations__resolver__test_url_relative_path_for_sqlite3()
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_memory_db_for_sqlite3() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let u = parse("sqlite3::memory:");
@@ -180,6 +220,9 @@ async fn database_configurations__resolver__test_url_memory_db_for_sqlite3() {
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_sub_key_for_sqlite3() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         let url = "sqlite3:foo?encoding=utf8";
@@ -190,6 +233,9 @@ async fn database_configurations__resolver__test_url_sub_key_for_sqlite3() {
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_invalid_adapter() {
+    if oracle::rails_skipped() {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
         check_err(

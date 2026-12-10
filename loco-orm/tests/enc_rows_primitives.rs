@@ -548,18 +548,18 @@ fn encryption__message_serializer__test_won_t_load_classes_from_json() {
 
 #[test]
 fn encryption__message_serializer__test_detects_random_json_data_and_raises_a_decryption_error() {
-    for text in [
-        "\"just a string\"",
-        "42",
-        "true",
-        "null",
-        "[1,2,3]",
-        "not json at all",
-        "",
-    ] {
+    for text in ["\"just a string\"", "42", "true", "null", "[1,2,3]"] {
         assert_eq!(
             JsonSerializer::load(text).unwrap_err().kind(),
             ErrorKind::Decryption,
+            "{text:?}"
+        );
+    }
+    // Rails `JSON::ParserError` -> `Errors::Encoding` (D2119); the encryptor turns it into Decryption.
+    for text in ["not json at all", ""] {
+        assert_eq!(
+            JsonSerializer::load(text).unwrap_err().kind(),
+            ErrorKind::Encoding,
             "{text:?}"
         );
     }
@@ -583,13 +583,13 @@ fn encryption__message_serializer__test_detects_json_hashes_with_a_p_key_that_is
         JsonSerializer::load(r#"{"p":"not base64!","h":{}}"#)
             .unwrap_err()
             .kind(),
-        ErrorKind::Decryption
+        ErrorKind::Encoding
     );
     assert_eq!(
         JsonSerializer::load(r#"{"p":"YQ==","h":{"iv":"***"}}"#)
             .unwrap_err()
             .kind(),
-        ErrorKind::Decryption
+        ErrorKind::Encoding
     );
 }
 

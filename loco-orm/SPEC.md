@@ -3724,3 +3724,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2210 (XC): a `has_one` with `dependent: :delete` / `:nullify` writes only when a row exists (Rails loads it first); a `has_many` sends its statement regardless. Corpus `dependentx2`.
 - `Numeric for Decimal` (`numericality(greater_than = Decimal::ZERO)`); a `#[column(decimal(p, s))]` column casts to its scale in `select(col)` / `group_by` tuples (D2804, guide §565).
 - `#[validate(.., allow_nil, allow_blank, strict)]` on a field; `Error::StrictValidation` and `ValidationErrors::strict_failure` (D2805, guide §570).
+
+- D2121 (XB): encryption ports group 2 (message serializers, JSON and MessagePack): 12 rows -> port; `ErrorKind::Encoding` (Rails `Errors::Encoding`: invalid JSON / base64 in `MessageSerializer#load`, turned into Decryption by the encryptor).
