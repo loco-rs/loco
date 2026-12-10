@@ -179,3 +179,7 @@ path = "apps/reporting/src/main.rs"
 [[bin]]
 name = "secrets"
 path = "apps/secrets/src/main.rs"
+
+[[bin]]
+name = "timekeeper"
+path = "apps/timekeeper/src/main.rs"

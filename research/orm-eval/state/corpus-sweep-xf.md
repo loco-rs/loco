@@ -52,3 +52,20 @@ Update after the XG notice (D1838, HKDF to PBKDF2): the `secrets` mask now cover
 listed in `corpus_diff.py` `EXPECTED_DIFF` (SC15, `table:accounts`) and print `XDIFF` while they differ; once equal they fail with
 `XPASS`. TO FLIP when XG merges: delete both `secrets` entries from EXPECTED_DIFF. The older vault RACY entry (`ssn`, `email`
 masked) has the same cause and can be unmasked the same way.
+
+## timekeeper (D1844)
+
+16 steps (touch chains, no-op saves, travel clocks, precision 6 vs 0, date and time-only columns, timestamp range filters,
+touch_all, record_timestamps, update_all, explicit created_at, group by date). SQLite 16 steps / 0 diffs, PG 16 steps / 0 diffs
+after the fix below. First run: 4 diffs on SQLite, 3 on PG.
+
+| step | diff | cause | fix |
+|---|---|---|---|
+| TK06 | Loco kept microseconds in the precision-0 column | my model lacked `#[column(precision = 0)]` (Loco declares column precision on the model, Rails reads it from the schema) | app model; not a Loco bug |
+| TK08 (SQLite) | time-only values ordered and compared differently; Loco could not read Rails' text | Rails stores a `time` on SQLite as `2000-01-01 HH:MM:SS.ffffff` (ActiveModel::Type::Time); Loco wrote a bare `HH:MM:SS.ffffff` and `get_time` only parsed the bare form, so a Rails-written database failed to read and mixed rows sorted wrongly | Loco: `driver/sqlite.rs` writes Rails' spelling and reads both; `render/ddl.rs` SQLite time literal likewise (PG unchanged). Test `loco-orm/tests/xf_time_column.rs` (SQLite and PG) |
+| TK13 | `update_all` moved `updated_at` | Loco's typed `change().x().update_all()` stamps `updated_at` unless `.no_touch()`; Rails `update_all` never does (it is `touch_all`'s job) | NOT changed: a default flip touches 71 test files in other units. The step uses `.no_touch()`. Needs a ruling (see report) |
+| default_timezone :local | not built | Loco is UTC-only by design (SPEC-CAPS 409, 744) | open; needs a ruling (see report) |
+
+Also found while running `cargo test -p loco-orm --lib`: three snapshot tests fail on the unmodified base too
+(`render::ddl::golden::ddl_text_matches_the_golden_transcript`, `render::select::tests::seeded_insert_selects_snapshot`,
+`seeded_selects_snapshot`); the DDL golden has drifted (NaN literals, rename_table SQL), not from this work.
