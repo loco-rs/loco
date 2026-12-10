@@ -20,6 +20,7 @@ class Site < ActiveRecord::Base; end
 class Page < ActiveRecord::Base
   belongs_to :site, counter_cache: :pages_count, touch: true
   has_many :notes, dependent: :destroy
+  after_touch { LOG << "page:after_touch:#{title}" }
   after_commit { LOG << "page:after_commit:#{previously_new_record? ? 'Create' : (destroyed? ? 'Delete' : 'Update')}:#{title}" }
   after_commit { Site.find(site_id).touch(:touched_at) }
 end

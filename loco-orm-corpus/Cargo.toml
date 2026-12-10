@@ -725,3 +725,7 @@ path = "apps/scopesx3/src/main.rs"
 name = "storex"
 path = "apps/storex/src/main.rs"
 
+
+[[bin]]
+name = "touchx"
+path = "apps/touchx/src/main.rs"

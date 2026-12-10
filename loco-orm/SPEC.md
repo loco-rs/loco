@@ -3701,3 +3701,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2111 (XB): `reload` of a strict-loading loaded record answers a strict record with nothing preloaded (Rails keeps `strict_loading?` across `reload`); guide §556.
 - D2113 (XB): a typed `store` over text is `AsText<Serialized<T>>` (the empty store is NULL, as Rails); `Key::text_serialized` is its per-key dirty-tracking key; guide §558.
 - `clear_changes()` on a changeset (D2802, guide §556): Rails `clear_changes_information`.
+- D2208 (XC): a `belongs_to` with `counter_cache` and `touch` touches the parent in the counter's own `UPDATE` and nothing else runs on it (no `after_touch`, no commit callbacks, no cascade); a parent touched through a child's `touch` runs `after_touch` before its commit callbacks. Corpus `touchx`.

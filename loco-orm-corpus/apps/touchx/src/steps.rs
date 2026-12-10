@@ -68,7 +68,12 @@ async fn u03(db: &Db) -> Value {
 
 /// U04 a page created: the site's counter, the touch, the `after_commit` touching `touched_at`.
 async fn u04(db: &Db) -> Value {
-    let r = Page::new().site_id(Id::from(1)).title("p3").create(db).await;
+    let r = Page::new()
+        .site_id(Id::from(1))
+        .title("p3")
+        .notes_count(0)
+        .create(db)
+        .await;
     done(db, json!(r.is_ok())).await
 }
 
@@ -92,7 +97,12 @@ async fn u06(db: &Db) -> Value {
 
 /// U07 a note moved to another page: both pages' counters and touches.
 async fn u07(db: &Db) -> Value {
-    let n = Note::new().page_id(Id::from(1)).body("mv").create(db).await.unwrap();
+    let n = Note::new()
+        .page_id(Id::from(1))
+        .body("mv")
+        .create(db)
+        .await
+        .unwrap();
     take_log();
     let r = n.change().page_id(Id::from(3)).update(db).await;
     done(db, json!(r.is_ok())).await
@@ -100,7 +110,12 @@ async fn u07(db: &Db) -> Value {
 
 /// U08 `touch` on a note: the chain page, site; no counter moves.
 async fn u08(db: &Db) -> Value {
-    let n = Note::query().order_by(Note::id).first(db).await.unwrap().unwrap();
+    let n = Note::query()
+        .order_by(Note::id)
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap();
     let r = n.touch(db).await;
     done(db, json!(r.is_ok())).await
 }

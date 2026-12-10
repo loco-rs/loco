@@ -408,3 +408,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 558 | [A store that clears to NULL: `AsText<Serialized<T>>` (XB, D2113)](models-and-types.md#558-a-store-that-clears-to-null-astextserializedt-xb-d2113) | models-and-types |
 
 | 559 | [An around callback that does not yield, and when a parent is touched (XC, D2207)](callbacks-and-validations.md#559-an-around-callback-that-does-not-yield-and-when-a-parent-is-touched-xc-d2207) | callbacks-and-validations |
+| 561 | [`counter_cache` with `touch` touches in the counter's `UPDATE` (XC, D2208)](associations-loading.md#561-countercache-with-touch-touches-in-the-counters-update-xc-d2208) | associations-loading |

@@ -2644,3 +2644,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D2112 | XB | scopesx3 corpus app (4 steps, 0 diffs): merge conflicts, unscoped, has_many through scopes; no library change | decisions/D2112.md |
 | D2113 | XB | storex corpus app (6 steps, 0 diffs): empty store is NULL (AsText<Serialized<T>>), Key::text_serialized | decisions/D2113.md |
 | D2802 | XI | dirtyx2 corpus app (18 steps, 0 diffs): `clear_changes()` (Rails clear_changes_information) on a changeset | decisions/D2802.md |
+| D2208 | XC | touchx corpus app (8 steps, 0 diffs): a counter_cache + touch parent is touched in the counter UPDATE only (no after_touch, no commit callbacks, no cascade); a touched parent runs after_touch before its commit callbacks | decisions/D2208.md |
