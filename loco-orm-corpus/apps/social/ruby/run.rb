@@ -664,7 +664,7 @@ def race(n)
     Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do |conn|
         # A busy wait inside SQLite holds the GVL and would stall the writer; wait in Ruby.
-        conn.raw_connection.busy_handler { |n| sleep 0.002; n < 5000 } unless DIALECT == :postgres
+        conn.raw_connection.busy_handler { |n| sleep 0.002; n < 5000 } if conn.raw_connection.respond_to?(:busy_handler)
         m.synchronize do
           ready += 1
           cv.broadcast if ready == n
