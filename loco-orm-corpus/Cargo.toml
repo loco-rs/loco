@@ -476,3 +476,7 @@ path = "apps/serialize/src/main.rs"
 [[bin]]
 name = "migrationsx"
 path = "apps/migrationsx/src/main.rs"
+
+[[bin]]
+name = "validationsx2"
+path = "apps/validationsx2/src/main.rs"
