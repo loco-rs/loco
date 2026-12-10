@@ -51,11 +51,20 @@ async fn with_table() -> Mig {
 
 /// The `column.type`, `sql_type`, `array?` and `binary?` assertions of a `*_column` test.
 async fn column_rows(m: &Mig, column: &str, keys: [&str; 4]) {
-    let c = m.db().schema().column("postgresql_network_addresses", column).await.unwrap().unwrap();
+    let c = m
+        .db()
+        .schema()
+        .column("postgresql_network_addresses", column)
+        .await
+        .unwrap()
+        .unwrap();
     check(keys[0], &json!({"__sym": c.sql_type}));
     check(keys[1], &c.sql_type);
     check(keys[2], &!c.array);
-    check(keys[3], &!matches!(c.ty, loco_orm::reflect::DbColumnType::Blob));
+    check(
+        keys[3],
+        &!matches!(c.ty, loco_orm::reflect::DbColumnType::Blob),
+    );
 }
 
 #[tokio::test]
@@ -98,7 +107,11 @@ async fn adapters__postgresql__network__test_network_types() {
         .create(m.db())
         .await
         .unwrap();
-    let a = PostgresqlNetworkAddress::query().first(m.db()).await.unwrap().unwrap();
+    let a = PostgresqlNetworkAddress::query()
+        .first(m.db())
+        .await
+        .unwrap()
+        .unwrap();
     check("L59", &ip(a.cidr_address.unwrap().addr));
     check("L60", &ip(a.inet_address.unwrap().addr));
     check("L61", &a.mac_address.unwrap().to_string());
@@ -124,15 +137,23 @@ async fn adapters__postgresql__network__test_invalid_network_address() {
     let m = with_table().await;
     // Rails casts "invalid addr" to nil and keeps the text before the cast; here a bad address does not parse,
     // so it is never a value: `nil`, and the row stored without it reads back as the column default.
-    check("L77", &"invalid addr".parse::<Cidr>().ok().map(|c| c.to_string()));
-    check("L78", &"invalid addr".parse::<Inet>().ok().map(|c| c.to_string()));
+    check(
+        "L77",
+        &"invalid addr".parse::<Cidr>().ok().map(|c| c.to_string()),
+    );
+    check(
+        "L78",
+        &"invalid addr".parse::<Inet>().ok().map(|c| c.to_string()),
+    );
     let saved = PostgresqlNetworkAddress::new()
         .cidr_address(None)
         .inet_address(None)
         .create(m.db())
         .await
         .unwrap();
-    let back = PostgresqlNetworkAddress::find(saved.id, m.db()).await.unwrap();
+    let back = PostgresqlNetworkAddress::find(saved.id, m.db())
+        .await
+        .unwrap();
     check("L84", &back.cidr_address.map(|c| c.to_string()));
     check("L85", &back.inet_address.map(|c| c.to_string()));
 }
@@ -148,9 +169,29 @@ async fn adapters__postgresql__network__test_cidr_change_prefix() {
         .create(m.db())
         .await
         .unwrap();
-    check("L100", &!model.clone().change().cidr_address(Some(cidr("192.168.1.0/24"))).is_changed());
-    check("L103", &model.clone().change().cidr_address(Some(cidr("192.168.2.0/24"))).is_changed());
-    check("L106", &model.change().cidr_address(Some(cidr("192.168.1.0/25"))).is_changed());
+    check(
+        "L100",
+        &!model
+            .clone()
+            .change()
+            .cidr_address(Some(cidr("192.168.1.0/24")))
+            .is_changed(),
+    );
+    check(
+        "L103",
+        &model
+            .clone()
+            .change()
+            .cidr_address(Some(cidr("192.168.2.0/24")))
+            .is_changed(),
+    );
+    check(
+        "L106",
+        &model
+            .change()
+            .cidr_address(Some(cidr("192.168.1.0/25")))
+            .is_changed(),
+    );
 }
 
 #[tokio::test]
@@ -165,5 +206,8 @@ async fn adapters__postgresql__network__test_mac_address_change_case_does_not_ma
         .await
         .unwrap();
     let swapped = model.mac_address.unwrap().to_string().to_uppercase();
-    check("L112", &!model.change().mac_address(Some(mac(&swapped))).is_changed());
+    check(
+        "L112",
+        &!model.change().mac_address(Some(mac(&swapped))).is_changed(),
+    );
 }
