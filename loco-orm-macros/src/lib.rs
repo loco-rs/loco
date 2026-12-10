@@ -2936,6 +2936,25 @@ fn parse_delegated(attr: &Attribute) -> Result<DelegatedDecl> {
 
 // #[model]
 
+/// Rewrite a bare `Self` inside a field type (`Id<Self>`, `Option<Id<Self>>`) to the model's name.
+fn replace_self_type(ty: &mut syn::Type, name: &syn::Ident) {
+    if let syn::Type::Path(path) = ty {
+        if path.qself.is_none() && path.path.is_ident("Self") {
+            path.path = syn::Path::from(name.clone());
+            return;
+        }
+        for segment in &mut path.path.segments {
+            if let syn::PathArguments::AngleBracketed(args) = &mut segment.arguments {
+                for arg in &mut args.args {
+                    if let syn::GenericArgument::Type(inner) = arg {
+                        replace_self_type(inner, name);
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     let args = parse_model_args(args)?;
     let mut item: ItemStruct = syn::parse2(input)?;
@@ -2974,6 +2993,8 @@ fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     };
     let mut parsed = Vec::new();
     for field in &mut named.named {
+        // `id: Id<Self>` reads as the model's own key (D756).
+        replace_self_type(&mut field.ty, &item.ident);
         parsed.push(parse_field(field, &crate_tokens(args.krate.as_ref()))?);
     }
     let (mut fields, transients): (Vec<FieldInfo>, Vec<FieldInfo>) =

@@ -14,6 +14,32 @@ A `KeyProvider` hands out the key that encrypts and the keys that may decrypt a 
 | `DeterministicKeyProvider` | `DeterministicKeyProvider::new(&passwords, salt)?` (exactly one password) |
 | `EnvelopeEncryptionKeyProvider` | `EnvelopeEncryptionKeyProvider::new(&passwords, salt)` (a random data key per message, wrapped by the primary key) |
 
+The providers live in `loco_orm::key_provider` (not in `loco_orm::encryption`), and
+`StaticKeyProvider::new` takes `Key`s, not strings:
+
+```rust
+use loco_orm::crypto::Key;
+use loco_orm::key_provider::{KeyProvider, StaticKeyProvider};
+
+let provider = StaticKeyProvider::new(vec![Key::new(b"0123456789abcdef0123456789abcdef".to_vec())]);
+assert!(provider.encryption_key().is_ok());
+```
+
+An `Encryptor` is built from the `EncryptionConfig` (the `active_record_encryption:` settings;
+it deserialises from the config file), not from a provider; `Encryptor::new` returns a `Result`:
+
+```rust
+use loco_orm::encryption::{EncryptionConfig, Encryptor};
+
+let config: EncryptionConfig = serde_json::from_str(
+    r#"{"primary_key": "0123456789abcdef0123456789abcdef",
+        "deterministic_key": "fedcba9876543210fedcba9876543210",
+        "key_derivation_salt": "salt"}"#,
+).unwrap();
+let encryptor = Encryptor::new(&config).unwrap();
+# let _ = encryptor;
+```
+
 `.store_key_references(true)` writes the key id (SHA-256, not Rails' SHA-1) in the message
 headers; decryption then picks the key by id before trying the others.
 

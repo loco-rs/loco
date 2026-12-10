@@ -974,6 +974,20 @@ let classics = Book::filter(Book::in_print() | Book::old()).count(db).await?;
 # Ok(()) }
 ```
 
+A scope cannot share a name with a column: `Article::published` is already the column, so the
+scope for `published = true` is `Article::only_published()` (a scope named `published` is E0592
+"duplicate definitions").
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model]
+# pub struct Article { pub id: Id<Self>, pub published: bool }
+impl Article {
+    pub fn only_published() -> Cond<Article> { Article::published.eq(true) }
+}
+```
+
 > Not yet implemented — planned (deferred: query-scope).
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -8380,7 +8394,7 @@ table and a child table (with a nullable column) are seeded; each random tree is
 (comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
 Rust oracle for:
 
-```rust
+```rust,ignore
 Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
 exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
 Parent::kids.any(cond)
