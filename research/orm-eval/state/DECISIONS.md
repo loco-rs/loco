@@ -2247,6 +2247,36 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.
 Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files error-free (50%; a doubled `#[derive]` in the shared common.rs also blocked the target). Causes: derives on `#[db_enum]` (E0119), `kinds_on` is an iterator, `having` after `select`, `from_db`/`find_by` return `Option`, `Error::NotFound` is a struct variant, `Timestamp::now`, `delete`/`change` consume. Fixes: guide notes for each (basics, querying §having). After repair 11/12; t10 left failing: it assumes `#[soft_delete]`, which the guide marks planned. TARGET (>=85% first try) NOT met on this set; the guide-only agent hits Option/struct-variant/derive details the compiler already names but the guide did not state.
+
+## D753 (MG) soft delete already built; guide made it findable, gotchas compiled
+git grep over origin/claude/orm-unit-* and HEAD: `#[soft_delete]`, default exclusion, `with_deleted`/`only_deleted`, `restore`, `force_delete` exist (D215, tests/so_features.rs). t10 failed on a timestamp-precision assert, not a missing feature; the guide misled by calling it "planned" in basics §2 and associations. Fixed those, and added basics §460 with 6 compiled examples (Option finders, NotFound struct variant, kinds_on iterator, by-value delete/change, db_enum derives, group_by/having/select order). Nothing rebuilt.
+
+D754 (MG, KPI 9 trial 7, newcomer7). Corrects D752: soft delete already existed (D215, querying §115); t10's failure was a clock assertion, nothing rebuilt. Trial 7 first compile: errors only in common.rs (`Draft::get` Option; helper bound) and t06 (`&Db` helper called with a Transaction), so strict first-try 0/12 (shared common.rs blocks the target); 10/12 task files error-free of their own; 12/12 after one repair. Framework fixes: `Primary`, `InTransaction`, `Transact` now in the prelude; `Transact: Primary + Suits<MultiStatement>` so `&impl Transact` is the one helper bound that takes a Db, a Transaction and a Savepoint for any write (multi-statement included); `Suits` hint names it. Guide basics §460 gains compiled examples: `&impl Primary` helper, `Draft::get`, multi-statement rule. Gates: doctests 168 passed; newcomer5/newcomer/2/3 green. Target (>=85% first-try) NOT met; another fresh trial needed.
+
+D755 (MG, KPI 9 trial 8). Per coordinator: harness changed so every task is a self-contained test target (no shared common.rs), scored per task, 12 fresh MG tasks distinct from kpi9/tasks.md. Result 12/12 first-try (100%) with the D754 guide/prelude/Transact fixes; no failure classes to list. Results in state/kpi9/results-mg-t8.md. 07 and 12 assert once each. Target >=85% met on this set; one more unseen set would confirm it is not set-specific.
+
+D1501 (CW, KPI 9 tasks 11-20). 7/10 first try, 9/10 after one edit; four guide-gap classes fixed in place (index_name_exists arity, one-column raw reads, bind_null turbofish, reserved `key`). See decisions/D1501.md.
+
+D1502 (CW). Guide doctest harness already existed; non-querying guide files pass (89), one more basics block compiled; querying.md §300 failure reported to PY. See decisions/D1502.md.
+| D1552 | PY | Fixture files for model-less join tables: Fixtures::join_table / join_table_in / join_ref (SQLite+PG); last gap from D1317 | decisions/D1552.md |
+| D1553 | PY | querying guide: hidden worlds prelude + 56 ignored blocks now no_run (237 -> 181); Query::stream stays deferred(stream) | decisions/D1553.md |
+| D1311 | AR | Merge base 880d04871 with providers: helpers use providers, {} row follows D1349 | decisions/D1311.md |
+| D1312 | AR | JsonSerializer follows Rails: hash needs p, {} refused, dump always p+h (supersedes D1349 empty-load) | decisions/D1312.md |
+| D1313 | AR | Composite-key relations were already built (D206/D243, cr_features); associations.md §4.2 rewritten from "not implemented" to a compiled doctest, no code change | decisions/D1313.md |
+| D1314 | AR | Composite through: dependent=nullify and singular set over composite hops built (Joined takes column lists); guide §350 | decisions/D1314.md |
+| D1315 | AR | associations.md audit: stale planned claims corrected, relation blocks compiled; With::into_parts built | decisions/D1315.md |
+| D1316 | AR | basics.md audit: bookstore and validate blocks compiled, bookstore.rs matches (db_enum int, composite Tagging) | decisions/D1316.md |
+| D1317 | AR | fixtures.md audit: ERB/omap/binary/sequence-reset claims corrected, blocks compiled | decisions/D1317.md |
+| D1318 | AR | migrations.md audit: schema-dump claim corrected, header note fixed, data steps listed as unbuilt | decisions/D1318.md |
+| D1319 | AR | querying.md audit: only/rewhere/regroup/readonly/unscope claims corrected, blocks compiled | decisions/D1319.md |
+| D1320 | AR | querying.md audit: Compare::is(Option) and Query::scope built; eager-load/preload/explain blocks fixed; stream, projection, Row, cte, strict_loading, with_count listed | decisions/D1320.md |
+| D1321 | AR | querying.md audit: composite-key claims corrected, 5 more blocks compiled, 227 fragment blocks classified | decisions/D1321.md |
+| D1322 | AR | SPEC.md rows (preload, keyset, correlated scalar) and model.rs TODO corrected | decisions/D1322.md |
+| D1323 | AR | basics.md soft-delete pointer §70 -> §115 | decisions/D1323.md |
+| D1324 | AR | `Query::with_count(rel)`: typed per-row has_many count in one statement, `<rel>_count()` | decisions/D1324.md |
+| D1325 | AR | `Rel::limit_per_parent(n)` on `with(..)`: ROW_NUMBER() OVER (PARTITION BY owner key) windowed preload | decisions/D1325.md |
+
+D1503 (CW). Guide files outside querying.md have 0 ignored blocks; PY tip merged; two basics enum blocks fixed (int enum has no from_db); migrations listing uses the text fence. See decisions/D1503.md.
 | D1158 | HP | Mixed integer widths in arithmetic (Common), decimal/f64 value literals in comparisons; so_features stack overflow fixed by splitting/boxing the test futures; guide §413 | decisions/D1158.md |
 | D1159 | HP | ui snapshot re-bless (31 files, rustc noise and renamed eq/ne helper traits; no regression) | decisions/D1159.md |
 | D930 | CM | KPI 12 migrate and runner cells (up/down/redo/reset/status, auto-invert, failed step, violations, two runners, PG lock) on SQLite and PG; no src change | decisions/D930.md |
@@ -2436,6 +2466,40 @@ Fixed in code (type aliases for `type_complexity`, let-chains, dead code removed
 D1970 (MG, KPI 9 trial 12). 12 new multi-model tasks (>=3 models), fresh guide-only solvers. First compile and pass 4/12 (33%), target NOT met; 12/12 after one repair. Classes: E (07, 08, 09) child struct omitted the `belongs_to` fk field, and the solver wrote `.recipe(id)` on the create shape; F (10, 11, 12) `find_by(..).await?.required()` (Option has no `required`); G (07, 08, 09) migration `t.timestamps()` with no `created_at`/`updated_at` fields; H (11) counter_cache column not `#[column(default)]`; I (02, 06, 08, 12) solver inventions (`ProductNew`, `id.get()` in a sort key, `Query::<M>::sum`, `Model::with_deleted()`, `UnfilteredWrite` unit). API: `Required` is also implemented for `Option<M>`; the create shape of a lone-fk `belongs_to` gains the relation-named setter; the missing-fk-field error says which field to add. Guide: basics 2.2 states that the struct lists fk, timestamp and counter columns. Not done: auto-injecting the fk field, defaulting a counter column from the child's declaration (the parent cannot see it).
 | D1980 | BE | fixtures gaps: `table_dir` (directory tree = one table), path-named format errors, all unknown columns in one Rails-style error; rows stay deferred(fixtures) | decisions/D1980.md |
 | D1981 | BE | pg-serial: `serial` reflected only when the default draws `<table>_<column>_seq[N]` (Rails `serial?`, 63-byte truncation); SET CONSTRAINTS multi-name test; extensions/db-error/session-vars audited, no gap; rows stay deferred | decisions/D1981.md |
+| D979 | RF | Encryption deferred bucket ported as verbatim-id per-row tests (enc_rows_*.rs); protected mode, TextCodec/ContentCodec, stored_forms unique check; impossible-by-type rows listed not marked | decisions/D979.md |
+| D1504 | CW | deferred(fixtures) 95 rows: dup-check clean, every group already built (D649-652, D1552) and tested on SQLite+PG; no new API, rows keep their status (D960); fixed stale Hop calls after cb merge | decisions/D1504.md |
+| D1505 | CW | oracle-trace PARTIAL batch 1: pg array/bytea, uuid/numbers, pg enum, bind-parameter native tests; fixed box[] array delimiter and NaN dirty-tracking; native enum API proposed, not built | decisions/D1505.md |
+| D780 | IN | nullable array elements Vec<Option<T>> | decisions/D780.md |
+| D781 | IN | two-dimensional arrays Vec<Vec<T>> via binary decode | decisions/D781.md |
+| D782 | IN | native PG enum column #[db_enum(native = "type")] | decisions/D782.md |
+| D783 | IN | native enum arrays Vec<Mood> / Vec<Option<Mood>> | decisions/D783.md |
+| D784 | IN | contains/overlaps/any on native enum arrays (test) | decisions/D784.md |
+| D785 | IN | columns_for_distinct helper | decisions/D785.md |
+| D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
+| D787 | IN | StatementEvent::allow_retry | decisions/D787.md |
+| D788 | IN | text/binary limit check, table_alias_for, NaN dirty | decisions/D788.md |
+| D1506 | CW | 13 UNBUILT pg/array + pg/timestamp rows: 5 pinned on Vec<Vec<T>>/Vec<Option<T>> (cw_pg_array_rows), 8 already ST D1420 / coord D1806 | decisions/D1506.md |
+| D1507 | CW | First half of ST PARTIAL rows: 9 built in cw_pg_partials (pk reset, cursors under preventing_writes, cidr nil, citext+json, tsvector/ltree, infinity), rest already built or sent for ruling | decisions/D1507.md |
+| D1508 | CW | in_native_enum: the array test gets its own PG type (in_mood_set) so the two tests no longer race | decisions/D1508.md |
+| D1984 | BE | enum_test over a PG enum column via CW's native= (no second attribute); invalid enum value is a ui compile-fail probe | decisions/D1984.md |
+| D1985 | BE | PG timestamp_test: infinity and BC on timestamp/timestamptz (be_pg_timestamp); audit of quoting/datatype/database_statements | decisions/D1985.md |
+| D1986 | BE | type_cast unknown type ui compile-fail probe; PG text column has no length (be_pg_text_limit); quoting tz rows audit | decisions/D1986.md |
+| D1987 | BE | db_warnings: Db::warnings (Ignore/Log/Raise/Report/Custom, allowlists by message and code, notice exempt) via per-call capture dispatcher; 12 PG rows + unknown-OID typed error (be_pg_warnings) | decisions/D1987.md |
+
+## D1615 (CO): ranges over a user-defined subtype
+`Schema::create_range_type`/`drop_range_type` (`CREATE TYPE n AS RANGE (subtype = .., subtype_diff = .., collation = ..)`, DdlOp::CreateRangeType, inverse DropType) and `CustomRangeType` (NAME, MULTI_NAME, Subtype) + `CustomRange<R>` as a `RangeBound` over `PgKind::Composite(name)`, so `PgRange<CustomRange<R>>` is a column, bind (`CAST($n AS name)`) and operand. Subtypes `f64` (float8) and `String` (text, quoting/escapes/empty string via the existing range text). Covers floatrange/stringrange custom_range_values and the seven string_range parse rows (inclusive/exclusive, endless, beginless, quoted, empty string, escapes) plus empty, in tests/d1615_custom_range.rs. No manifest status touched (D960).
+| D1988 | BE | PG range_test audit: custom multirange through RETURNING (PgKind::CustomMultirange, be_pg_custom_multirange); 4 range ui compile-fail probes; merged D1615 | decisions/D1988.md |
+| D1989 | BE | PG uuid_test audit: be_pg_uuid_rows (inputs, db-generated id/default, formats, find/find_by) | decisions/D1989.md |
+| D1990 | BE | Array of custom range (`PgKind::CustomRange`); dumper range-default literals and uuid dump pinned (ruling D1820) | decisions/D1990.md |
+| D2030 | BE | postgresql schema_test/adapter_test audit: schema DDL + qualified-table rows; rename_table sequence and remove_index qualified-name fixes | decisions/D2030.md |
+| D2031 | BE | base reds root-caused (uuid-ossp search_path, cross-schema relation count, unterminated quote, rustc String spelling); rake_test audit: all rows already covered | decisions/D2031.md |
+| D2060 | BE | fixtures_test/file_test audit: PrimaryKeyError, _fixture messages, symbol keys, explicit-id get, ui probes | decisions/D2060.md |
+| D1160 | HP | proof_pg diagnostics matcher stable across rustc wording; dedupe querying §410, fix misaligned §300 block | decisions/D1160.md |
+| D1709 | CM | kpi12_sval: value-shape S cells on SQLite and PG | decisions/D1709.md |
+| D1710 | CM | kpi12_sshape: size and structure S cells on SQLite and PG | decisions/D1710.md |
+| D1711 | CM | find_many chunks composite-key lists under the bind limit (inlining a 32k-term OR hangs the PG planner) | decisions/D1711.md |
+| D1712 | CM | SQLite check_schema: single-column INTEGER PRIMARY KEY is NOT NULL (rowid alias) | decisions/D1712.md |
+| D1161 | HP | Driver: BEGIN/acquire loss is InTransaction/BeforeSend not AutocommitWrite; SQLite BUSY/LOCKED subcodes 262/518/773 | decisions/D1161.md |
 | D1162 | HP | Pool-of-1 blackhole recovery unreproduced in 200 loaded runs; no code change | decisions/D1162.md |
 | D1163 | HP | pg-infinity: 12 manifest rows ported one by one (hp_pg_infinity.rs, 13 pass); no feature gap; traceless, status unchanged | decisions/D1163.md |
 | D1164 | HP | pg-money: 7 manifest rows ported (hp_pg_money.rs, 7 pass); reflection now reports scale 2 for money; traceless, status unchanged | decisions/D1164.md |
@@ -2449,7 +2513,7 @@ D1970 (MG, KPI 9 trial 12). 12 new multi-model tasks (>=3 models), fresh guide-o
 | D1172 | HP | pg case_insensitive_test ported, no gap | decisions/D1172.md |
 | D1173 | HP | pg bind_parameter_test 6 rows ported, pass | decisions/D1173.md |
 | D1174 | HP | sqlite3 bind_parameter_test 6 rows ported; quote(Bool) now TRUE/FALSE per Rails | decisions/D1174.md |
-| D1990 | AH | schema-qualified rename_table renames the owned sequence via its schema (was: bare name, failed on PG); live PG schema DDL/index/FK tests; pg-schema-* rows stay deferred (no traces, D960) | decisions/D1990.md |
+| D2050 | AH | schema-qualified rename_table renames the owned sequence via its schema (was: bare name, failed on PG); live PG schema DDL/index/FK tests; pg-schema-* rows stay deferred (no traces, D960) | decisions/D1990.md |
 
 D1972 (MG, per COORD ruling D1971, "declarations imply columns"). The `#[model]` macro now injects the columns its declarations name, before field parsing, and a field the struct lists itself always wins (no existing model changes). (1) A lone `#[belongs_to(rel: Parent)]` adds `rel_id: Id<Parent>` (or the `foreign_key = col` name); a new `optional` flag makes it `Option<Id<Parent>>`; composite `foreign_key = (..)`, `primary_key = ..` and `through` links are never injected. A parent whose key is not `i64` lists the field (`Id<Parent, Uuid>`) because the macro cannot read the parent's key type. (2) `#[model(timestamps)]` adds `created_at` / `updated_at: Timestamp`; the existing implicit-managed rule by name sets them on create and update. (3) `has_many(.., counter_cache)` / `counter_cache = col` adds `col: i64` with `#[column(default)]`; a child-side `belongs_to(counter_cache = ..)` cannot inject (the parent is another struct). Tests: `loco-orm/tests/mg_implied_columns.rs`; compile-fail `tests/ui/mg_implied_fk_conflict.rs` (a listed `parent_id: String` is the author's own and is refused; its .stderr is recorded by the verify pass). Guide basics 2.2 rewritten.
 
@@ -2501,3 +2565,5 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D792 | IN | PG index opclass: builder, render, reflect, dump | decisions/D792.md |
 | D1508 | CW | in_native_enum: the array test gets its own PG type (in_mood_set) so the two tests no longer race | decisions/D1508.md |
 | D1509 | CW | pg_parallel.sh 3 full run: 7 red binaries, cw_pg_partials fixed, 5 owned, kpi15_faults2 load flake reported | decisions/D1509.md |
+| D2061 | BE | sqlite3_adapter_test: merge HP D1175-1178, strict_strings_by_default (process-wide, explicit wins) | decisions/D2061.md |
+| D2062 | BE | Fixtures::composite_key/get_composite; be_sqlite_no_db, be_sqlite_bad_timeout probes; sqlite roundtrip test | decisions/D2062.md |

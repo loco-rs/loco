@@ -95,7 +95,9 @@ fn first_diagnostic(stderr: &str) -> (String, usize) {
             count += 1;
         }
     }
-    (message, count)
+    // rustc prints `String` as `std::string::String` or `String` by version (path trimming);
+    // SPEC §15 names the type, not the toolchain's spelling of its path.
+    (message.replace("std::string::String", "String"), count)
 }
 
 #[test]

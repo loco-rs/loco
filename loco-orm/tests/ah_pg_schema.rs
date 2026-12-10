@@ -1,4 +1,4 @@
-//! PostgreSQL schema DDL run live (AH, D1990): Rails' `adapters/postgresql/schema_test.rb`
+//! PostgreSQL schema DDL run live (AH, D2050): Rails' `adapters/postgresql/schema_test.rb`
 //! `create_schema` / `drop_schema` / `rename_schema` family, plus renames, index removal and
 //! foreign keys across schemas. PostgreSQL only (`ORM_PG_URL`); skips without it.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]

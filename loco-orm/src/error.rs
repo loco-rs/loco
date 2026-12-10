@@ -706,6 +706,8 @@ pub enum Error {
     PoolTimeout,
     /// The pool was closed.
     PoolClosed,
+    /// The server raised a warning and the policy is `Raise` (Rails `SQLWarning`, D1987).
+    Warning(Box<Warning>),
     /// Bad URL, bad options, or misuse detected before a statement was sent.
     Configuration(String),
     /// A file could not be read, written or removed (migration files, the schema dump and
@@ -906,6 +908,7 @@ impl Error {
             Self::ConnectionLost { .. } => "connection_lost",
             Self::PoolTimeout => "pool_timeout",
             Self::PoolClosed => "pool_closed",
+            Self::Warning(_) => "warning",
             Self::Configuration(_) => "configuration",
             Self::Io { .. } => "io",
             Self::UnfilteredWrite { .. } => "unfiltered_write",
@@ -953,6 +956,7 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Warning(w) => write!(f, "[loco_orm::Warning] {w}"),
             Self::NotFound { model, lookup: None } => write!(f, "{model}: record not found"),
             // Rails' `RecordNotFound#message` of `find`.
             Self::NotFound { model, lookup: Some(lookup) } => {
@@ -1379,3 +1383,25 @@ mod pluralize_tests {
         }
     }
 }
+
+/// One warning a statement raised.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Warning {
+    /// `WARNING` (or `NOTICE` for the informational level, which no action sees).
+    pub level: String,
+    /// The server's message.
+    pub message: String,
+    /// The class-level SQLSTATE: `01000` for a `WARNING`, `00000` for a `NOTICE`. sqlx 0.9.1
+    /// does not expose the notice's own code, so a subclass such as `01P01` reads as `01000`.
+    pub sqlstate: String,
+    /// The statement that raised it.
+    pub sql: String,
+}
+
+impl std::fmt::Display for Warning {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} ({})", self.message, self.sqlstate)
+    }
+}
+
+impl std::error::Error for Warning {}

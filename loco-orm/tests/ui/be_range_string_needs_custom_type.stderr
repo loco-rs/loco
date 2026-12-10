@@ -1,0 +1,82 @@
+error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
+ --> tests/ui/be_range_string_needs_custom_type.rs:9:30
+  |
+9 |     pub string_range: Option<PgRange<String>>,
+  |                              ^^^^^^^^^^^^^^^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
+  |
+  = help: the following other types implement trait `loco_orm::pg::RangeBound`:
+            CustomRange<R>
+            Infinitable<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
+            Infinitable<chrono::naive::date::NaiveDate>
+            Infinitable<loco_orm::NaiveDateTime>
+            chrono::datetime::DateTime<chrono::offset::utc::Utc>
+            chrono::naive::date::NaiveDate
+            i32
+            i64
+          and $N others
+  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
+note: required by a bound in `loco_orm::Column::Type`
+ --> src/model.rs
+  |
+  |     type Type: SqlType;
+  |                ^^^^^^^ required by this bound in `Column::Type`
+
+error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
+ --> tests/ui/be_range_string_needs_custom_type.rs:9:30
+  |
+9 |     pub string_range: Option<PgRange<String>>,
+  |                              ^^^^^^^^^^^^^^^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
+  |
+  = help: the following other types implement trait `loco_orm::pg::RangeBound`:
+            CustomRange<R>
+            Infinitable<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
+            Infinitable<chrono::naive::date::NaiveDate>
+            Infinitable<loco_orm::NaiveDateTime>
+            chrono::datetime::DateTime<chrono::offset::utc::Utc>
+            chrono::naive::date::NaiveDate
+            i32
+            i64
+          and $N others
+  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
+
+error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
+ --> tests/ui/be_range_string_needs_custom_type.rs:9:30
+  |
+9 |     pub string_range: Option<PgRange<String>>,
+  |                              ^^^^^^^^^^^^^^^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
+  |
+  = help: the following other types implement trait `loco_orm::pg::RangeBound`:
+            CustomRange<R>
+            Infinitable<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
+            Infinitable<chrono::naive::date::NaiveDate>
+            Infinitable<loco_orm::NaiveDateTime>
+            chrono::datetime::DateTime<chrono::offset::utc::Utc>
+            chrono::naive::date::NaiveDate
+            i32
+            i64
+          and $N others
+  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
+note: required by a bound in `loco_orm::types::decode_nullable`
+ --> src/types.rs
+  |
+  | pub fn decode_nullable<T: SqlType>(
+  |                           ^^^^^^^ required by this bound in `decode_nullable`
+
+error[E0277]: the trait bound `std::string::String: loco_orm::pg::RangeBound` is not satisfied
+ --> tests/ui/be_range_string_needs_custom_type.rs:6:1
+  |
+6 | #[model(table = "ranges")]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::pg::RangeBound` is not implemented for `std::string::String`
+  |
+  = help: the following other types implement trait `loco_orm::pg::RangeBound`:
+            CustomRange<R>
+            Infinitable<chrono::datetime::DateTime<chrono::offset::utc::Utc>>
+            Infinitable<chrono::naive::date::NaiveDate>
+            Infinitable<loco_orm::NaiveDateTime>
+            chrono::datetime::DateTime<chrono::offset::utc::Utc>
+            chrono::naive::date::NaiveDate
+            i32
+            i64
+          and $N others
+  = note: required for `loco_orm::pg::PgRange<std::string::String>` to implement `SqlType`
+  = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
