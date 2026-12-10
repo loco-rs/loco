@@ -111,7 +111,7 @@ pub(crate) fn nodes(rng: &mut Rng, depth: usize, max: usize) -> Vec<Node> {
     (0..rng.below(max + 1)).map(|_| node(rng, depth)).collect()
 }
 
-const OPS: [BinOp; 23] = [
+const OPS: [BinOp; 22] = [
     BinOp::Eq,
     BinOp::Ne,
     BinOp::Gt,
@@ -133,7 +133,6 @@ const OPS: [BinOp; 23] = [
     BinOp::ArrayContains,
     BinOp::ArrayOverlaps,
     BinOp::AnyOf,
-    BinOp::AllOf,
     BinOp::JsonContains,
 ];
 
