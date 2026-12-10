@@ -398,3 +398,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 549 | [`has_many :through` writes and `source_type` as Rails (XE, D1929)](associations-loading.md#549-hasmany-through-writes-and-sourcetype-as-rails-xe-d1929) | associations-loading |
 
 | 551 | [Message catalogs: formats, `%{value}`, `%{model}`, scopes and plural names (XI, D2800)](callbacks-and-validations.md#551-message-catalogs-formats-value-model-scopes-and-plural-names-xi-d2800) | callbacks-and-validations |
+| 552 | [Commit callback order (XB, D2108)](callbacks-and-validations.md#552-commit-callback-order-run_after_transaction_callbacks_in_order_defined-xb-d2108) | callbacks-and-validations |

@@ -845,3 +845,7 @@ A typed-API difference, intentional: Rails finds `lookup_ancestors` from the cla
 its base once in the catalog (`inherits`).
 
 `loco-orm/tests/xi_i18n_messages.rs` runs this page on SQLite and Postgres.
+
+## 552. Commit callback order: `run_after_transaction_callbacks_in_order_defined` (XB, D2108)
+
+`after_commit` and `after_rollback` callbacks of one event run in the order they were written, as in a new Rails 8.1 app (`load_defaults 7.1` sets `run_after_transaction_callbacks_in_order_defined = true`); `after_commit_prepend` still puts one first. `ConnectOptions::new(url).run_after_transaction_callbacks_in_order_defined(false)` (or `db.set_run_after_transaction_callbacks_in_order_defined(false)`) gives ActiveRecord's own reverse order for every model of the pool; a chain's `commit_in_definition_order()` / `commit_in_reverse_order()` decides for one model and wins. `loco-orm-corpus/apps/txcallbacksx2` and `txcallbacks` match ActiveRecord with the setting true on both sides.

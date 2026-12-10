@@ -54,10 +54,12 @@ async fn db(in_order: Option<bool>) -> Db {
         options = options.run_after_transaction_callbacks_in_order_defined(on);
     }
     let db = Db::connect_with(options).await.unwrap();
-    loco_orm::raw::execute("create table xb_co_notes (id integer primary key, title text not null)")
-        .run(&db)
-        .await
-        .unwrap();
+    loco_orm::raw::execute(
+        "create table xb_co_notes (id integer primary key, title text not null)",
+    )
+    .run(&db)
+    .await
+    .unwrap();
     db
 }
 
