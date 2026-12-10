@@ -26,3 +26,5 @@ mod postgresql_timestamp;
 mod postgresql_serial;
 mod postgresql_foreign_table;
 mod postgresql_transactions;
+mod postgresql_collation;
+mod sqlite3_collation;
