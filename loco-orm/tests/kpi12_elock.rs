@@ -1702,7 +1702,13 @@ async fn e_read_only_write() {
         let row = item!(db, "ro", 0);
         let denied = |what: &str, out: Result<()>| {
             let err = out.unwrap_err();
-            assert!(matches!(err, Error::ReadOnly { .. }), "{d} {what}: {err:?}");
+            // A SQLite file opened read only is Rails' `StatementInvalid`
+            // (`SQLite3::ReadOnlyException`); every other source is `ReadOnlyError`.
+            assert!(
+                matches!(err, Error::ReadOnly { .. })
+                    || matches!(&err, Error::Database(e) if e.code.as_deref() == Some("8")),
+                "{d} {what}: {err:?}"
+            );
             assert!(!err.is_retryable(), "{what}");
         };
         // The read-only session proper.

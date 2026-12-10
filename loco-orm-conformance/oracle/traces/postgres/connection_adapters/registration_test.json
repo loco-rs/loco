@@ -1,0 +1,250 @@
+{
+  "file": "test/cases/connection_adapters/registration_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/connection_adapters/registration_test.rb::ActiveRecord::ConnectionAdapters::RegistrationTest#test_#register_allows_for_symbol_key",
+      "class": "ActiveRecord::ConnectionAdapters::RegistrationTest",
+      "name": "test_#register_allows_for_symbol_key",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::AdapterNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::AdapterNotFound",
+            "message": "Database configuration specifies nonexistent 'fake' adapter. Available adapters are: abstract, mysql2, postgresql, sqlite3, trilogy. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Database configuration specifies nonexistent 'fake' adapter. Available adapters are:"
+          },
+          "value": "Database configuration specifies nonexistent 'fake' adapter. Available adapters are: abstract, mysql2, postgresql, sqlite3, trilogy. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "FakeActiveRecordAdapter",
+          "value": "FakeActiveRecordAdapter",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/registration_test.rb::ActiveRecord::ConnectionAdapters::RegistrationTest#test_#register_registers_a_new_database_adapter_and_#resolve_can_find_it_and_raises_if_it_cannot",
+      "class": "ActiveRecord::ConnectionAdapters::RegistrationTest",
+      "name": "test_#register_registers_a_new_database_adapter_and_#resolve_can_find_it_and_raises_if_it_cannot",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::AdapterNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::AdapterNotFound",
+            "message": "Database configuration specifies nonexistent 'fake' adapter. Available adapters are: abstract, mysql2, postgresql, sqlite3, trilogy. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Database configuration specifies nonexistent 'fake' adapter. Available adapters are:"
+          },
+          "value": "Database configuration specifies nonexistent 'fake' adapter. Available adapters are: abstract, mysql2, postgresql, sqlite3, trilogy. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "FakeActiveRecordAdapter",
+          "value": "FakeActiveRecordAdapter",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/connection_adapters/registration_test.rb::ActiveRecord::ConnectionAdapters::RegistrationTest#test_#resolve_allows_for_symbol_key",
+      "class": "ActiveRecord::ConnectionAdapters::RegistrationTest",
+      "name": "test_#resolve_allows_for_symbol_key",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::AdapterNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::AdapterNotFound",
+            "message": "Database configuration specifies nonexistent 'fake' adapter. Available adapters are: abstract, mysql2, postgresql, sqlite3, trilogy. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Database configuration specifies nonexistent 'fake' adapter. Available adapters are:"
+          },
+          "value": "Database configuration specifies nonexistent 'fake' adapter. Available adapters are: abstract, mysql2, postgresql, sqlite3, trilogy. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters.",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "FakeActiveRecordAdapter",
+          "value": "FakeActiveRecordAdapter",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}
