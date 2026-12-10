@@ -712,3 +712,7 @@ path = "apps/asyncx2/src/main.rs"
 [[bin]]
 name = "nplusonex"
 path = "apps/nplusonex/src/main.rs"
+
+[[bin]]
+name = "attrtypes2"
+path = "apps/attrtypes2/src/main.rs"

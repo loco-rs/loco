@@ -471,7 +471,14 @@ pub fn new_record_changes<M: Model>(values: &[(&'static str, Bind)]) -> Vec<Attr
             continue;
         };
         out.retain(|c| c.column.name != *name);
-        let initial = initial.iter().find(|(n, _)| n == name).map(|(_, b)| b);
+        // A starting value is the record's `was` only when the database supplies it (`#[column(default, initial = f)]`,
+        // Rails' column default). An attribute default (`attribute :x, default: ..` over a column the database does not
+        // fill) differs from what the database holds, so it is a change from NULL, as in Rails (`Post.new.changed`).
+        let initial = initial
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, b)| b)
+            .filter(|_| column.has_default);
         if matches!(bind, Bind::Null(_)) && initial.is_none() {
             continue;
         }

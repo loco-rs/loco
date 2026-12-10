@@ -10,6 +10,7 @@
 //! `0 f F false FALSE off OFF` only (`"no"` is true); a date or time that does not exist is `nil`.
 //!
 //! Ruby's `Date._parse` accepts many free forms; here the forms are ISO 8601, `YYYY/MM/DD`,
+//! `DD/MM/YYYY` (Ruby reads the first number of `a/b/yyyy` as the day), `YYYYMMDD`,
 //! `D Mon YYYY` and `Mon D YYYY`. Any other text is `nil` where Ruby may find a date in it.
 
 use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
@@ -306,8 +307,12 @@ pub fn date(text: &str) -> Option<NaiveDate> {
             return ymd(d.year(), d.month(), d.day());
         }
     }
+    if all_digits(t, 8) {
+        return ymd(t[..4].parse().ok()?, t[4..6].parse().ok()?, t[6..].parse().ok()?);
+    }
     for format in [
         "%Y/%m/%d",
+        "%d/%m/%Y",
         "%Y.%m.%d",
         "%d %b %Y",
         "%b %d %Y",
