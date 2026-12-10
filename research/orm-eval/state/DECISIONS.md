@@ -2261,6 +2261,19 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1409 | coord | 7 rake-task rows that only assert a mocked `establish_connection`/`clear_active_connections!` are n/a(R09); behaviour covered by `st_db_task_rows.rs` (D1408) | decisions/D1409.md |
 | D1801 | coord | 7 encryption forced_encoding rows n/a(R17) (UTF-8-only `String`), validate_column_sizes n/a(R15) (MySQL) — RF D982 | decisions/D1801.md |
 | D1802 | coord | `banned.sh` allows `task_local!` in `locale.rs` too (BE D1039 scoped `with_locale`), same as D1800 | decisions/D1802.md |
+| D1803 | coord | prevent_writes_handles_class_reloading n/a(R09): no class reloading in Rust; scope covered by st_roles.rs (D1413) | decisions/D1803.md |
+| D1804 | coord | PG test_quote_range n/a(R17): range bounds are typed binds, never inlined SQL (EA D721) | decisions/D1804.md |
+| D1805 | coord | 7 PG money/infinity/cidr rows testing Ruby string coercion n/a(R17); typed forms stay deferred (EA D722) | decisions/D1805.md |
+| D1806 | coord | 6 PG ambient time-zone-awareness rows n/a(R07); zone is fixed by the column Rust type (ST D1419) | decisions/D1806.md |
+| D1807 | coord | PG test_mutate_array n/a(R17): in-place Vec mutation has no form on immutable records; the typed change() equivalent is tested dirty (ST D1420). mutate_value_in_array stays open: hstore[] gets built | decisions/D1807.md |
+| D1808 | coord | 2 pool keepalive-reaper rows + PG unquoted-schema-name raise n/a(R17): sqlx owns idle/keepalive timers; schema names are always quoted (EA) | decisions/D1808.md |
+| D1809 | coord | 5 PG hstore rows (cast-on-write R17, YAML/serialize R09, to_unsafe_h R14) + 9 range time-zone-awareness rows R07 (EA D1851) | decisions/D1809.md |
+| D1810 | coord | PG range exclusive-begin ArgumentError row n/a(R17): PgRange takes Excluded on either bound, so the error cannot arise (EA D1952) | decisions/D1810.md |
+| D1811 | coord | 4 per-connection pool rows (allow_preconnect flag x3, per-connection jitter) n/a(R17): sqlx pool has no per-connection flags; one max_lifetime per pool (EA D1953) | decisions/D1811.md |
+| D1812 | coord | cargo.sh prunes stale test executables (>2h) and incremental dirs when <20 GB free; disk-full stalled verify 116 and two units | decisions/D1812.md |
+| D1813 | coord | 12 typed-unrepresentable rows n/a(R17): invalid-UTF-8 SQL (2 prevent-writes), int/float/bool/decimal/rational bound to a string column (10 PG/sqlite bind_parameter); typed form is the trybuild refusal (cw_pg_partials, D1505) | decisions/D1813.md |
+| D1423 | coord | verify V4 runs loco-orm PG test binaries in parallel, one database each via pg_isolate.sh (serial 435 s vs parallel-3 140 s); only with FILTER=0, ORM_VERIFY_PG_UNIT_JOBS>1 and pg_isolate.sh present | decisions/D1423.md |
+| D1814 | coord | verify V4 Postgres conformance runs each test binary of loco-orm-conformance and -core through pg_isolate.sh under xargs -P 4, longest first (135 s vs 176 s for the 3-part shared-DB split); only with FILTER=0, JOBS_MAX>1, ORM_VERIFY_PG_CONF_JOBS>1 and pg_isolate.sh present | decisions/D1814.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.

@@ -306,10 +306,59 @@ prebuild() {  # prebuild TIER: build every test binary of the tier under the car
   echo "  test build FAILED, see $D/$1-build-*.log"
   return 1
 }
+# D1423: V4's loco-orm tests ran serially (435 s) because the binaries share one Postgres database.
+# With FILTER=0, ORM_VERIFY_PG_UNIT_JOBS>1 (default 2) and loco-orm/tools/pg_isolate.sh present, each
+# prebuilt test binary instead runs in its own database (pg_isolate.sh creates and drops it), JOBS at
+# a time (parallel-3 measured 140 s). The binaries come from `cargo test --all-targets --no-run
+# --message-format=json` (a no-op build after prebuild). Each runs from the loco-orm dir with
+# CARGO_MANIFEST_DIR and ORM_UI_SKIP=1, as cargo would run it. The outputs are joined in path order
+# into the same tests-loco-orm-postgres.txt, each section opened by a cargo-style `     Running <bin>`
+# line before its libtest output, so ormlib.parse_libtest (`test X ... ok`), kpi.py and
+# perturb_aborts see what they saw before. Any failing binary fails the step. Otherwise (FILTER=1,
+# JOBS<=1, no pg_isolate.sh on this branch) unit_tests keeps the single serial `cargo test`.
+pg_unit_parallel() {  # pg_unit_parallel OUT JOBS
+  local out="$1" jobs="$2" tmp="$D/pgunit" iso="$L/loco-orm/tools/pg_isolate.sh"
+  rm -rf "$tmp"; mkdir -p "$tmp"
+  "$CARGO" test -p loco-orm --all-targets --no-run --message-format=json 2>"$tmp/list.err" \
+    | $PY -c '
+import sys, json
+for l in sys.stdin:
+    try: m = json.loads(l)
+    except Exception: continue
+    if m.get("executable") and m.get("profile", {}).get("test"): print(m["executable"])' \
+    | sort -u >"$tmp/bins.txt"
+  if [ ! -s "$tmp/bins.txt" ]; then
+    { echo "pg_unit_parallel: no loco-orm test binaries listed"; cat "$tmp/list.err"; } >"$out"
+    return 1
+  fi
+  pg_one() {  # pg_one BIN TMP ISO PKGDIR: one binary in its own database; its rc goes to <name>.rc
+    local n; n="$(basename "$1")"
+    ( cd "$4" && ORM_UI_SKIP=1 CARGO_MANIFEST_DIR="$4" bash "$3" "$1" ) >"$2/$n.out" 2>&1
+    echo $? >"$2/$n.rc"
+  }
+  export -f pg_one
+  xargs -a "$tmp/bins.txt" -P "$jobs" -I{} bash -c 'pg_one "$@"' _ {} "$tmp" "$iso" "$L/loco-orm"
+  local rc=0 b n r
+  : >"$out"
+  while IFS= read -r b; do
+    n="$(basename "$b")"
+    printf '     Running %s\n' "$b" >>"$out"
+    cat "$tmp/$n.out" >>"$out" 2>/dev/null
+    r="$(cat "$tmp/$n.rc" 2>/dev/null || echo 1)"
+    [ "$r" = 0 ] || { rc=1; echo "pg_unit_parallel: $n exited $r" >>"$out"; }
+  done <"$tmp/bins.txt"
+  rm -rf "$tmp"
+  return $rc
+}
 unit_tests() {  # unit_tests DIALECT MACROS-SUFFIX: the runtime crates' own tests
   local rc=0
   local ui=""; [ "$1" = sqlite ] || ui=1  # D258: trybuild once, in the sqlite run
-  ORM_UI_SKIP="$ui" run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
+  local pgjobs="${ORM_VERIFY_PG_UNIT_JOBS:-2}"
+  if [ "$1" = postgres ] && [ $FILTER -eq 0 ] && [ "$pgjobs" -gt 1 ] 2>/dev/null && [ -f "$L/loco-orm/tools/pg_isolate.sh" ]; then
+    pg_unit_parallel "$D/tests-loco-orm-$1.txt" "$pgjobs" || rc=1
+  else
+    ORM_UI_SKIP="$ui" run_pkg loco-orm "$D/tests-loco-orm-$1.txt" --all-targets || rc=1
+  fi
   run_pkg loco-orm-macros "$D/tests-loco-orm-macros$2.txt" --all-targets || rc=1
   # D161: the guide pages compile and run as doctests against guide::bookstore (feature `guide`).
   [ "$1" = sqlite ] && { run_pkg loco-orm "$D/tests-loco-orm-guide.txt" --doc --features guide || rc=1; }
@@ -365,11 +414,89 @@ v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test t
   return $rc
 }
 
-# D155: the Postgres conformance run is the longest single process of a verify, so it is split into
-# ORM_VERIFY_PG_SPLIT (default 3) processes by test binary (weights = test-file counts, longest first);
-# their outputs and ORACLE_REPORT files are concatenated into the usual single files afterwards.
+# D1814: the Postgres conformance run is the longest single process of a verify. With FILTER=0,
+# JOBS_MAX>1, ORM_VERIFY_PG_CONF_JOBS>1 (default 4) and loco-orm/tools/pg_isolate.sh present, every
+# conformance test binary (loco-orm-conformance and loco-orm-conformance-core, from `cargo test
+# --all-features --no-run --message-format=json`) runs in its own private database through
+# pg_isolate.sh, ORM_VERIFY_PG_CONF_JOBS at a time under xargs -P, heaviest binary first (weights =
+# test-file counts as in D155's split; associations, querying and migrations are the long ones).
+# Measured: 135 s against 176 s for the 3-part shared-database split. Each binary runs with
+# ORM_UI_SKIP=1, ORM_DIALECT=postgres, its own ORACLE_REPORT and `--test-threads=1`, from its package
+# dir with CARGO_MANIFEST_DIR set, as cargo would. Outputs are joined (each opened by a cargo-style
+# `     Running <bin>` line, as in pg_unit_parallel) into the usual tests-conformance-postgres.txt, the
+# reports into oracle-conformance-postgres.jsonl; the doctests, which are not binaries, run once on
+# the shared database. Any failing binary fails the step.
+# Otherwise (FILTER=1, JOBS_MAX<=1, ORM_VERIFY_PG_CONF_JOBS<=1, no pg_isolate.sh on this branch)
+# the code below is unchanged.
+# D155: the split is ORM_VERIFY_PG_SPLIT (default 3) processes by test binary (weights = test-file
+# counts, longest first); their outputs and ORACLE_REPORT files are concatenated into the usual
+# single files afterwards.
+pg_conf_isolated() {  # pg_conf_isolated JOBS: per-binary pg_isolate.sh run of both conformance crates
+  local jobs="$1" tmp="$D/pgconf" iso="$L/loco-orm/tools/pg_isolate.sh" out="$D/tests-conformance-postgres.txt"
+  rm -rf "$tmp"; mkdir -p "$tmp"
+  "$CARGO" test -p loco-orm-conformance -p loco-orm-conformance-core --all-features --no-run \
+    --message-format=json 2>"$tmp/list.err" \
+    | $PY -c '
+import sys, json, os
+root, base = sys.argv[1], sys.argv[1] + "/loco-orm-conformance"
+def weight(core, name):
+    p = os.path.join(base + ("/crates/core" if core else ""), "tests", name)
+    if os.path.isfile(os.path.join(p, "main.rs")):
+        return max(sum(f.endswith(".rs") for _, _, fs in os.walk(p) for f in fs), 1)
+    return 1
+seen = {}
+for l in sys.stdin:
+    try: m = json.loads(l)
+    except Exception: continue
+    if not (m.get("executable") and m.get("profile", {}).get("test")): continue
+    core = "/crates/core/" in m["target"]["src_path"]
+    name = m["target"]["name"]
+    pdir = base + "/crates/core" if core else base
+    seen[m["executable"]] = (-weight(core, name), m["executable"], pdir)
+for w, exe, pdir in sorted(seen.values()): print(exe, pdir, sep="\t")' "$L" \
+    >"$tmp/bins.txt"
+  if [ ! -s "$tmp/bins.txt" ]; then
+    { echo "pg_conf_isolated: no conformance test binaries listed"; cat "$tmp/list.err"; } >"$out"
+    return 1
+  fi
+  pgc_one() {  # pgc_one TMP ISO BIN PKGDIR: one binary in its own database; rc to <name>.rc
+    local n; n="$(basename "$3")"
+    ( cd "$4" && ORM_UI_SKIP=1 ORM_DIALECT=postgres CARGO_MANIFEST_DIR="$4" ORACLE_REPORT="$1/$n.jsonl" \
+        bash "$2" "$3" --test-threads=1 ) >"$1/$n.out" 2>&1
+    echo $? >"$1/$n.rc"
+  }
+  export -f pgc_one
+  # The doctests are not binaries; run them once on the shared database next to the isolated ones.
+  ( ORM_UI_SKIP=1 ORM_DIALECT=postgres "$CARGO" test -p loco-orm-conformance --all-features --doc \
+      -- --test-threads=1 >"$tmp/doc.out" 2>&1; echo $? >"$tmp/doc.rc" ) &
+  local docpid=$!
+  tr '\t' ' ' <"$tmp/bins.txt" \
+    | xargs -P "$jobs" -L1 bash -c 'pgc_one "$@"' _ "$tmp" "$iso"
+  wait "$docpid"
+  local rc=0 b d n r
+  : >"$out"; : >"$D/oracle-conformance-postgres.jsonl"
+  while IFS=$'\t' read -r b d; do
+    n="$(basename "$b")"
+    printf '     Running %s\n' "$b" >>"$out"
+    cat "$tmp/$n.out" >>"$out" 2>/dev/null
+    cat "$tmp/$n.jsonl" >>"$D/oracle-conformance-postgres.jsonl" 2>/dev/null
+    r="$(cat "$tmp/$n.rc" 2>/dev/null || echo 1)"
+    [ "$r" = 0 ] || { rc=1; echo "pg_conf_isolated: $n exited $r" >>"$out"; }
+  done <"$tmp/bins.txt"
+  printf '   Doc-tests loco-orm-conformance\n' >>"$out"
+  cat "$tmp/doc.out" >>"$out" 2>/dev/null
+  [ "$(cat "$tmp/doc.rc" 2>/dev/null || echo 1)" = 0 ] || { rc=1; echo "pg_conf_isolated: doctests failed" >>"$out"; }
+  note_timeouts "$out"
+  rm -rf "$tmp"
+  return $rc
+}
 conformance_pg() {
   local n="${ORM_VERIFY_PG_SPLIT:-3}" k out rep pids=() rc=0
+  local cj="${ORM_VERIFY_PG_CONF_JOBS:-4}"
+  if [ $FILTER -eq 0 ] && [ "$JOBS_MAX" -gt 1 ] && [ "$cj" -gt 1 ] 2>/dev/null && [ -f "$L/loco-orm/tools/pg_isolate.sh" ]; then
+    have_conf >&2; k=$?; [ $k -eq 1 ] && return 0; [ $k -eq 2 ] && return 1
+    pg_conf_isolated "$cj"; return
+  fi
   if [ $FILTER -ne 0 ] || [ "$JOBS_MAX" -le 1 ] || [ "$n" -le 1 ]; then conformance postgres; return; fi
   have_conf >&2; k=$?; [ $k -eq 1 ] && return 0; [ $k -eq 2 ] && return 1
   local plan
