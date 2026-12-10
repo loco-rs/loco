@@ -16,7 +16,7 @@ use loco_orm::query_logs::{
 };
 use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::t1::Dashboard;
-use loco_orm_conformance::oracle::{check_match, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::check_match;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :dashboards` (`query_logs_test.rb:6`).
@@ -33,11 +33,6 @@ const QUERY_COUNTER: TagName = TagName::new("query_counter");
 const TEMPORARY: TagName = TagName::new("temporary");
 const TEMPORARY_TAG: TagName = TagName::new("temporary_tag");
 const EMPTY: TagName = TagName::new("empty");
-
-/// A row the logs cannot comment yet: the report records the gap on whichever dialect runs.
-fn gap(slug: &str) -> bool {
-    known_gap(OracleDialect::Sqlite, slug) || known_gap(OracleDialect::Postgres, slug)
-}
 
 /// The test `setup`: `taggings = { application: -> { "active_record" } }`; the tags are the
 /// caller's.

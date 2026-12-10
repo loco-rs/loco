@@ -4,7 +4,6 @@
 use loco_orm::reflect::{DbColumnType, Reflect};
 use loco_orm_conformance::ar::assoc::s2::rails_type;
 use loco_orm_conformance::mig::{Mig, Sym};
-use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 async fn composite() -> Mig {

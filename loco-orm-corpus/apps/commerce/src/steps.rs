@@ -66,16 +66,11 @@ pub const ALL: &[(&str, Step)] = &[
     ("45", |db| Box::pin(crate::writes::s45(db))),
 ];
 
-const CAPTURED: &str = "('paid','fulfilled','partially_refunded','refunded')";
 const CAPTURED_L: [&str; 4] = ["paid", "fulfilled", "partially_refunded", "refunded"];
 
 /// A decimal at the column scale (CONVENTIONS section 3).
 fn m(d: Decimal) -> Value {
     Value::String(d2(d))
-}
-
-fn parse_dec(s: Option<String>) -> Decimal {
-    s.map_or(Decimal::ZERO, |s| s.parse().unwrap())
 }
 
 fn tsv(t: Timestamp) -> Value {
@@ -89,11 +84,6 @@ fn tso(t: Option<Timestamp>) -> Value {
 fn now_ts() -> Timestamp {
     use chrono::TimeZone;
     chrono::Utc.from_utc_datetime(&crate::r#gen::now())
-}
-
-/// Storage text of NOW minus `days`, the way gen.rs writes timestamps.
-pub fn ago(days: i64) -> String {
-    crate::r#gen::ts(crate::r#gen::now() - chrono::Duration::days(days))
 }
 
 fn eff_price(v: &Variant, p: &Product) -> Decimal {
@@ -522,7 +512,7 @@ async fn s16(db: &Db) -> Value {
         if first_ids.len() < 5 {
             first_ids.push(*page[0].id.get());
         }
-        after = Some((last.placed_at.unwrap(), last.id.clone()));
+        after = Some((last.placed_at.unwrap(), last.id));
         if page.len() < 100 {
             break;
         }

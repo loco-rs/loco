@@ -2,7 +2,6 @@
 
 use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as ReplyTopic};
 use loco_orm_conformance::models::{Comment, Company, Customer, Developer, Entrant, Topic};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 const TOPICS: &[&str] = &["topics"];
@@ -64,15 +63,6 @@ async fn finder__test_exists_with_nil_arg() {
         &replies().filter(Reply::id.is_null()).exists(&tx).await,
     );
     check("L339", &replies().exists(&tx).await);
-}
-
-async fn customer_ids(q: Query<Customer>, tx: &Transaction<'_>) -> Vec<i64> {
-    q.all(tx)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| *c.id.get())
-        .collect()
 }
 
 #[tokio::test]

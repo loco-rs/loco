@@ -26,7 +26,6 @@ const PRELOAD_FIXTURES: &[&str] = &[
 
 const WELCOME: i64 = 1;
 const DAVID: i64 = 1;
-const MARY: i64 = 2;
 const BOB: i64 = 3;
 const MISC_BY_BOB: i64 = 8;
 const MISC_BY_MARY: i64 = 9;

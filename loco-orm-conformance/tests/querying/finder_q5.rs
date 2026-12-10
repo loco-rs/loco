@@ -1,7 +1,7 @@
 //! `finder_test.rb`: unit Q5 (D172) — `find`, `exists?` over scopes, string keys, loaded
 //! relations and `distinct`/`offset`.
 
-use loco_orm_conformance::ar::assoc::r1::{Author, Comment, Post};
+use loco_orm_conformance::ar::assoc::r1::{Author, Post};
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::prelude::*;
 

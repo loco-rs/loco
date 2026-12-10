@@ -293,7 +293,6 @@ where
     type Rejection = Error;
 
     // Header and config inspection only; the shape is axum's.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let ctx = AppContext::from_ref(state);
         Ok(Self::from_headers(
@@ -373,7 +372,6 @@ where
 {
     type Rejection = Error;
 
-    #[allow(clippy::unused_async_trait_impl)]
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let ctx = AppContext::from_ref(state);
         Ok(Self::from_headers(

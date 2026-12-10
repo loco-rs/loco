@@ -303,6 +303,18 @@ column_types! {
     tsrange => ColType::Pg(PgKind::TsRange);
     /// PostgreSQL `tstzrange`.
     tstzrange => ColType::Pg(PgKind::TstzRange);
+    /// PostgreSQL `int4multirange` (`PgMultirange<i32>`).
+    int4multirange => ColType::Pg(PgKind::Int4Multirange);
+    /// PostgreSQL `int8multirange`.
+    int8multirange => ColType::Pg(PgKind::Int8Multirange);
+    /// PostgreSQL `nummultirange`.
+    nummultirange => ColType::Pg(PgKind::NumMultirange);
+    /// PostgreSQL `datemultirange`.
+    datemultirange => ColType::Pg(PgKind::DateMultirange);
+    /// PostgreSQL `tsmultirange`.
+    tsmultirange => ColType::Pg(PgKind::TsMultirange);
+    /// PostgreSQL `tstzmultirange`.
+    tstzmultirange => ColType::Pg(PgKind::TstzMultirange);
     /// PostgreSQL `hstore` (needs the extension).
     hstore => ColType::Pg(PgKind::Hstore);
     /// PostgreSQL `hstore[]` (`HstoreArray`).
@@ -311,6 +323,8 @@ column_types! {
     citext => ColType::Pg(PgKind::Citext);
     /// PostgreSQL `tsvector`, a full-text search document.
     tsvector => ColType::Pg(PgKind::Tsvector);
+    /// PostgreSQL `tsquery`, a full-text search query.
+    tsquery => ColType::Pg(PgKind::Tsquery);
     /// PostgreSQL `bit` with no length (one bit).
     bit_unsized => ColType::Bits { varying: false, length: None };
     /// PostgreSQL `bit varying` with no length limit.
@@ -4131,20 +4145,20 @@ fn enum_op_with(name: &str, values: Vec<String>, create: bool, if_exists: bool) 
     }
 }
 
-fn domain_op(name: &str, base: ColType, create: bool) -> Op {
-    let recorded_create = RecordedOp::CreateDomain {
+fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateType {
         name: name.to_owned(),
-        base: base.clone(),
+        fields: fields.clone(),
     };
-    let recorded_drop = RecordedOp::DropDomain {
+    let recorded_drop = RecordedOp::DropType {
         name: name.to_owned(),
-        base: base.clone(),
+        fields: fields.clone(),
     };
-    let created = DdlOp::CreateDomain {
+    let created = DdlOp::CreateType {
         name: name.to_owned(),
-        base,
+        fields,
     };
-    let dropped = DdlOp::DropDomain {
+    let dropped = DdlOp::DropType {
         name: name.to_owned(),
     };
     if create {
@@ -4164,20 +4178,20 @@ fn domain_op(name: &str, base: ColType, create: bool) -> Op {
     }
 }
 
-fn type_op(name: &str, fields: Vec<(String, ColType)>, create: bool) -> Op {
-    let recorded_create = RecordedOp::CreateType {
+fn domain_op(name: &str, base: ColType, create: bool) -> Op {
+    let recorded_create = RecordedOp::CreateDomain {
         name: name.to_owned(),
-        fields: fields.clone(),
+        base: base.clone(),
     };
-    let recorded_drop = RecordedOp::DropType {
+    let recorded_drop = RecordedOp::DropDomain {
         name: name.to_owned(),
-        fields: fields.clone(),
+        base: base.clone(),
     };
-    let created = DdlOp::CreateType {
+    let created = DdlOp::CreateDomain {
         name: name.to_owned(),
-        fields,
+        base,
     };
-    let dropped = DdlOp::DropType {
+    let dropped = DdlOp::DropDomain {
         name: name.to_owned(),
     };
     if create {

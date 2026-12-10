@@ -112,8 +112,6 @@ fn dec(units: i64, scale: u32) -> String {
     )
 }
 
-pub const TODAY: &str = "2026-03-01";
-
 const CITIES: &[&str] = &[
     "PORTLAND", "AUSTIN", "DENVER", "BOSTON", "SEATTLE", "ATLANTA", "CHICAGO", "DALLAS", "TULSA",
     "OMAHA", "RENO", "BOISE",
@@ -136,6 +134,10 @@ const NAMES: &[&str] = &[
     "Lakeside",
 ];
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one parameter per `CUSTOMER` column; a params struct would only rename them"
+)]
 async fn customer(
     c: &mut SqliteConnection,
     key: &str,
@@ -319,7 +321,15 @@ pub async fn seed(url: &str, seed: u64, _scale: u32) -> Result<(), sqlx::Error> 
     }
 
     // Items.
-    let anchor_items: &[(&str, &str, Option<&str>, &str, &str, Option<f64>)] = &[
+    type AnchorItem<'a> = (
+        &'a str,
+        &'a str,
+        Option<&'a str>,
+        &'a str,
+        &'a str,
+        Option<f64>,
+    );
+    let anchor_items: &[AnchorItem] = &[
         (
             "WIDGET-01",
             "Widget",
@@ -638,7 +648,10 @@ pub async fn seed(url: &str, seed: u64, _scale: u32) -> Result<(), sqlx::Error> 
 
     // Orders. Anchors first, then generated in date order.
     let mut next_no = 100_001_i64;
-    struct Line(i64, &'static str, i64, i64, Option<&'static str>); // line, item, qty (1e-3), price (1e-4), from
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one parameter per `ORDERS` column; a params struct would only rename them"
+    )]
     async fn order(
         c: &mut SqliteConnection,
         no: i64,
@@ -702,7 +715,6 @@ pub async fn seed(url: &str, seed: u64, _scale: u32) -> Result<(), sqlx::Error> 
         }
         Ok(())
     }
-    let _ = Line(0, "", 0, 0, None);
     let l = |n: i64, i: &str, q: i64, p: i64| (n, i.to_owned(), q, p, None::<String>);
     order(
         &mut c,
@@ -809,9 +821,7 @@ pub async fn seed(url: &str, seed: u64, _scale: u32) -> Result<(), sqlx::Error> 
     let mut dates: Vec<i64> = (0..29_800)
         .map(|_| start + rng.below((end - start) as u64) as i64)
         .collect();
-    for k in 0..200 {
-        dates[k] = days(2025, 12, 31);
-    }
+    dates[..200].fill(days(2025, 12, 31));
     for (k, d) in shape_days.iter().enumerate() {
         dates[200 + k] = *d;
     }

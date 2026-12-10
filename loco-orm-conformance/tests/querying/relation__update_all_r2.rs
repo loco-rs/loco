@@ -1,7 +1,7 @@
 //! `relation/update_all_test.rb` (unit R2, D171).
 
 use loco_orm_conformance::models::{Comment, Post, WarehouseThing};
-use loco_orm_conformance::oracle::{check_instants, known_gap, Dialect as OracleDialect, Instants};
+use loco_orm_conformance::oracle::{check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -76,7 +76,7 @@ fn david() -> Query<TouchDeveloper> {
 async fn relation__update_all__test_touch_all_with_given_time() {
     let cx = Cx::new(DEVELOPERS).await;
     let tx = cx.tx().await;
-    let before = david().first(&tx).await.unwrap().unwrap();
+    let _before = david().first(&tx).await.unwrap().unwrap();
     // `Time.utc(2015, 2, 16, 4, 54, 0)`.
     let new_time = loco_orm::Timestamp::from_timestamp(1_424_062_440, 0).unwrap_or_default();
     david()

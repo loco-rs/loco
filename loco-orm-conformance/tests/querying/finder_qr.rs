@@ -124,8 +124,8 @@ async fn finder__test_find_by_two_attributes() {
     let both = |author| {
         Topic::find_by(
             Cond::all_of([
-                Topic::title.eq("The First Topic").into(),
-                Topic::author_name.eq(author).into(),
+                Topic::title.eq("The First Topic"),
+                Topic::author_name.eq(author),
             ]),
             &tx,
         )
@@ -150,10 +150,7 @@ async fn finder__test_find_by_nil_and_not_nil_attributes() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let topic = Topic::find_by(
-        Cond::all_of([
-            Topic::last_read.is_null().into(),
-            Topic::author_name.eq("Mary").into(),
-        ]),
+        Cond::all_of([Topic::last_read.is_null(), Topic::author_name.eq("Mary")]),
         &tx,
     )
     .await

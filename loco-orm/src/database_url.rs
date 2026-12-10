@@ -73,7 +73,9 @@ impl DatabaseUrl {
     pub fn parse(url: &str) -> Result<Self> {
         let (scheme, rest) = url
             .split_once(':')
-            .filter(|(s, _)| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric()))
+            .filter(|(s, _)| {
+                !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            })
             .ok_or_else(|| bad(format!("`{url}` is not a database URL: it has no scheme")))?;
         if scheme.eq_ignore_ascii_case("jdbc")
             || ((scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
@@ -88,9 +90,11 @@ impl DatabaseUrl {
             "postgres" | "postgresql" => Dialect::Postgres,
             "sqlite" | "sqlite3" => Dialect::Sqlite,
             other => {
+                // Rails maps a hyphenated scheme to its underscored adapter (`ibm-db` -> `ibm_db`).
+                let other = other.replace('-', "_");
                 return Err(bad(format!(
                     "database configuration specifies nonexistent '{other}' adapter; available adapters are: postgresql, sqlite3"
-                )))
+                )));
             }
         };
         let (rest, query) = rest.split_once('?').map_or((rest, ""), |(a, b)| (a, b));
@@ -115,9 +119,18 @@ impl DatabaseUrl {
                 out.user = (!user.is_empty()).then(|| decode(user));
                 out.password = password.map(decode);
             }
-            let (host, port) = hostport
-                .rsplit_once(':')
-                .map_or((hostport, None), |(h, p)| (h, Some(p)));
+            // `[::1]:5454`: an IPv6 host is bracketed, its colons are not a port separator, and the
+            // brackets are not part of the host (Rails `host: "::1"`).
+            let (host, port) = if let Some(inner) = hostport.strip_prefix('[') {
+                let (host, after) = inner
+                    .split_once(']')
+                    .ok_or_else(|| bad(format!("`{hostport}` has an unclosed IPv6 bracket")))?;
+                (host, after.strip_prefix(':'))
+            } else {
+                hostport
+                    .rsplit_once(':')
+                    .map_or((hostport, None), |(h, p)| (h, Some(p)))
+            };
             out.host = (!host.is_empty()).then(|| decode(host));
             if let Some(port) = port {
                 out.port = Some(
@@ -212,6 +225,12 @@ impl DatabaseConfigs {
             .find(|(n, _)| n == name)
             .map(|(_, c)| c.clone());
         match (base, url) {
+            // `DATABASE_URL=foo`: no scheme but an entry to merge into, so it names the database
+            // (Rails `test_resolver_with_database_uri_containing_only_database_name`).
+            (Some(mut base), Some(url)) if !url.contains(':') && !url.is_empty() => {
+                base.database = Some(url.to_owned());
+                Ok(base)
+            }
             (Some(base), Some(url)) => Ok(DatabaseUrl::parse(url)?.over(base)),
             (Some(base), None) => Ok(base),
             (None, Some(url)) => DatabaseUrl::parse(url),

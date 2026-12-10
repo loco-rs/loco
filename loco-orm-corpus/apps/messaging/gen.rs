@@ -91,12 +91,6 @@ const EMOJI: &[&str] = &["👍", "🎉", "❤️", ":+1:", "😀", "👩‍💻"
 
 type Conn = SqliteConnection;
 
-pub struct Usr {
-    pub id: String,
-    pub handle: String,
-    pub ws: i64,
-}
-
 pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
     sqlx::query("PRAGMA foreign_keys = ON")
@@ -141,6 +135,7 @@ impl Gen {
         self.now - Duration::seconds(secs_ago)
     }
 
+    #[allow(clippy::too_many_arguments, reason = "one parameter per `users` column; a params struct would only rename them")]
     async fn user(
         &mut self,
         id: &str,
@@ -250,6 +245,7 @@ impl Gen {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments, reason = "one parameter per `attachments` column; a params struct would only rename them")]
     async fn attachment(
         &mut self,
         id: &str,
@@ -495,8 +491,8 @@ impl Gen {
                 .await?;
         }
         self.tiny().await?;
-        let acme = self.acme_anchors().await?;
-        self.generated(acme).await?;
+        self.acme_anchors().await?;
+        self.generated().await?;
         Ok(())
     }
 
@@ -541,11 +537,10 @@ impl Gen {
         let mut ids: Vec<String> = Vec::new();
         let mut replies = [0i32; 7];
         for (i, (_, p, b)) in rows.iter().enumerate() {
-            if let (Some(p), true) = (p, !(i == 4)) {
-                if b.is_some() {
+            if let (Some(p), true) = (p, !(i == 4))
+                && b.is_some() {
                     replies[*p] += 1;
                 }
-            }
         }
         for (i, (s, p, b)) in rows.iter().enumerate() {
             let seq = i as i64 + 1;
@@ -586,7 +581,7 @@ impl Gen {
     }
 
     /// Returns the (id, handle) of every generated acme user, active non-bot ones flagged by position.
-    async fn acme_anchors(&mut self) -> Result<Vec<Usr>, sqlx::Error> {
+    async fn acme_anchors(&mut self) -> Result<(), sqlx::Error> {
         let users = [
             (101, "alice", "Alice"),
             (102, "bob", "Bob"),
@@ -629,10 +624,10 @@ impl Gen {
         ] {
             self.device(&a(104), t, p).await?;
         }
-        Ok(vec![])
+        Ok(())
     }
 
-    async fn generated(&mut self, _anchor: Vec<Usr>) -> Result<(), sqlx::Error> {
+    async fn generated(&mut self) -> Result<(), sqlx::Error> {
         let sc = self.scale;
         // ---- generated users -------------------------------------------------------------
         let total = 3000 * sc;
@@ -1129,13 +1124,13 @@ impl Gen {
                 created: pb + Duration::minutes(seq),
             };
             self.msg(&conv, &m).await?;
-            if parent.is_none() {
-                roots_after.push(ids.len());
-            } else {
+            if let Some(p) = parent {
                 sqlx::query("UPDATE messages SET reply_count = reply_count + 1 WHERE id = ?")
-                    .bind(&ids[parent.unwrap()])
+                    .bind(&ids[p])
                     .execute(&mut self.c)
                     .await?;
+            } else {
+                roots_after.push(ids.len());
             }
             ids.push(id.clone());
             for _ in 0..self.rng.below(4) {
@@ -1202,7 +1197,7 @@ impl Gen {
                 _ => "channel",
             };
             let id = self.rng.uuid();
-            let mut members: Vec<(String, String)> = Vec::new();
+            let members: Vec<(String, String)>;
             match kind {
                 "dm" => {
                     let mut tries = 0;
