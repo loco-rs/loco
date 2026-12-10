@@ -26,7 +26,9 @@ pub use explain::{
 };
 mod instrument;
 mod log;
+pub(crate) use log::set_bind_mask;
 pub use log::LOG_TARGET as SQL_LOG_TARGET;
+pub use log::MASK as LOG_MASK;
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
 mod tx_options;
@@ -128,6 +130,7 @@ pub struct ConnectOptions {
     statement_timeout: Option<Option<Duration>>,
     default_isolation: Option<Isolation>,
     test_before_acquire: bool,
+    keepalive_interval: Option<Duration>,
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
     pragmas: Vec<(String, String)>,
@@ -160,6 +163,7 @@ impl ConnectOptions {
             statement_timeout: None,
             default_isolation: None,
             test_before_acquire: false,
+            keepalive_interval: None,
             journal_mode: None,
             synchronous: None,
             pragmas: Vec::new(),
@@ -294,6 +298,15 @@ impl ConnectOptions {
         self
     }
 
+    /// Ping every idle connection each `every` and close the dead ones, on a task that ends
+    /// with the pool (Rails `keepalive` with `reaping_frequency`). A connection a firewall
+    /// dropped is replaced before a statement meets it. `None` (default): no timer.
+    #[must_use]
+    pub const fn keepalive_interval(mut self, every: Option<Duration>) -> Self {
+        self.keepalive_interval = every;
+        self
+    }
+
     /// SQLite `journal_mode`. File databases default to WAL (Rails 8); in-memory databases
     /// are left alone. `Error::Unsupported` on PostgreSQL. WAL is unsafe on a network
     /// filesystem (it needs shared memory), and the `-wal` / `-shm` files are part of the
@@ -323,6 +336,23 @@ impl ConnectOptions {
     pub fn session_variable(mut self, name: impl Into<String>, value: SessionValue) -> Self {
         if let Some(rhs) = value.set_rhs() {
             self.session_variables.push((name.into(), rhs));
+        }
+        self
+    }
+
+    /// The schemas a PostgreSQL connection resolves unqualified names in (Rails'
+    /// `schema_search_path:` database option): `SET search_path TO "a", "b"` on every new
+    /// connection. Each name is quoted, so `"$user"` is the literal user schema. An empty
+    /// list is ignored (Rails' `nil`). `Error::Unsupported` on SQLite.
+    #[must_use]
+    pub fn schema_search_path(mut self, schemas: &[&str]) -> Self {
+        if !schemas.is_empty() {
+            let rhs = schemas
+                .iter()
+                .map(|s| crate::render::ddl::quote(s))
+                .collect::<Vec<_>>()
+                .join(", ");
+            self.session_variables.push(("search_path".to_owned(), rhs));
         }
         self
     }
@@ -388,6 +418,20 @@ impl ConnectOptions {
     #[must_use]
     pub const fn statement_cache_capacity(mut self, n: usize) -> Self {
         self.statement_cache_capacity = n;
+        self
+    }
+
+    /// Rails `prepared_statements: false` (`true`, the default, keeps the cache): `false` is
+    /// `statement_cache_capacity(0)`, so every statement is sent unprepared-and-forgotten and
+    /// the statement registry stays empty. `true` restores the default capacity of 100 when the
+    /// cache was off.
+    #[must_use]
+    pub const fn prepared_statements(mut self, on: bool) -> Self {
+        if !on {
+            self.statement_cache_capacity = 0;
+        } else if self.statement_cache_capacity == 0 {
+            self.statement_cache_capacity = 100;
+        }
         self
     }
 
@@ -907,13 +951,15 @@ struct DbInner {
     replica: Option<driver::Pool>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
-    shared_cache: bool,
     hooks: Arc<Hooks>,
     /// More than one connection can be open at once (not an in-memory SQLite database,
     /// not a pool of one): `load_async` can run in the background.
     concurrent: bool,
+    shared_cache: bool,
     /// The pool's `min_connections`, which [`Db::prepopulate`] opens.
     min_connections: u32,
+    /// Callers blocked taking a connection (`acquire`, a transaction `BEGIN`).
+    waiting: std::sync::atomic::AtomicUsize,
     /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
     /// `disable_lazy_transactions!`, D240).
     eager_transactions: std::sync::atomic::AtomicBool,
@@ -946,6 +992,22 @@ pub struct Db {
     query_context: Option<Arc<crate::query_logs::ContextSlot>>,
 }
 
+/// One caller counted as waiting for a connection while it lives.
+struct Waiting<'a>(&'a std::sync::atomic::AtomicUsize);
+
+impl<'a> Waiting<'a> {
+    fn enter(counter: &'a std::sync::atomic::AtomicUsize) -> Self {
+        counter.fetch_add(1, Ordering::Relaxed);
+        Self(counter)
+    }
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 /// Pool counters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PoolStatus {
@@ -953,6 +1015,9 @@ pub struct PoolStatus {
     pub size: u32,
     /// Open connections not in use.
     pub idle: usize,
+    /// Callers blocked in `Db::acquire` or a transaction's `BEGIN`, waiting for a free
+    /// connection (Rails `stat[:waiting]`). A plain autocommit statement is not counted.
+    pub waiting: usize,
 }
 
 impl PoolStatus {
@@ -1158,6 +1223,17 @@ impl Db {
         };
         let concurrent = config.max_connections > 1 && !driver::is_in_memory(&config.url);
         let pool = driver::Pool::connect(&config).await?;
+        if let Some(every) = options.keepalive_interval {
+            let pool = pool.share();
+            tokio::spawn(async move {
+                let mut tick = tokio::time::interval(every);
+                tick.tick().await;
+                while !pool.is_closed() {
+                    tick.tick().await;
+                    pool.ping_idle().await;
+                }
+            });
+        }
         let replica = match options.replica_url {
             Some(url) => {
                 if driver::dialect_of(&url)? != dialect {
@@ -1185,10 +1261,11 @@ impl Db {
                 replica,
                 clock: options.clock,
                 dialect,
-                shared_cache: config.shared_cache,
                 hooks,
                 concurrent,
+                shared_cache: options.shared_cache,
                 min_connections: config.min_connections,
+                waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
             }),
         })
@@ -1202,12 +1279,6 @@ impl Db {
     pub fn raw_connection(&self) -> RawConnection<'_, Self> {
         self.inner.eager_transactions.store(true, Ordering::Relaxed);
         RawConnection { on: self }
-    }
-
-    /// Whether the SQLite pool runs in shared-cache mode (Rails `shared_cache?`).
-    #[must_use]
-    pub fn shared_cache(&self) -> bool {
-        self.inner.shared_cache
     }
 
     /// Lazy transactions again (Rails `enable_lazy_transactions!`): a block that sends no
@@ -1224,6 +1295,12 @@ impl Db {
     #[must_use]
     pub fn supports_concurrent_connections(&self) -> bool {
         self.inner.concurrent
+    }
+
+    /// Whether this pool opened SQLite in shared-cache mode ([`ConnectOptions::shared_cache`]).
+    #[must_use]
+    pub fn shared_cache(&self) -> bool {
+        self.inner.shared_cache
     }
 
     /// The dialect.
@@ -1358,7 +1435,10 @@ impl Db {
 
     /// Take one dedicated connection out of the pool.
     pub async fn acquire(&self) -> Result<Connection> {
-        let conn = self.inner.pool.acquire().await?;
+        let conn = {
+            let _wait = Waiting::enter(&self.inner.waiting);
+            self.inner.pool.acquire().await?
+        };
         Ok(Connection {
             conn: Mutex::new(conn),
             clock: self.inner.clock.clone(),
@@ -1447,7 +1527,10 @@ impl Db {
             lazy,
             inner.shared_cache,
         )?;
-        let tx = inner.pool.begin_pending().await?;
+        let tx = {
+            let _wait = Waiting::enter(&inner.waiting);
+            inner.pool.begin_pending().await?
+        };
         let eager = !plan.lazy;
         let tx = Transaction {
             core: TxCore {
@@ -1604,6 +1687,13 @@ impl Db {
         self.inner.pool.clear_copy_types();
     }
 
+    /// Rails' `connection.prepared_statements`: whether this pool prepares and caches the
+    /// statements it sends (`false` after `ConnectOptions::prepared_statements(false)`).
+    #[must_use]
+    pub fn prepared_statements_enabled(&self) -> bool {
+        self.inner.hooks.prepares_statements()
+    }
+
     /// The statements this pool has sent, least recently used first (Rails'
     /// adapter statement registry: `connection.@statements`). The key is the SQL as sent,
     /// query-log comment included; the registry holds at most `statement_cache_capacity`.
@@ -1626,7 +1716,11 @@ impl Db {
     #[must_use]
     pub fn pool_status(&self) -> PoolStatus {
         let (size, idle) = self.inner.pool.status();
-        PoolStatus { size, idle }
+        PoolStatus {
+            size,
+            idle,
+            waiting: self.inner.waiting.load(Ordering::Relaxed),
+        }
     }
 
     /// Close idle connections down to `keep` open ones; connections in use stay (Rails
@@ -1812,6 +1906,43 @@ pub struct Connection {
 }
 
 impl Connection {
+    /// Try to take the session-level advisory lock `key` without waiting; `false` when
+    /// another session holds it (Rails `get_advisory_lock`). PostgreSQL only. The lock
+    /// belongs to this connection: [`Self::release_advisory_lock`] or closing it frees it.
+    pub async fn advisory_lock(&self, key: i64) -> Result<bool> {
+        self.advisory("pg_try_advisory_lock", key).await
+    }
+
+    /// Release a session-level advisory lock taken on this connection; `false` when this
+    /// connection did not hold it (Rails `release_advisory_lock`). PostgreSQL only.
+    pub async fn release_advisory_lock(&self, key: i64) -> Result<bool> {
+        self.advisory("pg_advisory_unlock", key).await
+    }
+
+    async fn advisory(&self, function: &'static str, key: i64) -> Result<bool> {
+        if self.dialect != Dialect::Postgres {
+            return Err(Error::Unsupported {
+                feature: "advisory_lock",
+                dialect: self.dialect,
+            });
+        }
+        let rows = self
+            .__fetch(Statement {
+                reports: Vec::new(),
+                skip_cache: false,
+                asynchronous: false,
+                internal: true,
+                label: None,
+                sql: crate::ast::SqlText::from(format!("SELECT {function}($1)")),
+                binds: vec![crate::types::Bind::I64(key)],
+            })
+            .await?;
+        match rows.first() {
+            Some(row) => Ok(row.get_bool(0)?.unwrap_or(false)),
+            None => Err(Error::Configuration(format!("{function} returned no row"))),
+        }
+    }
+
     /// Retire the connection: it is closed when dropped instead of returning to the pool
     /// (Rails `pool.recycle!` with `retire_old_connections`).
     pub async fn retire(&self) {
@@ -2357,7 +2488,12 @@ impl TxCore {
         Some(mine)
     }
 
-    async fn savepoint<F, T, Er>(&self, f: F, depth: u32, joinable: bool) -> Result<T, Er>
+    pub(crate) async fn savepoint<F, T, Er>(
+        &self,
+        f: F,
+        depth: u32,
+        joinable: bool,
+    ) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,
@@ -2382,34 +2518,7 @@ impl TxCore {
         }
     }
 
-    async fn with_lock<M, F, T, Er>(
-        &self,
-        record: &M,
-        depth: u32,
-        joinable: bool,
-        f: F,
-    ) -> Result<T, Er>
-    where
-        M: crate::model::Keyed + Send + Sync,
-        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        self.savepoint(
-            async |sp: &Savepoint<'_>| {
-                let locked = crate::query::Query::<M>::new()
-                    .for_update()
-                    .find(record.key(), sp)
-                    .await?;
-                f(sp, locked).await
-            },
-            depth,
-            joinable,
-        )
-        .await
-    }
-
-    /// The options a nested block may carry (see [`Transaction::transaction_with`]).
-    fn check_nested(&self, options: &TxOptions) -> Result<()> {
+    pub(crate) fn check_nested(&self, options: &TxOptions) -> Result<()> {
         if let Some(level) = options.requested_isolation()
             && Some(level) != self.plan.isolation
         {
@@ -2450,7 +2559,7 @@ impl TxCore {
 /// An open transaction. Used through `&Transaction`; statements issued concurrently
 /// are serialised in the order they are polled.
 pub struct Transaction<'a> {
-    core: TxCore,
+    pub(crate) core: TxCore,
     _db: PhantomData<&'a Db>,
 }
 
@@ -2501,26 +2610,6 @@ impl Transaction<'_> {
     #[must_use]
     pub fn is_joinable(&self) -> bool {
         self.core.joinable && !self.core.fixture.load(Ordering::Relaxed)
-    }
-
-    /// Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this
-    /// transaction: a savepoint block with `options` that re-reads `record`'s row `FOR UPDATE`
-    /// (`lock!`) and runs `f` with the savepoint and the row it got back.
-    pub async fn with_lock<M, F, T, Er>(
-        &self,
-        record: &M,
-        options: TxOptions,
-        f: F,
-    ) -> Result<T, Er>
-    where
-        M: crate::model::Keyed + Send + Sync,
-        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        self.core.check_nested(&options)?;
-        self.core
-            .with_lock(record, 1, options.is_joinable(), f)
-            .await
     }
 
     /// Mark this transaction as a harness's fixture transaction (Rails' non-joinable test
@@ -2917,7 +3006,7 @@ impl Primary for Transaction<'_> {}
 
 /// An open savepoint inside a transaction. Savepoints nest to any depth.
 pub struct Savepoint<'a> {
-    core: &'a TxCore,
+    pub(crate) core: &'a TxCore,
     /// The id this savepoint's block has in the transaction events.
     frame: u64,
     name: String,
@@ -2929,7 +3018,7 @@ pub struct Savepoint<'a> {
     /// How many `touch_later`s were queued when this opened.
     later_mark: u64,
     /// 1 for a savepoint opened on the transaction itself, one more for each level inside it.
-    depth: u32,
+    pub(crate) depth: u32,
     /// Rails `joinable?`: false for a block opened with `TxOptions::joinable(false)`.
     joinable: bool,
     rollback_only: AtomicBool,
@@ -2975,24 +3064,6 @@ impl Savepoint<'_> {
     #[must_use]
     pub const fn is_joinable(&self) -> bool {
         self.joinable
-    }
-
-    /// [`Transaction::with_lock`] one level in.
-    pub async fn with_lock<M, F, T, Er>(
-        &self,
-        record: &M,
-        options: TxOptions,
-        f: F,
-    ) -> Result<T, Er>
-    where
-        M: crate::model::Keyed + Send + Sync,
-        F: AsyncFnOnce(&Savepoint<'_>, M) -> Result<T, Er>,
-        Er: From<Error>,
-    {
-        self.core.check_nested(&options)?;
-        self.core
-            .with_lock(record, self.depth + 1, options.is_joinable(), f)
-            .await
     }
 
     /// The isolation level of the transaction this savepoint is in (a savepoint has none of

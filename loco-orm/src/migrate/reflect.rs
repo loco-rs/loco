@@ -18,6 +18,25 @@ use crate::model::{Column, Model};
 use crate::render::reflect::{statement, Reflect as Read};
 use crate::types::{Bind, LogicalType};
 
+/// A primary key's column and the sequence behind it (Rails' `pk_and_sequence_for`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PkSequence {
+    /// The key column.
+    pub column: String,
+    /// The sequence's schema.
+    pub schema: String,
+    /// The sequence's name.
+    pub name: String,
+}
+
+impl PkSequence {
+    /// `"schema"."name"`, ready for `nextval` / `setval`.
+    #[must_use]
+    pub fn qualified(&self) -> String {
+        crate::render::ddl::quote_table(&format!("{}.{}", self.schema, self.name))
+    }
+}
+
 /// A column's type, as the database reports it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DbColumnType {
@@ -141,6 +160,8 @@ pub struct DbColumn {
     /// An identity / serial / rowid-alias column.
     pub auto_increment: bool,
     pub comment: Option<String>,
+    /// The column's collation when it is not the type's default (`"C"`, `NOCASE`, `en_US`).
+    pub collation: Option<String>,
     /// A generated column's expression (PostgreSQL). SQLite's pragmas do not report it,
     /// so a generated SQLite column is `Some("")`.
     pub generated: Option<String>,
@@ -473,6 +494,13 @@ impl<E: Executor> SchemaReader<'_, E> {
 
     /// Rails' `table_exists?`.
     pub async fn table_exists(&self, table: &str) -> Result<bool> {
+        // `schema.table` (PostgreSQL) names the schema instead of the current one.
+        if let (true, Some((schema, name))) = (self.postgres(), table.split_once('.')) {
+            return Ok(!self
+                .rows(Read::HasTableIn, &[Some(schema), Some(name)])
+                .await?
+                .is_empty());
+        }
         Ok(!self.rows(Read::HasTable, &[Some(table)]).await?.is_empty())
     }
 
@@ -562,7 +590,21 @@ impl<E: Executor> SchemaReader<'_, E> {
         Ok(out)
     }
 
-    /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere).
+    /// Every schema except `pg_*` and `information_schema` (PostgreSQL; empty elsewhere),
+    /// Rails' `schema_names`.
+    pub async fn schema_names(&self) -> Result<Vec<String>> {
+        if !self.postgres() {
+            return Ok(Vec::new());
+        }
+        self.rows(Read::Schemas, &[])
+            .await?
+            .iter()
+            .map(|r| st(r, 0))
+            .collect()
+    }
+
+    /// The installed extensions other than `plpgsql` (PostgreSQL; empty elsewhere). One that lives
+    /// outside the current schema is named `schema.name`.
     pub async fn extensions(&self) -> Result<Vec<String>> {
         if !self.postgres() {
             return Ok(Vec::new());
@@ -572,6 +614,68 @@ impl<E: Executor> SchemaReader<'_, E> {
             .iter()
             .map(|r| st(r, 0))
             .collect()
+    }
+
+    /// Rails `pk_and_sequence_for(table)` (PostgreSQL): the primary key's column and the
+    /// sequence its default draws from, found through the column default (`nextval(..)`), so an
+    /// unowned sequence is found as well as a `serial`'s. `None` when the table has no such key.
+    /// `table` may be schema-qualified (`schema.table`).
+    pub async fn pk_and_sequence_for(&self, table: &str) -> Result<Option<PkSequence>> {
+        if !self.postgres() {
+            return Err(Error::Unsupported {
+                feature: "sequences",
+                dialect: self.exec.dialect(),
+            });
+        }
+        let sql = "SELECT a.attname::text, sn.nspname::text, sc.relname::text \
+             FROM pg_index i \
+             JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0] \
+             JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
+             JOIN pg_class sc ON sc.oid = (regexp_match(pg_get_expr(d.adbin, d.adrelid), \
+                  'nextval\\(''(.*)''::regclass\\)'))[1]::regclass \
+             JOIN pg_namespace sn ON sn.oid = sc.relnamespace \
+             WHERE i.indrelid = to_regclass($1::text) AND i.indisprimary";
+        Ok(crate::raw::query::<(String, String, String)>(sql)
+            .bind(crate::render::ddl::quote_table(table))
+            .first(self.exec)
+            .await?
+            .map(|(column, schema, name)| PkSequence {
+                column,
+                schema,
+                name,
+            }))
+    }
+
+    /// Rails `set_pk_sequence!(table, value)` (PostgreSQL): `setval` the key's sequence, so the
+    /// next default key is `value + 1`. Nothing happens for a table with no key sequence.
+    pub async fn set_pk_sequence(&self, table: &str, value: i64) -> Result<()> {
+        if let Some(seq) = self.pk_and_sequence_for(table).await? {
+            crate::raw::query::<(Option<i64>,)>("SELECT setval($1::regclass, $2)")
+                .bind(seq.qualified())
+                .bind(value)
+                .first(self.exec)
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Rails `reset_pk_sequence!(table)` (PostgreSQL): `setval` the key's sequence so the next
+    /// default key is `MAX(key) + increment`, or the sequence's minimum for an empty table.
+    pub async fn reset_pk_sequence(&self, table: &str) -> Result<()> {
+        if let Some(seq) = self.pk_and_sequence_for(table).await? {
+            let sql = format!(
+                "SELECT setval($1::regclass, COALESCE((SELECT MAX({}) FROM {}) + \
+                 (SELECT seqincrement FROM pg_sequence WHERE seqrelid = $1::regclass), \
+                 (SELECT seqmin FROM pg_sequence WHERE seqrelid = $1::regclass)), false)",
+                crate::render::ddl::quote(&seq.column),
+                crate::render::ddl::quote_table(table),
+            );
+            crate::raw::query::<(Option<i64>,)>(&sql)
+                .bind(seq.qualified())
+                .first(self.exec)
+                .await?;
+        }
+        Ok(())
     }
 
     /// Rails' `extension_enabled?` (PostgreSQL; `false` elsewhere). `plpgsql` is always enabled.
@@ -677,6 +781,7 @@ impl<E: Executor> SchemaReader<'_, E> {
                 c.default_sql = default.clone();
                 c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
                 c.primary_key = r.get_bool(8)?.unwrap_or(false);
+                c.collation = r.get_string(9)?;
                 c.auto_increment = !identity.is_empty()
                     || c.default_expression()
                         .is_some_and(|e| e.starts_with("nextval("));
@@ -703,6 +808,9 @@ impl<E: Executor> SchemaReader<'_, E> {
                     r.get_string(4)?.as_deref(),
                 );
                 c.default_sql = r.get_string(4)?;
+                c.collation = r
+                    .get_string(8)?
+                    .and_then(|sql| sqlite_collation(&sql, &c.name));
                 c.primary_key = r.get_i64(5)?.unwrap_or(0) > 0;
                 c.auto_increment = c.primary_key
                     && r.get_i64(7)?.unwrap_or(0) == 1
@@ -715,6 +823,9 @@ impl<E: Executor> SchemaReader<'_, E> {
                     c.generated = Some(sqlite_generated_expr(&sql, &c.name).unwrap_or_default());
                     c.generated_virtual = hidden == 2;
                 }
+                c.collation = r
+                    .get_string(8)?
+                    .and_then(|sql| sqlite_collation(&sql, &c.name));
                 out.push((table, c));
             }
         }
@@ -1652,6 +1763,7 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         "bytea" | "blob" | "binary" | "varbinary" => {
             (DbColumnType::Blob, args.first().copied(), None, None)
         }
+        "interval" => (DbColumnType::Other, None, args.first().copied(), None),
         "uuid" => (DbColumnType::Guid, None, None, None),
         "json" => (DbColumnType::JsonPlain, None, None, None),
         "jsonb" => (DbColumnType::JsonBinary, None, None, None),
@@ -1670,12 +1782,63 @@ fn column_of(name: String, sql_type: &str, null: bool, default: Option<&str>) ->
         primary_key: false,
         auto_increment: false,
         comment: None,
+        collation: None,
         generated: None,
         generated_virtual: false,
         identity: false,
         serial: false,
         default_sql: None,
     }
+}
+
+/// The `COLLATE` of one column in a SQLite `CREATE TABLE` text (the pragmas do not report
+/// it). The column list is split at top-level commas, so `decimal(6, 2)` stays whole.
+fn sqlite_collation(create: &str, column: &str) -> Option<String> {
+    let open = create.find('(')?;
+    let body = &create[open + 1..];
+    let (mut depth, mut start, mut quote) = (0i32, 0usize, None::<char>);
+    let mut parts = Vec::new();
+    for (at, ch) in body.char_indices() {
+        match (quote, ch) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'' | '`') => quote = Some(ch),
+            (None, '(') => depth += 1,
+            (None, ')') if depth == 0 => {
+                parts.push(&body[start..at]);
+                break;
+            }
+            (None, ')') => depth -= 1,
+            (None, ',') if depth == 0 => {
+                parts.push(&body[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    for part in parts {
+        let def = part.trim();
+        let name_end = match def.chars().next()? {
+            q @ ('"' | '`' | '\'') => def[1..].find(q).map(|i| i + 2)?,
+            '[' => def.find(']')? + 1,
+            _ => def.find(char::is_whitespace).unwrap_or(def.len()),
+        };
+        let name = def[..name_end].trim_matches(['"', '`', '\'', '[', ']']);
+        if !name.eq_ignore_ascii_case(column) {
+            continue;
+        }
+        let rest = &def[name_end..];
+        let upper = rest.to_ascii_uppercase();
+        let at = upper.find("COLLATE")? + "COLLATE".len();
+        let word: String = rest[at..]
+            .trim_start()
+            .trim_start_matches(['"', '`', '\''])
+            .chars()
+            .take_while(|c| c.is_alphanumeric() || *c == '_')
+            .collect();
+        return (!word.is_empty()).then_some(word);
+    }
+    None
 }
 
 /// The bytes of a hex string, read as text (a binary default is a string in Rails too).

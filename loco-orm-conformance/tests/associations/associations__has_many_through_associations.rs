@@ -167,6 +167,24 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
     );
 }
 
+/// `Person.find(1).posts_with_comments_sorted_by_comment_id.find_by_title(..)`: the dynamic finder is
+/// a typed `find_by` on the ordered, joined through association (D575).
+#[tokio::test]
+async fn associations__has_many_through_associations__test_dynamic_find_should_respect_association_include(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let person = k::Person::find(1, &tx).await.unwrap();
+    check(
+        "L886",
+        &person
+            .related(k::Person::posts_with_comments_sorted_by_comment_id)
+            .find_by(k::Post::title.eq("Welcome to the weblog"), &tx)
+            .await
+            .unwrap(),
+    );
+}
+
 #[tokio::test]
 async fn associations__has_many_through_associations__test_count_with_include_should_alias_join_table(
 ) {

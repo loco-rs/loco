@@ -123,8 +123,8 @@ pub use load::{
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
 pub use model::{
-    Callbacks, Column, DelegatedInfo, Draft, Keyed, Model, Op, Ordered, Record, Required,
-    SoftDelete, StiWithin, Writable,
+    Callbacks, Column, DelegatedInfo, Draft, EncryptedColumn, Keyed, Model, Op, Ordered, Record,
+    Required, SoftDelete, StiWithin, Writable,
 };
 pub use present::{Attribute, Attributes};
 pub use query::{
@@ -140,7 +140,7 @@ pub use query::{
 pub use serializable::{to_json_list, Serializable, Spec};
 pub use serialized::{AsText, Serialized, SerializedBlob};
 pub use types::{
-    CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid, Value,
+    CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid, Value,
 };
 pub use upsert::{excluded, Bulk, Single, Upsert, UpsertOn};
 pub use write::callbacks::{Chain, Pending};
@@ -156,6 +156,7 @@ pub use write::{
 /// (`use loco_orm::sql::*`); everything else is at the crate root (`loco_orm::Savepoint`).
 pub mod prelude {
     pub use crate::coded::{Codec, Coded};
+    pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
         Db, Executor, Isolation, Transaction, TransactionHandle, TransactionState, TxOptions,
@@ -168,7 +169,7 @@ pub mod prelude {
     pub use crate::query::{OrNew, Page, Query, Writes};
     pub use crate::serialized::{AsText, Serialized, SerializedBlob};
     pub use crate::types::{
-        CompositeKey, Date, Decimal, Id, Json, NaiveDateTime, Time, Timestamp, Uuid,
+        CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
@@ -203,12 +204,12 @@ pub mod prelude {
 pub mod sql {
     pub use crate::ast::{DatePart, TruncUnit};
     pub use crate::expr::{
-        abs, add_days, aliased, avg, avg_decimal, avg_distinct, case, case_of, cast, coalesce,
-        coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of, cube, date,
-        date_trunc, days_between, dense_rank, extract, greatest, grouping_sets, joined, json_text,
-        lag, lead, least, length, lower, ltrim, max, min, null, rank, rollup, round, row_number,
-        rtrim, seconds_between, sum, sum_distinct, together, trim, upper, val, Bound, Frame,
-        GroupingElement, Window,
+        abs, add_days, aliased, avg, avg_decimal, avg_distinct, avg_interval, case, case_of, cast,
+        coalesce, coalesce_joined, coalesce_of, collate, concat, count, count_distinct, count_of,
+        cube, date, date_trunc, days_between, dense_rank, extract, greatest, grouping_sets, joined,
+        json_text, lag, lead, least, length, lower, ltrim, max, min, null, rank, rollup, round,
+        row_number, rtrim, seconds_between, sum, sum_distinct, together, trim, upper, val, Bound,
+        Frame, GroupingElement, Window,
     };
     pub use crate::query::{exists, not_exists, select};
     pub use crate::upsert::excluded;
