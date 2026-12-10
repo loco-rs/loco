@@ -1,6 +1,6 @@
 {
- "verify": 116,
- "asof": "2026-12-10 04:55 UTC · pixel map: SQLite from v116, Postgres from v104 (v116 ran SQLite only) · verify v117 stopped at handoff, no verify running · batch b158 (guide fixes) waiting on doctests, b159 (16 unit tips) merging at SR",
+ "verify": 123,
+ "asof": "10 December 2026, 15:55 UTC · SQLite from verify 123 (running on the coordinator base: V0–V2 pass, conformance done, loco-orm tests in progress), Postgres from v104 (newest run; v123's V4 will replace it) · verify 122 went red on a test leftover (st_array_mutate left an hstore[] table), fixed forward · ~153 coordinator commits unpushed until 123 is green · fixed pool of 10 cloud units (XA–XJ) fed from coord/QUEUE.md: 40+ Rails-vs-Loco corpus apps built today, all at 0 differences on SQLite and PG except ruled divergences",
  "hist": [
   [
    16,
@@ -421,113 +421,68 @@
    116,
    5512,
    null
+  ],
+  [
+   123,
+   5515,
+   null
   ]
  ],
  "units": [
   [
-   "SR",
-   "merge agent",
-   "b158 guide fixes committed (52da671a6), doctests pending; b159 merging, one conflict resolved (AG SqlType dup kept D780/D781)"
+   "Coordinator",
+   "verify 123 + queue",
+   "st_array_mutate leftover fixed (v122 red); D1861 DDL parity ruling (bigserial pk, timestamps follow datetime_type, no SQLite length/range CHECKs); D1879 token wire format reserved; queue at item 66"
   ],
   [
-   "AR",
-   "migrations",
-   "adapter aliases (D2016), change_table audit (D2017), generated/collation audit (D2018) GREEN d8e9c5064; remove_reference switch after b159"
+   "XA",
+   "corpus: ordering (D1892)",
+   "done today: scopes, benchmark (0 MORE statements vs AR), advquery, cpk, tokens, fixtures (byte-identical dumps), asyncq; fixes: cursor batches, token expiry edge, has_secure_password validations, fixture FK order/DEFAULTS"
   ],
   [
-   "EA",
-   "deferred buckets",
-   "retry deadline built; all 14 encryption suites pass; idle, waiting for next coordinator"
+   "XB",
+   "corpus: explain (D1899)",
+   "done: deferred audit 1, enumsx (Option enum reads unknown as None), calcs, composedof, tenancy"
   ],
   [
-   "BE",
-   "PG adapter audits",
-   "NaN/Infinity, IF [NOT] EXISTS indexes, ui probes (D1817); enum write under review; quoting/timestamp/datatype next"
+   "XC",
+   "D1859 gaps (nested)",
+   "done: marketplace, bulkops, callbacks, replicas (+ routed transaction, DatabaseSelector), counters, nested; building restrict_with_*, nested-of-nested, destroy_async hook"
   ],
   [
-   "AG",
-   "PG arrays",
-   "nil elements, varchar[]=text[], 2-D arrays built; adapter_test next"
+   "XD",
+   "corpus: pool (D1887)",
+   "done: D1835 parity items (migrations conformance 737/737 both), uuid, pgtypes (array functions, intervalstyle iso_8601)"
   ],
   [
-   "HP",
-   "SQLite adapter",
-   "live-reflected SQLite rebuild built (D1178, 526fecaf3)"
+   "XE",
+   "corpus: findcreate (D1893)",
+   "done: savepoint ruling, migrations app (Rails constraint names, decimal cast, schema round trip; 24/24 apps 0 diffs), whereassoc; missing() moves to Rails LEFT JOIN form"
   ],
   [
-   "SX",
-   "guide",
-   "encryption + PG operator sections; API scan 54 → 0 unguided"
+   "XF",
+   "corpus: lifecycle (D1885)",
+   "done: timekeeper, validations (11→3 diffs, whole-record update after merge), encrypt (Rails duplicate taken), dirty (UPDATE column order), habtm, querylogs, sti (#[also]), touch (no_touching, touch_later)"
   ],
   [
-   "CM",
-   "corpus KPI12",
-   "10/10 apps 0 diffs on SQLite+PG; 2-way coverage 1624 → 1797/7650"
+   "XG",
+   "corpus: typecast (D1895)",
+   "done: BUSY→StatementTimeout, rails_time::Zone, txn, shards, querycache (schema cache dump/load), polymorphic (seeded owner), errors API, sanitize, dbcascade (FK validity check fixes)"
   ],
   [
-   "ST",
-   "mutation testing",
-   "render/ddl+sql done (D1426); select/expr mutation pass running (253 mutants, 0 missed so far)"
+   "XH",
+   "corpus: readonlyx (D1898)",
+   "done: guide doctests 469/0, json (+ include methods), collections, sqllog (type_casted_binds)"
   ],
   [
-   "RF",
-   "mutation testing",
-   "encryption.rs mutants at -j1"
+   "XI",
+   "corpus: preload (D1860)",
+   "done: guild, estate, archive (6 association fixes), scoped verify V0–V4 pass"
   ],
   [
-   "BK",
-   "deferred buckets",
-   "KPI8 run; db-error-classes, truncate, optimizer-hints, multi-database"
-  ],
-  [
-   "IN",
-   "PG types",
-   "infinity, money, network, serial, index opclass built (D789-D792, 945b39f4b); rational bind, advisory locks next"
-  ],
-  [
-   "AH",
-   "PG schemas",
-   "schema-qualified probes (prepared statements, habtm, join tables)"
-  ],
-  [
-   "CW",
-   "enums/querying",
-   "native enum write; test-race fix"
-  ],
-  [
-   "QR",
-   "PG harness",
-   "test sharding (shard.sh), flake sweep"
-  ],
-  [
-   "CO",
-   "corpus",
-   "32 apps 0 diffs; flake sweep"
-  ],
-  [
-   "CB",
-   "KPI8",
-   "running in background"
-  ],
-  [
-   "MG",
-   "diagnostics",
-   "on_unimplemented guide pointers; KPI9 met (12/12 first try)"
-  ],
-  [
-   "PY",
-   "SQLite config",
-   "in b159"
-  ],
-  [
-   "SA",
-   "reflection",
-   "rf_reflect_roundtrip in b159"
-  ],
-  [
-   "EN",
-   "—",
-   "blocked: push permission"
+   "XJ",
+   "corpus: aliases (D1897)",
+   "done: §517 check, inheritance (morph_to optional doc), views (materialized views, views in dump), normalizes (apply_to_nil)"
   ]
  ],
  "kpis": [
@@ -538,7 +493,7 @@
   ],
   [
    "2 ActiveRecord",
-   "sqlite 5512/5515 oracle-checked tests pass (v116); postgres 4988/5162 (v104, last Postgres run)",
+   "sqlite 5515/5515 oracle-checked tests pass (v123, current base); postgres 4988/5162 (v104, last Postgres run; v123 V4 pending)",
    "not met"
   ],
   [

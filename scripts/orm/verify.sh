@@ -82,8 +82,38 @@ D="$FINAL.running"
 [ -e "$FINAL" ] && { echo "verify.sh: $FINAL exists; verify runs are never overwritten" >&2; exit 2; }
 [ -e "$D" ] && { echo "verify.sh: $D exists (another run, or a crashed one: remove it)" >&2; exit 2; }
 mkdir -p "$D"
-trap 'mv "$D" "$FINAL"' EXIT
+# P1 (process review): a run that reaches V3 gets its own PostgreSQL database, created here and
+# dropped on exit, so nothing a test leaves behind (tables, extensions, schemas, types, sequence
+# state) can reach a later run, as precheck.sh does with orm_precheck (D391). The run's
+# ORM_PG_URL points at it; pg_isolate.sh and corpus_diff.py derive their own databases from it as
+# before. ORM_VERIFY_SHARED_DB=1 keeps the old behaviour (the URL as given).
+PG_FRESH=""; PG_ROOT=""; PG_Q=""
+pg_drop_fresh() {
+  [ -n "$PG_FRESH" ] && psql "$PG_ROOT/postgres$PG_Q" -qAtc "DROP DATABASE IF EXISTS \"$PG_FRESH\" WITH (FORCE)" >/dev/null 2>&1
+  return 0
+}
+on_exit() { pg_drop_fresh; [ -e "$D" ] && mv "$D" "$FINAL"; return 0; }
+trap on_exit EXIT
 cd "$L" || exit 2
+case "$THROUGH" in V0|V1|V2) ;; *)
+  if [ -n "${ORM_PG_URL:-}" ] && [ "${ORM_VERIFY_SHARED_DB:-0}" != 1 ] && command -v psql >/dev/null; then
+    # A container restart stops the cluster: start it once, up front, instead of failing in V3.
+    if command -v pg_isready >/dev/null && ! pg_isready -q -d "$ORM_PG_URL"; then
+      command -v pg_ctlcluster >/dev/null && pg_ctlcluster 16 main start >/dev/null 2>&1 && sleep 2
+    fi
+    PG_ADMIN="${ORM_PG_URL%%\?*}"; [ "$PG_ADMIN" != "$ORM_PG_URL" ] && PG_Q="?${ORM_PG_URL#*\?}"
+    PG_ROOT="${PG_ADMIN%/*}"; PG_FRESH="orm_verify_${N}_$$"
+    if psql "$PG_ROOT/postgres$PG_Q" -qAtc "CREATE DATABASE \"$PG_FRESH\"" >/dev/null 2>&1; then
+      export ORM_PG_URL="$PG_ROOT/$PG_FRESH$PG_Q"
+      echo "PostgreSQL: fresh database $PG_FRESH (dropped at exit)"
+    else
+      PG_FRESH=""
+      echo "verify.sh: cannot create a fresh database on $PG_ROOT (server down? role lacks CREATEDB?)." >&2
+      echo "           pg_ctlcluster 16 main start, or ORM_VERIFY_SHARED_DB=1 to use $ORM_PG_URL as before" >&2
+      exit 2
+    fi
+  fi ;;
+esac
 
 CRATES=(loco-orm loco-orm-macros loco-orm-conformance loco-orm-conformance-core loco-orm-conformance-ar1 loco-orm-conformance-ar2 loco-orm-conformance-ar3 loco-orm-conformance-ar4)  # D268: the conformance lib is a chain of crates
 RUNTIME=(loco-orm loco-orm-macros)
@@ -622,7 +652,7 @@ EOF
 if [ "$N" = unit ]; then
   # The unit's KPI view: written into its own output dir, no history line, so a branch never
   # carries KPI.md / kpi-history.jsonl changes. KPI 4 must read "0 of N still pass".
-  mv "$D" "$FINAL"; trap - EXIT
+  mv "$D" "$FINAL"  # on_exit still drops the fresh database; its mv is skipped (no $D)
   $PY "$HERE/kpi.py" --verify "$FINAL" --state "$FINAL" --manifest "$L/loco-orm-conformance/manifest" --no-history 2>&1 | sed -n '1,5p'
 fi
 for t in "${TIERS[@]}"; do [ "${t#*:}" = pass ] || exit 1; done

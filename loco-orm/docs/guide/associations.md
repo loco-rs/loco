@@ -616,7 +616,7 @@ declares `sti(column = kind)` and holds every column; each subtype is its own mo
 `sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
 condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
 
-```rust
+```rust,no_run
 # fn main() {}
 use loco_orm::prelude::*;
 
@@ -626,6 +626,20 @@ pub enum Kind {
     Painting,
     #[stored("Sculpture")]
     Sculpture,
+}
+
+#[model(table = "artworks", sti(column = kind))]
+pub struct Artwork {
+    pub id: Id<Artwork>,
+    pub title: String,
+    pub kind: Option<Kind>, // NULL is a base row
+}
+
+#[model(table = "artworks", sti(column = kind, kinds = [Kind::Painting]))]
+pub struct Painting {
+    pub id: Id<Painting>,
+    pub title: String,
+    pub kind: Kind,
 }
 ```
 

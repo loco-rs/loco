@@ -1,0 +1,37 @@
+//! Rails `sqlite3_adapter_test#test_type_cast_should_not_mutate_encoding`: creating a record does
+//! not change the value that was written, and the stored bytes come back as written.
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[model(table = "bsr_owners")]
+pub struct Owner {
+    pub id: Id<Owner>,
+    pub name: String,
+    pub blob: Vec<u8>,
+}
+
+#[tokio::test]
+async fn a_written_value_is_unchanged_and_reads_back_as_written() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    raw::execute(
+        "CREATE TABLE bsr_owners (id INTEGER PRIMARY KEY, name text NOT NULL, blob blob NOT NULL)",
+    )
+    .run(&db)
+    .await
+    .unwrap();
+    let name = String::from("héllo \u{1F600}");
+    let blob = vec![0u8, 0xFF, 0xFE, b'h', b'i'];
+    let (name_before, blob_before) = (name.clone(), blob.clone());
+    let owner = Owner::new()
+        .name(name.clone())
+        .blob(blob.clone())
+        .create(&db)
+        .await
+        .unwrap();
+    assert_eq!((&name, &blob), (&name_before, &blob_before));
+    let found = Owner::find(owner.id, &db).await.unwrap();
+    assert_eq!(found.name, name_before);
+    assert_eq!(found.blob, blob_before);
+}

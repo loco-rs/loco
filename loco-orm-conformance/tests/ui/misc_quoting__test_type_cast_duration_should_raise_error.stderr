@@ -5,6 +5,7 @@ error[E0277]: column `topic::title` is `std::string::String`; it cannot be compa
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `std::string::String` or an expression of that type
    |
    = help: the trait `loco_orm::expr::Operand<topic::title, std::string::String>` is not implemented for `Duration`
+   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
    = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
              `&[&str]` implements `loco_orm::expr::Operand<X, Vec<std::string::String>>`
              `&[T]` implements `loco_orm::expr::Operand<X, Vec<T>>`
