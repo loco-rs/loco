@@ -257,3 +257,27 @@ mod capture {
         }
     }
 }
+
+static SEEN_OIDS: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+
+/// `true` the first time `oid` is seen (until [`forget_unknown_oids`]).
+#[cfg_attr(not(feature = "postgres"), allow(dead_code))]
+pub(crate) fn first_sight_of_oid(oid: u32) -> bool {
+    let mut seen = SEEN_OIDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if seen.contains(&oid) {
+        false
+    } else {
+        seen.push(oid);
+        true
+    }
+}
+
+/// Warn about every unknown OID again (Rails `reset_pool`: a new adapter has a new type map).
+pub fn forget_unknown_oids() {
+    SEEN_OIDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clear();
+}

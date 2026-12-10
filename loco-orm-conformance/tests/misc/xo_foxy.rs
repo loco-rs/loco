@@ -9,7 +9,7 @@ use loco_orm_conformance::ar::assoc::xo::{
     Breed, Computer, ComputersDeveloper, Developer, LiveParrot, Matey, Pirate, Ship, Treasure,
     TreasureLooter, TreasureRow,
 };
-use loco_orm_conformance::oracle::{self, Instants};
+use loco_orm_conformance::oracle::{self, check_holds, Instants};
 use loco_orm_conformance::prelude::*;
 
 fn file(name: &str) -> PathBuf {
@@ -18,6 +18,11 @@ fn file(name: &str) -> PathBuf {
 
 /// `ERB`: `<%= ActiveRecord::FixtureSet.identify(:label) %>`.
 fn erb(expr: &str) -> loco_orm::Result<String> {
+    // `<%= ActiveRecord::FixtureSet.composite_identify(:label, Cpk::Order.primary_key)[:id] %>`
+    if let Some(rest) = expr.strip_prefix("ActiveRecord::FixtureSet.composite_identify(:") {
+        let label = rest.split(',').next().unwrap_or_default();
+        return Ok(loco_orm::fixtures::composite_identify(label, 2)[1].to_string());
+    }
     let label = expr
         .strip_prefix("ActiveRecord::FixtureSet.identify(:")
         .and_then(|s| s.strip_suffix(')'))
@@ -319,4 +324,299 @@ async fn fixtures__test_only_generates_a_pk_if_necessary() {
     let _matey = Matey::query().take(&tx).await.unwrap();
     let redbeard: Pirate = fx.get("redbeard", &tx).await.unwrap();
     check("L1469", &redbeard);
+}
+
+// ---- fixtures_test.rb lines 926 to 1670 ---------------------------------------------------
+
+use loco_orm::fixtures::all_table_names;
+use loco_orm_conformance::ar::assoc::xo::{Author, Book, Doubloon, Essay, Language, RandomlyNamed};
+use loco_orm_conformance::models::{FkObjectToPointTo, FkPointingToNonExistentObject, Post};
+use serde_json::json;
+
+#[tokio::test]
+async fn fixtures__test_does_not_raise_if_no_fk_violations() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `fixtures :fk_object_to_point_to` (row `first`, id 1), then the file the test writes.
+    let loaded = Fixtures::new()
+        .table::<FkObjectToPointTo>("first:\n  id: 1\n")
+        .unwrap()
+        .table::<FkPointingToNonExistentObject>("first:\n  fk_object_to_point_to_id: 1\n")
+        .unwrap()
+        .load(&tx)
+        .await;
+    check_holds("L934", loaded.is_ok());
+}
+
+#[tokio::test]
+async fn fixtures__test_model_class_in_fixture_file_is_respected() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = Fixtures::new()
+        .table_file::<Post>(file("other_posts.yml"))
+        .unwrap();
+    fx.load(&tx).await.unwrap();
+    let post: Post = fx.get("second_welcome", &tx).await.unwrap();
+    let _ = post;
+    check(
+        "L1005",
+        &json!({ "__class": <Post as loco_orm::model::Model>::NAME }),
+    );
+}
+
+#[tokio::test]
+async fn fixtures__test_table_name_is_defined_in_the_model() {
+    let _cx = Cx::new(&[]).await;
+    let fx = Fixtures::new()
+        .table_file::<RandomlyNamed>(file("admin/randomly_named_a9.yml"))
+        .unwrap();
+    check("L1542", &fx.table_name::<RandomlyNamed>());
+    check("L1543", &<RandomlyNamed as loco_orm::model::Model>::TABLE);
+}
+
+fn other_books() -> Fixtures {
+    Fixtures::new()
+        .table_file::<Book>(file("other_books.yml"))
+        .unwrap()
+        .enum_names(
+            Book::status,
+            &[
+                (
+                    "proposed",
+                    loco_orm_conformance::int_enums::BookStatus::Proposed,
+                ),
+                (
+                    "written",
+                    loco_orm_conformance::int_enums::BookStatus::Written,
+                ),
+                (
+                    "published",
+                    loco_orm_conformance::int_enums::BookStatus::Published,
+                ),
+            ],
+        )
+        .enum_names(
+            Book::language,
+            &[
+                ("english", Language::English),
+                ("spanish", Language::Spanish),
+                ("french", Language::French),
+            ],
+        )
+}
+
+#[tokio::test]
+async fn fixtures__test_ignores_books_fixtures() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = other_books();
+    fx.load(&tx).await.unwrap();
+    for (key, label) in [
+        ("L1555", "published"),
+        ("L1556", "published_paperback"),
+        ("L1557", "published_ebook"),
+    ] {
+        check_err(key, &fx.get::<Book, _>(label, &tx).await.map(|_| ()));
+    }
+    check("L1559", &Book::query().count(&tx).await.unwrap());
+    let awdr: Book = fx.get("awdr", &tx).await.unwrap();
+    check("L1560", &awdr.name);
+    check("L1561", &awdr.status);
+    check("L1562", &awdr.format);
+    check("L1563", &awdr.language);
+    let rfr: Book = fx.get("rfr", &tx).await.unwrap();
+    check("L1565", &rfr.name);
+    check("L1566", &rfr.format);
+    check("L1567", &rfr.status);
+}
+
+#[tokio::test]
+async fn fixtures__test_ignores_parrots_fixtures() {
+    setup!(tx, fx);
+    check_err(
+        "L1571",
+        &fx.get::<LiveParrot, _>("DEFAULT", &tx).await.map(|_| ()),
+    );
+    check_err(
+        "L1572",
+        &fx.get::<LiveParrot, _>("DEAD_PARROT", &tx)
+            .await
+            .map(|_| ()),
+    );
+    let polly: LiveParrot = fx.get("polly", &tx).await.unwrap();
+    check("L1574", &polly.parrot_sti_class);
+}
+
+#[tokio::test]
+async fn fixtures__test_creates_fixtures_with_belongs_to_associations_defined_in_abstract_base_classes(
+) {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = foxy()
+        .table_file::<Doubloon>(file("doubloons.yml"))
+        .unwrap()
+        .refer(Doubloon::pirate);
+    fx.load(&tx).await.unwrap();
+    let doubloon: Doubloon = fx.get("blackbeards_doubloon", &tx).await.unwrap();
+    check("L1595", &doubloon);
+    let pirate = doubloon.related(Doubloon::pirate).first(&tx).await.unwrap();
+    check("L1596", &pirate);
+}
+
+#[tokio::test]
+async fn fixtures__test_generates_the_correct_value() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = Fixtures::new()
+        .table_file::<Author>(file("primary_key_error/primary_key_error.yml"))
+        .unwrap()
+        .refer(Author::owned_essay);
+    let loaded = fx.load(&tx).await.map(|_| ());
+    check_err("L1658", &loaded);
+    let message = match loaded {
+        Err(loco_orm::Error::Configuration(m)) => m,
+        other => format!("{other:?}"),
+    };
+    check("L1662", &message);
+}
+
+#[tokio::test]
+async fn fixtures__test_raises_an_error_when_all_fixtures_loaded() {
+    let _cx = Cx::new(&[]).await;
+    let all = all_table_names("NilFixturePathTest::TestCase", &[], None);
+    check_err("L1629", &all);
+    let message = match all {
+        Err(loco_orm::Error::Configuration(m)) => m,
+        other => format!("{other:?}"),
+    };
+    check("L1636", &message);
+}
+
+#[tokio::test]
+async fn fixtures__test_ignores_file_fixtures() {
+    let _cx = Cx::new(&[]).await;
+    let all = file("all");
+    let names = all_table_names(
+        "FileFixtureConflictTest",
+        &[all.clone()],
+        Some(&all.join("admin")),
+    )
+    .unwrap();
+    check("L1652", &names);
+}
+
+// ---- CompositePkFixturesTest (lines 1778 to 1835) ---------------------------------------
+
+use loco_orm_conformance::ar::assoc::xo::cpk::{
+    Author as CpkAuthor, Book as CpkBook, Order as CpkOrder, OrderAgreement, Review,
+};
+
+/// `fixtures :cpk_orders, :cpk_books, :cpk_authors, :cpk_reviews, :cpk_order_agreements`.
+fn cpk() -> Fixtures {
+    Fixtures::new()
+        .with_template(erb)
+        .table_file::<CpkOrder>(file("cpk_orders.yml"))
+        .unwrap()
+        .table_file::<CpkAuthor>(file("cpk_authors.yml"))
+        .unwrap()
+        .table_file::<CpkBook>(file("cpk_books.yml"))
+        .unwrap()
+        .refer(CpkBook::author)
+        .refer(CpkBook::order)
+        .table_file::<Review>(file("cpk_reviews.yml"))
+        .unwrap()
+        .refer(Review::book)
+        .table_file::<OrderAgreement>(file("cpk_order_agreements.yml"))
+        .unwrap()
+}
+
+macro_rules! cpk_setup {
+    ($tx:ident, $fx:ident) => {
+        let cx = Cx::new(&[]).await;
+        let $tx = cx.tx().await;
+        let $fx = cpk();
+        $fx.load(&$tx).await.unwrap();
+    };
+}
+
+#[tokio::test]
+async fn fixtures__test_generates_composite_primary_key_for_partially_filled_fixtures() {
+    cpk_setup!(tx, fx);
+    let book: CpkBook = fx
+        .get_composite("cpk_great_author_first_book", &tx)
+        .await
+        .unwrap();
+    check("L1794", &vec![book.author_id, book.id]);
+    check("L1795", &book.author_id);
+    check("L1796", &book.id);
+}
+
+#[tokio::test]
+async fn fixtures__test_generates_composite_primary_key_ids() {
+    cpk_setup!(tx, fx);
+    let order: CpkOrder = fx
+        .get_composite("cpk_groceries_order_1", &tx)
+        .await
+        .unwrap();
+    check("L1800", &vec![order.shop_id, order.id]);
+    let book: CpkBook = fx
+        .get_composite("cpk_great_author_first_book", &tx)
+        .await
+        .unwrap();
+    check("L1803", &book.author_id);
+    check("L1803", &book.id);
+}
+
+#[tokio::test]
+async fn fixtures__test_generates_composite_primary_key_with_unique_components() {
+    cpk_setup!(tx, fx);
+    let order: CpkOrder = fx
+        .get_composite("cpk_groceries_order_1", &tx)
+        .await
+        .unwrap();
+    let mut parts = vec![order.shop_id, order.id];
+    parts.sort_unstable();
+    parts.dedup();
+    check("L1808", &parts.len());
+}
+
+#[tokio::test]
+async fn fixtures__test_resolves_associations_using_composite_primary_keys() {
+    cpk_setup!(tx, fx);
+    let review: Review = fx.get("first_book_review", &tx).await.unwrap();
+    check(
+        "L1815",
+        &vec![review.author_id.unwrap(), review.number.unwrap()],
+    );
+    let book = review.related(Review::book).first(&tx).await.unwrap();
+    check("L1816", &book);
+}
+
+#[tokio::test]
+async fn fixtures__test_resolves_associations_using_composite_primary_keys_with_partially_filled_values(
+) {
+    cpk_setup!(tx, fx);
+    let review: Review = fx
+        .get("second_book_review_for_book_with_partial_pk_defined", &tx)
+        .await
+        .unwrap();
+    check(
+        "L1823",
+        &vec![review.author_id.unwrap(), review.number.unwrap()],
+    );
+    let book = review.related(Review::book).first(&tx).await.unwrap();
+    check("L1824", &book);
+}
+
+#[tokio::test]
+async fn fixtures__test_association_with_custom_primary_key() {
+    cpk_setup!(tx, fx);
+    let agreement: OrderAgreement = fx.get("order_agreement_three", &tx).await.unwrap();
+    check("L1833", &agreement.order_id.unwrap());
+    let order = agreement
+        .related(OrderAgreement::order)
+        .first(&tx)
+        .await
+        .unwrap();
+    check("L1834", &order);
 }
