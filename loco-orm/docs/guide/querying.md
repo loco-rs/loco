@@ -1112,11 +1112,16 @@ let top: Option<(String, i64)> = raw::query(
       GROUP BY b.title ORDER BY sold DESC")
     .first(db).await?;
 let (total,): (i64,) = raw::query("SELECT COUNT(*) FROM books").one(db).await?;
+// One column is a one-element tuple, `(String,)`, never a bare `String`.
+let titles: Vec<(String,)> = raw::query("SELECT title FROM books").all(db).await?;
+// A NULL bind names its type: `bind_null::<String>()`.
+let none: Vec<(String,)> = raw::query("SELECT title FROM books WHERE title IS ?")
+    .bind_null::<String>().all(db).await?;
 
 let touched: u64 = raw::execute("UPDATE books SET views = 0 WHERE year_published < ?")
     .bind(1950_i32)
     .run(db).await?;
-# let _ = (old, top, total, touched);
+# let _ = (old, top, total, touched, titles, none);
 # Ok(()) }
 ```
 
