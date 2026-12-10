@@ -708,3 +708,93 @@ async fn tasks__database_tasks__test_raises_an_error_if_no_migrations_have_been_
             .await,
     );
 }
+
+// ---- create_all / drop_all: which configurations the task touches (queue 205, D2515) -------
+//
+// Rails stubs `DatabaseTasks.create` / `drop` and counts the calls (`assert_called` / `assert_not_called`).
+// `create_all` returns the names it created in `done`: that count is the number of calls. The three
+// local-host rows ask the predicate `create_all` / `drop_all` use (`DbConfig::is_local`), since a real
+// `create` would make a database on the server.
+
+fn dev_url(url: &str) -> DbConfig {
+    DbConfig::named("development", url)
+}
+
+async fn done_after(create: bool, config: DbConfig) -> usize {
+    let report = if create {
+        DatabaseTasks::create_all(&[config]).await
+    } else {
+        DatabaseTasks::drop_all(&[config]).await
+    }
+    .unwrap_or_else(|e| panic!("task: {e}"));
+    report.done.len()
+}
+
+fn local_count(host: &str) -> usize {
+    let url = if host.is_empty() {
+        "postgres:///my-db".to_owned()
+    } else {
+        format!("postgres://{host}/my-db")
+    };
+    [dev_url(&url)].iter().filter(|c| c.is_local()).count()
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_ignores_configurations_without_databases() {
+    let _cx = Cx::new(&[]).await;
+    check("L511", &done_after(true, dev_url("postgres://localhost/")).await);
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_ignores_remote_databases() {
+    let _cx = Cx::new(&[]).await;
+    check("L521", &done_after(true, dev_url("postgres://my.server.tld/my-db")).await);
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_creates_configurations_with_local_ip() {
+    let _cx = Cx::new(&[]).await;
+    check("L542", &local_count("127.0.0.1"));
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_creates_configurations_with_local_host() {
+    let _cx = Cx::new(&[]).await;
+    check("L552", &local_count("localhost"));
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_creates_configurations_with_blank_hosts() {
+    let _cx = Cx::new(&[]).await;
+    check("L562", &local_count(""));
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_ignores_configurations_without_databases_2() {
+    let _cx = Cx::new(&[]).await;
+    check("L817", &done_after(false, dev_url("postgres://localhost/")).await);
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_ignores_remote_databases_2() {
+    let _cx = Cx::new(&[]).await;
+    check("L827", &done_after(false, dev_url("postgres://my.server.tld/my-db")).await);
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_drops_configurations_with_local_ip() {
+    let _cx = Cx::new(&[]).await;
+    check("L848", &local_count("127.0.0.1"));
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_drops_configurations_with_local_host() {
+    let _cx = Cx::new(&[]).await;
+    check("L858", &local_count("localhost"));
+}
+
+#[tokio::test]
+async fn tasks__database_tasks__test_drops_configurations_with_blank_hosts() {
+    let _cx = Cx::new(&[]).await;
+    check("L868", &local_count(""));
+}

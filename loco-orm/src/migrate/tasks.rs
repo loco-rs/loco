@@ -760,6 +760,10 @@ impl DatabaseTasks {
     async fn each_local(configs: &[DbConfig], create: bool) -> Result<CreateReport> {
         let mut report = CreateReport::default();
         for config in configs {
+            // Rails: a configuration without a database is left alone (`create_all` / `drop_all`).
+            if config.database().is_empty() {
+                continue;
+            }
             if config.is_local() {
                 if create {
                     Self::create(config).await?;
