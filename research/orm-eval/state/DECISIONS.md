@@ -2142,3 +2142,4 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D1705 | CM | kpi12_types: native PG enum + array columns (type.array, enumv.column) | decisions/D1705.md |
 | D785 | IN | columns_for_distinct helper | decisions/D785.md |
 | D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
+| D1706 | CM | kpi12_distinct: page.distinct_on in four contexts after merging IN D786 | decisions/D1706.md |

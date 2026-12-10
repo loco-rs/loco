@@ -758,3 +758,23 @@ test = "kpi12_misc::m_stmt_timeout"
 D = ["postgres"]
 C = ["pool"]
 F = ["conn.statement_timeout"]
+[[tag]]
+test = "kpi12_distinct::do_pool"
+D = ["postgres"]
+C = ["pool"]
+F = ["page.distinct_on"]
+[[tag]]
+test = "kpi12_distinct::do_tx"
+D = ["postgres"]
+C = ["tx"]
+F = ["page.distinct_on"]
+[[tag]]
+test = "kpi12_distinct::do_savepoint_d1"
+D = ["postgres"]
+C = ["savepoint.d1"]
+F = ["page.distinct_on"]
+[[tag]]
+test = "kpi12_distinct::do_pool_size_1"
+D = ["postgres"]
+C = ["pool_size_1"]
+F = ["page.distinct_on"]
