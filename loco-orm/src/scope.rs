@@ -84,6 +84,7 @@ where
     type Null = NotNull;
 }
 
+#[diagnostic::do_not_recommend]
 impl<S, X, Y, I, J> Within<S, Both<I, J>> for (X, Y)
 where
     X: Within<S, I>,
@@ -99,6 +100,7 @@ pub struct Three<I, J, K>(PhantomData<fn() -> (I, J, K)>);
 /// Witness: all four tables of a four-column group are in scope (D566).
 pub struct Four<I, J, K, L>(PhantomData<fn() -> (I, J, K, L)>);
 
+#[diagnostic::do_not_recommend]
 impl<S, X, I> Within<S, One<I>> for (X,)
 where
     X: Within<S, I>,
@@ -106,6 +108,7 @@ where
     type Null = X::Null;
 }
 
+#[diagnostic::do_not_recommend]
 impl<S, X, Y, Z, I, J, K> Within<S, Three<I, J, K>> for (X, Y, Z)
 where
     X: Within<S, I>,
@@ -115,6 +118,7 @@ where
     type Null = <<X::Null as Nullability>::Or<Y::Null> as Nullability>::Or<Z::Null>;
 }
 
+#[diagnostic::do_not_recommend]
 impl<S, X, Y, Z, V, I, J, K, L> Within<S, Four<I, J, K, L>> for (X, Y, Z, V)
 where
     X: Within<S, I>,

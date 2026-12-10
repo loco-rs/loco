@@ -36,7 +36,7 @@ column_values! {
     [] Point; [] Line; [] LSeg; [] Box2D; [] Path; [] Polygon; [] Circle;
     [] Vec<Point>; [] Vec<Line>; [] Vec<LSeg>; [] Vec<Box2D>; [] Vec<Path>; [] Vec<Polygon>;
     [] Vec<Circle>; [] Vec<PgInterval>; [] Vec<Inet>; [] Vec<Cidr>; [] Vec<MacAddr>;
-    [] Money; [] PgInterval; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] HstoreArray; [] Citext;
+    [] Money; [] Oid; [] PgInterval; [] IntervalText; [] Inet; [] Cidr; [] MacAddr; [] Hstore; [] Ltree; [] HstoreArray; [] IntervalArray; [] Citext; [] Tsvector;
     [] BitString; [] Xml;
     [T: RangeBound] PgRange<T>;
     [C: CompositeType] Composite<C>;
@@ -313,3 +313,23 @@ impl crate::expr::Summable for Money {
     type Sum = Money;
     const CAST: Option<crate::types::LogicalType> = None;
 }
+
+#[doc(hidden)]
+pub trait LtreeType: SqlType {}
+impl LtreeType for Ltree {}
+
+/// Operators of an `ltree` column. PostgreSQL only, with the `ltree` extension enabled.
+pub trait LtreeOps: IntoExpr
+where
+    Self::Type: LtreeType,
+{
+    /// `self @> other`: this path is an ancestor of `other` (or equal to it).
+    fn ancestor_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "@>", other)
+    }
+    /// `self <@ other`: this path is a descendant of `other` (or equal to it).
+    fn descendant_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "<@", other)
+    }
+}
+impl<X: IntoExpr> LtreeOps for X where X::Type: LtreeType {}

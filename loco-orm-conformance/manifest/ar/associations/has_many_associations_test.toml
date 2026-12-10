@@ -562,8 +562,8 @@ area = "associations"
 ruby = "test_dynamic_find_should_respect_association_order"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "na(R02)"
-tags = ["t1e:was:port", "t1f:was:deferred(sti)"]
+status = "port"
+tags = ["t1e:was:port", "t1f:was:deferred(sti)", "was:na(R02)", "spec:D575"]
 
 [[test]]
 id = "associations__has_many_associations__test_taking"

@@ -329,6 +329,10 @@ dependent-child-hooks).
 
 ### 4.1 Polymorphic relations
 
+The attribute goes on the reference field of the model that holds it, and names the targets:
+`#[morph_to(Author, Book)] pub imageable: Imageable`. The type column and the id column are generated
+from it; `Imageable` is the generated enum.
+
 A picture belongs to an author **or** a book. The reference is one field whose type
 is an enum generated from the list of targets:
 
