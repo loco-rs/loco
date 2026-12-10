@@ -531,6 +531,25 @@ pub(super) fn decimal_as_real(v: &Decimal) -> Option<f64> {
     (back == *v).then_some(f)
 }
 
+/// The shortest scientific text of `f`, cut to 16 significant digits (no rounding).
+fn truncate_16_digits(f: f64) -> Option<String> {
+    let text = format!("{f:e}");
+    let (mantissa, exp) = text.split_once('e')?;
+    let (sign, digits) = mantissa.strip_prefix('-').map_or(("", mantissa), |m| ("-", m));
+    let mut kept = 0;
+    let mut out = String::new();
+    for c in digits.chars() {
+        if c.is_ascii_digit() {
+            if kept == 16 {
+                continue;
+            }
+            kept += 1;
+        }
+        out.push(c);
+    }
+    Some(format!("{sign}{out}e{exp}"))
+}
+
 pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decimal>> {
     // A `decimal` SQLite keeps as a float (`REAL`) reads as the float's shortest decimal form
     // (Rails: `2.718281828459045`), not the 17 digits the text conversion of the double gives.
@@ -540,6 +559,13 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
         let real = !raw.is_null() && raw.type_info().name().eq_ignore_ascii_case("REAL");
         drop(raw);
         if real && let Some(f) = get_f64(row, index)? {
+            // Ruby's `Float#to_d` keeps 16 significant digits (`Float::DIG + 1`), truncating:
+            // a double whose shortest text has 17 (`AVG` of big integers) loses the last one.
+            if let Some(cut) = truncate_16_digits(f)
+                && let Ok(d) = Decimal::from_scientific(&cut)
+            {
+                return Ok(Some(d.normalize()));
+            }
             return Decimal::from_str(&format!("{f}"))
                 .or_else(|_| Decimal::from_scientific(&format!("{f:e}")))
                 .map(Some)

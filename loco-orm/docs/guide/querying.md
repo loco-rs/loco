@@ -14374,3 +14374,6 @@ Every `#[db_enum]` also names its variants by label (Rails' enum keys): `EnumLab
 `"archived"`, `State::from_label("archived")`. A text or native enum's label is its stored text; an integer or float enum's is the
 `snake_case` variant name. `validate::enum_label::<Review>(Some("bogus"))` is `validate: true`: `Err(ErrorKind::Inclusion)` for text that
 names no variant, where Rails' plain assignment raises `ArgumentError` (`from_label` returning `None`).
+
+`expr::avg_distinct_decimal(col)` is `distinct.average(:col)` of an integer or decimal column as a `Decimal` (`avg_decimal` without
+`distinct`). A SQLite `REAL` read as a `Decimal` keeps 16 significant digits, truncated, like Ruby's `Float#to_d`.

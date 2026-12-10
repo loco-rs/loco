@@ -170,3 +170,7 @@ path = "apps/fleet/src/main.rs"
 [[bin]]
 name = "enumsx"
 path = "apps/enumsx/src/main.rs"
+
+[[bin]]
+name = "calcs"
+path = "apps/calcs/src/main.rs"
