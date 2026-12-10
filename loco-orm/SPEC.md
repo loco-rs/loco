@@ -647,7 +647,9 @@ constant true. A list longer than the dialect's bind limit is sent as **one** bi
 
 Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`. One tuple renders as `a = ? AND b = ?` (`NOT (..)` for `not_in_list`), as Rails does; two or more stay `(a, b) IN (..)` (D394). `gt`, `ge`, `lt` and `le` compare a tuple with one tuple of values as a row value, `(a, b) > (?, ?)`: the keyset predicate (D1155, guide §410).
 
-Numeric promotion (D1156, guide §411): `+ - * / %` with a decimal or `f64` on the left accepts an integer column or expression on the right, typed as the decimal/`f64` side and rendered as the plain operator; an integer expression is an `Operand` where a decimal or `f64` is expected (lossless, never the reverse). `gt`/`ge`/`lt`/`le` also compare integer columns or expressions of different widths (`i16`/`i32`/`i64`) in either direction. Equality between two integer widths and integer-left × decimal-right still take `cast`.
+Numeric promotion (D1156, guide §411): `+ - * / %` with a decimal or `f64` on the left accepts an integer column or expression on the right, typed as the decimal/`f64` side and rendered as the plain operator; an integer expression is an `Operand` where a decimal or `f64` is expected (lossless, never the reverse). `gt`/`ge`/`lt`/`le` also compare integer columns or expressions of different widths (`i16`/`i32`/`i64`) in either direction. 
+
+Numeric pairs (D1157, guide §412): integer-left × decimal/`f64`, decimal × `f64` arithmetic (`ArithRhs`/`Common`: equal types stay, int→decimal→`f64`), `eq`/`ne` across integer widths, and decimal vs `f64` comparisons need no `cast`; the SQL is the bare operator. Mixed integer widths in arithmetic and decimal/`f64` value literals against the other type remain typed errors.
 
 ### 3.3 Conditions
 

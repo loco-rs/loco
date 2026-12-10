@@ -8099,14 +8099,43 @@ two things used to need `cast::<Decimal, _>(..)` and no longer do:
 
 - **Arithmetic.** `+ - * / %` with a decimal or `f64` on the left accepts an integer (`i16`, `i32`, `i64`) column or
   expression on the right. The result is typed as the decimal or `f64` side, and the SQL is the plain `a * b` Rails writes.
-  Write the decimal first: `unit_cost * on_hand` compiles, `on_hand * unit_cost` does not, because an integer-typed result
-  would lose the fraction. Use `cast::<Decimal, _>(on_hand) * unit_cost` for that order.
+  The integer-first order, `on_hand * unit_cost`, is guide §412.
 - **Ordering comparisons.** `gt`, `ge`, `lt` and `le` between integer columns or expressions of different widths
-  (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` take the same promotion for
-  decimals and `f64` (an integer on the right of a decimal), but not for two integer widths: a mixed-width equality
-  stays a `cast`, as before.
+  (`sum(..)` is an `i64`, a counter column an `i32`), in either direction. `eq` and `ne` across widths are guide §412.
 
 The promotion is lossless and one-way. An integer *expression* is also accepted where a decimal or `f64` one is (a
 stored `set(unit_cost, expr)`), and never the reverse: a decimal or `f64` is never assigned to an integer column (D81). Everything else keeps its
-strictness: a `String` against an integer, or a decimal against a `f64`, still does not compile.
+strictness: a `String` against an integer still does not compile.
 `tests/d1156_promotion.rs` runs the arithmetic and both comparison directions on SQLite and PostgreSQL and pins the SQL.
+
+## 412. The three limits closed: integer × decimal, `eq`/`ne` across widths, decimal against `f64` (HP, D1157)
+
+```rust,ignore
+// Item.where("qty * price > 30")                      integer first, decimal second
+let worth = Item::filter((Item::qty * Item::price).gt(Decimal::from(30))).all(db).await?;
+// Item.where("qty = big")                             i32 column against an i64 column
+let same = Item::filter(Item::qty.eq(Item::big)).all(db).await?;
+// Item.where("price > ratio")                         decimal column against a f64 column
+let above = Item::filter(Item::price.gt(Item::ratio)).all(db).await?;
+// StockLevel.where.not("on_hand = (SELECT SUM(qty) ...)")   a counter against a ledger sum (i64)
+let drift = StockLevel::filter(StockLevel::on_hand.ne(ledger)).all(db).await?;
+```
+
+§411 left three `cast`s behind. They are gone, on SQLite and PostgreSQL alike, and the SQL is the bare operator:
+
+- **Integer on the left of a decimal or `f64`.** `qty * price` is a decimal and `qty * ratio` a `f64`, whichever side the
+  integer is on. The result type follows one table: equal types stay as they are, an integer meets a decimal as a
+  decimal, an integer meets a `f64` as a `f64`, a decimal meets a `f64` as a `f64`. `price * ratio` is therefore a `f64`.
+  It nests (`sum(qty * price)` is a decimal sum) and keeps nullability (a nullable side makes the result nullable).
+- **`eq` and `ne` take the same widenings as `gt`/`lt`.** An `i32` column equals an `i64` column or an `i64` sum, in
+  either direction, and `ne` does the same.
+- **Decimal against `f64`.** `gt`, `ge`, `lt`, `le`, `eq` and `ne` between a decimal and a `f64` expression or column,
+  either way round, and an integer against a decimal (`qty.gt(price)`).
+
+What still takes a `cast`: arithmetic between two different integer widths (`i32 * i64`) stays typed as the left side,
+because nothing asked for a wider result, and a decimal or `f64` *value* (`price.gt(2.5_f64)`) is still a type error:
+a literal has no column to widen toward. Integer literals keep inferring as before (`qty * 2`, `qty.eq(5)`).
+A `String` against a number does not compile.
+
+`tests/d1157_numeric_pairs.rs` runs all of it on SQLite and PostgreSQL and pins the SQL; the `inventory` corpus app's
+ledger step is now cast-free.

@@ -2027,3 +2027,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1154 | HP | api_scan 0 after b153: 60 unguided names documented; duplicate raw advisory helpers removed (D1153) | decisions/D1154.md |
 | D1155 | HP | KPI16 inventory corpus app (24 typed steps, 0 diffs SQLite+PG); row-value gt/ge/lt/le on RowCompare (keyset predicate), guide §410 | decisions/D1155.md |
 | D1156 | HP | Numeric promotion: decimal/f64 x integer arithmetic and integer-width ordering comparisons without cast; guide §411 | decisions/D1156.md |
+| D1157 | HP | Numeric pairs without cast: integer-left x decimal/f64 arithmetic (ArithRhs/Common), eq/ne across integer widths, decimal vs f64 comparison; guide §412 | decisions/D1157.md |
