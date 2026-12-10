@@ -67,14 +67,11 @@ async fn boolean__test_find_by_falsy_boolean_symbol() {
         let value = cast::boolean(text);
         let b_false = Boolean::new().value(value).create(&tx).await.unwrap();
         check("L48", &(b_false.value != Some(true)));
-        let found = Boolean::find_by(
-            Boolean::id
-                .eq(b_false.id)
-                .and(Boolean::value.eq(cast::boolean(text).unwrap())),
-            &tx,
-        )
-        .await
-        .unwrap();
+        let found = Boolean::filter(Boolean::id.eq(b_false.id))
+            .filter(Boolean::value.eq(cast::boolean(text).unwrap()))
+            .first(&tx)
+            .await
+            .unwrap();
         check("L49", &found);
     }
 }
