@@ -65,6 +65,11 @@ table compiled into the macro; when it guesses wrong, say so:
 - **Optional conventions.** `<name>_type` + `<name>_id` behind a `#[morph_to]` field
   (polymorphic reference). `#[lock_version]` adds optimistic locking (§5.3) and `#[soft_delete]` (planned, deferred: soft-delete) a
   `deleted_at` marker.
+- **`#[db_enum]` derives for you.** It already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`;
+  a `#[derive(..)]` of your own for any of those is E0119 "conflicting implementations".
+  `from_db`, `from_int` and `find_by` answer `Option` (not `Result`), so `?` needs
+  `.ok_or(Error::not_found("Status"))?`. `Error::NotFound` is a struct variant: build it
+  with `Error::not_found("Model")`, match it with `Error::NotFound { .. }`.
 - **Column types.** A field's type is one of the types that implement `SqlType`:
   `bool`, `i16`, `i32`, `i64`, `f32`, `f64`, `String`, `Vec<u8>`, `Decimal`, `Uuid`,
   `Timestamp`, `NaiveDateTime`, `Date`, `Time`, `Json<T>` (a `jsonb`/`TEXT` column
@@ -78,8 +83,8 @@ table (`migrations.md` §7).
 
 The bookstore used throughout the guide:
 
-```rust
-# fn main() {}
+> Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
+```rust,ignore
 use loco_orm::prelude::*;
 
 #[db_enum(text)]
@@ -427,6 +432,18 @@ The same `.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Bot
 checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (the default moves the stamp,
 `.no_touch()` leaves it).
 
+`change()` takes the record by value, and `update` returns the new one. Read any field of
+the old record you still need (a `created_at` to compare against, say) before calling it, or
+`clone()` the record first.
+
+Prelude names such as `Page`, `Query`, `Cond` and `Expr` are loco-orm types. A model of your
+own with one of those names collides with the prelude (E0659 "ambiguous"): import yours
+explicitly (`use crate::Page;`, which beats a glob) or call it something else.
+
+A `#[db_enum]` variant's stored value comes from the `DbEnum` trait, which the prelude
+carries: `TicketStatus::Published.as_db()` is the stored text, `from_db("published")` the way
+back (`DbIntEnum` gives `as_int` / `from_int` for `#[db_enum(int)]`).
+
 A changeset has a name, so a helper can take or return one: `book.change()` is a
 `BookChanges<OneRow>` and `query.change()` a `BookChanges<ManyRows>`
 (`use loco_orm::{OneRow, ManyRows}`):
@@ -645,7 +662,7 @@ those `n` rows ([querying §29](querying.md)).
 Field rules are attributes; they run before any statement of `create`, `update`,
 `insert_many` and `upsert_many`:
 
-> Not yet implemented — planned (deferred: model-validate).
+> Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
 ```rust,ignore
 use loco_orm::prelude::*;
 
@@ -678,7 +695,7 @@ pub struct Article {
 
 A failed validation is `Error::Validation`:
 
-> Not yet implemented — planned (deferred: model-validate).
+> Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
 ```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
@@ -734,6 +751,8 @@ A rule about the records an owner holds files under the relation, not under a co
 - `errors.children(Owner::pets.holding(&pets))` validates the held children
   (`validates_associated`); `errors.children_in(.., Some(context))` does so for an owner
   validated in a named context.
+- `errors.kinds_on(col)` is an iterator of `&ErrorKind`: use `.any(|k| *k == ErrorKind::Blank)`
+  (or `errors.has_kind(col, &kind)`), not `.contains(..)`. `errors.on(col)` is a list of messages.
 - `errors.size_of(Owner::pets, pets.len(), Some(1), Some(2))` is
   `validates_size_of :pets, within: 1..2`: outside the range it files `TooShort` or
   `TooLong` under the relation.
@@ -1125,7 +1144,10 @@ db.ping().await?;
 | `db.close()` | closes the pool |
 
 Time comes from a `Clock`. The default is `SystemClock`; a test pins it with
-`ConnectOptions::new(url).clock(FixedClock(at))`.
+`ConnectOptions::new(url).clock(FixedClock(at))`. A `Timestamp` is a `chrono::DateTime<Utc>`,
+so `at` is built with chrono (`Utc::now()`, `Utc.with_ymd_and_hms(2024, 1, 1, 0, 0, 0).unwrap()`);
+there is no loco-orm constructor. `FixedClock` never advances; to move time, build a new
+`ConnectOptions` with another `FixedClock`.
 
 Everything that runs statements is an `Executor`. Three marker traits say what a
 function needs, and all four are sealed (only the ORM's own types implement them):
@@ -1509,7 +1531,7 @@ match `Err(Error::Validation(errors))` to reach the `ValidationErrors`. A failed
 `Error::Validation(errors)`.
 
 *Inspecting errors.* The errors are values: `errors.on(Event::title)` the messages of one
-column (a list: `is_empty()`, `len()`, `first()`, `contains("..")`, `to_vec()`, and it iterates as `&str`), `errors.kinds_on(Event::title)` the typed kinds (`ErrorKind::TooShort { count: 3 }`),
+column (a list: `is_empty()`, `len()`, `first()`, `contains("..")`, `to_vec()`, `iter()`, and it also iterates by value as `&str`), `errors.kinds_on(Event::title)` the typed kinds (`ErrorKind::TooShort { count: 3 }`),
 `errors.full_messages()` the sentences (`"Title is too short (minimum is 3 characters)"`),
 `errors.iter()` every `(column, message)`, `errors.is_empty()`.
 

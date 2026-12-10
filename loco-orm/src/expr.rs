@@ -654,6 +654,11 @@ impl<S, K> Clone for Sort<S, K> {
 
 /// Something accepted by `order_by`: an expression (ascending), a [`Sort`], or a
 /// tuple of those.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot order a `{S}` query",
+    note = "`order_by` takes a column (`Book::title`), a sorted column (`Book::title.desc()`), an aggregate such as `count().desc()` on a grouped query, or a tuple of those",
+    note = "guide: querying §4 (ordering)"
+)]
 #[doc(hidden)]
 pub trait IntoOrder<S, I> {
     #[doc(hidden)]

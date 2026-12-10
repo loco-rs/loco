@@ -78,6 +78,11 @@ pub struct DatabaseError {
 
 /// Something a validation error is recorded on: a typed column constant. Every
 /// `Column` is one; nothing else is.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a column constant",
+    note = "pass a typed column such as `Article::title`, not a string",
+    note = "guide: basics §18 (validations, section by section)"
+)]
 #[doc(hidden)]
 pub trait ErrorKey {
     /// The name the error is filed under.
