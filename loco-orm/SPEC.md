@@ -3731,3 +3731,4 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 
 - D2123 (XB): encryption ports group 3 (key providers: static, derived, deterministic, envelope; 18 rows -> port); `key_id` is Rails `Key#id` (first 4 hex digits of the SHA-1 of the secret; was SHA-256).
 - D2212 (XC): `StatementEvent::allow_retry` is false for a read that carries a raw SQL fragment or a non-aggregate SQL function (Rails `payload[:allow_retry]`); `raw::condition(..).retryable()` is `Arel.sql(.., retryable: true)`.
+- D2213 (XC): `Db::with_raw_connection(retry, f)` retries a lost connection within `Retry`; `ConnectOptions::advisory_locks(false)` / `Db::advisory_locks_enabled()`; a PostgreSQL `Transaction` is invalidated by a deadlock or serialization failure inside `Transaction::with_raw_connection`.

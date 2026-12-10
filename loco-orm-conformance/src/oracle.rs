@@ -1843,6 +1843,29 @@ pub fn check_passes(key: &str, held: bool) {
     }
 }
 
+/// A test whose Rails body asserts nothing (`with_raw_connection { .. }` must simply not raise): Rails recorded the
+/// outcome `pass`, and the port must have run to its end (`completed`). Perturbed, the requirement flips.
+///
+/// # Panics
+/// When Rails did not pass the test on this dialect, or the port did not complete.
+#[track_caller]
+pub fn check_completes(completed: bool) {
+    let mut guard = lock(&STATE);
+    let st = guard
+        .as_mut()
+        .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
+    let outcome = recorded_on(&st.id, st.dialect).unwrap_or_default();
+    let ok = outcome == "pass" && completed;
+    let ok = if perturb_on() { !ok } else { ok };
+    if ok {
+        st.tally.checks += 1;
+    } else {
+        let id = st.id.clone();
+        drop(guard);
+        panic!("oracle: `{id}`: Rails outcome `{outcome}`, the port completed: {completed}");
+    }
+}
+
 /// `value` must equal what Rails recorded at `key`.
 ///
 /// # Panics
