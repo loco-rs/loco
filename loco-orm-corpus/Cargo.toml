@@ -183,3 +183,7 @@ path = "apps/secrets/src/main.rs"
 [[bin]]
 name = "timekeeper"
 path = "apps/timekeeper/src/main.rs"
+
+[[bin]]
+name = "validations"
+path = "apps/validations/src/main.rs"
