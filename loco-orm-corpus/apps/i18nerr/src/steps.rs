@@ -4,7 +4,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use loco_orm::error::{ErrorKind, ValidationErrors};
-use loco_orm::messages::{HumanName, Messages};
+use loco_orm::messages::Messages;
 use loco_orm::prelude::*;
 use serde_json::{json, Value};
 
