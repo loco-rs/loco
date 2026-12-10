@@ -15,6 +15,12 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D1884 | XH | corpus app collections: collection API statement counts, through delete/destroy, replace/reset, extensions; 0 diffs | decisions/D1884.md |
 | D1857 | XH | corpus app json: as_json/to_json/serializable_hash; Json<T> Serialize, Rails time/decimal formats, nil include omitted | decisions/D1857.md |
 | D1840 | XH | guide quality: querying.md deduplicated and renumbered (47 reused numbers, 19 empty sections, 3 unclosed fences); tool coord/kit/guide_tidy.py | decisions/D1840.md |
+| D1933 | XD | corpus app `readsx` (computed columns, qualified pluck over joins, pick, ids on joins, distinct pluck, inline async, select + count): 7 steps, 0 diffs SQLite and PG | decisions/D1933.md |
+| D1922 | XD | corpus app `groupcalc` (multi-column group, having, count distinct, sums over duplicating joins, order by aggregate, through calculations, pluck with group): 8 steps, 0 diffs SQLite and PG | decisions/D1922.md |
+| D1887 | XD | corpus app `pool` (stat, with_connection, checkout timeout, tasks over the pool, disconnect!, verify! after pg_terminate_backend): 7 steps, 0 diffs SQLite and PG; PoolTimeout carries Rails' message, flush_idle synchronous, Connection::verify | decisions/D1887.md |
+| D1881 | XD | corpus app `pgtypes` (enum evolution, arrays, ranges + exclusion, interval, money, inet/cidr): 9 steps, 0 diffs SQLite and PG; built Array::all, ArrayFuncs | decisions/D1881.md |
+| D1877 | XD | corpus app `uuid` (uuid keys, first/last, fks, insert_all, errors): 7 steps, 0 diffs on SQLite and PG | decisions/D1877.md |
+| D1835 | XD | Rails-parity audit: change_table refuses if_exists/if_not_exists, update_all is a bare UPDATE, references add no FK by default, SQLite remove_column keeps narrowed indexes; open: SQLite LIKE case, JSON time format | decisions/D1835.md |
 | D1426 | ST | mutation pass over render/ddl.rs and render/sql.rs: golden DDL transcript + sink unit tests | decisions/D1426.md |
 | D1419 | ST | pg-bit-string quote row + bad-prepare row pinned (st_pg_bit_prepare) | decisions/D1419.md |
 | D1418 | ST | truncate(table), truncate_tables, truncate_model on DatabaseTasks | decisions/D1418.md |
@@ -2555,3 +2561,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1920 | coordinator | bootstrap.sh installs the Rails oracle gems (Gemfile incl. activerecord 8.1.4.1, sqlite3) and psycopg when missing and prints ok/FAIL each, so a container restart is caught at bootstrap, not 40 min into V3. From coord/process-review.md P2. | — |
 | D1925 | XI | corpus app callbackscope: Draft::current, dependents before before_destroy hooks, first_or_initialize_with; skip/inherit/saved_change gaps | decisions/D1925.md |
 | D1932 | XB | persistx corpus app (10 steps, 0 diffs): validation failure message is Rails' "Validation failed: Title can't be blank, .." | decisions/D1932.md |
+| D1941 | XB | own transaction control in driver/opentx.rs (no sqlx Transaction): COMMIT/ROLLBACK carry the query-log comment; drop-safe rollback on a task; QL16 equal, EXPECTED_DIFF removed | decisions/D1941.md |

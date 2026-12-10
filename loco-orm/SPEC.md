@@ -548,6 +548,8 @@ pub trait Array: IntoExpr where Self::Type: ArrayType {     // ArrayType: Vec<T>
     fn contains<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out>;   // self @> values
     fn overlaps<V: Operand<Self, Self::Type>>(self, values: V) -> Cond<V::Out>;   // self && values
     fn any<V>(self, value: V) -> Cond<V::Out>;      // value = ANY(self); V: an element value or expression
+    fn all<V>(self, value: V) -> Cond<V::Out>;      // value = ALL(self) (D1881); V as for any
+    // ArrayFuncs (D1881): array_append / array_prepend / array_remove / array_cat / cardinality, as expressions a setter takes
 }
 ```
 
@@ -1693,9 +1695,9 @@ upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executo
 `#[timestamp(updated)]` columns (`updated_at` and `updated_on`); each is a `Timestamp`,
 `NaiveDateTime` or `Date`, and the stamp is written in that type. On an upsert every
 `updated` column moves only when a written value changes, and `created` columns are never
-in `DO UPDATE`. `.no_touch()` on a changeset (`update`, `update_all`) leaves every
+in `DO UPDATE`. `.no_touch()` on a changeset (`update`) leaves every
 `updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
-false)`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
+false)`); `update_all` never stamps (D1835, Rails `relation.rb:602`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
 
 **Bulk-write options (D186).** `#[model(record_timestamps = false)]` (`Model::RECORD_TIMESTAMPS`) leaves the managed stamps out of a create, a bulk write and the `updated_at` of an update; `.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many` overrides it for that call and decides whether an upsert's conflict moves `updated_at`. `author.assoc(Author::books).insert_many(rows)` / `.upsert_many(rows)` carry the owner's key (it wins over a row's); `Query::create_with(..).insert_many(rows)` / `.upsert_many(rows)` start every row with the query's scope. `sql::greatest(x, v)` / `sql::least(x, v)` are scalar `GREATEST` / `LEAST` (SQLite `MAX(a, b)` / `MIN(a, b)`).
 is `INSERT … RETURNING "id"` and answers the keys in input order. A `before_create` hook may
@@ -2188,9 +2190,10 @@ advisory lock (§10.4), so two instances migrating at once serialise.
 
 Set on every new connection, not configurable off: PostgreSQL `TimeZone = 'UTC'`,
 `standard_conforming_strings = on`; SQLite `PRAGMA foreign_keys = ON`,
-`busy_timeout = <lock_timeout>`, `case_sensitive_like = ON` (so `like`, `contains`,
-`starts_with`, `ends_with` are case-sensitive on both dialects; `ilike` renders
-`lower(a) LIKE lower(b)` on SQLite). Timestamps Loco writes come from `Clock`, never from
+`busy_timeout = <lock_timeout>`. `like` is the database's own LIKE, as in Rails
+(case-sensitive on PostgreSQL, ASCII case-insensitive on SQLite; no
+`case_sensitive_like` pragma, D1908). `contains`, `starts_with`, `ends_with` render
+`instr`/`strpos` and are case-sensitive on both; `ilike` renders `lower(a) LIKE lower(b)` on SQLite. Timestamps Loco writes come from `Clock`, never from
 `now()` in SQL, so a test can fix time and a statement is replayable.
 
 ### 7.2 Transactions
@@ -2852,8 +2855,8 @@ Reference/foreign-key builder: `on_delete(OnDelete)`, `on_update(OnDelete)` with
 `Restrict | Cascade | SetNull | NoAction | SetDefault`, `deferrable()` (`DEFERRABLE INITIALLY DEFERRED`),
 `deferrable_immediate()` (`DEFERRABLE INITIALLY IMMEDIATE`), both on both dialects
 (SQLite writes them in the table's foreign key clause), `name(n)`, `null()`,
-`index(false)`, `foreign_key(false)` (references only: the column and its index, no
-constraint). Foreign keys only: `validate(false)` (PostgreSQL `NOT VALID`; SQLite
+`index(false)`, `foreign_key(true)` (references only: without it the column and its index, no
+constraint, as Rails). Foreign keys only: `validate(false)` (PostgreSQL `NOT VALID`; SQLite
 has no such state and ignores it, as Rails does), `if_not_exists()` (adding) and
 `if_exists()` (removing).
 
@@ -2875,9 +2878,8 @@ already there. The inverse of a conditional operation that did nothing does
 nothing: going down does not create the index `remove_index(..).if_exists()` did
 not find, nor remove the one `add_index(..).if_not_exists()` found. An operation on a table the migrations never created is
 `Error::Database` on both dialects (Rails `StatementInvalid`).
-`references` / `add_reference` add the foreign key **by default**; Rails adds none
-unless `foreign_key: true`. Loco keeps the constraint as the default because the
-column names another table's rows (D76.3).
+`references` / `add_reference` add no foreign key unless `.foreign_key(true)`, as Rails
+(`ReferenceDefinition` `foreign_key: false`, schema_definitions.rb:207; D1835 reverses D76.3).
 
 `Collation`: `Binary` (PostgreSQL `"C"`, SQLite `BINARY`), `NoCase` (SQLite
 `NOCASE`; PostgreSQL `Unsupported` — use an expression index on `lower(col)`),
@@ -3368,7 +3370,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | `update_all` / `delete_all` with `limit`, `offset` or joins (D75.9) | `key IN (SELECT key … LIMIT n)` | same | — |
 | `case`, `concat`, window functions, aggregate `FILTER`, `as_` (D75.3–D75.5) | yes | yes | — |
 | bitwise `&`, `\|`, `~`, `<<`, `>>`; XOR (D75.6) | `#` | `(a \| b) - (a & b)` | emulated, same number |
-| `ilike` / `not_ilike` | `ILIKE` / `NOT ILIKE` | `lower(x) [NOT] LIKE lower(p)` (ASCII folding only; the driver sets `case_sensitive_like`, so bare `LIKE` is exact) | emulated; difference documented |
+| `ilike` / `not_ilike` | `ILIKE` / `NOT ILIKE` | `lower(x) [NOT] LIKE lower(p)` (ASCII folding only; bare `LIKE` is ASCII-ci on SQLite too, as in Rails) | emulated; difference documented |
 | `is_distinct_from` / `is_not_distinct_from` | `IS [NOT] DISTINCT FROM` | `IS NOT` / `IS` | same |
 | `LikePattern::escape` | `ESCAPE $n` | `ESCAPE ?` | same |
 | `enum_native` | `CREATE TYPE` | `varchar` + `CHECK` | emulated |
@@ -3645,3 +3647,4 @@ Callback order and reads (XI, D1925): `dependent: :destroy` children are destroy
 - XH D1914: `Query::sole` / `Query::find_sole_by` (Rails names); `one` is the deprecated name for `sole`.
 - XH D1918: `ValidationErrors::details_valued()` / `with_last_value`: `#[validate(unique)]` records the refused value (Rails `errors.details[:email]` `value:`).
 - D1932 (XB): `Error::Validation` displays as `RecordInvalid#message`: "Validation failed: " plus the full messages joined with ", " (was "validation failed: title can't be blank; ..."); guide §515.
+- D1941 (XB): the driver owns `BEGIN` / `COMMIT` / `ROLLBACK` (no `sqlx::Transaction`), so a transaction's `COMMIT` and `ROLLBACK` carry the query-log comment like every other statement of it; a transaction dropped before it ended rolls back on its own task.

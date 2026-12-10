@@ -1715,6 +1715,7 @@ impl Db {
             dialect: self.inner.dialect,
             hooks: self.inner.hooks.clone(),
             context: self.query_context.clone(),
+            home: self.clone(),
         })
     }
 
@@ -2351,9 +2352,31 @@ pub struct Connection {
     dialect: Dialect,
     hooks: Arc<Hooks>,
     context: Option<Arc<crate::query_logs::ContextSlot>>,
+    /// The pool it came from, so `verify` can replace a dead connection.
+    home: Db,
 }
 
 impl Connection {
+    /// Rails `connection.verify!`: ping the connection and, when it is dead (the server closed it,
+    /// `pg_terminate_backend`), put a fresh one from the same pool in its place. The old one is
+    /// closed, not returned to the pool. The next statement runs on the new connection.
+    ///
+    /// # Errors
+    /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
+    pub async fn verify(&self) -> Result<()> {
+        let mut conn = self.conn.lock().await;
+        if conn.fetch(plain("SELECT 1".to_owned())).await.is_ok() {
+            return Ok(());
+        }
+        conn.discard();
+        let fresh = {
+            let _wait = Waiting::enter(&self.home.inner.waiting);
+            self.home.inner.pool.acquire().await?
+        };
+        *conn = fresh;
+        Ok(())
+    }
+
     /// Retire the connection: it is closed when dropped instead of returning to the pool
     /// (Rails `pool.recycle!` with `retire_old_connections`).
     pub async fn retire(&self) {
@@ -2580,6 +2603,14 @@ struct TxOpen {
 }
 
 impl TxOpen {
+    /// `COMMIT` or `ROLLBACK` with the query-log comment, as Rails tags every statement of a
+    /// transaction.
+    fn control_text(&self, sql: &str) -> String {
+        let mut statement = bare(sql.to_owned());
+        self.hooks.tag(&mut statement, self.context.as_deref());
+        statement.sql.as_str().to_owned()
+    }
+
     /// Run the driver's `COMMIT` or `ROLLBACK` and report it.
     async fn close(self, sql: &str, run: impl Future<Output = Result<()>>) -> Result<()> {
         self.open.store(false, Ordering::Relaxed);
@@ -2686,8 +2717,7 @@ impl TxCore {
     }
 
     /// A transaction-control statement of ours (`SAVEPOINT`, `ROLLBACK TO`, `BEGIN`), with the
-    /// query-log comment when logs are on. The driver's own `COMMIT` / `ROLLBACK` text is
-    /// sqlx's and stays bare.
+    /// query-log comment when logs are on.
     fn control(&self, sql: String) -> Statement {
         let mut statement = bare(sql);
         self.open
@@ -3272,11 +3302,15 @@ impl Transaction<'_> {
             }
         }
         let outcome = match sent {
-            Ok(()) if begun => open.close("COMMIT", tx.commit()).await,
+            Ok(()) if begun => {
+                let text = open.control_text("COMMIT");
+                open.close(&text.clone(), tx.commit_with(text)).await
+            }
             Ok(()) => tx.commit().await,
             Err(e) => {
                 if begun {
-                    open.close("ROLLBACK", tx.rollback()).await.ok();
+                    let text = open.control_text("ROLLBACK");
+                    open.close(&text.clone(), tx.rollback_with(text)).await.ok();
                 }
                 Err(e)
             }
@@ -3349,7 +3383,8 @@ impl Transaction<'_> {
         let outcome = if tx.is_pending() {
             tx.rollback().await
         } else {
-            open.close("ROLLBACK", tx.rollback()).await
+            let text = open.control_text("ROLLBACK");
+            open.close(&text.clone(), tx.rollback_with(text)).await
         };
         events.close(
             0,
