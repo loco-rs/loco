@@ -1796,18 +1796,6 @@ fn parse_timestamp(text: &str) -> std::result::Result<Timestamp, String> {
     Err(format!("`{text}` is not a timestamp"))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn identify_is_zlibs_crc32_modulo_max_id() {
-        // Rails: `ActiveRecord::FixtureSet.identify(:david)` => 1_059_351_516 % 1_073_741_823.
-        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
-        assert_eq!(identify("david"), i64::from(crc32(b"david") % MAX_ID));
-    }
-}
-
 /// The join table a `has_and_belongs_to_many` relation names.
 fn join_table_of<R: Relation>(_relation: R) -> &'static str {
     habtm_hops::<R>().0
@@ -1828,4 +1816,16 @@ fn habtm_hops<R: Relation>() -> (&'static str, &'static str, &'static str) {
         R::NAME
     );
     (hops[0].to_table, hops[0].to_col, hops[1].from_col)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identify_is_zlibs_crc32_modulo_max_id() {
+        // Rails: `ActiveRecord::FixtureSet.identify(:david)` => 1_059_351_516 % 1_073_741_823.
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+        assert_eq!(identify("david"), i64::from(crc32(b"david") % MAX_ID));
+    }
 }
