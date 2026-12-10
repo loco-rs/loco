@@ -39,6 +39,7 @@ pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
+    CachedColumn,
     DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
     TransactionEvent, TransactionKind, TransactionOutcome,
 };
@@ -1971,12 +1972,87 @@ impl Db {
         self.__fetch(statement).await.map(|_| ())
     }
 
+    /// Rails `schema_cache.columns_hash(table)`: the table's columns, read once and kept until
+    /// [`Db::reset_column_information`], a `create_table` / `drop_table` / `rename_table`, or
+    /// [`Db::clear_schema_cache`]. An `ALTER TABLE .. ADD COLUMN` does not refresh it.
+    ///
+    /// # Errors
+    /// The read of the table's columns failed.
+    pub async fn columns_hash(&self, table: &str) -> Result<Arc<Vec<instrument::CachedColumn>>> {
+        if let Some(hit) = self.inner.hooks.cached_columns(table) {
+            return Ok(hit);
+        }
+        let read = crate::migrate::reflect::Reflect::schema(self)
+            .columns(table)
+            .await?;
+        let columns: Vec<instrument::CachedColumn> = read
+            .into_iter()
+            .map(|c| instrument::CachedColumn {
+                name: c.name,
+                sql_type: c.sql_type,
+                null: c.null,
+                default: c.default.map(|d| match d {
+                    crate::migrate::reflect::DbDefault::Literal(t)
+                    | crate::migrate::reflect::DbDefault::Expression(t) => t,
+                }),
+                primary_key: c.primary_key,
+            })
+            .collect();
+        let columns = Arc::new(columns);
+        self.inner.hooks.store_columns(table, Arc::clone(&columns));
+        Ok(columns)
+    }
+
+    /// Rails `schema_cache.add_all`, which `dump_to` runs first: read the columns of every table
+    /// into the cache, so [`Db::dump_schema_cache`] holds the whole schema.
+    ///
+    /// # Errors
+    /// A read of the table list or of a table's columns failed.
+    pub async fn add_all_to_schema_cache(&self) -> Result<()> {
+        for table in crate::migrate::reflect::Reflect::schema(self).tables().await? {
+            self.columns_hash(&table).await?;
+        }
+        Ok(())
+    }
+
+    /// Rails `Model.column_names` over a table: the names of [`Db::columns_hash`].
+    ///
+    /// # Errors
+    /// The read of the table's columns failed.
+    pub async fn column_names(&self, table: &str) -> Result<Vec<String>> {
+        Ok(self.columns_hash(table).await?.iter().map(|c| c.name.clone()).collect())
+    }
+
+    /// Rails `Model.reset_column_information`: forget what the pool read of `table`, so the next
+    /// [`Db::columns_hash`] reads it again.
+    pub fn reset_column_information(&self, table: &str) {
+        self.inner.hooks.forget_table(table);
+    }
+
     /// Forget the schema the pool has read for itself (Rails `schema_cache.clear!`): the
     /// indexes a uniqueness validation looks at are read again on the next check. Call it
     /// after changing an index outside a migration run.
     pub fn clear_schema_cache(&self) {
         self.inner.hooks.clear_schema_cache();
         self.inner.pool.clear_copy_types();
+    }
+
+    /// Rails `schema_cache.dump_to`: the schema this pool has read for itself (the unique indexes
+    /// a validation checks and the column defaults `unsaved` reads) as JSON text, to keep in a
+    /// file and hand to [`Db::load_schema_cache`] at boot.
+    #[must_use]
+    pub fn dump_schema_cache(&self) -> String {
+        self.inner.hooks.dump_schema_cache()
+    }
+
+    /// Rails `schema_cache` loaded from a dump (`config.active_record.schema_cache_path`): the
+    /// tables in `text` are answered from it, so the first write to each sends no reflection
+    /// statement.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `text` is not a dump.
+    pub fn load_schema_cache(&self, text: &str) -> Result<()> {
+        self.inner.hooks.load_schema_cache(text)
     }
 
     /// Rails' `connection.prepared_statements`: whether this pool prepares and caches the
@@ -2913,8 +2989,36 @@ impl TxCore {
         Ok(())
     }
 
-    fn defer(&self, deferred: Deferred) {
+    fn defer(&self, mut deferred: Deferred) {
+        // Rails `begin_transaction`: a transaction begun under a non-joinable one runs its own
+        // commit callbacks (`run_commit_callbacks = !current_transaction.joinable?`). A write
+        // made straight on a `joinable(false)` transaction is wrapped in such a savepoint by
+        // `save`, so its callbacks run as the write ends (D1838).
+        if !self.joinable && lock(&self.blocks).stack.is_empty() {
+            let result = deferred.before_committing().and_then(|()| deferred.committed());
+            if let Err(e) = result {
+                lock(&self.callback_error).get_or_insert(e);
+            }
+            return;
+        }
         lock(&self.deferred).push(deferred);
+    }
+
+    /// The outermost block of a `joinable(false)` transaction ends well: its writes' commit
+    /// callbacks run now, as for any transaction begun under a non-joinable one (Rails
+    /// `run_commit_callbacks`), instead of waiting for the outermost commit.
+    fn commit_since(&self, mark: usize) {
+        let taken: Vec<Deferred> = {
+            let mut queue = lock(&self.deferred);
+            let at = mark.min(queue.len());
+            queue.split_off(at)
+        };
+        for mut deferred in taken {
+            let result = deferred.before_committing().and_then(|()| deferred.committed());
+            if let Err(e) = result {
+                lock(&self.callback_error).get_or_insert(e);
+            }
+        }
     }
 
     /// Take back what was queued since `mark`: the rollback work runs, the commit work
@@ -3560,6 +3664,9 @@ impl Savepoint<'_> {
         // for the outermost commit.
         if self.depth == 1 && self.core.fixture.load(Ordering::Relaxed) {
             self.core.flush_later(self.later_mark).await?;
+        }
+        if self.depth == 1 && !self.core.joinable {
+            self.core.commit_since(self.mark);
         }
         Ok(())
     }

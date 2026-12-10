@@ -6057,7 +6057,21 @@ impl<'a> Generator<'a> {
                     if !field.nullable {
                         let has = format_ident!("__has_{}", ident.unraw());
                         let optional_ident = format_ident!("{}_optional", ident.unraw());
+                        let seeded_ident = format_ident!("{}_seeded", ident.unraw());
                         let record = &morph.record_enum;
+                        items.push(quote! {
+                            impl<T> #has<#p::Here> for (#seeded_ident, T)
+                            where
+                                T: #p::LoadSet<#model>,
+                            {
+                                type Item = #record;
+                                fn __get(
+                                    __values: &<Self as #p::LoadSet<#model>>::Values,
+                                ) -> &<#p::One as #p::Cardinality>::Wrap<Self::Item> {
+                                    &__values.0
+                                }
+                            }
+                        });
                         items.push(quote! {
                             impl<T> #has<#p::Here> for (#optional_ident, T)
                             where
@@ -7662,10 +7676,49 @@ impl<'a> Generator<'a> {
                 }
             }
         };
+        let seeded_ident = format_ident!("{}_seeded", ident.unraw());
         let optional_items = if nullable {
             quote!()
         } else {
             quote! {
+            /// The reference answered from a record in hand (Rails `inverse_of` on a polymorphic
+            /// `has_many as:`): `Query::with_seeded(Comment::subject.seeded(record))` hands every
+            /// row that record as its reference, with no statement (D1838).
+            #[derive(Clone, Debug)]
+            pub struct #seeded_ident(#record_enum);
+
+            impl #ident {
+                /// The reference of every row of a `related` read is `record`.
+                #[must_use]
+                pub const fn seeded(self, record: #record_enum) -> #seeded_ident {
+                    #seeded_ident(record)
+                }
+            }
+
+            impl<__Mk> #p::MarkHead<#model, __Mk> for #seeded_ident  {
+                type Out = Self;
+                fn mark_head(self, _mark: &__Mk) -> Self { self }
+            }
+            impl<__X: #p::Load<#model>> #p::AdoptHead<#model, __X> for #seeded_ident  {
+                type Out = __X;
+                fn adopt(&self, added: __X) -> __X { added }
+            }
+
+            impl #p::Load<#model> for #seeded_ident {
+                type Value = #record_enum;
+
+                fn load<E: #p::Executor>(
+                    &self,
+                    __parents: &[#model],
+                    __db: &E,
+                ) -> impl #p::Future<Output = #p::Result<::std::vec::Vec<#record_enum>>> + ::core::marker::Send
+                {
+                    let __value = self.0.clone();
+                    let __count = __parents.len();
+                    async move { ::core::result::Result::Ok(::std::vec![__value; __count]) }
+                }
+            }
+
             /// The preload of the same reference that tolerates a target that is gone:
             /// the accessor answers `None` for it (D170).
             #[derive(Clone, Copy, Debug)]

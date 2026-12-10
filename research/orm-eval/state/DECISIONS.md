@@ -2523,6 +2523,7 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 
 Three new whole apps, each written twice (Loco and ActiveRecord 8.1.4.1) and diffed step by step on SQLite and Postgres.
 Findings and fixes are in `decisions/D1841.md`.
+| D1838 | XG | Rails-parity audit of D800-D1699: insert_many refuses mixed keys, encryption keys PBKDF2 like Rails; SQLite BUSY mapping reported | decisions/D1838.md |
 | D2019 | AR | SQLite remove_column of a missing column raises the typed error; TableBuilder foreign_key_exists / check_constraint_exists | decisions/D2019.md |
 | D2020 | AR | database_configurations url rows: DatabaseConfigs::env_url (url: sub-key beats DATABASE_URL) and resolve_all (current env only); 27 id-named tests | decisions/D2020.md |
 | D2021 | AR | invalid-type compile-fail probe recorded; virtual_column, foreign_table and connection_adapters deferred rows audited, already covered | decisions/D2021.md |

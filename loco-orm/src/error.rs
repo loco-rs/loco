@@ -409,6 +409,95 @@ impl ValidationErrors {
         self.errors.push((name, kind, message));
     }
 
+    /// Rails `errors.delete(:title)`: remove every failure on `column`; the messages that went.
+    pub fn delete<C: ErrorKey>(&mut self, column: C) -> Vec<String> {
+        let key = column.error_key().to_owned();
+        self.delete_where(|name, _| name == key)
+    }
+
+    /// Rails `errors.delete(:title, :blank)`: remove the failures on `column` of `kind`
+    /// (`kind` as `added?` compares it, count included); the messages that went.
+    pub fn delete_kind<C: ErrorKey>(&mut self, column: C, kind: &ErrorKind) -> Vec<String> {
+        let key = column.error_key().to_owned();
+        self.delete_where(|name, k| name == key && k == kind)
+    }
+
+    fn delete_where(&mut self, matches: impl Fn(&str, &ErrorKind) -> bool) -> Vec<String> {
+        let mut gone = Vec::new();
+        let mut kept = 0;
+        let mut explicit = Vec::new();
+        let mut errors = Vec::new();
+        for (at, entry) in std::mem::take(&mut self.errors).into_iter().enumerate() {
+            if matches(&entry.0, &entry.1) {
+                gone.push(entry.2);
+                continue;
+            }
+            if self.explicit.contains(&at) {
+                explicit.push(kept);
+            }
+            errors.push(entry);
+            kept += 1;
+        }
+        self.errors = errors;
+        self.explicit = explicit;
+        gone
+    }
+
+    /// Rails `errors.full_messages_for(:title)`: the full messages of one column.
+    #[must_use]
+    pub fn full_messages_for<C: ErrorKey>(&self, column: C) -> Vec<String> {
+        let key = column.error_key();
+        let all = self.full_messages();
+        self.errors
+            .iter()
+            .zip(all)
+            .filter(|((name, _, _), _)| name == key)
+            .map(|(_, full)| full)
+            .collect()
+    }
+
+    /// Rails `errors.of_kind?(:title, :too_long)`: a failure of that type on `column`, whatever
+    /// its options (`code` is `ErrorKind::code`).
+    #[must_use]
+    pub fn of_kind<C: ErrorKey>(&self, column: C, code: &str) -> bool {
+        self.kinds_on(column).any(|k| k.code() == code)
+    }
+
+    /// Rails `errors.added?(:title, "custom text")`: a failure on `column` with exactly that
+    /// message.
+    #[must_use]
+    pub fn added_message<C: ErrorKey>(&self, column: C, message: &str) -> bool {
+        let key = column.error_key();
+        self.errors
+            .iter()
+            .any(|(name, _, text)| name == key && text == message)
+    }
+
+    /// Rails `errors.import(error, attribute: :other)`: copy the failure `index` of `other` onto
+    /// `column`, or onto its own column with `None`. `false` when `other` has no such failure.
+    pub fn import(&mut self, other: &Self, index: usize, column: Option<&str>) -> bool {
+        let Some((name, kind, message)) = other.errors.get(index) else {
+            return false;
+        };
+        let at = self.errors.len();
+        self.errors.push((
+            column.unwrap_or(name.as_str()).to_owned(),
+            kind.clone(),
+            message.clone(),
+        ));
+        if other.explicit.contains(&index) {
+            self.explicit.push(at);
+        }
+        true
+    }
+
+    /// Rails `errors.merge!(other)`: import every failure of `other`.
+    pub fn merge(&mut self, other: &Self) {
+        for index in 0..other.errors.len() {
+            self.import(other, index, None);
+        }
+    }
+
     /// Whether `column` has a failure of this kind (Rails `errors.added?(:col, :kind)`).
     #[must_use]
     pub fn has_kind<C: ErrorKey>(&self, column: C, kind: &ErrorKind) -> bool {
@@ -1343,7 +1432,7 @@ pub(crate) mod fx {
 
 /// `"MercedesCar".pluralize` (D249): Active Support's English plural rules, newest first
 /// (irregulars, then the defaults down to `$` -> `s`), and its uncountable words.
-fn pluralize(word: &str) -> String {
+pub(crate) fn pluralize(word: &str) -> String {
     let lower = word.to_ascii_lowercase();
     let len = word.len();
     let ends = |suffix: &str| lower.ends_with(suffix);

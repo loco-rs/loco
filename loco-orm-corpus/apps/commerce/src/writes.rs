@@ -47,7 +47,8 @@ impl Fail {
         match self {
             Fail::Db(e) => match e.label() {
                 "value_out_of_range" => "out_of_range",
-                "lock_timeout" => "busy",
+                // SQLite BUSY is a `StatementTimeout` (Rails, D1838); PostgreSQL has no such step here.
+                "lock_timeout" | "statement_timeout" => "busy",
                 l => l,
             },
             Fail::OutOfStock => "out_of_stock",

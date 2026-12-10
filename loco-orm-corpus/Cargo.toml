@@ -209,6 +209,42 @@ name = "fleet"
 path = "apps/fleet/src/main.rs"
 
 [[bin]]
+name = "txn"
+path = "apps/txn/src/main.rs"
+
+[[bin]]
+name = "shards"
+path = "apps/shards/src/main.rs"
+
+[[bin]]
+name = "querycache"
+path = "apps/querycache/src/main.rs"
+
+[[bin]]
+name = "polymorphic"
+path = "apps/polymorphic/src/main.rs"
+
+[[bin]]
+name = "errors"
+path = "apps/errors/src/main.rs"
+
+[[bin]]
+name = "sanitize"
+path = "apps/sanitize/src/main.rs"
+
+[[bin]]
+name = "dbcascade"
+path = "apps/dbcascade/src/main.rs"
+
+[[bin]]
+name = "typecast"
+path = "apps/typecast/src/main.rs"
+
+[[bin]]
+name = "selfref"
+path = "apps/selfref/src/main.rs"
+
+[[bin]]
 name = "geodata"
 path = "apps/geodata/src/main.rs"
 
@@ -363,3 +399,7 @@ path = "apps/preload/src/main.rs"
 [[bin]]
 name = "callbackscope"
 path = "apps/callbackscope/src/main.rs"
+
+[[bin]]
+name = "schemacache"
+path = "apps/schemacache/src/main.rs"

@@ -27,7 +27,7 @@
 //! // model field: email: Option<Encrypted<EmailScheme>>
 //! ```
 //!
-//! Divergences from Rails: keys are derived with HKDF-SHA256 (Rails: PBKDF2-HMAC-SHA1), and the
+//! Keys are derived as Rails does (PBKDF2-HMAC, 2^16 iterations; SHA-256 as `load_defaults` 7.1+, SHA-1 selectable, D1838). The
 //! message serializer is JSON only. The primitives live in [`crate::crypto`].
 
 use serde::Deserialize;

@@ -166,7 +166,7 @@ async fn unbounded_decimal_column_declares_numeric() {
         let (sql_unbounded, sql_bounded) = if db.dialect() == Dialect::Postgres {
             ("\"value_of_e\" numeric", "\"bank_balance\" numeric(10, 2)")
         } else {
-            ("\"value_of_e\" decimal", "\"bank_balance\" decimal(10, 2)")
+            ("\"value_of_e\" decimal", "\"bank_balance\" decimal(10,2)")
         };
         assert!(
             plan.contains(sql_unbounded) && plan.contains(sql_bounded),

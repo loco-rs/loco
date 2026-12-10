@@ -3509,3 +3509,29 @@ SQLite and PostgreSQL. What they added:
   (`tests/xi_find_each_includes.rs`).
 - **The `strict_loading` option of an association** (section 353): refuses the lazy read of that association, marks
   nothing (`tests/xi_strict_assoc_option.rs`).
+
+## 525. Time-zone-aware attributes (XG, D1838)
+
+`loco_orm::rails_time::Zone` is Rails' `Time.zone` as a value (no ambient zone). The database keeps the UTC
+instant; the zone converts at the edges, as `time_zone_aware_attributes` does.
+
+```rust
+use loco_orm::rails_time::Zone;
+let pacific = Zone::named("America/Los_Angeles")?;
+let stored = pacific.parse("2016-07-01 10:15:00")?;            // assign: read in the zone, 17:15 UTC
+assert_eq!(pacific.local(stored).to_rfc3339(), "2016-07-01T10:15:00-07:00"); // read: shown in the zone
+# Ok::<(), loco_orm::rails_time::ZoneError>(())
+```
+
+`parse` follows `Time.zone.parse`: a string with its own offset keeps it; a wall time that happens twice is the
+earlier one and one that never happens moves on by the gap. Names are IANA. Tested on SQLite and PostgreSQL (scalar and
+`timestamptz[]`) in `tests/d1838_time_zone.rs`.
+
+## 526. The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)
+
+`db.columns_hash("items")` (Rails `schema_cache.columns_hash`) reads a table's columns once and keeps them: name, SQL type, nullability, default text, primary-key flag. `db.column_names("items")` is the names. A column added behind the cache's back (`ALTER TABLE .. ADD COLUMN` through `raw::execute`) does not show until `db.reset_column_information("items")` (Rails `Model.reset_column_information`) or `db.clear_schema_cache()`. A migration run through `Migrator::up` clears the whole cache, as `db:migrate` does.
+
+`db.add_all_to_schema_cache().await?` reads every table (what Rails' `dump_to` does first); `db.dump_schema_cache()` then holds the columns beside the indexes and defaults, and `load_schema_cache` on a fresh pool answers `column_names` for those tables without a statement. `#[model(ignored_columns = ["secret"])]` leaves `secret` out of `Model::COLUMNS`, of the read SQL (columns are listed, not `*`) and of an INSERT, as in Rails; `Model::IGNORED_COLUMN_NAMES` lists them.
+
+`loco-orm-corpus/apps/schemacache` runs all of it against ActiveRecord on SQLite and Postgres (0 differences); `loco-orm/tests/d1906_columns_hash.rs` pins the API.
+

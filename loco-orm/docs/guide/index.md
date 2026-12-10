@@ -362,3 +362,5 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 522 | [Lossy plaintext, SQLite pragma values (XB, D1833)](querying.md#522-lossy-plaintext-sqlite-pragma-values-xb-d1833) | querying |
 | 523 | [A ledger of text versions (XA, D1832)](querying.md#523-a-ledger-of-text-versions-xa-d1832) | querying |
 | 524 | [Association corpus findings: guild, estate, archive (XI, D1841)](querying.md#524-association-corpus-findings-guild-estate-archive-xi-d1841) | querying |
+| 525 | [Time-zone-aware attributes (XG, D1838)](querying.md#525-time-zone-aware-attributes-xg-d1838) | querying |
+| 526 | [The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)](querying.md#526-the-column-cache-columnshash-resetcolumninformation-dump-xg-d1906) | querying |

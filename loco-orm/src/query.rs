@@ -1464,6 +1464,22 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
+    /// Hand every row a polymorphic reference answered from a record in hand: Rails' `inverse_of`
+    /// on a polymorphic `has_many as:`, where `article.comments.first.subject` is the article with
+    /// no statement. `Article::comments` read through `related`, then
+    /// `.with_seeded(Comment::subject.seeded(SubjectRecord::Article(article.clone())))` (D1838).
+    pub fn with_seeded<F>(self, seeded: F) -> Query<M, S, (F, L)>
+    where
+        F: crate::load::Load<M>,
+    {
+        Query {
+            ast: self.ast,
+            loads: (seeded, self.loads),
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
+    }
+
     /// Narrow the select list from a scope (Rails `default_scope { select(:author_id) }`, a
     /// relation scope `-> { select(:id, :name) }`): the query stays a query of `M`, so a
     /// scope is still `fn(Query<M>) -> Query<M>`, but it no longer reads whole records.
