@@ -1357,8 +1357,15 @@ where
             for child in &children {
                 // Rails sets `destroyed_by_association` for a has_one / has_many dependent only; a
                 // belongs_to `dependent: :destroy` destroys its target as itself (belongs_to_association.rb).
-                delete_mode::<R::Target, E>(child, db, really, Some(R::KIND != "belongs_to"))
-                    .await?;
+                // Boxed: a cascade is recursive (owner, children, grandchildren), and in a debug build
+                // each level's inline future outgrew a 2 MB stack (D2305).
+                Box::pin(delete_mode::<R::Target, E>(
+                    child,
+                    db,
+                    really,
+                    Some(R::KIND != "belongs_to"),
+                ))
+                .await?;
             }
             for child in &children {
                 graph::after_remove::<R>(source, Member::Stored(child))?;
@@ -3238,7 +3245,7 @@ async fn delete_mode<M: Keyed, E: Executor>(
 ) -> Result<()> {
     match pool_of::<M, E>(db) {
         Some(pool) => {
-            pool.transaction(async |tx| delete_in::<M, _>(record, tx, force, assoc).await)
+            pool.transaction(async |tx| Box::pin(delete_in::<M, _>(record, tx, force, assoc)).await)
                 .await
         }
         // A delete that runs dependents is several statements: inside an open transaction it
@@ -3246,7 +3253,7 @@ async fn delete_mode<M: Keyed, E: Executor>(
         // (Rails' `destroy` returns false and leaves every row as it was).
         None if M::DEPENDENTS || M::DEPENDENTS_AFTER => match db.__savepoint().await? {
             Some(savepoint) => {
-                let outcome = delete_in::<M, _>(record, &savepoint, force, assoc).await;
+                let outcome = Box::pin(delete_in::<M, _>(record, &savepoint, force, assoc)).await;
                 if outcome.is_ok() {
                     savepoint.commit().await?;
                 } else {
@@ -3255,9 +3262,9 @@ async fn delete_mode<M: Keyed, E: Executor>(
                 }
                 outcome
             }
-            None => delete_in::<M, E>(record, db, force, assoc).await,
+            None => Box::pin(delete_in::<M, E>(record, db, force, assoc)).await,
         },
-        None => delete_in::<M, E>(record, db, force, assoc).await,
+        None => Box::pin(delete_in::<M, E>(record, db, force, assoc)).await,
     }
 }
 
