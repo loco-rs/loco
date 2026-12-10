@@ -12,7 +12,6 @@ use base64::Engine;
 use hmac::{Hmac, KeyInit, Mac};
 use sha1::Sha1;
 use sha2::{Sha256, Sha512};
-use std::collections::BTreeMap;
 use std::io::{Read, Write};
 
 /// The error classes of `ActiveRecord::Encryption::Errors`.
