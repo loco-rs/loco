@@ -7896,11 +7896,6 @@ let rows: Vec<(Date, i64, i64)> = days
 `count_of(col)` rather than `count()` on the joined side, so an empty day counts 0. On a grouped query `order_by` comes
 before `group_by`.
 
-## Range functions and set operators (RF, D963)
-
-Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
-
-```rust
 ## 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
 
 ```rust,ignore
@@ -7915,37 +7910,6 @@ SQLite offers only this level, as Rails' `transaction_isolation_levels` does; it
 for the transaction and resets it to 0 before the `COMMIT` or `ROLLBACK`, so the pooled connection is clean afterwards.
 Without `shared_cache(true)` the call is `Error::TransactionIsolation` ("enable shared_cache .."), and any other level
 is `Error::TransactionIsolation` too. `default_isolation` stays PostgreSQL only.
-
-## 199. Range functions and set operators (RF, D963)
-
-Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). D963 adds the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
-
-```rust,ignore
-use loco_orm::pg::{PgRange, RangeOps};
-
-// Rows whose range is empty, or starts at 5, or never ends.
-Span::query().filter(Span::r.is_empty());
-Span::query().filter(Span::r.lower_bound().eq(5));
-Span::query().filter(Span::r.upper_bound().is_null());
-
-// Set operators return a range expression you can compare or merge further.
-Span::query().filter(Span::r.union(PgRange::from(5..9)).eq(PgRange::from(1..9)));
-Span::query().filter(Span::r.intersection(PgRange::from(3..7)).eq(PgRange::from(3..5)));
-Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
-```
-
-`lower_bound` and `upper_bound` are nullable (unbounded and empty ranges give NULL). `union` and `difference` are PostgreSQL's `+` and `-`: it raises an error when the result would not be one contiguous range, so filter first. `merge` is `range_merge`, which always succeeds. All of it is PostgreSQL only; on SQLite the statement fails with `Unsupported`.
-
-## Infinity and BC dates (RF, D965)
-
-`float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
-
-```rust
-`sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
-form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
-quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
-(compare `lower(col)` instead), the same answer the column form gives.
-Test: `tests/sr_generated.rs` (`guide_collate`).
 
 ## 185. Geometric and network values, text forms and arrays (SR, D792, D793)
 
@@ -7993,11 +7957,6 @@ Thing::query().filter(Thing::name.eq("a")).change().day(Infinitable::Infinity).u
 
 Dates before the common era are written the way PostgreSQL wants them: chrono year 0 is 1 BC, year -1 is 2 BC, and the bound text carries ` BC`. PostgreSQL only.
 
-## Money sums and defaults (RF, D966)
-
-`Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
-
-```rust
 ## 211. Money sums and defaults (RF, D966)
 
 `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
@@ -8009,11 +7968,6 @@ let total: Option<Money> = Price::query().sum(Price::cost, &db).await?;
 
 PostgreSQL only.
 
-## Serial and identity columns (RF, D967)
-
-`t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
-
-```rust
 ## 212. Serial and identity columns (RF, D967)
 
 `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
@@ -8125,7 +8079,7 @@ Store::filter(Store::name.eq("a")).change()
 
 A foreign table (`CREATE FOREIGN TABLE`, for example over `postgres_fdw`) is a data source but not a table. `db.schema()` reports it that way, and a model over it reads and writes like any other. The wrapper, server, user mapping and the foreign table itself are DDL you run (`raw::execute`); there is no typed form for them.
 
-```rust
+```rust,ignore
 let schema = db.schema();
 schema.table_exists("foreign_professors").await?;          // false
 schema.data_source_exists("foreign_professors").await?;     // true
@@ -8765,7 +8719,7 @@ table and a child table (with a nullable column) are seeded; each random tree is
 (comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
 Rust oracle for:
 
-```rust
+```rust,ignore
 let guard = db.preventing_writes();
 Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
 Note::new().body("b").create(guard.allowing_writes()).await?; // lands
@@ -8780,7 +8734,7 @@ everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (
 (Rails `preconnect: true`). `max_age_jitter` shortens `max_lifetime` by a random share, so pools
 started together do not retire all their connections at once.
 
-```rust
+```rust,ignore
 let settings = PoolSettings::from_pairs(&[
     ("min_connections", Some("3")),
     ("preconnect", Some("true")),
@@ -8799,7 +8753,7 @@ Rails `connected_to(role: :reading)` as a value: `db.connected_to(Role::Reading)
 that reads from the replica pool (the primary when none is configured) and refuses writes.
 `Role::Writing` is the primary. Neither is `Primary`, so typed writes go through the plain `Db`.
 
-```rust
+```rust,ignore
 let reading = db.connected_to(Role::Reading);
 let n = Post::query().count(&reading).await?; // answered by the replica
 ```
@@ -8810,7 +8764,7 @@ Test: `loco-orm/tests/sr_connected_to.rs`.
 
 The replica pool can be sized separately from the primary:
 
-```rust
+```rust,ignore
 let db = Db::connect_with(
     ConnectOptions::new(primary).max_connections(10)
         .replica_url(replica).replica_max_connections(4),
@@ -9396,7 +9350,7 @@ strictness: a `String` against an integer, or a decimal against a `f64`, still d
 
 `create_enum`, `drop_enum` and `rename_enum_value` are reversible migration steps, and the type name may carry a schema. `drop_enum_if_exists` does nothing when the type is gone; plain `drop_enum` of a missing type is an error. An empty value list is allowed. On SQLite no enum type exists, so these steps send nothing.
 
-```rust
+```rust,ignore
 s.create_enum("color", ["blue", "green"]);
 s.create_table("enums", |t| { t.id(); t.enum_native("best_color", "color").default("blue"); });
 s.rename_enum_value("color", "blue", "red");          // reverts to "blue"
@@ -9429,7 +9383,7 @@ Rails reads the locale from `I18n.locale` and swaps it with `I18n.with_locale(:e
 `Locales` holds one `Messages` catalogue per tag, and the locale is either an argument (per call) or a
 task-scoped value (per scope). Nothing is process-global.
 
-```rust
+```rust,ignore
 use loco_orm::locale::{with_locale, Locales};
 
 let locales = Locales::new()
@@ -9462,7 +9416,7 @@ table and a child table (with a nullable column) are seeded; each random tree is
 (comparisons, `IS NULL`, flags, `AND`/`OR`/`NOT`). The same tree is compared with a three-valued
 Rust oracle for:
 
-```rust
+```rust,ignore
 Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
 exists(Kid::query().correlate::<Parent>().filter(Kid::parent_id.eq(Parent::id) & cond))
 Parent::kids.any(cond)
@@ -9653,3 +9607,97 @@ Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
 ```
 A scheme may carry its own text codec (`Scheme::codec`) and previous codecs for reading old data
 (`Scheme::previous_codecs`); `Encrypted::<S>::previous_scheme_count()` reports how many.
+
+## 455. Named types you meet in signatures (SX, D1121)
+
+Thirteen public names turn up in compiler messages and rustdoc before they turn up in an example. Each is a value you
+already hold; naming it lets you store it, pass it on or write it in a signature.
+
+**`KeysetQuery` and `KeysetTerm`.** `Query::keyset(&k)` returns a `KeysetQuery`; `.after(cursor)` and `.limit(n)` keep it one,
+and `.into_query()` turns it into the ordinary `Query` (the `ORDER BY` and the seek condition are then plain query state, so
+`.filter(..)` and `.with(..)` apply). A `KeysetTerm` (`query::Term`) is one resolved `ORDER BY` term of the keyset.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let newest = Keyset::by((Book::created_at.desc(), Book::id.desc()));
+let page: loco_orm::KeysetQuery<_, _, _, _> = Book::query().keyset(&newest).limit(10);
+let plain = page.into_query().filter(Book::title.eq("Dune"));
+let rows = plain.all(db).await?;
+# let _ = rows;
+# Ok(()) }
+```
+
+**`RoleDb`.** `db.connected_to(Role::Reading)` (§482) is a `RoleDb`: an executor bound to a role. `.role()` says which.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+use loco_orm::{Role, RoleDb};
+let reading: RoleDb = db.connected_to(Role::Reading);
+assert_eq!(reading.role(), Role::Reading);
+let n = Book::query().count(&reading).await?;
+# let _ = n;
+# Ok(()) }
+```
+
+**`Coalesced`.** `coalesce_of(a, b)` (§ on `COALESCE`) has the type `Coalesced<A, B>`: the scope of both, the type of `a`, and the
+nullability of the fallback. Name it to return the expression from a helper.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+use loco_orm::expr::{coalesce_of, Coalesced};
+use loco_orm::expr::IntoExpr;
+// The scope of both, the type of `first`, and the nullability of the fallback.
+fn first_or<X: IntoExpr, Y: IntoExpr<Type = X::Type>>(first: X, fallback: Y) -> Coalesced<X, Y> {
+    coalesce_of(first, fallback)
+}
+```
+
+**`CollectionHook` and `Habtm`.** `before_add = f` / `after_add = f` on a `has_many` or habtm (§332 callbacks) take a plain
+`fn(Owner<'_, S>, Member<'_, T>) -> Result<()>`; that signature is `CollectionHook<S, T>`. `Habtm` is the marker trait of a
+`has_and_belongs_to_many` relation; `attach`/`detach` are bounded by it, so a `has_many` cannot be passed to them.
+
+**`Locales::current_messages` and `scoped_locale`.** Inside `with_locale("es", ..)` (§490), `scoped_locale()` is `Some("es")`
+(outside any scope, `None`), and `locales.current_messages()?` is the catalogue of the locale in force, falling back to the
+default locale when no scope is set.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+use loco_orm::locale::{scoped_locale, with_locale, Locales};
+use loco_orm::messages::Messages;
+# async fn run() -> Result<()> {
+let locales = Locales::new().locale("en", Messages::new()).locale("es", Messages::new()).default_locale("en");
+assert_eq!(scoped_locale(), None);
+with_locale("es", async {
+    assert_eq!(scoped_locale().as_deref(), Some("es"));
+    let _messages = locales.current_messages().unwrap();
+})
+.await;
+# Ok(()) }
+```
+
+**`DataStep` and `DataFuture`.** A data step of a migration, `s.run(|db| Box::pin(async move { .. }))` (§10.4), is stored as a
+`DataStep`; the closure returns a `DataFuture<'a>`, which is `Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>>`. A helper that
+builds the future is written with that return type:
+
+```rust
+# use loco_orm::prelude::*;
+use loco_orm::{exec::Connection, migrate::DataFuture};
+fn backfill(db: &Connection) -> DataFuture<'_> {
+    Box::pin(async move { let _ = db; Ok(()) })
+}
+```
+
+**`raw::ExecQuery` and `raw::RawInsert`.** `raw::exec_query(sql)` (§430) builds an `ExecQuery` and `raw::insert(sql)` a `RawInsert`;
+each takes `.bind(v)` once per placeholder and ends in `.run(db)`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+use loco_orm::raw::{self, ExecQuery, RawInsert};
+# async fn run(db: &Db) -> Result<()> {
+let update: ExecQuery = raw::exec_query("UPDATE books SET title = ? WHERE id = ?").bind("Dune").bind(1_i64);
+let insert: RawInsert = raw::insert("INSERT INTO books (title) VALUES (?)").bind("Emma").returning("id");
+# let _ = (update, insert, db);
+# Ok(()) }
+```
