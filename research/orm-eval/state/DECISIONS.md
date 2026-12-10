@@ -2452,3 +2452,7 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1959 | EA | Retry::deadline (Rails retry_deadline) built; ea_adapter_retry pins adapter_test.rb:886; D1955 native-enum record renumbered D1958 | decisions/D1959.md |
 | D2040 | EA | pool-config bucket (51 rows) mapped by behaviour; new ea_pool_keepalive; cmp_owned clippy fixed in macros; nothing to build | decisions/D2040.md |
 | D2041 | EA | prevent-writes bucket mapped by behaviour; new ea_prevent_writes_rows (comments, CTE, sqlite read_only); ambient/class-level rows stay deferred | decisions/D2041.md |
+| D1175 | HP | sqlite3_adapter_test 12 exec/insert/transaction rows ported; SelectAll decodes by SQLite storage class | decisions/D1175.md |
+| D1176 | HP | sqlite3_adapter_test 6 DDL/primary-key rows ported, pass; raw-SQL tables not rebuildable (SPEC 10.6) | decisions/D1176.md |
+| D1177 | HP | sqlite3_adapter_test 6 index/AUTOINCREMENT/FK rows ported, pass | decisions/D1177.md |
+| D1178 | HP | SQLite rebuild reflects tables unknown to the catalog live (raw-SQL / execute); ColType::Raw; plan stays offline | decisions/D1178.md |

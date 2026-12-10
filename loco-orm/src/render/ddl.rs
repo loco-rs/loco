@@ -393,6 +393,7 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
             format!("{}[]", type_sql(element, Precision::Default, dialect)?)
         }
         ColType::Array(_) => return Err(unsupported("array columns", dialect)),
+        ColType::Raw(declared) => declared.clone(),
     })
 }
 

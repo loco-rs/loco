@@ -23,6 +23,7 @@ mod drift;
 mod dump;
 mod files;
 mod internal_metadata;
+mod live;
 mod names;
 mod probe;
 mod recorded;

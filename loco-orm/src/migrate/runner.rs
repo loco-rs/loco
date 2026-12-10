@@ -1044,6 +1044,16 @@ impl<'a> Migrator<'a> {
         let mut catalog = self
             .migrations
             .catalog_for(entry, direction, &ops, dialect)?;
+        if dialect == Dialect::Sqlite {
+            // A table no migration created (or `execute()` changed) that SQLite has to
+            // rebuild is read from the database (§10.6).
+            let steps = ops.iter().flat_map(|op| op.steps.iter());
+            for table in catalog.unknown_rebuilds(steps) {
+                if let Some(live) = super::live::read(&s.conn, &table).await? {
+                    catalog.adopt(live.def, live.indexes, live.views);
+                }
+            }
+        }
         let planned = plan_entry(entry, &ops, &mut catalog, dialect)?;
         let fk_off = dialect == Dialect::Sqlite && planned.iter().any(|p| p.rebuild);
         let started = Instant::now();
