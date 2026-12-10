@@ -267,8 +267,7 @@ def main_pg(a, app_dir, exe, steps, wd):
 
 # Steps known to differ until a named decision merges. A listed step that differs is printed as XDIFF and does not fail
 # the run; once it matches, the run fails (XPASS) so the entry is removed and the step becomes a normal gate.
-EXPECTED_DIFF = {("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
-                 # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
+EXPECTED_DIFF = {# XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
                  ("timestampsx", "table:entries"): "D2300: insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
                  ("pgtypes", "T10"): "D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",
                  ("pgtypes", "table:inet_masks"): "D1881: the table T10 writes"}
@@ -282,14 +281,7 @@ def _exp(app, key):
     return why
 
 # XG/D1838 (encrypt previous-key schemes, commerce decimal read): secrets and EN15 now agree.
-EXPECTED_DIFF.update({("commerce", "40"): "sqlite: D1838: Rails reads a SQLite decimal(12,2) REAL through BigDecimal(float, 12), 20000000000.00 for 19999999999.98; Loco returns the stored value (decimal precision on read)",
-                 ("encrypt", "EN05"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
-                 ("encrypt", "EN06"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
-                 ("encrypt", "EN07"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
-                 ("encrypt", "EN09"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
-                 ("encrypt", "EN13"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
-                 ("encrypt", "EN14"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)",
-                 ("encrypt", "table:people"): "D1838: a deterministic attribute with `previous: {key:}` writes with the oldest scheme's derived key (scheme.rb:58, encrypted_attribute_type.rb:126) and Rails validates uniqueness once per scheme ciphertext; the corpus app now models that, Loco's uniqueness/rewrite behaviour does not yet (queue item)"})
+EXPECTED_DIFF.update({("commerce", "40"): "sqlite: D1838: Rails reads a SQLite decimal(12,2) REAL through BigDecimal(float, 12), 20000000000.00 for 19999999999.98; Loco returns the stored value (decimal precision on read)"})
 
 # D1831: values in step OUTPUT that are derived from ids handed out after a racy step. commerce
 # 21-23 burn a scheduling-dependent number of order sequence values (D1360), so the order number
