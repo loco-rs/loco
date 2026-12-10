@@ -4,6 +4,8 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D2707 | XH | R07 ambient connection-handling rows (pool leasing, handlers, selectors) stay na with this decision; corpus `multidb` covers the typed equivalent | decisions/D2707.md |
+| D2706 | XH | test_fixtures_test.rb (14 rows) stays na(R14): the Minitest TestFixtures mixin's class settings | decisions/D2706.md |
 | D2705 | XH | the 12 query_assertions rows ported (`oracle::check_failed`, label `failed`) | decisions/D2705.md |
 | D2704 | XH | three PG SQLWarning rows ported (after D1956); the 20 dbconsole rows stay na(R14) with this decision | decisions/D2704.md |
 | D2310 | XD | compile-fail goal: all 336 rows have a probe that ran green; stale p4_required_set_twice removed (D1916), ab_numericality_text re-blessed, 3 pg-range rows tagged | decisions/D2310.md |

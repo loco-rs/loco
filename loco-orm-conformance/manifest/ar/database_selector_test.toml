@@ -12,6 +12,7 @@ ruby = "test_empty_session"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_writing_the_session_timestamps"
@@ -21,6 +22,7 @@ ruby = "test_writing_the_session_timestamps"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_writing_session_time_changes"
@@ -30,6 +32,7 @@ ruby = "test_writing_session_time_changes"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_read_from_replicas"
@@ -39,6 +42,7 @@ ruby = "test_read_from_replicas"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_can_write_while_reading_from_replicas_if_explicit"
@@ -48,6 +52,7 @@ ruby = "test_can_write_while_reading_from_replicas_if_explicit"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_read_from_primary"
@@ -57,6 +62,7 @@ ruby = "test_read_from_primary"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_write_to_primary"
@@ -66,6 +72,7 @@ ruby = "test_write_to_primary"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_write_to_primary_and_update_custom_context"
@@ -75,6 +82,7 @@ ruby = "test_write_to_primary_and_update_custom_context"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_write_to_primary_with_exception"
@@ -84,6 +92,7 @@ ruby = "test_write_to_primary_with_exception"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_read_from_primary_with_options"
@@ -93,6 +102,7 @@ ruby = "test_read_from_primary_with_options"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_preventing_writes_turns_off_for_primary_write"
@@ -102,6 +112,7 @@ ruby = "test_preventing_writes_turns_off_for_primary_write"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_preventing_writes_works_in_a_threaded_environment"
@@ -111,6 +122,7 @@ ruby = "test_preventing_writes_works_in_a_threaded_environment"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_read_from_replica_with_no_delay"
@@ -120,6 +132,7 @@ ruby = "test_read_from_replica_with_no_delay"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_the_middleware_chooses_writing_role_with_post_request"
@@ -129,6 +142,7 @@ ruby = "test_the_middleware_chooses_writing_role_with_POST_request"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_the_middleware_chooses_reading_role_with_get_request"
@@ -138,6 +152,7 @@ ruby = "test_the_middleware_chooses_reading_role_with_GET_request"
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
 
 [[test]]
 id = "database_selector__test_the_middleware_chooses_reading_role_with_post_request_if_resolver_tells_it_to"
@@ -147,3 +162,4 @@ ruby = "test_the_middleware_chooses_reading_role_with_POST_request_if_resolver_t
 class = "ActiveRecord::DatabaseSelectorTest"
 kind = "def"
 status = "na(R07)"
+decision = "D2707"
