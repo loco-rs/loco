@@ -2117,7 +2117,31 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.filter(condition).take(db).await
     }
 
+    /// Exactly one row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows`
+    /// (`SoleRecordExceeded`) for more.
+    pub async fn sole<E: Executor>(self, db: &E) -> Result<L::Output>
+    where
+        L: LoadSet<M>,
+    {
+        self.one(db).await
+    }
+
+    /// The one row matching a condition (Rails `find_sole_by`): `Error::NotFound` for none,
+    /// `Error::MultipleRows` for more.
+    pub async fn find_sole_by<C, I, E>(self, condition: C, db: &E) -> Result<L::Output>
+    where
+        C: IntoCond<S, I>,
+        E: Executor,
+        L: LoadSet<M>,
+    {
+        self.filter(condition).one(db).await
+    }
+
     /// Exactly one row: `Error::NotFound` for none, `Error::MultipleRows` for more.
+    ///
+    /// **Deprecated name**: this is Rails' `sole`, which Rails' names win for; use [`sole`](Self::sole).
+    /// (`one?` is [`exactly_one`](crate::Loaded::exactly_one).) Kept until the callers in other
+    /// branches have moved.
     pub async fn one<E: Executor>(mut self, db: &E) -> Result<L::Output>
     where
         L: LoadSet<M>,

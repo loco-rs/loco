@@ -3629,3 +3629,4 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - XH D1898: `Error::ReadOnly { sql }` reads `Write query attempted while in readonly mode: <sql>`; `Error::StrictLoading` has Rails' message (names the target model); `Readonly<T>` has `related`/`related_unscoped` (reads are allowed on a readonly row).
 - XH D1903: `#[has_many(.., as = field)]` on an STI subtype (`within = [Base, ..]`) reads the polymorphic reference by the base class name (`load::morph_hop_base`), as Rails' `polymorphic_name`.
 - XH D1914: `NotFound` / `MultipleRows` read as Rails (`Couldn't find Book with [WHERE ..]`, `Wanted only one Book`); `Query::{first_required, last_required, take_required}` are `first!`/`last!`/`take!`; `Model::find_many` returns a repeated key once.
+- XH D1914: `Query::sole` / `Query::find_sole_by` (Rails names); `one` is the deprecated name for `sole`.

@@ -53,12 +53,14 @@ let newest: Option<Customer> = Customer::query().order_by(Customer::created_at).
 // find_by: any one row matching a condition (Rails `where(..).take`: LIMIT 1, no ORDER BY).
 let lifo: Option<Customer> = Customer::find_by(Customer::first_name.eq("Lifo"), db).await?;
 
-// one: exactly one row, or Err(NotFound) / Err(MultipleRows). Rails `sole`.
-let by_email: Customer = Customer::filter(Customer::email.eq("lifo@example.com")).one(db).await?;
+// sole: exactly one row, or Err(NotFound) / Err(MultipleRows). `one` is its old, deprecated name.
+let by_email: Customer = Customer::filter(Customer::email.eq("lifo@example.com")).sole(db).await?;
+// find_sole_by: the same, with the condition as an argument.
+let by_name: Customer = Customer::query().find_sole_by(Customer::first_name.eq("Lifo"), db).await?;
 
 // required: the bang. Option becomes Err(Error::NotFound) naming the model.
 let ryan: Customer = Customer::find_by(Customer::first_name.eq("Ryan"), db).await.required()?;
-# let _ = (customer, some, first, newest, lifo, by_email, ryan);
+# let _ = (customer, some, first, newest, lifo, by_email, by_name, ryan);
 # Ok(()) }
 ```
 

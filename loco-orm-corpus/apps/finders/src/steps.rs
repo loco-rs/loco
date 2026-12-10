@@ -91,14 +91,14 @@ async fn f03(db: &Db) -> Value {
 
 /// F04 `sole` and `find_sole_by`.
 async fn f04(db: &Db) -> Value {
-    let sole = |title: &'static str| async move { Book::filter(Book::title.eq(title)).one(db).await.map(id_of) };
+    let sole = |title: &'static str| async move { Book::filter(Book::title.eq(title)).sole(db).await.map(id_of) };
     json!({
         "sole": out(sole("charlie").await),
         "none": out(sole("none").await),
         "many": out(sole("alpha").await),
-        "find_sole_by": out(sole("delta").await),
-        "find_sole_by_none": out(sole("none").await),
-        "find_sole_by_many": out(sole("alpha").await),
+        "find_sole_by": out(Book::query().find_sole_by(Book::title.eq("delta"), db).await.map(id_of)),
+        "find_sole_by_none": out(Book::query().find_sole_by(Book::title.eq("none"), db).await.map(id_of)),
+        "find_sole_by_many": out(Book::query().find_sole_by(Book::title.eq("alpha"), db).await.map(id_of)),
     })
 }
 
