@@ -457,8 +457,8 @@ for picture in &loaded {
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, author: Author, book: Book) -> Result<()> {
 // From the owning side it is an ordinary has_many / has_one.
-let pictures: Vec<Picture> = book.related(Book::pictures).all(db).await?;
-let portrait_again: Option<Picture> = author.related(Author::picture).first(db).await?;
+let pictures = book.related(Book::pictures).all(db).await?;
+let portrait_again = author.related(Author::picture).first(db).await?;
 # let _ = (pictures, portrait_again);
 # Ok(()) }
 ```

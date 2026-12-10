@@ -50,13 +50,15 @@ async fn y01(db: &Db) -> Value {
         "007",
     ] {
         let reader = cast::integer(s);
-        let stored = match cast::integer_for_write(s, 4) {
+        // Rails' SQLite adapter reads every `integer` column as 8 bytes (`SQLite3Integer#_limit`); PostgreSQL's `integer` is 4.
+        let bytes = if db.dialect() == loco_orm::Dialect::Sqlite {
+            8
+        } else {
+            4
+        };
+        let stored = match cast::integer_for_write(s, bytes) {
             Ok(v) => {
-                let row = Item::new()
-                    .qty(v.and_then(|n| i32::try_from(n).ok()))
-                    .create(db)
-                    .await
-                    .unwrap();
+                let row = Item::new().qty(v).create(db).await.unwrap();
                 json!(row.qty)
             }
             Err(_) => json!("range_error"),
@@ -195,7 +197,7 @@ async fn y07(db: &Db) -> Value {
     let typed = Casted::from_user("12abc", cast::integer);
     let flag = Casted::from_user("off", cast::boolean);
     let row = Item::new()
-        .qty(typed.value().and_then(|n| i32::try_from(n).ok()))
+        .qty(typed.value().clone())
         .flag(*flag.value())
         .create(db)
         .await

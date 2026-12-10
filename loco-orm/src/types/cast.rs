@@ -95,8 +95,9 @@ pub fn integer_for_write(text: &str, bytes: u32) -> Result<Option<i64>, RangeErr
     let Some(value) = integer(text) else {
         return Ok(None);
     };
-    let limit = 1_i64 << (bytes * 8 - 1);
-    if value >= limit || value < -limit {
+    // `i128`: an 8-byte column (every SQLite `integer`, a `bigint`) has the limit 2^63, which an `i64` cannot hold.
+    let limit = 1_i128 << (bytes * 8 - 1);
+    if i128::from(value) >= limit || i128::from(value) < -limit {
         return Err(RangeError(format!(
             "{value} is out of range for ActiveModel::Type::Integer with limit {bytes} bytes"
         )));

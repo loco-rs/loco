@@ -3718,6 +3718,9 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2118 (XB): `Coded<C>` binds NULL for a value equal to what the coder loads from NULL (Rails `default_value?`); serializex2 corpus app; guide §565.
 - D2904 (XJ): the strict-row `reload` (D2111) is emitted only for a model with a key; a `key = none` model broke the conformance and stockroom builds.
 - `DecimalAttr<P, S>`, `BooleanAttr`, `DateAttr`, `JsonAttr` attribute types; `cast::date` reads `DD/MM/YYYY` and `YYYYMMDD`; an `initial` that the database does not supply is a change of a new record (D2803, guide §560).
+
+- D2119 (XB): conformance ports of the encryption rows against the Rails recordings (`loco-orm-conformance/tests/encryption`); oracle helpers `check_held` / `check_raised` (opaque and volatile values, `Encryption::Errors` classes mappings.toml does not map); `perturb` now corrupts `__binary`; `Key::derive_from_with(digest)`.
 - D2209 (XC): corpus `nestedattrsx2` (has_one replace, allow_destroy on has_one, `_destroy` with `reject_if`, several `index_errors`, `limit` counting attributes, nested saves in a failing transaction): 0 diffs, no defect.
 - D2210 (XC): a `has_one` with `dependent: :delete` / `:nullify` writes only when a row exists (Rails loads it first); a `has_many` sends its statement regardless. Corpus `dependentx2`.
 - `Numeric for Decimal` (`numericality(greater_than = Decimal::ZERO)`); a `#[column(decimal(p, s))]` column casts to its scale in `select(col)` / `group_by` tuples (D2804, guide §565).
+- `#[validate(.., allow_nil, allow_blank, strict)]` on a field; `Error::StrictValidation` and `ValidationErrors::strict_failure` (D2805, guide §570).

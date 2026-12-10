@@ -74,7 +74,9 @@ area = "adapters"
 ruby = "test_exec_insert"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_quote"
@@ -83,7 +85,9 @@ area = "adapters"
 ruby = "test_exec_insert_with_quote"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_primary_key_returns_nil_for_no_pk"
@@ -233,7 +237,9 @@ area = "adapters"
 ruby = "test_exec_no_binds"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_query_with_binds"
@@ -242,7 +248,9 @@ area = "adapters"
 ruby = "test_exec_query_with_binds"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_query_typecasts_bind_vals"
@@ -251,7 +259,9 @@ area = "adapters"
 ruby = "test_exec_query_typecasts_bind_vals"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_quote_binary_column_escapes_it"
@@ -260,7 +270,9 @@ area = "adapters"
 ruby = "test_quote_binary_column_escapes_it"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_type_cast_should_not_mutate_encoding"
@@ -278,7 +290,9 @@ area = "adapters"
 ruby = "test_execute"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_insert_logged"
@@ -305,7 +319,9 @@ area = "adapters"
 ruby = "test_exec_insert_with_returning_disabled"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_exec_insert_default_values_with_returning_disabled"
@@ -314,7 +330,9 @@ area = "adapters"
 ruby = "test_exec_insert_default_values_with_returning_disabled"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_select_rows"
@@ -323,7 +341,9 @@ area = "adapters"
 ruby = "test_select_rows"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_select_rows_logged"
@@ -341,7 +361,9 @@ area = "adapters"
 ruby = "test_transaction"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_tables"
@@ -412,7 +434,9 @@ area = "adapters"
 ruby = "test_add_column_with_not_null"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_indexes_logs"
@@ -595,7 +619,9 @@ area = "adapters"
 ruby = "test_copy_table_with_existing_records_have_custom_primary_key"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_copy_table_with_composite_primary_keys"
@@ -604,7 +630,9 @@ area = "adapters"
 ruby = "test_copy_table_with_composite_primary_keys"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_custom_primary_key_in_create_table"
@@ -613,7 +641,9 @@ area = "adapters"
 ruby = "test_custom_primary_key_in_create_table"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_custom_primary_key_in_change_table"
@@ -622,7 +652,9 @@ area = "adapters"
 ruby = "test_custom_primary_key_in_change_table"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_add_column_with_custom_primary_key"
@@ -631,7 +663,9 @@ area = "adapters"
 ruby = "test_add_column_with_custom_primary_key"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_remove_column_preserves_index_options"
@@ -640,7 +674,9 @@ area = "adapters"
 ruby = "test_remove_column_preserves_index_options"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_auto_increment_preserved_on_table_changes"
@@ -649,7 +685,9 @@ area = "adapters"
 ruby = "test_auto_increment_preserved_on_table_changes"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_supports_extensions"
@@ -841,7 +879,9 @@ area = "adapters"
 ruby = "test_alter_table_with_fk_preserves_rows_when_referenced_table_altered"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_alter_table_with_fk_preserves_rows_when_adding_fk_to_referenced_table"
@@ -850,7 +890,9 @@ area = "adapters"
 ruby = "test_alter_table_with_fk_preserves_rows_when_adding_fk_to_referenced_table"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_alter_table_with_multiple_cascade_fks_preserves_all_data"
@@ -859,7 +901,9 @@ area = "adapters"
 ruby = "test_alter_table_with_multiple_cascade_fks_preserves_all_data"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_rename_table_with_cascade_fk_preserves_referencing_data"
@@ -868,7 +912,9 @@ area = "adapters"
 ruby = "test_rename_table_with_cascade_fk_preserves_referencing_data"
 class = "ActiveRecord::ConnectionAdapters::SQLite3AdapterTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D1950"
+dialects = ["sqlite"]
 
 [[test]]
 id = "adapters__sqlite3__sqlite3_adapter__test_sqlite_extensions_are_constantized_for_the_client_constructor"
