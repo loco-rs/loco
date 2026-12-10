@@ -1,5 +1,16 @@
-error[E0599]: no method named `coulmn` found for mutable reference `&mut IndexBuilder` in the current scope
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
  --> tests/ui/be_remove_index_unknown_option.rs:6:43
   |
-6 |     s.remove_index("people", "last_name").coulmn("last_name");
-  |                                           ^^^^^^ method not found in `&mut IndexBuilder`
+6 |     s.remove_index("people", "last_name").if_exists("last_name");
+  |                                           ^^^^^^^^^ ----------- unexpected argument of type `&'static str`
+  |
+note: method defined here
+ --> src/migrate/schema.rs
+  |
+  |     pub const fn if_exists(&mut self) -> &mut Self {
+  |                  ^^^^^^^^^
+help: remove the extra argument
+  |
+6 -     s.remove_index("people", "last_name").if_exists("last_name");
+6 +     s.remove_index("people", "last_name").if_exists();
+  |

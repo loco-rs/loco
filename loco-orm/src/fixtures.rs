@@ -55,7 +55,7 @@ use crate::error::{Error, Result};
 use crate::exec::{Dialect, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
-use crate::types::{Bind, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
+use crate::types::{Bind, CompositeKey, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
 
 /// Encrypts one fixture value into the bind the column stores.
 type EncryptFn = fn(&str) -> Bind;
@@ -90,6 +90,39 @@ async fn join_timestamp_columns<E: Primary>(db: &E, table: &str) -> Result<Vec<S
         }
     }
     Ok(found)
+}
+
+/// A composite key of integer columns, built from the per-column values of a fixture row.
+pub trait CompositeFixtureKey: Sized {
+    /// The key from one value per key column, `None` when the width differs.
+    fn from_parts(parts: &[i64]) -> Option<Self>;
+}
+
+impl CompositeFixtureKey for CompositeKey<(i64, i64)> {
+    fn from_parts(parts: &[i64]) -> Option<Self> {
+        match *parts {
+            [a, b] => Some(CompositeKey((a, b))),
+            _ => None,
+        }
+    }
+}
+
+impl CompositeFixtureKey for CompositeKey<(i64, i64, i64)> {
+    fn from_parts(parts: &[i64]) -> Option<Self> {
+        match *parts {
+            [a, b, c] => Some(CompositeKey((a, b, c))),
+            _ => None,
+        }
+    }
+}
+
+impl CompositeFixtureKey for CompositeKey<(i64, i64, i64, i64)> {
+    fn from_parts(parts: &[i64]) -> Option<Self> {
+        match *parts {
+            [a, b, c, d] => Some(CompositeKey((a, b, c, d))),
+            _ => None,
+        }
+    }
 }
 
 /// The ids Rails gives a fixture with a composite primary key of `width` columns:
@@ -167,6 +200,38 @@ struct JoinSet {
     rows: Vec<Row>,
 }
 
+/// See [`TableSet::custom_keys`].
+#[derive(Clone, Debug)]
+struct CustomKey {
+    key: &'static str,
+    target_column: &'static str,
+    target_primary_key: String,
+    foreign_key: String,
+    target_model: &'static str,
+}
+
+impl CustomKey {
+    /// Rails' `TableRow::PrimaryKeyError` message.
+    fn message(&self, label: &str, value: &str) -> String {
+        let Self {
+            key,
+            target_column,
+            target_primary_key,
+            foreign_key,
+            target_model,
+        } = self;
+        format!(
+            "Unable to set {key} to {value} because the association has a\n\
+             custom primary key ({target_column}) that does not match the\n\
+             associated table's primary key ({target_primary_key}).\n\n\
+             To fix this, change your fixture from\n\n{label}:\n  {key}: {value}\n\nto\n\n\
+             {label}:\n  {foreign_key}: **value**\n\n\
+             where **value** is the {target_column} value for the\n\
+             associated {target_model} record."
+        )
+    }
+}
+
 #[derive(Clone, Debug)]
 struct TableSet {
     table: &'static str,
@@ -178,6 +243,10 @@ struct TableSet {
     record_timestamps: bool,
     /// `(key in the YAML, column it fills)`.
     refs: Vec<(&'static str, Vec<&'static str>)>,
+    /// A `refer`red `belongs_to` whose target column is not the target's primary key (Rails
+    /// `PrimaryKeyError`): `(key in the YAML, target column, target primary key, foreign key,
+    /// target model)`. A label under such a key is refused.
+    custom_keys: Vec<CustomKey>,
     /// `has_and_belongs_to_many`: `(key in the YAML, join table, owner column, target column)`.
     habtm: Vec<(&'static str, &'static str, &'static str, &'static str)>,
     /// `#[morph_to]`: `(key in the YAML, type column, id column)`.
@@ -307,6 +376,7 @@ impl Fixtures {
             updated: M::UPDATED_AT,
             record_timestamps: M::RECORD_TIMESTAMPS,
             refs: Vec::new(),
+            custom_keys: Vec::new(),
             habtm: Vec::new(),
             morphs: Vec::new(),
             enums: Vec::new(),
@@ -541,6 +611,26 @@ impl Fixtures {
         if columns.as_slice() != [R::NAME] {
             // A key named like its own foreign key column is a plain value (Rails ignores the
             // association then).
+            let to = R::hops()
+                .into_iter()
+                .next()
+                .map(|hop| hop.to_cols())
+                .unwrap_or_default();
+            let primary: Vec<&str> = <R::Target as Model>::COLUMNS
+                .iter()
+                .filter(|c| c.primary_key)
+                .map(|c| c.name)
+                .collect();
+            if to != primary {
+                // The reference holds another column than the key `identify` fills.
+                set.custom_keys.push(CustomKey {
+                    key: R::NAME,
+                    target_column: to.first().copied().unwrap_or_default(),
+                    target_primary_key: primary.join(", "),
+                    foreign_key: columns.join(", "),
+                    target_model: <R::Target as Model>::NAME,
+                });
+            }
             set.refs.push((R::NAME, columns));
         }
         self
@@ -810,23 +900,82 @@ impl Fixtures {
         Ok(())
     }
 
-    /// The row labelled `label`: `M::find(identify(label))`.
+    /// The row labelled `label`: `M::find` of the `id` the row gives, else of `identify(label)`.
     pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M>
     where
         M: Keyed<Key = Id<M>>,
         E: Executor,
     {
-        let known = self
+        let row = self
             .tables
             .iter()
-            .any(|t| t.table == M::TABLE && t.rows.iter().any(|r| r.label == label));
-        if !known {
+            .filter(|t| t.table == M::TABLE)
+            .find_map(|t| t.rows.iter().find(|r| r.label == label));
+        let Some(row) = row else {
             return Err(Error::Configuration(format!(
                 "fixtures: no `{label}` in the {} fixtures",
                 M::TABLE
             )));
-        }
-        M::find(Id::new(identify(label)), db).await
+        };
+        // Rails' `Fixture#find` reads the key from the row: a row that gives its `id` is found
+        // by it, any other by the label's hash.
+        let given = row
+            .values
+            .get(M::KEY_COLUMN)
+            .and_then(scalar_text)
+            .and_then(|text| text.parse::<i64>().ok());
+        M::find(Id::new(given.unwrap_or_else(|| identify(label))), db).await
+    }
+
+    /// The key tuple of the composite-key row labelled `label`: each key column's value as the
+    /// row gives it, else Rails' `composite_identify` for that column (a partially filled
+    /// fixture, `test_generates_composite_primary_key_for_partially_filled_fixtures`).
+    pub fn composite_key<M>(&self, label: &str) -> Result<M::Key>
+    where
+        M: Keyed,
+        M::Key: CompositeFixtureKey,
+    {
+        let row = self
+            .tables
+            .iter()
+            .filter(|t| t.table == M::TABLE)
+            .find_map(|t| t.rows.iter().find(|r| r.label == label));
+        let Some(row) = row else {
+            return Err(Error::Configuration(format!(
+                "fixtures: no `{label}` in the {} fixtures",
+                M::TABLE
+            )));
+        };
+        let generated = composite_identify(label, M::KEY_COLUMNS.len());
+        let parts: Vec<i64> = M::KEY_COLUMNS
+            .iter()
+            .zip(generated)
+            .map(|(column, generated)| {
+                row.values
+                    .get(*column)
+                    .and_then(scalar_text)
+                    .and_then(|text| text.parse::<i64>().ok())
+                    .unwrap_or(generated)
+            })
+            .collect();
+        <M::Key as CompositeFixtureKey>::from_parts(&parts).ok_or_else(|| {
+            Error::Configuration(format!(
+                "fixtures: `{}` has {} key columns, not {}",
+                M::TABLE,
+                M::KEY_COLUMNS.len(),
+                parts.len()
+            ))
+        })
+    }
+
+    /// The row of a composite-key model labelled `label` (Rails `cpk_orders(:label)`).
+    pub async fn get_composite<M, E>(&self, label: &str, db: &E) -> Result<M>
+    where
+        M: Keyed,
+        M::Key: CompositeFixtureKey,
+        E: Executor,
+    {
+        M::find(self.composite_key::<M>(label)?, db).await
     }
 
     /// Several labelled rows, in the order given (`users(:david, :steve)`).
@@ -1124,7 +1273,10 @@ fn parse(
         // Rails names every label whose body is not a map, in one error.
         let invalid: Vec<String> = map
             .iter()
-            .filter(|(_, body)| !matches!(body, Yaml::Mapping(_)))
+            .filter(|(label, body)| {
+                !matches!(body, Yaml::Mapping(_))
+                    && scalar_text(label).as_deref() != Some("_fixture")
+            })
             .filter_map(|(label, _)| scalar_text(label))
             .map(|l| format!("{l:?}"))
             .collect();
@@ -1142,12 +1294,23 @@ fn parse(
     for (label, body) in map {
         let label = scalar_text(&label).ok_or_else(|| bad("a label must be a scalar".into()))?;
         let Yaml::Mapping(body) = body else {
+            if label == "_fixture" {
+                return Err(bad(format!(
+                    "Invalid `_fixture` section: `_fixture` must be a hash{}",
+                    at_path(path)
+                )));
+            }
             return Err(bad(format!("`{label}` must be a map of column to value")));
         };
         let mut values = BTreeMap::new();
         for (key, value) in body {
             let key = scalar_text(&key)
                 .ok_or_else(|| bad(format!("`{label}`: a column name must be a scalar")))?;
+            // `:name:` is a Ruby symbol key, which Rails reads as the column `name`.
+            let key = key
+                .strip_prefix(':')
+                .filter(|rest| !rest.is_empty())
+                .map_or_else(|| key.clone(), str::to_string);
             values.insert(key, value);
         }
         if label == "_fixture" {
@@ -1168,7 +1331,14 @@ fn parse(
                             one => ignore.extend(scalar_text(one)),
                         }
                     }
-                    other => return Err(bad(format!("`_fixture: {other}` is not known"))),
+                    other => {
+                        // Rails' `assert_valid_keys`.
+                        return Err(bad(format!(
+                            "Invalid `_fixture` section: Unknown key: {other:?}. Valid keys are: \
+                             \"model_class\", \"ignore\"{}",
+                            at_path(path)
+                        )));
+                    }
                 }
             }
         } else if label == "DEFAULTS" {
@@ -1180,6 +1350,12 @@ fn parse(
     }
     rows.retain(|row| !ignore.contains(&row.label));
     Ok((rows, model_class))
+}
+
+/// `: <path>` as Rails ends a fixture-file error, nothing for YAML given as text.
+fn at_path(path: Option<&std::path::Path>) -> String {
+    path.map(|p| format!(": {}", p.display()))
+        .unwrap_or_default()
 }
 
 fn scalar_text(value: &Yaml) -> Option<String> {
@@ -1390,6 +1566,9 @@ impl TableSet {
             if let Some((_, column)) = self.refs.iter().find(|(name, _)| name == key) {
                 let label =
                     scalar_text(value).ok_or_else(|| at(format!("`{key}` must be a label")))?;
+                if let Some(custom) = self.custom_keys.iter().find(|c| c.key == *key) {
+                    return Err(at(custom.message(&row.label, &label)));
+                }
                 if let [one] = column.as_slice() {
                     given.insert(one, self.id_bind(one, &label));
                 } else {

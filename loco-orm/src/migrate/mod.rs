@@ -212,11 +212,22 @@ impl Entry {
                 continue; // no such table
             }
             let indexes = reader.indexes(&table).await?;
+            let foreign_keys = reader.foreign_keys(&table).await?;
+            let checks = reader.check_constraints(&table).await?;
             live.insert(
                 table,
                 TableState {
                     columns: columns.into_iter().map(|c| c.name).collect(),
                     indexes: indexes.into_iter().map(|i| i.columns).collect(),
+                    foreign_keys: foreign_keys
+                        .into_iter()
+                        .map(|k| probe::FkState {
+                            name: k.name,
+                            to_table: k.to_table,
+                            columns: k.columns,
+                        })
+                        .collect(),
+                    checks: checks.into_iter().filter_map(|c| c.name).collect(),
                 },
             );
         }

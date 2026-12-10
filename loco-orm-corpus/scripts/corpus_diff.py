@@ -45,18 +45,15 @@ def norm(v):
         m = _TS.match(v)
         if m:
             return m.group(1) + "." + (m.group(2) or "").ljust(6, "0")
-        # D1036: loco keeps a JSON object's key order, AR's text differs; the document is the same.
-        if v[:1] in "{[" and v[-1:] in "}]":
-            try:
-                return json.loads(v)
-            except ValueError:
-                pass
     return v
 
 
 # D903: ids handed out inside a concurrent step depend on scheduling; compare those tables as
 # multisets of rows without the id column (the step's own output stays scheduling-independent).
-SCHED_IDS = {("cms", "cms.37"): ["taggings"],
+SCHED_IDS = {("cms", "cms.37"): ["taggings",
+                                 # D1831: the cms.37 racers that lose burn tag sequence values, so the
+                                 # ids of tags created afterwards depend on scheduling (v123 PG: 1206 vs 1212).
+                                 "tags"],
              # social.32: 32 tasks race to like one post; which user gets which id (and notification id) is scheduling.
              ("social", "32"): ["likes", "notifications"],
              # D976: which of the 32 racing tasks gets which surrogate id depends on scheduling.
@@ -66,13 +63,15 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings"],
 
 
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
+# D1714: M40 also masks reactions.id: PostgreSQL ON CONFLICT DO NOTHING burns a sequence value per ignored racer,
+# so which id the winning row carries depends on how many racers reached the INSERT first.
 # D1118: Loco derives encryption keys with HKDF, Rails with PBKDF2, so the stored ssn ciphertext differs by
 # design (loco-orm/src/encryption.rs). Steps compare the decrypted values and the lookups; only the raw column is masked.
 MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
 RACY = {"tokens": ({f"T{i:02}" for i in range(1, 19)}, {"users": ["token", "auth_token", "password_digest", "recovery_password_digest"]}),  # D1868: random tokens and bcrypt salts differ on every run
         "vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
-                                              "messages": ["seq"], "reactions": ["user_id"]}),
+                                              "messages": ["seq"], "reactions": ["user_id", "id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
         # D1352: ledger G37-G41 hand out journal/entry/hold ids by task scheduling.
         # D1353: G46 (pool exhaustion) interleaves its 4 winning transfers the same way.
@@ -250,8 +249,24 @@ def main_pg(a, app_dir, exe, steps, wd):
             admin.execute(f'drop database if exists "{n}" with (force)')
 
 
+# D1831: values in step OUTPUT that are derived from ids handed out after a racy step. commerce
+# 21-23 burn a scheduling-dependent number of order sequence values (D1360), so the order number
+# ("#" + 1000 + id) printed by later steps (39, 40) differs under load; the rest of the output is compared.
+STEP_SUBS = {"commerce": ({"21", "22", "23"}, [(re.compile(r'"number":"#\d+"'), '"number":"#<seq>"')])}
+
+
+def _sub_steps(app, steps, outs):
+    racy, subs = STEP_SUBS.get(app, (set(), []))
+    if not subs or not (racy & set(steps or outs)):
+        return outs
+    for rx, rep in subs:
+        outs = {k: rx.sub(rep, v) if isinstance(v, str) else v for k, v in outs.items()}
+    return outs
+
+
 def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
     bad = 0
+    loco, ar = _sub_steps(a.app, steps, loco), _sub_steps(a.app, steps, ar)
     for s in sorted(set(loco) | set(ar)):
         if loco.get(s) != ar.get(s):
             bad += 1

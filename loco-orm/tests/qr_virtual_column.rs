@@ -117,7 +117,7 @@ async fn dbs(name: &str) -> Vec<Db> {
 
 /// postgresql `test_virtual_column_with_full_inserts` and sqlite3's: an insert that names every
 /// writable column still succeeds, the generated one is left to the database.
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_virtual_column_with_full_inserts() {
     for db in dbs("qrv_full").await {
         setup(&db).await;
@@ -135,7 +135,7 @@ async fn adapters__virtual_column_test__test_virtual_column_with_full_inserts() 
 }
 
 /// postgresql `test_virtual_column` and sqlite3 `test_stored_column`: a stored column.
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_virtual_column() {
     for db in dbs("qrv_virtual").await {
         setup(&db).await;
@@ -145,7 +145,7 @@ async fn adapters__virtual_column_test__test_virtual_column() {
     }
 }
 
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_stored_column() {
     for db in dbs("qrv_stored").await {
         setup(&db).await;
@@ -163,7 +163,7 @@ async fn adapters__virtual_column_test__test_stored_column() {
 }
 
 /// postgresql `test_change_table` and sqlite3 `test_change_table_with_stored_generated_column`.
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_change_table() {
     for db in dbs("qrv_change").await {
         setup_with(&db, |s| {
@@ -179,7 +179,7 @@ async fn adapters__virtual_column_test__test_change_table() {
     }
 }
 
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_change_table_with_stored_generated_column() {
     let db = common::sqlite().await;
     setup_with(&db, |s| {
@@ -194,7 +194,7 @@ async fn adapters__virtual_column_test__test_change_table_with_stored_generated_
 
 /// postgresql `test_change_table_as_stored_false` and `_without_stored_option` (PostgreSQL 18
 /// computes on read); `test_non_persisted_column` (before 18 the migration is refused).
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_change_table_as_stored_false() {
     let Some(db) = common::pg("qrv_stored_false").await else {
         return;
@@ -218,7 +218,7 @@ async fn adapters__virtual_column_test__test_change_table_as_stored_false() {
     }
 }
 
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_change_table_without_stored_option() {
     let Some(db) = common::pg("qrv_no_stored").await else {
         return;
@@ -242,7 +242,7 @@ async fn adapters__virtual_column_test__test_change_table_without_stored_option(
     }
 }
 
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_non_persisted_column() {
     let Some(db) = common::pg("qrv_non_persisted").await else {
         return;
@@ -263,7 +263,7 @@ async fn adapters__virtual_column_test__test_non_persisted_column() {
 }
 
 /// sqlite3 `test_explicit_virtual_column` and `test_implicit_virtual_column`.
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_explicit_virtual_column() {
     let db = common::sqlite().await;
     setup(&db).await;
@@ -271,7 +271,7 @@ async fn adapters__virtual_column_test__test_explicit_virtual_column() {
     assert_eq!(read_string(&db, "lower_name").await, "rails");
 }
 
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_implicit_virtual_column() {
     let db = common::sqlite().await;
     setup(&db).await;
@@ -279,7 +279,7 @@ async fn adapters__virtual_column_test__test_implicit_virtual_column() {
     assert_eq!(read_string(&db, "octet_name").await, "5");
 }
 
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_virtual_column_with_comma_in_definition() {
     let db = common::sqlite().await;
     setup(&db).await;
@@ -287,7 +287,7 @@ async fn adapters__virtual_column_test__test_virtual_column_with_comma_in_defini
     assert_eq!(read_string(&db, "mutated_name").await, "RaiLs");
 }
 
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_change_table_with_explicit_virtual_generated_column() {
     let db = common::sqlite().await;
     setup_with(&db, |s| {
@@ -300,7 +300,7 @@ async fn adapters__virtual_column_test__test_change_table_with_explicit_virtual_
     assert_eq!(read_string(&db, "incr_column1").await, "11");
 }
 
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_change_table_with_implicit_virtual_generated_column() {
     let db = common::sqlite().await;
     setup_with(&db, |s| {
@@ -314,7 +314,7 @@ async fn adapters__virtual_column_test__test_change_table_with_implicit_virtual_
 }
 
 /// A regular column is not reflected as generated, and inserts into its table keep writing it.
-#[tokio::test]
+#[allow(non_snake_case)]
 async fn adapters__virtual_column_test__test_virtual_column_does_not_deduplicate_with_regular_column(
 ) {
     for db in dbs("qrv_dedup").await {
@@ -343,6 +343,118 @@ async fn adapters__virtual_column_test__test_virtual_column_does_not_deduplicate
         let again = RegularColumn::find(rec.id, &db).await.unwrap();
         assert_eq!(again.name.as_deref(), Some("hello"));
     }
+}
+
+// ---- manifest ids (unit AR, D2023) -----------------------------------------------------
+// One shared body per Rails pair runs on SQLite always and PostgreSQL with `ORM_PG_URL`; each
+// manifest id (the dialect-qualified Rails test) is a test that runs that body.
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__postgresql__virtual_column__test_change_table() {
+    adapters__virtual_column_test__test_change_table().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__postgresql__virtual_column__test_change_table_as_stored_false() {
+    adapters__virtual_column_test__test_change_table_as_stored_false().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__postgresql__virtual_column__test_change_table_without_stored_option() {
+    adapters__virtual_column_test__test_change_table_without_stored_option().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__postgresql__virtual_column__test_non_persisted_column() {
+    adapters__virtual_column_test__test_non_persisted_column().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__postgresql__virtual_column__test_stored_column() {
+    adapters__virtual_column_test__test_stored_column().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__postgresql__virtual_column__test_virtual_column() {
+    adapters__virtual_column_test__test_virtual_column().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__postgresql__virtual_column__test_virtual_column_does_not_deduplicate_with_regular_column(
+) {
+    adapters__virtual_column_test__test_virtual_column_does_not_deduplicate_with_regular_column()
+        .await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__postgresql__virtual_column__test_virtual_column_with_full_inserts() {
+    adapters__virtual_column_test__test_virtual_column_with_full_inserts().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__sqlite3__virtual_column__test_change_table_with_explicit_virtual_generated_column(
+) {
+    adapters__virtual_column_test__test_change_table_with_explicit_virtual_generated_column().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__sqlite3__virtual_column__test_change_table_with_implicit_virtual_generated_column(
+) {
+    adapters__virtual_column_test__test_change_table_with_implicit_virtual_generated_column().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__sqlite3__virtual_column__test_change_table_with_stored_generated_column() {
+    adapters__virtual_column_test__test_change_table_with_stored_generated_column().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__sqlite3__virtual_column__test_explicit_virtual_column() {
+    adapters__virtual_column_test__test_explicit_virtual_column().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__sqlite3__virtual_column__test_implicit_virtual_column() {
+    adapters__virtual_column_test__test_implicit_virtual_column().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__sqlite3__virtual_column__test_stored_column() {
+    adapters__virtual_column_test__test_virtual_column().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__sqlite3__virtual_column__test_virtual_column_does_not_deduplicate_with_regular_column(
+) {
+    adapters__virtual_column_test__test_virtual_column_does_not_deduplicate_with_regular_column()
+        .await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__sqlite3__virtual_column__test_virtual_column_with_comma_in_definition() {
+    adapters__virtual_column_test__test_virtual_column_with_comma_in_definition().await;
+}
+
+#[tokio::test]
+#[allow(non_snake_case)]
+async fn adapters__sqlite3__virtual_column__test_virtual_column_with_full_inserts() {
+    adapters__virtual_column_test__test_virtual_column_with_full_inserts().await;
 }
 
 /// `F` keeps the shared helper import used when no test needs a `change` migration.

@@ -164,6 +164,7 @@ DONE in CW D1510. Ruled: wait for the dropped run's COMMIT to settle before the 
 - Deferred buckets by size: autosave 202, collection-proxy 140, nested-attributes 116, schema-reflection 109, query-cache 95, STI 89.
 
 ## Next actions
+- 16:20 (coordinator session_01GMTETfbX3DV4sLLRahSWXw) Push cadence is D452 again (owner rule, 2026-12-09): push after targeted fixes and checked merge batches; the full verify is the record and is fixed forward. The takeover's "push only after green" rule had replaced it. Verify 124 was red only on an ea_adapter_retry table race (D1831 item 11), which is fixed. Next: merge the unit branches one at a time (coord/process-review.md R3/R4), and apply patches P1–P5 (scratchpad/process) in their own commits.
 - 20:30 Coordinator backlog (protected oracle/, own commit plus D row): re-record 16 SQLite + 8 PG recorder-only rows (oracle-opaque-value, from D397), and record the physical insertion order of the developers_projects fixture so the AH rows strict_loading L647/L655 (slug oracle-fixture-physical-order) can close.
 - 02:05: NA is accepted and merged locally (83f8ddb8). Its verify is task bmn3flpq0 (scratchpad v-na.txt).
   - SC is accepted at 259b408. Its oracle masking is narrowed to `_at`/`_on` attributes on flagged rows with a non-null string, plus unit tests; the full tally was unchanged apart from SC's 17 rows.
