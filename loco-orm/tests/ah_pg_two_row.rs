@@ -65,7 +65,7 @@ async fn add_and_validate_constraints_are_invertible() {
     assert!(
         checks
             .iter()
-            .any(|c| c.name.as_deref() == Some("ck_settings_positive_value") && c.validated),
+            .any(|c| c.name.as_deref() == Some("positive_value") && c.validated),
         "{checks:?}"
     );
     let keys = db.schema().foreign_keys("bars").await.unwrap();

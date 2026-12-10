@@ -78,6 +78,38 @@ name = "billing"
 path = "apps/billing/src/main.rs"
 
 [[bin]]
+name = "franchise"
+path = "apps/franchise/src/main.rs"
+
+[[bin]]
+name = "catalog"
+path = "apps/catalog/src/main.rs"
+
+[[bin]]
+name = "workflow"
+path = "apps/workflow/src/main.rs"
+
+[[bin]]
+name = "migrations"
+path = "apps/migrations/src/main.rs"
+
+[[bin]]
+name = "whereassoc"
+path = "apps/whereassoc/src/main.rs"
+
+[[bin]]
+name = "findcreate"
+path = "apps/findcreate/src/main.rs"
+
+[[bin]]
+name = "attrassign"
+path = "apps/attrassign/src/main.rs"
+
+[[bin]]
+name = "throughx"
+path = "apps/throughx/src/main.rs"
+
+[[bin]]
 name = "readonlyx"
 path = "apps/readonlyx/src/main.rs"
 

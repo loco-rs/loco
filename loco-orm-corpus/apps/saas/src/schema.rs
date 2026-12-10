@@ -18,7 +18,7 @@ impl Change for CreateSaas {
             t.integer("seats_limit").null();
             t.timestamp("trial_ends_at").null();
             t.string("billing_email").limit(255).null();
-            t.json("settings").default("{}");
+            t.jsonb("settings").default("{}");
             t.timestamp("deleted_at").null();
             t.timestamps();
             t.unique("subdomain");
@@ -185,7 +185,7 @@ impl Change for CreateSaas {
             t.string("action").limit(100);
             t.string("auditable_type").limit(50).null();
             t.big_integer("auditable_id").null();
-            t.json("audited_changes").null();
+            t.jsonb("audited_changes").null();
             t.string("ip_address").limit(45).null();
             t.char("request_id", 36).null();
             t.timestamp("created_at");

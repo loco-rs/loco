@@ -1235,7 +1235,7 @@ impl fmt::Display for Error {
             Self::ReadOnly { sql } => write!(f, "Write query attempted while in readonly mode: {sql}"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
             Self::MissingAttribute { model, column } => {
-                write!(f, "{model}: missing attribute '{column}'")
+                write!(f, "missing attribute '{column}' for {model}")
             }
             Self::TransactionIsolation(reason) => write!(f, "transaction isolation: {reason}"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),

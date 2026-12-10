@@ -28,7 +28,7 @@ impl Change for CreateTicketing {
             t.integer("capacity");
             t.integer("sold_count").default(0);
             t.integer("lock_version").default(0);
-            t.json("meta");
+            t.jsonb("meta");
             t.foreign_key("venue_id", "venues", "id");
         });
         s.create_table("seats", |t| {
@@ -49,7 +49,7 @@ impl Change for CreateTicketing {
             t.id();
             t.string("email").limit(128);
             t.string("name").limit(128);
-            t.json("prefs").null();
+            t.jsonb("prefs").null();
             t.timestamp("created_at");
             t.unique("email");
         });

@@ -94,20 +94,20 @@ fn snapshots() {
     snap(
         "has_one through source_type join",
         |d| Club::query().join(Club::sponsored_member).select(Member::name).to_sql(d),
-        "SELECT \"t1_members\".\"name\" FROM \"t1_clubs\" INNER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" INNER JOIN \"t1_members\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" AND \"t1_sponsors\".\"sponsorable_type\" = ?",
-        "SELECT \"t1_members\".\"name\" FROM \"t1_clubs\" INNER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" INNER JOIN \"t1_members\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" AND \"t1_sponsors\".\"sponsorable_type\" = $1",
+        "SELECT \"t1_members\".\"name\" FROM \"t1_clubs\" INNER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = ? AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" INNER JOIN \"t1_members\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
+        "SELECT \"t1_members\".\"name\" FROM \"t1_clubs\" INNER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = $1 AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" INNER JOIN \"t1_members\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
     );
     snap(
         "has_one through source_type left join",
         |d| Club::query().left_join(Club::sponsored_banner).select(Club::name).to_sql(d),
-        "SELECT \"t1_clubs\".\"name\" FROM \"t1_clubs\" LEFT OUTER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" LEFT OUTER JOIN \"t1_banners\" ON \"t1_banners\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" AND \"t1_sponsors\".\"sponsorable_type\" = ?",
-        "SELECT \"t1_clubs\".\"name\" FROM \"t1_clubs\" LEFT OUTER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" LEFT OUTER JOIN \"t1_banners\" ON \"t1_banners\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" AND \"t1_sponsors\".\"sponsorable_type\" = $1",
+        "SELECT \"t1_clubs\".\"name\" FROM \"t1_clubs\" LEFT OUTER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = ? AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" LEFT OUTER JOIN \"t1_banners\" ON \"t1_banners\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
+        "SELECT \"t1_clubs\".\"name\" FROM \"t1_clubs\" LEFT OUTER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = $1 AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" LEFT OUTER JOIN \"t1_banners\" ON \"t1_banners\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
     );
     snap(
         "has_one through source_type exists",
         |d| Club::filter(Club::sponsored_member.exists()).to_sql(d),
-        "SELECT \"t1_clubs\".\"id\", \"t1_clubs\".\"name\" FROM \"t1_clubs\" WHERE EXISTS(SELECT 1 FROM \"t1_members\" INNER JOIN \"t1_sponsors\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" WHERE \"t1_sponsors\".\"sponsorable_type\" = ? AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\")",
-        "SELECT \"t1_clubs\".\"id\", \"t1_clubs\".\"name\" FROM \"t1_clubs\" WHERE EXISTS(SELECT 1 FROM \"t1_members\" INNER JOIN \"t1_sponsors\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" WHERE \"t1_sponsors\".\"sponsorable_type\" = $1 AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\")",
+        "SELECT \"t1_clubs\".\"id\", \"t1_clubs\".\"name\" FROM \"t1_clubs\" INNER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = ? AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" INNER JOIN \"t1_members\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" WHERE \"t1_members\".\"id\" IS NOT NULL",
+        "SELECT \"t1_clubs\".\"id\", \"t1_clubs\".\"name\" FROM \"t1_clubs\" INNER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = $1 AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" INNER JOIN \"t1_members\" ON \"t1_members\".\"id\" = \"t1_sponsors\".\"sponsorable_id\" WHERE \"t1_members\".\"id\" IS NOT NULL",
     );
 }
 

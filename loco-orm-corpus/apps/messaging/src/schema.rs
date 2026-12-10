@@ -122,7 +122,7 @@ impl Change for CreateMessaging {
             t.string("content_type").limit(100);
             t.big_integer("byte_size");
             t.char("sha256", 64);
-            t.json("metadata").null();
+            t.jsonb("metadata").null();
             t.binary("thumbnail").null();
             t.datetime("created_at");
             t.unique(&["message_id", "sha256"][..]);

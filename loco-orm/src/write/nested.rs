@@ -351,6 +351,8 @@ where
     drafts: Vec<Draft>,
     /// The operations the entries turned into, read before anything is written.
     prepared: Option<Prepared<R::Target>>,
+    /// The entries were written where the chain's `autosave(relation)` marker stands (D1836).
+    written: bool,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -371,6 +373,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
             drafts: Vec::new(),
             doomed: None,
             prepared: None,
+            written: false,
             _relation: PhantomData,
         };
         let drafts: Vec<Draft> = nested
@@ -910,6 +913,25 @@ where
         Ok(())
     }
 
+    /// Where the chain's `autosave(relation)` marker stands (Rails registers the autosave of
+    /// `accepts_nested_attributes_for` as an `after_create` / `after_update` callback at the
+    /// position the association is declared, D1836): the entries of a `has_one` / `has_many`
+    /// are written there; `__after` then has nothing left to do.
+    async fn __after_at<E: Executor>(
+        &mut self,
+        relation: &'static str,
+        record: &M,
+        fresh: bool,
+        skip: bool,
+        db: &E,
+    ) -> Result<()> {
+        if relation == R::NAME && R::KIND != "belongs_to" && !self.written {
+            Kid::<M>::__after(self, record, fresh, skip, db).await?;
+            self.written = true;
+        }
+        Ok(())
+    }
+
     async fn __after<E: Executor>(
         &mut self,
         record: &M,
@@ -917,6 +939,9 @@ where
         skip: bool,
         db: &E,
     ) -> Result<()> {
+        if self.written {
+            return Ok(());
+        }
         if R::KIND == "belongs_to" {
             if let Some(doomed) = self.doomed.take() {
                 delete_record::<R::Target, E>(&doomed, db).await?;

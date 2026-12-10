@@ -47,6 +47,26 @@ impl<M: Model> Partial<M> {
         self.cells.iter().any(|(name, _)| *name == C::NAME)
     }
 
+    /// Rails `read_attribute` on a partial record: the value of a selected column; a column the
+    /// query did not select reads as `None`, as `nil`, with no error (only the attribute reader
+    /// and `[]` raise `MissingAttributeError`). `None` is also NULL.
+    #[must_use]
+    pub fn read<C: Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
+        self.cells
+            .iter()
+            .find(|(name, _)| *name == C::NAME)
+            .and_then(|cell| cell.1.as_ref())
+            .and_then(<C::Type as SqlType>::from_bind)
+    }
+
+    /// Rails `attribute_present?` on a partial record: false for NULL, an empty value and a
+    /// column the query did not select (no error).
+    #[must_use]
+    pub fn present<C: Column<Model = M>>(&self, column: C) -> bool {
+        self.read(column)
+            .is_some_and(|v| crate::present::Attribute::present(&v))
+    }
+
     /// Rails `write_attribute` on a partial record: store `value` for the column, whether or not
     /// the query selected it (no `MissingAttributeError` on a write). The row now carries the
     /// column. In memory only.
@@ -177,6 +197,12 @@ fn decode_partial<M: Model, P: PartialColumns<M>>(
 ) -> Result<Partial<M>> {
     let mut cells = Vec::new();
     P::decode(row, index, &mut cells)?;
+    // Rails: a record read without its key still has the attribute, as nil (`select(:name).first.id`).
+    if let Some(key) = M::SINGLE_KEY {
+        if !cells.iter().any(|(name, _)| *name == key) {
+            cells.push((key, None));
+        }
+    }
     Ok(Partial {
         cells,
         _marker: PhantomData,

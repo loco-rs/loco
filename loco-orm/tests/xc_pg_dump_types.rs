@@ -15,7 +15,7 @@ use loco_orm::raw;
 /// The dump source for `xc_dump`, as `Db::dump_schema(..).render()` writes it.
 fn loaded(s: &mut Schema) {
     s.create_table("xc_dump", |t| {
-        t.id();
+        t.id().identity();
         t.serial("seq");
         t.bigserial("bigseq");
         t.smallserial("small");

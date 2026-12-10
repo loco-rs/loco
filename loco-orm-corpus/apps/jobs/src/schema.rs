@@ -34,8 +34,8 @@ impl Change for CreateJobs {
             t.id();
             t.big_integer("queue_id");
             t.string("job_class").limit(128);
-            t.json("args");
-            t.json("result").null();
+            t.jsonb("args");
+            t.jsonb("result").null();
             t.small_integer("priority").default(0);
             t.string("status").limit(16).default("ready");
             t.datetime("run_at");
@@ -111,7 +111,7 @@ impl Change for CreateJobs {
             t.string("key").limit(64);
             t.string("job_class").limit(128);
             t.string("schedule").limit(64);
-            t.json("args");
+            t.jsonb("args");
             t.big_integer("queue_id");
             t.boolean("enabled").default(true);
             t.datetime("last_enqueued_at").null();

@@ -28,7 +28,7 @@ impl Change for CreateObservatory {
             t.string("metric").limit(16);
             t.decimal("value", 12, 3);
             t.timestamp("taken_at");
-            t.json("meta").null();
+            t.jsonb("meta").null();
             t.unique(&["station_id", "metric", "taken_at"][..]);
             t.foreign_key("station_id", "stations", "id");
         });
@@ -53,7 +53,7 @@ impl Change for CreateObservatoryPg {
         s.create_table("station_tags", |t| {
             t.big_integer("station_id");
             t.hstore("labels");
-            t.json("attrs");
+            t.jsonb("attrs");
             t.point("loc");
             t.primary_key(["station_id"]);
             t.foreign_key("station_id", "stations", "id");
