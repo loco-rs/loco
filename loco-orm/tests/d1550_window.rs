@@ -1,4 +1,4 @@
-//! D1460: `lag_by/lag_or/lead_by/lead_or`, `first_value/last_value`, `ntile` render on both dialects.
+//! D1550: `lag_by/lag_or/lead_by/lead_or`, `first_value/last_value`, `ntile` render on both dialects.
 
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
@@ -6,7 +6,7 @@ use loco_orm::expr::{first_value, lag_by, lag_or, last_value, lead_by, lead_or, 
 use loco_orm::prelude::*;
 use loco_orm::Dialect;
 
-#[model(table = "d1460_events")]
+#[model(table = "d1550_events")]
 pub struct Ev {
     pub id: Id<Ev>,
     pub stream_id: i64,

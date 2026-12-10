@@ -8020,7 +8020,7 @@ Query builders: `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery`, `websearch_
 marks matches in a text. Every one is `Unsupported` on SQLite; use `ilike` there. A query value has no readable
 form, so use it in a condition or a rank, not as a selected column.
 
-## 401. Event-sourced projections: windows, causation chains, buckets (PY, D1460)
+## 401. Event-sourced projections: windows, causation chains, buckets (PY, D1550)
 
 An append-only `events` table (`stream_id`, `seq`, `payload` json, `caused_by` self-reference) is
 read four ways, all typed; the `auditlog` corpus app runs each against ActiveRecord.

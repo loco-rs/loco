@@ -1,4 +1,4 @@
-//! Auditlog (event sourcing), Loco side (KPI 16 round, D1460). `auditlog setup <sqlite-path>`
+//! Auditlog (event sourcing), Loco side (KPI 16 round, D1550). `auditlog setup <sqlite-path>`
 //! runs the migrations and gen.rs; `auditlog schema <pg-url>` migrations only (PG tier);
 //! `auditlog run <path-or-pg-url> [E01 ..]` prints one `{"step","value"}` line per step.
 

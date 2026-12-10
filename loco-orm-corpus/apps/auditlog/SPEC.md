@@ -27,8 +27,8 @@ PostgreSQL `events_append_only()` on `BEFORE UPDATE OR DELETE`. Fixed NOW 2026-0
 
 ## Gaps
 
-- **G1** (closed, D1460): `first_value`, `last_value`, `ntile`, and `lag`/`lead` with offset/default
+- **G1** (closed, D1550): `first_value`, `last_value`, `ntile`, and `lag`/`lead` with offset/default
   did not exist as typed helpers; they are now `loco_orm::expr::{first_value, last_value, ntile,
   lag_by, lag_or, lead_by, lead_or}`. No step uses `raw::query`.
-- **G2** (closed, D1460): SQLite `seconds_between` truncated float julian-day math (5 s came out as
+- **G2** (closed, D1550): SQLite `seconds_between` truncated float julian-day math (5 s came out as
   4); it now rounds to the millisecond first.
