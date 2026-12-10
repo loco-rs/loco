@@ -6810,10 +6810,7 @@ impl<'a> Generator<'a> {
         let label = format!("`{}` was not counted with `.with_count(..)`", name.unraw());
         let key = format!("{}_count", name.unraw());
         // A model with a column of that name already serializes it (a counter cache).
-        let taken = self
-            .fields
-            .iter()
-            .any(|f| f.ident.unraw().to_string() == key);
+        let taken = self.fields.iter().any(|f| f.ident.unraw() == key);
         let serialize = if taken {
             quote! {
                 fn __ser<S: #p::serde::ser::SerializeMap>(
