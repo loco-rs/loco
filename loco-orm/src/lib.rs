@@ -48,6 +48,7 @@ mod pg_func;
 mod pg_value;
 /// PostgreSQL value types and their operators (D960).
 pub mod pg {
+    pub use crate::coded::{CodedHstore, HstoreCodec};
     pub use crate::pg_func::*;
     pub use crate::pg_value::*;
 }
@@ -92,7 +93,7 @@ pub mod write;
 
 pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
-pub use coded::{Codec, Coded};
+pub use coded::{Codec, Coded, CodedHstore, HstoreCodec};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{Encrypted, EncryptionConfig, EncryptionError, Encryptor, Previous, Scheme};
 pub use encryption_case::IgnoreCase;

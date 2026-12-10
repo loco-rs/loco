@@ -954,7 +954,7 @@ pg_type!(
 
 /// An `hstore`: text keys, each with a text value or `NULL`. The `hstore` extension must be
 /// enabled (`enable_extension`).
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Hstore(pub BTreeMap<String, Option<String>>);
 
 impl Hstore {
@@ -1009,12 +1009,14 @@ impl Hstore {
     }
 }
 
-impl<K: Into<String>, V: Into<String>> FromIterator<(K, V)> for Hstore {
+/// Keys and values are stringified, as Rails' hstore type casts a hash on assignment
+/// (`Hstore.new(tags: {"bool" => true, "number" => 5})` reads back `{"bool" => "true", "number" => "5"}`).
+impl<K: ToString, V: ToString> FromIterator<(K, V)> for Hstore {
     fn from_iter<I: IntoIterator<Item = (K, V)>>(pairs: I) -> Self {
         Self(
             pairs
                 .into_iter()
-                .map(|(k, v)| (k.into(), Some(v.into())))
+                .map(|(k, v)| (k.to_string(), Some(v.to_string())))
                 .collect(),
         )
     }

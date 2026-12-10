@@ -2035,3 +2035,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D705 | EA | through-alias with a scoped link in related: already worked since D214; test + guide §421 | decisions/D705.md |
 | D706 | EA | pg-hstore: 40 hstore_test rows ported (ea_pg_hstore, native); Key::hstore = store_accessor over an hstore column; 5 rows stay deferred(pg-hstore) | decisions/D706.md |
 | D707 | EA | pg-geometric: 28 of 29 geometric_test rows ported (ea_pg_geometric, native); test_hash_assignment stays deferred | decisions/D707.md |
+| D708 | EA | hstore rulings: ToString coercion, serde round trip, CodedHstore typed coder (4 ports), to_unsafe_h na(R14) per coordinator; point struct-literal assignment port | decisions/D708.md |

@@ -71,7 +71,8 @@ area = "adapters"
 ruby = "test_hash_assignment"
 class = "PostgresqlPointTest"
 kind = "def"
-status = "deferred(pg-geometric)"
+status = "port"
+decision = "D708"
 
 [[test]]
 id = "adapters__postgresql__geometric__test_string_assignment"

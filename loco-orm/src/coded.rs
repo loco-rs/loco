@@ -97,3 +97,75 @@ impl<X, C: Codec> Value<X, Self> for Coded<C> {
 }
 
 impl<X, T, C: Codec> Present<X, T> for Coded<C> {}
+
+// ----- hstore coder (D708) -----------------------------------------------------------------
+
+/// How a value is stored in an `hstore` column: Rails `serialize :tags, coder: TagCollection`
+/// over an hstore (the hstore twin of [`Codec`]).
+pub trait HstoreCodec: Send + Sync + 'static {
+    /// The Rust value the column holds.
+    type Value: Clone + Send + Sync + 'static;
+    /// The store written for a value.
+    fn dump(value: &Self::Value) -> crate::pg_value::Hstore;
+    /// The value for a stored hstore.
+    fn load(store: crate::pg_value::Hstore) -> Self::Value;
+}
+
+/// An `hstore` column read and written through the [`HstoreCodec`] `C`. The value is `.0`.
+pub struct CodedHstore<C: HstoreCodec>(pub C::Value);
+
+impl<C: HstoreCodec> Clone for CodedHstore<C> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<C: HstoreCodec> std::fmt::Debug for CodedHstore<C>
+where
+    C::Value: std::fmt::Debug,
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("CodedHstore").field(&self.0).finish()
+    }
+}
+
+impl<C: HstoreCodec> PartialEq for CodedHstore<C>
+where
+    C::Value: PartialEq,
+{
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl<C: HstoreCodec> SqlType for CodedHstore<C> {
+    const LOGICAL: LogicalType = <crate::pg_value::Hstore as SqlType>::LOGICAL;
+    fn to_bind(&self) -> Bind {
+        C::dump(&self.0).to_bind()
+    }
+    fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
+        Ok(<crate::pg_value::Hstore as SqlType>::decode(row, index)?.map(|s| Self(C::load(s))))
+    }
+    fn from_bind(bind: &Bind) -> Option<Self> {
+        <crate::pg_value::Hstore as SqlType>::from_bind(bind).map(|s| Self(C::load(s)))
+    }
+}
+
+impl<X, C: HstoreCodec> Operand<X, Self> for CodedHstore<C>
+where
+    X: IntoExpr<Type = Self>,
+{
+    type Out = X::Scope;
+    type Null = NotNull;
+    fn operand_node(self) -> Fragment {
+        Fragment(Node::Bind(self.to_bind()))
+    }
+}
+
+impl<X, C: HstoreCodec> Value<X, Self> for CodedHstore<C> {
+    fn into_bind(self) -> Bind {
+        self.to_bind()
+    }
+}
+
+impl<X, T, C: HstoreCodec> Present<X, T> for CodedHstore<C> {}

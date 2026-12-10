@@ -8196,3 +8196,12 @@ no oracle trace is recorded for hstore, so they are native tests like `py_pg_xml
 stores its own canonical text: a box is reordered to its upper-right corner first, a line given by two
 points becomes `{a,b,c}`. A column default is `.default_sql("'(12.2,13.3)'")` and the schema dump keeps
 the type and the default. `tests/ea_pg_geometric.rs` runs this on PostgreSQL.
+
+## 424. Hstore values cast, serialize and take a coder (EA, D708)
+
+`Hstore::from_iter` stringifies keys and values (`[("bool", true)]`, `[("number", 5)]` read back `"true"`,
+`"5"`), as Rails casts a hash on assignment. `Hstore` is `Serialize`/`Deserialize`, so a record snapshot
+round-trips through serde and the `Key::hstore` accessors keep working on the restored store. For a
+typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and declare the column as
+`CodedHstore<MyCoder>`; the value is `.0` and the column is `Clone`. A point column also takes a
+`Point { x, y }` literal or `Point::from((x, y))`. `tests/ea_pg_hstore.rs` and `ea_pg_geometric.rs` run this.
