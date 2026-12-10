@@ -10,6 +10,8 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     sqlx::query("INSERT INTO accounts (name, settings, options, extras) VALUES ('seeded', '{\"color\":\"red\",\"size\":\"L\"}', '{\"language\":\"fr\",\"sound\":true}', '{\"a\":1,\"b\":\"x\"}')")
         .execute(&mut *tx)
         .await?;
-    sqlx::query("INSERT INTO accounts (name) VALUES ('blank')").execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO accounts (name) VALUES ('blank')")
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await
 }

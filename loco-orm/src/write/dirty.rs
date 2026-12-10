@@ -183,7 +183,14 @@ where
 
 fn decode_text_serialized<T>(bind: &Bind) -> Option<T>
 where
-    T: serde::Serialize + serde::de::DeserializeOwned + Default + PartialEq + Clone + Send + Sync + 'static,
+    T: serde::Serialize
+        + serde::de::DeserializeOwned
+        + Default
+        + PartialEq
+        + Clone
+        + Send
+        + Sync
+        + 'static,
 {
     <crate::serialized::AsText<crate::serialized::Serialized<T>> as SqlType>::from_bind(bind)
         .map(|j| j.0 .0)

@@ -23,10 +23,13 @@ impl Change for CreateAccounts {
 }
 
 pub async fn migrate(db: &Db) {
-    Migrator::new(db, Migrations::new().add(20260301000001, "create_storex", CreateAccounts))
-        .up()
-        .await
-        .expect("migrate");
+    Migrator::new(
+        db,
+        Migrations::new().add(20260301000001, "create_storex", CreateAccounts),
+    )
+    .up()
+    .await
+    .expect("migrate");
 }
 
 pub type Map = indexmap::IndexMap<String, Value>;

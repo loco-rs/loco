@@ -20,15 +20,21 @@ macro_rules! steps {
 
 steps! { "Z01" => z01, "Z02" => z02, "Z03" => z03, "Z04" => z04, "Z05" => z05, "Z06" => z06 }
 
-const COLOR: Key<Account, Settings, Option<String>> = Key::text_serialized(Account::settings, |s| s.color.clone());
-const SIZE: Key<Account, Settings, Option<String>> = Key::text_serialized(Account::settings, |s| s.size.clone());
+const COLOR: Key<Account, Settings, Option<String>> =
+    Key::text_serialized(Account::settings, |s| s.color.clone());
+const SIZE: Key<Account, Settings, Option<String>> =
+    Key::text_serialized(Account::settings, |s| s.size.clone());
 
 fn na(why: &str) -> Value {
     json!({"n_a": why})
 }
 
 async fn named(db: &Db, name: &str) -> Account {
-    Account::filter(Account::name.eq(name)).first(db).await.unwrap().unwrap()
+    Account::filter(Account::name.eq(name))
+        .first(db)
+        .await
+        .unwrap()
+        .unwrap()
 }
 
 pub static PG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -44,7 +50,8 @@ async fn raw_of(db: &Db, id: i64) -> (Option<String>, Option<String>, Option<Str
 }
 
 fn parsed(t: &Option<String>) -> Value {
-    t.as_ref().map_or(Value::Null, |t| serde_json::from_str(t).unwrap())
+    t.as_ref()
+        .map_or(Value::Null, |t| serde_json::from_str(t).unwrap())
 }
 
 /// A store reads as the empty hash when its column is NULL.
@@ -68,13 +75,21 @@ async fn z01(db: &Db) -> Value {
     let a = named(db, "seeded").await;
     let mut s = settings_of(&a);
     s.color = Some("blue".to_owned());
-    a.change().settings(AsText(Serialized(s))).update(db).await.unwrap();
+    a.change()
+        .settings(AsText(Serialized(s)))
+        .update(db)
+        .await
+        .unwrap();
     let again = named(db, "seeded").await;
     let raw = parsed(&raw_of(db, *a.id.get()).await.0);
     let b = named(db, "blank").await;
     let mut s = settings_of(&b);
     s.size = Some("S".to_owned());
-    b.change().settings(AsText(Serialized(s))).update(db).await.unwrap();
+    b.change()
+        .settings(AsText(Serialized(s)))
+        .update(db)
+        .await
+        .unwrap();
     let blank = named(db, "blank").await;
     json!({"color": settings_of(&again).color, "size": settings_of(&again).size, "raw": raw,
            "from_blank": [settings_of(&blank).size, settings_of(&blank).color, parsed(&raw_of(db, *b.id.get()).await.0)]})
@@ -102,12 +117,24 @@ async fn z03(db: &Db) -> Value {
     let mut s = settings_of(&a);
     s.color = Some("blue".to_owned());
     let c = a.change().settings(AsText(Serialized(s)));
-    let changed = json!([c.will_save_change_to_key(COLOR), c.attribute_was_key(COLOR), c.attribute_change_key(COLOR).map(|(x, y)| json!([x, y])),
-                         c.will_save_change_to_key(SIZE), c.will_save_change_to(Account::settings)]);
+    let changed = json!([
+        c.will_save_change_to_key(COLOR),
+        c.attribute_was_key(COLOR),
+        c.attribute_change_key(COLOR).map(|(x, y)| json!([x, y])),
+        c.will_save_change_to_key(SIZE),
+        c.will_save_change_to(Account::settings)
+    ]);
     let saved = c.update_saved(db).await.unwrap();
-    let saved_json = json!([saved.saved_change_to_key(COLOR), saved.saved_key_change(COLOR), saved.key_before_last_save(COLOR), saved.saved_change_to_key(SIZE)]);
+    let saved_json = json!([
+        saved.saved_change_to_key(COLOR),
+        saved.saved_key_change(COLOR),
+        saved.key_before_last_save(COLOR),
+        saved.saved_change_to_key(SIZE)
+    ]);
     let same = named(db, "seeded").await;
-    let same_c = same.change().settings(AsText(Serialized(settings_of(&same))));
+    let same_c = same
+        .change()
+        .settings(AsText(Serialized(settings_of(&same))));
     json!({"changed": changed, "saved": saved_json,
            "same_value": [same_c.will_save_change_to_key(COLOR), same_c.will_save_change_to(Account::settings), same_c.is_changed()]})
 }
@@ -118,7 +145,11 @@ async fn z04(db: &Db) -> Value {
     let mut extras = a.extras.clone().map(|e| e.0 .0).unwrap_or_default();
     extras.insert("c".to_owned(), json!(true));
     extras.shift_remove("a");
-    a.change().extras(AsText(Serialized(extras))).update(db).await.unwrap();
+    a.change()
+        .extras(AsText(Serialized(extras)))
+        .update(db)
+        .await
+        .unwrap();
     let again = named(db, "seeded").await;
     let b = named(db, "seeded").await;
     let mut e = b.extras.clone().unwrap().0 .0;
@@ -132,12 +163,30 @@ async fn z04(db: &Db) -> Value {
 /// Z05 replacing a whole store, and clearing it.
 async fn z05(db: &Db) -> Value {
     let a = named(db, "seeded").await;
-    a.change().settings(AsText(Serialized(Settings { color: Some("green".to_owned()), size: None }))).update(db).await.unwrap();
+    a.change()
+        .settings(AsText(Serialized(Settings {
+            color: Some("green".to_owned()),
+            size: None,
+        })))
+        .update(db)
+        .await
+        .unwrap();
     let r = named(db, "seeded").await;
-    let replaced = json!([settings_of(&r).color, settings_of(&r).size, parsed(&raw_of(db, *a.id.get()).await.0)]);
-    r.change().settings(AsText(Serialized(Settings::default()))).update(db).await.unwrap();
+    let replaced = json!([
+        settings_of(&r).color,
+        settings_of(&r).size,
+        parsed(&raw_of(db, *a.id.get()).await.0)
+    ]);
+    r.change()
+        .settings(AsText(Serialized(Settings::default())))
+        .update(db)
+        .await
+        .unwrap();
     let c = named(db, "seeded").await;
-    let cleared = json!([settings_of(&c).color, parsed(&raw_of(db, *a.id.get()).await.0)]);
+    let cleared = json!([
+        settings_of(&c).color,
+        parsed(&raw_of(db, *a.id.get()).await.0)
+    ]);
     let blank = named(db, "blank").await;
     json!({"replaced": replaced, "cleared": cleared,
            "blank_reads": [settings_of(&blank).color,
@@ -153,5 +202,13 @@ async fn z06(_db: &Db) -> Value {
 
 #[allow(dead_code)]
 async fn unused(db: &Db) {
-    let _ = (named(db, "x").await, raw_of(db, 1).await, parsed(&None), settings_of, options_of, SIZE, AsText(Serialized(Map::new())));
+    let _ = (
+        named(db, "x").await,
+        raw_of(db, 1).await,
+        parsed(&None),
+        settings_of,
+        options_of,
+        SIZE,
+        AsText(Serialized(Map::new())),
+    );
 }

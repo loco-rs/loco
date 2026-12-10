@@ -404,3 +404,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 
 | 555 | [Promises chained with `then` (XB, D2110)](querying.md#555-promises-chained-with-then-xb-d2110) | querying |
 | 556 | [`reload` keeps strict loading (XB, D2111)](associations-loading.md#556-reload-keeps-strict-loading-xb-d2111) | associations-loading |
+| 557 | [A store that clears to NULL (XB, D2113)](models-and-types.md#557-a-store-that-clears-to-null-astextserializedt-xb-d2113) | models-and-types |
