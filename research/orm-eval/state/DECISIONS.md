@@ -2064,3 +2064,4 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1322 | AR | SPEC.md rows (preload, keyset, correlated scalar) and model.rs TODO corrected | decisions/D1322.md |
 | D1323 | AR | basics.md soft-delete pointer §70 -> §115 | decisions/D1323.md |
 | D1324 | AR | `Query::with_count(rel)`: typed per-row has_many count in one statement, `<rel>_count()` | decisions/D1324.md |
+| D1325 | AR | `Rel::limit_per_parent(n)` on `with(..)`: ROW_NUMBER() OVER (PARTITION BY owner key) windowed preload | decisions/D1325.md |

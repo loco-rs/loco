@@ -1433,7 +1433,7 @@ pub trait RelationOps: Relation {
     fn with<P: Preload<Self::Target>>(self, nested: P) -> Nested<Self, P>;
     fn filter<C, I>(self, cond: C) -> Refined<Self> where C: IntoCond<Self::Target, I>;
     fn order_by<O, I>(self, order: O) -> Refined<Self> where O: IntoOrder<Self::Target, I>;
-    fn limit_per_parent(self, n: u64) -> Refined<Self>;      // ROW_NUMBER() OVER (PARTITION BY fk ORDER BY …) <= n
+    fn limit_per_parent(self, n: u64) -> Include<Self, ()>;  // D1325: ROW_NUMBER() OVER (PARTITION BY fk ORDER BY …) <= n
     fn with_deleted(self) -> Refined<Self> where Self::Target: SoftDelete;
     // conditions on the source (§5.4)
     fn any<C, I>(self, cond: C) -> Cond<Self::Source> where C: IntoCond<Self::Target, I>;
@@ -1475,7 +1475,7 @@ is a type, so N+1 cannot be written by accident.
 
 `Author::posts.related_count()` / `.related_count_where(cond)` is the correlated `(SELECT COUNT(*) FROM <related> WHERE <link to the row>)` as an `i64` expression of the source row (Rails `reset_counters`' recount, read instead of written, D1021): `Author::posts_count.ne(Author::posts.related_count())` finds drifted counters. Through relations count the far table.
 
-`Query::limit_per(partition, order, n)` keeps the first `n` rows of each `partition` value in `order`: `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table named for the model (columns unchanged), `"__rn" <= n` outside, result ordered by partition then `order` (Rails `limit_per_parent`, D1022). Composes with `with(..)` preloads.
+`Query::limit_per(partition, order, n)` keeps the first `n` rows of each `partition` value in `order`: `ROW_NUMBER() OVER (PARTITION BY ..)` in a derived table named for the model (columns unchanged), `"__rn" <= n` outside, result ordered by partition then `order` (D1022). Rails' `limit_per_parent` on a preload is `Rel::limit_per_parent(n)` inside `with(..)` (D1325, guide §352). Composes with `with(..)` preloads.
 
 ### 5.5 Polymorphic relations
 

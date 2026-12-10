@@ -1,6 +1,3 @@
-A child count loaded with the parent is `with_count` (§351); the newest `n` rows of each parent in one
-statement is `limit_per_parent` on the preload (§352).
-
 # Querying
 
 Maps to the Rails guide *Active Record Query Interface*, section by section.
@@ -896,10 +893,9 @@ for book in &books {
 # Ok(()) }
 ```
 
-Not built: Rails' `limit_per_parent` on an eager load (`with(R.limit_per(..))`) and a child
-count loaded with the parent (`with_count`). For the newest `n` rows of each parent in one
-statement use `Query::limit_per(partition, order, n)` on the child query; for counts use a
-counter cache (`counter_cache`).
+A child count loaded with the parent is `with_count` (§351); the newest `n` rows of each parent in one
+statement is `limit_per_parent` on the preload (§352). A counter cache (`counter_cache`) keeps the count in a
+column instead.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -8198,4 +8194,45 @@ Rails has no built-in `with_count` (it is `left_joins(:reviews).group(:id).selec
 cache); Laravel's `withCount` is the model. A count over a filtered subset of the children
 (`withCount(['reviews as x' => ..])`) is `rel.related_count_where(cond)` as a selected expression, not built into
 `with_count`. `tests/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
+SQLite and Postgres.
+
+## 352. `limit_per_parent`: the first `n` rows of each parent in one preload (AR, D1325)
+
+`Author::books.order_by(..).limit_per_parent(n)` inside `with(..)` loads at most `n` target rows for each
+parent (Rails 7.2 `limit_per_parent`, the "latest three comments of each post" preload). It stays one
+statement for the whole page of parents: the rows are numbered
+`ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY <the include's order>)` in a derived table and the
+numbers `<= n` are kept, which is portable to SQLite 3.25+ and Postgres. The order decides which `n` are the
+first; without an `order_by` the database picks.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let authors = Author::query()
+    .with(Author::books.order_by(Book::id.desc()).limit_per_parent(3)) // the newest three of each
+    .all(db).await?;                                                    // 2 statements
+
+for author in &authors {
+    println!("{}: {} recent books", author.last_name, author.books().len());
+}
+# Ok(()) }
+```
+
+It composes with the rest of the include: a `filter` is applied before the numbering, a `through` relation is
+numbered in its one joined statement (the owner key rides out of the derived table), and `.with(..)` under it
+loads the kept rows only. `with_count` beside it is not limited. A limited include is read, not joined: it is
+not available to `eager_load`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let books = Book::query()
+    .with(Book::reviews.order_by(Review::id.desc()).limit_per_parent(2).with(Review::customer))
+    .with_count(Book::reviews)          // the whole count, beside the last two reviews
+    .all(db).await?;
+# Ok(()) }
+```
+
+`Query::limit_per(partition, order, n)` (D1022) is the same window on a query of the child model itself.
+`tests/ar_limit_per_parent.rs` runs the behaviour and asserts the `ROW_NUMBER() OVER (PARTITION BY` statement on
 SQLite and Postgres.
