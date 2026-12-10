@@ -600,8 +600,257 @@ STEPS["G36"] = lambda do
   { small: small, max_balance: dec(Account.find_by!(book_id: book, code: "X-MAX").balance, 4) }
 end
 
+# --- G37-G43: concurrency and fault steps (PG-only ones are skipped on SQLite, see GAPS_concurrency.md)
+PG_ONLY = %w[G37 G38 G39 G42 G43].freeze
+
+class Gate
+  def initialize(n) = (@n = n; @count = 0; @m = Mutex.new; @cv = ConditionVariable.new)
+
+  def wait
+    @m.synchronize do
+      @count += 1
+      if @count >= @n then @cv.broadcast else @cv.wait(@m) while @count < @n end
+    end
+  end
+end
+
+# n threads released together, each on its own connection; returns the block results in order.
+def race(n)
+  gate = Gate.new(n)
+  threads = (0...n).map do |k|
+    Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do |c|
+        c.raw_connection.busy_handler { |i| sleep 0.002; i < 5000 } unless IS_PG
+        gate.wait
+        yield k
+      end
+    end
+  end
+  threads.map(&:value)
+end
+
+RETRYABLE = [ActiveRecord::SerializationFailure, ActiveRecord::Deadlocked,
+             ActiveRecord::StaleObjectError].freeze
+
+def with_retry(times)
+  attempt = 0
+  begin
+    yield attempt
+  rescue *RETRYABLE
+    attempt += 1
+    raise if attempt > times
+    sleep rand(1..20) / 1000.0
+    retry
+  end
+end
+
+def display_balance(book, code)
+  a = Account.find_by!(book_id: book, code: code)
+  dec(display(a.kind, a.balance), 4)
+end
+
+STEPS["G37"] = lambda do
+  book = book_id("acme-us")
+  outs = race(16) do |_|
+    (0...5).map do
+      with_retry(50) do
+        ActiveRecord::Base.transaction(isolation: :serializable) do
+          post(book, nil, "2026-03-01", "G37", [["W-BOB", d("10.00")], ["W-CAROL", d("-10.00")]])
+        end
+        "ok"
+      end
+    rescue ValidationError => e
+      raise unless e.message == "insufficient_funds"
+      "rejected"
+    end
+  end.flatten
+  { succeeded: outs.count("ok"), rejected: outs.count("rejected"),
+    bob: display_balance(book, "W-BOB"), carol: display_balance(book, "W-CAROL") }
+end
+
+STEPS["G38"] = lambda do
+  book = book_id("acme-us")
+  gate = Gate.new(2)
+  outs = race(2) do |k|
+    mine = k.zero? ? "W-JOINT-A" : "W-JOINT-B"
+    first = true
+    begin
+      with_retry(50) do
+        ActiveRecord::Base.transaction(isolation: :serializable) do
+          members = Account.where(book_id: book).where("code LIKE 'W-JOINT-%'").to_a
+          sum = members.sum { |a| display(a.kind, a.balance) }
+          if first
+            first = false
+            gate.wait
+          end
+          raise ValidationError, "insufficient_funds" if sum - d("150.00") < 0
+          post(book, nil, "2026-03-01", "G38", [[mine, d("150.00")], ["1000", d("-150.00")]])
+        end
+        "ok"
+      end
+    rescue ValidationError => e
+      raise unless e.message == "insufficient_funds"
+      "rejected"
+    end
+  end.sort
+  group = Account.where(book_id: book).where("code LIKE 'W-JOINT-%'").sum { |a| display(a.kind, a.balance) }
+  { outcomes: outs, group_sum: dec(group, 4) }
+end
+
+STEPS["G39"] = lambda do
+  book = book_id("acme-us")
+  gate = Gate.new(2)
+  race(2) do |k|
+    src, dst = k.zero? ? %w[W-ALICE W-CAROL] : %w[W-CAROL W-ALICE]
+    first = true
+    with_retry(5) do
+      ActiveRecord::Base.transaction do
+        Account.where(book_id: book, code: src).lock.first!
+        if first
+          first = false
+          gate.wait
+        end
+        Account.where(book_id: book, code: dst).lock.first!
+        post(book, nil, "2026-03-01", "G39", [[src, d("5.00")], [dst, d("-5.00")]])
+      end
+    end
+  end
+  { alice: display_balance(book, "W-ALICE"), carol: display_balance(book, "W-CAROL") }
+end
+
+STEPS["G40"] = lambda do
+  book = book_id("acme-us")
+  outs = race(8) do |_|
+    r = nil
+    4.times do
+      r = begin
+        _, created = ActiveRecord::Base.transaction do
+          post(book, "race-1", "2026-03-01", "G40", [["1000", d("10.00")], ["4000", d("-10.00")]])
+        end
+        created ? "created" : "existing"
+      rescue ActiveRecord::RecordNotUnique
+        nil
+      end
+      break if r
+    end
+    raise "race-1 never settled" unless r
+    r
+  end.sort
+  { outcomes: outs, journals: Journal.where(book_id: book, external_ref: "race-1").count,
+    cash_balance: dec(Account.find_by!(book_id: book, code: "1000").balance, 4) }
+end
+
+STEPS["G41"] = lambda do
+  book = book_id("acme-us")
+  outs = race(8) do |k|
+    ActiveRecord::Base.transaction do
+      a = Account.where(book_id: book, code: "W-BOB").lock.first!
+      avail = display(a.kind, a.balance) - active_holds(a.id).sum(0.to_d, &:amount)
+      raise ValidationError, "insufficient_funds" if avail < d("150.0000")
+      Hold.create!(reference: "race-#{k}", account_id: a.id, amount: d("150.0000"), status: "active",
+                   expires_at: NOW + 7 * 86_400)
+    end
+    "ok"
+  rescue ValidationError => e
+    raise unless e.message == "insufficient_funds"
+    "rejected"
+  end
+  bob = Account.find_by!(book_id: book, code: "W-BOB")
+  { succeeded: outs.count("ok"), rejected: outs.count("rejected"),
+    active_total: dec(active_holds(bob.id).sum(0.to_d, &:amount), 4) }
+end
+
+# A tiny TCP proxy that closes both sides when a client chunk contains "COMMIT" (not forwarded).
+def cut_proxy(target_url)
+  require "socket"
+  require "uri"
+  u = URI.parse(target_url)
+  server = TCPServer.new("127.0.0.1", 0)
+  armed = true
+  Thread.new do
+    loop do
+      client = server.accept
+      Thread.new do
+        up = TCPSocket.new(u.host || "127.0.0.1", u.port || 5432)
+        pump = lambda do |from, to, cut|
+          loop do
+            data = from.readpartial(16_384)
+            if cut && armed && data.include?("COMMIT")
+              client.close rescue nil
+              up.close rescue nil
+              break
+            end
+            to.write(data)
+          end
+        rescue StandardError
+          client.close rescue nil
+          up.close rescue nil
+        end
+        Thread.new { pump.call(up, client, false) }
+        pump.call(client, up, true)
+      rescue StandardError
+        client.close rescue nil
+      end
+    end
+  end
+  [server, server.addr[1]]
+end
+
+STEPS["G42"] = lambda do
+  book = book_id("acme-us")
+  by = ->(code) { Account.find_by!(book_id: book, code: code).balance }
+  before = [by.("1000"), by.("4000")]
+  server, port = cut_proxy(path)
+  via = path.sub(%r{@[^/]+/}, "@127.0.0.1:#{port}/") + "?sslmode=disable"
+  ActiveRecord::Base.establish_connection(url: via, pool: 1)
+  error =
+    begin
+      ActiveRecord::Base.transaction do
+        post(book, "cut-1", "2026-03-01", "G42", [["1000", d("1.00")], ["4000", d("-1.00")]])
+      end
+      nil
+    rescue ActiveRecord::ConnectionFailed, ActiveRecord::ConnectionNotEstablished,
+           ActiveRecord::StatementInvalid => e
+      warn "G42 #{e.class}: #{e.message[0, 120]}" if ENV["LEDGER_DEBUG"]
+      "connection_lost"
+    end
+  ActiveRecord::Base.connection_handler.clear_all_connections!
+  ar_connect(path)
+  server.close
+  journals = Journal.where(book_id: book, external_ref: "cut-1").to_a
+  after = [by.("1000"), by.("4000")]
+  all_or_nothing =
+    case journals.size
+    when 0 then after == before
+    when 1
+      Entry.where(journal_id: journals[0].id).count == 2 &&
+        after[0] == before[0] + d("1.00") && after[1] == before[1] - d("1.00")
+    else false
+    end
+  { error: error, all_or_nothing: all_or_nothing }
+end
+
+STEPS["G43"] = lambda do
+  book = book_id("acme-us")
+  report =
+    begin
+      ActiveRecord::Base.transaction do
+        ActiveRecord::Base.connection.execute("SET LOCAL statement_timeout = 1")
+        n = Entry.joins("INNER JOIN journals ON journals.id = entries.journal_id " \
+                        "INNER JOIN accounts ON accounts.id = entries.account_id " \
+                        "INNER JOIN entries e2 ON e2.account_id = entries.account_id")
+                 .where(journals: { book_id: book, status: "posted" }).count
+        { rows: n }
+      end
+    rescue ActiveRecord::QueryCanceled
+      { error: "statement_timeout" }
+    end
+  { report: report, after: Journal.count }
+end
+
 STEPS.each do |id, f|
   next unless wanted.empty? || wanted.include?(id)
+  next if !IS_PG && PG_ONLY.include?(id)
   travel_to(NOW)
   puts JSON.generate({ step: id, value: f.call })
 end

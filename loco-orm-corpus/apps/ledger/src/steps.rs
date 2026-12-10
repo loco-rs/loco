@@ -54,7 +54,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("G36", |db| Box::pin(g36(db))),
 ];
 
-fn dec(d: Decimal, scale: u32) -> String {
+pub(crate) fn dec(d: Decimal, scale: u32) -> String {
     format!(
         "{:.*}",
         scale as usize,
@@ -66,7 +66,7 @@ fn ts(t: Timestamp) -> String {
     t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()
 }
 
-fn day(s: &str) -> Date {
+pub(crate) fn day(s: &str) -> Date {
     Date::parse_from_str(s, "%Y-%m-%d").unwrap()
 }
 
@@ -80,7 +80,7 @@ macro_rules! posted {
     };
 }
 
-async fn book_id(db: &Db, slug: &str) -> i64 {
+pub(crate) async fn book_id(db: &Db, slug: &str) -> i64 {
     *Book::filter(Book::slug.eq(slug))
         .first(db)
         .await
@@ -104,7 +104,7 @@ fn z(v: Option<Decimal>) -> Decimal {
     v.unwrap_or(Decimal::ZERO)
 }
 
-fn display(kind: &str, v: Decimal) -> Decimal {
+pub(crate) fn display(kind: &str, v: Decimal) -> Decimal {
     if kind == "asset" || kind == "expense" {
         v
     } else {
@@ -517,7 +517,7 @@ async fn g15(db: &Db) -> Value {
     Value::Array(hs.iter().map(|h| json!({"reference": h.reference, "amount": dec(h.amount, 4), "expires_at": ts(h.expires_at)})).collect())
 }
 
-fn d(s: &str) -> Decimal {
+pub(crate) fn d(s: &str) -> Decimal {
     s.parse().unwrap()
 }
 
@@ -534,7 +534,7 @@ async fn post_tx(
         .await
 }
 
-fn post_error(e: PostError) -> Value {
+pub(crate) fn post_error(e: PostError) -> Value {
     match e {
         PostError::Validation(r) => json!({"error": format!("validation:{r}")}),
         PostError::Db(e) if e.is_unique_violation() => json!({"error": "unique_violation"}),
@@ -803,7 +803,7 @@ async fn g25(db: &Db) -> Value {
     json!({"jan": jan, "feb": feb})
 }
 
-async fn wallet<E: Executor>(db: &E, book: i64, code: &str) -> Account {
+pub(crate) async fn wallet<E: Executor>(db: &E, book: i64, code: &str) -> Account {
     Account::filter(Account::book_id.eq(book) & Account::code.eq(code))
         .first(db)
         .await
