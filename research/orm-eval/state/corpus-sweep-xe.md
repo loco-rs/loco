@@ -74,3 +74,26 @@ pg     messaging: 43 steps, 0 differences
 ```
 
 auditlog pg line is from the rerun after the PG server restart (first attempt failed on plpgsql.so).
+
+## New apps (D1836, D1854)
+
+| app | steps | sqlite diffs | pg diffs | what it covers | Loco fixes |
+|---|---|---|---|---|---|
+| franchise | 18 | 0 | 0 | composite PKs and FKs, query_constraints, has_many through a composite link, touch, insert_many / upsert_many | none; AR 8.1.4.1 raises on counter_cache over a composite FK and on `where(pk => [])`, left out |
+| catalog | 18 | 0 | 0 | STI 3 levels, polymorphic belongs_to / has_many as / through source_type, counters and touch chains | `sti(.., base = B)` so a subtype can declare `has_many(as = ..)` (xe_sti_morph_has_many) |
+| workflow | 18 | 0 | 0 | enums, lock_version, nested attributes, callback order, transactions, savepoints | nested entries honour `autosave(rel)`; `chain.dependents()`; destroy queues commit callbacks parent-first (xe_callback_order) |
+| migrations | 16 | open | open | 15 migrations + a redo, schema read back with shared SQL | see the migrations findings below |
+
+### migrations findings (D1854), not yet fixed
+
+Indexes (names and definitions), foreign key actions, change_column / default / null effects, rename_column and rename_table
+index renames, the redo of a reverted migration: all equal to ActiveRecord on PostgreSQL. What differs:
+
+1. Constraint names. Loco prefixes a given check name (`ck_posts_posts_views_nonneg`, Rails keeps `posts_views_nonneg`) and
+   names foreign keys `fk_<table>_<column>` where Rails 8.1 names them `fk_rails_<first 10 hex of sha256("<table>_<column>_fk")>`.
+   Bugs for any app that moves between the two (`remove_check_constraint name:` of a Rails-made database).
+2. PostgreSQL types: `bigint` primary key is an identity (Rails: `bigserial`, default `nextval(..)`), `timestamps` are
+   `timestamptz` (Rails `timestamp`), `json` is `jsonb`, `float` is `real` (Rails `double precision`), a decimal default `0` (Rails `0.0`).
+3. SQLite DDL: `loco_len_*` / `loco_range_*` CHECKs on every sized or integer column, `real` for `float`, `decimal(10, 2)`
+   spacing, default literals `1` / `0` for `TRUE` / `0.0`, `bigint` for a reference column where Rails writes `integer`.
+Items 2 and 3 are design decisions older than this unit; item 1 is a plain divergence.

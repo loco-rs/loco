@@ -189,7 +189,7 @@ def introspect
     v = if pg
       { cols: lines("SELECT column_name || '|' || data_type || '|' || COALESCE(CAST(character_maximum_length AS TEXT), '~') || '|' || COALESCE(CAST(numeric_precision AS TEXT), '~') || '|' || COALESCE(CAST(numeric_scale AS TEXT), '~') || '|' || COALESCE(CAST(datetime_precision AS TEXT), '~') || '|' || is_nullable || '|' || COALESCE(column_default, '~') FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '#{t}' ORDER BY ordinal_position"),
         idx: lines("SELECT indexname || '|' || indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = '#{t}' ORDER BY indexname"),
-        cons: lines("SELECT conname || '|' || contype || '|' || pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = ('public.' || '#{t}')::regclass ORDER BY conname") }
+        cons: lines("SELECT conname || '|' || CAST(contype AS TEXT) || '|' || pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = ('public.' || '#{t}')::regclass ORDER BY conname") }
     else
       { cols: lines("SELECT CAST(cid AS TEXT) || '|' || name || '|' || lower(type) || '|' || CAST(\"notnull\" AS TEXT) || '|' || COALESCE(dflt_value, '~') || '|' || CAST(pk AS TEXT) FROM pragma_table_info('#{t}') ORDER BY cid"),
         idx: lines("SELECT il.name || '|' || CAST(il.\"unique\" AS TEXT) || '|' || CAST(il.partial AS TEXT) || '|' || il.origin || '|' || COALESCE((SELECT sql FROM sqlite_master WHERE name = il.name), '~') FROM pragma_index_list('#{t}') il ORDER BY il.name").map { |l| norm(l) },

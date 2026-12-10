@@ -275,7 +275,7 @@ async fn introspect(db: &Db) -> Value {
             json!({
                 "cols": lines(db, &format!("SELECT column_name || '|' || data_type || '|' || COALESCE(CAST(character_maximum_length AS TEXT), '~') || '|' || COALESCE(CAST(numeric_precision AS TEXT), '~') || '|' || COALESCE(CAST(numeric_scale AS TEXT), '~') || '|' || COALESCE(CAST(datetime_precision AS TEXT), '~') || '|' || is_nullable || '|' || COALESCE(column_default, '~') FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{t}' ORDER BY ordinal_position")).await,
                 "idx": lines(db, &format!("SELECT indexname || '|' || indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = '{t}' ORDER BY indexname")).await,
-                "cons": lines(db, &format!("SELECT conname || '|' || contype || '|' || pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = ('public.' || '{t}')::regclass ORDER BY conname")).await,
+                "cons": lines(db, &format!("SELECT conname || '|' || CAST(contype AS TEXT) || '|' || pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = ('public.' || '{t}')::regclass ORDER BY conname")).await,
             })
         } else {
             json!({
