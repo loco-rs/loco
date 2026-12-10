@@ -1,0 +1,717 @@
+{
+  "file": "test/cases/adapters/postgresql/transaction_nested_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/transaction_nested_test.rb::ActiveRecord::PostgresqlTransactionNestedTest#test_SerializationFailure_inside_nested_SavepointTransaction_is_recoverable",
+      "class": "ActiveRecord::PostgresqlTransactionNestedTest",
+      "name": "test_SerializationFailure_inside_nested_SavepointTransaction_is_recoverable",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 102,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::SerializationFailure"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::SerializationFailure",
+            "message": "PG::TRSerializationFailure: ERROR:  could not serialize access due to read/write dependencies among transactions\nDETAIL:  Reason code: Canceled on conflict out to pivot 273923, during read.\nHINT:  The transaction might succeed if retried.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"samples\"",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"bits\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"samples\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"bits\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN ISOLATION LEVEL SERIALIZABLE",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"samples\" SET \"value\" = $1",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Update All",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "BEGIN ISOLATION LEVEL SERIALIZABLE",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"bits\".* FROM \"bits\" LIMIT $1",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Bit Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Create",
+              "binds": [
+                3
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"samples\" SET \"value\" = $1",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Update All",
+              "binds": [
+                4
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        },
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            2
+          ],
+          "value": [
+            2
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "INSERT INTO \"bits\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Bit Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"samples\".\"value\" FROM \"samples\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Pluck"
+            }
+          ]
+        },
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1
+          ],
+          "value": [
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"bits\".\"value\" FROM \"bits\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Bit Pluck"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/postgresql/transaction_nested_test.rb::ActiveRecord::PostgresqlTransactionNestedTest#test_deadlock_inside_nested_SavepointTransaction_is_recoverable",
+      "class": "ActiveRecord::PostgresqlTransactionNestedTest",
+      "name": "test_deadlock_inside_nested_SavepointTransaction_is_recoverable",
+      "line": 166,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 167,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"samples\"",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"bits\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"samples\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"bits\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Create",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"bits\".* FROM \"bits\" LIMIT $1",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Bit Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"bits\".* FROM \"bits\" LIMIT $1",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Bit Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"samples\" SET \"value\" = $1 WHERE \"samples\".\"id\" = $2",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Update",
+              "binds": [
+                4,
+                2
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"samples\" SET \"value\" = $1 WHERE \"samples\".\"id\" = $2",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Update",
+              "binds": [
+                3,
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"samples\" SET \"value\" = $1 WHERE \"samples\".\"id\" = $2",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Update",
+              "binds": [
+                10,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"samples\" SET \"value\" = $1 WHERE \"samples\".\"id\" = $2",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Update",
+              "binds": [
+                10,
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 210,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 167,
+          "expected": [
+            10,
+            10
+          ],
+          "value": [
+            10,
+            10
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"samples\".\"value\" FROM \"samples\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Pluck"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 14
+    },
+    {
+      "id": "test/cases/adapters/postgresql/transaction_nested_test.rb::ActiveRecord::PostgresqlTransactionNestedTest#test_deadlock_raises_Deadlocked_inside_nested_SavepointTransaction",
+      "class": "ActiveRecord::PostgresqlTransactionNestedTest",
+      "name": "test_deadlock_raises_Deadlocked_inside_nested_SavepointTransaction",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 126,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Deadlocked"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Deadlocked",
+            "message": "PG::TRDeadlockDetected: ERROR:  deadlock detected\nDETAIL:  Process 9445 waits for ShareLock on transaction 271142; blocked by process 9454.\nProcess 9454 waits for ShareLock on transaction 271145; blocked by process 9445.\nHINT:  See server log for query details.\nCONTEXT:  while updating tuple (0,2) in relation \"samples\"\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"samples\"",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"bits\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"samples\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"bits\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Create",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Create",
+              "binds": [
+                2
+              ]
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"bits\".* FROM \"bits\" LIMIT $1",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Bit Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"bits\".* FROM \"bits\" LIMIT $1",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Bit Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Load",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "SELECT \"samples\".* FROM \"samples\" WHERE \"samples\".\"id\" = $1 LIMIT $2 FOR UPDATE",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Load",
+              "binds": [
+                1,
+                1
+              ]
+            },
+            {
+              "sql": "UPDATE \"samples\" SET \"value\" = $1 WHERE \"samples\".\"id\" = $2",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Update",
+              "binds": [
+                1,
+                2
+              ]
+            },
+            {
+              "sql": "UPDATE \"samples\" SET \"value\" = $1 WHERE \"samples\".\"id\" = $2",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Update",
+              "binds": [
+                2,
+                1
+              ]
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 126,
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 14
+    },
+    {
+      "id": "test/cases/adapters/postgresql/transaction_nested_test.rb::ActiveRecord::PostgresqlTransactionNestedTest#test_unserializable_transaction_raises_SerializationFailure_inside_nested_SavepointTransaction",
+      "class": "ActiveRecord::PostgresqlTransactionNestedTest",
+      "name": "test_unserializable_transaction_raises_SerializationFailure_inside_nested_SavepointTransaction",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::SerializationFailure"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::SerializationFailure",
+            "message": "PG::TRSerializationFailure: ERROR:  could not serialize access due to read/write dependencies among transactions\nDETAIL:  Reason code: Canceled on identification as a pivot, during commit attempt.\nHINT:  The transaction might succeed if retried.\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"samples\"",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"bits\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"samples\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"bits\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN ISOLATION LEVEL SERIALIZABLE",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"bits\".* FROM \"bits\" LIMIT $1",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Bit Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "BEGIN ISOLATION LEVEL SERIALIZABLE",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"bits\".* FROM \"bits\" LIMIT $1",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Bit Load",
+              "binds": [
+                1
+              ]
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT SUM(\"samples\".\"value\") FROM \"samples\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Sum"
+            },
+            {
+              "sql": "SELECT SUM(\"samples\".\"value\") FROM \"samples\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Sum"
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "INSERT INTO \"samples\" (\"value\") VALUES ($1) RETURNING \"id\"",
+              "name": "ActiveRecord::PostgresqlTransactionNestedTest::Sample Create",
+              "binds": [
+                0
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 30
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

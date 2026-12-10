@@ -1,0 +1,1131 @@
+{
+  "file": "test/cases/adapters/postgresql/serial_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::PostgresqlBigSerialTest#test_bigserial_column",
+      "class": "PostgresqlBigSerialTest",
+      "name": "test_bigserial_column",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_big_serials\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_big_serials\" (\"id\" bigserial primary key, \"seq\" bigserial, \"serials_id\" bigint DEFAULT nextval('postgresql_big_serials_id_seq'))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bigint",
+          "value": "bigint",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "serial?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::PostgresqlBigSerialTest#test_not_bigserial_column",
+      "class": "PostgresqlBigSerialTest",
+      "name": "test_not_bigserial_column",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_big_serials\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_big_serials\" (\"id\" bigserial primary key, \"seq\" bigserial, \"serials_id\" bigint DEFAULT nextval('postgresql_big_serials_id_seq'))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bigint",
+          "value": "bigint",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "serial?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::PostgresqlBigSerialTest#test_schema_dump_with_not_bigserial",
+      "class": "PostgresqlBigSerialTest",
+      "name": "test_schema_dump_with_not_bigserial",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.bigint\\s+\"serials_id\",\\s+default: -> \\{ \"nextval\\('postgresql_big_serials_id_seq'::regclass\\)\" \\}$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_big_serials\", force: :cascade do |t|\n    t.bigserial \"seq\", null: false\n    t.bigint \"serials_id\", default: -> { \"nextval('postgresql_big_serials_id_seq'::regclass)\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1043
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_big_serials\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_big_serials\" (\"id\" bigserial primary key, \"seq\" bigserial, \"serials_id\" bigint DEFAULT nextval('postgresql_big_serials_id_seq'))",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 21
+    },
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::PostgresqlBigSerialTest#test_schema_dump_with_shorthand",
+      "class": "PostgresqlBigSerialTest",
+      "name": "test_schema_dump_with_shorthand",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.bigserial\\s+\"seq\",\\s+null: false$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_big_serials\", force: :cascade do |t|\n    t.bigserial \"seq\", null: false\n    t.bigint \"serials_id\", default: -> { \"nextval('postgresql_big_serials_id_seq'::regclass)\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1008
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_big_serials\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_big_serials\" (\"id\" bigserial primary key, \"seq\" bigserial, \"serials_id\" bigint DEFAULT nextval('postgresql_big_serials_id_seq'))",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 21
+    },
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::PostgresqlSerialTest#test_not_serial_column",
+      "class": "PostgresqlSerialTest",
+      "name": "test_not_serial_column",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_serials\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_serials\" (\"id\" bigserial primary key, \"seq\" serial, \"serials_id\" integer DEFAULT nextval('postgresql_serials_id_seq'))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "integer",
+          "value": "integer",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "serial?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::PostgresqlSerialTest#test_schema_dump_with_not_serial",
+      "class": "PostgresqlSerialTest",
+      "name": "test_schema_dump_with_not_serial",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.integer\\s+\"serials_id\",\\s+default: -> \\{ \"nextval\\('postgresql_serials_id_seq'::regclass\\)\" \\}$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_serials\", force: :cascade do |t|\n    t.serial \"seq\", null: false\n    t.integer \"serials_id\", default: -> { \"nextval('postgresql_serials_id_seq'::regclass)\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1036
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_serials\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_serials\" (\"id\" bigserial primary key, \"seq\" serial, \"serials_id\" integer DEFAULT nextval('postgresql_serials_id_seq'))",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 21
+    },
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::PostgresqlSerialTest#test_schema_dump_with_shorthand",
+      "class": "PostgresqlSerialTest",
+      "name": "test_schema_dump_with_shorthand",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.serial\\s+\"seq\",\\s+null: false$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"postgresql_serials\", force: :cascade do |t|\n    t.serial \"seq\", null: false\n    t.integer \"serials_id\", default: -> { \"nextval('postgresql_serials_id_seq'::regclass)\" }\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1004
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_serials\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_serials\" (\"id\" bigserial primary key, \"seq\" serial, \"serials_id\" integer DEFAULT nextval('postgresql_serials_id_seq'))",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 21
+    },
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::PostgresqlSerialTest#test_serial_column",
+      "class": "PostgresqlSerialTest",
+      "name": "test_serial_column",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"postgresql_serials\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"postgresql_serials\" (\"id\" bigserial primary key, \"seq\" serial, \"serials_id\" integer DEFAULT nextval('postgresql_serials_id_seq'))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "integer",
+          "value": "integer",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "serial?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::SequenceNameDetectionTestCases::CollidedSequenceNameTest#test_schema_dump_with_collided_sequence_name",
+      "class": "SequenceNameDetectionTestCases::CollidedSequenceNameTest",
+      "name": "test_schema_dump_with_collided_sequence_name",
+      "line": 118,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.serial\\s+\"bar_id\",\\s+null: false$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"foo\", force: :cascade do |t|\n    t.serial \"bar_id\", null: false\n    t.bigserial \"bar_baz_id\", null: false\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 989
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"foo_bar\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"foo_bar\" (\"id\" bigserial primary key, \"baz_id\" serial)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"foo\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"foo\" (\"id\" bigserial primary key, \"bar_id\" serial, \"bar_baz_id\" bigserial)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.bigserial\\s+\"bar_baz_id\",\\s+null: false$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"foo\", force: :cascade do |t|\n    t.serial \"bar_id\", null: false\n    t.bigserial \"bar_baz_id\", null: false\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1024
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::SequenceNameDetectionTestCases::CollidedSequenceNameTest#test_serial_columns",
+      "class": "SequenceNameDetectionTestCases::CollidedSequenceNameTest",
+      "name": "test_serial_columns",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 112,
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"foo_bar\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"foo_bar\" (\"id\" bigserial primary key, \"baz_id\" serial)",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"foo\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"foo\" (\"id\" bigserial primary key, \"bar_id\" serial, \"bar_baz_id\" bigserial)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 112,
+          "expected": "serial?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 113,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 112,
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 114,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 112,
+          "expected": "serial?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 113,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 112,
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 114,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 112,
+          "expected": "serial?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::SequenceNameDetectionTestCases::LongerSequenceNameDetectionTest#test_schema_dump_with_long_table_name",
+      "class": "SequenceNameDetectionTestCases::LongerSequenceNameDetectionTest",
+      "name": "test_schema_dump_with_long_table_name",
+      "line": 149,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "create_table \"long_table_name_to_test_sequence_name_detection_for_serial_cols\", force: :cascade"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"long_table_name_to_test_sequence_name_detection_for_serial_cols\", force: :cascade do |t|\n    t.serial \"seq\", null: false\n    t.bigserial \"bigseq\", null: false\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 942
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"long_table_name_to_test_sequence_name_detection_for_serial_cols\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"long_table_name_to_test_sequence_name_detection_for_serial_cols\" (\"id\" bigserial primary key, \"seq\" serial, \"bigseq\" bigserial)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.serial\\s+\"seq\",\\s+null: false$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"long_table_name_to_test_sequence_name_detection_for_serial_cols\", force: :cascade do |t|\n    t.serial \"seq\", null: false\n    t.bigserial \"bigseq\", null: false\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1049
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.bigserial\\s+\"bigseq\",\\s+null: false$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"long_table_name_to_test_sequence_name_detection_for_serial_cols\", force: :cascade do |t|\n    t.serial \"seq\", null: false\n    t.bigserial \"bigseq\", null: false\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 1081
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/postgresql/serial_test.rb::SequenceNameDetectionTestCases::LongerSequenceNameDetectionTest#test_serial_columns",
+      "class": "SequenceNameDetectionTestCases::LongerSequenceNameDetectionTest",
+      "name": "test_serial_columns",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 143,
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"long_table_name_to_test_sequence_name_detection_for_serial_cols\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"long_table_name_to_test_sequence_name_detection_for_serial_cols\" (\"id\" bigserial primary key, \"seq\" serial, \"bigseq\" bigserial)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 143,
+          "expected": "serial?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 144,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 143,
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 145,
+          "occurrence": 1,
+          "kind": "assert_predicate",
+          "at": 143,
+          "expected": "serial?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 144,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 143,
+          "expected": {
+            "__sym": "integer"
+          },
+          "value": {
+            "__sym": "integer"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 145,
+          "occurrence": 2,
+          "kind": "assert_predicate",
+          "at": 143,
+          "expected": "serial?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

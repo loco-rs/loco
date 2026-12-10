@@ -157,3 +157,4 @@ Units push and send "REVIEW <sha>". The coordinator runs a Sonnet review and rep
 | XL | session_01GMTETiyyjZFKe2t7PsNaMd | fixes the verify 127 association/persistence/querying failures | claude/orm-unit-xl |
 | XM | session_01GMTEThkRsboNoDm6XZom4f | builds encryption | claude/orm-unit-xm |
 | XN | session_01GMTETicgpSrY2wkMzxDKGh | builds fixtures and pool config | claude/orm-unit-xn |
+| XO | session_01GMTETfqdbJeanjNxPwzJLx | Rails fixtures tests (second half) and pool idle-age tracking | claude/orm-unit-xo |

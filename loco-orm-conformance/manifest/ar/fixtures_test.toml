@@ -119,7 +119,7 @@ area = "fixtures"
 ruby = "test_broken_yaml_exception"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_create_fixtures"
@@ -128,7 +128,7 @@ area = "fixtures"
 ruby = "test_create_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_multiple_clean_fixtures"
@@ -146,7 +146,7 @@ area = "fixtures"
 ruby = "test_create_symbol_fixtures"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_attributes"
@@ -155,7 +155,7 @@ area = "fixtures"
 ruby = "test_attributes"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_no_args_returns_all"
@@ -164,7 +164,7 @@ area = "fixtures"
 ruby = "test_no_args_returns_all"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_no_args_record_returns_all_without_array"
@@ -173,7 +173,7 @@ area = "fixtures"
 ruby = "test_no_args_record_returns_all_without_array"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_nil_raises"
@@ -211,7 +211,7 @@ area = "fixtures"
 ruby = "test_insert_with_datetime"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_insert_with_default_function"
@@ -229,7 +229,7 @@ area = "fixtures"
 ruby = "test_insert_with_default_value"
 class = "FixturesTest"
 kind = "def"
-status = "deferred(fixtures)"
+status = "port"
 
 [[test]]
 id = "fixtures__test_logger_level_invariant"

@@ -1,0 +1,664 @@
+{
+  "file": "test/cases/base_prevent_writes_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/base_prevent_writes_test.rb::BasePreventWritesTest#test_an_empty_transaction_does_not_raise_if_preventing_writes",
+      "class": "BasePreventWritesTest",
+      "name": "test_an_empty_transaction_does_not_raise_if_preventing_writes",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "at": 59,
+          "expected": {
+            "args": [
+              2
+            ],
+            "include_schema": true
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/base_prevent_writes_test.rb::BasePreventWritesTest#test_an_explain_query_does_not_raise_if_preventing_writes",
+      "class": "BasePreventWritesTest",
+      "name": "test_an_explain_query_does_not_raise_if_preventing_writes",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "at": 53,
+          "expected": {
+            "args": [
+              2
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 2
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bluejay"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"name\" = ?",
+              "name": "Bird Load",
+              "binds": [
+                "Bluejay"
+              ]
+            },
+            {
+              "sql": "EXPLAIN QUERY PLAN SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"name\" = ?",
+              "name": "EXPLAIN"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/base_prevent_writes_test.rb::BasePreventWritesTest#test_creating_a_record_raises_if_preventing_writes",
+      "class": "BasePreventWritesTest",
+      "name": "test_creating_a_record_raises_if_preventing_writes",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 9,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ReadOnlyError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ReadOnlyError",
+            "message": "Write query attempted while in readonly mode: INSERT INTO \"birds\" (\"name\") VALUES (?) RETURNING \"id\""
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 9,
+          "expected": {
+            "__regexp": "\\AWrite query attempted while in readonly mode: INSERT "
+          },
+          "value": "Write query attempted while in readonly mode: INSERT INTO \"birds\" (\"name\") VALUES (?) RETURNING \"id\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/base_prevent_writes_test.rb::BasePreventWritesTest#test_current_preventing_writes",
+      "class": "BasePreventWritesTest",
+      "name": "test_current_preventing_writes",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 91,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/base_prevent_writes_test.rb::BasePreventWritesTest#test_deleting_a_record_raises_if_preventing_writes",
+      "class": "BasePreventWritesTest",
+      "name": "test_deleting_a_record_raises_if_preventing_writes",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 33,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ReadOnlyError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ReadOnlyError",
+            "message": "Write query attempted while in readonly mode: DELETE FROM \"birds\" WHERE \"birds\".\"id\" = ?"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bluejay"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 33,
+          "expected": {
+            "__regexp": "\\AWrite query attempted while in readonly mode: DELETE "
+          },
+          "value": "Write query attempted while in readonly mode: DELETE FROM \"birds\" WHERE \"birds\".\"id\" = ?",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/base_prevent_writes_test.rb::BasePreventWritesTest#test_preventing_writes_applies_to_all_connections_in_block",
+      "class": "BasePreventWritesTest",
+      "name": "test_preventing_writes_applies_to_all_connections_in_block",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 69,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ReadOnlyError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ReadOnlyError",
+            "message": "Write query attempted while in readonly mode: INSERT INTO \"birds\" (\"name\") VALUES (?) RETURNING \"id\""
+          },
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": {
+                "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute_equal",
+              "value": {
+                "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+              }
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 69,
+          "expected": {
+            "__regexp": "\\AWrite query attempted while in readonly mode: INSERT "
+          },
+          "value": "Write query attempted while in readonly mode: INSERT INTO \"birds\" (\"name\") VALUES (?) RETURNING \"id\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 79,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ReadOnlyError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ReadOnlyError",
+            "message": "Write query attempted while in readonly mode: INSERT INTO \"professors\" (\"name\") VALUES (?) RETURNING \"id\""
+          },
+          "inner": [
+            {
+              "kind": "refute_equal",
+              "value": {
+                "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+              }
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+                "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 79,
+          "expected": {
+            "__regexp": "\\AWrite query attempted while in readonly mode: INSERT "
+          },
+          "value": "Write query attempted while in readonly mode: INSERT INTO \"professors\" (\"name\") VALUES (?) RETURNING \"id\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/base_prevent_writes_test.rb::BasePreventWritesTest#test_selecting_a_record_does_not_raise_if_preventing_writes",
+      "class": "BasePreventWritesTest",
+      "name": "test_selecting_a_record_does_not_raise_if_preventing_writes",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 45,
+          "expected": {
+            "__record": "Bird",
+            "attributes": {
+              "id": 1,
+              "name": "Bluejay",
+              "color": null,
+              "pirate_id": null
+            }
+          },
+          "value": {
+            "__record": "Bird",
+            "attributes": {
+              "id": 1,
+              "name": "Bluejay",
+              "color": null,
+              "pirate_id": null
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bluejay"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"birds\".* FROM \"birds\" WHERE \"birds\".\"name\" = ? ORDER BY \"birds\".\"id\" DESC LIMIT ?",
+              "name": "Bird Load",
+              "binds": [
+                "Bluejay",
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/base_prevent_writes_test.rb::BasePreventWritesTest#test_updating_a_record_raises_if_preventing_writes",
+      "class": "BasePreventWritesTest",
+      "name": "test_updating_a_record_raises_if_preventing_writes",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 21,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ReadOnlyError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ReadOnlyError",
+            "message": "Write query attempted while in readonly mode: UPDATE \"birds\" SET \"name\" = ? WHERE \"birds\".\"id\" = ?"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"birds\" (\"name\") VALUES (?) RETURNING \"id\"",
+              "name": "Bird Create",
+              "binds": [
+                "Bluejay"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 21,
+          "expected": {
+            "__regexp": "\\AWrite query attempted while in readonly mode: UPDATE "
+          },
+          "value": "Write query attempted while in readonly mode: UPDATE \"birds\" SET \"name\" = ? WHERE \"birds\".\"id\" = ?",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 5
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

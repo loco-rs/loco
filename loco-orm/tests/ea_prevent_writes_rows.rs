@@ -1,7 +1,7 @@
 //! Rails `adapter_prevent_writes_test` rows not pinned elsewhere (unit EA, D1961): comments in
 //! front of a statement do not change whether it reads or writes, a read-only comment keyword
 //! inside a comment does not make an insert a read, a CTE read passes, and a SQLite file opened
-//! with `read_only(true)` refuses writes as `Error::ReadOnly` while the default opens writable.
+//! with `read_only(true)` refuses writes as a database error (`SQLite3::ReadOnlyException`) while the default opens writable.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::prelude::*;
@@ -136,7 +136,8 @@ async fn sqlite_read_only_option_true_false_and_unspecified() {
         "DELETE FROM ea_pw_rows",
     ] {
         let out = raw::execute(sql).run(&ro).await;
-        assert!(matches!(out, Err(Error::ReadOnly { .. })), "{sql}: {out:?}");
+        // Rails: `StatementInvalid` (`SQLite3::ReadOnlyException`), not `ReadOnlyError`.
+        assert!(matches!(out, Err(Error::Database(_))), "{sql}: {out:?}");
     }
     drop(ro);
     let _ = std::fs::remove_dir_all(&dir);
