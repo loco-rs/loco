@@ -560,6 +560,24 @@ pub(super) fn get_array_nullable(
     })
 }
 
+/// A `timestamptz`, or a plain `timestamp` read as UTC (Rails `default_timezone = :utc`; `t.timestamps`
+/// is a `timestamp` unless `datetime_type` says otherwise, D1861).
+pub(super) fn get_timestamp(row: &PgRow, index: usize) -> Result<Option<Timestamp>> {
+    use sqlx::{TypeInfo, ValueRef};
+    let plain = row
+        .try_get_raw(index)
+        .map(|v| v.type_info().name() == "TIMESTAMP")
+        .unwrap_or(false);
+    if plain {
+        return row
+            .try_get::<Option<NaiveDateTime>, _>(index)
+            .map(|v| v.map(|n| n.and_utc()))
+            .map_err(|e| fail(index, e));
+    }
+    row.try_get::<Option<Timestamp>, _>(index)
+        .map_err(|e| fail(index, e))
+}
+
 macro_rules! exact {
     ($($name:ident -> $t:ty;)+) => {
         $(
@@ -577,7 +595,6 @@ exact! {
     get_f64 -> f64;
     get_string -> String;
     get_bytes -> Vec<u8>;
-    get_timestamp -> Timestamp;
     get_naive_datetime -> NaiveDateTime;
     get_date -> Date;
     get_time -> Time;

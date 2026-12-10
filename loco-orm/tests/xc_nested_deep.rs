@@ -3,6 +3,7 @@
 //! at each), saved with the owner in one transaction, errors filed with both positions.
 //! SQLite always, PostgreSQL when `ORM_PG_URL` is set.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+#![recursion_limit = "512"]
 
 use loco_orm::prelude::*;
 use loco_orm::{raw, Graph, NestedMany};

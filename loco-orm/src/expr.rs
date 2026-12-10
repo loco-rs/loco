@@ -75,7 +75,30 @@ impl<S, T: SqlType, N: Nullability> IntoExpr for Expr<S, T, N> {
 /// A boolean condition over scope `S`.
 pub struct Cond<S> {
     node: Node,
+    /// `where.associated` / `where.missing` (D1891): what a `filter` turns into a join. `node` is always the
+    /// whole condition as `EXISTS` (what every other use reads); this says which `AND`ed part Rails joins.
+    lifted: Option<Lifted>,
     _marker: PhantomData<fn() -> S>,
+}
+
+/// An association condition Rails writes as a join (`joins(:a).where.not(a: { id: nil })`,
+/// `left_outer_joins(:a).where(a: { id: nil })`): the join, then the test on the joined table.
+#[derive(Clone)]
+#[doc(hidden)]
+pub struct Lift {
+    /// Join the relation's chain (`INNER`, or `LEFT` when `true`); answers the target's name in the query.
+    pub(crate) push: fn(&mut crate::ast::SelectAst, bool) -> &'static str,
+    /// The target's column the join compares: `IS NULL` for `missing`, `IS NOT NULL` for `associated`.
+    pub(crate) column: &'static str,
+    pub(crate) missing: bool,
+}
+
+/// The `AND`ed parts of a [`Cond`] a join replaces, and the rest.
+#[derive(Clone)]
+#[doc(hidden)]
+pub struct Lifted {
+    pub(crate) parts: Vec<Lift>,
+    pub(crate) rest: Node,
 }
 
 impl<S> Cond<S> {
@@ -83,6 +106,20 @@ impl<S> Cond<S> {
     pub(crate) fn from_node(node: Node) -> Self {
         Self {
             node,
+            lifted: None,
+            _marker: PhantomData,
+        }
+    }
+
+    /// A condition `filter` writes as a join, and every other use as `node` (an `EXISTS`).
+    #[must_use]
+    pub(crate) fn lifting(node: Node, lift: Lift) -> Self {
+        Self {
+            node,
+            lifted: Some(Lifted {
+                parts: vec![lift],
+                rest: Node::Const(true),
+            }),
             _marker: PhantomData,
         }
     }
@@ -90,6 +127,15 @@ impl<S> Cond<S> {
     #[must_use]
     pub(crate) fn node(self) -> Node {
         self.node
+    }
+
+    /// The condition split for `filter`: what stays a `WHERE`, and what becomes a join.
+    #[must_use]
+    pub(crate) fn parts(self) -> (Node, Vec<Lift>) {
+        match self.lifted {
+            Some(l) => (l.rest, l.parts),
+            None => (self.node, Vec::new()),
+        }
     }
 
     /// A condition every row satisfies.
@@ -132,7 +178,9 @@ impl<S> Cond<S> {
 
 impl<S> Clone for Cond<S> {
     fn clone(&self) -> Self {
-        Self::from_node(self.node.clone())
+        let mut cond = Self::from_node(self.node.clone());
+        cond.lifted = self.lifted.clone();
+        cond
     }
 }
 
@@ -154,7 +202,21 @@ where
 {
     type Output = Cond<Union<A, B>>;
     fn bitand(self, rhs: Cond<B>) -> Self::Output {
-        Cond::from_node(self.node.and(rhs.node))
+        let node = self.node.clone().and(rhs.node.clone());
+        let lifted = if self.lifted.is_some() || rhs.lifted.is_some() {
+            let (ln, mut lp) = self.parts();
+            let (rn, rp) = rhs.parts();
+            lp.extend(rp);
+            Some(Lifted {
+                parts: lp,
+                rest: ln.and(rn),
+            })
+        } else {
+            None
+        };
+        let mut cond = Cond::from_node(node);
+        cond.lifted = lifted;
+        cond
     }
 }
 
@@ -187,9 +249,14 @@ impl<S> Not for Cond<S> {
     note = "a condition is built from a column constant: `Post::title.eq(\"x\")`, `Post::views.gt(5)`, combined with `&`, `|` and `!` (Rails `where(\"title = 'x'\")` has no text form)",
     note = "for SQL you must write by hand, `raw::condition(..)` is the explicit way"
 )]
-pub trait IntoCond<S, I> {
+pub trait IntoCond<S, I>: Sized {
     #[doc(hidden)]
     fn into_cond_node(self) -> Node;
+    /// The condition with the association tests a `filter` joins split off (D1891).
+    #[doc(hidden)]
+    fn into_cond_parts(self) -> (Node, Vec<Lift>) {
+        (self.into_cond_node(), Vec::new())
+    }
 }
 
 /// Witness for `Option<Cond<_>>`.
@@ -199,6 +266,9 @@ pub struct Maybe<I>(PhantomData<fn() -> I>);
 impl<S, I, T: Within<S, I>> IntoCond<S, I> for Cond<T> {
     fn into_cond_node(self) -> Node {
         self.node
+    }
+    fn into_cond_parts(self) -> (Node, Vec<Lift>) {
+        self.parts()
     }
 }
 

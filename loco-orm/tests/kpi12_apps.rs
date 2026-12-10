@@ -138,6 +138,106 @@ fn app_social() {
 }
 
 #[test]
+fn app_auction() {
+    app("auction", true);
+}
+
+#[test]
+fn app_auditlog() {
+    app("auditlog", true);
+}
+
+#[test]
+fn app_billing() {
+    app("billing", true);
+}
+
+#[test]
+fn app_clinic() {
+    app("clinic", true);
+}
+
+#[test]
+fn app_conference() {
+    app("conference", true);
+}
+
+#[test]
+fn app_fleet() {
+    app("fleet", true);
+}
+
+#[test]
+fn app_inventory() {
+    app("inventory", true);
+}
+
+#[test]
+fn app_library() {
+    app("library", true);
+}
+
+#[test]
+fn app_listings() {
+    app("listings", true);
+}
+
+#[test]
+fn app_lms() {
+    app("lms", true);
+}
+
+#[test]
+fn app_logistics() {
+    app("logistics", true);
+}
+
+#[test]
+fn app_medrecords() {
+    app("medrecords", true);
+}
+
+#[test]
+fn app_franchise() {
+    app("franchise", true);
+}
+
+#[test]
+fn app_catalog() {
+    app("catalog", true);
+}
+
+#[test]
+fn app_workflow() {
+    app("workflow", true);
+}
+
+#[test]
+fn app_migrations() {
+    app("migrations", true);
+}
+
+#[test]
+fn app_whereassoc() {
+    app("whereassoc", true);
+}
+
+#[test]
+fn app_findcreate() {
+    app("findcreate", true);
+}
+
+#[test]
+fn app_attrassign() {
+    app("attrassign", true);
+}
+
+#[test]
+fn app_throughx() {
+    app("throughx", true);
+}
+
+#[test]
 fn app_newsdesk() {
     app("newsdesk", true);
 }

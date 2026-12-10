@@ -89,7 +89,7 @@ pub use integration::{
     parameterize, truncate_words, CacheFormat, CacheKey, CacheStamp, KeyedRows, ParamText, ToParam,
 };
 pub use model::{bind_is_blank, secure_token, SecureToken};
-pub use password::{password, Passwords, SecurePassword};
+pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePassword};
 pub mod locale;
 pub mod messages;
 pub mod types;
@@ -119,8 +119,9 @@ pub use exec::{
     DeprecationMode, Dialect, Executor, Expiry, ExplainRegistry, FixedClock, InTransaction,
     InstantiationEvent, MessageVerifier, MessageVerifiers, NoTouch, Operation, PreventWrites,
     Primary, Purpose, QueuesCommit, Replica, Role, RoleDb, Savepoint, SessionValue, Signing,
-    StatementEvent, Suppressed, SystemClock, Transact, Transaction, TransactionEvent,
-    TransactionHandle, TransactionKind, TransactionOutcome, TransactionState,
+    StatementEvent, StrictLoadingAction, StrictLoadingEvent, Suppressed, SystemClock, Transact,
+    Transaction, TransactionEvent, TransactionHandle, TransactionKind, TransactionOutcome,
+    TransactionState,
 };
 pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
@@ -272,20 +273,20 @@ pub mod __private {
         Declared, DeclaredStrict, Habtm, Here, Hop, HopScope, Include, InfoInverseOf, Inverse,
         InverseOf, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet,
         LoadedRow, Many, MarkHead, MarkSet, MarkUnders, MorphLoaded, MorphProbe, MorphProbeSub,
-        MorphTarget, MorphVariant, MorphView, MorphWith, NPlusOneMark, NoInverse, One, OptionalOne,
-        PolymorphicInverse, Preload, Reached, Reflected, RelColumn, Relation, RelationInfo,
-        SameSet, Seeded, SingleCard, StrictMark, There, ThroughScope, Under, UnderSet, ViaKeyed,
-        ViaNone, With, WithCount,
+        MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith, NoInverse, One, OptionalOne,
+        PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn, Relation,
+        RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, StrictMark, There, ThroughScope,
+        Under, UnderSet, ViaKeyed, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;
     pub use crate::model::{bind_is_blank, secure_token, SecureToken};
-    pub use crate::model::{related_of, related_through_of, related_unscoped_of};
+    pub use crate::model::{related_of, related_through_of, related_unscoped_of, NPlusOneRecord};
     pub use crate::model::{
         require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow, Keyed,
         Model, Morph, MorphTo, Op, OptionalMorph, Ordered, SoftDelete, Writable,
     };
-    pub use crate::password::SecurePassword;
+    pub use crate::password::{ResetsPassword, SecurePassword};
     pub use crate::query::LazyReads;
     pub use crate::query::Lockable;
     pub use crate::query::Readonly;

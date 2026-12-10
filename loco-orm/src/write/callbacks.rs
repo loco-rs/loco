@@ -2,9 +2,10 @@
 //!
 //! A model that declares `#[model(callbacks)]` may also register a chain from
 //! [`Callbacks::callbacks`](crate::model::Callbacks::callbacks). Every point takes any number of
-//! callbacks; they run in the order they were registered, except `after_commit` /
-//! `after_rollback`, which run in reverse (Rails' default; [`Chain::commit_in_definition_order`]
-//! turns that off). A callback halts the write by returning `Err` (`Error::aborted` is
+//! callbacks; they run in the order they were registered, and so do `after_commit` /
+//! `after_rollback` (Rails 8.1's `run_after_transaction_callbacks_in_order_defined`, true in a new
+//! app: `ConnectOptions::run_after_transaction_callbacks_in_order_defined(false)` or
+//! [`Chain::commit_in_reverse_order`] restore ActiveRecord's own reverse order). A callback halts the write by returning `Err` (`Error::aborted` is
 //! Rails' `throw :abort`); no later callback runs and no statement is sent.
 //!
 //! The order of one save, as in Rails: `before_validation`, the rules and `validate`
@@ -175,6 +176,8 @@ enum Step {
     Kids(usize),
     Around(usize),
     After(usize),
+    /// Where `dependents()` stood: the `dependent` cascades run here (D1836).
+    Dependents,
 }
 
 /// The callbacks of one model, built once by [`Callbacks::callbacks`](crate::model::Callbacks::callbacks).
@@ -203,7 +206,7 @@ pub struct Chain<M: Model> {
     before_commit: Vec<(Vec<Op>, Settled<M>)>,
     after_commit: Vec<(Vec<Op>, Settled<M>)>,
     after_rollback: Vec<(Vec<Op>, Settled<M>)>,
-    commit_in_order: bool,
+    commit_in_order: Option<bool>,
     /// Names of callbacks (`Chain::name`): `(point, index in that point's list, name)`.
     names: Vec<(&'static str, usize, &'static str)>,
     /// Callbacks a subtype took from its base (`Chain::inherit`): `(point, name, switch)`;
@@ -278,7 +281,7 @@ impl<M: Model> Default for Chain<M> {
             before_commit: Vec::new(),
             after_commit: Vec::new(),
             after_rollback: Vec::new(),
-            commit_in_order: false,
+            commit_in_order: None,
             names: Vec::new(),
             inherited: Vec::new(),
             hooks_before_dependents: false,
@@ -324,6 +327,17 @@ impl<M: Model> Chain<M> {
         self
     }
 
+    /// Where the `dependent` cascades of the relations run among the `before_destroy` callbacks (D1836).
+    ///
+    /// Rails registers `has_many :tasks, dependent: :destroy` as a `before_destroy` callback at the
+    /// position the association is declared: a `before_destroy` registered before this call runs
+    /// before the dependents are destroyed, one registered after it runs after them. Without the
+    /// marker the cascade runs before every `before_destroy` callback (D1925).
+    pub fn dependents(&mut self) -> &mut Self {
+        self.destroy_order.push(Step::Dependents);
+        self
+    }
+
     /// `before_*(prepend: true)`, `around_*(prepend: true)` and `validate(prepend: true)`: what `register` adds
     /// goes in front of everything registered so far, in the order it is written inside `register`
     /// (two `prepend: true` statements in Rails put the later one first; call `prepend` twice for that).
@@ -350,6 +364,7 @@ impl<M: Model> Chain<M> {
                     Step::Around(i) => Step::Around(i + by[1]),
                     Step::After(i) => Step::After(i + by[2]),
                     Step::Kids(i) => Step::Kids(i + kids),
+                    Step::Dependents => Step::Dependents,
                 })
                 .collect()
         };
@@ -764,7 +779,8 @@ impl<M: Model> Chain<M> {
         self
     }
 
-    /// `after_commit`, for every write: the order is the reverse of the registration.
+    /// `after_commit`, for every write: in the order written (the pool's
+    /// `run_after_transaction_callbacks_in_order_defined`, default true).
     pub fn after_commit(&mut self, callback: impl Fn(&M, Op) + Send + Sync + 'static) -> &mut Self {
         self.try_after_commit(move |row, op| {
             callback(row, op);
@@ -855,10 +871,17 @@ impl<M: Model> Chain<M> {
         self
     }
 
-    /// Rails' `run_after_transaction_callbacks_in_order_defined`: commit and rollback
-    /// callbacks run in the order they were registered instead of the reverse.
+    /// Commit and rollback callbacks of this model run in the order they were registered,
+    /// whatever the pool's `run_after_transaction_callbacks_in_order_defined` says.
     pub const fn commit_in_definition_order(&mut self) -> &mut Self {
-        self.commit_in_order = true;
+        self.commit_in_order = Some(true);
+        self
+    }
+
+    /// Commit and rollback callbacks of this model run in reverse of the order they were
+    /// registered (ActiveRecord's own default), whatever the pool's setting says.
+    pub const fn commit_in_reverse_order(&mut self) -> &mut Self {
+        self.commit_in_order = Some(false);
         self
     }
 }
@@ -1106,7 +1129,7 @@ impl<M: Model> Chain<M> {
                 Step::Before(i) => self.before_save[i](draft)?,
                 Step::Kids(i) => self.before_save_kids[i](draft, &mut pending.built)?,
                 Step::Around(i) => pending.save[i] = Some(self.around_save[i](draft)?),
-                Step::After(_) => {}
+                Step::After(_) | Step::Dependents => {}
             }
         }
         if op == Op::Create {
@@ -1115,7 +1138,7 @@ impl<M: Model> Chain<M> {
                     Step::Before(i) => self.before_create[i](draft)?,
                     Step::Kids(i) => self.before_create_kids[i](draft, &mut pending.built)?,
                     Step::Around(i) => pending.write.push(Some(self.around_create[i](draft)?)),
-                    Step::After(_) => {}
+                    Step::After(_) | Step::Dependents => {}
                 }
             }
         } else {
@@ -1123,7 +1146,7 @@ impl<M: Model> Chain<M> {
                 match *step {
                     Step::Before(i) => self.before_update[i](draft)?,
                     Step::Around(i) => pending.write.push(Some(self.around_update[i](draft)?)),
-                    Step::Kids(_) | Step::After(_) => {}
+                    Step::Kids(_) | Step::After(_) | Step::Dependents => {}
                 }
             }
         }
@@ -1180,7 +1203,7 @@ impl<M: Model> Chain<M> {
                     }
                 }
                 Step::After(i) => self.after_save[i](row, &saved)?,
-                Step::Before(_) | Step::Kids(_) => {}
+                Step::Before(_) | Step::Kids(_) | Step::Dependents => {}
             }
         }
         Ok(())
@@ -1205,20 +1228,70 @@ impl<M: Model> Chain<M> {
         pending
             .write
             .resize_with(self.around_destroy.len(), || None);
-        for step in &self.destroy_order {
+        self.run_destroy_steps(&self.destroy_order, row, by_association, &mut pending)?;
+        Ok(pending)
+    }
+
+    /// Where `dependents()` was written among the destroy callbacks, if it was.
+    pub(crate) fn dependents_mark(&self) -> Option<usize> {
+        self.destroy_order
+            .iter()
+            .position(|step| matches!(step, Step::Dependents))
+    }
+
+    /// The destroy callbacks before the `dependents()` marker at `at`; what they began is handed on.
+    pub(crate) fn before_destroy_until(
+        &self,
+        row: &M,
+        by_association: bool,
+        at: usize,
+    ) -> Result<Staged<M>> {
+        let mut pending = Staged::none();
+        pending
+            .write
+            .resize_with(self.around_destroy.len(), || None);
+        self.run_destroy_steps(&self.destroy_order[..at], row, by_association, &mut pending)?;
+        Ok(pending)
+    }
+
+    /// The destroy callbacks after the marker at `at`, continuing `pending` from [`before_destroy_until`](Self::before_destroy_until).
+    pub(crate) fn begin_destroy_from(
+        &self,
+        row: &M,
+        by_association: bool,
+        at: usize,
+        mut pending: Staged<M>,
+    ) -> Result<Staged<M>> {
+        self.run_destroy_steps(
+            &self.destroy_order[at + 1..],
+            row,
+            by_association,
+            &mut pending,
+        )?;
+        Ok(pending)
+    }
+
+    fn run_destroy_steps(
+        &self,
+        steps: &[Step],
+        row: &M,
+        by_association: bool,
+        pending: &mut Staged<M>,
+    ) -> Result<()> {
+        for step in steps {
             let began = match *step {
                 Step::Before(i) => self.before_destroy[i](row, by_association),
                 Step::Around(i) => {
                     self.around_destroy[i](row).map(|finish| pending.write[i] = Some(finish))
                 }
-                Step::Kids(_) | Step::After(_) => Ok(()),
+                Step::Kids(_) | Step::After(_) | Step::Dependents => Ok(()),
             };
             if let Err(error) = began {
-                self.unwind_destroy(&mut pending);
+                self.unwind_destroy(pending);
                 return Err(error);
             }
         }
-        Ok(pending)
+        Ok(())
     }
 
     /// The after halves of the destroy arounds that began, innermost first, with no deleted row.
@@ -1242,20 +1315,20 @@ impl<M: Model> Chain<M> {
                     }
                 }
                 Step::After(i) => self.after_destroy[i](row)?,
-                Step::Before(_) | Step::Kids(_) => {}
+                Step::Before(_) | Step::Kids(_) | Step::Dependents => {}
             }
         }
         Ok(())
     }
 
     #[doc(hidden)]
-    pub fn __committed(&self, row: &M, op: Op) -> Result<()> {
-        self.settled(&self.after_commit, row, op)
+    pub fn __committed(&self, row: &M, op: Op, in_order: bool) -> Result<()> {
+        self.settled(&self.after_commit, row, op, in_order)
     }
 
     #[doc(hidden)]
-    pub fn __rolled_back(&self, row: &M, op: Op) -> Result<()> {
-        self.settled(&self.after_rollback, row, op)
+    pub fn __rolled_back(&self, row: &M, op: Op, in_order: bool) -> Result<()> {
+        self.settled(&self.after_rollback, row, op, in_order)
     }
 
     #[doc(hidden)]
@@ -1269,7 +1342,13 @@ impl<M: Model> Chain<M> {
     }
 
     /// Run the list in Rails' order. The first error stops the chain.
-    fn settled(&self, list: &[(Vec<Op>, Settled<M>)], row: &M, op: Op) -> Result<()> {
+    fn settled(
+        &self,
+        list: &[(Vec<Op>, Settled<M>)],
+        row: &M,
+        op: Op,
+        in_order: bool,
+    ) -> Result<()> {
         let run = |(on, callback): &(Vec<Op>, Settled<M>)| {
             if on.is_empty() || on.contains(&op) {
                 callback(row, op)
@@ -1277,7 +1356,7 @@ impl<M: Model> Chain<M> {
                 Ok(())
             }
         };
-        if self.commit_in_order {
+        if self.commit_in_order.unwrap_or(in_order) {
             list.iter().try_for_each(run)
         } else {
             list.iter().rev().try_for_each(run)

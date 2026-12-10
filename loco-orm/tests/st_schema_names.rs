@@ -135,7 +135,7 @@ async fn check_name_after_rename(db: Db) {
         .find(|t| t.name == "st_kid2")
         .unwrap();
     let names: Vec<String> = t.checks.iter().filter_map(|k| k.name.clone()).collect();
-    assert!(names.iter().any(|n| n == "ck_st_kid2_pos"), "{names:?}");
+    assert!(names.iter().any(|n| n == "pos"), "{names:?}");
 }
 
 #[tokio::test]

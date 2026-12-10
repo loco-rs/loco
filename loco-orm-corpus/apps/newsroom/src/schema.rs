@@ -46,7 +46,7 @@ impl Change for CreateNewsroom {
             t.id();
             t.big_integer("article_id");
             t.integer("number");
-            t.json("diff");
+            t.jsonb("diff");
             t.timestamp("created_at");
             t.unique(&["article_id", "number"][..]).name("ux_revisions");
             t.foreign_key("article_id", "articles", "id");

@@ -742,7 +742,7 @@ async fn json_shared_test_cases__test_change_table_supports_json() {
     let mut m = table().await;
     m.apply(|s| {
         s.change_table("json_data_type", |t| {
-            t.json("users").null();
+            t.jsonb("users").null();
         });
     })
     .await
@@ -1042,7 +1042,7 @@ async fn json_shared_test_cases__test_schema_dumping() {
         .await
         .unwrap_or_else(|e| panic!("dump: {e}"))
         .render();
-    // `t.json "settings"` is `t.json("settings")` in the migration DSL (`jsonb` is `json` there).
+    // `t.json "settings"` is `t.jsonb("settings")` in the migration DSL (`jsonb` is `json` there).
     check_match("L45", &out, r#"t\.json\("settings"\)"#);
 }
 

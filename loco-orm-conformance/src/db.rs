@@ -452,6 +452,9 @@ fn statements(script: &str) -> impl Iterator<Item = &str> {
 // ---- SQLite -----------------------------------------------------------------------
 
 fn with_clock(options: ConnectOptions, clock: &ClockChoice) -> ConnectOptions {
+    // The Rails test suite runs with ActiveRecord's own default (false): commit callbacks run in
+    // reverse. A Loco pool defaults to the new-app value (true), so the suite says it (D2108).
+    let options = options.run_after_transaction_callbacks_in_order_defined(false);
     match clock {
         ClockChoice::System => options,
         ClockChoice::At(at) => options.clock(FixedClock(*at)),
@@ -622,9 +625,13 @@ async fn postgres_private(id: &str) -> (Db, String) {
     }
     .await;
     made.unwrap_or_else(|e| panic!("oracle: cannot clone the template for {id}: {e}"));
-    let db = Db::connect_with(ConnectOptions::new(pg_url(&name, "")).max_connections(2))
-        .await
-        .unwrap_or_else(|e| panic!("oracle: cannot connect to {name}: {e}"));
+    let db = Db::connect_with(
+        ConnectOptions::new(pg_url(&name, ""))
+            .max_connections(2)
+            .run_after_transaction_callbacks_in_order_defined(false),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("oracle: cannot connect to {name}: {e}"));
     (db, name)
 }
 

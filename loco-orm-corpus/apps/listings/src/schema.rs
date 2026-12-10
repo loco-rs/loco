@@ -49,7 +49,7 @@ impl Change for CreateListings {
             t.id();
             t.string("owner").limit(32);
             t.string("name").limit(64);
-            t.json("criteria");
+            t.jsonb("criteria");
             t.timestamp("created_at");
             t.unique(&["owner", "name"][..]);
         });

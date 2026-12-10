@@ -193,9 +193,14 @@ impl TableNames {
                 e.table = t(e.table);
                 DdlOp::RemoveExclusion(e)
             }
-            DdlOp::SetTableComment { table, comment } => DdlOp::SetTableComment {
+            DdlOp::SetTableComment {
+                table,
+                comment,
+                alter,
+            } => DdlOp::SetTableComment {
                 table: t(table),
                 comment,
+                alter,
             },
             DdlOp::SetColumnComment {
                 table,
