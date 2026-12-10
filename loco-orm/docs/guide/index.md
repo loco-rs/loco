@@ -359,12 +359,12 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 519 | [Reflection round trip (RF, D978)](connections-and-schema.md#519-reflection-round-trip-rf-d978) | connections-and-schema |
 | 520 | [Numericality options and the order of validation errors (XF, D1850)](callbacks-and-validations.md#520-numericality-options-and-the-order-of-validation-errors-xf-d1850) | callbacks-and-validations |
 | 521 | [Another stored text for a variant: `#[also("..")]` (XF, D1872)](models-and-types.md#521-another-stored-text-for-a-variant-also-xf-d1872) | models-and-types |
-| 522 | [Lossy plaintext, SQLite pragma values (XB, D1833)](querying.md#522-lossy-plaintext-sqlite-pragma-values-xb-d1833) | querying |
-| 523 | [A ledger of text versions (XA, D1832)](querying.md#523-a-ledger-of-text-versions-xa-d1832) | querying |
-| 524 | [Association corpus findings: guild, estate, archive (XI, D1841)](querying.md#524-association-corpus-findings-guild-estate-archive-xi-d1841) | querying |
-| 525 | [Time-zone-aware attributes (XG, D1838)](querying.md#525-time-zone-aware-attributes-xg-d1838) | querying |
-| 526 | [The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)](querying.md#526-the-column-cache-columnshash-resetcolumninformation-dump-xg-d1906) | querying |
-| 527 | [Association extensions through the proxy, `size` of any collection (XG, D1927)](querying.md#527-association-extensions-through-the-proxy-size-of-any-collection-xg-d1927) | querying |
+| 522 | [Lossy plaintext, SQLite pragma values (XB, D1833)](encryption.md#522-lossy-plaintext-sqlite-pragma-values-xb-d1833) | encryption |
+| 523 | [A ledger of text versions (XA, D1832)](connections-and-schema.md#523-a-ledger-of-text-versions-xa-d1832) | connections-and-schema |
+| 524 | [Association corpus findings: guild, estate, archive (XI, D1841)](associations-loading.md#524-association-corpus-findings-guild-estate-archive-xi-d1841) | associations-loading |
+| 525 | [Time-zone-aware attributes (XG, D1838)](models-and-types.md#525-time-zone-aware-attributes-xg-d1838) | models-and-types |
+| 526 | [The column cache: `columns_hash`, `reset_column_information`, dump (XG, D1906)](connections-and-schema.md#526-the-column-cache-columnshash-resetcolumninformation-dump-xg-d1906) | connections-and-schema |
+| 527 | [Association extensions through the proxy, `size` of any collection (XG, D1927)](associations-loading.md#527-association-extensions-through-the-proxy-size-of-any-collection-xg-d1927) | associations-loading |
 | 528 | [Query-log tags on COMMIT and ROLLBACK (XB, D1941)](connections-and-schema.md#528-query-log-tags-on-commit-and-rollback-xb-d1941) | connections-and-schema |
 | 529 | [update_attribute, toggle!, increment! (XB, D1932)](writes.md#529-update_attribute-toggle-increment-xb-d1932) | writes |
 | 530 | [Blank secure tokens (XB, D2100)](models-and-types.md#530-blank-secure-tokens-xb-d2100) | models-and-types |
@@ -420,3 +420,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 
 | 568 | [Decimals: projections take the column's scale, `numericality` takes a `Decimal` (XI, D2804)](models-and-types.md#568-decimals-projections-take-the-columns-scale-numericality-takes-a-decimal-xi-d2804) | models-and-types |
 | 569 | [A `has_one` dependent acts only on a row that exists (XC, D2210)](associations-loading.md#569-a-hasone-dependent-acts-only-on-a-row-that-exists-xc-d2210) | associations-loading |
+| 570 | [`allow_nil`, `allow_blank` and `strict` beside the rules of a field (XI, D2805)](callbacks-and-validations.md#570-allow_nil-allow_blank-and-strict-beside-the-rules-of-a-field-xi-d2805) | callbacks-and-validations |

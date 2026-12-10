@@ -11,8 +11,8 @@ area = "misc"
 ruby = "test_super_before_filter_attributes"
 class = "InheritedTest"
 kind = "def"
-status = "deferred(filter-attributes-inherit)"
-decision = "D800"
+status = "port"
+decision = "D3202"
 tags = ["d575:was:na(R09)"]
 
 [[test]]
@@ -22,6 +22,6 @@ area = "misc"
 ruby = "test_super_after_filter_attributes"
 class = "InheritedTest"
 kind = "def"
-status = "deferred(filter-attributes-inherit)"
-decision = "D800"
+status = "port"
+decision = "D3202"
 tags = ["d575:was:na(R09)"]

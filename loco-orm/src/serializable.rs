@@ -128,6 +128,8 @@ struct Spec2 {
     methods: Vec<(String, MethodFn)>,
     /// The inheritance column of the level's model, left out by default.
     hidden: Option<&'static str>,
+    /// The model's columns in table order: the key order of the object (Rails `attribute_names`).
+    columns: Vec<&'static str>,
 }
 
 impl<M: Model> Default for Spec<M> {
@@ -201,6 +203,7 @@ impl<M: Model> Spec<M> {
             include: self.include,
             methods: self.methods,
             hidden: M::__sti_default().map(|(column, _)| column),
+            columns: M::COLUMNS.iter().map(|c| c.name).collect(),
         }
     }
 }
@@ -457,6 +460,26 @@ fn filter(node: &mut Node, spec: &Spec2) {
                 let included = spec.include.iter().any(|(rel, _)| *rel == unquoted);
                 !(included && matches!(value, Node::Scalar(s) if s == "null"))
             });
+            // Rails lists the keys in `only` order when `only` is given, else in the table's column
+            // order (`attribute_names`), whatever order the struct declares its fields in. An
+            // included relation keeps its place after the columns.
+            let rank = |key: &str| -> usize {
+                let name = key.trim_matches('"');
+                // Included relations come last, in the order `include:` named them.
+                if let Some(at) = spec.include.iter().position(|(rel, _)| *rel == name) {
+                    return usize::MAX / 2 + at;
+                }
+                let order: &[&str] = if spec.only.is_empty() {
+                    &spec.columns
+                } else {
+                    &spec.only
+                };
+                order
+                    .iter()
+                    .position(|c| *c == name)
+                    .unwrap_or(usize::MAX / 4)
+            };
+            entries.sort_by_key(|(key, _)| rank(key));
             insert_at_includes(entries, &spec.include, computed);
         }
         Node::Scalar(_) => {}

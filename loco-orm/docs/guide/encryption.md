@@ -622,3 +622,44 @@ Three things to know when the column text must equal Rails':
 - Table names and `through` source names use a port of Active Support's inflector (D1119): `Diagnosis` reads `diagnoses`, `courses` reads `course`, `person` is `people`, `equipment` and `series` stay as they are. The rules are Rails' own, in Rails' order, tested against its `inflector_test_cases`; a name Rails would inflect differently is a bug.
 
 Encrypted values compare equal as plaintext only: the stored ciphertext differs from Rails' because the keys are derived with HKDF, not PBKDF2.
+
+## 522. Lossy plaintext, SQLite pragma values (XB, D1833)
+
+`Encrypted::<S>::from_utf8_lossy(bytes)` builds an encrypted value from bytes that may not be UTF-8:
+invalid sequences become `U+FFFD` before the value is encrypted, which is Rails'
+`forced_encoding_for_deterministic_encryption` (`"Hello \x93\xfa".b` reads back as `"Hello ��"`).
+Rust strings carry no encoding tag, so keeping or forcing a tag has no counterpart.
+
+```rust,ignore
+let book = Book::new()
+    .name(Some(Encrypted::<Det>::from_utf8_lossy(b"Hello \x93\xfa")))
+    .create(&db)
+    .await?;
+```
+
+`ConnectOptions::pragma` checks the values Rails' `SQLite3::Pragmas` setters refuse: `journal_mode` must be
+one of `delete`, `truncate`, `persist`, `memory`, `wal`, `off` (`unrecognized journal_mode false`),
+`synchronous` one of `off`, `normal`, `full`, `extra`, `0`..`3`, and `journal_size_limit`, `mmap_size`
+and `cache_size` an integer. Anything else is `Error::Configuration` when the pool opens.
+
+Every `#[db_enum]` also names its variants by label (Rails' enum keys): `EnumLabels::LABELS`, `State::Archived.label()` is
+`"archived"`, `State::from_label("archived")`. A text or native enum's label is its stored text; an integer or float enum's is the
+`snake_case` variant name. `validate::enum_label::<Review>(Some("bogus"))` is `validate: true`: `Err(ErrorKind::Inclusion)` for text that
+names no variant, where Rails' plain assignment raises `ArgumentError` (`from_label` returning `None`).
+
+`expr::avg_distinct_decimal(col)` is `distinct.average(:col)` of an integer or decimal column as a `Decimal` (`avg_decimal` without
+`distinct`). A SQLite `REAL` read as a `Decimal` keeps 16 significant digits, truncated, like Ruby's `Float#to_d`.
+
+`ExplainOptions` is Rails' `relation.explain(:analyze, :buffers)` / `explain("FORMAT JSON")`: `ExplainOptions::new().analyze().buffers()`, `.json()` or `.word("COSTS OFF")`.
+`Query::explain_with(db, &options)` sends `EXPLAIN (ANALYZE, BUFFERS) <sql>` on PostgreSQL and ignores the options on SQLite (Rails' SQLite adapter does too: `EXPLAIN for:`). For a read that
+sends several statements (`with(..)`, `count`, `first`), collect them on a registry and `explain_collected_with(&registry, db, &options)` writes one `EXPLAIN` entry per statement.
+
+A `#[column(generated)]` field keeps the value the record was loaded with when it is updated (Rails shows the new generated value only after `reload`), and after an insert it reads NULL on SQLite
+(Rails' SQLite adapter does not read it back); PostgreSQL returns it. `Model::find` reads the current value.
+
+On SQLite a `Time` column is stored as Rails writes it, `2000-01-01 12:34:56.789000` (no fraction when the microseconds are zero), so a database both ORMs share reads the same; a bare `12:34:56` written earlier still reads.
+
+`Model::new_from(&record).title("Copy")` changes a required column of the copy (a later setter replaces the copied value). A model with a `#[lock_version]` column starts a new record at version 0, as Rails'
+`column_defaults` does. `becomes_as_changes` also works from a base row whose discriminator is NULL (`kind_change` reads `(None, Some(kind))`).
+
+An aggregate over a limited relation follows Rails: `limit(n)` for n above zero still aggregates every row, but `limit(0)` or any `offset` leaves no row, so `sum` is zero and `maximum`, `minimum` and `average` are `None`. `count` is different: it counts the limited relation (a subquery). Keyset pages are an ordinary `filter(id.gt(last)).order_by(id).limit(n)`; `in_batches(of)` takes `.start`, `.finish` and `.order(BatchOrder::Desc)`, and a limit on the query bounds the total.

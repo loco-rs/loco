@@ -9,7 +9,8 @@ recorded in `oracle/traces/`. A port never writes an expected value by hand.
 
 - **Binary:** one per area: `tests/<area>/main.rs`. The areas are
   `arel associations callbacks migrations persistence querying transactions
-  validations`.
+  validations` and `adapters` (D2909: `adapter_test.rb`, `adapters/postgresql/*`, `adapters/sqlite3/*`, modules named
+  `postgresql__<file>`, `sqlite3__<file>`, `adapter_test`).
 - **Module:** one per Rails file, named after the manifest id prefix. For
   example, `calculations_test.rb` has ids `calculations__…`, so its module is
   `mod calculations`. Before its first port a module is declared inline as
