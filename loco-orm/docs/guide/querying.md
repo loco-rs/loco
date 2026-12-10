@@ -9807,3 +9807,14 @@ tie-stable paging, duplicate values, arrays and database defaults. Known differe
 enforce `varchar(n)` (`#[validate(length(max = n))]` works on both); SQLite refuses NaN as a NOT NULL
 violation; a U+0000 character is rejected on PostgreSQL only; default NULL ordering differs, so use
 `nulls_first` / `nulls_last` to be portable.
+
+### 339.4 Sizes and structures across dialects (CM, D1710)
+
+`kpi12_sshape` runs 27 tests on SQLite and PostgreSQL: empty, single, 1e5 and 1e6 rows (streamed), bulk
+sizes and duplicates in a batch, `IN` lists past the bind limit (single keys chunk; composite keys do
+not yet), integer, string, uuid, composite and keyless tables, page boundaries, preload fan-out, an
+unknown polymorphic type, a 50-deep self-referencing tree (recursive CTE and preload agree), eager
+depth (statements are 1 + relations x depths, not one per node), soft-deleted rows under aggregates,
+paging, joins and unique indexes, a 119-column model, schema drift under `check_schema`, and DDL on
+populated tables. The SQLite migrator refuses to rebuild a table that a raw `execute()` changed
+(`Error::Unsupported`), so order raw triggers after column rebuilds.

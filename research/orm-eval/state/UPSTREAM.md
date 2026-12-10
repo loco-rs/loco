@@ -20,3 +20,7 @@ the released version) → `checked-upstream` (searched upstream issues/PRs and m
 
 ## CM D1709: SQLite integer overflow clamps
 - `update_all` with `n + 1` at i64::MAX (or `n - 1` at i64::MIN) returns Ok and stores the clamped bound; PG returns `ValueOutOfRange`. `sum` past i64 returns `Some(i64::MAX)` on SQLite with no error (`kpi12_sval::s_int_overflow`, `// BUG:` comments).
+
+## CM D1710: shape findings (ours)
+- Composite-key `find_many` / `filter_keys` are not chunked past the bind limit (SQLite "too many SQL variables", PG 65536 arguments); single-key `in_list` chunks fine.
+- SQLite `check_schema` reports `NullabilityMismatch` on `id INTEGER PRIMARY KEY AUTOINCREMENT` with no explicit NOT NULL.
