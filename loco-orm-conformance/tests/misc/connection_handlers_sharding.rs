@@ -81,8 +81,11 @@ async fn connection_adapters__connection_handlers_sharding_db__test_can_swap_rol
         .prohibit_shard_swapping()
         .role(Role::Reading);
     // `assert_nothing_raised`: the block returns nil.
-    reg.route(BASE, &scope).expect("a role swap is allowed");
-    check("L387", &None::<bool>);
+    let returned: Option<bool> = reg
+        .route(BASE, &scope)
+        .map(|_| None)
+        .expect("a role swap is allowed");
+    check("L387", &returned);
 }
 
 #[tokio::test]
