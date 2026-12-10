@@ -534,7 +534,8 @@ fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::V
         Err(Error::Validation(errors)) => Err(errors),
         _ => Ok(()),
     };
-    if let (Some(chain), Ok(())) = (chain, &outcome) {
+    // Rails runs `after_validation` whether or not the rules passed (D1118).
+    if let Some(chain) = chain {
         let _ = chain.run_after_validation(draft, op);
     }
     outcome
@@ -555,9 +556,14 @@ async fn validation_phase<M: Model, E: Executor>(draft: &mut Draft<'_, M>, db: &
     if let Some(chain) = chain {
         chain.run_before_validation(draft, op)?;
     }
-    check_all::<M, E>(draft, db).await?;
+    let checked = check_all::<M, E>(draft, db).await;
+    // Rails runs `after_validation` whether or not the rules passed (D1118); a failed rule still wins.
     if let Some(chain) = chain {
-        chain.run_after_validation(draft, op)?;
+        let after = chain.run_after_validation(draft, op);
+        checked?;
+        after?;
+    } else {
+        checked?;
     }
     Ok(())
 }

@@ -2129,3 +2129,4 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D1115 | SX | structure-dump audit: all 24 rows covered by ST structure.rs and its tests; no gap, no new API | decisions/D1115.md |
 | D1116 | SX | KPI17 stockroom corpus round: I01..I10 0 diffs on SQLite and PG, no loco-orm defect | decisions/D1116.md |
 | D1117 | SX | insert_many with mixed keys stays lenient: unset column is DEFAULT per row, test on SQLite and PG | decisions/D1117.md |
+| D1118 | SX | KPI17 medrecords app 0 diffs SQLite+PG; fixes: -sis plurals (diagnoses), after_validation runs on failed rules | decisions/D1118.md |

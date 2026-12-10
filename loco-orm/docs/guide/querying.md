@@ -8516,3 +8516,15 @@ The `stockroom` corpus app (locations tree, items with an enum kind, a decimal p
 Return types to remember: `ntile` and `first_value` are `i32`, `sum` is `Option` (a CTE column that holds it is `Option<i64>`), `avg` is `f64` while `avg_decimal` is `Decimal`, and `Decimal * i32` needs the `cast::<Decimal, _>(qty)` first. Rails' `insert_all` stamps `created_at` with the database clock, so a test that fixes the time passes the stamps itself.
 
 **`insert_many` with rows that set different columns (D1117).** The rows of one call need not set the same columns. A column a row leaves unset takes the database `DEFAULT` for that row alone (`NotSet` becomes `DEFAULT`, not NULL and not the neighbour's value); a column a row sets to `None` is NULL. So `[new().code("a"), new().code("b").note("x"), new().code("d").note(None)]` stores the column default, `"x"` and NULL. `.returning(tx)` hands back the stored rows in input order with the defaults filled in. ActiveRecord's `insert_all` refuses such a list ("All objects being inserted must have the same keys"), so a Ruby twin gives every row every key. The behaviour is tested on SQLite and PostgreSQL in `tests/sx_insert_many_default.rs`.
+
+## 454. STI, encrypted columns, counters and callbacks together (SX, D1118)
+
+The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table, sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(unique)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
+
+Three things to know when the column text must equal Rails':
+
+- `#[db_enum(text)]` stores the `snake_case` variant name. An STI column that holds `Patient` needs `#[stored("Patient")]` on the variant.
+- `after_validation` runs whether or not the rules passed, as in Rails; the validation error is still what the write returns.
+- Names ending `-sis` pluralize as `-ses` (`Diagnosis` reads `diagnoses`), as in Rails.
+
+Encrypted values compare equal as plaintext only: the stored ciphertext differs from Rails' because the keys are derived with HKDF, not PBKDF2.
