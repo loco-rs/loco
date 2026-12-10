@@ -937,7 +937,7 @@ impl<'a, M: Model> Draft<'a, M> {
                         .and_then(|at| self.record.and_then(|r| r.__binds().into_iter().nth(at)));
                     !stored
                         .as_ref()
-                        .is_some_and(|s| crate::write::same_bind(s, bind))
+                        .is_some_and(|s| crate::write::same_value::<M>(name, s, bind))
                 }
                 Some(_) => true,
             },

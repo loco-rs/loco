@@ -7990,6 +7990,19 @@ column seals the current value afresh; it does not return the ciphertext already
 `EncryptedRecord` is in the prelude.
 
 
+**Binary columns.** `Option<EncryptedBytes<S>>` on a `bytea`/`blob` column encrypts raw bytes (the
+stored value is the JSON message as bytes, as in Rails). `Option<EncryptedJson<T, S>>` encrypts a
+serialized value (`serialize :logo, coder: JSON` + `encrypts :logo`): `T` is written as JSON and the
+JSON is encrypted. Both honour `previous` schemes and `support_unencrypted_data`; neither appears in
+`encrypted_attributes()` or `encrypt`/`decrypt` (those read text columns).
+
+**Defaults.** `#[column(default)]` is the database's default, so it is stored as plain text and read
+back through `support_unencrypted_data`. For Rails' app-side default (the default is encrypted on
+insert) use `#[column(generate = untitled)]` with `fn untitled() -> Encrypted<Det>`.
+
+**Changes.** Dirty tracking compares encrypted columns by plaintext: writing the value a column
+already holds is no change (`saved_change_to_attribute` is false), though a fresh seal of it differs.
+
 ## 226. Typed JSON reads, trimming, pinned values, raw conditions
 
 A `Json<T>` expression has `JsonPath` reads on both dialects: `text_at(path)`, `number_at(path)` and
