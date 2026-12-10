@@ -365,7 +365,7 @@ let unlinked: u64 = projects.delete_all_of(&[a, b], db).await?;
 // A has_many collection: take some children out, or make it exactly these.
 let owned = topic.assoc(Topic::replies);
 let removed: u64 = owned.delete_many(&replies, db).await?;
-let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new()], db).await?;
+let now: Vec<Reply> = owned.replace_with(&replies, [Reply::new().topic_id(topic.id)], db).await?;
 # let _ = (unlinked, removed, now); Ok(()) }
 ```
 
