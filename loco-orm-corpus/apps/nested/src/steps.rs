@@ -9,7 +9,7 @@ use loco_orm::Graph;
 use serde_json::{json, Value};
 
 use crate::schema::{
-    Bird, BirdParams, Bin, Captain, CaptainParams, Part, PartParams, Dock, Lock, Shed, Ship, ShipParams, Tag, Toy, ToyParams, Yard,
+    Bird, BirdParams, Bin, Captain, CaptainParams, Part, PartParams, Amulet, AmuletParams, Charm, CharmParams, Dock, Lock, Shed, Ship, ShipParams, Tag, Toy, ToyParams, Yard,
 };
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
@@ -26,7 +26,7 @@ macro_rules! steps {
 steps! {
     "N01" => n01, "N02" => n02, "N03" => n03, "N04" => n04, "N05" => n05, "N06" => n06,
     "N07" => n07, "N08" => n08, "N09" => n09, "N10" => n10, "N11" => n11, "N12" => n12,
-    "N13" => n13, "N14" => n14, "N15" => n15, "N16" => n16, "N17" => n17, "N18" => n18, "N19" => n19, "N20" => n20, "N21" => n21,
+    "N13" => n13, "N14" => n14, "N15" => n15, "N16" => n16, "N17" => n17, "N18" => n18, "N19" => n19, "N20" => n20, "N21" => n21, "N22" => n22, "N23" => n23, "N24" => n24,
 }
 
 async fn birds(db: &Db, captain: Id<Captain>) -> Value {
@@ -324,4 +324,38 @@ async fn n21(db: &Db) -> Value {
     let after = (Captain::query().count(db).await.unwrap(), Bird::query().count(db).await.unwrap(),
                  Part::query().count(db).await.unwrap());
     json!({"errors": r.err().map(|e| errors(&e)), "unchanged": before == after})
+}
+
+/// N22 `limit: :charm_limit`, a method on the owner: a captain named "Tight.." takes one charm.
+async fn n22(db: &Db) -> Value {
+    let tight = captain(db, "Tight").await;
+    let roomy = captain(db, "Roomy").await;
+    let two = || vec![CharmParams::new().name("a"), CharmParams::new().name("b")];
+    let a = Graph::of(&tight).nested(Captain::charms, two()).save(db).await;
+    let b = Graph::of(&roomy).nested(Captain::charms, two()).save(db).await;
+    json!({"tight": a.err().map(|e| label(&e)), "roomy": b.err().map(|e| label(&e)),
+           "charms": Charm::query().count(db).await.unwrap()})
+}
+
+/// N23 `reject_if: :reject_charm`, a method on the owner: a charm named like the owner is skipped.
+async fn n23(db: &Db) -> Value {
+    let roomy = Captain::filter(Captain::name.eq("Roomy")).first(db).await.unwrap().unwrap();
+    Graph::of(&roomy)
+        .nested(Captain::charms, vec![CharmParams::new().name("Roomy"), CharmParams::new().name("lucky")])
+        .save(db)
+        .await
+        .unwrap();
+    let names = Charm::filter(Charm::captain_id.eq(roomy.id)).order_by(Charm::id).all(db).await.unwrap();
+    json!(names.iter().map(|c| c.name.clone()).collect::<Vec<_>>())
+}
+
+/// N24 `limit: -> { 2 }`, a proc: three amulets are refused, two are saved.
+async fn n24(db: &Db) -> Value {
+    let c = captain(db, "Amulets").await;
+    let three: Vec<AmuletParams> = (0..3).map(|n| AmuletParams::new().name(format!("m{n}"))).collect();
+    let a = Graph::of(&c).nested(Captain::amulets, three).save(db).await;
+    let two: Vec<AmuletParams> = (0..2).map(|n| AmuletParams::new().name(format!("k{n}"))).collect();
+    let b = Graph::of(&c).nested(Captain::amulets, two).save(db).await;
+    json!({"three": a.err().map(|e| label(&e)), "two": b.err().map(|e| label(&e)),
+           "amulets": Amulet::query().count(db).await.unwrap()})
 }

@@ -2600,3 +2600,13 @@ impl<'a, R: Relation> NestedError<'a, R> {
 
 /// A [`Graph`] of `M` with the link `A` prepended to its chain `K`.
 pub type Linked<M, A, K> = Graph<M, (A, K)>;
+
+impl<M: Keyed + Writable, K> Graph<M, K> {
+    /// The stored owner the graph updates (`None` for a new record).
+    pub(super) fn __owner(&self) -> Option<&M> {
+        match &self.root {
+            Root::Existing(changes) => changes.__record(),
+            Root::New(_) => None,
+        }
+    }
+}

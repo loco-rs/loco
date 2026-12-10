@@ -3065,8 +3065,14 @@ model adds `<relation>_attributes` to the child's params (`BirdParams::new().par
 after their parent in the same transaction; a failure is filed on the owner with both positions
 (`birds[0].parts[1].name`) and nothing is written.
 
-Not provided: nested attributes on `has_and_belongs_to_many` (H1), a `limit` that is a method or a
-proc, and `reject_if` that reads the owner (its parameter is the record's params).
+`limit` and `reject_if` take the forms Rails does: `limit = 10` (a number), `limit_fn = f` (`fn() -> usize`,
+Rails `limit: -> { n }`), `limit_of = f` (`fn(&Owner) -> usize`, Rails `limit: :method` on the owner),
+`reject_if = f` (`fn(&Params) -> bool`) and `reject_if_of = f` (`fn(&Owner, &Params) -> bool`, Rails
+`reject_if: :method`). The owner-aware forms read a stored owner (`Graph::of` / `update`): a new owner has no
+record yet, so for `Graph::create` they do not apply. Grandchildren are validated with the first level before any
+insert, as Rails does.
+
+Not provided: nested attributes on `has_and_belongs_to_many` (H1).
 
 ## 61. Single-table inheritance, second pass: associations, `widen`, bulk writes
 

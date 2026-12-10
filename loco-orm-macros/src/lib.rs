@@ -1072,6 +1072,12 @@ struct NestedDecl {
     update_only: bool,
     index_errors: bool,
     limit: Option<Expr>,
+    /// `limit_fn = path`: a `fn() -> usize` (Rails' `limit: -> { .. }`).
+    limit_fn: Option<Expr>,
+    /// `limit_of = path`: a `fn(&Owner) -> usize` (Rails' `limit: :method`, called on the owner).
+    limit_of: Option<Expr>,
+    /// `reject_if_of = path`: a `fn(&Owner, &Params) -> bool` (Rails' `reject_if: :method`).
+    reject_of: Option<Expr>,
     /// `reject_if = path`, `reject_all_blank` or `reject_empty`.
     reject: Option<NestedReject>,
 }
@@ -1446,10 +1452,19 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                             Expr::Path(left) if left.path.is_ident("reject_if") => {
                                 nested.reject = Some(NestedReject::With((*assign.right).clone()));
                             }
+                            Expr::Path(left) if left.path.is_ident("limit_fn") => {
+                                nested.limit_fn = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("limit_of") => {
+                                nested.limit_of = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("reject_if_of") => {
+                                nested.reject_of = Some((*assign.right).clone());
+                            }
                             other => {
                                 return Err(Error::new(
                                     other.span(),
-                                    "`nested` takes `limit = n` and `reject_if = path`",
+                                    "`nested` takes `limit = n`, `limit_fn = path`, `limit_of = path`, `reject_if = path` and `reject_if_of = path`",
                                 ))
                             }
                         },
@@ -6753,6 +6768,19 @@ impl<'a> Generator<'a> {
                         quote!(::core::option::Option::Some(#f as fn(&#params) -> bool))
                     }
                 };
+                let owner_ty = quote!(<#name as #p::Relation>::Source);
+                let limit_fn = match &nested.limit_fn {
+                    Some(f) => quote!(const LIMIT_FN: ::core::option::Option<fn() -> usize> = ::core::option::Option::Some(#f);),
+                    None => quote!(),
+                };
+                let limit_of = match &nested.limit_of {
+                    Some(f) => quote!(const LIMIT_OF: ::core::option::Option<fn(&#owner_ty) -> usize> = ::core::option::Option::Some(#f);),
+                    None => quote!(),
+                };
+                let reject_of = match &nested.reject_of {
+                    Some(f) => quote!(const REJECT_OF: ::core::option::Option<fn(&#owner_ty, &#params) -> bool> = ::core::option::Option::Some(#f);),
+                    None => quote!(),
+                };
                 // A new `has_one` replaces the old: `restrict` cannot apply, the old one is set free.
                 let replace = dependent_tokens(&p, relation.dependent.as_ref(), "Nullify");
                 items.push(quote! {
@@ -6763,6 +6791,9 @@ impl<'a> Generator<'a> {
                         const INDEX_ERRORS: bool = #index;
                         const LIMIT: ::core::option::Option<usize> = #limit;
                         const REJECT: ::core::option::Option<fn(&#params) -> bool> = #reject;
+                        #limit_fn
+                        #limit_of
+                        #reject_of
                     }
                 });
             }
@@ -9345,6 +9376,7 @@ impl<'a> Generator<'a> {
         let mut child_fields = Vec::new();
         let mut child_setters = Vec::new();
         let mut child_saves = Vec::new();
+        let mut child_checks = Vec::new();
         for relation in self.relations.iter().filter(|r| {
             r.nested.is_some() && matches!(r.kind, RelationKind::HasMany | RelationKind::HasOne)
         }) {
@@ -9365,6 +9397,11 @@ impl<'a> Generator<'a> {
                     self
                 }
             });
+            child_checks.push(quote! {
+                if let ::core::option::Option::Some(entries) = &params.#field {
+                    #p::__validate_entries(<#model>::#rel, &entries.0, errors);
+                }
+            });
             child_saves.push(quote! {
                 if let ::core::option::Option::Some(entries) = &params.#field {
                     #p::Graph::of(saved)
@@ -9378,6 +9415,13 @@ impl<'a> Generator<'a> {
             quote! {}
         } else {
             quote! {
+                fn __validate_children(
+                    params: &Self::Params,
+                    errors: &mut #p::ValidationErrors,
+                ) {
+                    #(#child_checks)*
+                }
+
                 fn __children<E: #p::Executor>(
                     params: &Self::Params,
                     saved: &Self,

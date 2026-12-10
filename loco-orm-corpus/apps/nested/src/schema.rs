@@ -25,6 +25,14 @@ impl Change for CreateNested {
             t.big_integer("bird_id").null();
             t.index("bird_id");
         });
+        for table in ["charms", "amulets"] {
+            s.create_table(table, |t| {
+                t.id();
+                t.string("name").limit(30).null();
+                t.big_integer("captain_id").null();
+                t.index("captain_id");
+            });
+        }
         s.create_table("toys", |t| {
             t.id();
             t.string("name").limit(30).null();
@@ -62,6 +70,21 @@ pub async fn migrate(db: &Db) {
     .expect("migrate");
 }
 
+/// `limit: :charm_limit` on the owner: a "Tight" captain takes one charm, any other three.
+pub fn charm_limit(owner: &Captain) -> usize {
+    if owner.name.as_deref().is_some_and(|n| n.starts_with("Tight")) { 1 } else { 3 }
+}
+
+/// `reject_if: :reject_charm` on the owner: a charm named like the captain is not saved.
+pub fn reject_charm(owner: &Captain, charm: &CharmParams) -> bool {
+    charm.name.clone().flatten() == owner.name
+}
+
+/// `limit: -> { 2 }`.
+pub fn amulet_limit() -> usize {
+    2
+}
+
 /// `has_many :toys, ..` rejects a toy named "skip".
 pub fn skip_toy(p: &ToyParams) -> bool {
     p.name.clone().flatten().as_deref() == Some("skip")
@@ -72,6 +95,8 @@ pub fn skip_toy(p: &ToyParams) -> bool {
            nested(allow_destroy, limit = 3, reject_all_blank, index_errors))]
 #[has_many(toys: Toy, foreign_key = captain_id, nested(reject_if = skip_toy))]
 #[has_one(ship: Ship, foreign_key = captain_id, nested(update_only))]
+#[has_many(charms: Charm, foreign_key = captain_id, nested(limit_of = charm_limit, reject_if_of = reject_charm))]
+#[has_many(amulets: Amulet, foreign_key = captain_id, nested(limit_fn = amulet_limit))]
 pub struct Captain {
     pub id: Id<Captain>,
     pub name: Option<String>,
@@ -133,3 +158,17 @@ macro_rules! child {
     )+};
 }
 child!(Shed => "sheds", Bin => "bins", Tag => "tags", Lock => "locks", Dock => "docks");
+
+#[model(table = "charms", params)]
+pub struct Charm {
+    pub id: Id<Charm>,
+    pub name: Option<String>,
+    pub captain_id: Option<Id<Captain>>,
+}
+
+#[model(table = "amulets", params)]
+pub struct Amulet {
+    pub id: Id<Amulet>,
+    pub name: Option<String>,
+    pub captain_id: Option<Id<Captain>>,
+}

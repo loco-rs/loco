@@ -19,7 +19,7 @@ pub use graph::{
     SetIds, Through,
 };
 pub use nested::{
-    nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
+    __validate_entries, nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
     NestedParams, NestedRel, ScopedGraph,
 };
 pub use unsaved::Unsaved;

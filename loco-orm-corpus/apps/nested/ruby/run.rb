@@ -7,7 +7,18 @@ path, *wanted = ARGV
 require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path)
 
+class Charm < ActiveRecord::Base; end
+class Amulet < ActiveRecord::Base; end
+
 class Captain < ActiveRecord::Base
+  has_many :charms
+  has_many :amulets
+  accepts_nested_attributes_for :charms, limit: :charm_limit, reject_if: :reject_charm
+  accepts_nested_attributes_for :amulets, limit: -> { 2 }
+
+  def charm_limit = name.start_with?("Tight") ? 1 : 3
+  def reject_charm(attrs) = (attrs["name"] || attrs[:name]) == name
+
   has_many :birds, index_errors: true
   has_many :toys
   has_one :ship
@@ -234,6 +245,28 @@ STEPS["N21"] = lambda do
   ok = c.save
   errs = c.errors.map { |e| [e.attribute.to_s, e.message] }
   { "errors" => ok ? nil : errs, "unchanged" => before == [Captain.count, Bird.count, Part.count] }
+end
+
+STEPS["N22"] = lambda do
+  tight = Captain.create!(name: "Tight")
+  roomy = Captain.create!(name: "Roomy")
+  two = -> { [{ name: "a" }, { name: "b" }] }
+  a = begin; tight.update!(charms_attributes: two.call); nil; rescue StandardError => e; label(e); end
+  b = begin; roomy.update!(charms_attributes: two.call); nil; rescue StandardError => e; label(e); end
+  { "tight" => a, "roomy" => b, "charms" => Charm.count }
+end
+
+STEPS["N23"] = lambda do
+  roomy = Captain.find_by(name: "Roomy")
+  roomy.update!(charms_attributes: [{ name: "Roomy" }, { name: "lucky" }])
+  Charm.where(captain_id: roomy.id).order(:id).map(&:name)
+end
+
+STEPS["N24"] = lambda do
+  c = Captain.create!(name: "Amulets")
+  a = begin; c.update!(amulets_attributes: (0..2).map { |n| { name: "m#{n}" } }); nil; rescue StandardError => e; label(e); end
+  b = begin; c.update!(amulets_attributes: (0..1).map { |n| { name: "k#{n}" } }); nil; rescue StandardError => e; label(e); end
+  { "three" => a, "two" => b, "amulets" => Amulet.count }
 end
 
 (wanted.empty? ? STEPS.keys : wanted).each do |id|
