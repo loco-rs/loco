@@ -109,6 +109,20 @@ pub enum ErrorKind {
     GreaterThanOrEqualTo { count: String },
     /// `range(max)`: above the bound.
     LessThanOrEqualTo { count: String },
+    /// `numericality(greater_than)`: not above the bound (Rails `:greater_than`).
+    GreaterThan { count: String },
+    /// `numericality(less_than)`: not below the bound (Rails `:less_than`).
+    LessThan { count: String },
+    /// `numericality(equal_to)`: not the value (Rails `:equal_to`).
+    EqualTo { count: String },
+    /// `numericality(other_than)`: the forbidden value (Rails `:other_than`).
+    OtherThan { count: String },
+    /// `numericality(odd)`: the number is even.
+    Odd,
+    /// `numericality(even)`: the number is odd.
+    Even,
+    /// `numericality(only_integer)`: a fraction (Rails `:not_an_integer`).
+    NotAnInteger,
     /// `inclusion`: not in the list.
     Inclusion,
     /// `exclusion`: in the list.
@@ -138,9 +152,12 @@ impl ErrorKind {
             Self::TooShort { count } | Self::TooLong { count } | Self::WrongLength { count } => {
                 Some(count.to_string())
             }
-            Self::GreaterThanOrEqualTo { count } | Self::LessThanOrEqualTo { count } => {
-                Some(count.clone())
-            }
+            Self::GreaterThanOrEqualTo { count }
+            | Self::LessThanOrEqualTo { count }
+            | Self::GreaterThan { count }
+            | Self::LessThan { count }
+            | Self::EqualTo { count }
+            | Self::OtherThan { count } => Some(count.clone()),
             _ => None,
         }
     }
@@ -159,11 +176,20 @@ impl ErrorKind {
             Self::WrongLength { .. } => "wrong_length",
             Self::GreaterThanOrEqualTo { .. } => "greater_than_or_equal_to",
             Self::LessThanOrEqualTo { .. } => "less_than_or_equal_to",
+            Self::GreaterThan { .. } => "greater_than",
+            Self::LessThan { .. } => "less_than",
+            Self::EqualTo { .. } => "equal_to",
+            Self::OtherThan { .. } => "other_than",
+            Self::Odd => "odd",
+            Self::Even => "even",
+            Self::NotAnInteger => "not_an_integer",
             Self::Inclusion => "inclusion",
             Self::Exclusion => "exclusion",
             Self::Invalid => "invalid",
             Self::Taken => "taken",
-            Self::Required => "required",
+            // Rails files a required belongs_to as `errors.add(name, :blank, message: :required)`
+            // (associations/builder/belongs_to.rb): the type is `blank`, only the text is "must exist".
+            Self::Required => "blank",
             Self::NotANumber { .. } => "not_a_number",
             Self::Restricted { many: true, .. } => "restrict_dependent_destroy.has_many",
             Self::Restricted { many: false, .. } => "restrict_dependent_destroy.has_one",
@@ -194,6 +220,13 @@ impl ErrorKind {
                 format!("must be greater than or equal to {count}")
             }
             Self::LessThanOrEqualTo { count } => format!("must be less than or equal to {count}"),
+            Self::GreaterThan { count } => format!("must be greater than {count}"),
+            Self::LessThan { count } => format!("must be less than {count}"),
+            Self::EqualTo { count } => format!("must be equal to {count}"),
+            Self::OtherThan { count } => format!("must be other than {count}"),
+            Self::Odd => "must be odd".into(),
+            Self::Even => "must be even".into(),
+            Self::NotAnInteger => "must be an integer".into(),
             Self::Inclusion => "is not included in the list".into(),
             Self::Exclusion => "is reserved".into(),
             Self::Invalid => "is invalid".into(),

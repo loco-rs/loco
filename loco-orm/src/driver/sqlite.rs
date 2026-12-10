@@ -13,7 +13,8 @@ use crate::types::{Bind, Date, Decimal, NaiveDateTime, Time, Timestamp, Uuid};
 
 const TIMESTAMP_FORMAT: &str = "%Y-%m-%d %H:%M:%S%.6f";
 const DATE_FORMAT: &str = "%Y-%m-%d";
-const TIME_FORMAT: &str = "%H:%M:%S%.6f";
+/// Rails' SQLite spelling of a `time` value: the date part is always 2000-01-01 (ActiveModel::Type::Time).
+const TIME_FORMAT: &str = "2000-01-01 %H:%M:%S%.6f";
 
 /// An in-memory SQLite database lives in one connection, so the pool is capped at one.
 pub(super) fn is_in_memory(url: &str) -> bool {
@@ -179,7 +180,8 @@ fn prepare(mut statement: Statement) -> Result<Query> {
         Some(text) => std::sync::Arc::<str>::from(text),
         None => statement.sql.shared(),
     };
-    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(text));
+    let cached = super::is_cached_read(&text);
+    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(text)).persistent(cached);
     for bind in statement.binds {
         query = match bind {
             Bind::Null(_) => query.bind(None::<i64>),
@@ -479,7 +481,11 @@ pub(super) const fn get_array_dims(
 pub(super) fn get_time(row: &SqliteRow, index: usize) -> Result<Option<Time>> {
     match text(row, index)? {
         None => Ok(None),
+        // A bare `HH:MM:SS[.f]` (older rows, hand-written data) or Rails' `2000-01-01 HH:MM:SS.ffffff`.
         Some(value) => Time::parse_from_str(&value, "%H:%M:%S%.f")
+            .or_else(|_| {
+                NaiveDateTime::parse_from_str(&value, "%Y-%m-%d %H:%M:%S%.f").map(|d| d.time())
+            })
             .map(Some)
             .map_err(|e| fail(index, format!("`{value}` is not a time: {e}"))),
     }

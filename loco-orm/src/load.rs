@@ -1745,6 +1745,10 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The upper bound of `size(..)`.
     #[doc(hidden)]
     const SIZE_MAX: Option<usize> = None;
+    /// `presence` on the declaration (Rails `validates :players, presence: true`): an empty association is
+    /// `blank` (D1850). It also sets `SIZE_MIN` to 1.
+    #[doc(hidden)]
+    const PRESENCE: bool = false;
     /// `before_add = f` on a collection (D209): runs before a record is added, `Err` aborts.
     #[doc(hidden)]
     const BEFORE_ADD: &'static [CollectionHook<Self::Source, Self::Target>] = &[];

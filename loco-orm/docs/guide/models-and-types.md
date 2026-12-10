@@ -1706,3 +1706,22 @@ the driver's variable limit no longer fails (`Query::filter_keys` is one stateme
 list past the limit there is still the driver's error: use `find_many`). `check_schema` on SQLite no
 longer reports `NullabilityMismatch` for a single-column `INTEGER PRIMARY KEY [AUTOINCREMENT]`, which is
 the rowid alias and never holds NULL even when the DDL leaves out `NOT NULL`.
+
+## 521. Another stored text for a variant: `#[also("..")]` (XF, D1872)
+
+Rails maps a stored `type` to a class with `find_sti_class`, so a table can hold names the class family no longer writes (`Legacy` rows that are cars).
+A `#[db_enum]` variant takes `#[also("Legacy")]` (any number of them): that text reads as the variant and is never written. A subtype's query
+still filters on the primary text only, as Rails' `type IN (sti_name, ..)` does.
+
+```rust,ignore
+#[db_enum]
+pub enum Kind {
+    #[stored("Car")]
+    #[also("Legacy")]
+    Car,
+    #[stored("Lorry")]
+    Truck,
+}
+```
+
+`loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.

@@ -144,7 +144,8 @@ fn prepare(statement: Statement) -> Result<Query> {
         let tag: Vec<String> = untyped.iter().map(ToString::to_string).collect();
         format!("{sql} /* untyped:{} */", tag.join(",")).into()
     };
-    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(sql));
+    let cached = super::is_cached_read(&sql);
+    let mut query: Query = sqlx::query(sqlx::AssertSqlSafe(sql)).persistent(cached);
     for bind in statement.binds {
         query = match bind {
             Bind::Null(kind) => match kind {

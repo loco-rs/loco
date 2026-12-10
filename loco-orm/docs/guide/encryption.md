@@ -211,6 +211,13 @@ impl Scheme for Strict {
 assert!(Encrypted::<Strict>::decrypt_text("plain text").is_err());
 ```
 
+A deterministic attribute with previous schemes is checked the way Rails' `ExtendedDeterministicUniquenessValidator`
+checks it: one query per key (the current ciphertext, each previous scheme's, then the clear text when unencrypted data
+is supported), and one `taken` for each query that finds a row. A previous scheme that serializes to the current
+ciphertext (Rails ignores `key:` for a deterministic attribute) reports the same row twice, as Rails' `errors.details`
+does; on a `DOWNCASE` scheme the previous queries lowercase the ciphertext text, as Rails does under `without_encryption`,
+and find nothing (XF, D1863; `tests/xf_encrypt_unique.rs`).
+
 ## 5. Fixtures
 
 `Fixtures::encrypted::<S>(Book::name)` encrypts that column's YAML value on load (mappings
