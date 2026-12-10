@@ -83,6 +83,8 @@ pub enum Func {
     Extract(DatePart),
     /// `later - earlier` in whole days (two arguments).
     DaysBetween,
+    /// A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only.
+    Pg(&'static str),
     /// A timestamp cut down to the start of its unit: `date_trunc('<unit>', x)` on PostgreSQL,
     /// `strftime(..)` of the unit's fields on SQLite.
     DateTrunc(TruncUnit),
@@ -90,8 +92,6 @@ pub enum Func {
     SecondsBetween,
     /// A date moved by a whole number of days (D948).
     AddDays(i32),
-    /// A named PostgreSQL function (`lower(range)`, `isempty(range)`): PostgreSQL only.
-    Pg(&'static str),
 }
 
 /// The unit [`Func::DateTrunc`] cuts a timestamp to.

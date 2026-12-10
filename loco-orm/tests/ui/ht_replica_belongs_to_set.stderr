@@ -12,6 +12,7 @@ error[E0277]: `Replica` cannot run this write
             Cached<'_, E>
             Connection
             NoTouch<'_, E>
+            PreventWrites<'_, E>
             loco_orm::Db
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>
@@ -37,6 +38,7 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
             Cached<'_, E>
             Connection
             NoTouch<'_, E>
+            PreventWrites<'_, E>
             loco_orm::Db
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>
@@ -62,6 +64,7 @@ error[E0277]: `Replica` is a read-only executor; typed writes need the primary (
             Cached<'_, E>
             Connection
             NoTouch<'_, E>
+            PreventWrites<'_, E>
             loco_orm::Db
             loco_orm::Savepoint<'_>
             loco_orm::Suppressed<'_, E>

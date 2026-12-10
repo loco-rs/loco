@@ -292,7 +292,7 @@ pub(crate) fn apply_scope<M: Model>(
                 let untouched = initial
                     .iter()
                     .find(|(name, _)| name == column)
-                    .is_some_and(|(_, was)| same_bind(was, &given[at].1));
+                    .is_some_and(|(_, was)| same_value::<M>(column, was, &given[at].1));
                 if untouched {
                     given[at].1 = bind.clone();
                 }
@@ -2472,7 +2472,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                     let at = M::COLUMNS.iter().position(|c| c.name == *name);
                     match at.and_then(|i| current.get(i)) {
                         Some(existing) => {
-                            !same_bind(existing, bind)
+                            !same_value::<M>(name, existing, bind)
                                 || forced.iter().any(|(forced, _)| forced == name)
                         }
                         None => true,
@@ -2536,6 +2536,25 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         );
         Ok((stored, changes))
     }
+}
+
+/// Two binds of column `name` hold the same value. An encrypted column is compared by plaintext:
+/// its binds are sealed texts, and a non-deterministic seal differs every time (Rails compares
+/// the deserialized values, so `name_previously_changed?` stays false for an unchanged name).
+pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
+    if let (Some(open), Bind::Text(x), Bind::Text(y)) = (
+        M::COLUMNS
+            .iter()
+            .find(|c| c.name == name)
+            .and_then(|c| c.encryption),
+        a,
+        b,
+    ) {
+        if let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y)) {
+            return x == y;
+        }
+    }
+    same_bind(a, b)
 }
 
 /// Two binds hold the same value; a typed NULL equals any NULL.
@@ -3099,6 +3118,45 @@ where
     E: Executor + Suits<M::Write>,
 {
     touch_record_at(record, named, None, db).await
+}
+
+/// Rails `encrypt` / `decrypt` on a record: every encrypted column rewritten by key as ciphertext
+/// (`plain` false) or plaintext (`plain` true), with no callbacks, validation or timestamps.
+pub(crate) async fn rewrite_encrypted<M, E>(record: &M, plain: bool, db: &E) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor + Suits<M::Write>,
+{
+    let mut sets: Vec<(&'static str, Node)> = Vec::new();
+    for (at, bind) in record.__binds().into_iter().enumerate() {
+        let Some(info) = M::COLUMNS.get(at) else {
+            continue;
+        };
+        let Some(encryption) = info.encryption else {
+            continue;
+        };
+        let bind = match (plain, bind) {
+            (true, Bind::Text(stored)) => match (encryption.open)(&stored) {
+                Some(text) => Bind::Text(text),
+                None => Bind::Text(stored),
+            },
+            (_, other) => other,
+        };
+        sets.push((info.name, Node::Bind(bind)));
+    }
+    if sets.is_empty() {
+        return Ok(record.clone());
+    }
+    let ast = UpdateAst {
+        table: M::TABLE,
+        sets,
+        filter: Some(record_filter(record)),
+        returning: column_names::<M>(),
+    };
+    let rows = db
+        .__fetch(crate::render::update(&ast, db.dialect())?)
+        .await?;
+    decode_returned::<M>(&rows)
 }
 
 /// `touch(time: t)` (D219): the stamps are `time` instead of the clock's reading.

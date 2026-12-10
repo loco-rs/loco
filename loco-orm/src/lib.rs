@@ -28,7 +28,10 @@ mod render;
 
 pub mod coded;
 pub mod constraints;
+pub mod crypto;
 pub mod database_url;
+pub mod encryption;
+pub mod encryption_context;
 pub mod error;
 pub mod exec;
 pub mod expr;
@@ -37,9 +40,11 @@ pub mod fixtures;
 pub mod insert_select;
 pub mod integration;
 pub mod integrity;
+pub mod key_provider;
 pub mod load;
 pub mod migrate;
 pub mod model;
+pub mod msgpack;
 pub mod password;
 mod pg_func;
 mod pg_value;
@@ -91,6 +96,10 @@ pub use loco_orm_macros::{db_enum, migrations, model, sti_enum};
 
 pub use coded::{Codec, Coded};
 pub use driver::{JournalMode, Synchronous};
+pub use encryption::{
+    Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
+    Previous, Scheme,
+};
 pub use error::{Error, Result};
 pub use exec::{
     after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
@@ -118,8 +127,8 @@ pub use load::{
 pub use migrate::reflect;
 pub use migrate::reflect::Reflect;
 pub use model::{
-    Callbacks, Column, DelegatedInfo, Draft, Keyed, Model, Op, Ordered, Record, Required,
-    SoftDelete, StiWithin, Writable,
+    Callbacks, Column, DelegatedInfo, Draft, EncryptedColumn, Keyed, Model, Op, Ordered, Record,
+    Required, SoftDelete, StiWithin, Writable,
 };
 pub use present::{Attribute, Attributes};
 pub use query::{
@@ -151,6 +160,7 @@ pub use write::{
 /// (`use loco_orm::sql::*`); everything else is at the crate root (`loco_orm::Savepoint`).
 pub mod prelude {
     pub use crate::coded::{Codec, Coded};
+    pub use crate::encryption::EncryptedRecord;
     pub use crate::error::{Error, Result};
     pub use crate::exec::{
         Db, Executor, Isolation, Transaction, TransactionHandle, TransactionState, TxOptions,

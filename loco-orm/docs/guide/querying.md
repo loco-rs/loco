@@ -7230,140 +7230,15 @@ digits, and decimal columns are stored the same way. Arithmetic is float arithme
 PostgreSQL can differ in the last bit: `1999 > 19.99 * 100` is true on SQLite (`19.99 * 100` is `1998.9999999999998`)
 and false on PostgreSQL. Compare in integer cents (cast the decimal side down, or round) where equality matters.
 
+## PostgreSQL value types (RF, D960)
 ## 188. Days between two dates, `days_between` (SR, D786)
-
-```rust,ignore
-use loco_orm::sql::days_between;
-
-let late = Job::query()
-    .filter(days_between(Job::due, Job::started).gt(7))
-    .count(db)
-    .await?;
-let days: Vec<Option<i64>> = Job::query().select(days_between(Job::due, Job::started)).all(db).await?;
-```
-
-Rails writes the date subtraction by hand, per adapter (`julianday(date(a)) - julianday(date(b))` on SQLite, `a - b` on PostgreSQL).
-`days_between(later, earlier)` is `later - earlier` in whole days, the same number on both: SQLite renders
-`CAST(julianday(date(a)) - julianday(date(b)) AS INTEGER)`, PostgreSQL `(CAST(a AS DATE) - CAST(b AS DATE))`. The result is
-`i64`, nullable, and NULL when either side is NULL. Both sides are cut to the calendar date first (on both
-databases), so timestamps that straddle midnight count as one day apart however few hours separate them. Test: `tests/sr_days_between.rs` (`guide_days_between`).
-
 ## 189. Trees, `descendants_of` and `ancestors_of` (SR, D787)
-
-```rust,ignore
-let below = Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE")
-    .order_by(Group::code)
-    .all(db)
-    .await?;
-let path = Query::<Group>::ancestors_of(Group::code, Group::parent, "BOLTM6").all(db).await?;
-// As a subquery: the items in a subtree.
-let items = Item::filter(Item::group_code.in_query(
-    Query::<Group>::descendants_of(Group::code, Group::parent, "HARDWARE").select(Group::code),
-));
-```
-
-Rails reaches for `acts_as_tree` or `closure_tree` (`self_and_descendants`, `self_and_ancestors`), which write a
-`WITH RECURSIVE` by hand. `descendants_of(key, parent, root)` is the row with key `root` and every row below it;
-`ancestors_of` walks up through `parent`. `key` is the single-column key and `parent` the column holding the parent's
-key (same type). The statement is `WITH RECURSIVE loco_tree(key, parent) AS (.. UNION ..) SELECT .. WHERE key IN
-(SELECT key FROM loco_tree)`; a `UNION`, so a cycle in the data ends the walk. The result is an ordinary `Query`:
-filter, order, count, or use it as a subquery. Depth is not returned; read it off the parent links. SQLite and
-PostgreSQL. Test: `tests/sr_tree.rs` (`guide_tree`).
-
 ## 190. Blank-padded `char` columns, `char = N` (SR, D788)
-
-```rust,ignore
-#[model(table = "parts")]
-pub struct Part {
-    #[key]
-    #[column(char = 6)]
-    pub code: String,
-    #[column(char = 4)]
-    pub bin: Option<String>,
-}
-Part::new().code("AB").create(db).await?;        // stored "AB    "
-let part = Part::find("AB", db).await?;           // part.code == "AB"
-let same = Part::query().filter(Part::code.eq("AB")).one(db).await?;
-```
-
-A legacy `CHAR(n)` key holds its text right-padded with spaces, and SQLite and PostgreSQL (`varchar`/`text` holding
-padded text) compare it byte for byte, so `"AB"` does not match `"AB    "`. Rails leaves the padding to the app.
-`#[column(char = N)]` on a `String` / `Option<String>` field does it: writes and every comparison
-(`eq`, `in_list`, `find`, `find_many`, ranges) pad the value to `N` characters, and a record read trims the
-trailing blanks, so the app only ever sees `"AB"`. It is a normalizer of its own and does not combine with
-`normalize = ..` or `precision`. A native PostgreSQL `char(n)` pads and compares by itself; use it there without the
-attribute. `find` now runs the key through a model's normalizers like the other finders do. Test:
-`tests/sr_char.rs` (`guide_char`).
-
 ## 191. A deadlock victim retried, `TxOptions::retry` (SR, D789)
-
-```rust,ignore
-let retry = Retry::times(3).backoff(Duration::from_millis(5), Duration::from_millis(20));
-db.transaction_with(TxOptions::new().retry(retry), async |tx| {
-    Stock::filter(Stock::id.eq(from)).change().qty(Stock::qty - 1).update_all(tx).await?;
-    Stock::filter(Stock::id.eq(to)).change().qty(Stock::qty + 1).update_all(tx).await?;
-    Ok::<_, Error>(())
-})
-.await?;
-```
-
-Rails writes `rescue ActiveRecord::Deadlocked; retry`. Two transfers that touch the same two rows in opposite order
-deadlock on PostgreSQL: the server aborts one, the driver reports it as `Error::Deadlock` (`is_retryable()`), and
-`TxOptions::retry` runs the whole closure again in a new transaction, so both transfers commit and the totals are
-unchanged. The closure may run more than once; keep side effects outside it. SQLite takes one database-wide write
-lock, so opposite-order writers queue and never deadlock: the SQLite run of the test is a dialect skip.
-Test: `tests/sr_deadlock.rs` (`guide_stock_transfer`).
-
 ## 192. Generated columns, `#[column(generated)]` (SR, D790)
-
-```rust,ignore
-// migration: price * qty is computed by the database
-t.big_integer("total").generated("price * qty");        // STORED, both dialects
-t.big_integer("total").virtual_as("price * qty"); // VIRTUAL, SQLite
-
-#[model(table = "lines")]
-pub struct Line {
-    pub id: i32,
-    pub price: i64,
-    pub qty: i64,
-    #[column(generated)]
-    pub total: i64,
-}
-
-let line = Line::new().id(1).price(3).qty(4).create(db).await?;
-assert_eq!(line.total, 12);
-Line::filter(Line::id.eq(1)).change().qty(10).update_all(db).await?;
-assert_eq!(Line::find(1, db).await?.total, 30);
-```
-
-A generated column is read, never written. `#[column(generated)]` gives the field no setter on the create shape
-or the changeset (so `Line::new().total(..)` does not compile), leaves it out of every INSERT and UPDATE, and
-`new_from` does not copy it; a create does not ask for it, and the row that comes back carries the computed value.
-`generated` is a stored column on both databases; `generated_virtual` is computed on read and exists on SQLite only,
-so a migration that asks for it on PostgreSQL 16 fails with `Error::Unsupported` instead of storing it silently.
-Test: `tests/sr_generated.rs` (`guide_generated`).
-
 ## 193. Collation inside a query, `sql::collate` (SR, D791)
-
-```rust,ignore
-use loco_orm::migrate::Collation;
-
-let words = Name::query()
-    .order_by(sql::collate(Name::word, Collation::NoCase).asc())
-    .all(db)
-    .await?;
-let one = Name::query()
-    .filter(sql::collate(Name::word, Collation::NoCase).eq("a"))
-    .count(db)
-    .await?;
-```
-
-`sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
-form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
-quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
-(compare `lower(col)` instead), the same answer the column form gives.
-Test: `tests/sr_generated.rs` (`guide_collate`).
-
+## 179. PostgreSQL value types (RF, D960)
+## 188. Structure dump, load and purge (ST, D1003)
 ## 201. PostgreSQL value types (RF, D960)
 
 Columns of PostgreSQL's own types are ordinary typed fields; they live in `loco_orm::pg` and are
@@ -7422,6 +7297,8 @@ plain words is `Error::Configuration`. `ConnectOptions::read_only(true)` opens t
 create, no WAL switch), so any write fails inside SQLite; PostgreSQL gets `Error::Unsupported`, use
 `preventing_writes()` there. `Db::database_exists(url)` answers without creating anything.
 
+## 182. Database tasks, create and drop (ST, D1005)
+## 191. Truncate a timestamp (SA, D944)
 ## 204. Truncate a timestamp (SA, D944)
 
 ```rust,ignore
@@ -7480,6 +7357,7 @@ let n = Edge::query()
 # Ok(()) }
 ```
 
+## PostgreSQL intervals (RF, D961)
 ## 206. PostgreSQL intervals (RF, D961)
 
 `PgInterval` is PostgreSQL's three-part `interval`: months, days and microseconds, kept apart
@@ -7517,6 +7395,7 @@ s.rename_enum("app.mood", "feeling");      // stays in `app`
 `enum_native` column render `"app"."mood"`. SQLite has no types, so it emits nothing and keeps the
 column's `CHECK`. Rails: `create_enum "app.mood"`, `rename_enum`, `add_enum_value`.
 
+## Set a column from a subquery (SA, D947)
 ## 208. Set a column from a subquery (SA, D947)
 
 ```rust,ignore
@@ -7636,6 +7515,12 @@ Span::query().filter(Span::r.merge(PgRange::from(30..40)).lower_bound().eq(1));
 ```
 
 `lower_bound` and `upper_bound` are nullable (unbounded and empty ranges give NULL). `union` and `difference` are PostgreSQL's `+` and `-`: it raises an error when the result would not be one contiguous range, so filter first. `merge` is `range_merge`, which always succeeds. All of it is PostgreSQL only; on SQLite the statement fails with `Unsupported`.
+
+## Infinity and BC dates (RF, D965)
+
+`float8` columns hold `f64::INFINITY`, `f64::NEG_INFINITY` and NaN as plain `f64`. Date and timestamp columns that may be `infinity` use `Infinitable<T>` (`Finite`, `Infinity`, `NegInfinity`); it works in `eq`, `between` and `update_all` like any other value:
+
+```rust
 `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
 form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
 quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
@@ -7680,6 +7565,11 @@ Thing::query().filter(Thing::name.eq("a")).change().day(Infinitable::Infinity).u
 
 Dates before the common era are written the way PostgreSQL wants them: chrono year 0 is 1 BC, year -1 is 2 BC, and the bound text carries ` BC`. PostgreSQL only.
 
+## Money sums and defaults (RF, D966)
+
+`Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+
+```rust
 ## 211. Money sums and defaults (RF, D966)
 
 `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
@@ -7691,6 +7581,11 @@ let total: Option<Money> = Price::query().sum(Price::cost, &db).await?;
 
 PostgreSQL only.
 
+## Serial and identity columns (RF, D967)
+
+`t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+
+```rust
 ## 212. Serial and identity columns (RF, D967)
 
 `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
@@ -7736,6 +7631,17 @@ Rust. A bit string binds as `varbit`, so the column decides the type, and Postgr
 whose length a `bit(n)` column does not take (Rails: `PostgresqlBitStringTest`, `CitextTest`,
 `HstoreTest`).
 
+## 183. Pool counters, flush, prepopulate and keepalive (BE, D1031, D1033)
+
+`db.pool_status()` reports `size`, `idle`, `busy()` and `waiting`: the callers blocked in
+`Db::acquire` or a transaction's `BEGIN` for a free connection (Rails `pool.stat`; an autocommit
+statement queued behind a saturated pool is not counted). `db.flush_idle(keep).await` closes idle
+connections down to `keep` open ones and `db.prepopulate().await?` opens connections up to
+`min_connections`. `PoolSettings` maps `max_age`, `idle_timeout`, `checkout_timeout` and
+`min_connections`; a `keepalive` also starts a timer (`ConnectOptions::keepalive_interval`) that pings
+every idle connection each `reaping_frequency` and closes the dead ones, so a connection a firewall or
+`pg_terminate_backend` dropped is replaced before a statement meets it. The task ends with the pool.
+## hstore keys and edits (RF, D969)
 ## 213. Database tasks, create and drop (ST, D1005)
 
 `Db::create_database(url, options)` / `Db::drop_database(url)` answer `true` when they acted and
@@ -7771,6 +7677,7 @@ an hstore expression, so `update_all` edits keys in place; both key tests are ty
 list is true for `has_all_keys` and false for `has_any_key`. `Hstore` also has `contains_key`, `len`,
 `is_empty`, `without`, `merge` and `FromIterator<(K, V)>`. SQLite refuses with `Unsupported`.
 
+```rust
 ```rust,ignore
 Store::filter(Store::attrs.has_all_keys(&["a", "b"])).all(&db).await?;
 Store::filter(Store::name.eq("a")).change()
@@ -7778,6 +7685,67 @@ Store::filter(Store::name.eq("a")).change()
     .update_all(&db).await?;
 ```
 
+## SQLite connection settings (RF, D970)
+
+`ConnectOptions` carries the SQLite settings Rails' `database.yml` has: `shared_cache`, `read_only`,
+`journal_mode`, `synchronous`, `pragma`, `lock_timeout` (SQLite `busy_timeout`) and `strict_strings`
+(sections 183 to 185 above). The pool always uses UTF-8. `Isolation::ReadUncommitted` runs only on a
+shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
+
+## Truncate a timestamp (SA, D944)
+
+```rust,ignore
+let db = Db::connect_with(ConnectOptions::new(url)
+    .keepalive_interval(Some(Duration::from_secs(20)))).await?;
+let queued = db.pool_status().waiting;
+db.flush_idle(1).await; // keep one
+```
+
+## Read a JSON key (SA, D945)
+
+```rust,ignore
+// Event.where("properties->>'plan' = ?", "pro").count
+use loco_orm::sql::json_text;
+
+let pro: i64 = Event::filter(json_text(Event::properties, "plan").eq("pro")).count(db).await?;
+let dotted: i64 = Event::filter(json_text(Event::properties, "a.b").eq("x")).count(db).await?;
+```
+
+`json_text(doc, key)` is the text of one top-level key of a JSON column: `doc ->> 'key'` on PostgreSQL,
+`json_extract(doc, '$."key"')` on SQLite. The key is a literal, not a path, so `a.b` names one key (the SQLite path
+is quoted for you). It is NULL when the key is absent, the value is JSON null, or the document is NULL. A key that
+holds a double quote is `Error::Configuration` on SQLite. It returns the text of a scalar; a nested object comes back
+as its JSON text.
+
+## 193. Set a column from a subquery (SA, D947)
+
+```rust,ignore
+// Visit.where(ended_at: nil).update_all("ended_at = (SELECT MAX(at) FROM events WHERE visit_id = visits.id),
+//                                        duration_s = <seconds between>")
+use loco_orm::sql::{max, seconds_between};
+
+let last_event = || {
+    Event::query()
+        .correlate::<Visit>()
+        .filter(Event::visit_id.eq(Visit::id))
+        .scalar(max(Event::occurred_at))
+};
+Visit::filter(Visit::ended_at.is_null())
+    .change()
+    .ended_at(last_event())
+    .duration_s(seconds_between(last_event(), Visit::started_at))
+    .update_all(db)
+    .await?;
+```
+
+`Query::correlate::<Outer>()` opens a subquery that may read the outer table; `.scalar(expr)` closes it as one value,
+`(SELECT expr FROM child WHERE ..)`, of the expression's type and always nullable (NULL when no row matches). Call
+`correlate` before `filter`, since the filter is what reads the outer table. `seconds_between(later, earlier)` is whole
+seconds: `CAST((julianday(later) - julianday(earlier)) * 86400 AS INTEGER)` on SQLite (floating, truncating toward
+zero) and `CAST(FLOOR(EXTRACT(EPOCH FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
+
+## 185. `strict_strings`: SQLite without double-quoted string literals (PY, D668)
+## 194. Generate a day series with a recursive CTE (SA, D948)
 ## 216. `strict_strings`: SQLite without double-quoted string literals (PY, D668)
 
 ```rust,ignore
@@ -7785,6 +7753,21 @@ let db = Db::connect_with(ConnectOptions::new("sqlite://app.db").strict_strings(
 // SELECT "nosuchcolumn"  -> Error (no such column), not the string 'nosuchcolumn'
 ```
 
+## SQLite shared cache and read uncommitted (RF, D970)
+
+`ConnectOptions::shared_cache(true)` opens the SQLite pool in shared-cache mode (`db.shared_cache()`
+reads it back). Only then does `TxOptions::new().isolation(Isolation::ReadUncommitted)` run on SQLite:
+the transaction sets `PRAGMA read_uncommitted = 1` when its `BEGIN` goes out and puts the previous
+value back before the commit or rollback. Without shared cache, or with any other level, the result is
+`Error::TransactionIsolation`. PostgreSQL refuses `shared_cache` with `Unsupported`. Rails' strict
+strings (`"name"` that is no column is an error) is a SQLite compile-time setting, `SQLITE_DQS=0`,
+that this crate cannot change (`forbid(unsafe_code)`); the typed API always quotes identifiers and
+binds values, so it never writes a double-quoted literal.
+
+```rust
+let db = Db::connect_with(ConnectOptions::new(url).shared_cache(true)).await?;
+db.transaction_with(TxOptions::new().isolation(Isolation::ReadUncommitted), async |tx| { /* .. */ Ok::<_, Error>(()) }).await?;
+```
 Rails' `strict: true` for SQLite. It turns off `SQLITE_DBCONFIG_DQS_DML` and `_DDL` on every pooled connection as it
 is opened, so a misspelt double-quoted identifier is an error instead of a silent string. Quoted identifiers that name a
 real column and single-quoted literals are untouched. The default is off, as in Rails. On PostgreSQL the option is a
@@ -7809,3 +7792,34 @@ Tree::query().filter(Tree::path.ancestor_of(path("1.2.3.4"))); // path @> '1.2.3
 `Ltree::parse` accepts labels of `A-Z a-z 0-9 _` joined by dots (the empty path too) and returns `None` otherwise, so a bad path never reaches the database. Reading uses the binary form (a version byte, then the text). PostgreSQL only; on SQLite the statement fails with `Unsupported`.
 
 The schema dump now reports a column's collation when it is not the type's default, and writes it back as `.collation(..)`: `"C"` and SQLite `BINARY` are `Collation::Binary`, `NOCASE` is `Collation::NoCase`, anything else is `Collation::Named("..")`. `DbColumn::collation` carries it (PostgreSQL from `pg_attribute.attcollation`; SQLite from the `CREATE TABLE` text, which its pragmas do not report).
+
+## Encrypted attributes: the model-level API
+
+An `Option<Encrypted<S>>` field is an encrypted column (Rails `encrypts`). The model knows which:
+
+```rust,ignore
+Person::encrypted_attributes();                 // ["email", "note"]
+Person::deterministic_encrypted_attributes();   // ["email"]
+person.ciphertext_for("email");                 // Some(stored text) for the current value
+person.encrypt(&db).await?;                     // Rails `encrypt`: rewrite the row's encrypted columns as ciphertext
+person.decrypt(&db).await?;                     // Rails `decrypt`: rewrite them as plaintext
+```
+
+`encrypt` and `decrypt` write by key with no callbacks, validation or timestamps (Rails
+`update_columns`), and can be repeated. `decrypt` leaves plaintext in the column, so reading the row
+back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` on a non-deterministic
+column seals the current value afresh; it does not return the ciphertext already stored.
+`EncryptedRecord` is in the prelude.
+
+**Binary columns.** `Option<EncryptedBytes<S>>` on a `bytea`/`blob` column encrypts raw bytes (the
+stored value is the JSON message as bytes, as in Rails). `Option<EncryptedJson<T, S>>` encrypts a
+serialized value (`serialize :logo, coder: JSON` + `encrypts :logo`): `T` is written as JSON and the
+JSON is encrypted. Both honour `previous` schemes and `support_unencrypted_data`; neither appears in
+`encrypted_attributes()` or `encrypt`/`decrypt` (those read text columns).
+
+**Defaults.** `#[column(default)]` is the database's default, so it is stored as plain text and read
+back through `support_unencrypted_data`. For Rails' app-side default (the default is encrypted on
+insert) use `#[column(generate = untitled)]` with `fn untitled() -> Encrypted<Det>`.
+
+**Changes.** Dirty tracking compares encrypted columns by plaintext: writing the value a column
+already holds is no change (`saved_change_to_attribute` is false), though a fresh seal of it differs.
