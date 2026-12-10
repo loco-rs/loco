@@ -25,6 +25,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 | D3001 | XK | adapters, fixtures, encryption added to IN_SCOPE (+2195 rows; KPI 2 sqlite 97.9% -> 96.1% until ports land) | decisions/D3001.md |
 | D3002 | XK | Fixture and connection-pool traces recorded on SQLite (5 files, 379 tests) for XN | decisions/D3002.md |
 | D3003 | XK | Encryption traces recorded (29 files, SQLite+PG) for XM | decisions/D3003.md |
+| D3004 | XK | tests/adapters binary; sqlite3 quoting 6 rows ported against traces | decisions/D3004.md |
 | D1944 | A non-yielding around callback is not a halt; Rails behaviour to be built (queue 182) | coordinator |
 | D1918 | XH | corpus app uniqueness: scope/case/conditions/on/allow_nil, errors.details value:, race; 0 diffs | decisions/D1918.md |
 | D1914 | XH | corpus app finders: RecordNotFound/SoleRecordExceeded messages with conditions, find_many uniq, first_required/last_required/take_required; 0 diffs | decisions/D1914.md |

@@ -219,7 +219,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 184. [DONE XL/XG] Base red (XG/XC finding): `key = none` models no longer satisfy `Keyed` (loco-orm/tests/cw_lateral.rs, pg_foreign_table_sa, corpus ordering). Find the #[model]/write change with git log -S and restore keyless models; whatever needed Keyed must take a narrower bound.
 185. [DONE XB] pgtypes T10 XPASSes on SQLite: make its EXPECTED_DIFF entry "pg: " scoped.
 186. [DONE XG D2615] Corpus app "pgfeaturesx": PG-only features Rails supports: exclusion constraints, deferrable foreign keys, generated (virtual) columns on PG and SQLite, partial and expression indexes, citext/ltree/hstore read-write, enum types (create_enum, add_enum_value, rename_enum_value).
-197. [ASSIGNED XF] Build D1947: select_partial rejected at compile time on a query with loads; PG distinct+order outside the limited-ids path goes to the database unchanged and fails as in Rails; re-pin st_distinct_order.
+197. [DONE XF D2513] Build D1947: select_partial rejected at compile time on a query with loads; PG distinct+order outside the limited-ids path goes to the database unchanged and fails as in Rails; re-pin st_distinct_order.
 198. [ASSIGNED XC] Oracle-checked ports for adapter_test.rb (29 rows) and sqlite3/sqlite3_adapter_test.rb (24 rows) against XK's recordings (D3000).
 199. [ASSIGNED XN] Oracle-checked ports for postgresql/array_test.rb (31), postgresql/bytea_test.rb (10) and postgresql/postgresql_adapter_test.rb (17), after the PG failure groups.
 200. [ASSIGNED XK] Oracle-checked ports for the remaining adapter files: postgresql/uuid_test.rb, the quoting tests, and every adapter file not in 198/199.
@@ -228,4 +228,6 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 201. [ASSIGNED XJ] PG value types: deferred(pg-range) 47, pg-infinity 12, pg-network 9, pg-money 7, pg-interval 6, pg-citext 6 (about 87 rows).
 202. [ASSIGNED XE] Database tooling: deferred(prevent-writes) 41, sqlite-config 31, database-tasks 29, structure-dump 24, database-url 11 (about 136 rows), after 155.
 203. [ASSIGNED XG] Schema DDL: deferred(pg-schema-qualified) 21, change-table 18, generated-columns 17, pg-schema-ddl 11, pg-foreign-table 10, pg-extensions 9, db-error-classes 9, collation 8, pg-serial 6, pg-enum-ddl 6 (about 115 rows), after 194.
+204. [ASSIGNED XM] Every remaining small deferred group not covered by 201-203, encryption, oracle-trace, fixtures or pool-config (about 60 rows: list them with grep '^status = "deferred(' over loco-orm-conformance/manifest). Build, port, flip to port.
+205. [ASSIGNED XF] Audit the ~3,400 na(Rxx) rows by reason code: a missing feature or a Ruby idiom with a sensible Loco equivalent is built, ported against the recording and flipped to port (D205). Biggest reasons first.
 

@@ -313,3 +313,8 @@ Two Rails cases are parked, both real differences, waiting for a coordinator rul
 `lockingx` (D2600, another unit) and `locks` (D1846) already cover lock clauses, SKIP LOCKED/NOWAIT, nested `with_lock`, `lock_version`/custom column, touch, stale update/delete labels. Added L06-L08: the `StaleObjectError` message text, `update_columns`/`update_all` against the locking column (no bump; a copy holding the old version still writes, then goes stale), and locking across `reload`. 0 differences on SQLite and PG after the fix below.
 
 Difference fixed: Loco's `Error::Stale` read `Item Id(4): attempted to update a stale object`; Rails' message is `Attempted to update a stale object: Item.` (`ActiveRecord::StaleObjectError`). The `Display` now uses Rails' text; the fields (`model`, `key`, `action`) are unchanged. Test `xf_stale_text.rs`.
+
+## Queue 172 / 197: rulings built (D2513, per coordinator D1947)
+
+1. `select_partial` exists only on a query with no loads (`Query<M, S, ()>`): `with(..).select_partial(..)` is a compile error (`tests/ui/xf_partial_with_loads.rs`). A `Partial` holds no associations, so Rails' preload (or its `MissingAttributeError` without the key) has nothing to return.
+2. Rails wins on PostgreSQL `distinct.order(:price).select(:label)`: the plain select renderer no longer adds the order column as `alias_N`; the statement goes as written and PostgreSQL's error comes back. The limited-ids select of an eager load (`render::limited_ids`) keeps the `alias_N` columns. `st_distinct_order.rs` re-pinned (SQLite rows, PG error); selectx SX09 pins it; seeded select digests re-blessed.

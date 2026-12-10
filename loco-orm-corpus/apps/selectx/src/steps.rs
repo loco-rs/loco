@@ -23,6 +23,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("SX06", |db| Box::pin(sx06(db))),
     ("SX07", |db| Box::pin(sx07(db))),
     ("SX08", |db| Box::pin(sx08(db))),
+    ("SX09", |db| Box::pin(sx09(db))),
 ];
 
 pub fn install(_db: &Db) {}
@@ -227,4 +228,15 @@ async fn sx08(db: &Db) -> Value {
         .await
         .unwrap();
     json!({"ids": ids, "pairs": pairs})
+}
+
+/// SX09: `distinct` with an `order` on a column that is not selected: sent as written, so PostgreSQL rejects it.
+async fn sx09(db: &Db) -> Value {
+    let rows: Result<Vec<Option<String>>> = Book::query()
+        .distinct()
+        .order_by(Book::price)
+        .select(Book::label)
+        .all(db)
+        .await;
+    json!({"rows": rows.map(|r| r.len()).map_err(|_| "error")})
 }
