@@ -107,7 +107,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(sql.len(), 1, "{sql:?}");
     assert_eq!(
         sql[0],
-        r#"SELECT "de_posts"."id", "de_posts"."author_id", "de_posts"."title", "de_authors"."id", "de_authors"."name", "de_authors"."active", "de_authors"."id" IS NOT NULL FROM "de_posts" LEFT JOIN "de_authors" ON "de_authors"."id" = "de_posts"."author_id" ORDER BY "de_posts"."id" ASC"#
+        r#"SELECT "de_posts"."id", "de_posts"."author_id", "de_posts"."title", "de_authors"."id", "de_authors"."name", "de_authors"."active", "de_authors"."id" IS NOT NULL FROM "de_posts" LEFT OUTER JOIN "de_authors" ON "de_authors"."id" = "de_posts"."author_id" ORDER BY "de_posts"."id" ASC"#
     );
     let names: Vec<&str> = posts.iter().map(|p| p.author().name.as_str()).collect();
     assert_eq!(names, ["ann", "ann", "bob"]);
@@ -129,7 +129,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     let authors = Author::query().order_by(Author::id).all(db).await?;
     let sql = last(&seen);
     assert!(
-        sql.contains(r#"LEFT JOIN "de_posts" ON "de_posts"."author_id" = "de_authors"."id""#),
+        sql.contains(r#"LEFT OUTER JOIN "de_posts" ON "de_posts"."author_id" = "de_authors"."id""#),
         "{sql}"
     );
     let shape: Vec<(String, usize)> = authors
@@ -195,7 +195,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
 
     // `to_sql` shows the join per dialect.
     let sql = Post::query().to_sql(db.dialect())?;
-    assert!(sql.contains(r#"LEFT JOIN "de_authors""#), "{sql}");
+    assert!(sql.contains(r#"LEFT OUTER JOIN "de_authors""#), "{sql}");
     Ok(())
 }
 

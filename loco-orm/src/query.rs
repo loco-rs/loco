@@ -1218,7 +1218,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.rescope()
     }
 
-    /// `LEFT JOIN (select) AS <N::TABLE> ON <condition>`: as [`join_derived`](Self::join_derived),
+    /// `LEFT OUTER JOIN (select) AS <N::TABLE> ON <condition>`: as [`join_derived`](Self::join_derived),
     /// and the derived table's columns are nullable in a projection.
     pub fn left_join_derived<N, S2, T, I>(
         mut self,
@@ -1272,7 +1272,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.rescope()
     }
 
-    /// `LEFT JOIN LATERAL (select) AS <N::TABLE> ON <condition>`: as
+    /// `LEFT OUTER JOIN LATERAL (select) AS <N::TABLE> ON <condition>`: as
     /// [`join_lateral`](Self::join_lateral), and the derived table's columns are nullable.
     pub fn left_join_lateral<N, S2, T, I>(
         mut self,

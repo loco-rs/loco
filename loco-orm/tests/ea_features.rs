@@ -175,7 +175,7 @@ fn self_join_eager_load_snapshots() {
             .order_by(Shop::id)
             .to_sql(d)
             .unwrap();
-        assert!(sql.contains(r#"LEFT JOIN "ea_shops" AS "ea_shops_again" ON "ea_shops_again"."id" = "ea_shops"."parent_id""#), "{sql}");
+        assert!(sql.contains(r#"LEFT OUTER JOIN "ea_shops" AS "ea_shops_again" ON "ea_shops_again"."id" = "ea_shops"."parent_id""#), "{sql}");
         assert!(sql.contains(r#"WHERE "ea_shops_again"."name" = "#), "{sql}");
     }
 }

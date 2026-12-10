@@ -154,15 +154,15 @@ fn snapshots() {
         r#"SELECT "w1_books"."id", "w1_books"."author_id", "w1_books"."title", "w1_books"."year", "w1_books"."views" FROM "w1_books" INNER JOIN "w1_authors" ON "w1_authors"."id" = "w1_books"."author_id" WHERE "w1_authors"."name" = $1"#,
     );
     snap(
-        "RIGHT JOIN written as the swapped LEFT JOIN (D66)",
+        "RIGHT OUTER JOIN written as the swapped LEFT OUTER JOIN (D66)",
         |d| {
             Author::query()
                 .left_join(Author::books)
                 .filter(Book::id.is_null())
                 .to_sql(d)
         },
-        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" LEFT JOIN "w1_books" ON "w1_books"."author_id" = "w1_authors"."id" WHERE "w1_books"."id" IS NULL"#,
-        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" LEFT JOIN "w1_books" ON "w1_books"."author_id" = "w1_authors"."id" WHERE "w1_books"."id" IS NULL"#,
+        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" LEFT OUTER JOIN "w1_books" ON "w1_books"."author_id" = "w1_authors"."id" WHERE "w1_books"."id" IS NULL"#,
+        r#"SELECT "w1_authors"."id", "w1_authors"."name", "w1_authors"."country" FROM "w1_authors" LEFT OUTER JOIN "w1_books" ON "w1_books"."author_id" = "w1_authors"."id" WHERE "w1_books"."id" IS NULL"#,
     );
     snap(
         "group, having, aggregates",
@@ -447,7 +447,7 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         0
     );
 
-    // RIGHT JOIN as the swapped LEFT JOIN: authors with no books.
+    // RIGHT OUTER JOIN as the swapped LEFT JOIN: authors with no books.
     let lonely = Author::query()
         .left_join(Author::books)
         .filter(Book::id.is_null())
