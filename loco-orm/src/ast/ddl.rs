@@ -114,6 +114,11 @@ pub struct ColumnDef {
     pub precision: Precision,
     /// A byte limit given to a `text` or `binary` column (PostgreSQL ignores it up to 1 GB, D788).
     pub limit: Option<u32>,
+    /// `change_column` only: the caller said whether the column takes NULL (Rails `null:`); when not, the
+    /// column's nullability is left as it is.
+    pub null_given: bool,
+    /// `change_column` only: the caller gave a default (Rails `default:`); when not, the default is left.
+    pub default_given: bool,
 }
 
 impl ColumnDef {
@@ -133,6 +138,8 @@ impl ColumnDef {
             generated_virtual: false,
             precision: Precision::Default,
             limit: None,
+            null_given: false,
+            default_given: false,
         }
     }
 }

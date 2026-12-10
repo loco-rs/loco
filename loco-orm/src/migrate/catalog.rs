@@ -505,7 +505,15 @@ impl Catalog {
                 if let Some(t) = self.table_mut(table)
                     && let Some(old) = t.def.columns.iter_mut().find(|c| c.name == column.name)
                 {
-                    *old = column.clone();
+                    // Nullability and default stay unless given (Rails' PostgreSQL `change_column`).
+                    let mut new = column.clone();
+                    if !new.null_given {
+                        new.null = old.null;
+                    }
+                    if !new.default_given {
+                        new.default = old.default.clone();
+                    }
+                    *old = new;
                 }
             }
             DdlOp::ChangeNull {

@@ -528,18 +528,29 @@ impl ColumnBuilder {
     /// Accept NULL (columns are NOT NULL by default).
     pub const fn null(&mut self) -> &mut Self {
         self.def.null = true;
+        self.def.null_given = true;
+        self
+    }
+
+    /// NOT NULL, said out loud (the default of a new column; in `change_column` it is Rails' `null: false`,
+    /// where leaving it out leaves the column's nullability alone).
+    pub const fn not_null(&mut self) -> &mut Self {
+        self.def.null = false;
+        self.def.null_given = true;
         self
     }
 
     /// A default value.
     pub fn default(&mut self, value: impl Into<DefaultValue>) -> &mut Self {
         self.def.default = value.into().0;
+        self.def.default_given = true;
         self
     }
 
     /// A default computed by SQL.
     pub fn default_sql(&mut self, expr: impl Into<String>) -> &mut Self {
         self.def.default = Some(DefaultDef::Sql(expr.into()));
+        self.def.default_given = true;
         self
     }
 
@@ -1274,7 +1285,7 @@ pub struct ReferenceBuilder {
 impl ReferenceBuilder {
     fn new(table: &str, name: &str, ref_table: &str) -> Self {
         Self {
-            column: ColumnBuilder::new(name, ColType::BigInt),
+            column: ColumnBuilder::new(name, ColType::JoinKey),
             fk: ForeignKeyBuilder::new(
                 table,
                 vec![name.to_owned()],
@@ -1449,7 +1460,7 @@ impl MorphBuilder {
             table: table.to_owned(),
             name: name.to_owned(),
             kind: ColumnBuilder::new(&format!("{name}_type"), ColType::String(None)),
-            id: ColumnBuilder::new(&format!("{name}_id"), ColType::BigInt),
+            id: ColumnBuilder::new(&format!("{name}_id"), ColType::JoinKey),
             index: true,
         }
     }
@@ -3212,7 +3223,10 @@ impl ChangeColumnBuilder {
             .map(|from| from.finish(&self.table, errors).0);
         let to_spec = ColumnSpec::of(&to);
         let from_spec = from.as_ref().map(ColumnSpec::of);
-        let inverse = from.map(|from| {
+        let inverse = from.map(|mut from| {
+            // The old definition is whole: putting it back restores its nullability and default.
+            from.null_given = true;
+            from.default_given = true;
             (
                 RecordedOp::ChangeColumn {
                     table: self.table.clone(),

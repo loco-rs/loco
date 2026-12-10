@@ -1074,27 +1074,34 @@ fn change_column(
             let _ = write!(ty_clause, " USING {c}::{ty}");
         }
     }
-    // The old default goes first: PostgreSQL casts it with the column, and refuses when it
-    // has no automatic cast (`'3'::varchar` to `integer`). The new one is set below.
-    let mut out = vec![
-        format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"),
-        ty_clause,
-    ];
-    out.push(format!(
-        "ALTER TABLE {t} ALTER COLUMN {c} {}",
-        if column.null {
-            "DROP NOT NULL"
-        } else {
-            "SET NOT NULL"
-        }
-    ));
-    out.push(match &column.default {
-        Some(default) => format!(
-            "ALTER TABLE {t} ALTER COLUMN {c} SET DEFAULT {}",
-            default_sql(default, dialect)?
-        ),
-        None => format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"),
-    });
+    // Rails' PostgreSQL `change_column` alters the type, and the default and nullability only when they are
+    // given (`change_column_sql`: `if options.key?(:default)`, `if options.key?(:null)`). The old default goes
+    // first when a new one is given: PostgreSQL casts it with the column, and refuses when it has no
+    // automatic cast (`'3'::varchar` to `integer`).
+    let mut out = Vec::new();
+    if column.default_given {
+        out.push(format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"));
+    }
+    out.push(ty_clause);
+    if column.null_given {
+        out.push(format!(
+            "ALTER TABLE {t} ALTER COLUMN {c} {}",
+            if column.null {
+                "DROP NOT NULL"
+            } else {
+                "SET NOT NULL"
+            }
+        ));
+    }
+    if column.default_given {
+        out.push(match &column.default {
+            Some(default) => format!(
+                "ALTER TABLE {t} ALTER COLUMN {c} SET DEFAULT {}",
+                default_sql(default, dialect)?
+            ),
+            None => format!("ALTER TABLE {t} ALTER COLUMN {c} DROP DEFAULT"),
+        });
+    }
     out.extend(comments(table, std::slice::from_ref(column), dialect));
     Ok(out)
 }

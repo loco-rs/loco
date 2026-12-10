@@ -173,10 +173,7 @@ async fn m06(db: &Db) -> Value {
     apply(db, |s| {
         s.add_reference("posts", "author_id", "people")
             .null()
-            .foreign_key(true)
-            .key(|c| {
-                c.integer();
-            });
+            .foreign_key(true);
     })
     .await;
     dump(db, "posts").await
@@ -186,9 +183,7 @@ async fn m06(db: &Db) -> Value {
 async fn m07(db: &Db) -> Value {
     apply(db, |s| {
         s.change_table("posts", |t| {
-            t.morph("commentable").null().key(|c| {
-                c.integer();
-            });
+            t.morph("commentable").null();
         });
     })
     .await;
