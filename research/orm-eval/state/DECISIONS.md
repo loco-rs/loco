@@ -2286,6 +2286,9 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1810 | coord | PG range exclusive-begin ArgumentError row n/a(R17): PgRange takes Excluded on either bound, so the error cannot arise (EA D1952) | decisions/D1810.md |
 | D1811 | coord | 4 per-connection pool rows (allow_preconnect flag x3, per-connection jitter) n/a(R17): sqlx pool has no per-connection flags; one max_lifetime per pool (EA D1953) | decisions/D1811.md |
 | D1812 | coord | cargo.sh prunes stale test executables (>2h) and incremental dirs when <20 GB free; disk-full stalled verify 116 and two units | decisions/D1812.md |
+| D1813 | coord | 12 typed-unrepresentable rows n/a(R17): invalid-UTF-8 SQL (2 prevent-writes), int/float/bool/decimal/rational bound to a string column (10 PG/sqlite bind_parameter); typed form is the trybuild refusal (cw_pg_partials, D1505) | decisions/D1813.md |
+| D1423 | coord | verify V4 runs loco-orm PG test binaries in parallel, one database each via pg_isolate.sh (serial 435 s vs parallel-3 140 s); only with FILTER=0, ORM_VERIFY_PG_UNIT_JOBS>1 and pg_isolate.sh present | decisions/D1423.md |
+| D1814 | coord | verify V4 Postgres conformance runs each test binary of loco-orm-conformance and -core through pg_isolate.sh under xargs -P 4, longest first (135 s vs 176 s for the 3-part shared-DB split); only with FILTER=0, JOBS_MAX>1, ORM_VERIFY_PG_CONF_JOBS>1 and pg_isolate.sh present | decisions/D1814.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.

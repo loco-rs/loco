@@ -1,0 +1,20 @@
+error[E0599]: the method `assoc` exists for struct `NewDeveloper<()>`, but its trait bounds were not satisfied
+  --> tests/ui/associations__has_many_associations__test_create_with_bang_on_habtm_when_parent_is_new_raises.rs:19:40
+   |
+ 6 | #[model(table = "developers")]
+   | ------------------------------ method `assoc` not found for this struct because it doesn't satisfy `NewDeveloper<()>: Keyed` or `NewDeveloper<()>: Record`
+...
+19 |     Developer::new().name("Aredridel").assoc(Developer::projects).create(Project::new(), db).await
+   |                                        ^^^^^ method cannot be called on `NewDeveloper<()>` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `NewDeveloper<()>: Keyed`
+           which is required by `NewDeveloper<()>: Record`
+note: the trait `Keyed` must be implemented
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | pub trait Keyed: Ordered {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `assoc`, perhaps you need to implement it:
+           candidate #1: `Record`
