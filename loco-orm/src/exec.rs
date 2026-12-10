@@ -3653,13 +3653,12 @@ impl Savepoint<'_> {
 
     /// `ROLLBACK TO SAVEPOINT`: undo what was written since this savepoint opened and
     /// keep it open (Rails `rollback_to_savepoint`), so the block can try again and
-    /// still `release` it. The `after_commit` callbacks of the undone writes are
-    /// dropped and their `after_rollback` callbacks run.
+    /// still `release` it. Like Rails' raw `rollback_to_savepoint` this is invisible to the
+    /// transaction manager (D1836): the rows are undone, but a write inside still gets its
+    /// `after_commit` when the transaction commits and no `after_rollback`. A block opened with
+    /// `transaction(..)` (Rails `requires_new: true`) does track its writes.
     pub async fn rollback_to(&self) -> Result<()> {
-        self.core.undo(&self.name).await?;
-        self.discard_callbacks();
-        self.core.drop_later(self.later_mark);
-        Ok(())
+        self.core.undo(&self.name).await
     }
 
     /// Rails `current_transaction.joinable?` for this block: `false` when it was opened with

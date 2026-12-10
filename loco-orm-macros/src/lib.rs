@@ -431,6 +431,10 @@ struct StiArgs {
     kinds: Vec<Expr>,
     /// `within = [Base, Parent]`: the models a query of this subtype may be `widen`ed to.
     within: Vec<syn::Path>,
+    /// `base = Product`: the root of the hierarchy, whose name a polymorphic reference to this
+    /// subtype stores (Rails `polymorphic_name` is the `base_class` name, so `book.reviews`
+    /// asks for `reviewable_type = 'Product'`).
+    base: Option<syn::Path>,
     /// `default = Kind::A` on the base: the kind a new row starts with when the create names no
     /// discriminator (Rails' `inheritance_column` default, D455).
     default: Option<Expr>,
@@ -441,9 +445,16 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
     let mut column = None;
     let mut kinds = Vec::new();
     let mut within = Vec::new();
+    let mut base = None;
     let mut default = None;
     for meta in metas {
         match &meta {
+            Meta::NameValue(pair) if pair.path.is_ident("base") => {
+                let Expr::Path(path) = &pair.value else {
+                    return Err(Error::new(pair.value.span(), "`base = Product`"));
+                };
+                base = Some(path.path.clone());
+            }
             Meta::NameValue(pair) if pair.path.is_ident("default") => {
                 default = Some(pair.value.clone());
             }
@@ -497,6 +508,7 @@ fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
                 column,
                 kinds,
                 within,
+                base,
                 default,
             })
         }
@@ -1867,6 +1879,9 @@ struct FieldInfo {
     /// `#[column(char = N)]` (D788): a fixed-width text column. Writes and finders right-pad the
     /// value with spaces to `N`; a record read trims the padding.
     char_len: Option<u32>,
+    /// `#[column(decimal(p, s))]` (D1854): a record read casts the value as Rails' decimal type does: rounded to
+    /// the scale, then to `p` significant digits (at most 16 for a float, `Float::DIG + 1`).
+    decimal_pq: Option<(u32, u32)>,
     /// A second `#[morph_to]` over the column pair an earlier field already stores (Rails
     /// `belongs_to :thing, polymorphic: true, foreign_type: .., foreign_key: ..` next to
     /// `belongs_to :sponsorable, polymorphic: true`, D447): the index of that earlier field.
@@ -2785,6 +2800,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
     let mut transient = false;
     let mut decimal_cast = None;
     let mut char_len: Option<u32> = None;
+    let mut decimal_pq: Option<(u32, u32)> = None;
     let mut unmanaged = false;
     let mut declared: Option<Stamp> = None;
     let mut lock_version = false;
@@ -3005,17 +3021,22 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
                     }
                     ("decimal", Meta::List(list)) => {
                         let nums = list.parse_args_with(
-                            syn::punctuated::Punctuated::<syn::LitInt, syn::Token![,]>::parse_terminated,
+                            Punctuated::<syn::LitInt, Token![,]>::parse_terminated,
                         )?;
-                        let mut it = nums.iter();
-                        match (it.next(), it.next(), it.next()) {
-                            (Some(_), Some(scale), None) => {
-                                decimal_scale = Some(scale.base10_parse()?)
+                        let nums: Vec<u32> = nums
+                            .iter()
+                            .map(syn::LitInt::base10_parse)
+                            .collect::<Result<_>>()?;
+                        match nums.as_slice() {
+                            [p, s] => {
+                                decimal_pq = Some((*p, *s));
+                                decimal_scale = Some(*s);
                             }
+                            [p] => decimal_pq = Some((*p, 0)),
                             _ => {
                                 return Err(Error::new(
                                     list.span(),
-                                    "`decimal` takes the precision and the scale, `decimal(12, 2)`",
+                                    "`decimal(precision, scale)` takes the column's precision and scale",
                                 ))
                             }
                         }
@@ -3280,6 +3301,7 @@ fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> {
         transient,
         decimal_cast,
         char_len,
+        decimal_pq,
         alias_of: None,
     })
 }
@@ -3799,6 +3821,7 @@ struct Generator<'a> {
     params: bool,
     sti: Option<(&'a Ident, &'a [Expr])>,
     sti_within: Vec<syn::Path>,
+    sti_base: Option<syn::Path>,
     sti_default: Option<Expr>,
     filter: Option<Vec<Expr>>,
     extras: Extras,
@@ -3878,11 +3901,25 @@ impl<'a> Generator<'a> {
             sti,
             filter: args.filter.clone(),
             extras: args.extras.clone(),
+            // `base = Base` (D1836) names the model the polymorphic reference stores; it is the first
+            // widening target, as `within = [Base, ..]` would say.
             sti_within: args
                 .sti
                 .as_ref()
-                .map(|s| s.within.clone())
+                .map(|s| {
+                    let mut within = s.within.clone();
+                    if let Some(base) = &s.base {
+                        if !within
+                            .iter()
+                            .any(|w| quote!(#w).to_string() == quote!(#base).to_string())
+                        {
+                            within.insert(0, base.clone());
+                        }
+                    }
+                    within
+                })
                 .unwrap_or_default(),
+            sti_base: args.sti.as_ref().and_then(|s| s.base.clone()),
             sti_default: args.sti.as_ref().and_then(|s| s.default.clone()),
         }
     }
@@ -4195,7 +4232,14 @@ impl<'a> Generator<'a> {
                             changed: <#ty as #p::SqlType>::CHANGED,
                         }
                     });
-                    let trimmed = field.char_len.is_some();
+                    let post: ::core::option::Option<Tokens> = if field.char_len.is_some() {
+                        Some(quote!(#krate::types::trim_char))
+                    } else {
+                        field.decimal_pq.map(|(precision, scale)| {
+                            quote!(#krate::types::cast_decimal::<#precision, #scale>)
+                        })
+                    };
+                    let trimmed = post.is_some();
                     named.push(match (nullable, trimmed) {
                         (true, false) => {
                             quote! { #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)? }
@@ -4205,10 +4249,10 @@ impl<'a> Generator<'a> {
                         }
                         (true, true) => quote! {
                             #ident: #p::named_nullable::<#ty>(__get, #model_name, #column)?
-                                .map(#krate::types::trim_char)
+                                .map(#post)
                         },
                         (false, true) => quote! {
-                            #ident: #krate::types::trim_char(
+                            #ident: #post(
                                 #p::named_required::<#ty>(__get, #model_name, #column)?,
                             )
                         },
@@ -4227,7 +4271,7 @@ impl<'a> Generator<'a> {
                         decodes.push(if trimmed {
                             quote! {
                                 #ident: #p::#reader::<#ty>(row, start + #offset, #model_name, #column)?
-                                    .map(#krate::types::trim_char)
+                                    .map(#post)
                             }
                         } else {
                             quote! {
@@ -4245,7 +4289,7 @@ impl<'a> Generator<'a> {
                     } else {
                         decodes.push(if trimmed {
                             quote! {
-                                #ident: #krate::types::trim_char(
+                                #ident: #post(
                                     #p::decode_required::<#ty>(row, start + #offset, #model_name, #column)?,
                                 )
                             }
@@ -4591,6 +4635,13 @@ impl<'a> Generator<'a> {
         let ordered =
             (self.key.is_some() || !self.composite.is_empty() || !self.implicit.is_empty())
                 .then(|| quote!(impl #p::Ordered for #model {}));
+        let single_key = match self.key {
+            Some(key) => {
+                let column = &key.column;
+                quote!(::core::option::Option::Some(#column))
+            }
+            None => quote!(::core::option::Option::None),
+        };
         let keyed = self.key.map(|key| {
             let key_ident = &key.ident;
             let key_ty = &key.ty;
@@ -5213,6 +5264,20 @@ impl<'a> Generator<'a> {
         };
         let validated = self.has_rules().then(|| {
             let ctx_enum = self.context_enum_name();
+            // The attempted value of a rule that failed, for the `%{value}` of a message catalog.
+            let stamp = |stmt: &Tokens, query: bool| -> Tokens {
+                if query {
+                    return stmt.clone();
+                }
+                quote! {
+                    let __from = __e.len();
+                    #stmt
+                    if __e.len() > __from {
+                        use #krate::validate::{ShowDisplay as _, ShowNothing as _};
+                        __e.stamp_shown(__from, &(&#krate::validate::Probe(__v)).shown());
+                    }
+                }
+            };
             let blocks_of = |query: bool| -> Vec<Tokens> {
                 self.fields
                     .iter()
@@ -5221,7 +5286,7 @@ impl<'a> Generator<'a> {
                     .map(|f| {
                         let ident = &f.ident;
                         let rules = f.rules.iter().filter(|r| r.query == query).map(|r| {
-                            let stmt = &r.stmt;
+                            let stmt = &stamp(&r.stmt, r.query);
                             if r.contexts.is_empty() {
                                 stmt.clone()
                             } else {
@@ -5263,6 +5328,7 @@ impl<'a> Generator<'a> {
                     let ident = &f.ident;
                     let rules = f.rules.iter().map(|r| {
                         let stmt = &r.stmt;
+                        let stmt = &stamp(stmt, r.query);
                         let body = if r.contexts.is_empty() {
                             stmt.clone()
                         } else {
@@ -5966,6 +6032,7 @@ impl<'a> Generator<'a> {
                 const UPDATED_AT: &'static [&'static str] = #updated_at;
                 const LOCK_VERSION: ::core::option::Option<&'static str> = #lock_version;
                 const SOFT_DELETE: ::core::option::Option<&'static str> = #soft_delete;
+                const SINGLE_KEY: ::core::option::Option<&'static str> = #single_key;
                 const IMPLICIT_ORDER: &'static [&'static str] = &[#(#implicit_names),*];
                 const IMPLICIT_ORDER_ONLY: bool = #implicit_only;
                 const ENUMERATE_COLUMNS: bool = #enumerate_columns;
@@ -6452,7 +6519,20 @@ impl<'a> Generator<'a> {
                     }
                 };
                 let last = if relation.source_type.is_some() {
-                    quote!(__hops.push(#last);)
+                    // Rails writes the `source_type` test in the `ON` of the join to the through table
+                    // (`LEFT JOIN taggings ON taggings.taggable_type = 'Video' AND taggings.tag_id = tags.id`),
+                    // so a `LEFT JOIN` / `where.missing` over it does not see the other types' rows (D1929).
+                    quote! {
+                        let mut __source = #last;
+                        if let ::core::option::Option::Some(__prev) = __hops.last_mut() {
+                            if __prev.extra.is_none()
+                                && __source.extra.is_some_and(|e| e.0 == __source.from_table && e.0 == __prev.to_table)
+                            {
+                                __prev.extra = __source.extra.take();
+                            }
+                        }
+                        __hops.push(__source);
+                    }
                 } else {
                     quote!(__hops.extend(#last);)
                 };
@@ -6833,6 +6913,11 @@ impl<'a> Generator<'a> {
                         } else {
                             quote!(#p::OptionalOne)
                         };
+                        // A subtype's polymorphic name is its base's (Rails `polymorphic_name`).
+                        let morph_owner = match &self.sti_base {
+                            Some(base) => quote!(#base),
+                            None => quote!(#model),
+                        };
                         if let Some(field) = &relation.morph_as {
                             for (stated, getter, what) in [
                                 (&relation.morph_type, quote!(morph_type_column), "kind"),
@@ -6846,7 +6931,7 @@ impl<'a> Generator<'a> {
                                     );
                                     checks.push(quote! {
                                         const _: () = ::core::assert!(
-                                            #p::same_str(#p::#getter::<#model, _>(<#target>::#field), #text),
+                                            #p::same_str(#p::#getter::<#morph_owner, _>(<#target>::#field), #text),
                                             #message
                                         );
                                     });

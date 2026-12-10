@@ -245,7 +245,13 @@ fn type_fits(logical: LogicalType, ty: &str, dialect: Dialect) -> bool {
                 )
             }
             LogicalType::Bytes => ty == "bytea",
-            LogicalType::Timestamp => ty == "timestamp with time zone",
+            // A `DateTime<Utc>` field reads both (a plain `timestamp` as UTC, D1861).
+            LogicalType::Timestamp => {
+                matches!(
+                    ty.as_str(),
+                    "timestamp with time zone" | "timestamp without time zone"
+                )
+            }
             LogicalType::NaiveDateTime => ty == "timestamp without time zone",
             LogicalType::Date => ty == "date",
             LogicalType::Time => ty == "time without time zone",

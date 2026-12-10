@@ -59,8 +59,9 @@ async fn sqlite_change_column_keeps() {
     let db = Db::connect("sqlite::memory:").await.unwrap();
     Migrator::new(&db, migrations()).up().await.unwrap();
     let c = columns(&db, true).await;
-    // name: NOT NULL and default 'x' kept; age: nullable kept; score: NOT NULL and default 5 given
-    assert_eq!(c[0], ("name".into(), "1".into(), "'x'".into()), "{c:?}");
+    // Rails' SQLite rebuild redefines the column from the given options alone: `name` loses NOT NULL and its
+    // default 'x'; age: nullable; score: NOT NULL and default 5 given
+    assert_eq!(c[0], ("name".into(), "0".into(), "~".into()), "{c:?}");
     assert_eq!(c[1].1, "0", "{c:?}");
     assert_eq!((c[2].1.as_str(), c[2].2.as_str()), ("1", "5"), "{c:?}");
 }

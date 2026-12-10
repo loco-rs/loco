@@ -1624,15 +1624,33 @@ where
     Ok(())
 }
 
-/// After a write's statement: the model's `after_write`, then what it wants done when the
-/// transaction ends. A model without hooks does nothing here.
-async fn settle<M: Model, E: Executor>(
+/// The settling of a delete: the commit and rollback callbacks are queued here, unless `delete_body`
+/// queued them before the cascade, then only the `after_destroy` chain and the write hooks are left.
+async fn settle_deleted<M: Model, E: Executor>(
     record: &M,
-    op: Op,
     db: &E,
     pending: callbacks::Staged<M>,
+    deferred: bool,
 ) -> Result<()> {
-    settle_with::<M, E, callbacks::NoKids>(record, op, db, pending, &mut callbacks::NoKids).await
+    if !M::HOOKED {
+        return Ok(());
+    }
+    if !deferred {
+        defer_settled::<M, E>(record, Op::Delete, db)?;
+    }
+    // Committed on its own: `after_commit_in` has nothing to wait for (D395).
+    if !db.__in_transaction()
+        && let Some(pool) = db.__pool()
+    {
+        record.__after_commit_in(Op::Delete, pool).await?;
+    }
+    if let Some(chain) = M::__chain() {
+        chain.finish_destroy(record, pending)?;
+    }
+    record.__after_write(Op::Delete, db).await?;
+    record
+        .__after_write_in(Op::Delete, &AsPrimary::over(db))
+        .await
 }
 
 /// [`settle`], with `kids` saved where the chain says (D209).
@@ -3352,6 +3370,10 @@ async fn delete_body<M: Keyed, E: Executor>(
         other => other,
     };
     let mut pending = callbacks::Staged::none();
+    // Rails adds the record to the transaction when its destroy starts, before its dependents
+    // are destroyed: its commit and rollback callbacks come before theirs (D1836). A halted
+    // `before_destroy` still runs none (the record is queued once the callbacks before the cascade pass).
+    let mut deferred = false;
     if M::HOOKED {
         record.__before_delete().map_err(not_destroyed)?;
         record
@@ -3362,23 +3384,46 @@ async fn delete_body<M: Keyed, E: Executor>(
     // Rails runs `dependent: :destroy` as a `before_destroy` callback at the place the association
     // is declared, and the associations come first: the owner's own `before_destroy` callbacks see
     // the dependents already gone (a halt then takes them back with the savepoint). A chain
-    // that wants its hooks first says so with `destroy_hooks_before_dependents` (D1925).
+    // that wants its hooks first says so with `destroy_hooks_before_dependents` (D1925), and one that
+    // places the cascade among its callbacks says so with `dependents()` (D1836).
     let hooks_first = M::__chain().is_some_and(callbacks::Chain::hooks_before_dependents);
-    if M::HOOKED && hooks_first {
-        if let Some(chain) = M::__chain() {
-            pending = chain
-                .begin_destroy(record, by_association)
-                .map_err(not_destroyed)?;
-        }
-    }
     // Rails skips the count for a parent being destroyed; here the parent's own version is
     // checked first, and its `DELETE` no longer names it, because its dependents' counts
     // down move it.
     let checked = M::DEPENDENTS && M::LOCK_VERSION.is_some();
+    // `dependents()`: the callbacks before the marker run now, the ones after it follow the cascade.
+    let mut marker: Option<(usize, callbacks::Staged<M>)> = None;
+    let mut begun = false;
+    if M::HOOKED {
+        if let Some(chain) = M::__chain() {
+            match chain.dependents_mark() {
+                Some(at) if M::DEPENDENTS => {
+                    let staged = chain
+                        .before_destroy_until(record, by_association, at)
+                        .map_err(not_destroyed)?;
+                    marker = Some((at, staged));
+                }
+                _ if hooks_first => {
+                    pending = chain
+                        .begin_destroy(record, by_association)
+                        .map_err(not_destroyed)?;
+                    begun = true;
+                }
+                _ => {}
+            }
+        }
+    }
+    if M::HOOKED && M::DEPENDENTS {
+        defer_settled::<M, E>(record, Op::Delete, db)?;
+        deferred = true;
+    }
     if checked {
         let mut ast = SelectAst::new(M::TABLE, Vec::new());
         ast.and_filter(record_filter(record));
         if !crate::query::exists_rows::<E>(ast, false, db).await? {
+            if let (Some(chain), Some((_, staged))) = (M::__chain(), marker.as_mut()) {
+                chain.unwind_destroy(staged);
+            }
             return Err(stale(record));
         }
     }
@@ -3388,15 +3433,23 @@ async fn delete_body<M: Keyed, E: Executor>(
         if let Err(error) = Box::pin(record.__dependents(db)).await {
             if let Some(chain) = M::__chain() {
                 chain.unwind_destroy(&mut pending);
+                if let Some((_, staged)) = marker.as_mut() {
+                    chain.unwind_destroy(staged);
+                }
             }
             return Err(error);
         }
     }
-    if M::HOOKED && !hooks_first {
+    if M::HOOKED && !begun {
         if let Some(chain) = M::__chain() {
-            pending = chain
-                .begin_destroy(record, by_association)
-                .map_err(not_destroyed)?;
+            pending = match marker.take() {
+                Some((at, staged)) => chain
+                    .begin_destroy_from(record, by_association, at, staged)
+                    .map_err(not_destroyed)?,
+                None => chain
+                    .begin_destroy(record, by_association)
+                    .map_err(not_destroyed)?,
+            };
         }
     }
     let statement = match soft {
@@ -3443,7 +3496,7 @@ async fn delete_body<M: Keyed, E: Executor>(
             if M::DEPENDENTS_AFTER {
                 Box::pin(record.__dependents_after(db)).await?;
             }
-            settle::<M, E>(record, Op::Delete, db, pending).await
+            settle_deleted::<M, E>(record, db, pending, deferred).await
         }
     }
 }

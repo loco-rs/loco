@@ -244,7 +244,7 @@ fn column_type(table: &str, c: &DbColumn, sql: &str) -> ColType {
         DbColumnType::SmallInt => ColType::SmallInt,
         DbColumnType::Integer => ColType::Integer,
         DbColumnType::BigInt => ColType::BigInt,
-        DbColumnType::Real => ColType::Float,
+        DbColumnType::Real => ColType::Real,
         DbColumnType::Double => ColType::Double,
         DbColumnType::Numeric => ColType::Decimal(c.precision.zip(c.scale)),
         DbColumnType::Varchar => ColType::String(c.limit),
@@ -256,7 +256,8 @@ fn column_type(table: &str, c: &DbColumn, sql: &str) -> ColType {
         DbColumnType::MomentTz => ColType::Timestamp,
         DbColumnType::Blob => ColType::Binary,
         DbColumnType::Guid => ColType::Uuid,
-        DbColumnType::JsonPlain | DbColumnType::JsonBinary => ColType::Json,
+        DbColumnType::JsonPlain => ColType::Json,
+        DbColumnType::JsonBinary => ColType::Jsonb,
         DbColumnType::Other => return ColType::Raw(c.sql_type.clone()),
     };
     let precision = match (&candidate, c.precision) {
@@ -301,6 +302,7 @@ fn column_def(
     def.null = c.null;
     def.primary_key = c.primary_key && single_key;
     def.identity = c.identity && def.primary_key;
+    def.serial = c.serial && def.identity;
     if def.primary_key && c.auto_increment {
         // A rowid alias holds no NULL.
         def.null = false;

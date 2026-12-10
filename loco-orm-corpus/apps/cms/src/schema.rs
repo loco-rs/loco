@@ -15,7 +15,7 @@ impl Change for CreateCms {
             t.string("name").limit(100);
             t.string("default_locale").limit(10).default("en");
             t.string("time_zone").limit(64).default("UTC");
-            t.json("settings");
+            t.jsonb("settings");
             t.timestamps();
             t.unique("host");
         });
@@ -48,7 +48,7 @@ impl Change for CreateCms {
             t.big_integer("author_id").null();
             t.big_integer("current_version_id").null();
             t.string("template").limit(50).default("default");
-            t.json("metadata");
+            t.jsonb("metadata");
             t.integer("lock_version").default(0);
             t.timestamps();
             t.unique(&["site_id", "parent_id", "slug"][..]);
@@ -96,7 +96,7 @@ impl Change for CreateCms {
             t.timestamp("published_at").null();
             t.integer("comments_count").default(0);
             t.big_integer("view_count").default(0);
-            t.json("metadata").null();
+            t.jsonb("metadata").null();
             t.integer("lock_version").default(0);
             t.timestamps();
             t.unique(&["site_id", "slug"][..]);
