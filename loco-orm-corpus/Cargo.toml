@@ -532,3 +532,7 @@ path = "apps/enumx2/src/main.rs"
 [[bin]]
 name = "i18nerr"
 path = "apps/i18nerr/src/main.rs"
+
+[[bin]]
+name = "stinames"
+path = "apps/stinames/src/main.rs"

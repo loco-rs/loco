@@ -2288,7 +2288,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1931 | XA | corpus app `querymethods`: 18 steps vs or+joins, rewhere/reorder/reselect/unscope, only/except, extending, excluding, in_order_of, invert_where; 0 diffs, no Loco change | decisions/D1931.md |
 | D2000 | XA | corpus app `storedproc`: 12 steps vs views/materialized views as models, schema-qualified view, from-subquery, CTE/recursive CTE; 0 diffs, no Loco change | decisions/D2000.md |
 | D2001 | XA | corpus app `normalizesx`: 14 steps vs normalizes (blank→nil, apply_to_nil, normalize_value_for, finders, encrypted); adds `apply_to_nil` | decisions/D2001.md |
-| D2002 | XA | corpus app `inheritance2`: 14 steps vs custom inheritance column, sti_name/find_sti_class, becomes/becomes!, store_full_sti_class, association to a subtype; 0 diffs, no Loco change | decisions/D2002.md |
+| D2002 | XA | corpus app `stinames` (duplicate of 128, kept as a second verified STI app): 14 steps vs custom inheritance column, sti_name/find_sti_class, becomes/becomes!, store_full_sti_class, association to a subtype; 0 diffs, no Loco change | decisions/D2002.md |
 | D2003 | XA | queue 136: va_features::sqlite red was a stale assertion (D1850 validates the whole merged record on update, as Rails); test updated | decisions/D2003.md |
 | D2004 | XA | queue 135: so_features stack overflow — delete_mode/delete_in/delete_body boxed per cascade level (no raised stack) | decisions/D2004.md |
 | D2011 | AR | change_table/Schema `column_exists`/`index_exists` as live reads (two-pass recording, overlay of the block's own ops); false with no DB | decisions/D2011.md |

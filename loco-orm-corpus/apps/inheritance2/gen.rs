@@ -1,41 +1,36 @@
-//! Inheritance2 seed over raw sqlx: two owners and seven vehicles whose `kind` holds the stored STI names:
-//! a base row (NULL), full class names (`Fleet::Car`), an overridden `sti_name` (`Sports`), a legacy name a
-//! `find_sti_class` override maps (`Legacy`), and a demodulized one (`Boat`).
+//! Seed: five staff rows and two notes.
 
 use sqlx::{Connection, SqliteConnection};
 
-const OWNERS: &[(i64, &str)] = &[(1, "Ann"), (2, "Bob")];
-/// (id, kind, name, wheels, owner)
-const VEHICLES: &[(i64, Option<&str>, &str, i64, Option<i64>)] = &[
-    (1, None, "bike", 2, Some(1)),
-    (2, Some("Fleet::Car"), "sedan", 4, Some(1)),
-    (3, Some("Fleet::Truck"), "hauler", 6, Some(2)),
-    (4, Some("Sports"), "racer", 4, Some(1)),
-    (5, Some("Legacy"), "oldcar", 4, Some(2)),
-    (6, Some("Fleet::Car"), "coupe", 4, Some(2)),
-    (7, Some("Boat"), "dinghy", 0, None),
-];
+pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
 
-pub async fn seed(url: &str, _scale: u32, _seed: u64) -> Result<(), sqlx::Error> {
+pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
     let mut c = SqliteConnection::connect(url).await?;
-    let mut tx = c.begin().await?;
-    for (id, name) in OWNERS {
-        sqlx::query("INSERT INTO owners (id, name) VALUES (?,?)")
+    for (id, ty, name, level) in [
+        (1, None::<&str>, "plain", 0),
+        (2, Some("Worker"), "wanda", 1),
+        (3, Some("Admin::Boss"), "bruno", 5),
+        (4, Some("Admin::Director"), "dora", 9),
+        (5, Some("Worker"), "walt", 2),
+    ] {
+        sqlx::query("INSERT INTO staff (id, type, name, level) VALUES (?, ?, ?, ?)")
             .bind(id)
+            .bind(ty)
             .bind(name)
-            .execute(&mut *tx)
+            .bind(level)
+            .execute(&mut c)
             .await?;
     }
-    for (id, kind, name, wheels, owner) in VEHICLES {
-        sqlx::query("INSERT INTO vehicles (id, kind, name, wheels, owner_id) VALUES (?,?,?,?,?)")
+    for (id, ty, body) in [
+        (1, "memo", "first"),
+        (2, "Admin::Boss", "looks like a class"),
+    ] {
+        sqlx::query("INSERT INTO notes (id, type, body) VALUES (?, ?, ?)")
             .bind(id)
-            .bind(kind)
-            .bind(name)
-            .bind(wheels)
-            .bind(owner)
-            .execute(&mut *tx)
+            .bind(ty)
+            .bind(body)
+            .execute(&mut c)
             .await?;
     }
-    tx.commit().await?;
     Ok(())
 }
