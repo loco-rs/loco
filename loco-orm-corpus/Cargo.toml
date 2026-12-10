@@ -135,6 +135,15 @@ path = "apps/auditlog/src/main.rs"
 name = "payments"
 path = "apps/payments/src/main.rs"
 
+
+[[bin]]
+name = "stockroom"
+path = "apps/stockroom/src/main.rs"
+
+[[bin]]
+name = "medrecords"
+path = "apps/medrecords/src/main.rs"
+
 [[bin]]
 name = "recruiting"
 path = "apps/recruiting/src/main.rs"
@@ -146,14 +155,6 @@ path = "apps/museum/src/main.rs"
 [[bin]]
 name = "conference"
 path = "apps/conference/src/main.rs"
-
-[[bin]]
-name = "stockroom"
-path = "apps/stockroom/src/main.rs"
-
-[[bin]]
-name = "medrecords"
-path = "apps/medrecords/src/main.rs"
 
 [[bin]]
 name = "newsdesk"
