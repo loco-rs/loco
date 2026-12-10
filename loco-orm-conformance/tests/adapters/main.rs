@@ -60,4 +60,4 @@ mod xm_pg_integrity;
 mod xm_pg_prepared;
 mod xm_pg_support;
 mod xm_pg_types;
-mod postgresql_range;
+mod adapter_explain;
