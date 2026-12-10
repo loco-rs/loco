@@ -93,7 +93,7 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::Tasks::DatabaseNotSupported" = "Error::Configuration"
 # D1951: a bare StandardError is a catch-all; a missing fixture (fixtures_test.rb test_nil_raises) answers NotFound.
 # D1954: also SQLite read_uncommitted without shared cache (sqlite3 transaction_test.rb L38).
-"StandardError" = "Error::Database | Error::NotFound | Error::TransactionIsolation"
+"StandardError" = "Error::Database | Error::NotFound | Error::TransactionIsolation | Error::Configuration"
 # D3300: resolver_test.rb: an unknown URL scheme and a URL without a scheme are rejected as configuration errors.
 "ActiveRecord::AdapterNotFound" = "Error::Configuration"
 "ActiveRecord::DatabaseConfigurations::InvalidConfigurationError" = "Error::Configuration"
@@ -105,3 +105,6 @@ Hash = "serde_json::Value | Json<T>"
 "ActiveRecord::Encryption::Errors::EncryptedContentIntegrity" = "EncryptionError::EncryptedContentIntegrity"
 "ActiveRecord::Encryption::Errors::Encoding" = "EncryptionError::Encoding"
 "ActiveRecord::Encryption::Errors::Configuration" = "Error::Configuration"
+
+# D3400: fixtures_test.rb test_generates_the_correct_value: a label reference to a custom primary key.
+"ActiveRecord::FixtureSet::TableRow::PrimaryKeyError" = "Error::Configuration"

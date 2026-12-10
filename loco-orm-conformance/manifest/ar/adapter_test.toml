@@ -595,7 +595,8 @@ area = "adapters"
 ruby = "test_idempotent_SELECT_queries_allow_retries"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2213"
 
 [[test]]
 id = "adapter__test_query_cacheable_idempotent_select_queries_allow_retries"
@@ -613,7 +614,8 @@ area = "adapters"
 ruby = "test_queries_containing_SQL_fragments_do_not_allow_retries"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2213"
 
 [[test]]
 id = "adapter__test_queries_containing_sql_functions_do_not_allow_retries"
