@@ -180,7 +180,7 @@ async fn p09(db: &Db) -> Value {
     watch(db);
     let comments = a2
         .related(Article::comments)
-        .with_owner(Comment::subject, &a2)
+        .with_seeded(Comment::subject.seeded(SubjectRecord::Article(a2.clone())))
         .order_by(Comment::id)
         .all(db)
         .await
