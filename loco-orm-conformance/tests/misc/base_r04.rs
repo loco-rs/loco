@@ -55,7 +55,10 @@ async fn base__test_out_of_range_slugs() {
         .all(&tx)
         .await
         .unwrap();
-    check("L589", &found);
+    check(
+        "L589",
+        &loco_orm_conformance::ar::assoc::q3::Relation("Topic", found),
+    );
 }
 
 #[tokio::test]
