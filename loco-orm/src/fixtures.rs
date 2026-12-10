@@ -989,11 +989,12 @@ impl Fixtures {
         M: Keyed<Key = Id<M>>,
         E: Executor,
     {
-        let row = self
+        let found = self
             .tables
             .iter()
             .filter(|t| t.table == M::TABLE)
-            .find_map(|t| t.rows.iter().find(|r| r.label == label));
+            .find_map(|t| t.rows.iter().find(|r| r.label == label).map(|r| (t, r)));
+        let row = found.map(|(_, r)| r);
         let Some(row) = row else {
             // Rails: `StandardError`, "No fixture named 'x' found for fixture set 'topics'".
             return Err(Error::not_found_where(
@@ -1022,11 +1023,12 @@ impl Fixtures {
         M: Keyed,
         M::Key: CompositeFixtureKey,
     {
-        let row = self
+        let found = self
             .tables
             .iter()
             .filter(|t| t.table == M::TABLE)
-            .find_map(|t| t.rows.iter().find(|r| r.label == label));
+            .find_map(|t| t.rows.iter().find(|r| r.label == label).map(|r| (t, r)));
+        let row = found.map(|(_, r)| r);
         let Some(row) = row else {
             return Err(Error::Configuration(format!(
                 "fixtures: no `{label}` in the {} fixtures",
@@ -1038,11 +1040,24 @@ impl Fixtures {
             .iter()
             .zip(generated)
             .map(|(column, generated)| {
-                row.values
-                    .get(*column)
-                    .and_then(scalar_text)
-                    .and_then(|text| text.parse::<i64>().ok())
-                    .unwrap_or(generated)
+                // A `belongs_to` label on one key column (`author: great`) is written as
+                // `identify(label)` (Rails' `table_row.rb` replaces the generated part).
+                let referred = found.and_then(|(table, row)| {
+                    table
+                        .refs
+                        .iter()
+                        .find(|(_, columns)| columns.as_slice() == [*column])
+                        .and_then(|(key, _)| row.values.get(*key))
+                        .and_then(scalar_text)
+                        .map(|label| identify(&label))
+                });
+                referred.unwrap_or_else(|| {
+                    row.values
+                        .get(*column)
+                        .and_then(scalar_text)
+                        .and_then(|text| text.parse::<i64>().ok())
+                        .unwrap_or(generated)
+                })
             })
             .collect();
         <M::Key as CompositeFixtureKey>::from_parts(&parts).ok_or_else(|| {
@@ -1697,8 +1712,11 @@ impl TableSet {
                     given.insert(one, self.id_bind(one, &label));
                 } else {
                     // A composite key: Rails' `composite_identify`, one value per key column.
+                    // Rails (`table_row.rb`): a column the row already gives is not replaced.
                     for (name, id) in column.iter().zip(composite_identify(&label, column.len())) {
-                        given.insert(name, Bind::I64(id));
+                        if !row.values.contains_key(*name) {
+                            given.insert(name, Bind::I64(id));
+                        }
                     }
                 }
                 continue;
