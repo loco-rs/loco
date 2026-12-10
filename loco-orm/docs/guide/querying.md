@@ -8258,3 +8258,18 @@ protecting_encrypted_data(|| async {
 
 A scheme may carry its own text codec (`Scheme::codec`) and previous codecs for reading old data
 (`Scheme::previous_codecs`); `Encrypted::<S>::previous_scheme_count()` reports how many.
+
+## §312 Encrypted attributes by name, listeners and dump/load
+
+```rust
+// look an encrypted column up by name; deterministic encryption is applied to the comparison
+let col = Book::column_named("name").expect("column");
+let rows = Book::query().filter(col.eq_text("Dune")).all(&db).await?;
+
+// be told when a model's encrypted attributes are first declared
+loco_orm::encryption::on_encrypted_attribute_declared(|table, column| println!("{table}.{column}"));
+
+// a record round-trips through serde with encrypted attributes still encrypted
+let dump = serde_json::to_string(&record)?;
+let loaded: Record = serde_json::from_str(&dump)?;
+```

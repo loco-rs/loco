@@ -539,6 +539,7 @@ impl<M: Model> Query<M, M, ()> {
     /// A query over every row of `M`, with the model's default scope (D109).
     #[must_use]
     pub fn new() -> Self {
+        crate::encryption::declare_encrypted_attributes::<M>();
         let query = Self::raw();
         if M::SCOPED {
             M::__default_scope(query)
