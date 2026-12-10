@@ -35,6 +35,19 @@ pub(crate) fn sqlite_file_exists(url: &str) -> bool {
     }
 }
 
+/// Rails' warning for a SQLite pragma name SQLite does not define.
+pub(crate) fn sqlite_unknown_pragma_warning(name: &str) -> Option<String> {
+    #[cfg(feature = "sqlite")]
+    {
+        sqlite::unknown_pragma_warning(name)
+    }
+    #[cfg(not(feature = "sqlite"))]
+    {
+        let _ = name;
+        None
+    }
+}
+
 /// What the driver needs to open a pool.
 #[derive(Clone, Debug)]
 pub struct PoolConfig {
@@ -1089,7 +1102,6 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         // SQLITE_LOCKED (6) and its subcodes SHAREDCACHE (262), VTAB (518): Rails has no mapping
         // (a plain `StatementInvalid`); the nearest typed class stays `LockTimeout`.
         (Dialect::Sqlite, Some("6" | "262" | "518")) => Some(Error::LockTimeout),
-        (Dialect::Sqlite, Some("8")) => Some(Error::read_only("")),
         // `ON DELETE RESTRICT` / `NO ACTION` raise SQLITE_CONSTRAINT_TRIGGER (1811), which
         // sqlx files under `Other`; the message is the only thing that says it is a foreign key.
         (Dialect::Sqlite, Some("1811")) if message.contains("FOREIGN KEY constraint failed") => {

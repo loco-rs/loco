@@ -10,7 +10,7 @@
     clippy::panic
 )]
 
-mod common;
 mod cipher;
+mod common;
 mod keys;
 mod serializers;

@@ -8,7 +8,9 @@ pub const SALT: &str = "testing key derivation salt";
 /// Rails' class for the error kind (`ActiveRecord::Encryption::Errors::*`).
 pub fn class_of(kind: ErrorKind) -> &'static str {
     match kind {
-        ErrorKind::EncryptedContentIntegrity => "ActiveRecord::Encryption::Errors::EncryptedContentIntegrity",
+        ErrorKind::EncryptedContentIntegrity => {
+            "ActiveRecord::Encryption::Errors::EncryptedContentIntegrity"
+        }
         ErrorKind::Decryption => "ActiveRecord::Encryption::Errors::Decryption",
         ErrorKind::Encryption => "ActiveRecord::Encryption::Errors::Encryption",
         ErrorKind::Configuration => "ActiveRecord::Encryption::Errors::Configuration",

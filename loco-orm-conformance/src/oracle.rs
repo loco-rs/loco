@@ -226,8 +226,8 @@ fn trace_file(path: &Path) -> Arc<Value> {
 }
 
 /// Rails exception class -> loco-orm error label, from `oracle/mappings.toml`.
-fn exceptions() -> &'static HashMap<String, String> {
-    static M: OnceLock<HashMap<String, String>> = OnceLock::new();
+fn exceptions() -> &'static HashMap<String, Vec<String>> {
+    static M: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
     M.get_or_init(|| {
         let path = root().join("oracle/mappings.toml");
         let text = std::fs::read_to_string(&path).unwrap_or_default();
@@ -238,7 +238,16 @@ fn exceptions() -> &'static HashMap<String, String> {
             .and_then(toml::Value::as_table)
             .map(|t| {
                 t.iter()
-                    .filter_map(|(k, v)| Some((k.clone(), variant_label(v.as_str()?))))
+                    // A value may name alternatives, `"Error::Database | Error::NotFound"`: a catch-all
+                    // Rails class (`StandardError`) is any of them (D2008).
+                    .filter_map(|(k, v)| {
+                        let labels: Vec<String> = v
+                            .as_str()?
+                            .split('|')
+                            .map(|alt| variant_label(alt.trim()))
+                            .collect();
+                        Some((k.clone(), labels))
+                    })
                     .collect()
             })
             .unwrap_or_default()
@@ -997,6 +1006,9 @@ fn perturb(v: &Value) -> Value {
                 o.insert("__binary".into(), json!(format!("{b}AAAA")));
             } else if let Some(Value::String(d)) = o.get("__decimal") {
                 o.insert("__decimal".into(), json!(format!("{d}1")));
+            } else if let Some(Value::String(b)) = o.get("__binary") {
+                // The bytes themselves change: a mark beside them would not.
+                o.insert("__binary".into(), json!(format!("{b}AAAA")));
             } else if let Some(attrs) = o
                 .get("attributes")
                 .cloned()
@@ -1071,7 +1083,7 @@ fn compare(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
             let class = e["__exception"].as_str().unwrap_or("");
             let got = a["__exception"].as_str().unwrap_or("");
             match exceptions().get(class) {
-                Some(label) if label == got => Ok(()),
+                Some(labels) if labels.iter().any(|label| label == got) => Ok(()),
                 Some(_) => fail(),
                 None => Err(format!(
                     "{path} (Rails raised {class}, which oracle/mappings.toml does not map)"
@@ -1736,7 +1748,10 @@ pub fn check_raised(key: &str, class: &str, held: bool) {
         .unwrap_or_else(|| panic!("oracle: no test in progress; create a `Cx` first"));
     let rec = lookup(st, key, false);
     let kind = rec["kind"].as_str().unwrap_or("").to_owned();
-    let recorded = rec["value"]["__exception"].as_str().unwrap_or("").to_owned();
+    let recorded = rec["value"]["__exception"]
+        .as_str()
+        .unwrap_or("")
+        .to_owned();
     assert!(
         kind == "assert_raises" && recorded == class,
         "oracle: `{}`: {key} recorded {kind} {recorded:?}, the port raises {class:?}",
