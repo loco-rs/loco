@@ -2334,3 +2334,4 @@ The `adapters/postgresql/range_test` rows (D960: statuses untouched) are ported 
 | D1712 | CM | SQLite check_schema: single-column INTEGER PRIMARY KEY is NOT NULL (rowid alias) | decisions/D1712.md |
 | D1161 | HP | Driver: BEGIN/acquire loss is InTransaction/BeforeSend not AutocommitWrite; SQLite BUSY/LOCKED subcodes 262/518/773 | decisions/D1161.md |
 | D1162 | HP | Pool-of-1 blackhole recovery unreproduced in 200 loaded runs; no code change | decisions/D1162.md |
+| D1163 | HP | pg-infinity: 12 manifest rows ported one by one (hp_pg_infinity.rs, 13 pass); no feature gap; traceless, status unchanged | decisions/D1163.md |
