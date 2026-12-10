@@ -3831,7 +3831,7 @@ impl<'a> Generator<'a> {
                         });
                         binds.push(quote! {
                             match &self.#ident {
-                                ::core::option::Option::Some(value) => #p::SqlType::to_bind(value),
+                                ::core::option::Option::Some(__value) => #p::SqlType::to_bind(__value),
                                 ::core::option::Option::None => {
                                     #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)
                                 }
@@ -4972,7 +4972,7 @@ impl<'a> Generator<'a> {
                     if f.nullable {
                         quote! {
                             match &self.#ident {
-                                ::core::option::Option::Some(value) => #p::SqlType::to_bind(value),
+                                ::core::option::Option::Some(__value) => #p::SqlType::to_bind(__value),
                                 ::core::option::Option::None => {
                                     #p::Bind::Null(<#ty as #p::SqlType>::LOGICAL)
                                 }
@@ -6854,10 +6854,10 @@ impl<'a> Generator<'a> {
         } else {
             quote! {
                 fn __ser<S: #p::serde::ser::SerializeMap>(
-                    value: &<Self as #p::Load<#model>>::Value,
+                    __value: &<Self as #p::Load<#model>>::Value,
                     map: &mut S,
                 ) -> ::core::result::Result<(), S::Error> {
-                    map.serialize_entry(#key, value)
+                    map.serialize_entry(#key, __value)
                 }
             }
         };

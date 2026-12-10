@@ -1944,10 +1944,10 @@ impl<R: Relation> Load<R::Source> for WithCount<R> {
                     unique.push(bind);
                 }
             }
-            let width = first.from_cols().len();
+            let width = first.source_cols().len();
             let mut counts: crate::error::fx::FxHashMap<String, i64> = Default::default();
             for chunk in unique.chunks(chunk_of(width)) {
-                let from = first.from_node(first.from_table);
+                let from = first.source_node(first.from_table);
                 let mut columns = flat_columns(from.clone());
                 let mut count = subquery::<R>(None);
                 count.columns = vec![Node::CountStar];
