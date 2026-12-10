@@ -5,7 +5,7 @@
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use loco_orm::migrate::{DatabaseTasks, DbConfig};
-use loco_orm::{structure, CreateDatabase, Db, Executor};
+use loco_orm::{structure, CreateDatabase, Db};
 
 fn scratch(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("st_rows_{tag}_{}", std::process::id()));
