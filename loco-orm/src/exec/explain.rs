@@ -175,15 +175,126 @@ pub fn inspect_binds(binds: &[ExplainBind]) -> String {
 pub fn exec_explain(
     dialect: super::Dialect,
     queries: &[(String, Vec<ExplainBind>)],
+    plan: impl FnMut(&str, &[ExplainBind]) -> String,
+) -> String {
+    exec_explain_with(dialect, queries, &ExplainOptions::new(), plan)
+}
+
+/// The options of Rails' `relation.explain(:analyze, :buffers)` (PostgreSQL 7.1+): each one is a
+/// word of the `EXPLAIN (..)` list, upper-cased and joined with `, ` as Rails'
+/// `build_explain_clause` does. SQLite ignores them: its clause is always `EXPLAIN for:`.
+///
+/// `ExplainOptions::new().analyze().buffers()` is `explain(:analyze, :buffers)`;
+/// `.word("FORMAT JSON")` is the string form `explain("FORMAT JSON")`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ExplainOptions(Vec<String>);
+
+impl ExplainOptions {
+    /// No options: a plain `EXPLAIN`.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Any option word, as Rails takes a string (`"VERBOSE"`, `"FORMAT JSON"`, `"ANALYZE"`).
+    #[must_use]
+    pub fn word(mut self, word: impl AsRef<str>) -> Self {
+        self.0.push(word.as_ref().to_uppercase());
+        self
+    }
+
+    /// `:analyze` runs the statement and reports real times.
+    #[must_use]
+    pub fn analyze(self) -> Self {
+        self.word("analyze")
+    }
+
+    /// `:verbose`.
+    #[must_use]
+    pub fn verbose(self) -> Self {
+        self.word("verbose")
+    }
+
+    /// `:buffers`.
+    #[must_use]
+    pub fn buffers(self) -> Self {
+        self.word("buffers")
+    }
+
+    /// `:costs`.
+    #[must_use]
+    pub fn costs(self) -> Self {
+        self.word("costs")
+    }
+
+    /// `:settings`.
+    #[must_use]
+    pub fn settings(self) -> Self {
+        self.word("settings")
+    }
+
+    /// `:wal`.
+    #[must_use]
+    pub fn wal(self) -> Self {
+        self.word("wal")
+    }
+
+    /// `:timing`.
+    #[must_use]
+    pub fn timing(self) -> Self {
+        self.word("timing")
+    }
+
+    /// `:summary`.
+    #[must_use]
+    pub fn summary(self) -> Self {
+        self.word("summary")
+    }
+
+    /// `"FORMAT JSON"`.
+    #[must_use]
+    pub fn json(self) -> Self {
+        self.word("format json")
+    }
+
+    /// The words, in the order given.
+    #[must_use]
+    pub fn words(&self) -> &[String] {
+        &self.0
+    }
+
+    /// The clause that goes before the SQL: `EXPLAIN` or `EXPLAIN (ANALYZE, BUFFERS)` on
+    /// PostgreSQL, `EXPLAIN for:` on SQLite.
+    #[must_use]
+    pub fn clause(&self, dialect: super::Dialect) -> String {
+        match dialect {
+            super::Dialect::Sqlite => "EXPLAIN for:".to_owned(),
+            _ if self.0.is_empty() => "EXPLAIN".to_owned(),
+            _ => format!("EXPLAIN ({})", self.0.join(", ")),
+        }
+    }
+
+    /// What is sent to the database in front of the statement.
+    pub(crate) fn prefix(&self, dialect: super::Dialect) -> String {
+        match dialect {
+            super::Dialect::Sqlite => "EXPLAIN QUERY PLAN ".to_owned(),
+            _ if self.0.is_empty() => "EXPLAIN ".to_owned(),
+            _ => format!("EXPLAIN ({}) ", self.0.join(", ")),
+        }
+    }
+}
+
+/// [`exec_explain`] with options (`relation.explain(:analyze)`): the header names them.
+pub fn exec_explain_with(
+    dialect: super::Dialect,
+    queries: &[(String, Vec<ExplainBind>)],
+    options: &ExplainOptions,
     mut plan: impl FnMut(&str, &[ExplainBind]) -> String,
 ) -> String {
     queries
         .iter()
         .map(|(sql, binds)| {
-            let clause = match dialect {
-                super::Dialect::Sqlite => "EXPLAIN for:",
-                _ => "EXPLAIN",
-            };
+            let clause = options.clause(dialect);
             let mut entry = format!("{clause} {sql}");
             if !binds.is_empty() {
                 entry.push(' ');

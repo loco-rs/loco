@@ -14377,3 +14377,7 @@ names no variant, where Rails' plain assignment raises `ArgumentError` (`from_la
 
 `expr::avg_distinct_decimal(col)` is `distinct.average(:col)` of an integer or decimal column as a `Decimal` (`avg_decimal` without
 `distinct`). A SQLite `REAL` read as a `Decimal` keeps 16 significant digits, truncated, like Ruby's `Float#to_d`.
+
+`ExplainOptions` is Rails' `relation.explain(:analyze, :buffers)` / `explain("FORMAT JSON")`: `ExplainOptions::new().analyze().buffers()`, `.json()` or `.word("COSTS OFF")`.
+`Query::explain_with(db, &options)` sends `EXPLAIN (ANALYZE, BUFFERS) <sql>` on PostgreSQL and ignores the options on SQLite (Rails' SQLite adapter does too: `EXPLAIN for:`). For a read that
+sends several statements (`with(..)`, `count`, `first`), collect them on a registry and `explain_collected_with(&registry, db, &options)` writes one `EXPLAIN` entry per statement.

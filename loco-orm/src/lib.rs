@@ -116,7 +116,7 @@ pub use exec::{
     Transact, Transaction, TransactionEvent, TransactionHandle, TransactionKind,
     TransactionOutcome, TransactionState,
 };
-pub use exec::{exec_explain, inspect_binds, ExplainBind};
+pub use exec::{exec_explain, exec_explain_with, inspect_binds, ExplainBind, ExplainOptions};
 pub use exec::{AsDbError, CreateOptions, Isolation, RawConnection, Retry, TxOptions};
 pub use exec::{Base, On, Registry, Routed, Scope, ShardKey};
 pub use expr::{
@@ -139,7 +139,7 @@ pub use model::{
 };
 pub use present::{Attribute, Attributes};
 pub use query::{
-    aggregate_of, explain_collected, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert,
+    aggregate_of, explain_collected, explain_collected_with, AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert,
     ConvertNil, Part, Writes,
 };
 pub use query::{
