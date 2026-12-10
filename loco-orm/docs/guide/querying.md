@@ -9701,3 +9701,95 @@ let insert: RawInsert = raw::insert("INSERT INTO books (title) VALUES (?)").bind
 # let _ = (update, insert, db);
 # Ok(()) }
 ```
+
+## 456. The other PostgreSQL operator traits (SX, D1130)
+
+Besides `RangeOps`, `GeometricOps` and `NetOps` (§201), the prelude carries typed operator traits for the rest
+of PostgreSQL's geometric, network, bit-string, multirange, XML and money functions. They are PostgreSQL
+only: `to_sql(Dialect::Postgres)` shows the SQL without a connection, and running one on SQLite is
+`Error::Unsupported`.
+
+| Trait | Methods | Column types |
+|---|---|---|
+| `AreaOps`, `LengthOps` | `area`, `shape_length` | `box`/`path`/`circle`; `lseg`/`path` |
+| `CenterOps`, `CircleOps`, `BoxOps` | `center`; `radius`, `diameter`; `width`, `height` | `circle`/`box`; `circle`; `box` |
+| `PathOps`, `VertexOps` | `is_closed`, `is_open`; `npoints` | `path`; `path`/`polygon` |
+| `ShapeRelations`, `LineRelations` | `intersects`, `strictly_left_of`, `strictly_right_of`, `same_as`, `translated_by`; `parallel`, `perpendicular` | any geometric type; `lseg`/`line` |
+| `NetFuncs`, `MacOps` | `strictly_within`, `strictly_holds`, `family`, `masklen`, `host_text`, `abbrev`, `network`, `netmask`, `hostmask`, `plus`, `minus`, `diff`; `trunc`, `bit_and`, `bit_or`, `bit_not` | `inet`/`cidr`; `macaddr` |
+| `BitOps` | `bit_and`, `bit_or`, `shift_right`, `concat_bits`, `bit_length`, `bit_count`, `get_bit`, `set_bit`, .. | `bit`/`bit varying` |
+| `MultirangeOps` | `contains`, `contains_range`, `contains_value`, `contained_by`, `overlaps`, `overlaps_range`, .. | `PgMultirange<T>` |
+| `XmlOps`, `XmlText` | `xpath_exists`, `xpath`; `is_well_formed_xml` | `xml`; `text` |
+| `MoneyOps` | `plus`, `minus`, `times`, `divided_by`, `ratio`, `cash_words` | `money` |
+
+Each method returns a typed expression (`Expr`) or a condition (`Cond`), so the result goes into `filter`,
+`select` or `order_by` like any column. `translated_by` takes a `Point`; `ratio` is `money / money` as a
+double, `divided_by` is `money / f64` as `money`.
+
+```rust
+# use loco_orm::{prelude::*, Dialect};
+# use loco_orm::pg::*;
+# #[model(table = "shapes")]
+# pub struct Shape {
+#     pub id: Id<Shape>,
+#     pub circle: Option<Circle>,
+#     pub frame: Option<Box2D>,
+#     pub route: Option<Path>,
+#     pub edge: Option<LSeg>,
+#     pub axis: Option<Line>,
+#     pub ip: Option<Inet>,
+#     pub mac: Option<MacAddr>,
+#     pub flags: Option<BitString>,
+#     pub doc: Option<Xml>,
+#     pub note: Option<String>,
+#     pub hours: Option<PgMultirange<i32>>,
+#     pub price: Option<Money>,
+# }
+# fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
+// Geometry: sizes, centres, paths and relations.
+let q = Shape::query().select((
+    Shape::frame.area(), Shape::route.shape_length(), Shape::circle.diameter(),
+    Shape::frame.height(), Shape::frame.center(), Shape::route.npoints(),
+)).filter(Shape::route.is_closed());
+let text = q.to_sql(Dialect::Postgres)?;
+assert!(text.contains("area(") && text.contains("height(") && text.contains("isclosed("));
+
+let origin_shift = "(1,1)".parse::<Point>()?;
+let q = Shape::query().filter(
+    Shape::frame.translated_by(origin_shift).same_as("(0,0),(1,1)".parse::<Box2D>()?),
+);
+assert!(q.to_sql(Dialect::Postgres)?.contains("~="));
+
+let q = Shape::query().filter(Shape::edge.perpendicular("[(0,0),(1,0)]".parse::<LSeg>()?));
+assert!(q.to_sql(Dialect::Postgres)?.contains("?-|"));
+
+// Network: text forms, strictly-inside tests and address arithmetic.
+let q = Shape::query().select((
+    Shape::ip.masklen(), Shape::ip.host_text(), Shape::ip.abbrev(),
+    Shape::ip.netmask(), Shape::ip.hostmask(),
+)).filter(Shape::ip.strictly_holds("10.0.0.1".parse::<Inet>()?));
+assert!(q.to_sql(Dialect::Postgres)?.contains("masklen("));
+let q = Shape::query().select(Shape::ip.diff("10.0.0.1".parse::<Inet>()?));
+assert!(q.to_sql(Dialect::Postgres)?.contains(" - "));
+
+// Bit strings: `||` and `set_bit`.
+let q = Shape::query().select((
+    Shape::flags.concat_bits("101".parse::<BitString>()?), Shape::flags.set_bit(0, 1),
+));
+assert!(q.to_sql(Dialect::Postgres)?.contains("set_bit("));
+
+// Multiranges: a range member rather than a whole multirange.
+let q = Shape::query()
+    .filter(Shape::hours.contains_range(PgRange::from(1..3)))
+    .filter(Shape::hours.overlaps_range(PgRange::from(2..9)));
+let text = q.to_sql(Dialect::Postgres)?;
+assert!(text.contains("@>") && text.contains("&&"));
+
+// XML, MAC addresses and money.
+let q = Shape::query()
+    .filter(Shape::doc.xpath_exists("/a/b"))
+    .filter(Shape::note.is_well_formed_xml());
+assert!(q.to_sql(Dialect::Postgres)?.contains("xpath_exists("));
+let q = Shape::query().select((Shape::mac.trunc(), Shape::price.divided_by(4.0)));
+assert!(q.to_sql(Dialect::Postgres)?.contains("trunc("));
+# Ok(()) }
+```

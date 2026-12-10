@@ -2300,6 +2300,7 @@ Trial 6 (newcomer6, 12 fresh tasks, after those fixes): first-try 6/12 files err
 | D1127 | SX | sx_unsaved custom-PK test ordered by key (rev order dependence); conformance mig_rec follows ChangeDefault.from Option | decisions/D1127.md |
 | D1128 | SX | strict_loading and DynColumn/column_named guide examples (need the b158 base to compile) | decisions/D1128.md |
 | D1129 | SX | encryption.md §6 lower-level pieces (stored_forms, TextCodec, providers, modes); hide-proposal for ContentCodec/encrypt_with/decrypt_with/decrypt_scheme | decisions/D1129.md |
+| D1130 | SX | querying.md §456 the other PostgreSQL operator traits (geometric/net/bit/xml/multirange/money), to_sql-checked doctest | decisions/D1130.md |
 
 ## D753 (MG) soft delete already built; guide made it findable, gotchas compiled
 git grep over origin/claude/orm-unit-* and HEAD: `#[soft_delete]`, default exclusion, `with_deleted`/`only_deleted`, `restore`, `force_delete` exist (D215, tests/so_features.rs). t10 failed on a timestamp-precision assert, not a missing feature; the guide misled by calling it "planned" in basics §2 and associations. Fixed those, and added basics §460 with 6 compiled examples (Option finders, NotFound struct variant, kinds_on iterator, by-value delete/change, db_enum derives, group_by/having/select order). Nothing rebuilt.
