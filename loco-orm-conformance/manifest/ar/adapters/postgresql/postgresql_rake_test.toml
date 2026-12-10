@@ -58,7 +58,8 @@ area = "adapters"
 ruby = "test_db_create_with_error_prints_message"
 class = "ActiveRecord::PostgreSQLDBCreateTest"
 kind = "def"
-status = "deferred(database-tasks)"
+status = "na(R17)"
+decision = "D2403"
 
 [[test]]
 id = "adapters__postgresql__postgresql_rake__test_when_database_created_successfully_outputs_info_to_stdout"
@@ -287,7 +288,7 @@ area = "adapters"
 ruby = "test_structure_dump_execution_fails"
 class = "ActiveRecord::PostgreSQLStructureDumpTest"
 kind = "def"
-status = "deferred(structure-dump)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__postgresql_rake__test_structure_load"

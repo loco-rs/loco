@@ -1413,3 +1413,68 @@ impl crate::exec::Connection {
         Ok(held)
     }
 }
+
+// ----- columns_for_distinct --------------------------------------------------------------
+
+/// The select list of a `SELECT DISTINCT` that is ordered (Rails PostgreSQL
+/// `columns_for_distinct(columns, orders)`): PostgreSQL wants every `ORDER BY` expression in
+/// the select list, so each is added as `<expression> AS alias_<n>`, without its `ASC` / `DESC`
+/// and `NULLS FIRST` / `NULLS LAST`, ahead of `columns`. Blank orders are skipped.
+#[must_use]
+pub fn columns_for_distinct(columns: &str, orders: &[&str]) -> String {
+    fn strip(order: &str) -> String {
+        // `\s+(?:ASC|DESC)\b` then `\s+NULLS\s+(?:FIRST|LAST)\b`, case-insensitively.
+        let words: Vec<&str> = order.split_whitespace().collect();
+        let mut end = words.len();
+        let is = |w: &str, names: &[&str]| names.iter().any(|n| w.eq_ignore_ascii_case(n));
+        if end >= 3 && is(words[end - 2], &["nulls"]) && is(words[end - 1], &["first", "last"]) {
+            end -= 2;
+        }
+        if end >= 2 && is(words[end - 1], &["asc", "desc"]) {
+            end -= 1;
+        }
+        // Keep the text's own spacing: cut after the last kept word.
+        let kept = &words[..end];
+        let mut at = 0;
+        let mut cut = 0;
+        for word in kept {
+            at += order[at..].find(word).map_or(0, |i| i) + word.len();
+            cut = at;
+        }
+        order[..cut].trim_start().to_owned()
+    }
+    let mut parts: Vec<String> = orders
+        .iter()
+        .filter(|o| !o.trim().is_empty())
+        .map(|o| strip(o))
+        .filter(|o| !o.trim().is_empty())
+        .enumerate()
+        .map(|(i, column)| format!("{column} AS alias_{i}"))
+        .collect();
+    parts.push(columns.to_owned());
+    parts.join(", ")
+}
+
+#[cfg(test)]
+mod distinct_tests {
+    use super::columns_for_distinct;
+
+    #[test]
+    fn orders_join_the_select_list() {
+        assert_eq!(columns_for_distinct("posts.id", &[]), "posts.id");
+        assert_eq!(
+            columns_for_distinct(
+                "posts.id",
+                &["posts.created_at desc", "", "   ", "posts.position asc"]
+            ),
+            "posts.created_at AS alias_0, posts.position AS alias_1, posts.id"
+        );
+        assert_eq!(
+            columns_for_distinct(
+                "posts.title",
+                &["posts.updater_id desc nulls first", "x nulls last"]
+            ),
+            "posts.updater_id AS alias_0, x AS alias_1, posts.title"
+        );
+    }
+}
