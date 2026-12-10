@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use loco_orm::exec::{MultiStatement, Suits};
 use loco_orm::prelude::*;
 use loco_orm::sql::*;
-use loco_orm::Primary;
+use loco_orm::{alias, correlate_alias, Primary};
 use serde_json::{json, Value};
 
 use crate::schema::{
@@ -20,10 +20,13 @@ use crate::schema::{
 };
 
 /// A step failure: the CONVENTIONS section 4 label.
-pub struct Fail(String);
+pub struct Fail(pub(crate) String);
 
 impl From<loco_orm::Error> for Fail {
     fn from(e: loco_orm::Error) -> Self {
+        if std::env::var("CO_DEBUG").is_ok() {
+            eprintln!("ERR {e}");
+        }
         Fail(e.label().to_string())
     }
 }
@@ -52,11 +55,11 @@ macro_rules! in_tx {
     }};
 }
 
-fn uid(n: i64) -> Id<User> {
+pub(crate) fn uid(n: i64) -> Id<User> {
     Id::new(n)
 }
 
-fn pid(n: i64) -> Id<Post> {
+pub(crate) fn pid(n: i64) -> Id<Post> {
     Id::new(n)
 }
 
@@ -65,7 +68,7 @@ fn now1<E: Primary>(e: &E) -> Timestamp {
     e.now() + chrono::Duration::seconds(1)
 }
 
-async fn notify<E: Primary>(
+pub(crate) async fn notify<E: Primary>(
     e: &E,
     to: i64,
     actor: i64,
@@ -127,7 +130,7 @@ async fn fanout<E: Primary>(e: &E, post: i64, author: i64, vis: i64) -> Result<i
     Ok(n as i64)
 }
 
-async fn bump_follow_counters<E: Primary>(e: &E, a: i64, b: i64) -> Result<(), Fail> {
+pub(crate) async fn bump_follow_counters<E: Primary>(e: &E, a: i64, b: i64) -> Result<(), Fail> {
     // a follows b; lower user id first
     let (lo, hi) = if a < b { (a, b) } else { (b, a) };
     for id in [lo, hi] {
@@ -210,34 +213,27 @@ async fn follow<E: Primary + Suits<MultiStatement>>(
         .await?;
     bump_follow_counters(e, a, b).await?;
     notify(e, b, a, "follow", None).await?;
-    // The newest 20 posts of `b` that `a` may see (V plus the repost rule), skipping entries
-    // the timeline already holds.
-    let candidates = Post::filter(Post::author_id.eq(uid(b)) & vis(a))
+    // The newest 20 posts of `b` that `a` may see (V plus the repost rule: the reposted post
+    // must be visible too, read as an uncorrelated subquery over `posts`), skipping entries the
+    // timeline already holds.
+    let reposted_visible = Post::repost_of_id.in_query(Post::filter(vis(a)).select(Post::id));
+    let added = TimelineEntry::insert_select(
+        (
+            TimelineEntry::user_id,
+            TimelineEntry::post_id,
+            TimelineEntry::author_id,
+            TimelineEntry::created_at,
+        ),
+        Post::filter(
+            Post::author_id.eq(uid(b)) & vis(a) & (Post::repost_of_id.is_null() | reposted_visible),
+        )
         .order_by((Post::created_at.desc(), Post::id.desc()))
-        .all(e)
-        .await?;
-    let mut rows = Vec::new();
-    for p in candidates {
-        if let Some(r) = p.repost_of_id {
-            if !Post::filter(Post::id.eq(r) & vis(a)).exists(e).await? {
-                continue;
-            }
-        }
-        rows.push(
-            TimelineEntry::new()
-                .user_id(uid(a))
-                .post_id(p.id)
-                .author_id(p.author_id)
-                .created_at(p.created_at),
-        );
-        if rows.len() == 20 {
-            break;
-        }
-    }
-    let added = TimelineEntry::insert_many(rows)
-        .on_conflict_ignore()
-        .run(e)
-        .await?;
+        .limit(20)
+        .select((val(uid(a)), Post::id, Post::author_id, Post::created_at)),
+    )
+    .on_conflict_ignore()
+    .run(e)
+    .await?;
     Ok(("accepted".into(), added as i64))
 }
 
@@ -612,29 +608,24 @@ pub async fn s37(db: &Db) -> Value {
         for (p, n) in reposts {
             Post::counters([pid(p)]).add(Post::reposts_count, -n).update(&tx).await?;
         }
-        // Hashtag uses by user 2's posts.
-        let mut tags: BTreeMap<i64, i64> = BTreeMap::new();
-        for h in PostHashtag::filter(PostHashtag::post_id.in_query(Post::filter(Post::author_id.eq(two)).select(Post::id)))
-            .select(PostHashtag::hashtag_id).all(&tx).await?
-        {
-            *tags.entry(*h.get()).or_default() += 1;
-        }
-        for (h, n) in tags {
-            Hashtag::counters([Id::new(h)]).add(Hashtag::posts_count, -n).update(&tx).await?;
-        }
+        // Hashtag uses and the author counts below are correlated COUNTs (D947).
+        let twos = || Post::filter(Post::author_id.eq(two)).select(Post::id);
+        let uses = PostHashtag::query().correlate::<Hashtag>()
+            .filter(PostHashtag::hashtag_id.eq(Hashtag::id) & PostHashtag::post_id.in_query(twos())).scalar(count());
+        Hashtag::query().all_rows().change()
+            .posts_count(Hashtag::posts_count - cast::<i32, _>(coalesce(uses, 0i64)))
+            .update_all(&tx).await?;
         // Reposts by others of user 2's posts (not tombstoned) cost their authors a post.
-        let mut others: BTreeMap<i64, i64> = BTreeMap::new();
-        for a in Post::filter(
-            Post::deleted_at.is_null()
-                & Post::author_id.ne(two)
-                & Post::repost_of_id.in_query(Post::filter(Post::author_id.eq(two)).select(Post::id)),
-        ).select(Post::author_id).all(&tx).await?
-        {
-            *others.entry(*a.get()).or_default() += 1;
-        }
-        for (u, n) in others {
-            User::counters([uid(u)]).add(User::posts_count, -n).update(&tx).await?;
-        }
+        let others = PostChild::query().correlate::<User>().filter(
+            PostChild::author_id.eq(User::id)
+                & PostChild::author_id.ne(two)
+                & PostChild::deleted_at.is_null()
+                & PostChild::repost_of_id.in_query(twos()),
+        ).scalar(count());
+        User::query().all_rows().change()
+            .posts_count(User::posts_count - cast::<i32, _>(coalesce(others, 0i64)))
+            .updated_at(User::updated_at)
+            .update_all(&tx).await?;
         User::filter(User::id.eq(two)).delete_all(&tx).await?;
         Ok(json!({"posts_deleted": posts_deleted, "follows_deleted": follows_deleted, "likes_deleted": likes_deleted}))
     })
@@ -712,54 +703,34 @@ async fn post_snapshot(db: &Db) -> Vec<(i64, Counters)> {
 pub async fn s40(db: &Db) -> Value {
     let (u0, p0) = (user_snapshot(db).await, post_snapshot(db).await);
     in_tx!(db, tx => {
-        let mut followers: BTreeMap<i64, i32> = BTreeMap::new();
-        let mut following: BTreeMap<i64, i32> = BTreeMap::new();
-        for f in Follow::filter(Follow::status.eq("accepted")).all(&tx).await? {
-            *followers.entry(*f.followee_id.get()).or_default() += 1;
-            *following.entry(*f.follower_id.get()).or_default() += 1;
-        }
-        let mut posts: BTreeMap<i64, i32> = BTreeMap::new();
-        for a in Post::filter(Post::deleted_at.is_null()).select(Post::author_id).all(&tx).await? {
-            *posts.entry(*a.get()).or_default() += 1;
-        }
-        for u in User::query().order_by(User::id).all(&tx).await? {
-            let k = *u.id.get();
-            User::filter(User::id.eq(u.id))
-                .change()
-                .followers_count(followers.get(&k).copied().unwrap_or(0))
-                .following_count(following.get(&k).copied().unwrap_or(0))
-                .posts_count(posts.get(&k).copied().unwrap_or(0))
-                .updated_at(User::updated_at)
-                .update_all(&tx)
-                .await?;
-        }
-        let mut likes: BTreeMap<i64, i32> = BTreeMap::new();
-        for l in Like::query().select(Like::post_id).all(&tx).await? {
-            *likes.entry(*l.get()).or_default() += 1;
-        }
-        let mut replies: BTreeMap<i64, i32> = BTreeMap::new();
-        for r in Post::filter(Post::reply_to_id.is_not_null() & Post::deleted_at.is_null()).select(Post::reply_to_id).all(&tx).await? {
-            if let Some(r) = r {
-                *replies.entry(*r.get()).or_default() += 1;
-            }
-        }
-        let mut reposts: BTreeMap<i64, i32> = BTreeMap::new();
-        for r in Post::filter(Post::repost_of_id.is_not_null()).select(Post::repost_of_id).all(&tx).await? {
-            if let Some(r) = r {
-                *reposts.entry(*r.get()).or_default() += 1;
-            }
-        }
-        for id in Post::query().select(Post::id).order_by(Post::id).all(&tx).await? {
-            let k = *id.get();
-            Post::filter(Post::id.eq(id))
-                .change()
-                .likes_count(likes.get(&k).copied().unwrap_or(0))
-                .replies_count(replies.get(&k).copied().unwrap_or(0))
-                .reposts_count(reposts.get(&k).copied().unwrap_or(0))
-                .updated_at(Post::updated_at)
-                .update_all(&tx)
-                .await?;
-        }
+        // One UPDATE per table; every counter is a correlated COUNT(*) (D947).
+        let followers = Follow::query().correlate::<User>()
+            .filter(Follow::followee_id.eq(User::id) & Follow::status.eq("accepted")).scalar(count());
+        let following = Follow::query().correlate::<User>()
+            .filter(Follow::follower_id.eq(User::id) & Follow::status.eq("accepted")).scalar(count());
+        let posts = Post::query().correlate::<User>()
+            .filter(Post::author_id.eq(User::id) & Post::deleted_at.is_null()).scalar(count());
+        User::query().all_rows().change()
+            .followers_count(cast::<i32, _>(coalesce(followers, 0i64)))
+            .following_count(cast::<i32, _>(coalesce(following, 0i64)))
+            .posts_count(cast::<i32, _>(coalesce(posts, 0i64)))
+            .updated_at(User::updated_at)
+            .update_all(&tx).await?;
+        // likes, replies and reposts: one UPDATE, each a correlated COUNT (D947). replies and
+        // reposts read `posts` against itself, so the inner side goes through the `Child` alias (D928).
+        let replies = correlate_alias::<Child, Post>()
+            .filter(Child::col(Post::reply_to_id).eq(Post::id) & Child::col(Post::deleted_at).is_null())
+            .scalar(count());
+        let reposts = correlate_alias::<Child, Post>()
+            .filter(Child::col(Post::repost_of_id).eq(Post::id))
+            .scalar(count());
+        Post::query().all_rows().change()
+            .likes_count(cast::<i32, _>(coalesce(
+                Like::query().correlate::<Post>().filter(Like::post_id.eq(Post::id)).scalar(count()), 0i64)))
+            .replies_count(cast::<i32, _>(coalesce(replies, 0i64)))
+            .reposts_count(cast::<i32, _>(coalesce(reposts, 0i64)))
+            .updated_at(Post::updated_at)
+            .update_all(&tx).await?;
         Ok(json!(null))
     });
     let (u1, p1) = (user_snapshot(db).await, post_snapshot(db).await);
@@ -777,10 +748,20 @@ pub struct RankedTimeline {
     pub rn: i64,
 }
 
+/// The `posts` table read as the child side of a self-correlated count (step 40's reply and
+/// repost counters), so the subquery's columns and the outer `Post` stay distinct in scope.
+#[model(table = "posts")]
+pub struct PostChild {
+    pub id: Id<PostChild>,
+    pub author_id: Id<User>,
+    pub reply_to_id: Option<Id<Post>>,
+    pub repost_of_id: Option<Id<Post>>,
+    pub deleted_at: Option<Timestamp>,
+}
+
+alias!(Child = Post as "child");
+
 /// 41 trim_timelines.
-///
-/// GAP(social.41): `delete_all` over a query with a CTE (`with_cte`) is `unsupported`; the ranked
-/// CTE is read typed and each doomed row is deleted by key.
 pub async fn s41(db: &Db) -> Value {
     in_tx!(db, tx => {
         let ranked = Query::<RankedTimeline>::cte(TimelineEntry::query().select((
@@ -792,15 +773,16 @@ pub async fn s41(db: &Db) -> Value {
                     .order_by((TimelineEntry::created_at.desc(), TimelineEntry::post_id.desc())),
             ),
         )));
-        let doomed = ranked.clone().filter(RankedTimeline::rn.gt(800)).all(&tx).await?;
-        let mut n = 0;
-        for r in doomed {
-            n += TimelineEntry::filter(
-                TimelineEntry::user_id.eq(r.user_id) & TimelineEntry::post_id.eq(r.post_id),
-            )
+        let doomed = RankedTimeline::query().correlate::<TimelineEntry>().filter(
+            RankedTimeline::rn.gt(800)
+                & RankedTimeline::user_id.eq(TimelineEntry::user_id)
+                & RankedTimeline::post_id.eq(TimelineEntry::post_id),
+        );
+        let n = TimelineEntry::query()
+            .with_cte(&ranked)
+            .filter(exists(doomed))
             .delete_all(&tx)
             .await?;
-        }
         Ok(json!({"deleted": n}))
     })
 }

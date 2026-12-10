@@ -19,6 +19,7 @@ mod batches_bx;
 mod batches_g2;
 /// `bind_parameter_test.rb`: 17 manifest rows, 2 `port`.
 mod bind_parameter;
+mod bind_parameter_st;
 mod bx_from;
 /// `calculations_test.rb`: 236 manifest rows, 168 `port`.
 mod calculations;

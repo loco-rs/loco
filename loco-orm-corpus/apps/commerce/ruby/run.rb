@@ -7,8 +7,8 @@ require "time"
 require "digest"
 
 path, *wanted = ARGV
-ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: path, timeout: 5000, pool: 40, default_transaction_mode: :immediate)
-ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = ON")
+require_relative "../../../scripts/ar_connect"
+DIALECT = ar_connect(path)
 
 NOW = Time.utc(2025, 11, 28, 14, 0, 0)
 CAPTURED = %w[paid fulfilled partially_refunded refunded].freeze
@@ -97,7 +97,7 @@ end
 
 STEPS["02"] = lambda do
   rows = Variant.joins(:product).where(products: { handle: "classic-tee" })
-    .joins("LEFT JOIN inventory_levels l ON l.variant_id = variants.id AND l.warehouse_id IN (SELECT id FROM warehouses WHERE active = 1)")
+    .joins("LEFT JOIN inventory_levels l ON l.variant_id = variants.id AND l.warehouse_id IN (SELECT id FROM warehouses WHERE active = TRUE)")
     .group("variants.id", "variants.sku").order("variants.position", "variants.id")
     .pluck("variants.sku", Arel.sql("COALESCE(SUM(l.on_hand - l.reserved), 0)"))
   rows.map { |sku, a| { sku: sku, available: a } }
@@ -707,7 +707,65 @@ STEPS["45"] = lambda do
   { mismatched_before: before, updated: Customer.count, mismatched_after: conn.select_value(mismatched) }
 end
 
+# 31 / 33 (PostgreSQL only): deadlock victim retry, and FOR UPDATE NOWAIT.
+STEPS["31"] = lambda do
+  barrier = Queue.new
+  ready = Queue.new
+  attempts = Queue.new
+  results = [[3, 5], [5, 3]].map do |first, second|
+    Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        n = 0
+        begin
+          tx do
+            attempts << 1
+            first_try = n.zero?
+            n += 1
+            [first, second].each_with_index do |level, k|
+              InventoryLevel.where(id: level).update_all("on_hand = on_hand + 1")
+              if k.zero? && first_try
+                ready << 1
+                barrier.pop
+              end
+            end
+          end
+          :ok
+        rescue StandardError
+          :err
+        end
+      end
+    end
+  end.then { |ts| 2.times { ready.pop }; 2.times { barrier << 1 }; ts.map(&:value) }
+  [3, 3, 5, 5].each { |level| movement(level, 1, "adjust", nil) }
+  { committed: results.count(:ok), deadlocks_observed: attempts.size - 2 }
+end
+
+STEPS["33"] = lambda do
+  ready = Queue.new
+  done = Queue.new
+  holder = Thread.new do
+    ActiveRecord::Base.connection_pool.with_connection do
+      ActiveRecord::Base.transaction do
+        InventoryLevel.lock.find(1)
+        ready << 1
+        done.pop
+      end
+    end
+  end
+  ready.pop
+  t2 = begin
+    ActiveRecord::Base.transaction { InventoryLevel.lock("FOR UPDATE NOWAIT").find(1) }
+    { t2: "locked" }
+  rescue ActiveRecord::LockWaitTimeout
+    { t2: { error: "lock_timeout" } }
+  end
+  done << 1
+  holder.join
+  t2
+end
+
 STEPS.sort.each do |id, f|
+  next if DIALECT == :sqlite && %w[31 33].include?(id)
   next unless wanted.empty? || wanted.include?(id)
   puts JSON.generate({ step: id, value: f.call })
 end

@@ -67,7 +67,7 @@ impl AttrFilter {
         })
     }
 
-    fn masks(&self, model: TypeId, column: &'static str) -> bool {
+    fn masks(&self, model: TypeId, column: &str) -> bool {
         match &self.0 {
             Rule::Column {
                 model: m,
@@ -132,6 +132,18 @@ pub fn set_default(filters: impl IntoIterator<Item = AttrFilter>) -> DefaultFilt
     let previous = default_filters();
     store_default(Some(Arc::new(filters.into_iter().collect())));
     DefaultFilters { previous }
+}
+
+/// Whether the process-wide default hides the bind named `name` in the SQL log (Rails
+/// `ActiveRecord::Base.filter_attributes` applied by `LogSubscriber#render_bind`, D1010). Only the
+/// name-based entries ([`AttrFilter::name_contains`], [`AttrFilter::name_where`]) apply: a log bind
+/// knows its column's name, not its model.
+pub(crate) fn default_masks_bind(name: &str) -> bool {
+    default_filters().is_some_and(|filters| {
+        filters.iter().any(|f| {
+            matches!(f.0, Rule::Contains(_) | Rule::Name(_)) && f.masks(TypeId::of::<()>(), name)
+        })
+    })
 }
 
 /// The filters in force for one model, as its generated `Debug` asks them.
