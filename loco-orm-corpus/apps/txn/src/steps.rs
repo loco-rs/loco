@@ -109,7 +109,7 @@ async fn x04(db: &Db) -> Value {
 /// X05 `joinable: false` parent: the inner block opens a savepoint and `Rollback` undoes it.
 async fn x05(db: &Db) -> Value {
     take_log();
-    db.transaction::<_, _, Error>(async |tx| {
+    db.transaction_with::<_, _, Error>(TxOptions::new().joinable(false), async |tx| {
         Account::new().name("n7").create(tx).await?;
         tx.transaction::<_, _, Error>(async |sp| {
             Account::new().name("n8").create(sp).await?;

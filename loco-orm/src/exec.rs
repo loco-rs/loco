@@ -2800,8 +2800,36 @@ impl TxCore {
         Ok(())
     }
 
-    fn defer(&self, deferred: Deferred) {
+    fn defer(&self, mut deferred: Deferred) {
+        // Rails `begin_transaction`: a transaction begun under a non-joinable one runs its own
+        // commit callbacks (`run_commit_callbacks = !current_transaction.joinable?`). A write
+        // made straight on a `joinable(false)` transaction is wrapped in such a savepoint by
+        // `save`, so its callbacks run as the write ends (D1838).
+        if !self.joinable && lock(&self.blocks).stack.is_empty() {
+            let result = deferred.before_committing().and_then(|()| deferred.committed());
+            if let Err(e) = result {
+                lock(&self.callback_error).get_or_insert(e);
+            }
+            return;
+        }
         lock(&self.deferred).push(deferred);
+    }
+
+    /// The outermost block of a `joinable(false)` transaction ends well: its writes' commit
+    /// callbacks run now, as for any transaction begun under a non-joinable one (Rails
+    /// `run_commit_callbacks`), instead of waiting for the outermost commit.
+    fn commit_since(&self, mark: usize) {
+        let taken: Vec<Deferred> = {
+            let mut queue = lock(&self.deferred);
+            let at = mark.min(queue.len());
+            queue.split_off(at)
+        };
+        for mut deferred in taken {
+            let result = deferred.before_committing().and_then(|()| deferred.committed());
+            if let Err(e) = result {
+                lock(&self.callback_error).get_or_insert(e);
+            }
+        }
     }
 
     /// Take back what was queued since `mark`: the rollback work runs, the commit work
@@ -3441,6 +3469,9 @@ impl Savepoint<'_> {
         // for the outermost commit.
         if self.depth == 1 && self.core.fixture.load(Ordering::Relaxed) {
             self.core.flush_later(self.later_mark).await?;
+        }
+        if self.depth == 1 && !self.core.joinable {
+            self.core.commit_since(self.mark);
         }
         Ok(())
     }
