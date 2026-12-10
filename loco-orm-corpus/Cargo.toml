@@ -379,3 +379,7 @@ path = "apps/countercachex/src/main.rs"
 [[bin]]
 name = "dependentx"
 path = "apps/dependentx/src/main.rs"
+
+[[bin]]
+name = "scopesx2"
+path = "apps/scopesx2/src/main.rs"
