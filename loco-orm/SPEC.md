@@ -3746,3 +3746,5 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - D2129 (XB): encryption ports group 9 (encryptor failing provider and custom compressor, configurable x2, scheme compressor/compress: 6 rows -> port); `Encryptor::compressor_id()` / `compress()` (Rails `encryptor.compressor` / `compress?`).
 
 - D2130 (XB): encryption ports: fixtures (2 rows -> port); duplicate uniqueness ports removed (XE's uniqueness.rs is the one).
+
+- D2131 (XB): `EncryptedDocument<T, S>` (an encrypted `json` column: the message is stored as a JSON value) and `Fixtures::encrypted_document`; fixtures json row -> port.

@@ -110,7 +110,7 @@ pub use ast::ddl::{CreateDatabase, LocaleProvider};
 pub use coded::{Codec, Coded, CodedHstore, HstoreCodec};
 pub use driver::{JournalMode, Synchronous};
 pub use encryption::{
-    Encrypted, EncryptedBytes, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
+    Encrypted, EncryptedBytes, EncryptedDocument, EncryptedJson, EncryptionConfig, EncryptionError, Encryptor,
     Previous, Scheme, TextCodec,
 };
 pub use encryption_case::IgnoreCase;
