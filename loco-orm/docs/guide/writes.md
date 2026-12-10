@@ -1099,7 +1099,7 @@ category_id`) reads like any other `through`.
 
 `save(validate: false)` and `update_attribute` are `.skip_validation()` on the changeset: callbacks still run and every pending change is written. `toggle!` is that with the flag flipped. `increment!` / `decrement!` are `counters([id]).add(col, n)`: no callbacks, and `updated_at` moves only with `.touch()` or `.touch_columns(..)`. Saving a changeset with no change sends no statement. `loco-orm-corpus/apps/persistx` matches ActiveRecord on SQLite and PostgreSQL.
 
-## 532. `create_or_find_by` and a failed validation (XE, D1893)
+## 539. `create_or_find_by` and a failed validation (XE, D1893)
 
 Rails' `create_or_find_by` is `transaction(requires_new: true) { create(attributes) } rescue RecordNotUnique { find_by!(attributes) }`.
 Only the database's unique violation reads the row back. A model whose `#[validate(unique)]` already says `taken` never reaches the INSERT:

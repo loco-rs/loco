@@ -100,8 +100,8 @@ fn snapshots() {
     snap(
         "has_one through source_type left join",
         |d| Club::query().left_join(Club::sponsored_banner).select(Club::name).to_sql(d),
-        "SELECT \"t1_clubs\".\"name\" FROM \"t1_clubs\" LEFT JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = ? AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" LEFT JOIN \"t1_banners\" ON \"t1_banners\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
-        "SELECT \"t1_clubs\".\"name\" FROM \"t1_clubs\" LEFT JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = $1 AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" LEFT JOIN \"t1_banners\" ON \"t1_banners\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
+        "SELECT \"t1_clubs\".\"name\" FROM \"t1_clubs\" LEFT OUTER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = ? AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" LEFT OUTER JOIN \"t1_banners\" ON \"t1_banners\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
+        "SELECT \"t1_clubs\".\"name\" FROM \"t1_clubs\" LEFT OUTER JOIN \"t1_sponsors\" ON \"t1_sponsors\".\"sponsorable_type\" = $1 AND \"t1_sponsors\".\"club_id\" = \"t1_clubs\".\"id\" LEFT OUTER JOIN \"t1_banners\" ON \"t1_banners\".\"id\" = \"t1_sponsors\".\"sponsorable_id\"",
     );
     snap(
         "has_one through source_type exists",

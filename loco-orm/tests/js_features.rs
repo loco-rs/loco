@@ -256,7 +256,7 @@ async fn sqlite() -> Result<()> {
         &db,
         &log,
         &[
-            r#"SELECT "js_nodes"."id", "js_nodes"."parent_id", "js_nodes"."label", "children_js_nodes"."id", "children_js_nodes"."parent_id", "children_js_nodes"."label", "children_js_nodes"."parent_id" IS NOT NULL FROM "js_nodes" LEFT JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = ?"#,
+            r#"SELECT "js_nodes"."id", "js_nodes"."parent_id", "js_nodes"."label", "children_js_nodes"."id", "children_js_nodes"."parent_id", "children_js_nodes"."label", "children_js_nodes"."parent_id" IS NOT NULL FROM "js_nodes" LEFT OUTER JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = ?"#,
         ],
     )
     .await
@@ -275,7 +275,7 @@ async fn postgres() -> Result<()> {
         &db,
         &log,
         &[
-            r#"SELECT "js_nodes"."id", "js_nodes"."parent_id", "js_nodes"."label", "children_js_nodes"."id", "children_js_nodes"."parent_id", "children_js_nodes"."label", "children_js_nodes"."parent_id" IS NOT NULL FROM "js_nodes" LEFT JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = $1"#,
+            r#"SELECT "js_nodes"."id", "js_nodes"."parent_id", "js_nodes"."label", "children_js_nodes"."id", "children_js_nodes"."parent_id", "children_js_nodes"."label", "children_js_nodes"."parent_id" IS NOT NULL FROM "js_nodes" LEFT OUTER JOIN "js_nodes" AS "children_js_nodes" ON "children_js_nodes"."parent_id" = "js_nodes"."id" WHERE "children_js_nodes"."label" = $1"#,
         ],
     )
     .await?;
@@ -288,15 +288,15 @@ fn scope_join_sql() {
     let expected = [
         (
             Dialect::Sqlite,
-            r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ?"#,
-            r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ?"#,
-            r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ? WHERE "js_items"."shop_id" IS NOT NULL"#,
+            r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT OUTER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ?"#,
+            r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ?"#,
+            r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = ? WHERE "js_items"."shop_id" IS NOT NULL"#,
         ),
         (
             Dialect::Postgres,
-            r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1"#,
-            r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1"#,
-            r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1 WHERE "js_items"."shop_id" IS NOT NULL"#,
+            r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT OUTER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1"#,
+            r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1"#,
+            r#"SELECT "js_shops"."id" FROM "js_shops" INNER JOIN "js_items" ON "js_items"."shop_id" = "js_shops"."id" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "js_items"."kind_id" AND "js_kinds"."name" = $1 WHERE "js_items"."shop_id" IS NOT NULL"#,
         ),
     ];
     for (d, eager, join, exists) in expected {
@@ -328,7 +328,7 @@ fn scope_join_sql() {
 /// the scope's condition on it stays in that join's `ON`.
 #[test]
 fn scope_joins_follow_an_aliased_link() {
-    let tail = r#" LEFT JOIN "js_kinds" ON "js_kinds"."id" = "hot_js_items"."kind_id" AND "js_kinds"."name" = "#;
+    let tail = r#" LEFT OUTER JOIN "js_kinds" ON "js_kinds"."id" = "hot_js_items"."kind_id" AND "js_kinds"."name" = "#;
     for (d, bind) in [(Dialect::Sqlite, "?"), (Dialect::Postgres, "$1")] {
         let link = r#""js_items" AS "hot_js_items" ON "hot_js_items"."shop_id" = "js_shops"."id""#;
         assert_eq!(
@@ -345,7 +345,7 @@ fn scope_joins_follow_an_aliased_link() {
                 .select(Shop::id)
                 .to_sql(d)
                 .unwrap(),
-            format!(r#"SELECT "js_shops"."id" FROM "js_shops" LEFT JOIN {link}{tail}{bind}"#),
+            format!(r#"SELECT "js_shops"."id" FROM "js_shops" LEFT OUTER JOIN {link}{tail}{bind}"#),
         );
         assert_eq!(
             Shop::query()
@@ -353,7 +353,7 @@ fn scope_joins_follow_an_aliased_link() {
                 .to_sql(d)
                 .unwrap(),
             format!(
-                r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT JOIN {link}{tail}{bind}"#
+                r#"SELECT "js_shops"."id", "js_shops"."name" FROM "js_shops" LEFT OUTER JOIN {link}{tail}{bind}"#
             ),
         );
     }

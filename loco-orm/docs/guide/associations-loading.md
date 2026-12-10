@@ -3268,7 +3268,7 @@ the old owner to the new, and `delete` subtracts one.
 pub struct CcLine { /* id, shop_id, order_id, .. */ }
 ```
 
-## 530. Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)
+## 537. Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)
 
 Rails stores the base class name in a polymorphic type column, so `book.reviews` (`Book < Media < Product`, with
 `has_many :reviews, as: :reviewable` on `Product`) asks for `reviewable_type = 'Product'`. A subtype that declares
@@ -3295,3 +3295,15 @@ Book::query().with(Book::reviews).all(db).await?;
 ```
 
 `tests/xe_sti_morph_has_many.rs` runs it on SQLite and PostgreSQL; the corpus app `catalog` runs the full shape against ActiveRecord.
+
+## 541. `has_many :through` writes and `source_type` as Rails (XE, D1929)
+
+`record.assoc(Doctor::patients).create(..)` builds the target from the through relation's own scope: `has_many :vips, -> { where(vip: true) },
+through: :appointments` makes a vip, over the column default. `delete` and `clear` of join rows nothing watches (no counter cache on the join
+model, no remove callbacks) are Rails' `delete_all`: one `DELETE`, the rows are not read first; `destroy` and a collection with callbacks keep the
+per-row path. The `source_type` test of a polymorphic through is written in the `ON` of the join to the through table
+(`LEFT JOIN taggings ON taggings.taggable_type = 'Video' AND taggings.tag_id = tags.id`), as Rails writes it, so `Tag::videos.missing()` is a tag with
+no video tagging at all and not one with any other type. To filter on the join table's columns, read through `record.related_through(rel)`: the
+join model is in that query's scope. A nested through (`Country::pets`) reads and joins; it has no write methods (Rails raises
+`HasManyThroughNestedAssociationsAreReadonly`). `tests/xe_through.rs` runs the writes on SQLite and PostgreSQL; the corpus app `throughx` diffs 14 steps
+against ActiveRecord.

@@ -20,11 +20,20 @@ pub(super) async fn connect(
     // `lock_timeout` and `statement_timeout` are startup options, so every connection has
     // them from its first statement (SPEC §7.5); a transaction narrows them with `SET LOCAL`.
     let mut startup = vec![
-        ("TimeZone".to_owned(), "UTC".to_owned()),
         ("standard_conforming_strings".to_owned(), "on".to_owned()),
         // Rails' PostgreSQL adapter runs `SET intervalstyle = iso_8601` at connect (D1881).
         ("intervalstyle".to_owned(), "iso_8601".to_owned()),
     ];
+    // The session zone is UTC, or under `default_timezone :local` the process zone, so the wall time of a
+    // literal means the same instant in the database and in the process (D1849).
+    // sqlx's own startup packet carries `TimeZone=UTC`, which wins over an option, so the process zone is
+    // `SET` after the connection opens.
+    let local_zone = if config.local_timezone {
+        local_zone_name()
+    } else {
+        None
+    };
+    startup.insert(0, ("TimeZone".to_owned(), "UTC".to_owned()));
     if let Some(d) = config.lock_timeout {
         startup.push(("lock_timeout".to_owned(), d.as_millis().to_string()));
     }
@@ -50,7 +59,14 @@ pub(super) async fn connect(
     PgPoolOptions::new()
         .after_connect(move |conn, _meta| {
             let variables = variables.clone();
+            let local_zone = local_zone.clone();
             Box::pin(async move {
+                if let Some(zone) = &local_zone {
+                    let sql = format!("SET TIME ZONE '{zone}'");
+                    sqlx::query(sqlx::AssertSqlSafe(sql))
+                        .execute(&mut *conn)
+                        .await?;
+                }
                 for (name, rhs) in &variables {
                     let sql = format!("SET {name} TO {rhs}");
                     sqlx::query(sqlx::AssertSqlSafe(sql))
@@ -721,3 +737,18 @@ pub(super) fn get_i64(row: &PgRow, index: usize) -> Result<Option<i64>> {
 
 /// A table's `(column, type)` pairs.
 type ColumnTypes = std::sync::Arc<Vec<(String, String)>>;
+
+/// The process time zone as an IANA name: `TZ` when it names one, else the `/etc/localtime` link.
+fn local_zone_name() -> Option<String> {
+    use std::str::FromStr;
+    if let Ok(tz) = std::env::var("TZ") {
+        let name = tz.trim_start_matches(':');
+        if chrono_tz::Tz::from_str(name).is_ok() {
+            return Some(name.to_owned());
+        }
+    }
+    let link = std::fs::read_link("/etc/localtime").ok()?;
+    let text = link.to_string_lossy().into_owned();
+    let name = text.split("zoneinfo/").nth(1)?;
+    chrono_tz::Tz::from_str(name).ok().map(|_| name.to_owned())
+}

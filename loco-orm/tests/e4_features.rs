@@ -1,4 +1,4 @@
-//! Unit E4 (D174): `eager_load(R)`, a LEFT JOIN that reads the relation from the parent
+//! Unit E4 (D174): `eager_load(R)`, a LEFT OUTER JOIN that reads the relation from the parent
 //! statement itself (Rails' `eager_load`). The statements it sends are snapshotted on SQLite
 //! and Postgres; behaviour runs on SQLite always and Postgres when `ORM_PG_URL` is set.
 //! `docs/guide/querying.md` §78 is `guide_eager_load_page`.
@@ -161,7 +161,7 @@ async fn sqlite() -> Result<()> {
     snapshots(
         &db,
         &log,
-        r#"SELECT "e4_shops"."id", "e4_shops"."name", "e4_items"."id", "e4_items"."shop_id", "e4_items"."name", "e4_items"."shop_id" IS NOT NULL FROM "e4_shops" LEFT JOIN "e4_items" ON "e4_items"."shop_id" = "e4_shops"."id" WHERE "e4_items"."name" = ?"#,
+        r#"SELECT "e4_shops"."id", "e4_shops"."name", "e4_items"."id", "e4_items"."shop_id", "e4_items"."name", "e4_items"."shop_id" IS NOT NULL FROM "e4_shops" LEFT OUTER JOIN "e4_items" ON "e4_items"."shop_id" = "e4_shops"."id" WHERE "e4_items"."name" = ?"#,
     )
     .await
 }
@@ -178,7 +178,7 @@ async fn postgres() -> Result<()> {
     snapshots(
         &db,
         &log,
-        r#"SELECT "e4_shops"."id", "e4_shops"."name", "e4_items"."id", "e4_items"."shop_id", "e4_items"."name", "e4_items"."shop_id" IS NOT NULL FROM "e4_shops" LEFT JOIN "e4_items" ON "e4_items"."shop_id" = "e4_shops"."id" WHERE "e4_items"."name" = $1"#,
+        r#"SELECT "e4_shops"."id", "e4_shops"."name", "e4_items"."id", "e4_items"."shop_id", "e4_items"."name", "e4_items"."shop_id" IS NOT NULL FROM "e4_shops" LEFT OUTER JOIN "e4_items" ON "e4_items"."shop_id" = "e4_shops"."id" WHERE "e4_items"."name" = $1"#,
     )
     .await?;
     for statement in ["DROP TABLE e4_items", "DROP TABLE e4_shops"] {

@@ -105,6 +105,8 @@ struct DumpColumn {
     pub primary_key: bool,
     /// Filled by the database (`bigserial`, identity, `AUTOINCREMENT`).
     pub identity: bool,
+    /// With `identity` on PostgreSQL: `bigserial` (a `nextval` default), not `GENERATED .. AS IDENTITY` (D1861).
+    pub serial: bool,
     pub comment: Option<String>,
     /// A collation other than the type's default.
     pub collation: Option<String>,
@@ -280,6 +282,7 @@ impl Db {
         };
         let rows = self
             .__fetch(Statement {
+                local: false,
                 sql: sql.into(),
                 binds: vec![],
                 skip_cache: true,
@@ -384,6 +387,7 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
         "tsvector" => DumpType::Pg("tsvector"),
         "oid" => DumpType::Pg("oid"),
         "citext" => DumpType::Pg("citext"),
+        "ltree" => DumpType::Pg("ltree"),
         "bit" => DumpType::Bits(false, digits),
         "bit varying" => DumpType::Bits(true, digits),
         t if t.starts_with("timestamp") => {
@@ -716,15 +720,24 @@ fn sqlite_default(raw: &str, ty: &DumpType) -> DumpDefault {
 /// A catalog column as the dump words it: the DSL's type names and defaults, the SQLite
 /// quirks (a primary key is never null; a generated column carries no default).
 fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
-    let ty = if pg {
+    let mut ty = if pg {
         pg_type(&c.sql_type, enums)
     } else {
         sqlite_type(&c.sql_type)
     };
-    let serial = pg
-        && c.default_sql
-            .as_deref()
-            .is_some_and(|d| d.starts_with("nextval("));
+    // Rails `serial?`: the default draws from the sequence `serial` would have named. A default
+    // drawing from any other sequence is kept as the SQL it is (`default: -> { "nextval(..)" }`).
+    let serial = pg && c.serial;
+    // A serial column other than the bigint `id` key is `t.serial` / `t.bigserial` /
+    // `t.smallserial` (Rails `schema_dumper`, `serial_test.rb` `test_schema_dump_with_shorthand`).
+    if serial && !(c.primary_key && matches!(ty, DumpType::BigInt)) {
+        match ty {
+            DumpType::SmallInt => ty = DumpType::Pg("smallserial"),
+            DumpType::Integer(_) => ty = DumpType::Pg("serial"),
+            DumpType::BigInt => ty = DumpType::Pg("bigserial"),
+            _ => {}
+        }
+    }
     let generated = c.generated.clone();
     let default = if c.generated.is_some() || serial {
         None
@@ -742,6 +755,7 @@ fn lower_column(c: &DbColumn, pg: bool, enums: &[String]) -> DumpColumn {
         null: if pg { c.null } else { c.null && !c.primary_key },
         primary_key: c.primary_key,
         identity: c.identity,
+        serial: c.serial,
         comment: c.comment.clone(),
         collation: c.collation.clone(),
         generated,
@@ -790,7 +804,12 @@ impl DumpColumn {
             }
             DumpType::BigInt => {
                 if sole_key && self.name == "id" && self.primary_key && self.identity {
-                    "t.id()".to_owned()
+                    // `t.id()` is a `bigserial` on PostgreSQL; an identity key says so.
+                    if dialect == Dialect::Postgres && !self.serial {
+                        "t.id().identity()".to_owned()
+                    } else {
+                        "t.id()".to_owned()
+                    }
                 } else {
                     format!("t.big_integer({n})")
                 }

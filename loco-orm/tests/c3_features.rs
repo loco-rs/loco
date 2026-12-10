@@ -93,7 +93,7 @@ async fn distinct_count_statement(db: &Db) -> Result<()> {
         sql,
         vec![
             r#"SELECT COUNT(DISTINCT "c3_shops"."id") FROM "c3_shops""#.to_owned(),
-            r#"SELECT COUNT(DISTINCT "c3_shops"."id") FROM "c3_shops" LEFT JOIN "c3_items" ON "c3_items"."shop_id" = "c3_shops"."id""#.to_owned(),
+            r#"SELECT COUNT(DISTINCT "c3_shops"."id") FROM "c3_shops" LEFT OUTER JOIN "c3_items" ON "c3_items"."shop_id" = "c3_shops"."id""#.to_owned(),
         ]
     );
     Ok(())

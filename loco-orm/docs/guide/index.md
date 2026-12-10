@@ -367,7 +367,17 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 527 | [Association extensions through the proxy, `size` of any collection (XG, D1927)](querying.md#527-association-extensions-through-the-proxy-size-of-any-collection-xg-d1927) | querying |
 | 528 | [Query-log tags on COMMIT and ROLLBACK (XB, D1941)](connections-and-schema.md#528-query-log-tags-on-commit-and-rollback-xb-d1941) | connections-and-schema |
 | 529 | [update_attribute, toggle!, increment! (XB, D1932)](writes.md#529-update_attribute-toggle-increment-xb-d1932) | writes |
-| 530 | [Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)](associations-loading.md#530-polymorphic-hasmany-on-a-single-table-inheritance-subtype-xe-d1836) | associations-loading |
-| 531 | [Callback order that follows declaration order (XE, D1836)](callbacks-and-validations.md#531-callback-order-that-follows-declaration-order-xe-d1836) | callbacks-and-validations |
-| 532 | [`create_or_find_by` and a failed validation (XE, D1893)](writes.md#532-createorfindby-and-a-failed-validation-xe-d1893) | writes |
-| 533 | [Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)](querying.md#533-partial-records-the-key-read-present-and-rails-message-xe-d1915) | querying |
+| 530 | [Blank secure tokens (XB, D2100)](models-and-types.md#530-blank-secure-tokens-xb-d2100) | models-and-types |
+| 531 | [`serial`, `ltree`, and a schema in an index name (XC, D1834)](migrations.md#531-serial-ltree-and-a-schema-in-an-index-name-xc-d1834) | migrations |
+| 532 | [Roles: `Routed::transaction` and `DatabaseSelector` (XC, D1853)](connections-and-schema.md#532-roles-routedtransaction-and-databaseselector-xc-d1853) | connections-and-schema |
+| 533 | [Callback order, `prepend`, and halting (XC, D1917)](callbacks-and-validations.md#533-callback-order-prepend-and-halting-xc-d1917) | callbacks-and-validations |
+| 534 | [`store` over a text column and a NULL `serialize` (XC, D1924)](models-and-types.md#534-store-over-a-text-column-and-a-null-serialize-xc-d1924) | models-and-types |
+
+| 535 | [Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)](callbacks-and-validations.md#535-numericality-order-in_range-and-when-unless-on-a-field-xc-d2200) | callbacks-and-validations |
+
+| 536 | [`default_timezone`: local wall time (XF, D2500)](connections-and-schema.md#536-default_timezone-local-wall-time-xf-d2500) | connections-and-schema |
+| 537 | [Polymorphic `has_many` on a single-table-inheritance subtype (XE, D1836)](associations-loading.md#537-polymorphic-hasmany-on-a-single-table-inheritance-subtype-xe-d1836) | associations-loading |
+| 538 | [Callback order that follows declaration order (XE, D1836)](callbacks-and-validations.md#538-callback-order-that-follows-declaration-order-xe-d1836) | callbacks-and-validations |
+| 539 | [`create_or_find_by` and a failed validation (XE, D1893)](writes.md#539-createorfindby-and-a-failed-validation-xe-d1893) | writes |
+| 540 | [Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)](querying.md#540-partial-records-the-key-read-present-and-rails-message-xe-d1915) | querying |
+| 541 | [`has_many :through` writes and `source_type` as Rails (XE, D1929)](associations-loading.md#541-hasmany-through-writes-and-sourcetype-as-rails-xe-d1929) | associations-loading |

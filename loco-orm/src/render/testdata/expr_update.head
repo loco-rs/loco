@@ -12,8 +12,8 @@
 5 Postgres ERR configuration Configuration("function called without an argument")
 6 Sqlite ERR configuration Configuration("Bytes([1]) cannot be an array element")
 6 Postgres ERR configuration Configuration("Bytes([1]) cannot be an array element")
-7 Sqlite OK UPDATE "a"."b.c" SET "title" = (NOT "t"."title" LIKE (TRUE) ESCAPE ?) IN (NOT instr("we""ird"."title", ?) > ?, substr(substr("we""ird", ? - length(?)) = ?, ? - length(?)) = ?) WHERE ((1 = 0)) | ? RETURNING "id", "title" | [Text("\""), Text("a"), I32(0), I32(0), Text("a"), Text("a"), I32(0), Text("ü🦀"), Text("ü🦀"), I64(1)] | [] false
-7 Postgres OK UPDATE "a"."b.c" SET "title" = (NOT "t"."title" LIKE (TRUE) ESCAPE $1) IN (NOT strpos("we""ird"."title", $2) > $3, right(right("we""ird", length($4)) = $5, length($6)) = $7) WHERE ((1 = 0)) | $8 RETURNING "id", "title" | [Text("\""), Text("a"), I32(0), Text("a"), Text("a"), Text("ü🦀"), Text("ü🦀"), I64(1)] | [] false
+7 Sqlite OK UPDATE "a"."b.c" SET "title" = (NOT "t"."title" LIKE (TRUE) ESCAPE ?) IN (NOT instr("we""ird"."title", ?) > ?, substr(substr("we""ird", ? - length(?)) = ?, ? - length(?)) = ?) WHERE (1=0) | ? RETURNING "id", "title" | [Text("\""), Text("a"), I32(0), I32(0), Text("a"), Text("a"), I32(0), Text("ü🦀"), Text("ü🦀"), I64(1)] | [] false
+7 Postgres OK UPDATE "a"."b.c" SET "title" = (NOT "t"."title" LIKE (TRUE) ESCAPE $1) IN (NOT strpos("we""ird"."title", $2) > $3, right(right("we""ird", length($4)) = $5, length($6)) = $7) WHERE (1=0) | $8 RETURNING "id", "title" | [Text("\""), Text("a"), I32(0), Text("a"), Text("a"), Text("ü🦀"), Text("ü🦀"), I64(1)] | [] false
 8 Sqlite OK UPDATE "posts" SET  RETURNING "c""d", "title" | [] | [] false
 8 Postgres OK UPDATE "posts" SET  RETURNING "c""d", "title" | [] | [] false
 9 Sqlite ERR configuration Configuration("function called without an argument")
@@ -29,7 +29,7 @@
 14 Sqlite ERR configuration Configuration("nope")
 14 Postgres ERR configuration Configuration("nope")
 15 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
-15 Postgres OK UPDATE "users" SET "id" = "we""ird", "title" = $1 @> (left($2, length($3)) = $4) WHERE ((1 = 1)) <> (COUNT(*)) RETURNING "c""d", "id" | [Bool(true), Date(2020-02-29), Text("50%_"), Text("50%_")] | [] false
+15 Postgres OK UPDATE "users" SET "id" = "we""ird", "title" = $1 @> (left($2, length($3)) = $4) WHERE (1=1) <> (COUNT(*)) RETURNING "c""d", "id" | [Bool(true), Date(2020-02-29), Text("50%_"), Text("50%_")] | [] false
 16 Sqlite OK UPDATE "t" SET "c""d" = "a"."b.c"."id" WHERE "posts"."n" RETURNING "title" | [] | [] false
 16 Postgres OK UPDATE "t" SET "c""d" = "a"."b.c"."id" WHERE "posts"."n" RETURNING "title" | [] | [] false
 17 Sqlite OK UPDATE "posts" SET  RETURNING "title" | [] | [] false
@@ -165,7 +165,7 @@
 82 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 82 Postgres OK UPDATE "users" SET "c""d" = CAST((CAST($1 AS integer[]) IS NULL OVER (PARTITION BY ("t"."title" @> $2) ORDER BY "total" DESC)) AS BIGINT), "id" = $3, "id" = ($4 * ($5 # "a"."b.c"."id")) - $6 WHERE ((COUNT(*)) IS NULL) * ($7 IS NULL) LIKE (NOT ($8 IS NOT DISTINCT FROM "a"."b.c"."n")) | [Text("{1,2}"), F32(1.5), Timestamp(1975-06-21T02:15:48Z), I64(6), I64(9), F64(NaN), Decimal(60.88), I64(7)] | [] false
 83 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
-83 Postgres OK UPDATE "s"."t" SET "title" = ABS((1 = 1)) WHERE ~(("t"."title" < (TRUE)) LIKE (NOT CAST($1 AS text[])) ESCAPE $2) | [Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("\"")] | [] false
+83 Postgres OK UPDATE "s"."t" SET "title" = ABS(1=1) WHERE ~(("t"."title" < (TRUE)) LIKE (NOT CAST($1 AS text[])) ESCAPE $2) | [Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("\"")] | [] false
 84 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }
 84 Postgres OK UPDATE "t" SET "title" = ($1 IS NOT NULL OVER (PARTITION BY ("s"."t"."title" IS DISTINCT FROM $2), ($3 IS NOT DISTINCT FROM (FALSE)) ORDER BY $4 ASC)) = ANY((CAST($5 AS boolean[]) >= "a"."b.c"."title") BETWEEN ($6 <> $7) AND ($8 ILIKE "posts"."c""d" ESCAPE $9)), "id" = $10, "c""d" = (SUM(DISTINCT "s"."t"."n")) / (COUNT(*)) | [Bytes([1, 2, 3]), Null(Integer), Null(Text), Bytes([1, 2, 3]), Text("{}"), Text("a"), I64(8), F32(1.5), Text("\\"), I16(9225)] | [] false
 85 Sqlite ERR configuration Configuration("function called without an argument")

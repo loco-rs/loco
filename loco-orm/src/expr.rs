@@ -1147,10 +1147,14 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let list: Vec<Node> = values
+        let mut list: Vec<Node> = values
             .into_iter()
             .map(|v| Node::Bind(v.into_bind()))
             .collect();
+        // Rails' `ArrayHandler`: a one-value list is `col = value`.
+        if list.len() == 1 {
+            return Cond::from_node(self.into_node().binary(BinOp::Eq, list.remove(0)));
+        }
         Cond::from_node(Node::In {
             expr: Box::new(self.into_node()),
             list,
@@ -1193,6 +1197,11 @@ pub trait Compare: IntoExpr {
                 list,
                 negated: false,
             },
+            // A one-value list is `col = value` here too (Rails `ArrayHandler`).
+            (false, true) if list.len() == 1 => expr
+                .clone()
+                .binary(BinOp::Eq, list.remove(0))
+                .or(is_null(expr)),
             (false, true) => Node::In {
                 expr: Box::new(expr.clone()),
                 list,
@@ -1209,10 +1218,14 @@ pub trait Compare: IntoExpr {
         L: IntoIterator,
         L::Item: Value<Self, Self::Type>,
     {
-        let list: Vec<Node> = values
+        let mut list: Vec<Node> = values
             .into_iter()
             .map(|v| Node::Bind(v.into_bind()))
             .collect();
+        // `where.not(col: [value])` is `col != value`.
+        if list.len() == 1 {
+            return Cond::from_node(self.into_node().binary(BinOp::Ne, list.remove(0)));
+        }
         Cond::from_node(Node::In {
             expr: Box::new(self.into_node()),
             list,

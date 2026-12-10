@@ -161,8 +161,8 @@ both, and for a model with a primary key `find`, `find_many` and `ids`.
 `Customer::filter(..).find_by(cond, db)` is `find_by` narrowed by a query.
 `find_many` takes any iterator of keys: an array, a `Vec`, or `ids.iter().copied()`.
 
-Rails `take` (any row, no order) is `.limit(1).all(db)`; Loco has no verb that
-returns an arbitrary row because the answer would differ between dialects.
+Rails `take` (any row, no order added) is `.take(db)`, `LIMIT 1` with no `ORDER BY`, and `take!` is
+`.take_required(db)` (`Error::NotFound` when no row matches).
 
 Composite keys are tuples: `Tagging::find((book, tag), db)` is `WHERE book_id = .. AND
 tag_id = ..` and returns `Err(NotFound)` for a missing pair, as a single key does (§89 and
@@ -3541,7 +3541,7 @@ earlier one and one that never happens moves on by the gap. Names are IANA. Test
 
 A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size(db)` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/d1927_assoc_ext.rs` pins `size` and `owner`.
 
-## 533. Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)
+## 540. Partial records: the key, `read`, `present`, and Rails' message (XE, D1915)
 
 A record read with `select_partial` is a `Partial<M>`. As in Rails, the primary key is always one of its attributes: `select(:name).first.id`
 is nil and `attribute_names` is `["name", "id"]`, so `p.read(Topic::id)` is `None` and `p.has(Topic::id)` is true. `p.get(col)` is the

@@ -7,7 +7,7 @@ use loco_orm::prelude::*;
 use loco_orm::sql::*;
 use serde_json::{json, Value};
 
-use crate::schema::{Author, Book, Comment, Commentable, Profile, Publisher, Review};
+use crate::schema::{Author, Book, Comment, Profile, Publisher, Review};
 
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
 

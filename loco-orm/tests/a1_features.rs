@@ -281,8 +281,8 @@ fn snapshots() {
                     .select(Author::name)
                     .to_sql(d)
             }),
-            r#"SELECT "a1_authors"."name" FROM "a1_authors" LEFT JOIN "a1_profiles" ON "a1_profiles"."author_id" = "a1_authors"."id" LEFT JOIN "a1_badges" ON "a1_badges"."profile_id" = "a1_profiles"."id""#,
-            r#"SELECT "a1_authors"."name" FROM "a1_authors" LEFT JOIN "a1_profiles" ON "a1_profiles"."author_id" = "a1_authors"."id" LEFT JOIN "a1_badges" ON "a1_badges"."profile_id" = "a1_profiles"."id""#,
+            r#"SELECT "a1_authors"."name" FROM "a1_authors" LEFT OUTER JOIN "a1_profiles" ON "a1_profiles"."author_id" = "a1_authors"."id" LEFT OUTER JOIN "a1_badges" ON "a1_badges"."profile_id" = "a1_profiles"."id""#,
+            r#"SELECT "a1_authors"."name" FROM "a1_authors" LEFT OUTER JOIN "a1_profiles" ON "a1_profiles"."author_id" = "a1_authors"."id" LEFT OUTER JOIN "a1_badges" ON "a1_badges"."profile_id" = "a1_profiles"."id""#,
         ),
         (
             "source_type join",
@@ -315,8 +315,8 @@ fn snapshots() {
         (
             "as missing",
             Box::new(|d| Post::filter(Post::comments.missing()).to_sql(d)),
-            r#"SELECT "a1_posts"."id", "a1_posts"."author_id", "a1_posts"."title" FROM "a1_posts" LEFT JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."commentable_id" = "a1_posts"."id" WHERE "a1_comments"."commentable_id" IS NULL"#,
-            r#"SELECT "a1_posts"."id", "a1_posts"."author_id", "a1_posts"."title" FROM "a1_posts" LEFT JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."commentable_id" = "a1_posts"."id" WHERE "a1_comments"."commentable_id" IS NULL"#,
+            r#"SELECT "a1_posts"."id", "a1_posts"."author_id", "a1_posts"."title" FROM "a1_posts" LEFT OUTER JOIN "a1_comments" ON "a1_comments"."commentable_type" = ? AND "a1_comments"."commentable_id" = "a1_posts"."id" WHERE "a1_comments"."commentable_id" IS NULL"#,
+            r#"SELECT "a1_posts"."id", "a1_posts"."author_id", "a1_posts"."title" FROM "a1_posts" LEFT OUTER JOIN "a1_comments" ON "a1_comments"."commentable_type" = $1 AND "a1_comments"."commentable_id" = "a1_posts"."id" WHERE "a1_comments"."commentable_id" IS NULL"#,
         ),
         (
             "related count",
@@ -374,8 +374,8 @@ fn snapshots() {
                     .select((Employee::name, Boss::col(Employee::name)))
                     .to_sql(d)
             }),
-            r#"SELECT "a1_employees"."name", "bosses"."name" FROM "a1_employees" LEFT JOIN "a1_employees" AS "managers" ON "managers"."id" = "a1_employees"."manager_id" LEFT JOIN "a1_employees" AS "bosses" ON "bosses"."id" = "managers"."manager_id""#,
-            r#"SELECT "a1_employees"."name", "bosses"."name" FROM "a1_employees" LEFT JOIN "a1_employees" AS "managers" ON "managers"."id" = "a1_employees"."manager_id" LEFT JOIN "a1_employees" AS "bosses" ON "bosses"."id" = "managers"."manager_id""#,
+            r#"SELECT "a1_employees"."name", "bosses"."name" FROM "a1_employees" LEFT OUTER JOIN "a1_employees" AS "managers" ON "managers"."id" = "a1_employees"."manager_id" LEFT OUTER JOIN "a1_employees" AS "bosses" ON "bosses"."id" = "managers"."manager_id""#,
+            r#"SELECT "a1_employees"."name", "bosses"."name" FROM "a1_employees" LEFT OUTER JOIN "a1_employees" AS "managers" ON "managers"."id" = "a1_employees"."manager_id" LEFT OUTER JOIN "a1_employees" AS "bosses" ON "bosses"."id" = "managers"."manager_id""#,
         ),
     ];
     for (name, build, sqlite, postgres) in cases {
