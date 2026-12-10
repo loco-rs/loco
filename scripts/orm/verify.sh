@@ -426,6 +426,13 @@ v3() {  # proofs proof_pa..pg, brief and the trybuild `ui` target are all test t
 # `     Running <bin>` line, as in pg_unit_parallel) into the usual tests-conformance-postgres.txt, the
 # reports into oracle-conformance-postgres.jsonl; the doctests, which are not binaries, run once on
 # the shared database. Any failing binary fails the step.
+# D1816: binaries whose stem is in the shard table ORM_VERIFY_PG_SHARDS (default "associations:3
+# querying:2 migrations:2") are split into N jobs, each `pg_isolate.sh tools/shard.sh BIN K N --
+# --test-threads=1` (loco-orm-conformance/tools/shard.sh partitions the tests by module, every test in
+# exactly one shard) with its own database, ORACLE_REPORT and output chunk, opened by
+# `     Running <bin> (shard K/N)` (nothing parses that header; perturb_aborts reads another file).
+# Shard jobs are queued before the other binaries. Dormant, per-binary as above, while
+# loco-orm-conformance/tools/shard.sh is absent.
 # Otherwise (FILTER=1, JOBS_MAX<=1, ORM_VERIFY_PG_CONF_JOBS<=1, no pg_isolate.sh on this branch)
 # the code below is unchanged.
 # D155: the split is ORM_VERIFY_PG_SPLIT (default 3) processes by test binary (weights = test-file
@@ -459,10 +466,27 @@ for w, exe, pdir in sorted(seen.values()): print(exe, pdir, sep="\t")' "$L" \
     { echo "pg_conf_isolated: no conformance test binaries listed"; cat "$tmp/list.err"; } >"$out"
     return 1
   fi
-  pgc_one() {  # pgc_one TMP ISO BIN PKGDIR: one binary in its own database; rc to <name>.rc
-    local n; n="$(basename "$3")"
-    ( cd "$4" && ORM_UI_SKIP=1 ORM_DIALECT=postgres CARGO_MANIFEST_DIR="$4" ORACLE_REPORT="$1/$n.jsonl" \
-        bash "$2" "$3" --test-threads=1 ) >"$1/$n.out" 2>&1
+  # D1816: jobs.txt = "NAME BIN PKGDIR K N" (K=0: whole binary); shard jobs first, when shard.sh exists.
+  local shard="$L/loco-orm-conformance/tools/shard.sh" shards="${ORM_VERIFY_PG_SHARDS:-associations:3 querying:2 migrations:2}"
+  local b d n stem sn k
+  : >"$tmp/jobs.txt"; : >"$tmp/jobs.rest"
+  while IFS=$'\t' read -r b d; do
+    n="$(basename "$b")"; stem="${n%-*}"; sn=0
+    if [ -f "$shard" ]; then
+      for k in $shards; do [ "${k%%:*}" = "$stem" ] && sn="${k##*:}"; done
+    fi
+    if [ "$sn" -gt 1 ] 2>/dev/null; then
+      for ((k = 1; k <= sn; k++)); do echo "$n.s$k $b $d $k $sn" >>"$tmp/jobs.txt"; done
+    else
+      echo "$n $b $d 0 0" >>"$tmp/jobs.rest"
+    fi
+  done <"$tmp/bins.txt"
+  cat "$tmp/jobs.rest" >>"$tmp/jobs.txt"
+  pgc_one() {  # pgc_one TMP ISO SHARD NAME BIN PKGDIR K N: one binary (or shard K/N) in its own database; rc to <name>.rc
+    local n="$4" cmd=("$5")
+    [ "$7" -gt 0 ] && cmd=("$3" "$5" "$7" "$8" --)
+    ( cd "$6" && ORM_UI_SKIP=1 ORM_DIALECT=postgres CARGO_MANIFEST_DIR="$6" ORACLE_REPORT="$1/$n.jsonl" \
+        bash "$2" "${cmd[@]}" --test-threads=1 ) >"$1/$n.out" 2>&1
     echo $? >"$1/$n.rc"
   }
   export -f pgc_one
@@ -470,19 +494,19 @@ for w, exe, pdir in sorted(seen.values()): print(exe, pdir, sep="\t")' "$L" \
   ( ORM_UI_SKIP=1 ORM_DIALECT=postgres "$CARGO" test -p loco-orm-conformance --all-features --doc \
       -- --test-threads=1 >"$tmp/doc.out" 2>&1; echo $? >"$tmp/doc.rc" ) &
   local docpid=$!
-  tr '\t' ' ' <"$tmp/bins.txt" \
-    | xargs -P "$jobs" -L1 bash -c 'pgc_one "$@"' _ "$tmp" "$iso"
+  while read -r n b d k sn; do echo "$tmp $iso $shard $n $b $d $k $sn"; done <"$tmp/jobs.txt" \
+    | xargs -P "$jobs" -L1 bash -c 'pgc_one "$@"' _
   wait "$docpid"
-  local rc=0 b d n r
+  local rc=0 r
   : >"$out"; : >"$D/oracle-conformance-postgres.jsonl"
-  while IFS=$'\t' read -r b d; do
-    n="$(basename "$b")"
-    printf '     Running %s\n' "$b" >>"$out"
+  while read -r n b d k sn; do
+    if [ "$k" -gt 0 ]; then printf '     Running %s (shard %s/%s)\n' "$b" "$k" "$sn" >>"$out"
+    else printf '     Running %s\n' "$b" >>"$out"; fi
     cat "$tmp/$n.out" >>"$out" 2>/dev/null
     cat "$tmp/$n.jsonl" >>"$D/oracle-conformance-postgres.jsonl" 2>/dev/null
     r="$(cat "$tmp/$n.rc" 2>/dev/null || echo 1)"
     [ "$r" = 0 ] || { rc=1; echo "pg_conf_isolated: $n exited $r" >>"$out"; }
-  done <"$tmp/bins.txt"
+  done <"$tmp/jobs.txt"
   printf '   Doc-tests loco-orm-conformance\n' >>"$out"
   cat "$tmp/doc.out" >>"$out" 2>/dev/null
   [ "$(cat "$tmp/doc.rc" 2>/dev/null || echo 1)" = 0 ] || { rc=1; echo "pg_conf_isolated: doctests failed" >>"$out"; }
