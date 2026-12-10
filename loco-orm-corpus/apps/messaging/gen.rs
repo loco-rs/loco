@@ -135,7 +135,10 @@ impl Gen {
         self.now - Duration::seconds(secs_ago)
     }
 
-    #[allow(clippy::too_many_arguments, reason = "one parameter per `users` column; a params struct would only rename them")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one parameter per `users` column; a params struct would only rename them"
+    )]
     async fn user(
         &mut self,
         id: &str,
@@ -245,7 +248,10 @@ impl Gen {
         Ok(())
     }
 
-    #[allow(clippy::too_many_arguments, reason = "one parameter per `attachments` column; a params struct would only rename them")]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one parameter per `attachments` column; a params struct would only rename them"
+    )]
     async fn attachment(
         &mut self,
         id: &str,
@@ -538,9 +544,10 @@ impl Gen {
         let mut replies = [0i32; 7];
         for (i, (_, p, b)) in rows.iter().enumerate() {
             if let (Some(p), true) = (p, !(i == 4))
-                && b.is_some() {
-                    replies[*p] += 1;
-                }
+                && b.is_some()
+            {
+                replies[*p] += 1;
+            }
         }
         for (i, (s, p, b)) in rows.iter().enumerate() {
             let seq = i as i64 + 1;

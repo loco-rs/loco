@@ -578,13 +578,14 @@ fn watch_posts(db: &loco_orm::Db) -> Seen {
     db.on_statement(move |event| {
         if event.operation() == loco_orm::Operation::Select
             && event.sql().contains("FROM \"posts\"")
-            && let Ok(mut list) = sink.lock() {
-                list.push((
-                    event.is_async(),
-                    std::thread::current().id(),
-                    event.lock_wait(),
-                ));
-            }
+            && let Ok(mut list) = sink.lock()
+        {
+            list.push((
+                event.is_async(),
+                std::thread::current().id(),
+                event.lock_wait(),
+            ));
+        }
     });
     seen
 }

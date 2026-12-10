@@ -747,18 +747,19 @@ async fn terminal<E: Primary>(db: &E, batch_id: Option<i64>, status: &str) {
         .await
         .unwrap();
     if pending == 0
-        && let Some(c) = class {
-            enqueue(
-                db,
-                "default",
-                &c,
-                json!({"batch_id": bid}),
-                now(),
-                "ready",
-                None,
-            )
-            .await;
-        }
+        && let Some(c) = class
+    {
+        enqueue(
+            db,
+            "default",
+            &c,
+            json!({"batch_id": bid}),
+            now(),
+            "ready",
+            None,
+        )
+        .await;
+    }
 }
 
 /// Finish the running execution of `job` with `outcome` (and error), return it.

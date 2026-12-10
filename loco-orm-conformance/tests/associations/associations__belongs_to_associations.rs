@@ -1583,10 +1583,12 @@ async fn associations__belongs_to_associations__test_async_load_belongs_to() {
     let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
     let seen = std::sync::Arc::clone(&events);
     db.on_statement(move |event| {
-        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"")
-            && let Ok(mut list) = seen.lock() {
-                list.push(event.is_async());
-            }
+        if event.operation() == loco_orm::Operation::Select
+            && event.sql().contains("\"companies\"")
+            && let Ok(mut list) = seen.lock()
+        {
+            list.push(event.is_async());
+        }
     });
     let mut loading = client.related(Client::firm).load_async(db);
     loading.get().await.unwrap();

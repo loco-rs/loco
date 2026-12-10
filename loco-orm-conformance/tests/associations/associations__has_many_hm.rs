@@ -1537,10 +1537,12 @@ async fn associations__has_many_associations__test_async_load_has_many() {
     let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
     let seen = std::sync::Arc::clone(&events);
     db.on_statement(move |event| {
-        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"")
-            && let Ok(mut list) = seen.lock() {
-                list.push(event.is_async());
-            }
+        if event.operation() == loco_orm::Operation::Select
+            && event.sql().contains("\"companies\"")
+            && let Ok(mut list) = seen.lock()
+        {
+            list.push(event.is_async());
+        }
     });
     // `firm.association(:clients).async_load_target`, then `wait_for_async_query`.
     let mut loading = EgClient::query()
