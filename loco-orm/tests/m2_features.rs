@@ -338,7 +338,11 @@ async fn guide_extensions_and_schemas() {
         .await
         .unwrap()
         .render();
-    assert!(dump.contains(r#"s.enable_extension("citext");"#), "{dump}");
+    assert!(
+        dump.contains(r#"s.enable_extension("citext");"#)
+            || dump.contains(r#"s.enable_extension("public.citext");"#),
+        "{dump}"
+    );
     // `down` undoes the schema and the extension.
     Migrator::new(
         &db,

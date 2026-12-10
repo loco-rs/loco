@@ -201,7 +201,7 @@ async fn each_db(
     let dir = std::env::temp_dir().join(format!("kpi12_{name}_{}.db", std::process::id()));
     let _ = std::fs::remove_file(&dir);
     let url = format!("sqlite://{}?mode=rwc", dir.display());
-    if name != "stmt" {
+    if name != "stmt" && name != "tz" {
         // statement_timeout is PostgreSQL-only; SQLite rejects it
         let db = Db::connect_with(opts(ConnectOptions::new(&url)))
             .await
@@ -375,4 +375,230 @@ async fn pg_schema() {
         .unwrap()
         .unwrap();
     assert_eq!(schema, "kc_schema");
+}
+
+// ---- C.conc.2, conc.8, conc.32: tasks sharing one pool, each on its own owner's rows
+async fn concurrent(n: usize, name: &str) {
+    for (d, db) in each_db(name, |o| o).await {
+        let mut tasks = Vec::new();
+        for i in 0..n {
+            let db = db.clone();
+            let owner = format!("{d}-{i}");
+            tasks.push(tokio::spawn(async move {
+                battery(&db, &owner).await?;
+                // and again inside a transaction, so the pool also carries transactions
+                db.transaction(async |tx| battery(tx, &format!("{owner}-tx")).await)
+                    .await
+            }));
+        }
+        for t in tasks {
+            t.await.unwrap().unwrap();
+        }
+        assert_eq!(
+            Note::all(&db).await.unwrap().len(),
+            0,
+            "{d}: every task cleaned up"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn conc_2() {
+    concurrent(2, "c2").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn conc_8() {
+    concurrent(8, "c8").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn conc_32() {
+    concurrent(32, "c32").await;
+}
+
+// ---- C.tx.failed: after a failed statement the transaction is unusable on PostgreSQL (25P02)
+// until it rolls back; SQLite stays usable. A savepoint recovers either.
+#[tokio::test]
+async fn tx_failed() {
+    for (d, db) in each_db("txf", |o| o).await {
+        let owner = d.to_owned();
+        Note::new()
+            .owner(&owner)
+            .body("dup")
+            .qty(1)
+            .create(&db)
+            .await
+            .unwrap();
+        let outcome: Result<()> = db
+            .transaction(async |tx| {
+                // unique (owner, body) violated
+                let dup = Note::new()
+                    .owner(&owner)
+                    .body("dup")
+                    .qty(2)
+                    .create(tx)
+                    .await;
+                assert!(dup.is_err());
+                let after = Note::all(tx).await;
+                let found = Note::find_by(Note::body.eq("dup"), tx).await;
+                let made = Note::new()
+                    .owner(&owner)
+                    .body("later")
+                    .qty(3)
+                    .create(tx)
+                    .await;
+                if d == "postgres" {
+                    assert!(
+                        after.is_err() && found.is_err() && made.is_err(),
+                        "25P02 until rollback"
+                    );
+                } else {
+                    assert!(after.is_ok() && found.is_ok() && made.is_ok());
+                }
+                Err(dup.unwrap_err())
+            })
+            .await;
+        assert!(outcome.is_err());
+        // rolled back: only the committed row remains, and the pool is usable
+        assert_eq!(Note::all(&db).await.unwrap().len(), 1);
+
+        // a savepoint isolates the failure; the outer transaction carries on with the battery
+        db.transaction(async |tx| -> Result<()> {
+            let inner: Result<()> = tx
+                .transaction(async |sp| {
+                    Note::new()
+                        .owner(&owner)
+                        .body("dup")
+                        .qty(9)
+                        .create(sp)
+                        .await?;
+                    Ok(())
+                })
+                .await;
+            assert!(inner.is_err());
+            battery(tx, &format!("{owner}-after")).await
+        })
+        .await
+        .unwrap();
+        Note::filter(Note::owner.eq(&owner))
+            .delete_all(&db)
+            .await
+            .unwrap();
+    }
+}
+
+// ---- C.cancel: a transaction future dropped after k polls rolls back and frees its connection
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancel() {
+    for (d, db) in each_db("cancel", |o| o.max_connections(1)).await {
+        let owner = d.to_owned();
+        for k in 0..30u32 {
+            let mut body = Box::pin(db.transaction(async |tx| -> Result<()> {
+                Note::new()
+                    .owner(&owner)
+                    .body("x")
+                    .qty(1)
+                    .create(tx)
+                    .await?;
+                Note::find_by(Note::body.eq("x"), tx).await?;
+                Note::filter(Note::owner.eq(&owner))
+                    .change()
+                    .qty(2)
+                    .update_all(tx)
+                    .await?;
+                Note::filter(Note::owner.eq(&owner)).delete_all(tx).await?;
+                Ok(())
+            }));
+            let mut polls = 0u32;
+            std::future::poll_fn(|cx| {
+                use std::future::Future;
+                if polls >= k {
+                    return std::task::Poll::Ready(());
+                }
+                polls += 1;
+                match body.as_mut().poll(cx) {
+                    std::task::Poll::Ready(r) => {
+                        r.unwrap();
+                        std::task::Poll::Ready(())
+                    }
+                    std::task::Poll::Pending => {
+                        cx.waker().wake_by_ref();
+                        std::task::Poll::Pending
+                    }
+                }
+            })
+            .await;
+            drop(body);
+            // the single connection is back and nothing half-written survives
+            assert_eq!(
+                Note::filter(Note::owner.eq(&owner))
+                    .count(&db)
+                    .await
+                    .unwrap(),
+                0,
+                "{d} k={k}"
+            );
+        }
+        battery(&db, &owner).await.unwrap();
+    }
+}
+
+// ---- C.stmt_cache.evict: more distinct statements than the cache holds, then the battery
+#[tokio::test]
+async fn stmt_cache_evict() {
+    for (d, db) in each_db("evict", |o| o.statement_cache_capacity(8)).await {
+        let owner = d.to_owned();
+        Note::new()
+            .owner(&owner)
+            .body("seed")
+            .qty(1)
+            .create(&db)
+            .await
+            .unwrap();
+        for i in 0..1000i64 {
+            // a distinct statement each time: the literal differs
+            let (n,) = raw::query::<(i64,)>(&format!(
+                "SELECT count(*) FROM kc_notes WHERE qty > {}",
+                -i - 1
+            ))
+            .first(&db)
+            .await
+            .unwrap()
+            .unwrap();
+            assert_eq!(n, 1);
+        }
+        battery(&db, &format!("{owner}-b")).await.unwrap();
+        Note::filter(Note::owner.eq(&owner))
+            .delete_all(&db)
+            .await
+            .unwrap();
+    }
+}
+
+// ---- C.tz.non_utc: the session time zone is not UTC (PostgreSQL)
+#[tokio::test]
+async fn tz_non_utc() {
+    if std::env::var("ORM_PG_URL").is_err() {
+        return;
+    }
+    let tz = |o: ConnectOptions| {
+        o.session_variable(
+            "TimeZone",
+            loco_orm::SessionValue::Text("Asia/Kolkata".into()),
+        )
+    };
+    for (d, db) in each_db("tz", tz).await {
+        if d != "postgres" {
+            continue;
+        }
+        let (zone,) = raw::query::<(String,)>("SHOW TimeZone")
+            .first(&db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(zone, "Asia/Kolkata");
+        battery(&db, d).await.unwrap();
+        nest!(&db, d; t s1).unwrap();
+    }
 }

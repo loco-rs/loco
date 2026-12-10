@@ -240,3 +240,38 @@ test = "kpi12_ctx::pg_schema"
 D = ["postgres"]
 C = ["pg.schema"]
 F = ["find.by_key", "find.many_by_keys", "find.ids", "find.by", "find.first", "find.last", "find.sole", "find.exists", "find.all", "find.pluck", "find.or_create", "find.create_or_find", "find.reload", "write.create", "write.update", "write.update_all", "write.delete", "write.delete_all"]
+[[tag]]
+test = "kpi12_ctx::conc_2"
+D = ["sqlite", "postgres"]
+C = ["conc.2"]
+F = ["find.by_key", "find.many_by_keys", "find.ids", "find.by", "find.first", "find.last", "find.sole", "find.exists", "find.all", "find.pluck", "find.or_create", "find.create_or_find", "find.reload", "write.create", "write.update", "write.update_all", "write.delete", "write.delete_all"]
+[[tag]]
+test = "kpi12_ctx::conc_8"
+D = ["sqlite", "postgres"]
+C = ["conc.8"]
+F = ["find.by_key", "find.many_by_keys", "find.ids", "find.by", "find.first", "find.last", "find.sole", "find.exists", "find.all", "find.pluck", "find.or_create", "find.create_or_find", "find.reload", "write.create", "write.update", "write.update_all", "write.delete", "write.delete_all"]
+[[tag]]
+test = "kpi12_ctx::conc_32"
+D = ["sqlite", "postgres"]
+C = ["conc.32"]
+F = ["find.by_key", "find.many_by_keys", "find.ids", "find.by", "find.first", "find.last", "find.sole", "find.exists", "find.all", "find.pluck", "find.or_create", "find.create_or_find", "find.reload", "write.create", "write.update", "write.update_all", "write.delete", "write.delete_all"]
+[[tag]]
+test = "kpi12_ctx::tx_failed"
+D = ["sqlite", "postgres"]
+C = ["tx.failed"]
+F = ["find.by_key", "find.by", "find.all", "write.create", "write.delete_all"]
+[[tag]]
+test = "kpi12_ctx::cancel"
+D = ["sqlite", "postgres"]
+C = ["cancel"]
+F = ["find.by", "write.create", "write.update_all", "write.delete_all"]
+[[tag]]
+test = "kpi12_ctx::stmt_cache_evict"
+D = ["sqlite", "postgres"]
+C = ["stmt_cache.evict"]
+F = ["find.by_key", "find.many_by_keys", "write.update"]
+[[tag]]
+test = "kpi12_ctx::tz_non_utc"
+D = ["postgres"]
+C = ["tz.non_utc"]
+F = ["find.by", "find.pluck", "find.or_create", "find.create_or_find", "write.create", "write.update", "write.update_all"]
