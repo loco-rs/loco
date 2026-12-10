@@ -19,8 +19,8 @@ pub use graph::{
     SetIds, Through,
 };
 pub use nested::{
-    nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany, NestedModel,
-    NestedParams, NestedRel, ScopedGraph,
+    __validate_entries, nested_flag, nested_key, nested_nullable, IntoEntries, Nested, NestedMany,
+    NestedModel, NestedParams, NestedRel, ScopedGraph,
 };
 pub use unsaved::Unsaved;
 pub mod callbacks;
@@ -1320,6 +1320,12 @@ pub enum Dependent {
     /// `Error::Validation` with a `base` error naming the dependents (Rails
     /// `restrict_with_error`); the delete does not happen.
     RestrictWithError,
+    /// `Error::DeleteRestricted` when a row depends on the record (Rails `restrict_with_exception`,
+    /// `ActiveRecord::DeleteRestrictionError`); the delete does not happen.
+    RestrictWithException,
+    /// The children are destroyed after the owner's transaction commits, by a job the pool's
+    /// `AsyncDestroyer` takes (Rails `dependent: :destroy_async`).
+    DestroyAsync,
 }
 
 /// Run one `dependent` option of the relation `R` for `source` (SPEC §6.6).
@@ -1368,6 +1374,18 @@ where
                     // Rails `DeleteRestrictionError`: "Cannot delete record because of dependent <name>".
                     message: format!("Cannot delete record because of dependent {}", R::NAME),
                 }));
+            }
+            Ok(())
+        }
+        // `dependent: :destroy_async` goes through `run_dependent_async`, which the model's expansion calls for
+        // that relation alone: the cascade it starts is not part of this function's instantiation, which
+        // a cyclic `dependent` graph would otherwise unroll without end (D1859d).
+        Dependent::DestroyAsync => Err(Error::Configuration(
+            "`dependent: :destroy_async` runs through `run_dependent_async`".to_owned(),
+        )),
+        Dependent::RestrictWithException => {
+            if query.exists(db).await? {
+                return Err(Error::DeleteRestricted { relation: R::NAME });
             }
             Ok(())
         }
@@ -1491,7 +1509,13 @@ where
     let Some(key) = R::source_key(source) else {
         return Ok(());
     };
-    if matches!(how, Dependent::Restrict | Dependent::RestrictWithError) {
+    if matches!(
+        how,
+        Dependent::Restrict
+            | Dependent::RestrictWithError
+            | Dependent::RestrictWithException
+            | Dependent::DestroyAsync
+    ) {
         return run_dependent::<R, E>(how, source, db).await;
     }
     let through = T::hops();
@@ -3284,10 +3308,29 @@ async fn delete_body<M: Keyed, E: Executor>(
     // (Rails skips `touch_later` of a record that is not `persisted?`).
     db.__take_later(&format!("{}:{:?}", M::TABLE, record.key()));
     let soft = M::SOFT_DELETE.filter(|_| !force);
+    // A `before_destroy` that throws `:abort` is Rails' `RecordNotDestroyed`, "Failed to destroy
+    // Note with id=5" (`persistence.rb:984`); `Error::Aborted` stays for the save paths.
+    let not_destroyed = |error: Error| match error {
+        Error::Aborted {
+            operation: Op::Delete,
+            ..
+        } => Error::NotDestroyed {
+            model: M::NAME,
+            key: format!(
+                "{}={}",
+                M::KEY_COLUMNS.join(", "),
+                assoc::key_text(&record.key().to_bind())
+            ),
+        },
+        other => other,
+    };
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
-        record.__before_delete()?;
-        record.__before_delete_in(&AsPrimary::over(db)).await?;
+        record.__before_delete().map_err(not_destroyed)?;
+        record
+            .__before_delete_in(&AsPrimary::over(db))
+            .await
+            .map_err(not_destroyed)?;
     }
     // Rails runs `dependent: :destroy` as a `before_destroy` callback at the place the association
     // is declared, and the associations come first: the owner's own `before_destroy` callbacks see
@@ -3296,7 +3339,9 @@ async fn delete_body<M: Keyed, E: Executor>(
     let hooks_first = M::__chain().is_some_and(callbacks::Chain::hooks_before_dependents);
     if M::HOOKED && hooks_first {
         if let Some(chain) = M::__chain() {
-            pending = chain.begin_destroy(record, by_association)?;
+            pending = chain
+                .begin_destroy(record, by_association)
+                .map_err(not_destroyed)?;
         }
     }
     // Rails skips the count for a parent being destroyed; here the parent's own version is
@@ -3313,11 +3358,18 @@ async fn delete_body<M: Keyed, E: Executor>(
     if M::DEPENDENTS {
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
-        Box::pin(record.__dependents(db)).await?;
+        if let Err(error) = Box::pin(record.__dependents(db)).await {
+            if let Some(chain) = M::__chain() {
+                chain.unwind_destroy(&mut pending);
+            }
+            return Err(error);
+        }
     }
     if M::HOOKED && !hooks_first {
         if let Some(chain) = M::__chain() {
-            pending = chain.begin_destroy(record, by_association)?;
+            pending = chain
+                .begin_destroy(record, by_association)
+                .map_err(not_destroyed)?;
         }
     }
     let statement = match soft {
@@ -3480,6 +3532,28 @@ where
     M: Keyed + Writable,
     E: Executor + Suits<M::Write>,
 {
+    // Rails wraps `touch` in a transaction, so a hooked model's `before_commit` and
+    // `after_commit` run at its commit, after `after_touch` (`transactions.rb` `touch`).
+    if M::HOOKED
+        && let Some(pool) = db.__pool()
+    {
+        return pool
+            .transaction(async |tx| touch_inner::<M, _>(record, named, time, tx).await)
+            .await;
+    }
+    touch_inner::<M, E>(record, named, time, db).await
+}
+
+async fn touch_inner<M, E>(
+    record: &M,
+    named: Vec<&'static str>,
+    time: Option<Timestamp>,
+    db: &E,
+) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor,
+{
     if db.__no_touch(M::TABLE) {
         return Ok(record.clone());
     }
@@ -3524,10 +3598,10 @@ where
     }
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
-        defer_settled::<M, E>(&stored, Op::Update, db)?;
         if let Some(chain) = M::__chain() {
             chain.__touched(&stored)?;
         }
+        defer_settled::<M, E>(&stored, Op::Update, db)?;
     }
     Ok(stored)
 }
@@ -3727,3 +3801,62 @@ type ConflictFn<'a> =
 type UpdateFuture<'a, M> = std::pin::Pin<
     Box<dyn std::future::Future<Output = Result<(M, Vec<AttributeChange<M>>)>> + Send + 'a>,
 >;
+
+/// `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not destroyed
+/// in its transaction; a [`DestroyJob`](crate::exec::DestroyJob) naming them goes to the pool's destroyer
+/// once that transaction commits (D1859d).
+///
+/// # Errors
+/// A failing read of the children, or a destroyer that refuses the job.
+pub async fn run_dependent_async<R, E>(source: &R::Source, db: &E) -> Result<()>
+where
+    R: crate::load::Relation,
+    R::Target: crate::model::Record + Keyed + Writable,
+    crate::exec::Db: Suits<<R::Target as Model>::Write>,
+    E: Executor,
+{
+    let Some(key) = R::source_key(source) else {
+        return Ok(());
+    };
+    let mut query = crate::query::related_query::<R>(&key);
+    if forcing(db) {
+        query = query.lifted();
+    }
+    let children = query.all(db).await?;
+    if children.is_empty() {
+        return Ok(());
+    }
+    let keys = children.iter().map(Keyed::key).collect();
+    crate::exec::enqueue_after_commit(destroy_job::<R::Target>(keys), db).await
+}
+
+/// The job that destroys `keys` of `T` later (`association_class.where(pk => ids).find_each(&:destroy)`):
+/// each row through its own delete, so callbacks and dependents run; a row already gone is skipped.
+fn destroy_job<T>(keys: Vec<T::Key>) -> crate::exec::DestroyJob
+where
+    T: crate::model::Record + Keyed + Writable + 'static,
+    crate::exec::Db: Suits<T::Write>,
+{
+    let ids = keys.iter().map(|k| format!("{k:?}")).collect();
+    crate::exec::DestroyJob::new(
+        T::NAME,
+        T::TABLE,
+        ids,
+        Box::new(move |db| {
+            Box::pin(async move {
+                let mut destroyed = 0;
+                for key in keys {
+                    match T::find(key, db).await {
+                        Ok(row) => {
+                            crate::model::Record::delete(row, db).await?;
+                            destroyed += 1;
+                        }
+                        Err(Error::NotFound { .. }) => {}
+                        Err(other) => return Err(other),
+                    }
+                }
+                Ok(destroyed)
+            })
+        }),
+    )
+}

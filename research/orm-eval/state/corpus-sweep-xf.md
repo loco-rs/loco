@@ -175,3 +175,21 @@ Loco fixes (regression test `loco-orm/tests/xf_statements.rs`, both dialects):
 
 Ruby-side notes: `Widget.where("qty > ?", 2)` is a string condition Rails writes in place (`(qty > 2)`), so the steps use
 `where(qty: 2..)`, which binds; Rails' PostgreSQL registry keys are prefixed with the search path (`"$user", public-`).
+
+## nullrel (D1926)
+
+8 steps (NR01..NR08): the null relation (`none`: reads, chaining, `or`, writes, grouped and plucked pairs) and the empty or
+short `IN` lists. Each step reports the results and the statements the pool received, so "no query is sent" is compared.
+Reads, chaining, writes and calculations through `none` match Rails on SQLite and PG (no statement is sent, empty values).
+
+Loco fixes found:
+
+- **Empty `IN` text:** Rails writes `1=0` / `1=1` (no spaces, no parentheses); Loco wrote `(1 = 0)`. Now `1=0` / `1=1`
+  (`render/expr.rs`; `vi_features` expectation updated).
+- **A one-value list is `col = value`** (and `!=` under `not`), as Rails' `ArrayHandler` writes it; Loco wrote `IN (v)`. Fixed
+  in `in_list`, `not_in_list` and `in_list_nullable`.
+
+Open, two textual differences with the same rows (ruling requested from the coordinator, not masked): NR03
+(`where(x).or(none)` is `(x OR 1=0)` in Rails; Loco folds the empty branch out of an `or`) and NR06
+(Rails parenthesises a top-level OR, `(c = ? OR c IS NULL)`; Loco writes it bare).
+`sum` over `none` is `0` in Rails; Loco answers `Option` (`None`), mapped with `unwrap_or(0)` in the step.

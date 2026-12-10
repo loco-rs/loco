@@ -11,15 +11,17 @@ pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
         (2, "p2", "c2", "gadget", 20, 200),
         (3, "p3", "c3", "doohickey", 30, 300),
     ] {
-        sqlx::query("INSERT INTO parts (id, sku, code, name, qty, price) VALUES (?, ?, ?, ?, ?, ?)")
-            .bind(id)
-            .bind(sku)
-            .bind(code)
-            .bind(name)
-            .bind(qty)
-            .bind(price)
-            .execute(&mut c)
-            .await?;
+        sqlx::query(
+            "INSERT INTO parts (id, sku, code, name, qty, price) VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(sku)
+        .bind(code)
+        .bind(name)
+        .bind(qty)
+        .bind(price)
+        .execute(&mut c)
+        .await?;
     }
     Ok(())
 }

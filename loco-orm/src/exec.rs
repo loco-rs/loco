@@ -17,6 +17,7 @@ pub use crate::error::Dialect;
 use crate::error::{Error, Result};
 use crate::types::{truncate_micros, Timestamp};
 
+mod async_destroy;
 mod cache;
 mod explain;
 mod guard;
@@ -33,7 +34,9 @@ pub use log::MASK as LOG_MASK;
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, Signing};
 mod tx_options;
+pub(crate) use async_destroy::enqueue_after_commit;
 #[doc(hidden)]
+pub use async_destroy::{AsyncDestroyer, DestroyJob};
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
@@ -43,7 +46,7 @@ pub use instrument::{
     StatementEvent, TransactionEvent, TransactionKind, TransactionOutcome,
 };
 pub(crate) use instrument::{Hooks, TxEvents};
-pub use routing::{Base, On, Registry, Routed, Scope, ShardKey};
+pub use routing::{Base, DatabaseSelector, On, Registry, Routed, Scope, ShardKey};
 use tx_options::BeginPlan;
 pub use tx_options::{AsDbError, Isolation, Retry, TxOptions};
 
@@ -184,6 +187,7 @@ pub struct ConnectOptions {
     copy_threshold: Option<Option<usize>>,
     client_timeout: Option<Duration>,
     replica_url: Option<String>,
+    async_destroyer: Option<Arc<dyn AsyncDestroyer>>,
     replica_max_connections: Option<u32>,
     clock: Arc<dyn Clock>,
     hooks: Vec<StatementHook>,
@@ -220,6 +224,7 @@ impl ConnectOptions {
             copy_threshold: None,
             client_timeout: None,
             replica_url: None,
+            async_destroyer: None,
             replica_max_connections: None,
             clock: Arc::new(SystemClock),
             hooks: Vec::new(),
@@ -546,6 +551,14 @@ impl ConnectOptions {
     #[must_use]
     pub fn message_verifiers(mut self, verifiers: MessageVerifiers) -> Self {
         self.verifiers = verifiers;
+        self
+    }
+
+    /// Where `dependent: :destroy_async` jobs go once the owner's transaction commits (Rails' Active
+    /// Job queue adapter). Without one the job runs at once, in process, after the commit.
+    #[must_use]
+    pub fn async_destroyer(mut self, destroyer: Arc<dyn AsyncDestroyer>) -> Self {
+        self.async_destroyer = Some(destroyer);
         self
     }
 
@@ -1053,6 +1066,8 @@ struct DbInner {
     pool: driver::Pool,
     /// The pool `Replica` reads from; `None` reads the primary.
     replica: Option<driver::Pool>,
+    /// Where `destroy_async` jobs go; `None` runs them in process after the commit.
+    async_destroyer: Option<Arc<dyn AsyncDestroyer>>,
     clock: Arc<dyn Clock>,
     dialect: Dialect,
     hooks: Arc<Hooks>,
@@ -1507,6 +1522,7 @@ impl Db {
             inner: Arc::new(DbInner {
                 pool,
                 replica,
+                async_destroyer: options.async_destroyer,
                 clock: options.clock,
                 dialect,
                 hooks,
@@ -1685,6 +1701,12 @@ impl Db {
         self.inner.hooks.set_verifiers(verifiers);
     }
 
+    /// The registered [`AsyncDestroyer`](crate::AsyncDestroyer), if any.
+    #[must_use]
+    pub fn async_destroyer(&self) -> Option<Arc<dyn AsyncDestroyer>> {
+        self.inner.async_destroyer.clone()
+    }
+
     /// A read-only executor: the replica pool when `replica_url` was given, the
     /// primary otherwise. It never writes.
     #[must_use]
@@ -1811,6 +1833,17 @@ impl Db {
         options: &TxOptions,
         lazy: bool,
     ) -> Result<Transaction<'_>> {
+        self.begin_planned_on(options, lazy, false).await
+    }
+
+    /// [`Db::begin_planned`] on the replica pool when `replica` (the primary when there is none):
+    /// the transaction of a reading role.
+    pub(crate) async fn begin_planned_on(
+        &self,
+        options: &TxOptions,
+        lazy: bool,
+        replica: bool,
+    ) -> Result<Transaction<'_>> {
         let inner = &self.inner;
         let lazy = lazy && !inner.eager_transactions.load(Ordering::Relaxed);
         let plan = options.plan(
@@ -1821,7 +1854,12 @@ impl Db {
         )?;
         let tx = {
             let _wait = Waiting::enter(&inner.waiting);
-            inner.pool.begin_pending().await?
+            let pool = if replica {
+                inner.replica.as_ref().unwrap_or(&inner.pool)
+            } else {
+                &inner.pool
+            };
+            pool.begin_pending().await?
         };
         let eager = !plan.lazy;
         let tx = Transaction {
@@ -2937,12 +2975,23 @@ impl TxCore {
         Some(mine)
     }
 
+    /// A block inside the transaction. The future is boxed: a block nested in a block would
+    /// otherwise hold every level's state inline, and a debug build's stack (a 2 MB test
+    /// thread) overflows at a nesting depth of five (D2101).
     pub(crate) async fn savepoint<F, T, Er>(
         &self,
         f: F,
         depth: u32,
         joinable: bool,
     ) -> Result<T, Er>
+    where
+        F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
+        Er: From<Error>,
+    {
+        Box::pin(self.savepoint_inline(f, depth, joinable)).await
+    }
+
+    async fn savepoint_inline<F, T, Er>(&self, f: F, depth: u32, joinable: bool) -> Result<T, Er>
     where
         F: AsyncFnOnce(&Savepoint<'_>) -> Result<T, Er>,
         Er: From<Error>,

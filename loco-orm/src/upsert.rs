@@ -464,11 +464,14 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
             // Each update timestamp (`updated_at`, `updated_on`) moves only when a value
             // the conflict writes changes; a value the row gave is kept as given.
             let written = sets.clone();
-            let stamps: &[&str] = if self.record.unwrap_or(M::RECORD_TIMESTAMPS) {
-                M::UPDATED_AT
-            } else {
-                &[]
-            };
+            // A custom update (`.set`, Rails' `on_duplicate: Arel.sql(..)`) is written as given and
+            // touches no timestamp (`postgresql_adapter.rb:672-675`, `sqlite3_adapter.rb:488`).
+            let stamps: &[&str] =
+                if self.record.unwrap_or(M::RECORD_TIMESTAMPS) && self.sets.is_empty() {
+                    M::UPDATED_AT
+                } else {
+                    &[]
+                };
             for stamp in stamps.iter().copied() {
                 if sets.iter().any(|(name, _)| *name == stamp) {
                     continue;

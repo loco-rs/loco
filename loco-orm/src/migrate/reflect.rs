@@ -807,6 +807,13 @@ impl<E: Executor> SchemaReader<'_, E> {
                 c.comment = r.get_string(7)?.filter(|s| !s.trim().is_empty());
                 c.primary_key = r.get_bool(8)?.unwrap_or(false);
                 c.collation = r.get_string(9)?;
+                // A domain reads as its base type (`custom_money` is a decimal, Rails
+                // `domain_test#test_column`) and keeps its own name as `sql_type`.
+                if let Some(base) = r.get_string(10)? {
+                    let b = column_of(c.name.clone(), &base, c.null, None);
+                    (c.ty, c.limit, c.precision, c.scale) = (b.ty, b.limit, b.precision, b.scale);
+                    c.array = b.array;
+                }
                 c.auto_increment = !identity.is_empty()
                     || c.default_expression()
                         .is_some_and(|e| e.starts_with("nextval("));

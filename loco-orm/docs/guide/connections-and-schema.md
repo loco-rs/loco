@@ -1590,3 +1590,17 @@ committed files.
 ## 528. Query-log tags on COMMIT and ROLLBACK (XB, D1941)
 
 A transaction's `COMMIT` and `ROLLBACK` carry the query-log comment like every other statement of it (`COMMIT /*application:blog*/`), as Rails writes it. The driver sends `BEGIN`, `COMMIT` and `ROLLBACK` itself (no sqlx `Transaction`), and a transaction dropped before it ended rolls back on a task of its own. `loco-orm-corpus/apps/querylogs` QL16 matches ActiveRecord on SQLite and PostgreSQL.
+
+## 532. Roles: `Routed::transaction` and `DatabaseSelector` (XC, D1853)
+
+`Registry::route(base, &scope)` answers a `Routed` executor. `routed.transaction(async |tx| { .. })` is
+Rails `connected_to(role: :reading) { Model.transaction { .. } }`: it opens the transaction on the role's pool
+(the replica pool for a reading role) and hands the block an executor that refuses writes when the role is
+reading or the scope prevents them: a write is `Error::ReadOnly` and the block rolls back.
+`Db::connected_to(role)` (`RoleDb`) and `Routed` share one refusal rule; `RoleDb` is not `Primary`, so it
+turns a typed write into a compile error, `Routed` into a run-time `ReadOnly`.
+
+`DatabaseSelector::new(delay)` is Rails' `ActiveRecord::Middleware::DatabaseSelector` session as a value you
+keep (Rails keeps it in a cookie): `after_write(now)` after a write request, then `scope(now, read_request)`
+is the `Scope` to route with: a read within `delay` of the last write goes to the primary, any other read to
+the replica, a write request to the primary.

@@ -212,17 +212,100 @@ pub(super) fn fk_name(table: &str, columns: &[String]) -> String {
     short_name(&format!("fk_{table}_{}", join_names(columns)))
 }
 
-/// A naive English singular, for `create_join_table` column names.
+/// Rails' `singularize` of a table name, for `create_join_table` column names (`people` is `person`): the
+/// uncountables and irregulars first, then the singular rules from the last defined to the first
+/// (`ActiveSupport::Inflector`, `activesupport/lib/active_support/inflections.rb`).
 pub(super) fn singular(word: &str) -> String {
-    if let Some(stem) = word.strip_suffix("ies") {
-        format!("{stem}y")
-    } else if word.ends_with("sses") || word.ends_with("xes") || word.ends_with("ches") {
-        word[..word.len() - 2].to_owned()
-    } else if word.ends_with('s') && !word.ends_with("ss") {
-        word[..word.len() - 1].to_owned()
-    } else {
-        word.to_owned()
+    const UNCOUNTABLE: [&str; 10] = [
+        "equipment",
+        "information",
+        "rice",
+        "money",
+        "species",
+        "series",
+        "fish",
+        "sheep",
+        "jeans",
+        "police",
+    ];
+    const IRREGULAR: [(&str, &str); 6] = [
+        ("people", "person"),
+        ("men", "man"),
+        ("children", "child"),
+        ("sexes", "sex"),
+        ("moves", "move"),
+        ("zombies", "zombie"),
+    ];
+    // (suffix, strip, append), tried in this order: the highest priority rule first.
+    const SUFFIX: [(&str, usize, &str); 29] = [
+        ("database", 0, ""),
+        ("databases", 1, ""),
+        ("quizzes", 3, ""),
+        ("matrices", 3, "ix"),
+        ("vertices", 4, "ex"),
+        ("indices", 4, "ex"),
+        ("oxen", 2, ""),
+        ("aliases", 2, ""),
+        ("statuses", 2, ""),
+        ("octopi", 1, "us"),
+        ("viri", 1, "us"),
+        ("axes", 2, "is"),
+        ("crises", 3, "is"),
+        ("testes", 3, "is"),
+        ("shoes", 1, ""),
+        ("oes", 2, ""),
+        ("buses", 2, ""),
+        ("mice", 4, "ouse"),
+        ("lice", 4, "ouse"),
+        ("xes", 2, ""),
+        ("ches", 2, ""),
+        ("sses", 2, ""),
+        ("shes", 2, ""),
+        ("movies", 1, ""),
+        ("series", 0, ""),
+        ("hives", 1, ""),
+        ("tives", 1, ""),
+        ("lves", 3, "f"),
+        ("rves", 3, "f"),
+    ];
+    let lower = word.to_ascii_lowercase();
+    if UNCOUNTABLE.iter().any(|u| lower.ends_with(u)) {
+        return word.to_owned();
     }
+    for (plural, single) in IRREGULAR {
+        if let Some(stem) = lower.strip_suffix(plural) {
+            return format!("{}{single}", &word[..stem.len()]);
+        }
+    }
+    for (suffix, strip, append) in SUFFIX {
+        if lower.ends_with(suffix) {
+            return format!("{}{append}", &word[..word.len() - strip]);
+        }
+    }
+    // `ies` after a consonant (or `qu`) is `y`; after a vowel it is `ie` (`movies`, handled above)
+    if let Some(stem) = lower.strip_suffix("ies") {
+        if !stem.ends_with(['a', 'e', 'i', 'o', 'u', 'y']) || stem.ends_with("qu") {
+            return format!("{}y", &word[..stem.len()]);
+        }
+    }
+    if let Some(stem) = lower.strip_suffix("ves") {
+        if !stem.ends_with('f') {
+            return format!("{}fe", &word[..stem.len()]);
+        }
+    }
+    if let Some(stem) = lower.strip_suffix("ta") {
+        return format!("{}tum", &word[..stem.len()]);
+    }
+    if let Some(stem) = lower.strip_suffix("ia") {
+        return format!("{}ium", &word[..stem.len()]);
+    }
+    if lower.ends_with("ss") || lower.ends_with("news") {
+        return word.to_owned();
+    }
+    if lower.ends_with("analyses") || lower.ends_with("diagnoses") || lower.ends_with("bases") {
+        return format!("{}is", &word[..word.len() - 2]);
+    }
+    word.strip_suffix(['s', 'S']).unwrap_or(word).to_owned()
 }
 
 // ---------------------------------------------------------------------------
@@ -322,6 +405,15 @@ column_types! {
     hstore_array => ColType::Pg(PgKind::HstoreArray);
     /// PostgreSQL `citext`, case-insensitive text (needs the extension).
     citext => ColType::Pg(PgKind::Citext);
+    /// PostgreSQL `ltree`, a label path (needs the extension; Rails `t.ltree`).
+    ltree => ColType::Pg(PgKind::Ltree);
+    /// PostgreSQL `serial` (`integer` drawing from its own `<table>_<column>_seq`; Rails
+    /// `t.serial`, `NOT NULL` unless `.null()`). `Error::Unsupported` on SQLite.
+    serial => ColType::Raw("serial".to_owned());
+    /// PostgreSQL `bigserial` (Rails `t.bigserial`). `Error::Unsupported` on SQLite.
+    bigserial => ColType::Raw("bigserial".to_owned());
+    /// PostgreSQL `smallserial`. `Error::Unsupported` on SQLite.
+    smallserial => ColType::Raw("smallserial".to_owned());
     /// PostgreSQL `tsvector`, a full-text search document.
     tsvector => ColType::Pg(PgKind::Tsvector);
     /// PostgreSQL `tsquery`, a full-text search query.

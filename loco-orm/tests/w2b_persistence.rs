@@ -172,13 +172,12 @@ async fn halting(db: &Db) -> Result<()> {
         .transaction(async |tx| row.clone().delete(tx).await)
         .await
         .expect_err("delete halted");
-    assert!(matches!(
-        err,
-        Error::Aborted {
-            operation: Op::Delete,
-            ..
-        }
-    ));
+    // Rails' `RecordNotDestroyed`: "Failed to destroy Note with id=N" (D1917)
+    assert!(
+        matches!(err, Error::NotDestroyed { model: "Note", .. }),
+        "{err:?}"
+    );
+    assert_eq!(err.label(), "aborted");
     assert_eq!(titles(db).await?, ["untitled", "keep"]);
     assert_eq!(
         events(),

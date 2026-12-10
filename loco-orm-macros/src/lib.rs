@@ -516,6 +516,12 @@ fn dependent_tokens(p: &Tokens, dependent: Option<&Ident>, other: &str) -> Token
         Some("restrict_with_error") if restrict_word == "Restrict" => {
             quote!(::core::option::Option::Some(#p::Dependent::RestrictWithError))
         }
+        Some("restrict_with_exception") if restrict_word == "Restrict" => {
+            quote!(::core::option::Option::Some(#p::Dependent::RestrictWithException))
+        }
+        Some("destroy_async") if restrict_word == "Restrict" => {
+            quote!(::core::option::Option::Some(#p::Dependent::DestroyAsync))
+        }
         Some(_) => quote!(::core::option::Option::Some(#p::Dependent::#other)),
         None => quote!(::core::option::Option::None),
     }
@@ -1071,6 +1077,12 @@ struct NestedDecl {
     update_only: bool,
     index_errors: bool,
     limit: Option<Expr>,
+    /// `limit_fn = path`: a `fn() -> usize` (Rails' `limit: -> { .. }`).
+    limit_fn: Option<Expr>,
+    /// `limit_of = path`: a `fn(&Owner) -> usize` (Rails' `limit: :method`, called on the owner).
+    limit_of: Option<Expr>,
+    /// `reject_if_of = path`: a `fn(&Owner, &Params) -> bool` (Rails' `reject_if: :method`).
+    reject_of: Option<Expr>,
     /// `reject_if = path`, `reject_all_blank` or `reject_empty`.
     reject: Option<NestedReject>,
 }
@@ -1356,13 +1368,13 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                         "a `belongs_to` `dependent` is `delete` (through the target's own delete) or `delete_all` (one DELETE), run after the owner's DELETE",
                     ));
                 }
-                if !["delete", "delete_all", "nullify", "restrict", "restrict_with_error"]
+                if !["delete", "delete_all", "nullify", "restrict", "restrict_with_error", "restrict_with_exception", "destroy_async"]
                     .contains(&how.to_string().as_str())
                 {
                     return Err(Error::new(
                         how.span(),
                         "`dependent` is `delete` (each row through its own delete), `delete_all` \
-                         (one DELETE), `nullify`, `restrict` or `restrict_with_error`",
+                         (one DELETE), `nullify`, `restrict`, `restrict_with_error`, `restrict_with_exception` or `destroy_async`",
                     ));
                 }
                 decl.dependent = Some(how);
@@ -1448,10 +1460,19 @@ fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> 
                             Expr::Path(left) if left.path.is_ident("reject_if") => {
                                 nested.reject = Some(NestedReject::With((*assign.right).clone()));
                             }
+                            Expr::Path(left) if left.path.is_ident("limit_fn") => {
+                                nested.limit_fn = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("limit_of") => {
+                                nested.limit_of = Some((*assign.right).clone());
+                            }
+                            Expr::Path(left) if left.path.is_ident("reject_if_of") => {
+                                nested.reject_of = Some((*assign.right).clone());
+                            }
                             other => {
                                 return Err(Error::new(
                                     other.span(),
-                                    "`nested` takes `limit = n` and `reject_if = path`",
+                                    "`nested` takes `limit = n`, `limit_fn = path`, `limit_of = path`, `reject_if = path` and `reject_if_of = path`",
                                 ))
                             }
                         },
@@ -4788,6 +4809,8 @@ impl<'a> Generator<'a> {
                     "delete_all" => quote!(DeleteAll),
                     "nullify" => quote!(Nullify),
                     "restrict_with_error" => quote!(RestrictWithError),
+                    "restrict_with_exception" => quote!(RestrictWithException),
+                    "destroy_async" => quote!(DestroyAsync),
                     _ => quote!(Restrict),
                 };
                 let module = &self.module;
@@ -4796,6 +4819,10 @@ impl<'a> Generator<'a> {
                     Some(through) => quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
                         #p::run_dependent_through::<#module::#name, #module::#through, E>(#p::Dependent::#variant, self, db).await?;
+                    },
+                    None if how.to_string() == "destroy_async" => quote! {
+                        db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
+                        #p::run_dependent_async::<#module::#name, E>(self, db).await?;
                     },
                     None => quote! {
                         db.__report(&#p::uses_of_type::<#module::#name>(#p::UseContext::Dependent))?;
@@ -6971,6 +6998,25 @@ impl<'a> Generator<'a> {
                         quote!(::core::option::Option::Some(#f as fn(&#params) -> bool))
                     }
                 };
+                let owner_ty = quote!(<#name as #p::Relation>::Source);
+                let limit_fn = match &nested.limit_fn {
+                    Some(f) => {
+                        quote!(const LIMIT_FN: ::core::option::Option<fn() -> usize> = ::core::option::Option::Some(#f);)
+                    }
+                    None => quote!(),
+                };
+                let limit_of = match &nested.limit_of {
+                    Some(f) => {
+                        quote!(const LIMIT_OF: ::core::option::Option<fn(&#owner_ty) -> usize> = ::core::option::Option::Some(#f);)
+                    }
+                    None => quote!(),
+                };
+                let reject_of = match &nested.reject_of {
+                    Some(f) => {
+                        quote!(const REJECT_OF: ::core::option::Option<fn(&#owner_ty, &#params) -> bool> = ::core::option::Option::Some(#f);)
+                    }
+                    None => quote!(),
+                };
                 // A new `has_one` replaces the old: `restrict` cannot apply, the old one is set free.
                 let replace = dependent_tokens(&p, relation.dependent.as_ref(), "Nullify");
                 items.push(quote! {
@@ -6981,6 +7027,9 @@ impl<'a> Generator<'a> {
                         const INDEX_ERRORS: bool = #index;
                         const LIMIT: ::core::option::Option<usize> = #limit;
                         const REJECT: ::core::option::Option<fn(&#params) -> bool> = #reject;
+                        #limit_fn
+                        #limit_of
+                        #reject_of
                     }
                 });
             }
@@ -9257,8 +9306,13 @@ impl<'a> Generator<'a> {
             let length = f.secure_token?;
             let column = &f.column;
             Some(quote! {
-                if !values.iter().any(|(__n, _)| *__n == #column) {
-                    values.push((#column, #p::SqlType::to_bind(&#p::secure_token::<#length>())));
+                match values.iter().rposition(|(__n, _)| *__n == #column) {
+                    None => values.push((#column, #p::SqlType::to_bind(&#p::secure_token::<#length>()))),
+                    // A blank value counts as none (Rails `!query_attribute`).
+                    Some(__i) if #p::bind_is_blank(&values[__i].1) => {
+                        values[__i].1 = #p::SqlType::to_bind(&#p::secure_token::<#length>());
+                    }
+                    Some(_) => {}
                 }
             })
         });
@@ -9637,6 +9691,69 @@ impl<'a> Generator<'a> {
                 });
             }
         }
+        // The record's own nested relations: `<relation>_attributes`, saved right after the record
+        // (`accepts_nested_attributes_for` inside `accepts_nested_attributes_for`).
+        let mut child_fields = Vec::new();
+        let mut child_setters = Vec::new();
+        let mut child_saves = Vec::new();
+        let mut child_checks = Vec::new();
+        for relation in self.relations.iter().filter(|r| {
+            r.nested.is_some() && matches!(r.kind, RelationKind::HasMany | RelationKind::HasOne)
+        }) {
+            let rel = &relation.name;
+            let target = &relation.target;
+            let field = format_ident!("{}_attributes", rel);
+            let many = quote!(#p::NestedMany<<#target as #p::NestedModel>::Params>);
+            let key = format!("{}_attributes", rel.unraw());
+            child_fields.push(quote! {
+                #[serde(default, rename = #key)]
+                pub #field: ::core::option::Option<#many>,
+            });
+            child_setters.push(quote! {
+                /// Nested attributes of this relation, inside this record's attributes.
+                #[must_use]
+                pub fn #field(mut self, entries: impl ::core::convert::Into<#many>) -> Self {
+                    self.#field = ::core::option::Option::Some(entries.into());
+                    self
+                }
+            });
+            child_checks.push(quote! {
+                if let ::core::option::Option::Some(entries) = &params.#field {
+                    #p::__validate_entries(<#model>::#rel, &entries.0, errors);
+                }
+            });
+            child_saves.push(quote! {
+                if let ::core::option::Option::Some(entries) = &params.#field {
+                    #p::Graph::of(saved)
+                        .nested(<#model>::#rel, entries.clone())
+                        .__save_in(db)
+                        .await?;
+                }
+            });
+        }
+        let children_fn = if child_saves.is_empty() {
+            quote! {}
+        } else {
+            quote! {
+                fn __validate_children(
+                    params: &Self::Params,
+                    errors: &mut #p::ValidationErrors,
+                ) {
+                    #(#child_checks)*
+                }
+
+                fn __children<E: #p::Executor>(
+                    params: &Self::Params,
+                    saved: &Self,
+                    db: &E,
+                ) -> impl ::core::future::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                    async move {
+                        #(#child_saves)*
+                        ::core::result::Result::Ok(())
+                    }
+                }
+            }
+        };
         quote! {
             /// One nested record as it arrives from a form or JSON: its `id` (an existing
             /// record), `_destroy`, and the columns to set. Unknown keys are an error.
@@ -9648,6 +9765,7 @@ impl<'a> Generator<'a> {
                 #[serde(default, rename = "_destroy", deserialize_with = #nested_flag)]
                 pub destroy: ::core::option::Option<bool>,
                 #(#fields)*
+                #(#child_fields)*
             }
 
             impl #name {
@@ -9672,6 +9790,7 @@ impl<'a> Generator<'a> {
                 }
 
                 #(#setters)*
+                #(#child_setters)*
             }
 
             impl #p::NestedParams for #name {
@@ -9692,6 +9811,7 @@ impl<'a> Generator<'a> {
 
             impl #p::NestedModel for #model {
                 type Params = #name;
+                #children_fn
             }
         }
     }
