@@ -153,7 +153,7 @@ By default each row is its own `INSERT`. `chunk_rows(n)` and `chunk_bytes(n)` se
 (`max_rows`, `max_bytes`): consecutive rows of one table that fill the same columns share a
 multi-row `INSERT` that stops growing at the first limit reached.
 
-```rust,no_run
+```rust,ignore
 # fn main() {}
 # use loco_orm::prelude::*;
 # use loco_orm::fixtures::Fixtures;

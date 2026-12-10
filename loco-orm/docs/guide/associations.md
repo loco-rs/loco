@@ -700,9 +700,6 @@ statement until the save:
   `.attached(rel)`, `.targets(rel)` and `.ids(rel)` read the graph (Rails `size`, `to_a` and
   `book_ids` of a record that is not stored); `.save(db)` writes everything in one transaction.
 
-```rust
-# use loco_orm::{prelude::*, write::Graph};
-# fn main() {}
 ```rust,no_run
 # fn main() {}
 # use loco_orm::{prelude::*, Graph};
