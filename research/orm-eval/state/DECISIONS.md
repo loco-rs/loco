@@ -4,6 +4,17 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1419 | ST | pg-bit-string quote row + bad-prepare row pinned (st_pg_bit_prepare) | decisions/D1419.md |
+| D1418 | ST | truncate(table), truncate_tables, truncate_model on DatabaseTasks | decisions/D1418.md |
+| D1417 | ST | SELECT DISTINCT + ORDER BY outside select list: PG adds alias_N columns (columns_for_distinct) | decisions/D1417.md |
+| D1416 | ST | Deferred-backlog audit: deferred-audit.md | decisions/D1416.md |
+| D1415 | ST | pg-geometric bucket is 1 row (hash assignment); typed form is Point's field literal, test only | decisions/D1415.md |
+| D1414 | ST | Structure dump/load: schema_search_path/dump_schemas and per-driver flag maps; the rest was already built (D1003, D890) | decisions/D1414.md |
+| D1413 | ST | Typed role/shard registry: Registry, Scope (nested/per-base role, shard, prevent_writes), Routed; reading implies preventing_writes; no second pool layer | decisions/D1413.md |
+| D1412 | ST | PG stress tests (N+1 count, EXPLAIN, deadlock retry, counters, unique race, lock_version, write skew, cancelled tx); 11 green, no library bug | decisions/D1412.md |
+| D1411 | ST | corpus app `newsdesk` (newsroom name taken): multi-schema, collation, generated cols, deadlock/statement_timeout, error classes; 10 steps 0 diffs sqlite+pg | decisions/D1411.md |
+| D1410 | ST | pg-schema-qualified: model/query table names keep pre-quoted parts whole (`render::expr::table_ref` uses `split_table_name`); qualified habtm + non-ASCII table test; rows stay deferred | decisions/D1410.md |
+| D1408 | ST | Database tasks: typed `CreateDatabase` + `Db::create_database_with`, `DatabaseTasks::create_reported`/`drop_reported` (`TaskMessage`), `DbConfig::root`/`sqlite_path`, forced PG purge; the 36 deferred(database-tasks) rows have no trace, each mapped to a behaviour test | decisions/D1408.md |
 | D1407 | ST | Migration data steps: `Schema::run(|db| ..)` and `run_with_down(up, down)` run a typed Rust closure on the migration's connection inside its transaction; `run` alone is Irreversible on rollback (refused before any statement) | decisions/D1407.md |
 | D1406 | ST | Derived check and foreign key names follow rename_table / rename_column (new resolve-only DdlOp::RenameConstraint; SQLite rebuilds) | decisions/D1406.md |
 | D1405 | ST | PostgreSQL change_column drops the old default before the type change (rollback of int<->string with a default failed) | decisions/D1405.md |
@@ -1205,6 +1216,7 @@ Done in `loco-orm/src/driver/*` (plus `ConnectOptions` in `exec.rs`, new `driver
 
 | step | sqlite b1 | b2 | b3 | b4 | b5 | pg b1 | b2 | b3 | b4 | b5 |
 |---|---|---|---|---|---|---|---|---|---|---|
+| D1420 | ST | In-place array mutation (`<<`, `[0]=`) has no form; copy-edit-set through the changeset is detected dirty and persisted (test added); `hstore[]` columns unbuilt | decisions/D1420.md |
 | baseline | 83 | 443 | 367 | 358 | 5011 | 120 | 262 | 468 | 440 | 5224 |
 | 1 `test_before_acquire` off | 61 | 429 | 355 | 352 | 5833 | 82 | 224 | 435 | 413 | 5071 |
 | 2 SQLite WAL + NORMAL + Rails pragmas | 62 | 450 | 134 | 79 | 5944 | 80 | 248 | 465 | 416 | 5427 |
@@ -2262,6 +2274,10 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1409 | coord | 7 rake-task rows that only assert a mocked `establish_connection`/`clear_active_connections!` are n/a(R09); behaviour covered by `st_db_task_rows.rs` (D1408) | decisions/D1409.md |
 | D1801 | coord | 7 encryption forced_encoding rows n/a(R17) (UTF-8-only `String`), validate_column_sizes n/a(R15) (MySQL) — RF D982 | decisions/D1801.md |
 | D1802 | coord | `banned.sh` allows `task_local!` in `locale.rs` too (BE D1039 scoped `with_locale`), same as D1800 | decisions/D1802.md |
+| D1803 | coord | prevent_writes_handles_class_reloading n/a(R09): no class reloading in Rust; scope covered by st_roles.rs (D1413) | decisions/D1803.md |
+| D1804 | coord | PG test_quote_range n/a(R17): range bounds are typed binds, never inlined SQL (EA D721) | decisions/D1804.md |
+| D1805 | coord | 7 PG money/infinity/cidr rows testing Ruby string coercion n/a(R17); typed forms stay deferred (EA D722) | decisions/D1805.md |
+| D1806 | coord | 6 PG ambient time-zone-awareness rows n/a(R07); zone is fixed by the column Rust type (ST D1419) | decisions/D1806.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.

@@ -61,7 +61,8 @@ pub use schema::{
     UniqueBuilder,
 };
 pub use tasks::{
-    CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile, SchemaFormat,
+    CreateReport, DatabaseTasks, DbConfig, MigrateOptions, MigrateOutcome, SchemaFile,
+    SchemaFormat, TaskMessage,
 };
 
 use schema::Op;

@@ -74,7 +74,9 @@ area = "adapters"
 ruby = "test_quote_range"
 class = "ActiveRecord::ConnectionAdapters::PostgreSQLAdapter::QuotingTest"
 kind = "def"
-status = "deferred(pg-range)"
+status = "na(R17)"
+decision = "D1804"
+tags = ["d1804:was:deferred(pg-range)"]
 
 [[test]]
 id = "adapters__postgresql__quoting__test_quote_bit_string"
