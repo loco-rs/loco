@@ -89,6 +89,10 @@ path = "apps/catalog/src/main.rs"
 name = "workflow"
 path = "apps/workflow/src/main.rs"
 
+[[bin]]
+name = "migrations"
+path = "apps/migrations/src/main.rs"
+
 [dependencies]
 sha2 = "0.10"
 unicode-normalization = "0.1"
