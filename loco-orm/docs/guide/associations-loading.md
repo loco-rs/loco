@@ -3268,7 +3268,7 @@ the old owner to the new, and `delete` subtracts one.
 pub struct CcLine { /* id, shop_id, order_id, .. */ }
 ```
 
-## 540. `dependent = delete` on a polymorphic reference (XC, D2202)
+## 539. `dependent = delete` on a polymorphic reference (XC, D2202)
 
 `#[morph_to(Message, Comment, dependent = delete)]` is `belongs_to :entryable, polymorphic: true, dependent: :destroy`, and over a
 `#[delegated_type]` it is `delegated_type .., dependent: :destroy`: when the owner is deleted, the row its key names (of whichever class)
