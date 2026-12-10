@@ -1,0 +1,28 @@
+//! `invert_where` of a query with no condition is Rails' `WHERE NOT ()`: an error, not the whole table;
+//! a `none` relation stays `none`.
+#![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
+
+use loco_orm::prelude::*;
+use loco_orm::raw;
+
+#[model(table = "d2613_items")]
+pub struct Item {
+    pub id: Id<Item>,
+    pub name: String,
+}
+
+#[tokio::test]
+async fn invert_where_without_a_condition_is_refused() {
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    raw::execute("CREATE TABLE d2613_items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)")
+        .run(&db)
+        .await
+        .unwrap();
+    Item::new().name("a").create(&db).await.unwrap();
+    assert!(Item::query().invert_where().all(&db).await.is_err());
+    assert_eq!(Item::none().invert_where().count(&db).await.unwrap(), 0);
+    assert_eq!(
+        Item::filter(Item::name.eq("a")).invert_where().count(&db).await.unwrap(),
+        0
+    );
+}
