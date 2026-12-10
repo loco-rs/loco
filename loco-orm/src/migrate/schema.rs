@@ -1395,6 +1395,8 @@ enum TableItem {
     Timestamps(usize),
     Morph(usize),
     RemoveMorph(usize),
+    RemoveReference(usize),
+    RemoveTimestamps(usize),
     Remove(String),
     Rename(String, String),
     RenameIndex(String, String),
@@ -1682,6 +1684,26 @@ impl TableBuilder {
             .push(ReferenceBuilder::new(&self.name, name, table));
         self.items.push(TableItem::Reference(at));
         &mut self.references[at]
+    }
+
+    /// `change_table` only: Rails `t.remove_references` / `t.remove_belongs_to`. Removes
+    /// the foreign key, the index and the column (give the same definition; the inverse
+    /// adds the reference back). `if_exists(true)` skips what is not there.
+    pub fn remove_reference(&mut self, name: &str, table: &str) -> &mut ReferenceBuilder {
+        let at = self.references.len();
+        self.references
+            .push(ReferenceBuilder::new(&self.name, name, table));
+        self.items.push(TableItem::RemoveReference(at));
+        &mut self.references[at]
+    }
+
+    /// `change_table` only: Rails `t.remove_timestamps`. Removes `updated_at` then
+    /// `created_at` (give the options they were added with; the inverse adds them back).
+    pub fn remove_timestamps(&mut self) -> &mut TimestampsBuilder {
+        let at = self.timestamps.len();
+        self.timestamps.push(TimestampsBuilder::new());
+        self.items.push(TableItem::RemoveTimestamps(at));
+        &mut self.timestamps[at]
     }
 
     /// A polymorphic reference: `<name>_type`, `<name>_id` and an index on both.
@@ -1988,6 +2010,8 @@ impl TableBuilder {
                 | TableItem::Unique(..)
                 | TableItem::Exclusion(..)
                 | TableItem::RemoveMorph(_)
+                | TableItem::RemoveReference(_)
+                | TableItem::RemoveTimestamps(_)
                 | TableItem::Remove(_)
                 | TableItem::Rename(..)
                 | TableItem::RenameIndex(..)
@@ -1996,7 +2020,7 @@ impl TableBuilder {
                 | TableItem::Default(..) => {
                     errors.push(format!(
                         "create_table {}: remove, rename, remove_index, remove_foreign_key, \
-                         remove_check, remove_morph, change, change_null, change_default, \
+                         remove_check, remove_morph, remove_reference, remove_timestamps, change, change_null, change_default, \
                          unique_constraint and exclusion_constraint are for change_table",
                         self.name
                     ));
@@ -2033,6 +2057,19 @@ impl TableBuilder {
         let mut ops = Vec::new();
         for item in &self.items {
             let op = match item {
+                TableItem::RemoveTimestamps(i) => {
+                    let [(created, created_index), (updated, updated_index)] =
+                        self.timestamps[*i].columns(table, errors);
+                    // Rails: `remove_columns table, :updated_at, :created_at`.
+                    ops.push(add_column_op(table, updated, updated_index, false).invert());
+                    add_column_op(table, created, created_index, false).invert()
+                }
+                TableItem::RemoveReference(i) => {
+                    let reference = &self.references[*i];
+                    let (column, index, fk) = reference.finish(errors);
+                    let skip = reference.if_exists;
+                    reference_op(table, column, index, fk, &reference.ref_table, false, skip)
+                }
                 TableItem::Timestamps(i) => {
                     let [(created, created_index), (updated, updated_index)] =
                         self.timestamps[*i].columns(table, errors);

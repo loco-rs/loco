@@ -325,8 +325,10 @@ s.change_table("books", |t| {
 `s.change_table("books", |t| …)` gives the same `TableBuilder`, plus `t.remove(name)`,
 `t.rename(from, to)`, `t.remove_index(columns)`, `t.remove_check(name, sql)`,
 `t.remove_foreign_key(columns, ref_table, ref_columns)`,
-`t.remove_foreign_key_to(ref_table)`, `t.remove_morph(name)` and the three column
-changes of §3.8:
+`t.remove_foreign_key_to(ref_table)`, `t.remove_morph(name)`, `t.remove_reference(name,
+table)` (Rails `t.remove_references` / `t.remove_belongs_to`: foreign key, index, then column),
+`t.remove_timestamps()` (`updated_at`, then `created_at`; give the options they were added
+with so the inverse can put them back) and the three column changes of §3.8:
 `t.change(column, |c| …)` (with `.from(|c| …)` to make it reversible),
 `t.change_default(column, from, to)` and `t.change_null(column, nullable)` (with
 `.backfill(value)`). Each call is recorded as its own operation, in order
@@ -344,6 +346,8 @@ s.change_table("books", |t| {
     });
     t.change_default("pages", 0, 1);
     t.change_null("title", false).backfill("untitled".to_owned());
+    t.remove_reference("editor_id", "editors");
+    t.remove_timestamps().null();
     t.references("shelf_id", "shelves").null().foreign_key(false);
     t.index(["author", "published_on"])
         .desc("published_on")
