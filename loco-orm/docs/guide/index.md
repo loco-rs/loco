@@ -378,3 +378,5 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 538 | [Constraint names are Rails' (XC, D1934)](migrations.md#538-constraint-names-are-rails-xc-d1934) | migrations |
 
 | 537 | [`normalizes` with `apply_to_nil` (XA, D2001)](writes.md#537-normalizes-with-apply_to_nil-xa-d2001) | writes |
+
+| 531 | [Function and sequence defaults: `default_function` (XB, D2103)](models-and-types.md#531-function-and-sequence-defaults-default_function-xb-d2103) | models-and-types |
