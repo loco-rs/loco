@@ -2088,7 +2088,6 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1651 | SR | ConnectOptions::{preconnect, max_age_jitter} + PoolSettings preconnect; per-pool jitter | decisions/D1651.md |
 | D1652 | SR | Role + Db::connected_to(Role)->RoleDb (reading=replica, read-only); statuses unchanged per D960 | decisions/D1652.md |
 | D1653 | SR | ConnectOptions::replica_max_connections + Db::replica_pool_status (per-role pool size) | decisions/D1653.md |
-| D1655 | SR | banned.sh: task_local! exception extended to locale.rs (BE's per-task locale scope, same shape as encryption_context.rs D1800) | decisions/D1655.md |
 | D978 | RF | reflection round trip test (every column type, both dialects) + typed dump of xml/tsvector/oid/citext | decisions/D978.md |
 | D940 | CO | social corpus PG-adopt: base run.rb kept (D929), busy_handler guarded on PG, SCHED_IDS entry for social step 32 (likes/notifications ids are scheduler-chosen); 44 steps 0 diffs on SQLite and PG | - |
 | D1600 | CO | built the missing typed `lies_in` (point <@ box/circle/polygon) on GeometricOps, test point_lies_in_box in d971_pg_kinds.rs on PG; the rest of KPI16 listings (ranges, &&, exclusion, point/box, jsonb) was already typed | - |
@@ -2184,6 +2183,7 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D1800 | coord | `banned.sh` allows `task_local!` in `encryption_context.rs` only, matching `layers.py` (D1301 encryption contexts) | decisions/D1800.md |
 | D1409 | coord | 7 rake-task rows that only assert a mocked `establish_connection`/`clear_active_connections!` are n/a(R09); behaviour covered by `st_db_task_rows.rs` (D1408) | decisions/D1409.md |
 | D1801 | coord | 7 encryption forced_encoding rows n/a(R17) (UTF-8-only `String`), validate_column_sizes n/a(R15) (MySQL) — RF D982 | decisions/D1801.md |
+| D1802 | coord | `banned.sh` allows `task_local!` in `locale.rs` too (BE D1039 scoped `with_locale`), same as D1800 | decisions/D1802.md |
 
 ## D752 (MG) KPI 9 harder set, trials 5 and 6
 Trial 5 (newcomer5, 12 tasks): 9/12 first try (75%). Causes: `Page` model name collides with the prelude `Page` (E0659), `as_db` needed `DbEnum` in scope, `change()` consumes the record. Fixes: `DbEnum`/`DbIntEnum`/`DbFloatEnum` now in the prelude; guide notes on `change()` by value, prelude name collisions, enum stored values; basics §6 and the syntax-sketch banner no longer say "not implemented". After one repair 12/12.

@@ -565,10 +565,12 @@ impl DatabaseTasks {
             None => migrator.up().await?,
         };
         let mut lines = migrator.take_messages();
-        if options.verbose && applied.is_empty()
-            && let Some(scope) = scope {
-                lines.push(format!("No migrations ran. (using {scope} scope)"));
-            }
+        if options.verbose
+            && applied.is_empty()
+            && let Some(scope) = scope
+        {
+            lines.push(format!("No migrations ran. (using {scope} scope)"));
+        }
         let output = if lines.is_empty() {
             String::new()
         } else {

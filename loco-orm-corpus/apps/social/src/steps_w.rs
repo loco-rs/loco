@@ -861,9 +861,10 @@ async fn edit_post<E: Primary>(e: &E, editor: i64, post: i64, body: &str) -> Res
         if let Some(u) = User::filter(lower(User::username).eq(n.clone()))
             .first(e)
             .await?
-            && u.id != p.author_id {
-                keep.push(u.id);
-            }
+            && u.id != p.author_id
+        {
+            keep.push(u.id);
+        }
     }
     let old: Vec<Id<User>> = Mention::filter(Mention::post_id.eq(p.id))
         .select(Mention::user_id)

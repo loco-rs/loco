@@ -68,12 +68,13 @@ where
     }
     if !switched
         && let Err(e) = &outcome
-            && matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_))) {
-                tracing::warn!(
-                    "WARNING: unable to disable referential integrity: the role is not a \
+        && matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_)))
+    {
+        tracing::warn!(
+            "WARNING: unable to disable referential integrity: the role is not a \
                      superuser. Foreign keys stay enforced inside the block."
-                );
-            }
+        );
+    }
     outcome
 }
 

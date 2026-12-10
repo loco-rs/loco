@@ -8,7 +8,14 @@ use std::collections::{HashMap, HashSet};
 use chrono::{Duration, NaiveDate, NaiveDateTime};
 use sqlx::{Connection, SqliteConnection};
 
-type UserRow = (i64, String, Option<String>, bool, bool, Option<NaiveDateTime>);
+type UserRow = (
+    i64,
+    String,
+    Option<String>,
+    bool,
+    bool,
+    Option<NaiveDateTime>,
+);
 
 pub fn ts(d: NaiveDateTime) -> String {
     d.format("%Y-%m-%d %H:%M:%S%.6f").to_string()
@@ -222,10 +229,10 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
     let mut follows: Vec<(i64, i64, bool)> = anchor_follows.to_vec();
     let mut seen: HashSet<(i64, i64)> = follows.iter().map(|f| (f.0, f.1)).collect();
     let push = |f: i64,
-                    t: i64,
-                    acc: bool,
-                    follows: &mut Vec<(i64, i64, bool)>,
-                    seen: &mut HashSet<(i64, i64)>| {
+                t: i64,
+                acc: bool,
+                follows: &mut Vec<(i64, i64, bool)>,
+                seen: &mut HashSet<(i64, i64)>| {
         if f != t && !blocked(f, t, &blocks) && seen.insert((f, t)) {
             follows.push((f, t, acc));
         }
@@ -617,9 +624,10 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             }
             for m in ments {
                 if let Some(&uid) = uname.get(&m)
-                    && uid != p.author {
-                        mention_rows.push((p.id, uid, p.created));
-                    }
+                    && uid != p.author
+                {
+                    mention_rows.push((p.id, uid, p.created));
+                }
             }
         }
     }
@@ -716,9 +724,10 @@ pub async fn seed(url: &str, seed: u64, scale: u32) -> Result<(), sqlx::Error> {
             }
         };
         if let Some(r) = p.reply_to
-            && let Some(&(a, _)) = post_info.get(&r) {
-                push(a, "reply");
-            }
+            && let Some(&(a, _)) = post_info.get(&r)
+        {
+            push(a, "reply");
+        }
         if let Some(r) = p.repost_of {
             push(post_info[&r].0, "repost");
         }

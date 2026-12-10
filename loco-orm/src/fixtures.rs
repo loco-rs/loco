@@ -82,9 +82,10 @@ async fn join_timestamp_columns<E: Primary>(db: &E, table: &str) -> Result<Vec<S
             && matches!(
                 name.as_str(),
                 "created_at" | "updated_at" | "created_on" | "updated_on"
-            ) {
-                found.push(name);
-            }
+            )
+        {
+            found.push(name);
+        }
     }
     Ok(found)
 }

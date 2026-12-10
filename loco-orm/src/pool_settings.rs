@@ -68,11 +68,12 @@ impl PoolSettings {
         let pool = get("pool");
         let max = get("max_connections");
         if let (Some(Some(p)), Some(Some(m))) = (pool, max)
-            && count("pool", p)? != count("max_connections", m)? {
-                return Err(bad(format!(
+            && count("pool", p)? != count("max_connections", m)?
+        {
+            return Err(bad(format!(
                     "Ambiguous configuration: 'pool' ({p}) and 'max_connections' ({m}) are set to different values. Use 'max_connections' only."
                 )));
-            }
+        }
         if pool.is_some() && get("min_connections").is_some() {
             return Err(bad(
                 "Ambiguous configuration: 'pool' and 'min_connections' are both set; use 'max_connections' and 'min_connections' instead.".into(),

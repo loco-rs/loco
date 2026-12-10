@@ -708,9 +708,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 errors.nest_flat(&own);
             }
         } else if let Root::Existing(changes) = &self.root
-            && let Err(own) = changes.validate_rules() {
-                errors.nest_flat(&own);
-            }
+            && let Err(own) = changes.validate_rules()
+        {
+            errors.nest_flat(&own);
+        }
         self.kids
             .__validate(&mut errors, self.indexed, &mut Vec::new());
         // `size(min, max)` over the records attached to a relation (D221).
@@ -803,9 +804,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
     #[must_use]
     pub fn association_changed<R: Relation<Source = M>>(&self, relation: R) -> bool {
         if let Root::Existing(changes) = &self.root
-            && changes.association_changed(relation) {
-                return true;
-            }
+            && changes.association_changed(relation)
+        {
+            return true;
+        }
         self.kids.__link_pending(R::NAME)
     }
 
@@ -1094,9 +1096,10 @@ where
             // A draft marked for destruction is never written; a stored one is deleted
             // where the relation destroys (`autosave`).
             if let (Root::Existing(changes), MODE_ON) = (&self.root, mode_)
-                && let Some(record) = changes.__record() {
-                    delete_record::<M, E>(record, db).await?;
-                }
+                && let Some(record) = changes.__record()
+            {
+                delete_record::<M, E>(record, db).await?;
+            }
             return Ok(None);
         }
         match (&self.root, mode_) {
@@ -1642,12 +1645,14 @@ fn file_child<R: Relation>(
 ) {
     // The owner gives a has_many / has_one child its foreign key when it saves it, so the
     // child is not blank on it (Rails' `inverse_of` sets the parent on the built child).
-    if R::KIND != "belongs_to" && !R::THROUGH
-        && let Some(hop) = R::hops().first() {
-            for column in hop.to_cols() {
-                own.forgive(column, &ErrorKind::Blank);
-            }
+    if R::KIND != "belongs_to"
+        && !R::THROUGH
+        && let Some(hop) = R::hops().first()
+    {
+        for column in hop.to_cols() {
+            own.forgive(column, &ErrorKind::Blank);
         }
+    }
     if own.is_empty() {
         return;
     }
@@ -1966,7 +1971,11 @@ where
         if parent.__marked() {
             // Rails nulls the key and destroys the parent in the same save.
             if mode::<R>() == Mode::On {
-                values.extend(hop.source_cols().into_iter().map(|c| (c, null_bind::<M>(c))));
+                values.extend(
+                    hop.source_cols()
+                        .into_iter()
+                        .map(|c| (c, null_bind::<M>(c))),
+                );
             }
             self.destroy_after = Some(parent);
             return Ok(());

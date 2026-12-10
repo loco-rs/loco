@@ -3,7 +3,7 @@
 # sea-query escape hatches. Prints `file:line:text` per hit; exit 1 on any hit.
 #   banned.sh [DIR ...]   (default: loco-orm/src loco-orm-macros/src)
 #   banned.sh --self-test
-# Everywhere:      task_local! (except encryption_context.rs, D1800, and locale.rs, D1655), thread_local!, lazy_static!, and a static /
+# Everywhere:      task_local! (except encryption_context.rs D1800, locale.rs D1802), thread_local!, lazy_static!, and a static /
 #                  OnceLock / LazyLock holding a pool, db or connection.
 # Everywhere (D142 S7: sea-query is gone): `sea_query`, Expr::cust*, Alias::new.
 set -euo pipefail
