@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use loco_orm::prelude::*;
+use loco_orm::{InTransaction, Primary};
 
 use crate::schema::{Account, Currency, Entry, Hold, Journal, Period};
 
@@ -49,8 +50,8 @@ fn display(kind: &str, v: Decimal) -> Decimal {
 
 /// Post `legs` (account code, signed amount) to `book`. `Ok(created = false)` when the
 /// `external_ref` already exists (nothing written).
-pub async fn post(
-    tx: &Transaction<'_>,
+pub async fn post<E: Primary + InTransaction>(
+    tx: &E,
     book: i64,
     external_ref: Option<&str>,
     effective: Date,
