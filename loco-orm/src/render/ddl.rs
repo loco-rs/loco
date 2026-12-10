@@ -823,7 +823,8 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
                     text = format!("{text} {order}");
                 } else if index.desc.contains(c) {
                     text.push_str(" DESC");
-                } else if let (Some(order), true) = (&index.order_all, dialect == Dialect::Postgres) {
+                } else if let (Some(order), true) = (&index.order_all, dialect == Dialect::Postgres)
+                {
                     text = format!("{text} {order}");
                 }
                 text

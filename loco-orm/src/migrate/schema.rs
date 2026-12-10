@@ -831,7 +831,9 @@ impl IndexBuilder {
     /// `column`'s order written out (Rails `order: { column: "DESC NULLS LAST" }`, or `:asc` for `ASC`); PostgreSQL.
     pub fn order(&mut self, column: &str, text: &str) -> &mut Self {
         self.def.order_text.retain(|(c, _)| c != column);
-        self.def.order_text.push((column.to_owned(), text.to_owned()));
+        self.def
+            .order_text
+            .push((column.to_owned(), text.to_owned()));
         self
     }
 

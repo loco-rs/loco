@@ -26,12 +26,19 @@ async fn adapters__postgresql__cidr__test_type_casting_ipaddr_for_database() {
     let _cx = Cx::new(&[]).await;
     // `type.serialize(IPAddr.new("255.0.0.0/8"))`, then a host address
     check("L15", &cidr("255.0.0.0/8").to_string());
-    check("L16", &Cidr::from("127.0.0.1".parse::<IpAddr>().unwrap()).to_string());
+    check(
+        "L16",
+        &Cidr::from("127.0.0.1".parse::<IpAddr>().unwrap()).to_string(),
+    );
 }
 
 /// `type.changed?(old, new, "")`: a row holding `old`, a changeset setting `new`.
 async fn changed(m: &Mig, old: Option<&str>, new: Option<&str>) -> bool {
-    let row = CidrRow::new().cidr_address(old.map(cidr)).create(m.db()).await.unwrap();
+    let row = CidrRow::new()
+        .cidr_address(old.map(cidr))
+        .create(m.db())
+        .await
+        .unwrap();
     row.change().cidr_address(new.map(cidr)).is_changed()
 }
 
