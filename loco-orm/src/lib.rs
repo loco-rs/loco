@@ -197,9 +197,10 @@ pub mod prelude {
     };
     pub use crate::password::{password, SecurePassword as _};
     pub use crate::pg::{
-        BitOps as _, GeometricOps as _, HstoreEdit as _, HstoreOps as _, MacOps as _,
-        MoneyOps as _, NetFuncs as _, NetOps as _, RangeOps as _, TsQueryOps as _,
-        TsvectorMore as _, TsvectorOps as _,
+        AreaOps as _, BitOps as _, BoxOps as _, CenterOps as _, CircleOps as _, GeometricOps as _,
+        HstoreEdit as _, HstoreOps as _, LengthOps as _, LineRelations as _, MacOps as _,
+        MoneyOps as _, NetFuncs as _, NetOps as _, PathOps as _, RangeOps as _,
+        ShapeRelations as _, TsQueryOps as _, TsvectorMore as _, TsvectorOps as _, VertexOps as _,
     };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};

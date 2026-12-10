@@ -8214,3 +8214,15 @@ Flag::query().filter(Flag::mask.bit_and(BitString::parse("0011").unwrap()).ne(ze
 Flag::query().filter(Flag::mask.get_bit(2i32).eq(1i32));
 Flag::query().select((Flag::mask.shift_left(1i32), Flag::mask.bit_count(), Flag::mask.bit_length()));
 ```
+
+## 326. Geometry functions and relations (CO, D1609)
+
+Shapes beyond `point`/`box` (`lseg`, `path`, `polygon`, `circle`, `line`) keep their typed values
+and DDL; the functions exist only on the shapes PostgreSQL defines them for, so `radius()` on a
+`polygon` does not compile. PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Shape::query().select((Shape::disc.area(), Shape::disc.center(), Shape::seg.shape_length()));
+Shape::query().filter(Shape::trail.is_open()).filter(Shape::seg.intersects(other_seg));
+Shape::query().filter(Shape::axis.parallel(Line { a: 1.0, b: 0.0, c: 0.0 }));
+```

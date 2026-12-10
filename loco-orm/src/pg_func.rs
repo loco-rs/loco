@@ -308,6 +308,167 @@ where
 impl<X: IntoExpr> GeometricOps for X where X::Type: Geometric {}
 
 #[doc(hidden)]
+pub trait AreaShape: Geometric {}
+impl AreaShape for Box2D {}
+impl AreaShape for Path {}
+impl AreaShape for Circle {}
+#[doc(hidden)]
+pub trait LengthShape: Geometric {}
+impl LengthShape for LSeg {}
+impl LengthShape for Path {}
+#[doc(hidden)]
+pub trait CenterShape: Geometric {}
+impl CenterShape for Box2D {}
+impl CenterShape for Circle {}
+impl CenterShape for LSeg {}
+impl CenterShape for Polygon {}
+#[doc(hidden)]
+pub trait VertexShape: Geometric {}
+impl VertexShape for Path {}
+impl VertexShape for Polygon {}
+
+/// `area(self)`: boxes, paths (closed) and circles. PostgreSQL only.
+pub trait AreaOps: IntoExpr
+where
+    Self::Type: AreaShape,
+{
+    /// The area.
+    fn area(self) -> Expr<Self::Scope, f64, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("area"), vec![self.into_node()]))
+    }
+}
+impl<X: IntoExpr> AreaOps for X where X::Type: AreaShape {}
+
+/// `length(self)`: segments and paths. PostgreSQL only.
+pub trait LengthOps: IntoExpr
+where
+    Self::Type: LengthShape,
+{
+    /// The length (a path's, closed or open, a segment's).
+    fn shape_length(self) -> Expr<Self::Scope, f64, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("length"), vec![self.into_node()]))
+    }
+}
+impl<X: IntoExpr> LengthOps for X where X::Type: LengthShape {}
+
+/// Vertex counts and the path's open/closed state. PostgreSQL only.
+pub trait VertexOps: IntoExpr
+where
+    Self::Type: VertexShape,
+{
+    /// `npoints(self)`: the number of vertices.
+    fn npoints(self) -> Expr<Self::Scope, i32, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("npoints"), vec![self.into_node()]))
+    }
+}
+impl<X: IntoExpr> VertexOps for X where X::Type: VertexShape {}
+
+/// `isclosed` / `isopen` of a `path`. PostgreSQL only.
+pub trait PathOps: IntoExpr<Type = Path> {
+    /// Whether the path is closed.
+    fn is_closed(self) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Func(Func::Pg("isclosed"), vec![self.into_node()]))
+    }
+    /// Whether the path is open.
+    fn is_open(self) -> Cond<Self::Scope> {
+        Cond::from_node(Node::Func(Func::Pg("isopen"), vec![self.into_node()]))
+    }
+}
+impl<X: IntoExpr<Type = Path>> PathOps for X {}
+
+/// Centre and size of a `circle` / `box`. PostgreSQL only.
+pub trait CenterOps: IntoExpr
+where
+    Self::Type: CenterShape,
+{
+    /// `@@ self`: the centre point (`center(self)`).
+    fn center(self) -> Expr<Self::Scope, Point, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("@@"), vec![self.into_node()]))
+    }
+}
+impl<X: IntoExpr> CenterOps for X where X::Type: CenterShape {}
+
+/// `radius` / `diameter` of a `circle`. PostgreSQL only.
+pub trait CircleOps: IntoExpr<Type = Circle> {
+    /// `radius(self)`.
+    fn radius(self) -> Expr<Self::Scope, f64, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("radius"), vec![self.into_node()]))
+    }
+    /// `diameter(self)`.
+    fn diameter(self) -> Expr<Self::Scope, f64, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("diameter"), vec![self.into_node()]))
+    }
+}
+impl<X: IntoExpr<Type = Circle>> CircleOps for X {}
+
+/// `width` / `height` of a `box`. PostgreSQL only.
+pub trait BoxOps: IntoExpr<Type = Box2D> {
+    /// `width(self)`.
+    fn width(self) -> Expr<Self::Scope, f64, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("width"), vec![self.into_node()]))
+    }
+    /// `height(self)`.
+    fn height(self) -> Expr<Self::Scope, f64, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("height"), vec![self.into_node()]))
+    }
+}
+impl<X: IntoExpr<Type = Box2D>> BoxOps for X {}
+
+/// Relations between two shapes of the same type, and moving a shape. PostgreSQL only.
+pub trait ShapeRelations: IntoExpr
+where
+    Self::Type: Geometric,
+{
+    /// `self ?# other`: the shapes intersect.
+    fn intersects<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "?#", other)
+    }
+    /// `self << other`: strictly left of.
+    fn strictly_left_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "<<", other)
+    }
+    /// `self >> other`: strictly right of.
+    fn strictly_right_of<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, ">>", other)
+    }
+    /// `self ~= other`: the same shape.
+    fn same_as<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "~=", other)
+    }
+    /// `self + offset`: moved by a point.
+    fn translated_by<V: Operand<Expr<Self::Scope, Point, Self::Null>, Point>>(
+        self,
+        offset: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("+"), offset.operand_node().0),
+        )
+    }
+}
+impl<X: IntoExpr> ShapeRelations for X where X::Type: Geometric {}
+
+/// Relations of two `lseg` or `line` values. PostgreSQL only.
+pub trait LineRelations: IntoExpr
+where
+    Self::Type: LineLike,
+{
+    /// `self ?|| other`: parallel.
+    fn parallel<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "?||", other)
+    }
+    /// `self ?-| other`: perpendicular.
+    fn perpendicular<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
+        op(self, "?-|", other)
+    }
+}
+impl<X: IntoExpr> LineRelations for X where X::Type: LineLike {}
+#[doc(hidden)]
+pub trait LineLike: Geometric {}
+impl LineLike for LSeg {}
+impl LineLike for Line {}
+
+#[doc(hidden)]
 pub trait NetType: SqlType {}
 impl NetType for Inet {}
 impl NetType for Cidr {}
