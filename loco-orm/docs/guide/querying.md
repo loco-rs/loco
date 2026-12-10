@@ -14596,3 +14596,11 @@ column takes `Key::new`, an `hstore` column `Key::hstore`): `will_save_change_to
 `saved_change_to_color` and `color_before_last_save`. `prefix:` / `suffix:` name the Rails method, so here they are the
 name of the const. A NULL `serialize :prefs, type: Hash` column (`Option<AsText<Serialized<Map>>>`) is `{}` for
 `attribute_was` as well as for a read.
+
+## 523. Where `dependent` runs among the destroy callbacks (XC, D1936)
+
+Rails registers a `has_many dependent: :destroy` as a `before_destroy` callback where the association is declared, so children
+are destroyed before a `before_destroy` written below it and after one written above it. Loco keeps the callbacks and the
+relations apart: a destroy runs the owner's `dependent` relations first (the usual layout, associations above callbacks), and
+`chain.dependents_here()` puts them between two `before_destroy` callbacks. All the relations are one block there. A `has_one` /
+`has_many` child sees `destroyed_by_association`; the target of a `belongs_to dependent: :destroy` does not, as in Rails.

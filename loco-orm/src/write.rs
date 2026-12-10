@@ -1311,7 +1311,17 @@ where
                 graph::before_remove::<R>(source, Member::Stored(child))?;
             }
             for child in &children {
-                delete_mode::<R::Target, E>(child, db, really, true).await?;
+                delete_mode::<R::Target, E>(
+                    child,
+                    db,
+                    really,
+                    if R::KIND == "belongs_to" {
+                        By::Direct
+                    } else {
+                        By::Association
+                    },
+                )
+                .await?;
             }
             for child in &children {
                 graph::after_remove::<R>(source, Member::Stored(child))?;
@@ -3065,7 +3075,7 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
 }
 
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
-    delete_mode::<M, E>(record, db, false, false).await
+    delete_mode::<M, E>(record, db, false, By::Detect).await
 }
 
 /// A delete a `dependent: :destroy` replace or clear makes: the `before_destroy` hooks see
@@ -3074,17 +3084,28 @@ pub(crate) async fn delete_record_by_association<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
 ) -> Result<()> {
-    delete_mode::<M, E>(record, db, false, true).await
+    delete_mode::<M, E>(record, db, false, By::Association).await
 }
 
 /// `force_delete`: a real `DELETE` on a `#[soft_delete]` model, and for its `dependent`
 /// children too (D215).
 pub(crate) async fn force_delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
-    delete_mode::<M, E>(record, db, true, false).await
+    delete_mode::<M, E>(record, db, true, By::Detect).await
 }
 
 /// The table name a force delete leaves in the transaction's `deleting` list, so the
 /// `dependent` cascade under it really deletes (D215).
+/// Whether a delete is `destroyed_by_association`: a `dependent` cascade says so, a direct call does not, and
+/// a call made while another record's delete runs is told apart by that (D392). A `belongs_to` dependent is
+/// run after the owner's own delete but Rails does not mark it (`belongs_to_association.rb`
+/// `handle_dependency` calls `target.send(:destroy)`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum By {
+    Detect,
+    Association,
+    Direct,
+}
+
 const FORCING: &str = "\0force";
 
 /// Whether the cascade this executor runs belongs to a delete that removes rows for real:
@@ -3102,7 +3123,7 @@ async fn delete_mode<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
     force: bool,
-    assoc: bool,
+    assoc: By,
 ) -> Result<()> {
     match pool_of::<M, E>(db) {
         Some(pool) => {
@@ -3133,10 +3154,10 @@ async fn delete_in<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
     force: bool,
-    assoc: bool,
+    assoc: By,
 ) -> Result<()> {
     let Some(rows) = db.__deleting() else {
-        return delete_body::<M, E>(record, db, force, assoc).await;
+        return delete_body::<M, E>(record, db, force, assoc == By::Association).await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
@@ -3149,7 +3170,11 @@ async fn delete_in<M: Keyed, E: Executor>(
     }
     // A delete that starts while another record's delete is running is a `dependent` one:
     // its `before_destroy` hooks see `destroyed_by_association()` (D392).
-    let by_association = assoc || lock().iter().any(|(table, _)| *table != FORCING);
+    let by_association = match assoc {
+        By::Association => true,
+        By::Direct => false,
+        By::Detect => lock().iter().any(|(table, _)| *table != FORCING),
+    };
     lock().push(id);
     // A model that is not soft, or a forced delete, takes its `dependent` rows with it for
     // real; the marker stays while the cascade runs.
@@ -3175,34 +3200,29 @@ async fn delete_body<M: Keyed, E: Executor>(
     // (Rails skips `touch_later` of a record that is not `persisted?`).
     db.__take_later(&format!("{}:{:?}", M::TABLE, record.key()));
     let soft = M::SOFT_DELETE.filter(|_| !force);
+    // A `before_destroy` that throws `:abort` is Rails' `RecordNotDestroyed`, "Failed to destroy
+    // Note with id=5" (`persistence.rb:984`); `Error::Aborted` stays for the save paths.
+    let not_destroyed = |error: Error| match error {
+        Error::Aborted {
+            operation: Op::Delete,
+            ..
+        } => Error::NotDestroyed {
+            model: M::NAME,
+            key: format!(
+                "{}={}",
+                M::KEY_COLUMNS.join(", "),
+                assoc::key_text(&record.key().to_bind())
+            ),
+        },
+        other => other,
+    };
     let mut pending = callbacks::Staged::none();
     if M::HOOKED {
-        // A `before_destroy` that throws `:abort` is Rails' `RecordNotDestroyed`, "Failed to destroy
-        // Note with id=5" (`persistence.rb:984`); `Error::Aborted` stays for the save paths.
-        let not_destroyed = |error: Error| match error {
-            Error::Aborted {
-                operation: Op::Delete,
-                ..
-            } => Error::NotDestroyed {
-                model: M::NAME,
-                key: format!(
-                    "{}={}",
-                    M::KEY_COLUMNS.join(", "),
-                    assoc::key_text(&record.key().to_bind())
-                ),
-            },
-            other => other,
-        };
         record.__before_delete().map_err(not_destroyed)?;
         record
             .__before_delete_in(&AsPrimary::over(db))
             .await
             .map_err(not_destroyed)?;
-        if let Some(chain) = M::__chain() {
-            pending = chain
-                .begin_destroy(record, by_association)
-                .map_err(not_destroyed)?;
-        }
     }
     // Rails skips the count for a parent being destroyed; here the parent's own version is
     // checked first, and its `DELETE` no longer names it, because its dependents' counts
@@ -3215,10 +3235,41 @@ async fn delete_body<M: Keyed, E: Executor>(
             return Err(stale(record));
         }
     }
+    // The destroy callbacks stand in one list with the `dependent` relations (Rails registers each as a
+    // `before_destroy` where it is declared): the ones before the dependents' place, the dependents, the rest.
+    let chain = if M::HOOKED { M::__chain() } else { None };
+    let at = chain.map_or(0, |c| c.dependents_at());
+    if let Some(chain) = chain {
+        chain
+            .begin_destroy_part(record, by_association, &mut pending, 0, at)
+            .map_err(|e| {
+                chain.unwind_destroy(&mut pending);
+                not_destroyed(e)
+            })?;
+    }
     if M::DEPENDENTS {
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
-        Box::pin(record.__dependents(db)).await?;
+        if let Err(error) = Box::pin(record.__dependents(db)).await {
+            if let Some(chain) = chain {
+                chain.unwind_destroy(&mut pending);
+            }
+            return Err(error);
+        }
+    }
+    if let Some(chain) = chain {
+        chain
+            .begin_destroy_part(
+                record,
+                by_association,
+                &mut pending,
+                at,
+                chain.destroy_len(),
+            )
+            .map_err(|e| {
+                chain.unwind_destroy(&mut pending);
+                not_destroyed(e)
+            })?;
     }
     let statement = match soft {
         // A soft delete is one lock-checked `UPDATE`: the marker and `updated_at` take the

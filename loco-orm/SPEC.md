@@ -3629,3 +3629,4 @@ PG partial rows (CW, D1507): reset on a text key, cursors under preventing_write
 - `Chain::prepend` and one list per event for before/around/after (D1917, guide §518): `before_save` and `around_save` run in the order written (not before-then-around), `prepend: true` is `chain.prepend(|c| ..)`, every `after_*` runs from the front of the list as Rails does; a halt in `before_validation` is `Error::Validation`, a halted write displays as "Failed to save the record", `Validation failed: ` has a capital V.
 - `Key::text_json` and a NULL `Serialized` `attribute_was` (D1924, guide §522): per-key dirty tracking for `store` over a text column; a NULL serialized column is the empty value for `attribute_was` too.
 - `create_join_table` column names use Rails `singularize` (D1934): `people_tags` has `person_id`.
+- `Chain::dependents_here()` and the dependents-first destroy order (D1936, guide §523); a `belongs_to` dependent is not `destroyed_by_association`.

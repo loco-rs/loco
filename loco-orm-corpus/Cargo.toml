@@ -256,3 +256,7 @@ path = "apps/serialize/src/main.rs"
 [[bin]]
 name = "migrationsx"
 path = "apps/migrationsx/src/main.rs"
+
+[[bin]]
+name = "dependentx"
+path = "apps/dependentx/src/main.rs"
