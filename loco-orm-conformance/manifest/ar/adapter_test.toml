@@ -659,7 +659,8 @@ area = "adapters"
 ruby = "test_can_reconnect_and_retry_queries_under_limit_when_retry_deadline_is_set"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2213"
 
 [[test]]
 id = "adapter__test_does_not_reconnect_and_retry_queries_when_retries_are_disabled"
@@ -668,7 +669,8 @@ area = "adapters"
 ruby = "test_does_not_reconnect_and_retry_queries_when_retries_are_disabled"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2213"
 
 [[test]]
 id = "adapter__test_does_not_reconnect_and_retry_queries_that_exceed_retry_deadline"
@@ -677,7 +679,8 @@ area = "adapters"
 ruby = "test_does_not_reconnect_and_retry_queries_that_exceed_retry_deadline"
 class = "ActiveRecord::AdapterConnectionTest"
 kind = "test"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2213"
 
 [[test]]
 id = "adapter__test_execute_is_retryable"
@@ -731,7 +734,9 @@ area = "adapters"
 ruby = "test_advisory_locks_enabled?"
 class = "AdvisoryLocksEnabledTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
+decision = "D2213"
+dialects = ["postgres"]
 
 [[test]]
 id = "adapter__test_invalidates_transaction_on_rollback_error"

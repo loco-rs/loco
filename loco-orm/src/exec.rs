@@ -188,6 +188,7 @@ pub struct ConnectOptions {
     test_before_acquire: bool,
     keepalive_interval: Option<Duration>,
     preconnect: bool,
+    advisory_locks: bool,
     max_age_jitter: f64,
     journal_mode: Option<JournalMode>,
     synchronous: Option<Synchronous>,
@@ -227,6 +228,7 @@ impl ConnectOptions {
             test_before_acquire: false,
             keepalive_interval: None,
             preconnect: false,
+            advisory_locks: true,
             max_age_jitter: 0.0,
             journal_mode: None,
             synchronous: None,
@@ -379,6 +381,14 @@ impl ConnectOptions {
     #[must_use]
     pub const fn preconnect(mut self, on: bool) -> Self {
         self.preconnect = on;
+        self
+    }
+
+    /// Rails `advisory_locks: false`: the migration runner does not take the PostgreSQL advisory lock that keeps two
+    /// processes from migrating at once. Default on.
+    #[must_use]
+    pub const fn advisory_locks(mut self, on: bool) -> Self {
+        self.advisory_locks = on;
         self
     }
 
@@ -1134,6 +1144,8 @@ struct DbInner {
     /// `raw_connection` was taken: transactions send their `BEGIN` at once (Rails
     /// `disable_lazy_transactions!`, D240).
     eager_transactions: std::sync::atomic::AtomicBool,
+    /// `ConnectOptions::advisory_locks`.
+    advisory_locks: bool,
 }
 
 /// What `raw_connection` answers: the connection an executor runs on, as a handle that runs
@@ -1330,6 +1342,43 @@ impl CreateOptions {
 }
 
 impl Db {
+    /// Rails `advisory_locks_enabled?`: whether the migration runner takes the advisory lock (PostgreSQL;
+    /// `ConnectOptions::advisory_locks`, default on).
+    #[must_use]
+    pub fn advisory_locks_enabled(&self) -> bool {
+        self.inner.advisory_locks && self.inner.dialect == Dialect::Postgres
+    }
+
+    /// Rails `with_raw_connection(allow_retry: ..)`: run `f`, and run it again after the connection was lost.
+    /// `retry` is `None` for a call that may not be retried (the error surfaces), else how many more
+    /// attempts follow the first and the time budget of the whole sequence (`Retry::times(1).deadline(..)`,
+    /// Rails `connection_retries` and `retry_deadline`): once the budget has passed, the failure surfaces
+    /// instead of another attempt. Only [`Error::ConnectionLost`] is retried; any other error surfaces.
+    ///
+    /// # Errors
+    /// What `f` returns when it is not retried.
+    pub async fn with_raw_connection<T, F, Fut>(&self, retry: Option<Retry>, mut f: F) -> Result<T>
+    where
+        F: FnMut() -> Fut,
+        Fut: std::future::Future<Output = Result<T>>,
+    {
+        let started = std::time::Instant::now();
+        let mut attempt = 0_u32;
+        loop {
+            match f().await {
+                Err(Error::ConnectionLost { .. })
+                    if retry.is_some_and(|r| {
+                        attempt < r.attempts_after_first()
+                            && r.deadline_budget().is_none_or(|d| started.elapsed() < d)
+                    }) =>
+                {
+                    attempt += 1;
+                }
+                other => return other,
+            }
+        }
+    }
+
     /// `database_exists?`: whether the database at `url` can be opened. A SQLite file that is
     /// not there answers `false` (it is not created); an in-memory database answers `true`;
     /// PostgreSQL asks the server.
@@ -1591,6 +1640,7 @@ impl Db {
                 min_connections: options.min_connections,
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
+                advisory_locks: options.advisory_locks,
             }),
         })
     }
@@ -2017,6 +2067,7 @@ impl Db {
                 joinable: options.is_joinable(),
                 counter: AtomicU64::new(0),
                 rollback_only: AtomicBool::new(false),
+                invalidated: AtomicBool::new(false),
                 state: Arc::new(AtomicU8::new(0)),
                 deferred: StdMutex::new(Vec::new()),
                 callback_error: StdMutex::new(None),
@@ -2659,6 +2710,9 @@ pub(crate) struct TxCore {
     joinable: bool,
     counter: AtomicU64,
     rollback_only: AtomicBool,
+    /// A transaction-rollback error (deadlock, serialization failure) ended a statement on PostgreSQL: the
+    /// transaction cannot go on (Rails `Transaction#invalidated?`).
+    invalidated: AtomicBool,
     /// `Open` until the transaction ends (D622); shared with every [`TransactionHandle`].
     state: Arc<AtomicU8>,
     deferred: StdMutex<Vec<Deferred>>,
@@ -3279,6 +3333,32 @@ impl TransactionHandle {
 }
 
 impl Transaction<'_> {
+    /// [`Db::with_raw_connection`] inside this transaction. An error that is a transaction rollback (a deadlock or a
+    /// serialization failure) invalidates it on PostgreSQL, whose server has rolled the transaction back (Rails
+    /// `invalidate_transaction`, `savepoint_errors_invalidate_transactions?`).
+    ///
+    /// # Errors
+    /// What `f` returns when it is not retried.
+    pub async fn with_raw_connection<T, F, Fut>(&self, f: F) -> Result<T>
+    where
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Result<T>>,
+    {
+        let out = f().await;
+        if matches!(out, Err(Error::Deadlock | Error::SerializationFailure))
+            && Executor::dialect(self) == Dialect::Postgres
+        {
+            self.core.invalidated.store(true, Ordering::Relaxed);
+        }
+        out
+    }
+
+    /// Whether the transaction was invalidated (Rails `Transaction#invalidated?`).
+    #[must_use]
+    pub fn is_invalidated(&self) -> bool {
+        self.core.invalidated.load(Ordering::Relaxed)
+    }
+
     /// The state of this transaction: always `Open` while you hold it.
     #[must_use]
     pub fn state(&self) -> TransactionState {
