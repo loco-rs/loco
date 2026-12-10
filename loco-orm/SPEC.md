@@ -3700,6 +3700,7 @@ Saved changes and inherited callbacks (XI, D1925, guide §537): `Chain::after_cr
 - `#[label("red")]` on a text enum variant (D2801, guide §554): the Rails key (`label()`, `from_label`, `LABELS`) differs from the stored text (`#[stored("r")]`).
 - D2110 (XB): `Loading::then(f)` (Rails `Promise#then`): the mapped handle of a background query; `f` runs at the read and not at all when the query failed; guide §554.
 - D2111 (XB): `reload` of a strict-loading loaded record answers a strict record with nothing preloaded (Rails keeps `strict_loading?` across `reload`); guide §556.
+- D2904 (XJ): the strict-row `reload` (D2111) is emitted only for a model with a key; a `key = none` model broke the conformance and stockroom builds.
 - D2113 (XB): a typed `store` over text is `AsText<Serialized<T>>` (the empty store is NULL, as Rails); `Key::text_serialized` is its per-key dirty-tracking key; guide §558.
 - `clear_changes()` on a changeset (D2802, guide §556): Rails `clear_changes_information`.
 - D2208 (XC): a `belongs_to` with `counter_cache` and `touch` touches the parent in the counter's own `UPDATE` and nothing else runs on it (no `after_touch`, no commit callbacks, no cascade); a parent touched through a child's `touch` runs `after_touch` before its commit callbacks. Corpus `touchx`.
