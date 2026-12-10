@@ -5274,7 +5274,8 @@ impl<'a> Generator<'a> {
             }
             if self.strict_by_default {
                 ty = quote!((#p::StrictMark, #ty));
-                val = quote!((#p::StrictMark, #val));
+                let rest = if val.is_empty() { quote!(()) } else { val };
+                val = quote!((#p::StrictMark, #rest));
             }
             (ty, val)
         };
