@@ -2670,15 +2670,20 @@ where
     Cond::from_node(left.binary(op.op(), right.operand_node().0))
 }
 
-/// An ordering comparison between an expression and a [`Comparand`]; used by `gt`,
-/// `ge`, `lt` and `le` on column markers.
+/// A comparison between an expression and a [`Comparand`]; used by every comparison method on
+/// column markers (`eq`/`ne` too, so an integer column compares with a `f64` expression). An
+/// `=`/`<>` against a text array casts the left side to `text[]`, as [`Compare::eq`] does:
+/// PostgreSQL has no `varchar[] = text[]` operator (D1829).
 #[doc(hidden)]
 pub fn compare_ordered<X, V, W>(left: X, op: Cmp, right: V) -> Cond<V::Out>
 where
     X: IntoExpr,
     V: Comparand<X, W>,
 {
-    Cond::from_node(left.into_node().binary(op.op(), right.comparand_node().0))
+    let text_array = matches!(op, Cmp::Eq | Cmp::Ne) && V::compares_as_text_array();
+    Cond::from_node(
+        text_array_cast(left.into_node(), text_array).binary(op.op(), right.comparand_node().0),
+    )
 }
 
 /// The key of a polymorphic field as a node: its column, or the row of its columns when the

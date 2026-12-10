@@ -1,4 +1,4 @@
-error[E0277]: expected a `Fn(&mut Draft<'_, loco_orm_conformance::models::Topic>)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+error[E0277]: expected an `Fn(&mut Draft<'_, loco_orm_conformance::models::Topic>)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
  --> tests/ui/callbacks__test_around_save_doesnt_allow_on_option.rs:8:24
   |
 8 |     chain.around_save(&[Op::Create], |_| Ok(Box::new(|_| Ok(()))));
@@ -17,7 +17,7 @@ note: required by a bound in `loco_orm_conformance::prelude::Chain::<M>::around_
   |         callback: impl Fn(&mut Draft<'_, M>) -> Result<Finish<M>> + Send + Sync + 'static,
   |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Chain::<M>::around_save`
 
-error[E0277]: expected a `FnOnce(&mut Draft<'_, loco_orm_conformance::models::Topic>)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
+error[E0277]: expected an `FnOnce(&mut Draft<'_, loco_orm_conformance::models::Topic>)` closure, found `[loco_orm_conformance::prelude::Op; 1]`
  --> tests/ui/callbacks__test_around_save_doesnt_allow_on_option.rs:8:23
   |
 8 |     chain.around_save(&[Op::Create], |_| Ok(Box::new(|_| Ok(()))));

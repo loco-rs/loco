@@ -1,4 +1,4 @@
-error[E0277]: expected a `FnOnce(&mut TableBuilder)` closure, found `bool`
+error[E0277]: expected an `FnOnce(&mut TableBuilder)` closure, found `bool`
   --> tests/ui/mig_migration__invalid_options__test_create_table_with_invalid_options.rs:10:32
    |
 10 |     s.create_table("my_table", false, |_t| {});

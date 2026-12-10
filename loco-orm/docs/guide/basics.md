@@ -101,10 +101,6 @@ The bookstore used throughout the guide:
 > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
 ```rust,no_run
 # fn main() {}
-```rust
-# fn main() {}
-> Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
-```rust,ignore
 use loco_orm::prelude::*;
 
 #[db_enum(text)]
@@ -719,10 +715,6 @@ Field rules are attributes; they run before any statement of `create`, `update`,
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
 ```rust,no_run
 # fn main() {}
-```rust
-# fn main() {}
-> Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,ignore
 use loco_orm::prelude::*;
 
 fn is_slug(s: &str) -> bool {
@@ -756,9 +748,6 @@ A failed validation is `Error::Validation`:
 
 > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
 ```rust,no_run
-```rust
-> Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
-```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
 let result = Review::new()
@@ -2168,10 +2157,6 @@ let state: Option<ReviewState> = ReviewState::from_int(2);
 let state = state.ok_or(Error::not_found("ReviewState"))?;   // `?` on an Option needs this
 let state: Option<OrderStatus> = OrderStatus::from_db("shipped");
 let state = state.ok_or(Error::not_found("OrderStatus"))?;   // `?` on an Option needs this
-let state: Option<OrderStatus> = OrderStatus::from_db("shipped");
-let state = state.ok_or(Error::not_found("OrderStatus"))?;   // `?` on an Option needs this
-let state: Option<ReviewState> = ReviewState::from_int(2);
-let state = state.ok_or(Error::not_found("ReviewState"))?;   // `?` on an Option needs this
 # let _ = (title, state);
 # Ok(()) }
 ```
@@ -2234,12 +2219,6 @@ assert!(ReviewState::Hidden == ReviewState::Hidden && format!("{:?}", ReviewStat
 let stored: &str = OrderStatus::Shipped.as_db();
 assert_eq!(OrderStatus::from_db(stored), Some(OrderStatus::Shipped));
 assert!(OrderStatus::Shipped == OrderStatus::Shipped && format!("{:?}", OrderStatus::Shipped) == "Shipped");
-let stored: &str = OrderStatus::Shipped.as_db();
-assert_eq!(OrderStatus::from_db(stored), Some(OrderStatus::Shipped));
-assert!(OrderStatus::Shipped == OrderStatus::Shipped && format!("{:?}", OrderStatus::Shipped) == "Shipped");
-let stored: i32 = ReviewState::Hidden.as_int();
-assert_eq!(ReviewState::from_int(stored), Some(ReviewState::Hidden));
-assert!(ReviewState::Hidden == ReviewState::Hidden && format!("{:?}", ReviewState::Hidden) == "Hidden");
 ```
 
 **`group_by` → `having` → `select`, in that order.**

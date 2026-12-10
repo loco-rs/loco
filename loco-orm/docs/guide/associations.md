@@ -604,7 +604,6 @@ declares `sti(column = kind)` and holds every column; each subtype is its own mo
 `sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
 condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
 
-```rust
 ```rust,no_run
 # fn main() {}
 use loco_orm::prelude::*;

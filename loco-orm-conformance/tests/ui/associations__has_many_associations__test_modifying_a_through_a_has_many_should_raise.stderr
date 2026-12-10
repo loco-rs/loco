@@ -57,10 +57,6 @@ error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, loco_orm_
    | ----------------------------------------- doesn't satisfy `_: Keyed` or `_: Record`
    |
    = note: the following trait bounds were not satisfied:
+           `loco_orm_conformance::ar::assoc::f1::post::comments: loco_orm::write::ThroughSource`
            `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: Keyed`
            which is required by `ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: loco_orm::Record`
-           `loco_orm_conformance::ar::assoc::f1::post::comments: loco_orm::write::ThroughSource`
-           `&ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: Keyed`
-           which is required by `&ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: loco_orm::Record`
-           `&mut ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: Keyed`
-           which is required by `&mut ThroughManyOf<'_, loco_orm_conformance::ar::assoc::f1::author::comments>: loco_orm::Record`

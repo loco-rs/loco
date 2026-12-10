@@ -43,10 +43,6 @@ error[E0599]: the method `delete` exists for struct `ThroughManyOf<'_, very_spec
    | ----------------------------------------- doesn't satisfy `ThroughManyOf<'_, very_special_comments>: Keyed` or `_: Record`
    |
    = note: the following trait bounds were not satisfied:
+           `loco_orm_conformance::ar::assoc::t3::post::very_special_comment: loco_orm::write::ThroughSource`
            `ThroughManyOf<'_, very_special_comments>: Keyed`
            which is required by `ThroughManyOf<'_, very_special_comments>: loco_orm::Record`
-           `loco_orm_conformance::ar::assoc::t3::post::very_special_comment: loco_orm::write::ThroughSource`
-           `&ThroughManyOf<'_, very_special_comments>: Keyed`
-           which is required by `&ThroughManyOf<'_, very_special_comments>: loco_orm::Record`
-           `&mut ThroughManyOf<'_, very_special_comments>: Keyed`
-           which is required by `&mut ThroughManyOf<'_, very_special_comments>: loco_orm::Record`

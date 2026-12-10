@@ -13322,18 +13322,26 @@ PostgreSQL-only option.
 PostgreSQL refuses `SELECT DISTINCT title ... ORDER BY updater_id`. The renderer adds the order column to the select
 list as `alias_N` (as Rails' `columns_for_distinct` does); decoding ignores the extra column.
 
-```rust
-let titles: Vec<String> = Post::query().distinct().select(Post::title)
-    .order_by(Post::updater_id.desc()).all(&db).await?;
+```rust,no_run
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let titles: Vec<String> = Book::query().distinct().select(Book::title)
+    .order_by(Book::price.desc()).all(db).await?;
+# let _ = titles;
+# Ok(()) }
 ```
 
 Note that the extra column takes part in the distinct, as it does in Rails.
 
 ## §511 Truncating tables
 
-```rust
-DatabaseTasks::truncate_model::<Post>(&db).await?;               // one model's table
-DatabaseTasks::truncate_tables(&db, &["posts", "comments"]).await?; // several at once
+```rust,no_run
+# use loco_orm::migrate::DatabaseTasks;
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+DatabaseTasks::truncate_model::<Book>(db).await?;                // one model's table
+DatabaseTasks::truncate_tables(db, &["books", "reviews"]).await?; // several at once
+# Ok(()) }
 ```
 
 PostgreSQL truncates in one statement with `RESTART IDENTITY CASCADE`; SQLite deletes the rows and clears the
@@ -13344,7 +13352,8 @@ PostgreSQL truncates in one statement with `RESTART IDENTITY CASCADE`; SQLite de
 Rails' `x.tags << "three"; x.save!` changes the array in place. A record here never changes, so copy the array, edit
 the copy and set it on a changeset; the changeset compares it with the stored row and updates only if it differs.
 
-```rust
+> Syntax sketch, not compiled (the bookstore has no array column); `tests/st_array_mutate.rs` runs it.
+```rust,ignore
 let mut tags = x.tags.clone();
 tags.push("three".to_string());
 let change = x.change().tags(tags);

@@ -10,10 +10,6 @@ error[E0599]: the method `delete` exists for struct `NewTopic<()>`, but its trai
    = note: the following trait bounds were not satisfied:
            `NewTopic<()>: Keyed`
            which is required by `NewTopic<()>: Record`
-           `&NewTopic<()>: Keyed`
-           which is required by `&NewTopic<()>: Record`
-           `&mut NewTopic<()>: Keyed`
-           which is required by `&mut NewTopic<()>: Record`
 note: the trait `Keyed` must be implemented
   --> $WORKSPACE/loco-orm/src/model.rs
    |
