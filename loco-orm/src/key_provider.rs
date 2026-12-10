@@ -99,6 +99,20 @@ impl DerivedSecretKeyProvider {
         ))
     }
 
+    /// [`new`](Self::new) with the derivation digest (`config.hash_digest_class`).
+    pub fn with_digest<S: AsRef<str>>(
+        passwords: &[S],
+        salt: &str,
+        digest: crate::crypto::Digest,
+    ) -> Self {
+        Self(StaticKeyProvider::new(
+            passwords
+                .iter()
+                .map(|p| Key::derive_from_with(p.as_ref(), salt, digest))
+                .collect(),
+        ))
+    }
+
     /// See [`StaticKeyProvider::store_key_references`].
     #[must_use]
     pub fn store_key_references(self, on: bool) -> Self {
@@ -130,6 +144,22 @@ impl DeterministicKeyProvider {
             ));
         }
         Ok(Self(DerivedSecretKeyProvider::new(passwords, salt)))
+    }
+
+    /// [`new`](Self::new) with the derivation digest.
+    pub fn with_digest<S: AsRef<str>>(
+        passwords: &[S],
+        salt: &str,
+        digest: crate::crypto::Digest,
+    ) -> Res<Self> {
+        if passwords.len() > 1 {
+            return Err(EncryptionError::new(
+                "Deterministic encryption keys can't be rotated",
+            ));
+        }
+        Ok(Self(DerivedSecretKeyProvider::with_digest(
+            passwords, salt, digest,
+        )))
     }
 }
 
