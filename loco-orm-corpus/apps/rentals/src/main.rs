@@ -38,11 +38,18 @@ async fn main() {
         }
         "run" => {
             let now: loco_orm::prelude::Timestamp = "2025-07-01T00:00:00Z".parse().unwrap();
-            let db = loco_orm::prelude::Db::connect_with(
-                loco_orm::ConnectOptions::new(url.clone())
+            let db = loco_orm::prelude::Db::connect_with({
+                let opts = loco_orm::ConnectOptions::new(url.clone())
                     .max_connections(40)
-                    .clock(loco_orm::FixedClock(now)),
-            )
+                    .clock(loco_orm::FixedClock(now));
+                // The Ruby twin runs its `like` steps under `PRAGMA case_sensitive_like` (D1908: Loco's SQLite `like` is
+                // the database's own, so the app that wants case-sensitive LIKE sets the pragma itself).
+                if url.starts_with("sqlite") {
+                    opts.pragma("case_sensitive_like", "ON")
+                } else {
+                    opts
+                }
+            })
             .await
             .expect("connect");
             let wanted = &args[2..];

@@ -194,7 +194,7 @@ async fn guide_composite_relations(db: &Db, ddl: &[&str], dialect: Dialect) -> R
     assert_eq!(
         sent[1],
         format!(
-            r#"SELECT "cr_items"."id", "cr_items"."shop_id", "cr_items"."order_id", "cr_items"."name", "cr_items"."shop_id", "cr_items"."order_id" FROM "cr_items" WHERE ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}) OR ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}) OR ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {})"#,
+            r#"SELECT "cr_items"."id", "cr_items"."shop_id", "cr_items"."order_id", "cr_items"."name", "cr_items"."shop_id", "cr_items"."order_id" FROM "cr_items" WHERE (("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}) OR ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}) OR ("cr_items"."shop_id" = {} AND "cr_items"."order_id" = {}))"#,
             ph(1),
             ph(2),
             ph(3),

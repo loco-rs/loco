@@ -74,7 +74,7 @@ fn where_chain_parentheses_are_pinned() {
         BinOp::Or,
         eq(col("posts", "c"), int(3)),
     ));
-    let pg = r#"SELECT "posts"."id" FROM "posts" WHERE ("posts"."a" = $1 AND "posts"."b" = $2) OR "posts"."c" = $3"#;
+    let pg = r#"SELECT "posts"."id" FROM "posts" WHERE (("posts"."a" = $1 AND "posts"."b" = $2) OR "posts"."c" = $3)"#;
     golden(&ast, pg);
 
     // a AND (b AND c): a right operand of the same operator keeps its parentheses;
