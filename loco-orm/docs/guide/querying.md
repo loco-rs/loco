@@ -569,9 +569,9 @@ let per_status: Vec<(OrderStatus, i64)> = Order::query()
 # Ok(()) }
 ```
 
-> Implemented (`date(expr)` grouping, used by the billing corpus app B05); this snippet is not yet compiled as a doctest.
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let per_day: Vec<(Date, i64, Option<Decimal>)> = Order::query()
     .group_by(date(Order::created_at))
@@ -601,9 +601,11 @@ let big_spenders: Vec<(Id<Customer>, Option<Decimal>)> = Order::query()
 # Ok(()) }
 ```
 
-> Implemented (same `date(expr)` grouping as above); this snippet is not yet compiled as a doctest.
-```rust,ignore
+`date(expr)` groups by the calendar day, as above:
+
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
 # async fn run(db: &Db) -> Result<()> {
 let big_days: Vec<(Date, Option<Decimal>)> = Order::query()
     .group_by(date(Order::created_at))
@@ -665,8 +667,7 @@ writes impossible, hand the code a replica: `db.replica()` is an executor on whi
 A model with a `#[lock_version]` field (here `Customer`) checks the version on every
 update and delete:
 
-> Implemented (`#[lock_version]` -> `Error::Stale`, used by the billing and saas corpus apps); this snippet is not yet compiled as a doctest.
-```rust,ignore
+```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
 let c1 = Customer::find(1, db).await?;

@@ -526,7 +526,9 @@ string form (`update_all("hits = hits + 1")`) does (see `tests/cm_update_all_exp
 The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
 counts as 0 and the first update leaves 1 (see `tests/w2c_locking.rs`):
 
-```rust,ignore
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
 #[model(table = "w2c_gadgets")]
 pub struct Gadget {
     pub id: Id<Gadget>,
