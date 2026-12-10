@@ -106,7 +106,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | BE | e48194f87 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b, 1fa511823, 21f547310, a239624d3; includes HP 526fecaf3) | D1985-D1990, D2030-D2031, D2060-D2062 |
 | HP | 526fecaf3 (now inside BE a239624d3) | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
-| AH | 9698c6795 (stack: 7ee9a37a9, c01866016, b384c3c69, 9fdfb43d9, 229a73f2a; D2050-D2055; probes 5bf67b6af) | |
+| AH | 3c6516bee (stack: 9698c6795, 7ee9a37a9, c01866016, b384c3c69, 9fdfb43d9, 229a73f2a; D2050-D2055; probes 5bf67b6af) | |
 | QR | 67998f905 | adds tools/shard.sh |
 | CO | ae6045388, pending dup-check (D1622-D1624: char(n) statement-cache fix in driver/postgres.rs, commerce race ids masked, so_features stack overflow; social flake under investigation; base reds handed to BE) | |
 | BK | e3196a2f2 | D1457 db-error/truncate/hints/multi-db audit |
@@ -136,7 +136,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | IN | idle; buckets moved to AR. Was: small PG buckets: infinity, foreign-table, network, extensions, money, serial, interval, enum-ddl, citext, bit-string, session-variables | |
 | CM | KPI12: largest gaps FS 1925, FC 921, FE ~393, SE 105, SC 89 (2-way 2414/7650) | |
 | RF | encryption.rs mutants at -j1 | |
-| AH | D1822 done (where_attribute string lookup, D2055). Next: free | D2056-D2059 |
+| AH | clippy -D warnings clean-up in loco-orm (ddl.rs, types.rs, pg_func.rs, write.rs) | D2056-D2059 |
 | QR, CO | flake sweeps | |
 | CB | KPI8 | |
 | MG | on_unimplemented guide pointers | |
