@@ -15,11 +15,11 @@ error[E0277]: the trait bound `(thing::id, Expr<loco_orm::scope::Agg<()>, i64>):
              (C1, C2, C3, C4, C5, C6, C7)
              (C1, C2, C3, C4, C5, C6, C7, C8)
              (C1,)
-note: required by a bound in `query::partial::<impl Query<M, S, L>>::select_partial`
+note: required by a bound in `query::partial::<impl Query<M, S>>::select_partial`
   --> src/query/partial.rs
    |
    |     pub fn select_partial<P>(self, columns: P) -> Select<S, Partial<M>>
    |            -------------- required by a bound in this associated function
    |     where
    |         P: PartialColumns<M>,
-   |            ^^^^^^^^^^^^^^^^^ required by this bound in `query::partial::<impl Query<M, S, L>>::select_partial`
+   |            ^^^^^^^^^^^^^^^^^ required by this bound in `query::partial::<impl Query<M, S>>::select_partial`

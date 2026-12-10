@@ -25,6 +25,9 @@ pub enum ErrorKind {
     Configuration,
     /// `Errors::EncryptedContentIntegrity`: a header overridden or a bad header type.
     EncryptedContentIntegrity,
+    /// `Errors::Encoding`: text that is not valid JSON or base64 where a message is parsed
+    /// (`MessageSerializer#load`); the encryptor turns it into `Decryption` (D2119).
+    Encoding,
 }
 
 /// A key that cannot be used, or a value that cannot be encrypted or decrypted.
@@ -45,6 +48,14 @@ impl EncryptionError {
         Self::of(ErrorKind::Configuration, message)
     }
     /// Which Rails error class this is.
+    /// Rails `Encryptor#decrypt` rescues `Errors::Encoding` and raises `Errors::Decryption`.
+    pub fn decrypting(self) -> Self {
+        if self.kind == ErrorKind::Encoding {
+            Self::of(ErrorKind::Decryption, &self.message)
+        } else {
+            self
+        }
+    }
     pub fn kind(&self) -> ErrorKind {
         self.kind
     }
@@ -258,14 +269,14 @@ impl JsonSerializer {
 
     /// Parse a message. Anything that is not one is a `Decryption` error.
     pub fn load(text: &str) -> Res<Message> {
-        let bad = |m: &str| EncryptionError::of(ErrorKind::Decryption, m);
-        let v: serde_json::Value =
-            serde_json::from_str(text).map_err(|_| bad("not a JSON message"))?;
+        let v: serde_json::Value = serde_json::from_str(text)
+            .map_err(|_| EncryptionError::of(ErrorKind::Encoding, "not a JSON message"))?;
         Self::parse(&v, 0)
     }
 
     fn parse(v: &serde_json::Value, depth: usize) -> Res<Message> {
         let bad = |m: &str| EncryptionError::of(ErrorKind::Decryption, m);
+        let enc = |m: &str| EncryptionError::of(ErrorKind::Encoding, m);
         let obj = v.as_object().ok_or_else(|| bad("not a message object"))?;
         // Rails `validate_message_data_format`: a hash must have the `p` key; other keys are ignored.
         if !obj.contains_key("p") {
@@ -274,7 +285,7 @@ impl JsonSerializer {
         let payload = match obj.get("p") {
             None | Some(serde_json::Value::Null) => None,
             Some(serde_json::Value::String(s)) => {
-                Some(B64.decode(s).map_err(|_| bad("payload is not base64"))?)
+                Some(B64.decode(s).map_err(|_| enc("payload is not base64"))?)
             }
             Some(_) => return Err(bad("payload must be a string")),
         };
@@ -286,7 +297,7 @@ impl JsonSerializer {
             for (k, val) in h {
                 let header = match val {
                     serde_json::Value::String(s) if BINARY_HEADERS.contains(&k.as_str()) => {
-                        Header::Bytes(B64.decode(s).map_err(|_| bad("header is not base64"))?)
+                        Header::Bytes(B64.decode(s).map_err(|_| enc("header is not base64"))?)
                     }
                     serde_json::Value::String(s) => Header::Str(s.clone()),
                     serde_json::Value::Bool(b) => Header::Bool(*b),
@@ -317,6 +328,11 @@ pub struct Key {
 }
 
 impl Key {
+    /// [`Key::derive_from`] with the configured digest (Rails `Key.derive_from` goes through
+    /// `ActiveRecord::Encryption.key_generator`, which uses `config.hash_digest_class`, D2119).
+    pub fn derive_from_with(password: &str, salt: &str, digest: Digest) -> Self {
+        Self::new(KeyGenerator::new(salt, digest).derive_key_from(password, Cipher::KEY_LEN))
+    }
     /// A key with no tags.
     pub fn new(secret: Vec<u8>) -> Self {
         Self {
@@ -626,7 +642,10 @@ impl<C: Compressor> TextEncryptor for ContentEncryptor<C> {
         )?))
     }
     fn decrypt(&self, text: &str, keys: &[Key]) -> Res<Vec<u8>> {
-        self.decrypt_message(&JsonSerializer::load(text)?, keys)
+        self.decrypt_message(
+            &JsonSerializer::load(text).map_err(EncryptionError::decrypting)?,
+            keys,
+        )
     }
     fn is_encrypted(&self, text: &str) -> bool {
         JsonSerializer::load(text).is_ok()

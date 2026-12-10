@@ -260,7 +260,10 @@ async fn every_check(db: &Db, dialect: Dialect) -> Result<()> {
     for (yaml, needle) in [
         ("x:\n  nope: 1", "has no columns named \"nope\""),
         ("x:\n  name: n\n  active: maybe\n  score: 1\n", "active"),
-        ("x:\n  name: <%= Time.now %>\n  active: true\n  score: 1\n", "ERB"),
+        (
+            "x:\n  name: <%= Time.now %>\n  active: true\n  score: 1\n",
+            "ERB",
+        ),
         ("x:\n  name: ~\n  active: true\n  score: 1\n", "NOT NULL"),
     ] {
         let tx = db.begin().await?;

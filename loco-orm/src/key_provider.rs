@@ -226,7 +226,7 @@ pub fn decrypt_with(
     provider: &dyn KeyProvider,
     stored: &str,
 ) -> Res<Vec<u8>> {
-    let message = JsonSerializer::load(stored)?;
+    let message = JsonSerializer::load(stored).map_err(EncryptionError::decrypting)?;
     let keys = provider.decryption_keys(&message)?;
     if keys.is_empty() {
         return Err(EncryptionError::of(

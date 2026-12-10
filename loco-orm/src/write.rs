@@ -489,6 +489,7 @@ pub fn validate_new_rules<M: Model>(
     let (_, contexts) = take_marks(&mut values);
     match check_rules::<M>(&Draft::creating(&mut values).in_contexts(contexts)) {
         Err(Error::Validation(errors)) => Err(errors),
+        Err(Error::StrictValidation { errors, .. }) => Err(*errors),
         _ => Ok(()),
     }
 }
@@ -563,6 +564,11 @@ fn check_rules<M: Model>(draft: &Draft<'_, M>) -> Result<()> {
     }
     if errors.is_empty() {
         Ok(())
+    } else if let Some(message) = errors.strict_failure() {
+        Err(Error::StrictValidation {
+            message,
+            errors: Box::new(errors),
+        })
     } else {
         Err(Error::Validation(errors))
     }
@@ -584,6 +590,7 @@ fn rules_phase<M: Model>(draft: &mut Draft<'_, M>) -> Result<(), crate::error::V
     }
     let outcome = match check_rules::<M>(draft) {
         Err(Error::Validation(errors)) => Err(errors),
+        Err(Error::StrictValidation { errors, .. }) => Err(*errors),
         _ => Ok(()),
     };
     // Rails runs `after_validation` whether or not the rules passed (D1118).
@@ -646,6 +653,11 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
     }
     if errors.is_empty() {
         Ok(())
+    } else if let Some(message) = errors.strict_failure() {
+        Err(Error::StrictValidation {
+            message,
+            errors: Box::new(errors),
+        })
     } else {
         Err(Error::Validation(errors))
     }
@@ -1427,6 +1439,11 @@ where
             Ok(())
         }
         Dependent::DeleteAll | Dependent::Nullify => {
+            // A `has_one` loads its row and acts on it only when there is one (Rails `HasOneAssociation#delete`);
+            // a `has_many` sends its one statement whatever is there.
+            if R::KIND == "has_one" && !query.exists(db).await? {
+                return Ok(());
+            }
             let hops = R::hops();
             let [hop] = hops.as_slice() else {
                 return Err(Error::Unsupported {
@@ -2339,6 +2356,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 .in_full(),
         ) {
             Err(Error::Validation(errors)) => Err(errors),
+            Err(Error::StrictValidation { errors, .. }) => Err(*errors),
             _ => Ok(()),
         }
     }

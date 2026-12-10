@@ -1,11 +1,14 @@
-error[E0277]: the trait bound `{integer}: loco_orm::expr::IntoCond<Post, _>` is not satisfied
+error[E0277]: `{integer}` is not a condition over `Post`
   --> tests/ui/relation_relation__where__test_where_with_unsupported_arguments.rs:20:18
    |
 20 |     Post::filter(42)
-   |     ------------ ^^ the trait `loco_orm::expr::IntoCond<Post, _>` is not implemented for `{integer}`
+   |     ------------ ^^ not a condition
    |     |
    |     required by a bound introduced by this call
    |
+   = help: the trait `loco_orm::expr::IntoCond<Post, _>` is not implemented for `{integer}`
+   = note: a condition is built from a column constant: `Post::title.eq("x")`, `Post::views.gt(5)`, combined with `&`, `|` and `!` (Rails `where("title = 'x'")` has no text form)
+   = note: for SQL you must write by hand, `raw::condition(..)` is the explicit way
 help: the following other types implement trait `loco_orm::expr::IntoCond<S, I>`
   --> $WORKSPACE/loco-orm/src/expr.rs
    |

@@ -1,4 +1,4 @@
-error: `dependent` is `delete` (each row through its own delete), `delete_all` (one DELETE), `nullify`, `restrict` or `restrict_with_error`
+error: `dependent` is `delete` (each row through its own delete), `delete_all` (one DELETE), `nullify`, `restrict`, `restrict_with_error`, `restrict_with_exception` or `destroy_async`
  --> tests/ui/ag_restrict_with_error_unknown.rs:5:35
   |
 5 | #[has_many(pets: Pet, dependent = restrict_with_errors)]

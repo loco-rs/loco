@@ -10,4 +10,7 @@ Cov: `select` with aliases read back as attributes; select across a join exposin
 | SX04 | `DISTINCT ON` (PostgreSQL; SQLite answers unsupported) |
 | SX05 | `annotate` and `optimizer_hints`: comments in the SQL, rows unchanged |
 | SX06 | `select` with `count`: one column counts the non-null values, `distinct` counts the distinct ones |
-| SX07 | the table |
+| SX07 | partial select: `attribute_names`, `has_attribute?`, `MissingAttributeError` text |
+| SX08 | `reselect` replaces the select list |
+| SX09 | `distinct` with an `order` on a non-selected column: an error on PostgreSQL, rows on SQLite |
+

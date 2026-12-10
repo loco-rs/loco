@@ -1,0 +1,9 @@
+{
+  "file": "test/cases/invalid_connection_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}
