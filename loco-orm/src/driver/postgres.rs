@@ -591,7 +591,8 @@ pub(super) fn get_f32(row: &PgRow, index: usize) -> Result<Option<f32>> {
             .map(|v| v.map(|f| f as f32))
             .map_err(|e| fail(index, e));
     }
-    row.try_get::<Option<f32>, _>(index).map_err(|e| fail(index, e))
+    row.try_get::<Option<f32>, _>(index)
+        .map_err(|e| fail(index, e))
 }
 
 macro_rules! exact {
