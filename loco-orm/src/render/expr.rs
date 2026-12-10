@@ -1558,7 +1558,7 @@ pub(crate) fn sanitize_fragment(
     dialect: Dialect,
 ) -> Result<String> {
     fn go<D: SqlDialect>(text: &str, binds: &[Bind]) -> Result<String> {
-        let mut out = super::sql::Inline::<D>::new();
+        let mut out = super::sql::Inline::<D>::sanitizing();
         fragment(text, binds, &mut out)?;
         let sql = out.finish()?;
         Ok(sql

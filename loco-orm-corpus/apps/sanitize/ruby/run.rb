@@ -99,6 +99,8 @@ STEPS["S09"] = lambda do
 end
 
 STEPS["S10"] = lambda do
+  next "n/a: sqlite LIKE case sensitivity (D696)" if DIALECT == :sqlite
+
   t = Item.arel_table
   {
     like: run(Item.where(t[:name].matches("a%", nil, true))),

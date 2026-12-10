@@ -179,6 +179,9 @@ impl<D: SqlDialect> SqlBuf<D> {
 pub(crate) struct Inline<D: SqlDialect> {
     sql: String,
     deferred: Option<Error>,
+    /// Rails' `sanitize_sql_array` quoting (`quote_bound_value`): `TRUE` / `FALSE`, a decimal
+    /// as its plain number, a time without a zero fraction.
+    sanitize: bool,
     _d: PhantomData<D>,
 }
 
@@ -187,7 +190,16 @@ impl<D: SqlDialect> Inline<D> {
         Self {
             sql: String::with_capacity(160),
             deferred: None,
+            sanitize: false,
             _d: PhantomData,
+        }
+    }
+
+    /// An inline sink that quotes as `sanitize_sql_array` does.
+    pub fn sanitizing() -> Self {
+        Self {
+            sanitize: true,
+            ..Self::new()
         }
     }
 
@@ -209,6 +221,24 @@ impl<D: SqlDialect> Sink for Inline<D> {
     }
     fn bind(&mut self, b: &Bind) -> Result<()> {
         let (bind, _) = normalise(b, D::DIALECT)?;
+        if self.sanitize {
+            match &bind {
+                Bind::Bool(v) => {
+                    self.sql.push_str(if *v { "TRUE" } else { "FALSE" });
+                    return Ok(());
+                }
+                Bind::Decimal(v) => {
+                    self.sql.push_str(&v.normalize().to_string());
+                    return Ok(());
+                }
+                Bind::Timestamp(v) if v.timestamp_subsec_micros() == 0 => {
+                    self.sql
+                        .push_str(&format!("'{}'", v.format("%Y-%m-%d %H:%M:%S")));
+                    return Ok(());
+                }
+                _ => {}
+            }
+        }
         self.sql.push_str(&super::ddl::literal(&bind, D::DIALECT)?);
         Ok(())
     }

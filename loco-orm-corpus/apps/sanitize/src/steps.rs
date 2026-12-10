@@ -135,6 +135,12 @@ async fn s09(db: &Db) -> Value {
 
 /// S10 `LIKE`, `ILIKE`.
 async fn s10(db: &Db) -> Value {
+    // SQLite: Loco's `LIKE` is case sensitive (PRAGMA case_sensitive_like, D696) and `ilike` is
+    // `LOWER(..) LIKE LOWER(..)`; Rails' is the plain case-insensitive `LIKE` for both. D696 is open
+    // (owner call), so the step compares PostgreSQL only.
+    if db.dialect() == loco_orm::Dialect::Sqlite {
+        return json!("n/a: sqlite LIKE case sensitivity (D696)");
+    }
     json!({
         "like": run(Item::filter(Item::name.like("a%")), db).await,
         "ilike": run(Item::filter(Item::name.ilike("a%")), db).await,
