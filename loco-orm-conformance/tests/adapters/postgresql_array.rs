@@ -213,7 +213,11 @@ async fn adapters__postgresql__array__test_default() {
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
     let c = column(&m, "score").await;
-    let ints = array_default(&c).map(|v| v.iter().map(|s| s.parse::<i64>().unwrap()).collect::<Vec<_>>());
+    let ints = array_default(&c).map(|v| {
+        v.iter()
+            .map(|s| s.parse::<i64>().unwrap())
+            .collect::<Vec<_>>()
+    });
     check("L87", &ints);
     // `PgArray.new.score`: the model starts from the column default.
     check("L88", &ints);
