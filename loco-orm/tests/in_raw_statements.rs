@@ -115,11 +115,11 @@ async fn scenario(db: &Db, serial: &str) {
     // DEFAULT VALUES on an all-default table, both ways.
     let t2 = format!("{t}_d");
     raw::execute(&format!("DROP TABLE IF EXISTS {t2}"))
-        .run(db)
+        .run(&conn)
         .await
         .unwrap();
     raw::execute(&format!("CREATE TABLE {t2} (id {serial})"))
-        .run(db)
+        .run(&conn)
         .await
         .unwrap();
     let a = raw::insert(&format!("INSERT INTO {t2} DEFAULT VALUES"))
@@ -135,6 +135,7 @@ async fn scenario(db: &Db, serial: &str) {
         .unwrap()
         .unwrap();
     assert_eq!(b, a + 1);
+    drop(conn);
 
     // A chosen id comes back untouched, with or without RETURNING.
     let chosen = raw::insert(&format!(
