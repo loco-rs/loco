@@ -5079,6 +5079,20 @@ impl<'a> Generator<'a> {
         };
         let validated = self.has_rules().then(|| {
             let ctx_enum = self.context_enum_name();
+            // The attempted value of a rule that failed, for the `%{value}` of a message catalog.
+            let stamp = |stmt: &Tokens, query: bool| -> Tokens {
+                if query {
+                    return stmt.clone();
+                }
+                quote! {
+                    let __from = __e.len();
+                    #stmt
+                    if __e.len() > __from {
+                        use #krate::validate::{ShowDisplay as _, ShowNothing as _};
+                        __e.stamp_shown(__from, &(&#krate::validate::Probe(__v)).shown());
+                    }
+                }
+            };
             let blocks_of = |query: bool| -> Vec<Tokens> {
                 self.fields
                     .iter()
@@ -5087,7 +5101,7 @@ impl<'a> Generator<'a> {
                     .map(|f| {
                         let ident = &f.ident;
                         let rules = f.rules.iter().filter(|r| r.query == query).map(|r| {
-                            let stmt = &r.stmt;
+                            let stmt = &stamp(&r.stmt, r.query);
                             if r.contexts.is_empty() {
                                 stmt.clone()
                             } else {
@@ -5129,6 +5143,7 @@ impl<'a> Generator<'a> {
                     let ident = &f.ident;
                     let rules = f.rules.iter().map(|r| {
                         let stmt = &r.stmt;
+                        let stmt = &stamp(stmt, r.query);
                         let body = if r.contexts.is_empty() {
                             stmt.clone()
                         } else {

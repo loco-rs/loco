@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use super::{Chain, SavedChanges};
-use crate::error::{Op, Result};
+use crate::error::Op;
 use crate::model::{Draft, Model};
 use crate::types::Bind;
 
