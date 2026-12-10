@@ -645,7 +645,7 @@ without `group_by`, which is sent because it returns one row (D68.25)); `not_in_
 constant true. A list longer than the dialect's bind limit is sent as **one** bind
 (§13, "long lists"), never as an error.
 
-Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`. One tuple renders as `a = ? AND b = ?` (`NOT (..)` for `not_in_list`), as Rails does; two or more stay `(a, b) IN (..)` (D394).
+Tuples compare as row values: `(Rate::base, Rate::quote, Rate::day).in_list(keys)`. One tuple renders as `a = ? AND b = ?` (`NOT (..)` for `not_in_list`), as Rails does; two or more stay `(a, b) IN (..)` (D394). `gt`, `ge`, `lt` and `le` compare a tuple with one tuple of values as a row value, `(a, b) > (?, ?)`: the keyset predicate (D1155, guide §410).
 
 ### 3.3 Conditions
 

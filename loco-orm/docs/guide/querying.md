@@ -8051,3 +8051,25 @@ Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)`
 `set_schema_search_path(&[..])`. `SchemaReader::schema_names()` lists schemas,
 `pk_and_sequence_for(table)` returns a `PkSequence` (the key column and its sequence), and
 `set_pk_sequence(table, value)` sets that sequence so the next key is `value + 1`.
+
+## 410. Row-value ordering, the keyset predicate (HP, D1155)
+
+```rust,ignore
+// Book.where("(created_at, id) > (?, ?)", cursor_at, cursor_id).order(:created_at, :id).limit(25)
+let page = Book::filter((Book::created_at, Book::id).gt((cursor_at, cursor_id)))
+    .order_by(Book::created_at)
+    .order_by(Book::id)
+    .limit(25)
+    .all(db)
+    .await?;
+```
+
+A tuple of 2-4 columns or expressions compares as a row value. Beside `in_list` and `not_in_list` it has
+`gt`, `ge`, `lt` and `le`, each taking one tuple of values typed like the columns (a `Timestamp` and an
+`Id<Book>` here, so a cursor of the wrong type does not compile). The comparison is lexicographic, as SQL
+defines it: `(day, seq) > (1, 2)` is true for `(2, 1)`, which a column-by-column `AND` would miss. It renders
+`(a, b) > (?, ?)` on SQLite (3.15 and later) and `(a, b) > ($1, $2)` on PostgreSQL. Order by the same columns,
+in the same direction, so the pages do not overlap; an index over them is what makes any page cheap. A NULL in
+either side makes the comparison NULL, so the rows it reaches are left out, as with any SQL comparison.
+`tests/d1155_row_compare.rs` runs it on both backends and pins the SQL. The `Keyset` cursor type of the note in
+§4 is still planned; this predicate is the part of it that needs the database.
