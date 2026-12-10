@@ -10,8 +10,8 @@ use aes_gcm::{Aes256Gcm, Nonce};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use hmac::{Hmac, KeyInit, Mac};
+use sha1::Sha1;
 use sha2::{Sha256, Sha512};
-use std::collections::BTreeMap;
 use std::io::{Read, Write};
 
 /// The error classes of `ActiveRecord::Encryption::Errors`.
@@ -110,9 +110,11 @@ pub const ENCODING: &str = "e";
 
 const BINARY_HEADERS: [&str; 2] = [IV, AUTH_TAG];
 
-/// A hash of headers that cannot be overridden once set (Rails `Properties`).
+/// A hash of headers that cannot be overridden once set (Rails `Properties`). Headers keep the
+/// order they were added in, as a Ruby hash does, so the JSON text equals Rails' byte for byte
+/// (`iv` before `at`; deterministic queries compare that text, D1838).
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Properties(BTreeMap<String, Header>);
+pub struct Properties(Vec<(String, Header)>);
 
 impl Properties {
     /// An empty set.
@@ -121,13 +123,13 @@ impl Properties {
     }
     /// Add one header. Setting a name twice is `EncryptedContentIntegrity`.
     pub fn add(&mut self, name: &str, value: impl Into<Header>) -> Res<()> {
-        if self.0.contains_key(name) {
+        if self.contains(name) {
             return Err(EncryptionError::of(
                 ErrorKind::EncryptedContentIntegrity,
                 &format!("Properties can't be overridden: {name}"),
             ));
         }
-        self.0.insert(name.to_owned(), value.into());
+        self.0.push((name.to_owned(), value.into()));
         Ok(())
     }
     /// Add every header of `other`.
@@ -139,11 +141,11 @@ impl Properties {
     }
     /// A header by name.
     pub fn get(&self, name: &str) -> Option<&Header> {
-        self.0.get(name)
+        self.0.iter().find(|(k, _)| k == name).map(|(_, v)| v)
     }
     /// Whether a header is set.
     pub fn contains(&self, name: &str) -> bool {
-        self.0.contains_key(name)
+        self.0.iter().any(|(k, _)| k == name)
     }
     /// The number of headers.
     pub fn len(&self) -> usize {
@@ -155,10 +157,10 @@ impl Properties {
     }
     /// The header names.
     pub fn keys(&self) -> impl Iterator<Item = &str> {
-        self.0.keys().map(String::as_str)
+        self.0.iter().map(|(k, _)| k.as_str())
     }
     fn bytes(&self, name: &str) -> Option<&[u8]> {
-        match self.0.get(name) {
+        match self.get(name) {
             Some(Header::Bytes(b)) => Some(b),
             _ => None,
         }
@@ -177,14 +179,14 @@ impl Properties {
     }
     /// The encrypted data key id.
     pub fn encrypted_data_key_id(&self) -> Option<&str> {
-        match self.0.get(ENCRYPTED_DATA_KEY_ID) {
+        match self.get(ENCRYPTED_DATA_KEY_ID) {
             Some(Header::Str(s)) => Some(s),
             _ => None,
         }
     }
     /// Whether the payload is compressed.
     pub fn compressed(&self) -> bool {
-        matches!(self.0.get(COMPRESSED), Some(Header::Bool(true)))
+        matches!(self.get(COMPRESSED), Some(Header::Bool(true)))
     }
 }
 
@@ -322,7 +324,11 @@ impl Key {
             public_tags: Properties::new(),
         }
     }
-    /// A key whose secret is derived from a password (Rails `Key.derive_from`).
+    /// A key whose secret is derived from a password (Rails `Key.derive_from`), with SHA-256:
+    /// the `hash_digest_class` of a Rails app on `load_defaults` 7.1 or later
+    /// (`railties/lib/rails/application/configuration.rb:288`). The framework's own default,
+    /// for an app with no `load_defaults`, is SHA-1 (`encryption/config.rb:58`): derive with
+    /// `KeyGenerator::new(salt, Digest::Sha1)`.
     pub fn derive_from(password: &str, salt: &str) -> Self {
         Self::new(
             KeyGenerator::new(salt, Digest::Sha256).derive_key_from(password, Cipher::KEY_LEN),
@@ -333,6 +339,8 @@ impl Key {
 /// The digest of the derivation (`config.hash_digest_class`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Digest {
+    /// SHA-1 (Rails' `hash_digest_class` default, `encryption/config.rb:58`).
+    Sha1,
     /// SHA-256.
     Sha256,
     /// SHA-512.
@@ -369,22 +377,54 @@ impl KeyGenerator {
             .map(|b| format!("{b:02x}"))
             .collect()
     }
-    /// A `len`-byte key from a password (HKDF; Rails: PBKDF2).
+    /// A `len`-byte key from a password: PBKDF2-HMAC with 2^16 iterations, as Rails'
+    /// `ActiveSupport::KeyGenerator#generate_key` (`active_support/key_generator.rb`), so a
+    /// key derived here equals the one Rails derives from the same password and salt.
     pub fn derive_key_from(&self, password: &str, len: usize) -> Vec<u8> {
-        let mut out = vec![0u8; len];
-        let salt = Some(self.salt.as_bytes());
-        let info = b"loco-orm encryption";
-        // HKDF output is at most 255 digest lengths; any sane key length is far below it.
-        let _ = match self.digest {
-            Digest::Sha256 => {
-                hkdf::Hkdf::<Sha256>::new(salt, password.as_bytes()).expand(info, &mut out)
-            }
-            Digest::Sha512 => {
-                hkdf::Hkdf::<Sha512>::new(salt, password.as_bytes()).expand(info, &mut out)
-            }
-        };
-        out
+        let (p, s) = (password.as_bytes(), self.salt.as_bytes());
+        match self.digest {
+            Digest::Sha1 => pbkdf2::<Hmac<Sha1>>(p, s, KEY_ITERATIONS, len),
+            Digest::Sha256 => pbkdf2::<Hmac<Sha256>>(p, s, KEY_ITERATIONS, len),
+            Digest::Sha512 => pbkdf2::<Hmac<Sha512>>(p, s, KEY_ITERATIONS, len),
+        }
     }
+}
+
+/// `ActiveSupport::KeyGenerator`'s iteration count (`2**16`).
+const KEY_ITERATIONS: u32 = 1 << 16;
+
+/// PBKDF2 (RFC 8018) over the HMAC `M`, as `OpenSSL::PKCS5.pbkdf2_hmac`.
+pub(crate) fn pbkdf2<M: Mac + KeyInit + Clone>(
+    password: &[u8],
+    salt: &[u8],
+    iterations: u32,
+    len: usize,
+) -> Vec<u8> {
+    // A key of any length is valid for HMAC.
+    let Ok(base) = <M as KeyInit>::new_from_slice(password) else {
+        return Vec::new();
+    };
+    let mut out = Vec::with_capacity(len);
+    let mut block = 1_u32;
+    while out.len() < len {
+        let mut mac = base.clone();
+        mac.update(salt);
+        mac.update(&block.to_be_bytes());
+        let mut u = mac.finalize().into_bytes();
+        let mut t = u.clone();
+        for _ in 1..iterations {
+            let mut mac = base.clone();
+            mac.update(&u);
+            u = mac.finalize().into_bytes();
+            for (a, b) in t.iter_mut().zip(u.iter()) {
+                *a ^= *b;
+            }
+        }
+        out.extend_from_slice(&t);
+        block += 1;
+    }
+    out.truncate(len);
+    out
 }
 
 // ---- Cipher -----------------------------------------------------------------------------------

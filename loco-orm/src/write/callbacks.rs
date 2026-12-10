@@ -76,8 +76,6 @@ enum Step {
     Kids(usize),
     Around(usize),
     After(usize),
-    /// Where the owner's `dependent` relations are processed among the `before_destroy` callbacks.
-    Dependents,
 }
 
 /// The callbacks of one model, built once by [`Callbacks::callbacks`](crate::model::Callbacks::callbacks).
@@ -107,6 +105,9 @@ pub struct Chain<M: Model> {
     after_commit: Vec<(Vec<Op>, Settled<M>)>,
     after_rollback: Vec<(Vec<Op>, Settled<M>)>,
     commit_in_order: bool,
+    /// `before_destroy` callbacks run before the `dependent` cascade (see
+    /// [`Chain::destroy_hooks_before_dependents`]).
+    hooks_before_dependents: bool,
     /// Where `autosave(relation)` was written: the number of callbacks registered before it.
     marks_create: Vec<(usize, &'static str)>,
     marks_update: Vec<(usize, &'static str)>,
@@ -167,6 +168,7 @@ impl<M: Model> Default for Chain<M> {
             after_commit: Vec::new(),
             after_rollback: Vec::new(),
             commit_in_order: false,
+            hooks_before_dependents: false,
             marks_create: Vec::new(),
             marks_update: Vec::new(),
             save_order: Vec::new(),
@@ -235,7 +237,6 @@ impl<M: Model> Chain<M> {
                     Step::Around(i) => Step::Around(i + by[1]),
                     Step::After(i) => Step::After(i + by[2]),
                     Step::Kids(i) => Step::Kids(i + kids),
-                    Step::Dependents => Step::Dependents,
                 })
                 .collect()
         };
@@ -484,6 +485,21 @@ impl<M: Model> Chain<M> {
         after_update: after_update, &M;
         /// `after_touch`: after `touch` wrote the timestamps.
         after_touch: after_touch, &M;
+    }
+
+    /// Run the `before_destroy` callbacks before the `dependent` cascade. The default is Rails'
+    /// with the associations declared first: `dependent: :destroy` children go first, then the
+    /// owner's own `before_destroy` callbacks run (a callback that halts takes them back). Rails
+    /// `before_destroy ..., prepend: true` (or a callback declared above the association) is this.
+    pub fn destroy_hooks_before_dependents(&mut self) -> &mut Self {
+        self.hooks_before_dependents = true;
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn hooks_before_dependents(&self) -> bool {
+        self.hooks_before_dependents
     }
 
     /// `before_destroy`.
@@ -931,7 +947,7 @@ impl<M: Model> Chain<M> {
                 Step::Before(i) => self.before_save[i](draft)?,
                 Step::Kids(i) => self.before_save_kids[i](draft, &mut pending.built)?,
                 Step::Around(i) => pending.save[i] = Some(self.around_save[i](draft)?),
-                Step::After(_) | Step::Dependents => {}
+                Step::After(_) => {}
             }
         }
         if op == Op::Create {
@@ -940,7 +956,7 @@ impl<M: Model> Chain<M> {
                     Step::Before(i) => self.before_create[i](draft)?,
                     Step::Kids(i) => self.before_create_kids[i](draft, &mut pending.built)?,
                     Step::Around(i) => pending.write.push(Some(self.around_create[i](draft)?)),
-                    Step::After(_) | Step::Dependents => {}
+                    Step::After(_) => {}
                 }
             }
         } else {
@@ -948,7 +964,7 @@ impl<M: Model> Chain<M> {
                 match *step {
                     Step::Before(i) => self.before_update[i](draft)?,
                     Step::Around(i) => pending.write.push(Some(self.around_update[i](draft)?)),
-                    Step::Kids(_) | Step::After(_) | Step::Dependents => {}
+                    Step::Kids(_) | Step::After(_) => {}
                 }
             }
         }
@@ -1003,7 +1019,7 @@ impl<M: Model> Chain<M> {
                     }
                 }
                 Step::After(i) => self.after_save[i](row)?,
-                Step::Before(_) | Step::Kids(_) | Step::Dependents => {}
+                Step::Before(_) | Step::Kids(_) => {}
             }
         }
         Ok(())
@@ -1021,50 +1037,27 @@ impl<M: Model> Chain<M> {
         Ok(())
     }
 
-    /// `dependent_destroy` position: `dependents_here()` puts the owner's `dependent` relations among the
-    /// `before_destroy` callbacks (Rails registers a `has_many dependent:` callback where the association is
-    /// declared). Without it they come first, as with the usual layout of associations above callbacks.
-    pub fn dependents_here(&mut self) -> &mut Self {
-        self.destroy_order.push(Step::Dependents);
-        self
-    }
-
-    /// Where the dependents run in the destroy list: the marker, else the front.
-    pub(crate) fn dependents_at(&self) -> usize {
-        self.destroy_order
-            .iter()
-            .position(|s| matches!(s, Step::Dependents))
-            .unwrap_or(0)
-    }
-
-    /// `before_destroy` and `around_destroy` of the steps in `from..to` of the destroy list. Called twice by a
-    /// destroy: up to the dependents, and after them.
-    pub(crate) fn begin_destroy_part(
-        &self,
-        row: &M,
-        by_association: bool,
-        pending: &mut Staged<M>,
-        from: usize,
-        to: usize,
-    ) -> Result<()> {
-        if pending.write.len() < self.around_destroy.len() {
-            pending
-                .write
-                .resize_with(self.around_destroy.len(), || None);
-        }
-        for step in self.destroy_order[from.min(to)..to.min(self.destroy_order.len())].iter() {
-            match *step {
-                Step::Before(i) => self.before_destroy[i](row, by_association)?,
-                Step::Around(i) => pending.write[i] = Some(self.around_destroy[i](row)?),
-                Step::Kids(_) | Step::After(_) | Step::Dependents => {}
+    /// `before_destroy` and `around_destroy` before the statement. A callback that halts leaves the after
+    /// halves of the arounds that began to run, innermost first, with no deleted row (D1848).
+    pub(crate) fn begin_destroy(&self, row: &M, by_association: bool) -> Result<Staged<M>> {
+        let mut pending = Staged::none();
+        pending
+            .write
+            .resize_with(self.around_destroy.len(), || None);
+        for step in &self.destroy_order {
+            let began = match *step {
+                Step::Before(i) => self.before_destroy[i](row, by_association),
+                Step::Around(i) => {
+                    self.around_destroy[i](row).map(|finish| pending.write[i] = Some(finish))
+                }
+                Step::Kids(_) | Step::After(_) => Ok(()),
+            };
+            if let Err(error) = began {
+                self.unwind_destroy(&mut pending);
+                return Err(error);
             }
         }
-        Ok(())
-    }
-
-    /// The number of steps in the destroy list.
-    pub(crate) fn destroy_len(&self) -> usize {
-        self.destroy_order.len()
+        Ok(pending)
     }
 
     /// The after halves of the destroy arounds that began, innermost first, with no deleted row.
@@ -1088,7 +1081,7 @@ impl<M: Model> Chain<M> {
                     }
                 }
                 Step::After(i) => self.after_destroy[i](row)?,
-                Step::Before(_) | Step::Kids(_) | Step::Dependents => {}
+                Step::Before(_) | Step::Kids(_) => {}
             }
         }
         Ok(())

@@ -1213,8 +1213,8 @@ async fn s_key_composite2() {
         let got: Vec<(i64, i64)> = many.iter().map(|r| (r.b, r.a)).collect();
         assert_eq!(
             got,
-            [(3, 1), (1, 1), (3, 1), (2, 2)],
-            "{d}: in the order asked, twins repeat"
+            [(3, 1), (1, 1), (2, 2)],
+            "{d}: in the order asked, a repeated key gives its row once (Rails uniq)"
         );
         assert!(matches!(
             C2::find_many([(1, 1), (8, 8)], &db).await,

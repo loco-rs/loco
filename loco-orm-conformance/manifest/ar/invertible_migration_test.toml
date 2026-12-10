@@ -132,6 +132,7 @@ ruby = "test_migrate_enable_and_disable_extension"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
 status = "port"
+dialects = ["postgres"]
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_drop_table"

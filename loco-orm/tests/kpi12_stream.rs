@@ -145,7 +145,7 @@ async fn stream_interleaved_pool_size_1() {
             .transaction(async |tx| -> Result<()> { interleave(tx, &db, d, false).await })
             .await
             .unwrap_err();
-        assert!(matches!(err, Error::PoolTimeout), "{d}: {err:?}");
+        assert!(matches!(err, Error::PoolTimeout { .. }), "{d}: {err:?}");
     }
 }
 
@@ -231,7 +231,7 @@ async fn stream_cursor_pool_size_1() {
         let mut rows = mine().stream(&db).await.unwrap();
         let first = rows.next().await.unwrap().unwrap();
         let err = Note::find(first.id, &db).await.unwrap_err();
-        assert!(matches!(err, Error::PoolTimeout), "{d}: {err:?}");
+        assert!(matches!(err, Error::PoolTimeout { .. }), "{d}: {err:?}");
         // dropping it half read gives the connection back
         drop(rows);
         assert_eq!(mine().count(&db).await.unwrap(), 60);
@@ -248,7 +248,7 @@ async fn stream_cursor_pool_size_1() {
         // a second cursor while one is open: PoolTimeout at the call, not a hang
         let open = mine().stream(&db).await.unwrap();
         let second = mine().stream(&db).await;
-        assert!(matches!(second, Err(Error::PoolTimeout)), "{d}");
+        assert!(matches!(second, Err(Error::PoolTimeout { .. })), "{d}");
         drop(open);
     }
 }

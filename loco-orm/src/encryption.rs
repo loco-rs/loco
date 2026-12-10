@@ -27,7 +27,7 @@
 //! // model field: email: Option<Encrypted<EmailScheme>>
 //! ```
 //!
-//! Divergences from Rails: keys are derived with HKDF-SHA256 (Rails: PBKDF2-HMAC-SHA1), and the
+//! Keys are derived as Rails does (PBKDF2-HMAC, 2^16 iterations; SHA-256 as `load_defaults` 7.1+, SHA-1 selectable, D1838). The
 //! message serializer is JSON only. The primitives live in [`crate::crypto`].
 
 use serde::Deserialize;
@@ -323,6 +323,16 @@ impl<S: Scheme> Encrypted<S> {
     /// Wrap plaintext for a write or an equality filter.
     pub fn new(plaintext: impl Into<String>) -> Self {
         Self(plaintext.into(), PhantomData, None)
+    }
+
+    /// Plaintext from bytes that may not be UTF-8: invalid sequences become `U+FFFD`, the Rust
+    /// form of Rails' `forced_encoding_for_deterministic_encryption` (`value.encode(UTF_8,
+    /// invalid: :replace, undef: :replace)`, `encryption/encryptor.rb:179-180`). Rust strings
+    /// carry no encoding tag, so the other half of that option (keeping or forcing a tag) has no
+    /// counterpart.
+    #[must_use]
+    pub fn from_utf8_lossy(bytes: &[u8]) -> Self {
+        Self::new(String::from_utf8_lossy(bytes).into_owned())
     }
 
     fn lowered(plaintext: &str) -> String {

@@ -1,26 +1,103 @@
-//! Deterministic hand-written seed over raw sqlx (CONVENTIONS section 1). NOW is 2026-03-01 12:00:00Z.
-//! Owner 1 `rich` has one of everything and two tasks with two steps each; owner 2 `plain` has a profile only.
+//! Deterministic seed over raw sqlx (CONVENTIONS section 1).
 
 use sqlx::{Connection, SqliteConnection};
 
-pub const NOW_SECS: i64 = 1_772_366_400; // 2026-03-01T12:00:00Z
-
 pub async fn seed(url: &str) -> Result<(), sqlx::Error> {
-    let mut c = SqliteConnection::connect(url).await?;
-    let mut tx = c.begin().await?;
-    for sql in [
-        "INSERT INTO owners (name) VALUES ('rich'), ('plain'), ('guarded')",
-        "INSERT INTO profiles (owner_id, name) VALUES (1, 'p1'), (2, 'p2')",
-        "INSERT INTO badges (owner_id, name) VALUES (1, 'b1')",
-        "INSERT INTO rings (owner_id, name) VALUES (1, 'r1')",
-        "INSERT INTO tasks (owner_id, name) VALUES (1, 't1'), (1, 't2'), (3, 'halt')",
-        "INSERT INTO steps (task_id, name) VALUES (1, 's1'), (1, 's2'), (2, 's3'), (2, 's4'), (3, 's5')",
-        "INSERT INTO groups (name) VALUES ('g1'), ('g2')",
-        "INSERT INTO memberships (owner_id, group_id) VALUES (1, 1), (1, 2)",
-        "INSERT INTO posts (title) VALUES ('post1'), ('post2')",
-        "INSERT INTO comments (post_id, body) VALUES (1, 'c1'), (2, 'c2')",
+    let mut conn = SqliteConnection::connect(url).await?;
+    let mut tx = conn.begin().await?;
+    for (id, name) in [
+        (1, "acme"),
+        (2, "locked"),
+        (3, "guarded"),
+        (4, "holder"),
+        (5, "plain"),
     ] {
-        sqlx::query(sql).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO companies (id, name) VALUES (?,?)")
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
     }
-    tx.commit().await
+    for (id, company, name) in [(1, 1, "e1"), (2, 1, "e2"), (3, 5, "e3")] {
+        sqlx::query("INSERT INTO employees (id, company_id, name) VALUES (?,?,?)")
+            .bind(id)
+            .bind(company)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
+    }
+    for (id, company, label) in [(1, 1, "l1"), (2, 5, "l2")] {
+        sqlx::query("INSERT INTO logos (id, company_id, label) VALUES (?,?,?)")
+            .bind(id)
+            .bind(company)
+            .bind(label)
+            .execute(&mut *tx)
+            .await?;
+    }
+    for (id, company, body) in [(1, 1, "n1"), (2, 1, "n2")] {
+        sqlx::query("INSERT INTO notes (id, company_id, body) VALUES (?,?,?)")
+            .bind(id)
+            .bind(company)
+            .bind(body)
+            .execute(&mut *tx)
+            .await?;
+    }
+    for (id, company, body) in [(1, 1, "m1"), (2, 1, "m2")] {
+        sqlx::query("INSERT INTO memos (id, company_id, body) VALUES (?,?,?)")
+            .bind(id)
+            .bind(company)
+            .bind(body)
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query("INSERT INTO locks (id, company_id, label) VALUES (1, 2, 'k1')")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO guards (id, company_id, label) VALUES (1, 3, 'g1')")
+        .execute(&mut *tx)
+        .await?;
+    for (id, company, name) in [(1, 1, "pa"), (2, 1, "pb")] {
+        sqlx::query("INSERT INTO projects (id, company_id, name) VALUES (?,?,?)")
+            .bind(id)
+            .bind(company)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
+    }
+    for (id, project, name) in [(1, 1, "t1"), (2, 1, "t2"), (3, 2, "t3")] {
+        sqlx::query("INSERT INTO tasks (id, project_id, name) VALUES (?,?,?)")
+            .bind(id)
+            .bind(project)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
+    }
+    for (id, task, name) in [(1, 1, "s1"), (2, 1, "s2"), (3, 3, "s3")] {
+        sqlx::query("INSERT INTO subtasks (id, task_id, name) VALUES (?,?,?)")
+            .bind(id)
+            .bind(task)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
+    }
+    for (id, name) in [(1, "rust"), (2, "ruby")] {
+        sqlx::query("INSERT INTO skills (id, name) VALUES (?,?)")
+            .bind(id)
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
+    }
+    for (id, employee, skill) in [(1, 3, 1), (2, 3, 2)] {
+        sqlx::query("INSERT INTO assignments (id, employee_id, skill_id) VALUES (?,?,?)")
+            .bind(id)
+            .bind(employee)
+            .bind(skill)
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query("INSERT INTO badges (id, holder_id, label) VALUES (1, 4, 'b1')")
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
 }

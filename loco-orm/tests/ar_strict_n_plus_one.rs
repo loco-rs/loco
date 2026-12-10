@@ -39,7 +39,7 @@ fn capture(db: &Db) -> Arc<Mutex<Vec<String>>> {
 }
 
 fn is_violation(error: &Error, model: &str, association: &str) -> bool {
-    matches!(error, Error::StrictLoading { model: m, association: a } if *m == model && *a == association)
+    matches!(error, Error::StrictLoading { model: m, association: a, .. } if *m == model && *a == association)
 }
 
 async fn run(db: &Db, ddl: &[&str]) -> Result<()> {

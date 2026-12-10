@@ -334,12 +334,23 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// Set by `Encrypted<S>`: how the column is encrypted (Rails `encrypts`).
     #[doc(hidden)]
     const ENCRYPTION: Option<EncryptedColumn> = None;
+    /// Set by `Attr<T>`: whether two binds of the column hold a different value, as the attribute
+    /// type's `changed?` decides (Rails `Type::Value#changed?`).
+    #[doc(hidden)]
+    const CHANGED: Option<ChangedFn> = None;
     /// The bind for this value.
     #[doc(hidden)]
     fn to_bind(&self) -> Bind;
     /// Read a value at a column position; `None` for SQL NULL.
     #[doc(hidden)]
     fn decode(row: &Row, index: usize) -> Result<Option<Self>>;
+    /// [`decode`](Self::decode) for an `Option<Self>` field. A `#[db_enum]` reads a stored value
+    /// that names no variant as `None` here, as Rails reads `nil`; a required field keeps the
+    /// `Error::Decode`, since Rust has no nil to give it.
+    #[doc(hidden)]
+    fn decode_optional(row: &Row, index: usize) -> Result<Option<Self>> {
+        Self::decode(row, index)
+    }
     /// The value a bind of this type carries; `None` for NULL or another type.
     #[doc(hidden)]
     fn from_bind(bind: &Bind) -> Option<Self>;
@@ -1036,6 +1047,25 @@ impl<M: 'static, K: SqlType> SqlType for Id<M, K> {
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Json<T>(pub T);
 
+/// A `Json<T>` serializes as the document itself, so a model that derives `serde::Serialize`
+/// embeds a JSON column's value (Rails `as_json` of a json attribute), not a wrapper.
+impl<T: serde::Serialize> serde::Serialize for Json<T> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
+impl<'de, T: serde::Deserialize<'de>> serde::Deserialize<'de> for Json<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        T::deserialize(deserializer).map(Json)
+    }
+}
+
 impl<T> SqlType for Json<T>
 where
     T: Serialize + DeserializeOwned + Clone + Send + Sync + 'static,
@@ -1145,6 +1175,20 @@ pub trait DbIntEnum: Sized + Clone + Send + Sync + 'static {
     fn from_int(value: i32) -> Option<Self>;
 }
 
+/// The Rails keys of an enum (`Post.states.keys`): every `#[db_enum]` names its variants by
+/// label, whatever the column stores. A text or native enum's label is its stored text; an
+/// integer or float enum's is the variant's `snake_case` name (`Archived` is `"archived"`).
+pub trait EnumLabels: Sized + 'static {
+    /// Every label, in declaration order.
+    const LABELS: &'static [&'static str];
+    /// This variant's label.
+    fn label(&self) -> &'static str;
+    /// The variant a label names: what Rails does with `state = "archived"`. `None` for a label
+    /// that names no variant, which is Rails' `ArgumentError` on assignment (or an `inclusion`
+    /// validation error under `validate: true`, see [`crate::validate::enum_label`]).
+    fn from_label(label: &str) -> Option<Self>;
+}
+
 /// An enum stored as a float (`#[db_enum(float)]`): each variant names its stored value with
 /// `#[stored(0.5)]`, as in Rails' `enum :rating, { low: 0.0, medium: 0.5, high: 1.0 }`.
 pub trait DbFloatEnum: Sized + Clone + Send + Sync + 'static {
@@ -1222,7 +1266,28 @@ pub fn decode_nullable<T: SqlType>(
     model: &'static str,
     column: &'static str,
 ) -> Result<Option<T>> {
+    T::decode_optional(row, index).map_err(|e| e.in_column(model, column))
+}
+
+/// [`decode_nullable`] without the enum leniency: an STI discriminator that names no variant is an
+/// error (Rails `SubclassNotFound`), not NULL.
+#[doc(hidden)]
+pub fn decode_nullable_strict<T: SqlType>(
+    row: &Row,
+    index: usize,
+    model: &'static str,
+    column: &'static str,
+) -> Result<Option<T>> {
     T::decode(row, index).map_err(|e| e.in_column(model, column))
+}
+
+/// An unknown stored value of a `#[db_enum]` is NULL for an `Option` field.
+#[doc(hidden)]
+pub fn unknown_enum_is_null<T>(read: Result<Option<T>>) -> Result<Option<T>> {
+    match read {
+        Err(Error::Decode { message, .. }) if message.contains(" is not a value of ") => Ok(None),
+        other => other,
+    }
 }
 
 /// Read a NOT NULL field from named values (`becomes`, D116).
@@ -1431,11 +1496,35 @@ pub trait AttributeType: 'static {
     fn deserialize(db: Self::Db) -> Self::Value;
     /// What the column stores for the model's value.
     fn serialize(value: &Self::Value) -> Self::Db;
+    /// Whether assigning `new` over `old` is a change (Rails `Type::Value#changed?(old, new, _)`,
+    /// which a type overrides to say, for instance, that two spellings are the same value). The default
+    /// is `old != new`.
+    fn changed(old: &Self::Value, new: &Self::Value) -> bool {
+        old != new
+    }
     /// [`serialize`](Self::serialize) for a type whose value may not fit the column. An `Err`
     /// does not fail the assignment: the model holds the value and the write fails (Rails'
     /// `serialize` raising at save, D531).
     fn try_serialize(value: &Self::Value) -> std::result::Result<Self::Db, String> {
         Ok(Self::serialize(value))
+    }
+}
+
+/// An attribute type's `changed?` over two binds of its column. Two of these compare equal: a column's
+/// metadata is compared for what it declares, not for where a function lives.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct ChangedFn(pub fn(&Bind, &Bind) -> bool);
+
+impl PartialEq for ChangedFn {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+impl Eq for ChangedFn {}
+impl std::fmt::Debug for ChangedFn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ChangedFn")
     }
 }
 
@@ -1486,6 +1575,12 @@ impl<T: AttributeType> PartialEq for Attr<T> {
 
 impl<T: AttributeType> SqlType for Attr<T> {
     const LOGICAL: LogicalType = <T::Db as SqlType>::LOGICAL;
+    const CHANGED: Option<ChangedFn> = Some(ChangedFn(|old, new| {
+        match (Self::from_bind(old), Self::from_bind(new)) {
+            (Some(old), Some(new)) => T::changed(&old.0, &new.0),
+            _ => old != new,
+        }
+    }));
     fn to_bind(&self) -> Bind {
         match T::try_serialize(&self.0) {
             Ok(db) => db.to_bind(),

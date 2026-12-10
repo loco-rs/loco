@@ -217,7 +217,7 @@ fn circular_join_snapshots() {
     for d in [Dialect::Sqlite, Dialect::Postgres] {
         let sql = Shop::join(Shop::items).join(Item::shop).to_sql(d).unwrap();
         assert!(
-            sql.contains(r#"INNER JOIN "ea_shops" AS "ea_shops_1" ON "ea_shops_1"."id" = "ea_items"."shop_id""#),
+            sql.contains(r#"INNER JOIN "ea_shops" AS "shops_ea_items" ON "shops_ea_items"."id" = "ea_items"."shop_id""#),
             "{sql}"
         );
     }

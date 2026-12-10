@@ -1,7 +1,7 @@
 //! Pools, connections, statement execution, row access and error translation. The
 //! only module that names `sqlx` (SPEC §1.3).
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::ast::Statement;
 use crate::error::Dialect;
@@ -210,10 +210,7 @@ impl Pool {
         let task = match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                let mut conn = sqlite_acquire(pool).await?;
                 tokio::spawn(async move { sqlite::stream_into(&mut *conn, statement, tx).await })
             }
             #[cfg(feature = "postgres")]
@@ -281,9 +278,14 @@ async fn pg_acquire(
     use std::sync::atomic::Ordering;
     let work = async {
         // Nothing has been sent yet, so a connection that fails here is `BeforeSend`.
-        pool.acquire()
-            .await
-            .map_err(|e| translate_for(e, Dialect::Postgres, true))
+        let started = Instant::now();
+        pool.acquire().await.map_err(|e| {
+            with_wait(
+                translate_for(e, Dialect::Postgres, true),
+                pool.options().get_acquire_timeout(),
+                started.elapsed(),
+            )
+        })
     };
     let out = match opts.timeout {
         // The ping that sets the flag runs after the release, so an acquire already waiting
@@ -381,10 +383,7 @@ impl Pool {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(pool) => {
-                let mut conn = pool
-                    .acquire()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Sqlite))?;
+                let mut conn = sqlite_acquire(pool).await?;
                 let waited = started.elapsed();
                 Ok((sqlite::fetch(&mut *conn, statement).await?, waited))
             }
@@ -457,11 +456,7 @@ impl Pool {
     pub(crate) async fn acquire(&self) -> Result<Conn> {
         match self {
             #[cfg(feature = "sqlite")]
-            Self::Sqlite(pool) => Ok(Conn::Sqlite(
-                pool.acquire()
-                    .await
-                    .map_err(|e| translate(e, Dialect::Sqlite))?,
-            )),
+            Self::Sqlite(pool) => Ok(Conn::Sqlite(sqlite_acquire(pool).await?)),
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, copy_at) => Ok(Conn::Postgres(
                 Some(pg_acquire(pool, copy_at).await?),
@@ -547,6 +542,7 @@ impl Pool {
                 while let Some(conn) = $pool.try_acquire() {
                     held.push(conn);
                 }
+                let before = $pool.size() as usize;
                 let mut closed = 0;
                 for (n, conn) in held.iter_mut().enumerate() {
                     if n >= keep {
@@ -555,6 +551,13 @@ impl Pool {
                     }
                 }
                 drop(held);
+                // Rails `disconnect!` is done when it returns: the pool counts them closed
+                // only once the sockets are (sqlx closes in the background), so wait for it.
+                let goal = before.saturating_sub(closed);
+                let started = Instant::now();
+                while ($pool.size() as usize) > goal && started.elapsed() < Duration::from_secs(5) {
+                    tokio::time::sleep(Duration::from_millis(2)).await;
+                }
                 closed
             }};
         }
@@ -636,6 +639,22 @@ impl Pool {
 }
 
 impl Conn {
+    /// Give a dead connection up now: it leaves the pool's count at once (sqlx `detach`) instead of
+    /// when it is dropped and closed, so its replacement can use the slot. SQLite has no
+    /// connection that dies under the pool; it is only retired.
+    pub(crate) fn discard(&mut self) {
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(conn) => conn.close_on_drop(),
+            #[cfg(feature = "postgres")]
+            Self::Postgres(conn, _) => {
+                if let Some(conn) = conn.take() {
+                    drop(conn.detach());
+                }
+            }
+        }
+    }
+
     /// Close this connection when it goes back to the pool instead of keeping it (Rails
     /// `pool.recycle!` / `retire_old_connections`); the pool opens a fresh one when needed.
     pub(crate) fn retire(&mut self) {
@@ -995,7 +1014,10 @@ pub(crate) fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) ->
                 _ => by_code(code, violation.message, dialect),
             }
         }
-        sqlx::Error::PoolTimedOut => Error::PoolTimeout,
+        sqlx::Error::PoolTimedOut => Error::PoolTimeout {
+            timeout: Duration::ZERO,
+            waited: Duration::ZERO,
+        },
         sqlx::Error::PoolClosed => Error::PoolClosed,
         // TODO(spec §8): the phase is not tracked per call site yet; the conservative
         // answer for a lost connection is "the write may have been applied".
@@ -1035,7 +1057,7 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
             by: TimeoutSource::Server,
         }),
         (Dialect::Postgres, Some("25P02")) => Some(Error::TransactionAborted),
-        (Dialect::Postgres, Some("25006")) => Some(Error::ReadOnly),
+        (Dialect::Postgres, Some("25006")) => Some(Error::read_only("")),
         (Dialect::Postgres, Some("22001")) => Some(Error::ValueTooLong {
             column: None,
             message: message.clone(),
@@ -1044,12 +1066,16 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
             column: None,
             message: message.clone(),
         }),
-        // SQLITE_BUSY (5) and its subcodes RECOVERY (261), SNAPSHOT (517), TIMEOUT (773);
-        // SQLITE_LOCKED (6) and its subcodes SHAREDCACHE (262), VTAB (518).
-        (Dialect::Sqlite, Some("5" | "6" | "261" | "262" | "517" | "518" | "773")) => {
-            Some(Error::LockTimeout)
-        }
-        (Dialect::Sqlite, Some("8")) => Some(Error::ReadOnly),
+        // SQLITE_BUSY (5) and its subcodes RECOVERY (261), SNAPSHOT (517), TIMEOUT (773) are
+        // `StatementTimeout`, as Rails' `translate_exception` maps `SQLite3::BusyException`
+        // (`sqlite3_adapter.rb:739-740`; D1838 over D22).
+        (Dialect::Sqlite, Some("5" | "261" | "517" | "773")) => Some(Error::StatementTimeout {
+            by: TimeoutSource::Server,
+        }),
+        // SQLITE_LOCKED (6) and its subcodes SHAREDCACHE (262), VTAB (518): Rails has no mapping
+        // (a plain `StatementInvalid`); the nearest typed class stays `LockTimeout`.
+        (Dialect::Sqlite, Some("6" | "262" | "518")) => Some(Error::LockTimeout),
+        (Dialect::Sqlite, Some("8")) => Some(Error::read_only("")),
         // `ON DELETE RESTRICT` / `NO ACTION` raise SQLITE_CONSTRAINT_TRIGGER (1811), which
         // sqlx files under `Other`; the message is the only thing that says it is a foreign key.
         (Dialect::Sqlite, Some("1811")) if message.contains("FOREIGN KEY constraint failed") => {
@@ -1295,6 +1321,29 @@ mod by_code_tests {
         let e = by_code(Some("1811".into()), "RAISE() fired".into(), Dialect::Sqlite);
         assert_eq!(e.label(), "database");
     }
+}
+
+/// A pool acquire timed out: fill in what Rails' `ConnectionTimeoutError` message names, the
+/// timeout and how long the caller waited.
+fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Error {
+    match error {
+        Error::PoolTimeout { .. } => Error::PoolTimeout { timeout, waited },
+        other => other,
+    }
+}
+
+#[cfg(feature = "sqlite")]
+async fn sqlite_acquire(
+    pool: &sqlx::SqlitePool,
+) -> Result<sqlx::pool::PoolConnection<sqlx::Sqlite>> {
+    let started = Instant::now();
+    pool.acquire().await.map_err(|e| {
+        with_wait(
+            translate(e, Dialect::Sqlite),
+            pool.options().get_acquire_timeout(),
+            started.elapsed(),
+        )
+    })
 }
 
 /// Whether Rails prepares and remembers this statement: a read (`SELECT`, `WITH`). Writes go through

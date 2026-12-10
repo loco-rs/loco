@@ -173,6 +173,7 @@ async fn m06(db: &Db) -> Value {
     apply(db, |s| {
         s.add_reference("posts", "author_id", "people")
             .null()
+            .foreign_key(true)
             .key(|c| {
                 c.integer();
             });

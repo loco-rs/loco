@@ -168,6 +168,7 @@ async fn run(db: &Db, ddl: &[&str]) {
             "around_save_prepended:before",
             "before_save_prepended",
             "before_save",
+            "around_save:before",
             "before_create",
             "around_save:after",
             "around_save_prepended:after",

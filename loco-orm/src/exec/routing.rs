@@ -99,10 +99,10 @@ impl Registry {
             }
             if let Some(s) = layer.shard {
                 if prohibited {
-                    return Err(Error::Configuration(format!(
-                        "cannot swap `shard` on {} while shard swapping is prohibited",
-                        base.0
-                    )));
+                    // Rails `connection_handling.rb:412` (an `ArgumentError`).
+                    return Err(Error::Configuration(
+                        "cannot swap `shard` while shard swapping is prohibited.".to_owned(),
+                    ));
                 }
                 shard = s;
             }
@@ -111,10 +111,31 @@ impl Registry {
             }
         }
         let db = self.databases.get(&(base, shard)).cloned().ok_or_else(|| {
-            Error::Configuration(format!(
-                "no database registered for {} on shard {}",
-                base.0, shard.0
-            ))
+            // Rails `ConnectionNotDefined` (`connection_handler.rb:216-229`): the selector names the
+            // shard unless it is the default, the role unless it is `writing`, and the connection
+            // unless it is `ActiveRecord::Base`.
+            let selector = [
+                (shard != ShardKey::DEFAULT).then(|| format!("'{}' shard", shard.0)),
+                (role != Role::Writing).then(|| format!("'{}' role", role_name(role))),
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" and ");
+            let selector = [
+                (base.0 != "ActiveRecord::Base").then(|| base.0.to_owned()),
+                (!selector.is_empty()).then_some(selector),
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" with ");
+            let selector = if selector.is_empty() {
+                String::new()
+            } else {
+                format!(" for {selector}")
+            };
+            Error::Configuration(format!("No database connection defined{selector}."))
         })?;
         Ok(Routed {
             db,
@@ -437,7 +458,7 @@ impl Executor for Routed {
         let refused = self.prevent && !is_read_statement(statement.sql.as_str());
         async move {
             if refused {
-                return Err(Error::ReadOnly);
+                return Err(Error::read_only(statement.sql.as_str()));
             }
             match self.role {
                 Role::Writing => self.db.__fetch(statement).await,
@@ -449,7 +470,7 @@ impl Executor for Routed {
         let refused = refuses_writes(self.prevent, self.role);
         async move {
             if refused && !is_read_statement(statement.sql.as_str()) {
-                return Err(Error::ReadOnly);
+                return Err(Error::read_only(statement.sql.as_str()));
             }
             match self.role {
                 Role::Writing => self.db.__execute(statement).await,

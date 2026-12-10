@@ -1,6 +1,4 @@
-//! Dependent options, Loco side (D1936). `dependentx setup <sqlite-path>`
-//! runs the migrations and gen.rs; `dependentx schema <pg-url>` migrations only (PG tier);
-//! `dependentx run <path-or-pg-url> [E01 ..]` prints one `{"step","value"}` line per step.
+//! dependentx, Loco side. `dependentx setup <sqlite-path>`, `dependentx schema <pg-url>`, `dependentx run <path-or-pg-url> [D01 ..]`.
 
 #[path = "../gen.rs"]
 mod r#gen;
@@ -35,17 +33,7 @@ async fn main() {
             r#gen::seed(&url).await.expect("seed");
         }
         "run" => {
-            let now = chrono::DateTime::from_timestamp(r#gen::NOW_SECS, 0).unwrap();
-            let opts = loco_orm::ConnectOptions::new(url.clone())
-                .max_connections(40)
-                .clock(loco_orm::FixedClock(now));
-            let db = loco_orm::prelude::Db::connect_with(opts)
-                .await
-                .expect("connect");
-            steps::PG.store(
-                path.starts_with("postgres"),
-                std::sync::atomic::Ordering::Relaxed,
-            );
+            let db = loco_orm::prelude::Db::connect(&url).await.expect("connect");
             let wanted = &args[2..];
             for (id, f) in steps::ALL {
                 if wanted.is_empty() || wanted.iter().any(|w| w == id) {

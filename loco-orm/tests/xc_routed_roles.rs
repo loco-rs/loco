@@ -40,7 +40,7 @@ async fn run(url: &str, ddl: &[&str]) {
             Ok(i64::try_from(n).unwrap())
         })
         .await;
-    assert!(matches!(out, Err(Error::ReadOnly)), "{out:?}");
+    assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
     assert_eq!(Thing::query().count(&db).await.unwrap(), 0);
     // A transaction on the writing role writes and commits; the reading role sees it.
     writing
@@ -56,7 +56,7 @@ async fn run(url: &str, ddl: &[&str]) {
     let out: Result<()> = prevented
         .transaction(async |tx| Thing::new().name("no").create(tx).await.map(|_| ()))
         .await;
-    assert!(matches!(out, Err(Error::ReadOnly)), "{out:?}");
+    assert!(matches!(out, Err(Error::ReadOnly { .. })), "{out:?}");
     assert_eq!(Thing::query().count(&db).await.unwrap(), 1);
 
     // One rule: `Db::connected_to(Reading)` refuses the way a reading `Routed` does.

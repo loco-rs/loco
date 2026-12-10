@@ -218,7 +218,7 @@ async fn relation__load_async__test_pluck() {
 async fn relation__load_async__test_count() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let count = by_author().count_async(&tx).wait().await;
+    let count = by_author().count_async(&tx).unwrap().wait().await;
     check("L275", &count);
 }
 
@@ -263,7 +263,7 @@ async fn relation__load_async__test_load_async_count_with_query_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let count = tx
-        .cached(async |cache| by_author().count_async(cache).wait().await)
+        .cached(async |cache| by_author().count_async(cache).unwrap().wait().await)
         .await;
     check("L304", &count);
 }
@@ -628,7 +628,7 @@ async fn relation__load_async__test_load_async_instrumentation_is_thread_safe() 
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     let seen = watch_posts(db);
-    let pending = Post::query().count_async(db);
+    let pending = Post::query().count_async(db).unwrap();
     // Only the synchronous statement's own event counts: the async one may publish meanwhile
     // (Rails' latch holds it back).
     let before = foreground_events(&seen);
@@ -646,7 +646,7 @@ async fn relation__load_async__test_execute_or_skip_does_not_contaminate_caller_
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     let seen = watch_posts(db);
-    Post::query().count_async(db).wait().await.unwrap();
+    Post::query().count_async(db).unwrap().wait().await.unwrap();
     let before = foreground_events(&seen);
     Post::query().count(db).await.unwrap();
     let after = foreground_events(&seen);

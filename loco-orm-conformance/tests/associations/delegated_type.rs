@@ -197,6 +197,7 @@ async fn delegated_type__test_association_id() {
 #[tokio::test]
 async fn delegated_type__test_association_uuid() {
     // Rails skips it unless the adapter is PostgreSQL (`uuid_*` tables).
+    // Rails guard: delegated_type_test.rb:90 `skip unless current_adapter?(:PostgreSQLAdapter)` (the uuid_* tables exist on PostgreSQL only); the manifest row says `dialects = ["postgres"]`.
     if rails_skipped() {
         return;
     }

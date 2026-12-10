@@ -258,9 +258,33 @@ pub struct ValidationErrors {
     /// Indices of the entries whose message the rule or caller wrote (`message = ".."`, `add`):
     /// a message catalog leaves those alone.
     explicit: Vec<usize>,
+    /// The attempted value of some entries (Rails `errors.details[:email]` `value:`), by index.
+    values: Vec<(usize, serde_json::Value)>,
 }
 
 impl ValidationErrors {
+    /// Give the entry just added the value that was refused (Rails `errors.add(.., value: v)`;
+    /// `errors.details` shows it).
+    pub fn with_last_value(&mut self, value: serde_json::Value) {
+        if let Some(last) = self.errors.len().checked_sub(1) {
+            self.values.push((last, value));
+        }
+    }
+
+    /// [`details`](Self::details) with the refused value, where the rule recorded one (`unique`
+    /// does): Rails' `errors.details` entries `{error: :taken, value: "ann@example.com"}`.
+    pub fn details_valued(
+        &self,
+    ) -> impl Iterator<Item = (&str, &ErrorKind, &str, Option<&serde_json::Value>)> {
+        self.errors
+            .iter()
+            .enumerate()
+            .map(|(i, (name, kind, message))| {
+                let value = self.values.iter().find(|(at, _)| *at == i).map(|(_, v)| v);
+                (name.as_str(), kind, message.as_str(), value)
+            })
+    }
+
     /// An empty set.
     #[must_use]
     pub fn new() -> Self {
@@ -386,6 +410,95 @@ impl ValidationErrors {
     /// File a failure as is.
     pub fn push_entry(&mut self, name: String, kind: ErrorKind, message: String) {
         self.errors.push((name, kind, message));
+    }
+
+    /// Rails `errors.delete(:title)`: remove every failure on `column`; the messages that went.
+    pub fn delete<C: ErrorKey>(&mut self, column: C) -> Vec<String> {
+        let key = column.error_key().to_owned();
+        self.delete_where(|name, _| name == key)
+    }
+
+    /// Rails `errors.delete(:title, :blank)`: remove the failures on `column` of `kind`
+    /// (`kind` as `added?` compares it, count included); the messages that went.
+    pub fn delete_kind<C: ErrorKey>(&mut self, column: C, kind: &ErrorKind) -> Vec<String> {
+        let key = column.error_key().to_owned();
+        self.delete_where(|name, k| name == key && k == kind)
+    }
+
+    fn delete_where(&mut self, matches: impl Fn(&str, &ErrorKind) -> bool) -> Vec<String> {
+        let mut gone = Vec::new();
+        let mut kept = 0;
+        let mut explicit = Vec::new();
+        let mut errors = Vec::new();
+        for (at, entry) in std::mem::take(&mut self.errors).into_iter().enumerate() {
+            if matches(&entry.0, &entry.1) {
+                gone.push(entry.2);
+                continue;
+            }
+            if self.explicit.contains(&at) {
+                explicit.push(kept);
+            }
+            errors.push(entry);
+            kept += 1;
+        }
+        self.errors = errors;
+        self.explicit = explicit;
+        gone
+    }
+
+    /// Rails `errors.full_messages_for(:title)`: the full messages of one column.
+    #[must_use]
+    pub fn full_messages_for<C: ErrorKey>(&self, column: C) -> Vec<String> {
+        let key = column.error_key();
+        let all = self.full_messages();
+        self.errors
+            .iter()
+            .zip(all)
+            .filter(|((name, _, _), _)| name == key)
+            .map(|(_, full)| full)
+            .collect()
+    }
+
+    /// Rails `errors.of_kind?(:title, :too_long)`: a failure of that type on `column`, whatever
+    /// its options (`code` is `ErrorKind::code`).
+    #[must_use]
+    pub fn of_kind<C: ErrorKey>(&self, column: C, code: &str) -> bool {
+        self.kinds_on(column).any(|k| k.code() == code)
+    }
+
+    /// Rails `errors.added?(:title, "custom text")`: a failure on `column` with exactly that
+    /// message.
+    #[must_use]
+    pub fn added_message<C: ErrorKey>(&self, column: C, message: &str) -> bool {
+        let key = column.error_key();
+        self.errors
+            .iter()
+            .any(|(name, _, text)| name == key && text == message)
+    }
+
+    /// Rails `errors.import(error, attribute: :other)`: copy the failure `index` of `other` onto
+    /// `column`, or onto its own column with `None`. `false` when `other` has no such failure.
+    pub fn import(&mut self, other: &Self, index: usize, column: Option<&str>) -> bool {
+        let Some((name, kind, message)) = other.errors.get(index) else {
+            return false;
+        };
+        let at = self.errors.len();
+        self.errors.push((
+            column.unwrap_or(name.as_str()).to_owned(),
+            kind.clone(),
+            message.clone(),
+        ));
+        if other.explicit.contains(&index) {
+            self.explicit.push(at);
+        }
+        true
+    }
+
+    /// Rails `errors.merge!(other)`: import every failure of `other`.
+    pub fn merge(&mut self, other: &Self) {
+        for index in 0..other.errors.len() {
+            self.import(other, index, None);
+        }
     }
 
     /// Whether `column` has a failure of this kind (Rails `errors.added?(:col, :kind)`).
@@ -662,6 +775,17 @@ pub enum Error {
     },
     /// A deprecated association was used while the mode is `Raise` (SPEC §7.8).
     DeprecatedAssociation(AssociationUse),
+    /// `reverse_order` on a query with no order, whose model has no `implicit_order_column` and no primary
+    /// key (Rails `ActiveRecord::IrreversibleOrderError`).
+    IrreversibleOrder {
+        /// The model.
+        model: &'static str,
+    },
+    /// An async aggregate (`count_async`, `sum_async`, `ids_async`, pluck, pick) was started inside an open,
+    /// joinable transaction on a pool that runs statements concurrently (Rails
+    /// `ActiveRecord::AsynchronousQueryInsideTransactionError`). `load_async` is not an error there:
+    /// it runs in the foreground.
+    AsynchronousQueryInsideTransaction,
     /// A record marked `strict_loading` was asked to read an association it did not preload
     /// (Rails `ActiveRecord::StrictLoadingViolationError`, D1326). No statement was sent.
     StrictLoading {
@@ -669,6 +793,8 @@ pub enum Error {
         model: &'static str,
         /// The association asked for.
         association: &'static str,
+        /// The model the association reads (Rails names the class in the message).
+        target: &'static str,
     },
     /// `one()` matched more than one row.
     MultipleRows { model: &'static str },
@@ -722,8 +848,10 @@ pub enum Error {
     StatementTimeout { by: TimeoutSource },
     /// The PostgreSQL transaction is aborted; only rollback is accepted.
     TransactionAborted,
-    /// A write reached a read-only connection.
-    ReadOnly,
+    /// A write reached a read-only connection (Rails `ActiveRecord::ReadOnlyError`, whose message
+    /// is `Write query attempted while in readonly mode: <sql>`). `sql` is empty when the
+    /// database itself refused the write.
+    ReadOnly { sql: String },
     /// A `create` or `update` through a [`Suppressed`](crate::Suppressed) executor: Rails'
     /// `Model.suppress { .. }` makes the save a no-op, and here the write is not made.
     Suppressed { model: &'static str },
@@ -735,8 +863,13 @@ pub enum Error {
     RolledBack,
     /// The connection was lost.
     ConnectionLost { phase: Phase },
-    /// No connection became free in time.
-    PoolTimeout,
+    /// No connection became free in time (Rails `ConnectionTimeoutError`).
+    PoolTimeout {
+        /// The acquire timeout of the pool.
+        timeout: std::time::Duration,
+        /// How long the caller waited.
+        waited: std::time::Duration,
+    },
     /// The pool was closed.
     PoolClosed,
     /// The server raised a warning and the policy is `Raise` (Rails `SQLWarning`, D1987).
@@ -833,9 +966,20 @@ pub struct KeyLookup {
     pub ids: Vec<String>,
     /// How many rows the lookup found.
     pub found: usize,
+    /// The relation's own conditions as Rails prints them after the ids,
+    /// `[WHERE "books"."pages" BETWEEN ? AND ?]` (none when the relation has no `WHERE`).
+    pub conditions: Option<String>,
 }
 
 impl Error {
+    /// A write refused on a read-only connection; `sql` is the statement that was not sent.
+    #[must_use]
+    pub fn read_only(sql: &str) -> Self {
+        Self::ReadOnly {
+            sql: sql.to_string(),
+        }
+    }
+
     /// The SQL of the statement a database error came from (Rails `StatementInvalid#sql`).
     #[must_use]
     pub fn statement(&self) -> Option<&str> {
@@ -851,6 +995,24 @@ impl Error {
         Self::NotFound {
             model,
             lookup: None,
+        }
+    }
+
+    /// A row that had to exist does not, under a relation's conditions (Rails `find_by!`, `first!`,
+    /// `take!`, `sole`: `Couldn't find Book with [WHERE ..]`).
+    #[must_use]
+    pub fn not_found_where(model: &'static str, conditions: Option<String>) -> Self {
+        match conditions {
+            None => Self::not_found(model),
+            Some(conditions) => Self::NotFound {
+                model,
+                lookup: Some(Box::new(KeyLookup {
+                    columns: Vec::new(),
+                    ids: Vec::new(),
+                    found: 0,
+                    conditions: Some(conditions),
+                })),
+            },
         }
     }
 
@@ -883,7 +1045,7 @@ impl Error {
             Self::Deadlock
                 | Self::SerializationFailure
                 | Self::LockTimeout
-                | Self::PoolTimeout
+                | Self::PoolTimeout { .. }
                 | Self::ConnectionLost {
                     phase: Phase::BeforeSend | Phase::InTransaction
                 }
@@ -938,15 +1100,17 @@ impl Error {
             Self::LockTimeout => "lock_timeout",
             Self::StatementTimeout { .. } => "statement_timeout",
             Self::TransactionAborted => "transaction_aborted",
-            Self::ReadOnly => "read_only",
+            Self::ReadOnly { .. } => "read_only",
             Self::Suppressed { .. } => "suppressed",
             Self::MissingAttribute { .. } => "missing_attribute",
             Self::TransactionIsolation(_) => "transaction_isolation",
             Self::DeprecatedAssociation(_) => "deprecated_association",
             Self::StrictLoading { .. } => "strict_loading",
+            Self::AsynchronousQueryInsideTransaction => "asynchronous_query_inside_transaction",
+            Self::IrreversibleOrder { .. } => "irreversible_order",
             Self::RolledBack => "rolled_back",
             Self::ConnectionLost { .. } => "connection_lost",
-            Self::PoolTimeout => "pool_timeout",
+            Self::PoolTimeout { .. } => "pool_timeout",
             Self::PoolClosed => "pool_closed",
             Self::Warning(_) => "warning",
             Self::Configuration(_) => "configuration",
@@ -999,10 +1163,11 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Warning(w) => write!(f, "[loco_orm::Warning] {w}"),
-            Self::NotFound { model, lookup: None } => write!(f, "{model}: record not found"),
+            Self::NotFound { model, lookup: None } => write!(f, "Couldn't find {model}"),
             // Rails' `RecordNotFound#message` of `find`.
             Self::NotFound { model, lookup: Some(lookup) } => {
-                let KeyLookup { columns, ids, found } = &**lookup;
+                let KeyLookup { columns, ids, found, conditions } = &**lookup;
+                let after = conditions.as_ref().map_or_else(String::new, |c| format!(" {c}"));
                 let column = match columns.as_slice() {
                     [one] => (*one).to_owned(),
                     many => format!(
@@ -1011,17 +1176,22 @@ impl fmt::Display for Error {
                     ),
                 };
                 match ids.as_slice() {
-                    [id] => write!(f, "Couldn't find {model} with '{column}'={id}"),
+                    [] => match conditions {
+                        // Rails' `find_by!` / `first!` / `take!` / `sole`.
+                        Some(c) => write!(f, "Couldn't find {model} with {c}"),
+                        None => write!(f, "Couldn't find {model}"),
+                    },
+                    [id] => write!(f, "Couldn't find {model} with '{column}'={id}{after}"),
                     many => write!(
                         f,
-                        "Couldn't find all {} with '{column}': ({}) (found {found} results, but was looking for {}).",
+                        "Couldn't find all {} with '{column}': ({}){after} (found {found} results, but was looking for {}).",
                         pluralize(model),
                         many.join(", "),
                         many.len()
                     ),
                 }
             }
-            Self::MultipleRows { model } => write!(f, "{model}: more than one row matched"),
+            Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
             Self::Stale { model, key } => write!(f, "{model} {key}: stale record"),
             // Rails' `RecordNotSaved`; a halted destroy has no key here (`RecordNotDestroyed` names it).
             Self::Aborted {
@@ -1036,7 +1206,7 @@ impl fmt::Display for Error {
                 "Failed to replace {association} because one or more of the new records could not be saved."
             ),
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
-            Self::Validation(errors) => write!(f, "Validation failed: {errors}"),
+            Self::Validation(errors) => write!(f, "Validation failed: {}", errors.full_messages().join(", ")),
             Self::Decode {
                 model,
                 column,
@@ -1056,20 +1226,37 @@ impl fmt::Display for Error {
             Self::LockTimeout => f.write_str("lock timeout"),
             Self::StatementTimeout { by } => write!(f, "statement timeout ({by:?})"),
             Self::TransactionAborted => f.write_str("transaction is aborted"),
-            Self::ReadOnly => f.write_str("connection is read-only"),
+            Self::ReadOnly { sql } if sql.is_empty() => f.write_str("connection is read-only"),
+            Self::ReadOnly { sql } => write!(f, "Write query attempted while in readonly mode: {sql}"),
             Self::Suppressed { model } => write!(f, "{model}: saving is suppressed"),
             Self::MissingAttribute { model, column } => {
                 write!(f, "{model}: missing attribute '{column}'")
             }
             Self::TransactionIsolation(reason) => write!(f, "transaction isolation: {reason}"),
             Self::DeprecatedAssociation(used) => f.write_str(&used.message()),
-            Self::StrictLoading { model, association } => write!(
+            Self::IrreversibleOrder { model } => write!(
                 f,
-                "`{association}` called on {model} is marked for strict_loading: preload it with `with(..)`"
+                "Relation has no order values, and {model} has no order columns to use as a default. Set at least one of `implicit_order_column`, or `primary_key` on the model when no `order `is specified on the relation."
+            ),
+            Self::AsynchronousQueryInsideTransaction => {
+                f.write_str("Asynchronous queries are not allowed inside transactions")
+            }
+            Self::StrictLoading {
+                model,
+                association,
+                target,
+            } => write!(
+                f,
+                "`{model}` is marked for strict_loading. The {target} association named `:{association}` cannot be lazily loaded."
             ),
             Self::RolledBack => f.write_str("marked rollback-only: rolled back, not committed"),
             Self::ConnectionLost { phase } => write!(f, "connection lost ({phase:?})"),
-            Self::PoolTimeout => f.write_str("timed out waiting for a connection"),
+            Self::PoolTimeout { timeout, waited } => write!(
+                f,
+                "could not obtain a connection from the pool within {:.3} seconds (waited {:.3} seconds); all pooled connections were in use",
+                timeout.as_secs_f64(),
+                waited.as_secs_f64()
+            ),
             Self::PoolClosed => f.write_str("the pool is closed"),
             Self::Configuration(message) => write!(f, "configuration: {message}"),
             Self::Io { path, message, .. } => write!(f, "io: {path}: {message}"),
@@ -1273,7 +1460,7 @@ pub(crate) mod fx {
 
 /// `"MercedesCar".pluralize` (D249): Active Support's English plural rules, newest first
 /// (irregulars, then the defaults down to `$` -> `s`), and its uncountable words.
-fn pluralize(word: &str) -> String {
+pub(crate) fn pluralize(word: &str) -> String {
     let lower = word.to_ascii_lowercase();
     let len = word.len();
     let ends = |suffix: &str| lower.ends_with(suffix);

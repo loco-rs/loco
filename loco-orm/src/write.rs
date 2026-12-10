@@ -654,6 +654,23 @@ async fn check_all<M: Model, E: Executor>(draft: &Draft<'_, M>, db: &E) -> Resul
 /// neither the column nor a scope column is not checked (unless the value is `NULL`), and
 /// the record is left out.
 #[doc(hidden)]
+pub fn unique_value<M: Model>(
+    draft: &Draft<'_, M>,
+    column: &'static str,
+) -> Option<serde_json::Value> {
+    Some(match draft.__effective(column)? {
+        Bind::Text(t) => serde_json::Value::String(t),
+        Bind::I16(n) => n.into(),
+        Bind::I32(n) => n.into(),
+        Bind::I64(n) => n.into(),
+        Bind::Bool(b) => b.into(),
+        Bind::Null(_) => serde_json::Value::Null,
+        other => serde_json::Value::String(format!("{other:?}")),
+    })
+}
+
+/// [`unique_taken`], the failing check of `#[validate(unique)]`.
+#[doc(hidden)]
 pub async fn unique_taken<M: Model, E: Executor>(
     draft: &Draft<'_, M>,
     db: &E,
@@ -816,8 +833,22 @@ async fn covered_by_unique_index<M: Model, E: Executor>(
 /// The rules over every row of a bulk write (Rails' `insert_all` runs none; D96 runs the
 /// rules that need no query, like `insert_many` did for `NOT NULL`).
 pub(crate) fn check_rows<M: Model>(rows: &mut [Vec<(&'static str, Bind)>]) -> Result<()> {
+    let mut first: Option<std::collections::BTreeSet<&'static str>> = None;
     for row in rows {
         let (skip, contexts) = take_marks(row);
+        // Rails `InsertAll#verify_attributes` (insert_all.rb:206-210): every row names the
+        // same columns as the first (D1838; supersedes D1117's per-row DEFAULT).
+        let keys: std::collections::BTreeSet<&'static str> =
+            row.iter().map(|(name, _)| *name).collect();
+        match &first {
+            None => first = Some(keys),
+            Some(expected) if *expected != keys => {
+                return Err(Error::Configuration(
+                    "All objects being inserted must have the same keys".to_owned(),
+                ));
+            }
+            Some(_) => {}
+        }
         if !skip {
             check_rules::<M>(&Draft::creating(row).in_contexts(contexts))?;
         }
@@ -890,6 +921,19 @@ where
     } else {
         record.__with_binds(&kept)
     };
+    // Rails' SQLite adapter does not read a generated column back after an insert (its value is
+    // nil until the record is reloaded); PostgreSQL returns it.
+    let record =
+        if db.dialect() == crate::exec::Dialect::Sqlite && M::COLUMNS.iter().any(|c| c.generated) {
+            let nulls: Vec<(&'static str, Bind)> = M::COLUMNS
+                .iter()
+                .filter(|c| c.generated)
+                .map(|c| (c.name, Bind::Null(c.logical)))
+                .collect();
+            record.__with_binds(&nulls)
+        } else {
+            record
+        };
     if M::TOUCHES {
         record.__touch_parents(None, M::COUNTS, db).await?;
     }
@@ -1311,17 +1355,10 @@ where
                 graph::before_remove::<R>(source, Member::Stored(child))?;
             }
             for child in &children {
-                delete_mode::<R::Target, E>(
-                    child,
-                    db,
-                    really,
-                    if R::KIND == "belongs_to" {
-                        By::Direct
-                    } else {
-                        By::Association
-                    },
-                )
-                .await?;
+                // Rails sets `destroyed_by_association` for a has_one / has_many dependent only; a
+                // belongs_to `dependent: :destroy` destroys its target as itself (belongs_to_association.rb).
+                delete_mode::<R::Target, E>(child, db, really, Some(R::KIND != "belongs_to"))
+                    .await?;
             }
             for child in &children {
                 graph::after_remove::<R>(source, Member::Stored(child))?;
@@ -1334,11 +1371,8 @@ where
                     constraint: None,
                     table: Some(<R::Target as Model>::TABLE.to_owned()),
                     column: None,
-                    message: format!(
-                        "cannot delete {}: `{}` rows depend on it",
-                        <R::Source as Model>::NAME,
-                        <R::Target as Model>::NAME
-                    ),
+                    // Rails `DeleteRestrictionError`: "Cannot delete record because of dependent <name>".
+                    message: format!("Cannot delete record because of dependent {}", R::NAME),
                 }));
             }
             Ok(())
@@ -2014,6 +2048,8 @@ pub struct Changes<M, T> {
     skip_validation: bool,
     contexts: u64,
     no_touch: bool,
+    /// `update_columns(.., touch: true)`: an `update_all` that also stamps `updated_at`.
+    touch_rows: bool,
     /// The lock version this write expects the row to hold (`expect_lock_version`).
     expect_lock: Option<i64>,
     /// `keep_version`: a bulk write leaves the `#[lock_version]` column where it is.
@@ -2033,6 +2069,7 @@ impl<M: Clone, T> Clone for Changes<M, T> {
             skip_validation: self.skip_validation,
             contexts: self.contexts,
             no_touch: self.no_touch,
+            touch_rows: self.touch_rows,
             expect_lock: self.expect_lock,
             keep_lock: self.keep_lock,
             cascades: self.cascades.clone(),
@@ -2072,6 +2109,15 @@ impl<M: Model, T> Changes<M, T> {
     /// column only as a name).
     pub(crate) fn set_named(self, column: &'static str, bind: crate::types::Bind) -> Self {
         self.set(column, Node::Bind(bind))
+    }
+
+    /// Mark `column` as stored with `was` although the record in hand holds another value (a
+    /// `becomes!` from a row whose discriminator is NULL, which the target cannot hold): the
+    /// update writes the pending value and `attribute_change` reads `(was, pending)`.
+    pub(crate) fn stored_as(mut self, column: &'static str, was: crate::types::Bind) -> Self {
+        self.forced.retain(|(name, _)| *name != column);
+        self.forced.push((column, was));
+        self
     }
 
     /// Set the column to a bound value (`set_some`): the PATCH setter's single write
@@ -2199,6 +2245,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             skip_validation: false,
             contexts: 0,
             no_touch: false,
+            touch_rows: false,
             expect_lock: None,
             keep_lock: false,
             cascades: Vec::new(),
@@ -2392,7 +2439,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 (
                     *name,
                     match node {
-                        Node::Bind(bind) => Some(bind.clone()),
+                        // Rails `normalizes` runs on assignment: an assignment that normalizes to
+                        // the stored value is not a change (D1851).
+                        Node::Bind(bind) => Some(M::__normalize(name, bind.clone())),
                         _ => None,
                     },
                 )
@@ -2400,7 +2449,17 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         );
         for (name, was) in &self.forced {
             if !changes.iter().any(|c| c.column().name() == *name) {
-                changes.push(AttributeChange::new(name, was.clone(), Some(was.clone())));
+                // A forced column with a different value pending was stored as `was`.
+                let now = self
+                    .sets
+                    .iter()
+                    .find(|(set, _)| set == name)
+                    .and_then(|(_, node)| match node {
+                        Node::Bind(bind) => Some(bind.clone()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| was.clone());
+                changes.push(AttributeChange::new(name, was.clone(), Some(now)));
             }
         }
         changes
@@ -2709,6 +2768,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             None if M::LOCK_VERSION.is_some() => return Err(stale(&record)),
             _ => decode_returned::<M>(&rows)?,
         };
+        // A generated column is not refreshed by an update (Rails reads it again only on
+        // `reload`): the record keeps the value it was loaded with.
+        let stored = if M::COLUMNS.iter().any(|c| c.generated) {
+            let held: Vec<(&'static str, Bind)> = M::COLUMNS
+                .iter()
+                .zip(record.__binds())
+                .filter(|(c, _)| c.generated)
+                .map(|(c, bind)| (c.name, bind))
+                .collect();
+            stored.__with_binds(&held)
+        } else {
+            stored
+        };
         if M::TOUCHES && !no_touch {
             stored.__touch_parents(Some(&record), false, db).await?;
         }
@@ -2746,6 +2818,16 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
     ) && let (Some(x), Some(y)) = ((open.open)(x), (open.open)(y))
     {
         return x == y;
+    }
+    // An `Attr<T>` column: the type decides what a change is (`changed?`).
+    if let Some(changed) = M::COLUMNS
+        .iter()
+        .find(|c| c.name == name)
+        .and_then(|c| c.changed)
+        && !matches!(a, Bind::Null(_))
+        && !matches!(b, Bind::Null(_))
+    {
+        return !(changed.0)(b, a);
     }
     same_bind(a, b)
 }
@@ -2788,6 +2870,14 @@ impl<M: Writable> Changes<M, ManyRows> {
         self
     }
 
+    /// Also stamp every `#[timestamp(updated)]` column in this `update_all`: Rails
+    /// `update_columns(.., touch: true)`. `update_all` alone is a bare UPDATE.
+    #[must_use]
+    pub const fn touch(mut self) -> Self {
+        self.touch_rows = true;
+        self
+    }
+
     /// Kept for generated code: `update_all` always moves the `#[lock_version]` up by one,
     /// as Rails' does.
     #[doc(hidden)]
@@ -2804,6 +2894,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             skip_validation: false,
             contexts: 0,
             no_touch: false,
+            touch_rows: false,
             expect_lock: None,
             keep_lock: false,
             cascades: Vec::new(),
@@ -2812,8 +2903,10 @@ impl<M: Writable> Changes<M, ManyRows> {
         }
     }
 
-    /// One `UPDATE … WHERE`; returns the number of rows written. `updated_at` is set
-    /// too. With no setter called no statement is sent.
+    /// One `UPDATE … WHERE`; returns the number of rows written. Like Rails'
+    /// `Relation#update_all` it is a bare `UPDATE`: `updated_at` is not stamped (use
+    /// [`touch_all`](Self::touch_all), or set the column), and a `#[lock_version]` moves up
+    /// by one. With no setter called no statement is sent.
     pub async fn update_all<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,
@@ -2861,6 +2954,7 @@ impl<M: Writable> Changes<M, ManyRows> {
             target,
             no_touch,
             keep_lock,
+            touch_rows,
             ..
         } = self;
         let Target::Query(query) = target else {
@@ -2910,7 +3004,8 @@ impl<M: Writable> Changes<M, ManyRows> {
                 sets.push((column, Node::Bind(stamp_bind::<M>(column, moment))));
             }
         }
-        if !no_touch && M::RECORD_TIMESTAMPS {
+        // Rails `update_all` is a bare UPDATE (relation.rb:602-642): only `touch_all` stamps.
+        if (touch_only || touch_rows) && !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
@@ -3075,7 +3170,7 @@ const fn filtered(query: &SelectAst, operation: &'static str) -> Result<()> {
 }
 
 pub(crate) async fn delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
-    delete_mode::<M, E>(record, db, false, By::Detect).await
+    delete_mode::<M, E>(record, db, false, None).await
 }
 
 /// A delete a `dependent: :destroy` replace or clear makes: the `before_destroy` hooks see
@@ -3084,28 +3179,17 @@ pub(crate) async fn delete_record_by_association<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
 ) -> Result<()> {
-    delete_mode::<M, E>(record, db, false, By::Association).await
+    delete_mode::<M, E>(record, db, false, Some(true)).await
 }
 
 /// `force_delete`: a real `DELETE` on a `#[soft_delete]` model, and for its `dependent`
 /// children too (D215).
 pub(crate) async fn force_delete_record<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
-    delete_mode::<M, E>(record, db, true, By::Detect).await
+    delete_mode::<M, E>(record, db, true, None).await
 }
 
 /// The table name a force delete leaves in the transaction's `deleting` list, so the
 /// `dependent` cascade under it really deletes (D215).
-/// Whether a delete is `destroyed_by_association`: a `dependent` cascade says so, a direct call does not, and
-/// a call made while another record's delete runs is told apart by that (D392). A `belongs_to` dependent is
-/// run after the owner's own delete but Rails does not mark it (`belongs_to_association.rb`
-/// `handle_dependency` calls `target.send(:destroy)`).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum By {
-    Detect,
-    Association,
-    Direct,
-}
-
 const FORCING: &str = "\0force";
 
 /// Whether the cascade this executor runs belongs to a delete that removes rows for real:
@@ -3123,7 +3207,7 @@ async fn delete_mode<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
     force: bool,
-    assoc: By,
+    assoc: Option<bool>,
 ) -> Result<()> {
     match pool_of::<M, E>(db) {
         Some(pool) => {
@@ -3154,10 +3238,10 @@ async fn delete_in<M: Keyed, E: Executor>(
     record: &M,
     db: &E,
     force: bool,
-    assoc: By,
+    assoc: Option<bool>,
 ) -> Result<()> {
     let Some(rows) = db.__deleting() else {
-        return delete_body::<M, E>(record, db, force, assoc == By::Association).await;
+        return delete_body::<M, E>(record, db, force, assoc.unwrap_or(false)).await;
     };
     // A cascade that reaches a row this delete is already working on leaves it to the outer one.
     let id = (M::TABLE, format!("{:?}", record.key().to_bind()));
@@ -3170,11 +3254,8 @@ async fn delete_in<M: Keyed, E: Executor>(
     }
     // A delete that starts while another record's delete is running is a `dependent` one:
     // its `before_destroy` hooks see `destroyed_by_association()` (D392).
-    let by_association = match assoc {
-        By::Association => true,
-        By::Direct => false,
-        By::Detect => lock().iter().any(|(table, _)| *table != FORCING),
-    };
+    // `Some(_)` is the caller's word (a belongs_to `dependent` destroys its target as itself).
+    let by_association = assoc.unwrap_or_else(|| lock().iter().any(|(table, _)| *table != FORCING));
     lock().push(id);
     // A model that is not soft, or a forced delete, takes its `dependent` rows with it for
     // real; the marker stays while the cascade runs.
@@ -3224,6 +3305,18 @@ async fn delete_body<M: Keyed, E: Executor>(
             .await
             .map_err(not_destroyed)?;
     }
+    // Rails runs `dependent: :destroy` as a `before_destroy` callback at the place the association
+    // is declared, and the associations come first: the owner's own `before_destroy` callbacks see
+    // the dependents already gone (a halt then takes them back with the savepoint). A chain
+    // that wants its hooks first says so with `destroy_hooks_before_dependents` (D1925).
+    let hooks_first = M::__chain().is_some_and(callbacks::Chain::hooks_before_dependents);
+    if M::HOOKED && hooks_first {
+        if let Some(chain) = M::__chain() {
+            pending = chain
+                .begin_destroy(record, by_association)
+                .map_err(not_destroyed)?;
+        }
+    }
     // Rails skips the count for a parent being destroyed; here the parent's own version is
     // checked first, and its `DELETE` no longer names it, because its dependents' counts
     // down move it.
@@ -3235,41 +3328,22 @@ async fn delete_body<M: Keyed, E: Executor>(
             return Err(stale(record));
         }
     }
-    // The destroy callbacks stand in one list with the `dependent` relations (Rails registers each as a
-    // `before_destroy` where it is declared): the ones before the dependents' place, the dependents, the rest.
-    let chain = if M::HOOKED { M::__chain() } else { None };
-    let at = chain.map_or(0, |c| c.dependents_at());
-    if let Some(chain) = chain {
-        chain
-            .begin_destroy_part(record, by_association, &mut pending, 0, at)
-            .map_err(|e| {
-                chain.unwind_destroy(&mut pending);
-                not_destroyed(e)
-            })?;
-    }
     if M::DEPENDENTS {
         // Boxed: a cascade can come back to this model (`User` -> `Room` -> `User`), and an
         // async fn cannot contain itself.
         if let Err(error) = Box::pin(record.__dependents(db)).await {
-            if let Some(chain) = chain {
+            if let Some(chain) = M::__chain() {
                 chain.unwind_destroy(&mut pending);
             }
             return Err(error);
         }
     }
-    if let Some(chain) = chain {
-        chain
-            .begin_destroy_part(
-                record,
-                by_association,
-                &mut pending,
-                at,
-                chain.destroy_len(),
-            )
-            .map_err(|e| {
-                chain.unwind_destroy(&mut pending);
-                not_destroyed(e)
-            })?;
+    if M::HOOKED && !hooks_first {
+        if let Some(chain) = M::__chain() {
+            pending = chain
+                .begin_destroy(record, by_association)
+                .map_err(not_destroyed)?;
+        }
     }
     let statement = match soft {
         // A soft delete is one lock-checked `UPDATE`: the marker and `updated_at` take the

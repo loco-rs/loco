@@ -416,7 +416,10 @@ async fn postgres() -> Result<()> {
             Ok(())
         })
         .await;
-    assert!(matches!(refused, Err(Error::ReadOnly)), "{refused:?}");
+    assert!(
+        matches!(refused, Err(Error::ReadOnly { .. })),
+        "{refused:?}"
+    );
 
     // Inside a transaction: the level it has is fine, another is an error.
     db.transaction_with(

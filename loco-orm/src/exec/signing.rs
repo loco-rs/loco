@@ -226,7 +226,7 @@ impl MessageVerifier {
         if let Some(text) = inner.get("exp").and_then(serde_json::Value::as_str) {
             let expires =
                 chrono::DateTime::parse_from_rfc3339(text).map_err(|_| "invalid message")?;
-            if now > expires {
+            if now >= expires {
                 return Err("expired");
             }
         }

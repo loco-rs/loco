@@ -465,7 +465,7 @@ async fn every_orm_error_maps_to_a_status() {
             "internal_server_error",
         ),
         (
-            E::PoolTimeout,
+            E::PoolTimeout { .. },
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal_server_error",
         ),

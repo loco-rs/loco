@@ -162,7 +162,7 @@ async fn guide_through_counter_page(db: &Db, ddl: &[&str]) -> Result<()> {
     let missing = TuningPeg::new().create(db).await.unwrap_err();
     assert_eq!(
         missing.to_string(),
-        "Validation failed: pitch is not a number"
+        "Validation failed: Pitch is not a number"
     );
     let peg = TuningPeg::new().pitch(440.0).create(db).await?;
     assert_eq!(peg.pitch, Some(440.0));

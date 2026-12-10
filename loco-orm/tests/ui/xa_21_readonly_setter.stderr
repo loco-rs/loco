@@ -1,0 +1,12 @@
+error[E0599]: no method named `code` found for struct `ProductChanges<T>` in the current scope
+  --> tests/ui/xa_21_readonly_setter.rs:16:30
+   |
+ 5 | #[model]
+   | -------- method `code` not found for this struct
+...
+16 |     let _ = product.change().code("NEW");
+   |                              ^^^^ method not found in `ProductChanges<OneRow>`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `code`, perhaps you need to implement it:
+           candidate #1: `sqlx_core::error::DatabaseError`

@@ -137,17 +137,16 @@ index name is a configuration error. A table name is one identifier:
 ### 3.3 Associations and references
 
 `t.references("author_id", "authors")` adds the key column (`bigint`, or `uuid`
-with `.uuid()`), an index and a foreign key, and returns a `ReferenceBuilder`:
-`.null()`, `.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.deferrable()`,
-`.deferrable_immediate()`, `.name(..)` for the constraint, `.index(false)` to skip the index and
-`.foreign_key(false)` to skip the constraint (the column and its index stay).
-`OnDelete` is `Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`.
+with `.uuid()`) and an index, as Rails' `t.references` does, and returns a `ReferenceBuilder`:
+`.null()`, `.foreign_key(true)` to add the constraint to `authors(id)` (Rails `foreign_key: true`),
+`.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.deferrable()`,
+`.deferrable_immediate()`, `.name(..)` for the constraint, and `.index(false)` to skip the index.
+`OnDelete` is `Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`. The constraint
+options need `.foreign_key(true)`.
 
-**Differs from Rails.** Rails' `t.references` and `add_reference` add no foreign key
-unless given `foreign_key: true`. Loco adds one by default, because an integer column
-that names another table's rows should be checked by the database. Write
-`.foreign_key(false)` for Rails' default, for example a column that points into
-another database or one filled before its parent rows exist.
+As in Rails, `t.references` and `add_reference` add no foreign key unless given
+`foreign_key: true` (`ReferenceDefinition`'s `foreign_key: false`). Earlier loco-orm versions
+added one by default; write `.foreign_key(true)` to keep that schema.
 
 `t.morph("imageable")` adds `imageable_type` and `imageable_id` and an index on
 both, named `index_<table>_on_imageable` as in Rails. It returns a `MorphBuilder`:
@@ -327,7 +326,7 @@ s.add_foreign_key_to("books", "authors")
 s.change_table("books", |t| {
     t.remove_check("pages_positive", "pages > 0");
     t.remove_foreign_key_to("publishers");
-    t.remove_index("isbn").if_exists();
+    t.remove_index("isbn");
 });
 # }
 ```
@@ -343,9 +342,12 @@ table)` (Rails `t.remove_references` / `t.remove_belongs_to`: foreign key, index
 with so the inverse can put them back) and the three column changes of §3.8:
 `t.change(column, |c| …)` (with `.from(|c| …)` to make it reversible),
 `t.change_default(column, from, to)` and `t.change_null(column, nullable)` (with
-`.backfill(value)`). `t.remove_if_exists(name)` does nothing when the column is absent. A column added in the block has no
-`if_not_exists` (Rails raises `ArgumentError` for it inside `change_table`); write the conditional, as Rails
-suggests: `if !t.column_exists("slug") { t.string("slug").null(); }`. Removing a column that does not exist is an error on PostgreSQL (the database's own "no such column"); SQLite rebuilds the table and drops nothing, as Rails does. Each call is recorded as its own operation, in order
+`.backfill(value)`). Rails refuses `if_exists` / `if_not_exists` inside a `change_table` block
+(`Table#remove`, `#column`, `#index`, `#references`, `#foreign_key` raise "Option if_not_exists will be
+ignored"), and so does loco-orm: a column builder has no such method, and the option on an index, reference
+or foreign key made in a block is an error when the migration runs. Write Rails' conditional clause instead:
+`if t.column_exists("slug") { t.remove("slug"); }`. The `Schema` forms keep the options
+(`add_column_if_not_exists`, `remove_column_if_exists`, `add_index(..).if_not_exists()`). Removing a column that does not exist is an error on PostgreSQL (the database's own "no such column"); SQLite rebuilds the table and drops nothing, as Rails does. Each call is recorded as its own operation, in order
 (`s.operations()` lists them):
 
 ```rust
@@ -362,7 +364,7 @@ s.change_table("books", |t| {
     t.change_null("title", false).backfill("untitled".to_owned());
     t.remove_reference("editor_id", "editors");
     t.remove_timestamps().null();
-    t.references("shelf_id", "shelves").null().foreign_key(false);
+    t.references("shelf_id", "shelves").null();
     t.index(["author", "published_on"])
         .desc("published_on")
         .where_("published_on IS NOT NULL");
@@ -622,8 +624,8 @@ inverse is `RecordedOp::Irreversible(op)` (`is_irreversible()`; it is only ever 
 `t.remove("name")` shows which column it could not put back. The arguments are plain
 data: a `CreateTable` carries a `TableSpec` (its `ColumnSpec`s, with a `ColumnType`
 each, `IndexSpec`s, `ForeignKeySpec`s and `CheckSpec`s; `column(name)` finds one), and
-`add_reference` carries a `ReferenceSpec` whose `foreign_key` is `None` after
-`.foreign_key(false)`. `s.recorded()` returns a new `Vec` because builders are read
+`add_reference` carries a `ReferenceSpec` whose `foreign_key` is `None` unless
+`.foreign_key(true)` was given. `s.recorded()` returns a new `Vec` because builders are read
 when it is called; changing a `RecordedOp` changes nothing in the migration.
 
 ## 5. Running migrations
@@ -1125,3 +1127,26 @@ fn down(s: &mut Schema) {
     s.drop_range_type("floatrange", ColType::Double, Some("float8mi"), None);
 }
 ```
+
+## 528. `serial`, `ltree`, and a schema in an index name (XC, D1834)
+
+```rust,ignore
+s.create_table("things", |t| {
+    t.id();
+    t.serial("seq");          // seq serial NOT NULL        (Rails t.serial)
+    t.bigserial("big_seq");   // big_seq bigserial NOT NULL (Rails t.bigserial)
+    t.ltree("path").null();   // path ltree                 (needs the `ltree` extension)
+});
+s.remove_index("s.things", "name").name("s.things_idx"); // DROP INDEX "s"."things_idx"
+```
+
+`serial` / `bigserial` / `smallserial` and `ltree` are PostgreSQL only (`Error::Unsupported` on SQLite for the
+serials). `dump_schema` writes a serial column as `t.serial(..)` when its default draws from the sequence
+Postgres would have named (`<table>_<column>_seq`, Rails' `serial?`), and keeps a default that draws from any
+other sequence as `default_sql("nextval(..)")`, so a dump loads back into the same column. `remove_index`
+accepts a schema-qualified index name on PostgreSQL (Rails `remove_index "things", name: "s.things_Index"`): the
+schema moves onto an unqualified table, and one that differs from the table's own is an error (Rails'
+`ArgumentError`).
+
+`db.schema().table(..)` reports a PostgreSQL domain column under the domain's name (`sql_type = "custom_money"`) with
+its base type's kind, precision and scale (`Numeric`, 15, 2), which is Rails' `column.type == :decimal`.

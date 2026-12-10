@@ -45,7 +45,10 @@ async fn postgres_cursor_statements_pass_the_guard_but_a_write_does_not() {
             let refused = raw::execute("INSERT INTO xc_pw_ex (data) VALUES ('c')")
                 .run(&g)
                 .await;
-            assert!(matches!(refused, Err(Error::ReadOnly)), "{refused:?}");
+            assert!(
+                matches!(refused, Err(Error::ReadOnly { .. })),
+                "{refused:?}"
+            );
             Ok(())
         })
         .await;

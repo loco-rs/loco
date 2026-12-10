@@ -29,7 +29,7 @@ async fn run(url: &str, ddl: &[&str]) {
     let write = raw::execute("INSERT INTO xc_rr_items (name) VALUES ('x')")
         .run(&reading)
         .await;
-    assert!(matches!(write, Err(Error::ReadOnly)), "{write:?}");
+    assert!(matches!(write, Err(Error::ReadOnly { .. })), "{write:?}");
     let (n,): (i64,) = raw::query("SELECT count(*) FROM xc_rr_items")
         .one(&reading)
         .await

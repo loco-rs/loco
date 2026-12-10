@@ -205,6 +205,7 @@ fn bin_op(op: BinOp) -> Op {
         BinOp::Pg(op) => Op::Raw(op),
         // Rendered as a template, never as an operator.
         BinOp::AnyOf => Op::Raw("= ANY"),
+        BinOp::AllOf => Op::Raw("= ALL"),
     }
 }
 
@@ -225,7 +226,7 @@ pub(crate) fn prec<D: SqlDialect>(node: &Node) -> Prec {
         | Node::Star
         | Node::TableStar(_) => Prec::Custom,
         Node::Binary(_, BinOp::BitXor, _) if D::DIALECT == Dialect::Sqlite => Prec::Binary(Op::Sub),
-        Node::Binary(_, BinOp::AnyOf, _) => Prec::Custom,
+        Node::Binary(_, BinOp::AnyOf | BinOp::AllOf, _) => Prec::Custom,
         Node::Binary(_, op, _) => Prec::Binary(bin_op(*op)),
         Node::Not(_) => Prec::Unary,
         Node::IsNull(_) => Prec::Binary(Op::Is),
@@ -714,20 +715,24 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
             out.push_char('~');
             atom::<D, S>(inner, out)
         }
-        Node::Binary(_, BinOp::ArrayContains | BinOp::ArrayOverlaps | BinOp::AnyOf, _)
-            if dialect != Dialect::Postgres =>
-        {
-            Err(unsupported("array operators", dialect))
-        }
+        Node::Binary(
+            _,
+            BinOp::ArrayContains | BinOp::ArrayOverlaps | BinOp::AnyOf | BinOp::AllOf,
+            _,
+        ) if dialect != Dialect::Postgres => Err(unsupported("array operators", dialect)),
         Node::Binary(_, BinOp::Pg(_), _) if dialect != Dialect::Postgres => {
             Err(unsupported("PostgreSQL value-type operators", dialect))
         }
         Node::Binary(_, BinOp::JsonContains, _) if dialect != Dialect::Postgres => {
             Err(unsupported("jsonb containment", dialect))
         }
-        Node::Binary(value, BinOp::AnyOf, array) => {
+        Node::Binary(value, op @ (BinOp::AnyOf | BinOp::AllOf), array) => {
             atom::<D, S>(value, out)?;
-            out.push(" = ANY(");
+            out.push(if matches!(op, BinOp::AnyOf) {
+                " = ANY("
+            } else {
+                " = ALL("
+            });
             expr::<D, S>(array, out)?;
             out.push_char(')');
             Ok(())
@@ -1550,6 +1555,24 @@ fn function<D: SqlDialect, S: Sink>(func: Func, args: &[Node], out: &mut S) -> R
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+/// Rails `sanitize_sql_array`: the fragment's text with each bind written in place, unparenthesised.
+pub(crate) fn sanitize_fragment(text: &str, binds: &[Bind], dialect: Dialect) -> Result<String> {
+    fn go<D: SqlDialect>(text: &str, binds: &[Bind]) -> Result<String> {
+        let mut out = super::sql::Inline::<D>::sanitizing();
+        fragment(text, binds, &mut out)?;
+        let sql = out.finish()?;
+        Ok(sql
+            .strip_prefix('(')
+            .and_then(|s| s.strip_suffix(')'))
+            .unwrap_or(&sql)
+            .to_owned())
+    }
+    match dialect {
+        Dialect::Sqlite => go::<super::dialect::Sqlite>(text, binds),
+        Dialect::Postgres => go::<super::dialect::Postgres>(text, binds),
+    }
+}
 
 /// Write a raw fragment: each `?` outside a quoted string takes the next bind.
 fn fragment<S: Sink>(text: &str, binds: &[Bind], out: &mut S) -> R {

@@ -78,15 +78,24 @@ pub async fn post<E: Primary + InTransaction>(
             created: false,
         });
     }
-    let mut accts: BTreeMap<String, Account> = BTreeMap::new();
-    for (code, _) in legs {
-        if !accts.contains_key(*code) {
-            let a = Account::filter(Account::book_id.eq(book) & Account::code.eq(*code))
-                .first(tx)
-                .await?
-                .ok_or(PostError::Validation("account_missing"))?;
-            accts.insert((*code).to_string(), a);
-        }
+    // One read of every account the legs name (Rails reads the book's accounts once).
+    let codes: Vec<String> = {
+        let mut c: Vec<String> = legs.iter().map(|(code, _)| (*code).to_string()).collect();
+        c.sort();
+        c.dedup();
+        c
+    };
+    let mut accts: BTreeMap<String, Account> = Account::filter(
+        Account::book_id.eq(book)
+            & Account::code.in_list(codes.iter().map(String::as_str).collect::<Vec<_>>()),
+    )
+    .all(tx)
+    .await?
+    .into_iter()
+    .map(|a| (a.code.clone(), a))
+    .collect();
+    if legs.iter().any(|(code, _)| !accts.contains_key(*code)) {
+        return Err(PostError::Validation("account_missing"));
     }
     // unbalanced
     let mut per_ccy: BTreeMap<String, Decimal> = BTreeMap::new();
