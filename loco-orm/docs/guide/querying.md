@@ -8028,3 +8028,17 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
 of nesting into `ErrorKind::Decryption`. `tests/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
+
+## 480. Nested `while_preventing_writes(false)` (SR, D1650)
+
+Inside a `preventing_writes()` guard, Rails lets a nested `while_preventing_writes(false)` write again.
+Here the guard hands back the executor it wraps:
+
+```rust
+let guard = db.preventing_writes();
+Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
+Note::new().body("b").create(guard.allowing_writes()).await?; // lands
+```
+
+`allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
+everything sent through it. Test: `loco-orm/tests/sr_prevent_writes_nested.rs` (SQLite, Postgres).
