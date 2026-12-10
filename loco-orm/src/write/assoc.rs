@@ -1142,6 +1142,15 @@ where
             E: Executor,
         {
             let created = insert_in::<R::Target, E>(values, db).await;
+            // Rails `save` answers false for a failed validation or a halted callback (the old
+            // target still goes), and raises for the database's own refusal: the error is the
+            // caller's, and on Postgres the aborted transaction would answer any further read
+            // with `TransactionAborted` instead (D1841).
+            if let Err(e) = &created
+                && !matches!(e, Error::Validation(_) | Error::Aborted { .. })
+            {
+                return created;
+            }
             let keep = created.as_ref().ok().map(Keyed::key);
             let old: Vec<R::Target> = members::<R, E>(key, None, db)
                 .await?
@@ -1150,6 +1159,37 @@ where
                 .collect();
             remove_children::<R, E>(&one_hop::<R>(), &old, R::DEPENDENT, db).await?;
             created
+        }
+        let key = self.key();
+        in_tx!(db, run::<R, _>; &key, values)
+    }
+
+    /// Assign a new, unsaved target (`firm.account = Account.new(..)`): the current target leaves
+    /// as `dependent` says, *then* the new row is inserted with this owner's key. Rails' `replace`
+    /// removes the old target before it saves the new one (`has_one_association.rb`
+    /// `replace`: `remove_target!` then `record.save`), so a unique index on the key does not
+    /// refuse the swap, which [`create`](Self::create) (save first) would. The old target goes
+    /// even when the new row fails to save.
+    pub async fn set_new<E, N>(&self, new: N, db: &E) -> Result<R::Target>
+    where
+        E: Executor + Suits<<R::Target as Model>::Write>,
+        N: PartialRow<R::Target>,
+    {
+        report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
+        let values = self.build(new).values;
+        async fn run<R, E>(
+            key: &R::Key,
+            values: Vec<(&'static str, Bind)>,
+            db: &E,
+        ) -> Result<R::Target>
+        where
+            R: Owns,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            let old: Vec<R::Target> = members::<R, E>(key, None, db).await?;
+            remove_children::<R, E>(&one_hop::<R>(), &old, R::DEPENDENT, db).await?;
+            insert_in::<R::Target, E>(values, db).await
         }
         let key = self.key();
         in_tx!(db, run::<R, _>; &key, values)

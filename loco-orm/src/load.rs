@@ -1553,12 +1553,25 @@ pub(crate) fn chain_select_in(
     outer: Option<&'static str>,
 ) -> (SelectAst, Node) {
     let table = hops.last().map_or(target, |hop| hop.to_table);
-    let mut ast = SelectAst::new(table, columns);
-    // `names[j]` is the name the table link `j - 1` reaches goes by (link `j` starts from
-    // it): the target keeps its own name, an earlier visit of one table is read under an alias.
-    let mut names: Vec<&'static str> = vec![table; hops.len() + 1];
     let mut used: Vec<&'static str> = vec![table];
     used.extend(outer);
+    // A chain that ends in the outer row's own table (`Member.where.missing(:apprentices)`,
+    // Rails `members apprentices_members`) reads its target under an alias, so the outer
+    // reference keeps the table's own name (D1841, `self-join-alias`).
+    let target_name = if outer == Some(table) {
+        let alias = fresh_alias(table, &used);
+        used.push(alias);
+        alias
+    } else {
+        table
+    };
+    let mut ast = SelectAst::new(target_name, columns);
+    if target_name != table {
+        ast.from_table = Some(table);
+    }
+    // `names[j]` is the name the table link `j - 1` reaches goes by (link `j` starts from
+    // it): the target keeps its own name, an earlier visit of one table is read under an alias.
+    let mut names: Vec<&'static str> = vec![target_name; hops.len() + 1];
     for j in (1..hops.len()).rev() {
         let t = hops[j].from_table;
         names[j] = if used.contains(&t) {
@@ -1621,11 +1634,6 @@ pub(crate) fn chain_select_in(
             Ok(joins) => ast.joins.extend(joins),
             Err(why) => ast.pending = Some(why),
         }
-    }
-    if outer == Some(table) {
-        // The outer row and the target are one table: the target cannot be aliased, and the
-        // correlation would name the target instead of the outer row (GAPS-PP `self-join-alias`).
-        ast.pending = Some("a `through` relation that ends in its own table needs an alias");
     }
     let first = hops
         .first()
@@ -5338,6 +5346,18 @@ fn subquery_hops(hops: &[Hop], target: &'static str, filter: Option<Node>) -> Se
         ast.and_filter(eq_nodes(first, source));
     }
     if let Some(filter) = filter {
+        // The target of a self-referential chain is read under an alias (`chain_select_in`):
+        // a condition written against its table names the alias, not the outer row.
+        let filter = match ast.from_table {
+            Some(table) if table != ast.table => match filter.retable(table, ast.table) {
+                Some(filter) => filter,
+                None => {
+                    ast.pending = Some(ALIASED_SCOPE);
+                    filter
+                }
+            },
+            _ => filter,
+        };
         ast.and_filter(filter);
     }
     ast
