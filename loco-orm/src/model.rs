@@ -1515,7 +1515,7 @@ pub trait Record: Keyed {
         Changes::for_record(self).into()
     }
 
-    /// Delete this row.
+    /// Delete this row. Takes the record by value: copy its `id` first if you still need it.
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,

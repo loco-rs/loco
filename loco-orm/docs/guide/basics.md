@@ -1476,7 +1476,7 @@ match `Err(Error::Validation(errors))` to reach the `ValidationErrors`. A failed
 `Error::Validation(errors)`.
 
 *Inspecting errors.* The errors are values: `errors.on(Event::title)` the messages of one
-column (a list: `is_empty()`, `len()`, `first()`, `contains("..")`, `to_vec()`, and it iterates as `&str`), `errors.kinds_on(Event::title)` the typed kinds (`ErrorKind::TooShort { count: 3 }`),
+column (a list: `is_empty()`, `len()`, `first()`, `contains("..")`, `to_vec()`, `iter()`, and it also iterates by value as `&str`), `errors.kinds_on(Event::title)` the typed kinds (`ErrorKind::TooShort { count: 3 }`),
 `errors.full_messages()` the sentences (`"Title is too short (minimum is 3 characters)"`),
 `errors.iter()` every `(column, message)`, `errors.is_empty()`.
 

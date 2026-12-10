@@ -174,6 +174,7 @@ pub mod prelude {
     pub use crate::validate::Validator;
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
+    pub use crate::raw;
     pub use crate::{alias, db_enum, model, sti_enum};
 
     // Method carriers, imported unnamed.
