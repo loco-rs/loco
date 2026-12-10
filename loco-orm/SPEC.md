@@ -3644,3 +3644,4 @@ Callback order and reads (XI, D1925): `dependent: :destroy` children are destroy
 - XH D1914: `NotFound` / `MultipleRows` read as Rails (`Couldn't find Book with [WHERE ..]`, `Wanted only one Book`); `Query::{first_required, last_required, take_required}` are `first!`/`last!`/`take!`; `Model::find_many` returns a repeated key once.
 - XH D1914: `Query::sole` / `Query::find_sole_by` (Rails names); `one` is the deprecated name for `sole`.
 - XH D1918: `ValidationErrors::details_valued()` / `with_last_value`: `#[validate(unique)]` records the refused value (Rails `errors.details[:email]` `value:`).
+- D1932 (XB): `Error::Validation` displays as `RecordInvalid#message`: "Validation failed: " plus the full messages joined with ", " (was "validation failed: title can't be blank; ..."); guide §515.

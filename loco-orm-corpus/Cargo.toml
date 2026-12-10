@@ -245,6 +245,46 @@ name = "selfref"
 path = "apps/selfref/src/main.rs"
 
 [[bin]]
+name = "enumsx"
+path = "apps/enumsx/src/main.rs"
+
+[[bin]]
+name = "calcs"
+path = "apps/calcs/src/main.rs"
+
+[[bin]]
+name = "composedof"
+path = "apps/composedof/src/main.rs"
+
+[[bin]]
+name = "tenancy"
+path = "apps/tenancy/src/main.rs"
+
+[[bin]]
+name = "explain"
+path = "apps/explain/src/main.rs"
+
+[[bin]]
+name = "defaults"
+path = "apps/defaults/src/main.rs"
+
+[[bin]]
+name = "datetimes"
+path = "apps/datetimes/src/main.rs"
+
+[[bin]]
+name = "dupclone"
+path = "apps/dupclone/src/main.rs"
+
+[[bin]]
+name = "pagination"
+path = "apps/pagination/src/main.rs"
+
+[[bin]]
+name = "persistx"
+path = "apps/persistx/src/main.rs"
+
+[[bin]]
 name = "geodata"
 path = "apps/geodata/src/main.rs"
 
@@ -295,42 +335,6 @@ path = "apps/lifecycle/src/main.rs"
 [[bin]]
 name = "statements"
 path = "apps/statements/src/main.rs"
-
-[[bin]]
-name = "enumsx"
-path = "apps/enumsx/src/main.rs"
-
-[[bin]]
-name = "calcs"
-path = "apps/calcs/src/main.rs"
-
-[[bin]]
-name = "composedof"
-path = "apps/composedof/src/main.rs"
-
-[[bin]]
-name = "tenancy"
-path = "apps/tenancy/src/main.rs"
-
-[[bin]]
-name = "explain"
-path = "apps/explain/src/main.rs"
-
-[[bin]]
-name = "defaults"
-path = "apps/defaults/src/main.rs"
-
-[[bin]]
-name = "datetimes"
-path = "apps/datetimes/src/main.rs"
-
-[[bin]]
-name = "dupclone"
-path = "apps/dupclone/src/main.rs"
-
-[[bin]]
-name = "pagination"
-path = "apps/pagination/src/main.rs"
 
 [[bin]]
 name = "locks"
