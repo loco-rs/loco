@@ -1022,7 +1022,6 @@ let classics = Book::filter(Book::in_print() | Book::old()).count(db).await?;
 # Ok(()) }
 ```
 
-```rust
 A scope cannot share a name with a column: `Article::published` is already the column, so the
 scope for `published = true` is `Article::only_published()` (a scope named `published` is E0592
 "duplicate definitions").
@@ -1037,11 +1036,7 @@ impl Article {
 }
 ```
 
-> Not yet implemented — planned (deferred: query-scope).
-```rust,ignore
 ```rust
-> Not yet implemented — planned (deferred: query-scope).
-```rust,ignore
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # fn in_print() -> Cond<Book> { Book::out_of_print.eq(false) }
 # fn recent(q: Query<Book>) -> Query<Book> { q.order_by(Book::created_at.desc()).limit(20) }
