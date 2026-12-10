@@ -10,9 +10,9 @@
     clippy::panic
 )]
 
+mod api;
 mod cipher;
 mod common;
-mod api;
 mod contexts;
 mod keys;
 mod models;

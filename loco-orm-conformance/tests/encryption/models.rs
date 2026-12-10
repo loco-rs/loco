@@ -24,7 +24,9 @@ pub fn lenient() -> &'static Encryptor {
 
 static BODY_PROVIDER: OnceLock<DerivedSecretKeyProvider> = OnceLock::new();
 fn body_provider() -> &'static DerivedSecretKeyProvider {
-    BODY_PROVIDER.get_or_init(|| DerivedSecretKeyProvider::new(&["my post body secret!"], super::common::SALT))
+    BODY_PROVIDER.get_or_init(|| {
+        DerivedSecretKeyProvider::new(&["my post body secret!"], super::common::SALT)
+    })
 }
 
 pub struct Plain;
@@ -96,7 +98,11 @@ impl Scheme for DetDown {
 pub struct Auth;
 impl Scheme for Auth {
     fn previous() -> &'static [loco_orm::encryption::Previous] {
-        &[loco_orm::encryption::Previous { encryptor: lenient, deterministic: true, downcase: false }]
+        &[loco_orm::encryption::Previous {
+            encryptor: lenient,
+            deterministic: true,
+            downcase: false,
+        }]
     }
     fn encryptor() -> &'static Encryptor {
         lenient()
