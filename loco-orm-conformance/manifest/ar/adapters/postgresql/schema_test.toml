@@ -263,7 +263,9 @@ area = "adapters"
 ruby = "test_raise_on_unquoted_schema_name"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "na(R17)"
+decision = "D1808"
+tags = ["d1808:was:deferred(pg-schema-qualified)"]
 
 [[test]]
 id = "adapters__postgresql__schema__test_without_schema_search_path"
