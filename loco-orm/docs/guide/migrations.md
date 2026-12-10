@@ -367,8 +367,9 @@ takes the column's definition so it can be put back), `s.rename_column`,
 database being migrated, so a migration can be re-run safely. Inside a block they also
 see the block's own earlier `column`, `remove`, `rename`, `index`, `remove_index`, `timestamps`, `references` and `morph` (and their removals).
 They answer `false` where there is no database (`Migrator::plan`, `recorded`, catalog
-replay), a table created by the same migration is not yet live, and `s.column_exists` does not see
-earlier operations of the same migration. The body is recorded twice (once to learn which tables it
+replay), every probe also sees what the migration did earlier (tables made, dropped or renamed;
+columns and indexes added, removed or renamed), as in Rails where each operation runs at
+once. Operations restricted with `s.on(..)` are not counted. The body is recorded twice (once to learn which tables it
 asks about), so keep it free of side effects.
 
 ```rust

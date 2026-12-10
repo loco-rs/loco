@@ -1506,6 +1506,8 @@ pub struct TableBuilder {
     errors: Vec<String>,
     key_prefix: PrimaryKeyPrefix,
     probe: Probe,
+    /// What the migration recorded before this block (probes see its effects).
+    prior: Vec<Op>,
 }
 
 impl TableBuilder {
@@ -1515,7 +1517,7 @@ impl TableBuilder {
     /// once; so do `timestamps`, `references` and `morph` (and their removals).
     #[must_use]
     pub fn column_exists(&self, column: &str) -> bool {
-        let mut set = self.probe.columns(&self.name).unwrap_or_default();
+        let mut set = self.base().map(|b| b.columns).unwrap_or_default();
         for item in &self.items {
             match item {
                 TableItem::Column(i) => {
@@ -1561,12 +1563,26 @@ impl TableBuilder {
         set.contains(column)
     }
 
+    /// The table as the live schema has it, after the operations recorded before this block.
+    fn base(&self) -> Option<super::probe::TableState> {
+        let probe = &self.probe;
+        super::probe::effect(
+            &self.name,
+            |t| {
+                let columns = probe.columns(t)?;
+                let indexes = probe.indexes(t)?;
+                Some(super::probe::TableState { columns, indexes })
+            },
+            &self.prior,
+        )
+    }
+
     /// `change_table` only: Rails `t.index_exists?(columns)`; see
     /// [`TableBuilder::column_exists`]. Indexes added or removed above this call count.
     #[must_use]
     pub fn index_exists(&self, columns: impl Columns) -> bool {
         let wanted = columns.__columns();
-        let mut list = self.probe.indexes(&self.name).unwrap_or_default();
+        let mut list = self.base().map(|b| b.indexes).unwrap_or_default();
         for item in &self.items {
             match item {
                 TableItem::Index(i) => list.push(self.indexes[*i].def.columns.clone()),
@@ -1623,6 +1639,7 @@ impl TableBuilder {
             items: Vec::new(),
             errors: Vec::new(),
             probe: Probe::default(),
+            prior: Vec::new(),
         }
     }
 
@@ -3091,9 +3108,8 @@ impl Schema {
     /// table the migration itself creates, which the live read cannot know yet.
     #[must_use]
     pub fn column_exists(&self, table: &str, column: &str) -> bool {
-        self.probe
-            .columns(table)
-            .is_some_and(|columns| columns.contains(column))
+        self.table_state(table)
+            .is_some_and(|state| state.columns.contains(column))
     }
 
     /// Rails `index_exists?(table, columns)`: an index on exactly these columns; see
@@ -3101,9 +3117,25 @@ impl Schema {
     #[must_use]
     pub fn index_exists(&self, table: &str, columns: impl Columns) -> bool {
         let wanted = columns.__columns();
-        self.probe
-            .indexes(table)
-            .is_some_and(|indexes| indexes.contains(&wanted))
+        self.table_state(table)
+            .is_some_and(|state| state.indexes.contains(&wanted))
+    }
+
+    /// The table as the live schema has it, with what this migration recorded so far done
+    /// to it (D2013): tables made, dropped or renamed, columns and indexes added, removed
+    /// or renamed.
+    fn table_state(&self, table: &str) -> Option<super::probe::TableState> {
+        let (ops, _) = self.finish();
+        let probe = &self.probe;
+        super::probe::effect(
+            table,
+            |t| {
+                let columns = probe.columns(t)?;
+                let indexes = probe.indexes(t)?;
+                Some(super::probe::TableState { columns, indexes })
+            },
+            &ops,
+        )
     }
 
     /// An empty recording.
@@ -3351,6 +3383,7 @@ impl Schema {
     pub fn change_table(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, true);
         t.probe = self.probe.clone();
+        t.prior = self.finish().0;
         f(&mut t);
         for op in t.change_ops(&mut self.errors) {
             self.push(op);
@@ -3365,6 +3398,7 @@ impl Schema {
     pub fn change_table_bulk(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
         let mut t = TableBuilder::new(name, true);
         t.probe = self.probe.clone();
+        t.prior = self.finish().0;
         f(&mut t);
         let ops = t.change_ops(&mut self.errors);
         let recorded = RecordedOp::ChangeTable {

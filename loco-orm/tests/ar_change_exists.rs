@@ -173,3 +173,67 @@ async fn a_block_sees_its_own_timestamps_references_and_morphs() {
         assert_eq!(seen[what], want, "{what}: {seen:?}");
     }
 }
+
+/// A later probe sees what earlier operations of the same migration did, as in Rails
+/// where each runs at once (D2013).
+fn sequence(s: &mut Schema) {
+    note("tags before", s.column_exists("tags", "name"));
+    s.create_table("tags", |t| {
+        t.id();
+        t.string("name");
+        t.index("name");
+    });
+    note("tags name", s.column_exists("tags", "name"));
+    note("tags name index", s.index_exists("tags", "name"));
+    note("tags colour before", s.column_exists("tags", "colour"));
+    s.add_column("tags", "colour", |c| {
+        c.string().null();
+    });
+    note("tags colour after add", s.column_exists("tags", "colour"));
+    s.change_table("tags", |t| {
+        note("block sees colour", t.column_exists("colour"));
+        note("block sees name index", t.index_exists("name"));
+        t.remove_index("name");
+        note("block name index removed", t.index_exists("name"));
+    });
+    note("schema name index removed", s.index_exists("tags", "name"));
+    s.rename_column("tags", "colour", "color");
+    note("colour renamed away", s.column_exists("tags", "colour"));
+    note("color renamed in", s.column_exists("tags", "color"));
+    s.rename_table("tags", "labels");
+    note("tags renamed away", s.column_exists("tags", "name"));
+    note("labels has color", s.column_exists("labels", "color"));
+    s.drop_table("labels");
+    note("labels dropped", s.column_exists("labels", "color"));
+}
+
+#[tokio::test]
+async fn a_later_probe_sees_the_earlier_operations_of_its_migration() {
+    for db in dbs("ar_change_exists_seq").await {
+        answers();
+        Migrator::new(&db, two(F(base), F(sequence)))
+            .up()
+            .await
+            .unwrap();
+        let seen = answers();
+        let d = db.dialect();
+        for (what, want) in [
+            ("tags before", false),
+            ("tags name", true),
+            ("tags name index", true),
+            ("tags colour before", false),
+            ("tags colour after add", true),
+            ("block sees colour", true),
+            ("block sees name index", true),
+            ("block name index removed", false),
+            ("schema name index removed", false),
+            ("colour renamed away", false),
+            ("color renamed in", true),
+            ("tags renamed away", false),
+            ("labels has color", true),
+            ("labels dropped", false),
+        ] {
+            assert_eq!(seen[what], want, "{d:?} {what}: {seen:?}");
+        }
+    }
+}

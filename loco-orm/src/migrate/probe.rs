@@ -78,3 +78,101 @@ impl Probe {
         self.with_table(table, |t| t.map(|t| t.indexes.clone()))
     }
 }
+
+/// What `ops` (a migration's operations so far, names not yet affixed) do to `table`,
+/// starting from `seed`, the live table (`None`: there is none). Only the effects a probe
+/// can ask about: the table existing, its columns and its indexes (D2013). Operations
+/// restricted to one dialect are skipped, since the dialect is not known while recording.
+pub(super) fn effect(
+    table: &str,
+    seed: impl Fn(&str) -> Option<TableState>,
+    ops: &[super::schema::Op],
+) -> Option<TableState> {
+    fold(table, &seed, ops)
+}
+
+fn fold(
+    table: &str,
+    seed: &dyn Fn(&str) -> Option<TableState>,
+    ops: &[super::schema::Op],
+) -> Option<TableState> {
+    let mut state = seed(table);
+    for (at, op) in ops.iter().enumerate() {
+        if op.only.is_some() {
+            continue;
+        }
+        for step in &op.steps {
+            step_effect(table, seed, &ops[..at], step, &mut state);
+        }
+    }
+    state
+}
+
+fn step_effect(
+    table: &str,
+    seed: &dyn Fn(&str) -> Option<TableState>,
+    before: &[super::schema::Op],
+    step: &crate::migrate::DdlOp,
+    state: &mut Option<TableState>,
+) {
+    use crate::migrate::DdlOp as D;
+    match step {
+        D::CreateTable { def, indexes, cond } if def.name == table => {
+            if !(cond.skip && state.is_some()) {
+                *state = Some(TableState {
+                    columns: def.columns.iter().map(|c| c.name.clone()).collect(),
+                    indexes: indexes.iter().map(|i| i.columns.clone()).collect(),
+                });
+            }
+        }
+        D::DropTable { name, .. } | D::DropTableCascade { name } if name == table => *state = None,
+        D::RenameTable { from, to } if from == table => {
+            let _ = to;
+            *state = None;
+        }
+        D::RenameTable { from, to } if to == table => *state = fold(from, seed, before),
+        D::AddColumn {
+            table: t, column, ..
+        } if t == table => {
+            if let Some(s) = state {
+                s.columns.insert(column.name.clone());
+            }
+        }
+        D::RemoveColumn { table: t, name, .. } if t == table => {
+            if let Some(s) = state {
+                s.columns.remove(name);
+                s.indexes.retain(|columns| !columns.contains(name));
+            }
+        }
+        D::RenameColumn { table: t, from, to } if t == table => {
+            if let Some(s) = state {
+                if s.columns.remove(from) {
+                    s.columns.insert(to.clone());
+                }
+                for columns in &mut s.indexes {
+                    for column in columns.iter_mut().filter(|c| *c == from) {
+                        column.clone_from(to);
+                    }
+                }
+            }
+        }
+        D::AddIndex(i) if i.table == table => {
+            if let Some(s) = state {
+                s.indexes.push(i.columns.clone());
+            }
+        }
+        D::RemoveIndex(i) if i.table == table => {
+            if let Some(s) = state {
+                if let Some(at) = s.indexes.iter().position(|c| *c == i.columns) {
+                    s.indexes.remove(at);
+                }
+            }
+        }
+        D::Bulk { ops, .. } => {
+            for inner in ops {
+                step_effect(table, seed, before, inner, state);
+            }
+        }
+        _ => {}
+    }
+}

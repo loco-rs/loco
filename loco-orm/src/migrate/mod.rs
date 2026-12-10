@@ -202,6 +202,9 @@ impl Entry {
         let mut live = std::collections::BTreeMap::new();
         for table in wanted {
             let columns = reader.columns(&table).await?;
+            if columns.is_empty() {
+                continue; // no such table
+            }
             let indexes = reader.indexes(&table).await?;
             live.insert(
                 table,
