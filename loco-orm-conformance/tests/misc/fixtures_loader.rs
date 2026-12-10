@@ -110,7 +110,9 @@ async fn fixtures__test_binary_in_fixtures() {
     let tx = cx.tx().await;
     use loco_orm_conformance::fixtures::binaries;
     let flowers = Binary::find(Id::new(binaries::FLOWERS), &tx).await.unwrap();
-    let helper = Binary::find(Id::new(binaries::BINARY_HELPER), &tx).await.unwrap();
+    let helper = Binary::find(Id::new(binaries::BINARY_HELPER), &tx)
+        .await
+        .unwrap();
     check("L596", &flowers.data);
     check("L597", &helper.data);
 }
