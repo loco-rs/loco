@@ -12,6 +12,7 @@ ruby = "test_use_transactional_tests_defaults_to_true"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_use_transactional_tests_can_be_overridden"
@@ -21,6 +22,7 @@ ruby = "test_use_transactional_tests_can_be_overridden"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_inclusion_runs_active_record_fixtures_load_hook"
@@ -30,6 +32,7 @@ ruby = "test_inclusion_runs_active_record_fixtures_load_hook"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_methods"
@@ -39,6 +42,7 @@ ruby = "test_doesnt_rely_on_active_support_test_case_specific_methods"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_run_successfully"
@@ -48,6 +52,7 @@ ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_teardown_shared_connection_pool_disconnects_pool_configs_for_removed_roles"
@@ -57,6 +62,7 @@ ruby = "test_teardown_shared_connection_pool_disconnects_pool_configs_for_remove
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_transactional_tests_per_db_explicitly_disabled"
@@ -66,6 +72,7 @@ ruby = "test_transactional_tests_per_db_explicitly_disabled"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_run_successfully_2"
@@ -75,6 +82,7 @@ ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_transactional_tests_per_db_explicitly_enabled"
@@ -84,6 +92,7 @@ ruby = "test_transactional_tests_per_db_explicitly_enabled"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_run_successfully_3"
@@ -93,6 +102,7 @@ ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_transactional_tests_per_db_default_enabled"
@@ -102,6 +112,7 @@ ruby = "test_transactional_tests_per_db_default_enabled"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_run_successfully_4"
@@ -111,6 +122,7 @@ ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_transactional_tests_per_db_default_disabled"
@@ -120,6 +132,7 @@ ruby = "test_transactional_tests_per_db_default_disabled"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
 
 [[test]]
 id = "test_fixtures__test_run_successfully_5"
@@ -129,3 +142,4 @@ ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
+decision = "D2706"
