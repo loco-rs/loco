@@ -3256,6 +3256,28 @@ where
     M: Keyed + Writable,
     E: Executor + Suits<M::Write>,
 {
+    // Rails wraps `touch` in a transaction, so a hooked model's `before_commit` and
+    // `after_commit` run at its commit, after `after_touch` (`transactions.rb` `touch`).
+    if M::HOOKED
+        && let Some(pool) = db.__pool()
+    {
+        return pool
+            .transaction(async |tx| touch_inner::<M, _>(record, named, time, tx).await)
+            .await;
+    }
+    touch_inner::<M, E>(record, named, time, db).await
+}
+
+async fn touch_inner<M, E>(
+    record: &M,
+    named: Vec<&'static str>,
+    time: Option<Timestamp>,
+    db: &E,
+) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor,
+{
     if db.__no_touch(M::TABLE) {
         return Ok(record.clone());
     }
@@ -3300,10 +3322,10 @@ where
     }
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
-        defer_settled::<M, E>(&stored, Op::Update, db)?;
         if let Some(chain) = M::__chain() {
             chain.__touched(&stored)?;
         }
+        defer_settled::<M, E>(&stored, Op::Update, db)?;
     }
     Ok(stored)
 }

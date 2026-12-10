@@ -2512,3 +2512,4 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1839 | XC | Rails-parity audit of D1-D799: habtm `replace` repeated target linked per occurrence (Rails has_many through); 30 s/5 s default PG timeouts reported (owner ruling) | decisions/D1839.md |
 | D1843 | XC | corpus app `marketplace` (decimal precision/rounding, 22 steps, 0 differences on SQLite and PG) | decisions/D1843.md |
 | D1845 | XC | corpus app `bulkops` (19 steps): upsert with a custom `.set` no longer stamps `updated_at` (Rails raw update SQL); 4 expected update_all stamping diffs until D1835 | decisions/D1845.md |
+| D1848 | XC | corpus app `callbacks` (18 steps): touch now runs in a transaction (after_touch, before_commit, after_commit order); around after half on inner halt needs a Finish signature change (reported) | decisions/D1848.md |

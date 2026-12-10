@@ -144,6 +144,10 @@ name = "bulkops"
 path = "apps/bulkops/src/main.rs"
 
 [[bin]]
+name = "callbacks"
+path = "apps/callbacks/src/main.rs"
+
+[[bin]]
 name = "stockroom"
 path = "apps/stockroom/src/main.rs"
 
