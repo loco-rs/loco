@@ -540,3 +540,7 @@ path = "apps/txcallbacksx2/src/main.rs"
 [[bin]]
 name = "stinames"
 path = "apps/stinames/src/main.rs"
+
+[[bin]]
+name = "scopingx"
+path = "apps/scopingx/src/main.rs"
