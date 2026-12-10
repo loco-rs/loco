@@ -1688,18 +1688,18 @@ impl TableBuilder {
     }
 
     /// `change_table` only: Rails `t.check_constraint_exists?(name: ..)`; `name` is the
-    /// one given to `t.check(..)` (the table's `ck_<table>_` prefix is added here).
+    /// one given to `t.check(..)`, verbatim (an unnamed check is `chk_rails_<hash>`).
     #[must_use]
     pub fn check_constraint_exists(&self, name: &str) -> bool {
-        let wanted = check_name(&self.name, name);
+        let wanted = check_name(&self.name, name, None);
         let mut list = self.base().map(|b| b.checks).unwrap_or_default();
         for item in &self.items {
             match item {
-                TableItem::Check(n, _) | TableItem::CheckNotValid(n, _) => {
-                    list.push(check_name(&self.name, n));
+                TableItem::Check(n, sql) | TableItem::CheckNotValid(n, sql) => {
+                    list.push(check_name(&self.name, n, Some(sql)));
                 }
-                TableItem::RemoveCheck(n, _) => {
-                    let gone = check_name(&self.name, n);
+                TableItem::RemoveCheck(n, sql) => {
+                    let gone = check_name(&self.name, n, Some(sql));
                     list.retain(|c| *c != gone);
                 }
                 _ => {}
