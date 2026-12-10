@@ -14501,3 +14501,43 @@ On SQLite a `Time` column is stored as Rails writes it, `2000-01-01 12:34:56.789
 An aggregate over a limited relation follows Rails: `limit(n)` for n above zero still aggregates every row, but `limit(0)` or any `offset` leaves no row, so `sum` is zero and `maximum`, `minimum` and `average` are `None`. `count` is different: it counts the limited relation (a subquery). Keyset pages are an ordinary `filter(id.gt(last)).order_by(id).limit(n)`; `in_batches(of)` takes `.start`, `.finish` and `.order(BatchOrder::Desc)`, and a limit on the query bounds the total.
 
 A failed validation displays as Rails' `RecordInvalid#message`: `Validation failed: Title can't be blank, Title is too short (minimum is 3 characters)` (the full messages joined with `, `). `save(validate: false)` and `update_attribute` are `.skip_validation()` on the changeset (callbacks still run, every pending change is written); `toggle!` is that with the flag flipped; `increment!`/`decrement!` are `counters([id]).add(col, n)` (no callbacks, `updated_at` only with `.touch()` or `.touch_columns(..)`). Saving a changeset with no change sends no statement.
+
+## 520. Numericality options and the order of validation errors (XF, D1850)
+
+`numericality(..)` takes Rails' options: `greater_than`, `greater_than_or_equal_to`, `equal_to`, `less_than`,
+`less_than_or_equal_to`, `other_than`, `odd`, `even`, `only_integer`, `allow_nil` and `message = ".."`. Each
+failing option adds its own error, in the order written, with Rails' error type (`greater_than`, `less_than`,
+`equal_to`, `other_than`, `odd`, `even`, `not_an_integer`) and text (`Age must be greater than 17`). `allow_nil`
+skips a `None`; without it a NULL is `not_a_number`.
+
+```rust,ignore
+#[validate(numericality(greater_than = 17, less_than = 120, allow_nil))]
+pub age: Option<i32>,
+```
+
+Errors are listed in declaration order, as Rails lists them: a `unique` failure appears where its rule stands among
+the other rules of the model, not after all of them. `errors.details()` and `errors.full_messages()` therefore
+match Rails' `errors.details` and `errors.full_messages` entry for entry. A `belongs_to(.., required)` whose key is
+implicit (`owner_id`) is checked; its error type is `blank` and its text `must exist`, as Rails' `required`
+(`validates_presence_of`, `message: :required`).
+
+`loco-orm/tests/xf_validations.rs` runs this page on SQLite and Postgres.
+
+## 521. Another stored text for a variant: `#[also("..")]` (XF, D1872)
+
+Rails maps a stored `type` to a class with `find_sti_class`, so a table can hold names the class family no longer writes (`Legacy` rows that are cars).
+A `#[db_enum]` variant takes `#[also("Legacy")]` (any number of them): that text reads as the variant and is never written. A subtype's query
+still filters on the primary text only, as Rails' `type IN (sti_name, ..)` does.
+
+```rust,ignore
+#[db_enum]
+pub enum Kind {
+    #[stored("Car")]
+    #[also("Legacy")]
+    Car,
+    #[stored("Lorry")]
+    Truck,
+}
+```
+
+`loco-orm/tests/xf_db_enum_also.rs` runs this page on SQLite and Postgres.
