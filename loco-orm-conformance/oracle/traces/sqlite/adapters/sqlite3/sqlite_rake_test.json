@@ -1,0 +1,807 @@
+{
+  "file": "test/cases/adapters/sqlite3/sqlite_rake_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBCharsetTest#test_db_retrieves_charset",
+      "class": "ActiveRecord::SqliteDBCharsetTest",
+      "name": "test_db_retrieves_charset",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 142,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBCollationTest#test_db_retrieves_collation",
+      "class": "ActiveRecord::SqliteDBCollationTest",
+      "name": "test_db_retrieves_collation",
+      "line": 159,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "NoMethodError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "NoMethodError",
+            "message": "undefined method `collation' for #<ActiveRecord::ConnectionAdapters::SQLite3Adapter:0x00007efff936d710>"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.message"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBCreateTest#test_db_checks_database_exists",
+      "class": "ActiveRecord::SqliteDBCreateTest",
+      "name": "test_db_checks_database_exists",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 24,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBCreateTest#test_db_create_establishes_a_connection",
+      "class": "ActiveRecord::SqliteDBCreateTest",
+      "name": "test_db_create_establishes_a_connection",
+      "line": 55,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            {
+              ":adapter": "sqlite3",
+              ":database": "db_create.sqlite3"
+            }
+          ],
+          "value": [
+            {
+              ":adapter": "sqlite3",
+              ":database": "db_create.sqlite3"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBCreateTest#test_db_create_when_file_exists",
+      "class": "ActiveRecord::SqliteDBCreateTest",
+      "name": "test_db_create_when_file_exists",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 40,
+          "expected": "Database 'db_create.sqlite3' already exists\n",
+          "value": "Database 'db_create.sqlite3' already exists\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBCreateTest#test_db_create_with_error_prints_message",
+      "class": "ActiveRecord::SqliteDBCreateTest",
+      "name": "test_db_create_with_error_prints_message",
+      "line": 64,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 65,
+          "expected": {
+            "args": [
+              {
+                "__class": "Exception"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "Exception",
+            "message": "Exception"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 65,
+          "expected": "Couldn't create 'db_create.sqlite3' database. Please check your configuration.",
+          "value": "Exception\nCouldn't create 'db_create.sqlite3' database. Please check your configuration.\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 10
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBCreateTest#test_db_create_with_file_does_nothing",
+      "class": "ActiveRecord::SqliteDBCreateTest",
+      "name": "test_db_create_with_file_does_nothing",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 48,
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBCreateTest#test_when_db_created_successfully_outputs_info_to_stdout",
+      "class": "ActiveRecord::SqliteDBCreateTest",
+      "name": "test_when_db_created_successfully_outputs_info_to_stdout",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 32,
+          "expected": "Created database 'db_create.sqlite3'\n",
+          "value": "Created database 'db_create.sqlite3'\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBDropTest#test_checks_db_dir_is_absolute",
+      "class": "ActiveRecord::SqliteDBDropTest",
+      "name": "test_checks_db_dir_is_absolute",
+      "line": 94,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBDropTest#test_generates_absolute_path_with_given_root",
+      "class": "ActiveRecord::SqliteDBDropTest",
+      "name": "test_generates_absolute_path_with_given_root",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBDropTest#test_removes_file_with_absolute_path",
+      "class": "ActiveRecord::SqliteDBDropTest",
+      "name": "test_removes_file_with_absolute_path",
+      "line": 100,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 101,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBDropTest#test_removes_file_with_relative_path",
+      "class": "ActiveRecord::SqliteDBDropTest",
+      "name": "test_removes_file_with_relative_path",
+      "line": 114,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 116,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 115,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteDBDropTest#test_when_db_dropped_successfully_outputs_info_to_stdout",
+      "class": "ActiveRecord::SqliteDBDropTest",
+      "name": "test_when_db_dropped_successfully_outputs_info_to_stdout",
+      "line": 122,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 123,
+          "expected": "Dropped database 'db_create.sqlite3'\n",
+          "value": "Dropped database 'db_create.sqlite3'\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteStructureDumpTest#test_structure_dump",
+      "class": "ActiveRecord::SqliteStructureDumpTest",
+      "name": "test_structure_dump",
+      "line": 178,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 183,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 184,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 185,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "CREATE TABLE foo"
+          },
+          "value": "CREATE TABLE bar(id INTEGER);\nCREATE TABLE foo(id INTEGER);\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 30
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 186,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "CREATE TABLE bar"
+          },
+          "value": "CREATE TABLE bar(id INTEGER);\nCREATE TABLE foo(id INTEGER);\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteStructureDumpTest#test_structure_dump_execution_fails",
+      "class": "ActiveRecord::SqliteStructureDumpTest",
+      "name": "test_structure_dump_execution_fails",
+      "line": 211,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 220,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 214,
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "failed to execute:\nsqlite3 --noop db_create.sqlite3 .schema --nosys\n\nPlease check the output above for any errors and make sure that `sqlite3` is installed in your PATH and has proper permissions.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 225,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 214,
+          "expected": "failed to execute:",
+          "value": "failed to execute:\nsqlite3 --noop db_create.sqlite3 .schema --nosys\n\nPlease check the output above for any errors and make sure that `sqlite3` is installed in your PATH and has proper permissions.\n\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 214,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteStructureDumpTest#test_structure_dump_with_ignore_tables",
+      "class": "ActiveRecord::SqliteStructureDumpTest",
+      "name": "test_structure_dump_with_ignore_tables",
+      "line": 192,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 200,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 201,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 203,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "bar"
+          },
+          "value": "CREATE TABLE bar(id INTEGER);\nCREATE TABLE foo(id INTEGER);\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 13
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "prefix_foo"
+          },
+          "value": "CREATE TABLE bar(id INTEGER);\nCREATE TABLE foo(id INTEGER);\n",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "prefix_foo",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "ignored_foo"
+          },
+          "value": "CREATE TABLE bar(id INTEGER);\nCREATE TABLE foo(id INTEGER);\n",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "ignored_foo",
+                "options": 0
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/sqlite_rake_test.rb::ActiveRecord::SqliteStructureLoadTest#test_structure_load",
+      "class": "ActiveRecord::SqliteStructureLoadTest",
+      "name": "test_structure_load",
+      "line": 251,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 257,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

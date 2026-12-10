@@ -155,7 +155,7 @@ area = "adapters"
 ruby = "test_multi_dimensional_with_strings"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_with_empty_strings"
@@ -173,7 +173,7 @@ area = "adapters"
 ruby = "test_with_multi_dimensional_empty_strings"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_with_arbitrary_whitespace"
@@ -182,7 +182,7 @@ area = "adapters"
 ruby = "test_with_arbitrary_whitespace"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_multi_dimensional_with_integers"
@@ -191,7 +191,7 @@ area = "adapters"
 ruby = "test_multi_dimensional_with_integers"
 class = "PostgresqlArrayTest"
 kind = "def"
-status = "deferred(oracle-trace)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__array__test_strings_with_quotes"
