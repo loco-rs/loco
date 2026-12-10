@@ -103,7 +103,7 @@ Polling has stopped: the 10-min pace watch is deleted. Verify 117 was stopped at
 | SA | 52c54e497 | |
 | AG | fd09ac885 | D1373-D1374 adapter_test audit (supersedes 3f00a8221) |
 | AR | 17ebeed63 (KPI12 FC 1154/1701), 0cac6be71, 0bf420227 (stack: 854abdabd, 3dadb2885, bd7422dda, 58c9d4757, 6adaa7b10, 6bb5422a3, d6fedcfac; D2019-D2024) | D2016 adapter alias registry, D2017 change-table audit, D2018 generated/collation audit (docs) (supersedes 519cfffcb) |
-| BE | 9b4801528 (D2063-D2066, ui 1.98 + clippy + lib clean), c25bc53e5, 8e9c09c7e, e48194f87 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b, 1fa511823, 21f547310, a239624d3; includes HP 526fecaf3) | D1985-D1990, D2030-D2031, D2060-D2062 |
+| BE | eb68e4066 (D2063-D2067), 9b4801528, c25bc53e5, 8e9c09c7e, e48194f87 (stack: 53b57e81b, 1a4f067ec, 4483c5632, 8a9e2800b, 1fa511823, 21f547310, a239624d3; includes HP 526fecaf3) | D1985-D1990, D2030-D2031, D2060-D2062 |
 | HP | 526fecaf3 (now inside BE a239624d3) | D1178 SQLite live-reflected rebuild (supersedes a75770cac); rf_reflect_roundtrip fails on base too |
 | CB | 7663beebb | |
 | AH | 46b97ba60 (stack: 3c6516bee, 9698c6795, 7ee9a37a9, c01866016, b384c3c69, 9fdfb43d9, 229a73f2a; D2050-D2055; probes 5bf67b6af) | |
