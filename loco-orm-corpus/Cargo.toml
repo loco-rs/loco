@@ -174,3 +174,7 @@ path = "apps/txn/src/main.rs"
 [[bin]]
 name = "shards"
 path = "apps/shards/src/main.rs"
+
+[[bin]]
+name = "querycache"
+path = "apps/querycache/src/main.rs"

@@ -243,6 +243,39 @@ impl Hooks {
         self.note_prepared(statement.sql.as_str());
     }
 
+    /// Rails `schema_cache.dump_to`: what the pool has read of the schema, as JSON text (the
+    /// unique indexes and column defaults per table).
+    pub fn dump_schema_cache(&self) -> String {
+        let indexes: std::collections::BTreeMap<String, Vec<Vec<String>>> = {
+            let map = self.index_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            map.iter().map(|(t, v)| (t.clone(), v.as_ref().clone())).collect()
+        };
+        let defaults: std::collections::BTreeMap<String, Vec<(String, String)>> = {
+            let map = self.default_cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            map.iter().map(|(t, v)| (t.clone(), v.as_ref().clone())).collect()
+        };
+        serde_json::json!({"indexes": indexes, "defaults": defaults}).to_string()
+    }
+
+    /// Rails `schema_cache` loaded from a dump: the tables in `text` are answered without reading
+    /// the database.
+    pub fn load_schema_cache(&self, text: &str) -> Result<()> {
+        #[derive(serde::Deserialize)]
+        struct Dump {
+            indexes: std::collections::BTreeMap<String, Vec<Vec<String>>>,
+            defaults: std::collections::BTreeMap<String, Vec<(String, String)>>,
+        }
+        let dump: Dump = serde_json::from_str(text)
+            .map_err(|e| Error::Configuration(format!("schema cache: {e}")))?;
+        for (table, indexes) in dump.indexes {
+            self.store_indexes(&table, Arc::new(indexes));
+        }
+        for (table, defaults) in dump.defaults {
+            self.store_defaults(&table, Arc::new(defaults));
+        }
+        Ok(())
+    }
+
     /// Rails' `schema_cache.clear!`.
     pub fn clear_schema_cache(&self) {
         match self.default_cache.lock() {

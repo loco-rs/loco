@@ -1876,6 +1876,24 @@ impl Db {
         self.inner.pool.clear_copy_types();
     }
 
+    /// Rails `schema_cache.dump_to`: the schema this pool has read for itself (the unique indexes
+    /// a validation checks and the column defaults `unsaved` reads) as JSON text, to keep in a
+    /// file and hand to [`Db::load_schema_cache`] at boot.
+    #[must_use]
+    pub fn dump_schema_cache(&self) -> String {
+        self.inner.hooks.dump_schema_cache()
+    }
+
+    /// Rails `schema_cache` loaded from a dump (`config.active_record.schema_cache_path`): the
+    /// tables in `text` are answered from it, so the first write to each sends no reflection
+    /// statement.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `text` is not a dump.
+    pub fn load_schema_cache(&self, text: &str) -> Result<()> {
+        self.inner.hooks.load_schema_cache(text)
+    }
+
     /// Rails' `connection.prepared_statements`: whether this pool prepares and caches the
     /// statements it sends (`false` after `ConnectOptions::prepared_statements(false)`).
     #[must_use]
