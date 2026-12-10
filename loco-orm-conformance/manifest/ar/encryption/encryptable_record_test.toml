@@ -209,7 +209,9 @@ area = "encryption"
 ruby = "test_won't_change_the_encoding_of_strings"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R17)"
+decision = "D1801"
+tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__encryptable_record__test_by_default_it_s_case_sensitive"
@@ -308,7 +310,8 @@ area = "encryption"
 ruby = "test_validate_column_sizes"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R15)"
+tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__encryptable_record__test_track_previous_changes_properly_for_encrypted_attributes"
@@ -326,7 +329,9 @@ area = "encryption"
 ruby = "test_forces_UTF-8_encoding_for_deterministic_attributes_by_default"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R17)"
+decision = "D1801"
+tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__encryptable_record__test_forces_encoding_for_deterministic_attributes_based_on_the_configured_option"
@@ -335,7 +340,9 @@ area = "encryption"
 ruby = "test_forces_encoding_for_deterministic_attributes_based_on_the_configured_option"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R17)"
+decision = "D1801"
+tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__encryptable_record__test_forced_encoding_for_deterministic_attributes_will_replace_invalid_characters"
@@ -344,7 +351,9 @@ area = "encryption"
 ruby = "test_forced_encoding_for_deterministic_attributes_will_replace_invalid_characters"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R17)"
+decision = "D1801"
+tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__encryptable_record__test_forced_encoding_for_deterministic_attributes_can_be_disabled"
@@ -353,7 +362,9 @@ area = "encryption"
 ruby = "test_forced_encoding_for_deterministic_attributes_can_be_disabled"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "deferred(encryption)"
+status = "na(R17)"
+decision = "D1801"
+tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]
 id = "encryption__encryptable_record__test_support_encrypted_attributes_defined_on_columns_with_default_values"
