@@ -197,7 +197,8 @@ pub mod prelude {
     };
     pub use crate::password::{password, SecurePassword as _};
     pub use crate::pg::{
-        GeometricOps as _, HstoreEdit as _, HstoreOps as _, NetOps as _, RangeOps as _,
+        GeometricOps as _, HstoreEdit as _, HstoreOps as _, MacOps as _, NetFuncs as _,
+        NetOps as _, RangeOps as _, TsqueryOps as _, TsvectorOps as _,
     };
     pub use crate::present::Attributes as _;
     pub use crate::query::{Composed as _, InQuery as _, TableAlias as _};

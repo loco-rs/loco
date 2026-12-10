@@ -8080,3 +8080,19 @@ Article::doc.set_weight(TsWeight::A)   // 'bird':1A
 Queries combine with `.and(..)`, `.or(..)`, `.negate()`; a `Tsquery` value is parsed as is, with no
 stemming, and a `Tsquery` column reads back in the server's own text form (`'a' & 'b'`). Document
 helpers: `concat`, `strip`, `lexeme_count`. The configuration name is a bound `regconfig`.
+
+## 322. Network addresses: `inet`, `cidr`, `macaddr` (CO, D1604)
+
+`Inet`, `Cidr` and `MacAddr` read, write and migrate as typed values (`t.inet`, `t.cidr`,
+`t.macaddr`). The predicates and functions are PostgreSQL only; SQLite returns `Unsupported`.
+
+```rust,ignore
+Host::query().filter(Host::ip.within(cidr("10.0.0.0/8")));        // <<=  (a cidr works on an inet column)
+Host::query().filter(Host::net.strictly_within(cidr("10.0.0.0/8"))); // <<
+Host::query().filter(Host::ip.family().eq(6i32));
+Host::query().select((Host::ip.network(), Host::ip.broadcast(), Host::ip.set_masklen(24i32)));
+Host::query().filter(Host::ip.plus(1i64).eq(next));               // address arithmetic
+Host::query().filter(Host::mac.trunc().eq(vendor_prefix));        // macaddr
+```
+
+Integer arguments are typed, so write `1i64` and `24i32`.

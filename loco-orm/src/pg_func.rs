@@ -56,6 +56,18 @@ fn op<X: IntoExpr, V: Operand<X, X::Type>>(left: X, op: &'static str, right: V) 
     )
 }
 
+/// Like [`op`], the right side of another type than the left (an `inet` against a `cidr`).
+fn op_as<X: IntoExpr, T, V: Operand<Expr<X::Scope, T, X::Null>, T>>(
+    left: X,
+    op: &'static str,
+    right: V,
+) -> Cond<V::Out> {
+    Cond::from_node(
+        left.into_node()
+            .binary(BinOp::Pg(op), right.operand_node().0),
+    )
+}
+
 /// A range type and its element.
 #[doc(hidden)]
 pub trait RangeType: SqlType {
@@ -306,19 +318,173 @@ where
     Self::Type: NetType,
 {
     /// `self <<= network`: this address lies in the network (or is it).
-    fn within<V: Operand<Self, Self::Type>>(self, network: V) -> Cond<V::Out> {
-        op(self, "<<=", network)
+    fn within<T: NetType, V: Operand<Expr<Self::Scope, T, Self::Null>, T>>(
+        self,
+        network: V,
+    ) -> Cond<V::Out> {
+        op_as(self, "<<=", network)
     }
     /// `self >>= other`: this network holds the address or network (or is it).
-    fn holds<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, ">>=", other)
+    fn holds<T: NetType, V: Operand<Expr<Self::Scope, T, Self::Null>, T>>(
+        self,
+        other: V,
+    ) -> Cond<V::Out> {
+        op_as(self, ">>=", other)
     }
     /// `self && other`: either holds the other.
-    fn overlaps<V: Operand<Self, Self::Type>>(self, other: V) -> Cond<V::Out> {
-        op(self, "&&", other)
+    fn overlaps<T: NetType, V: Operand<Expr<Self::Scope, T, Self::Null>, T>>(
+        self,
+        other: V,
+    ) -> Cond<V::Out> {
+        op_as(self, "&&", other)
     }
 }
 impl<X: IntoExpr> NetOps for X where X::Type: NetType {}
+
+/// Functions and arithmetic of an `inet` or `cidr` expression. PostgreSQL only.
+pub trait NetFuncs: IntoExpr
+where
+    Self::Type: NetType,
+{
+    /// `self << network`: strictly inside the network (not equal to it).
+    fn strictly_within<T: NetType, V: Operand<Expr<Self::Scope, T, Self::Null>, T>>(
+        self,
+        network: V,
+    ) -> Cond<V::Out> {
+        op_as(self, "<<", network)
+    }
+    /// `self >> other`: strictly holds the address or network (not equal to it).
+    fn strictly_holds<T: NetType, V: Operand<Expr<Self::Scope, T, Self::Null>, T>>(
+        self,
+        other: V,
+    ) -> Cond<V::Out> {
+        op_as(self, ">>", other)
+    }
+    /// `family(self)`: 4 or 6.
+    fn family(self) -> Expr<Self::Scope, i32, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("family"), vec![self.into_node()]))
+    }
+    /// `masklen(self)`: the prefix length.
+    fn masklen(self) -> Expr<Self::Scope, i32, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("masklen"), vec![self.into_node()]))
+    }
+    /// `host(self)`: the address as text, without the prefix length.
+    fn host_text(self) -> Expr<Self::Scope, String, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("host"), vec![self.into_node()]))
+    }
+    /// `abbrev(self)`: the short text form.
+    fn abbrev(self) -> Expr<Self::Scope, String, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("abbrev"), vec![self.into_node()]))
+    }
+    /// `network(self)`: the network this address lies in, as a `cidr`.
+    fn network(self) -> Expr<Self::Scope, Cidr, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("network"), vec![self.into_node()]))
+    }
+    /// `netmask(self)`.
+    fn netmask(self) -> Expr<Self::Scope, Inet, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("netmask"), vec![self.into_node()]))
+    }
+    /// `hostmask(self)`.
+    fn hostmask(self) -> Expr<Self::Scope, Inet, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("hostmask"), vec![self.into_node()]))
+    }
+    /// `broadcast(self)`: the broadcast address of the network.
+    fn broadcast(self) -> Expr<Self::Scope, Inet, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("broadcast"), vec![self.into_node()]))
+    }
+    /// `set_masklen(self, bits)`: the same address under a new prefix length.
+    fn set_masklen<V: Operand<Expr<Self::Scope, i32, Self::Null>, i32>>(
+        self,
+        bits: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(
+            Func::Pg("set_masklen"),
+            vec![self.into_node(), bits.operand_node().0],
+        ))
+    }
+    /// `self & mask`: bitwise AND of two addresses.
+    fn bit_and<T: NetType, V: Operand<Expr<Self::Scope, T, Self::Null>, T>>(
+        self,
+        mask: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("&"), mask.operand_node().0),
+        )
+    }
+    /// `self | mask`: bitwise OR of two addresses.
+    fn bit_or<T: NetType, V: Operand<Expr<Self::Scope, T, Self::Null>, T>>(
+        self,
+        mask: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("|"), mask.operand_node().0),
+        )
+    }
+    /// `self + n`: the address `n` steps up.
+    fn plus<V: Operand<Expr<Self::Scope, i64, Self::Null>, i64>>(
+        self,
+        n: V,
+    ) -> Expr<V::Out, Inet, Self::Null> {
+        Expr::from_node(self.into_node().binary(BinOp::Pg("+"), n.operand_node().0))
+    }
+    /// `self - n`: the address `n` steps down.
+    fn minus<V: Operand<Expr<Self::Scope, i64, Self::Null>, i64>>(
+        self,
+        n: V,
+    ) -> Expr<V::Out, Inet, Self::Null> {
+        Expr::from_node(self.into_node().binary(BinOp::Pg("-"), n.operand_node().0))
+    }
+    /// `self - other`: how many addresses apart the two are.
+    fn diff<T: NetType, V: Operand<Expr<Self::Scope, T, Self::Null>, T>>(
+        self,
+        other: V,
+    ) -> Expr<V::Out, i64, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("-"), other.operand_node().0),
+        )
+    }
+}
+impl<X: IntoExpr> NetFuncs for X where X::Type: NetType {}
+
+#[doc(hidden)]
+pub trait MacType: SqlType {}
+impl MacType for MacAddr {}
+
+/// Functions of a `macaddr` expression. PostgreSQL only.
+pub trait MacOps: IntoExpr
+where
+    Self::Type: MacType,
+{
+    /// `trunc(self)`: the last three bytes set to zero (the manufacturer prefix).
+    fn trunc(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("trunc"), vec![self.into_node()]))
+    }
+    /// `self & mask`.
+    fn bit_and<V: Operand<Self, Self::Type>>(
+        self,
+        mask: V,
+    ) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("&"), mask.operand_node().0),
+        )
+    }
+    /// `self | mask`.
+    fn bit_or<V: Operand<Self, Self::Type>>(self, mask: V) -> Expr<V::Out, Self::Type, Self::Null> {
+        Expr::from_node(
+            self.into_node()
+                .binary(BinOp::Pg("|"), mask.operand_node().0),
+        )
+    }
+    /// `~ self`: every bit flipped.
+    fn bit_not(self) -> Expr<Self::Scope, Self::Type, Self::Null> {
+        Expr::from_node(Node::Func(Func::Pg("~"), vec![self.into_node()]))
+    }
+}
+impl<X: IntoExpr> MacOps for X where X::Type: MacType {}
 
 /// `SUM(money)` is `money`.
 impl crate::expr::Summable for Money {
