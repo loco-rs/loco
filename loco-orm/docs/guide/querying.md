@@ -14402,3 +14402,23 @@ impl Callbacks for Project {
 A destroy queues its own `after_commit` / `after_rollback` before the ones of the records it destroys with it, as Rails does
 (the parent joins the transaction when its destroy starts), so `parent.commit` runs before `child.commit`.
 `tests/xe_callback_order.rs` runs it on SQLite and PostgreSQL; the corpus app `workflow` runs the same shapes against ActiveRecord.
+
+## 520. `create_or_find_by` and a failed validation (XE, D1893)
+
+Rails' `create_or_find_by` is `transaction(requires_new: true) { create(attributes) } rescue RecordNotUnique { find_by!(attributes) }`.
+Only the database's unique violation reads the row back. A model whose `#[validate(unique)]` already says `taken` never reaches the INSERT:
+Rails' `create` returns the invalid record (`create_or_find_by!` raises `RecordInvalid`), and Loco returns the validation error, the
+same one `create` returns, with no row read back. `find_or_create_by` reads first, so it finds the existing row before any validation.
+
+```rust,ignore
+// Tag validates `unique` on `name`, and the table has a unique index on it.
+let refused = Tag::query().create_or_find_by(Tag::name.eq("rust"), Tag::new(), db).await;
+assert!(refused.unwrap_err().validation().is_some());      // Rails: an invalid, unsaved Tag
+// A model with only the index: the INSERT fails and the row is read back.
+let (user, created) = User::query().create_or_find_by(User::email.eq("a@x.io"), User::new().name("Dup"), db).await?;
+```
+
+`Select::exactly_one` is Rails' `select(..).one?` (counts at most two rows), next to `many` and `is_empty`. A column that has a database
+default shows that default on an unsaved row in Rails (`User.new.logins` is 0); Loco does not read the schema, so the model says it with
+`#[column(default, initial = zero)]`. `tests/xe_find_create.rs` runs the validation and index forms on SQLite and PostgreSQL; the corpus
+app `findcreate` diffs 16 steps against ActiveRecord.

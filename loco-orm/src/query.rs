@@ -3255,6 +3255,13 @@ impl<S, T> Select<S, T> {
         Ok(count_rows::<E>(self.ast, db).await? > 1)
     }
 
+    /// Whether this select returns exactly one row (Rails `select(..).one?`): counts at most
+    /// two.
+    pub async fn exactly_one<E: Executor>(mut self, db: &E) -> Result<bool> {
+        self.ast.cap(2);
+        Ok(count_rows::<E>(self.ast, db).await? == 1)
+    }
+
     /// Whether this select returns a row (Rails `select(..).group(..).exists?`): the
     /// select is kept as it is, grouping, `HAVING`, window and offset included, and
     /// only the first row is asked for.
@@ -3671,7 +3678,10 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// [`Query::find_or_create_by`] is not. The insert runs in a savepoint when the
     /// executor is a transaction, so the failed insert leaves it usable. The read back is
     /// `rewhere(condition)` and `take` (no implicit order); it takes no row lock, where Rails'
-    /// `take!` locks the row inside a transaction. A missing row is `Error::NotFound`.
+    /// `take!` locks the row inside a transaction. A missing row is `Error::NotFound`. A failed
+    /// validation (a `unique` rule included) is the insert's own error and is returned as it
+    /// is: Rails' `create` hands back the invalid record without raising, so no row is read
+    /// back (D1893).
     pub async fn create_or_find_by<E, N, C, I>(
         self,
         condition: C,
@@ -3719,7 +3729,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         };
         match outcome {
             Ok(made) => Ok((made, true)),
-            Err(error) if error.is_unique_violation() || taken(&error) => {
+            Err(error) if error.is_unique_violation() => {
                 // `take!`: no implicit order, and no row lock is taken (Rails locks the row when
                 // a transaction is open).
                 match reread.take(db).await? {
@@ -3730,15 +3740,6 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
             Err(error) => Err(error),
         }
     }
-}
-
-/// Whether a validation error is a failed `unique` rule.
-fn taken(error: &Error) -> bool {
-    error.validation().is_some_and(|errors| {
-        errors
-            .details()
-            .any(|(_, kind, _)| *kind == crate::error::ErrorKind::Taken)
-    })
 }
 
 /// An executor that may run a write of `M`: the pool (which opens a transaction when

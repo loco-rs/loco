@@ -180,3 +180,8 @@ fn app_migrations() {
 fn app_whereassoc() {
     app("whereassoc", true);
 }
+
+#[test]
+fn app_findcreate() {
+    app("findcreate", true);
+}

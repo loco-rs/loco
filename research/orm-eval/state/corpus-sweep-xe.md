@@ -97,3 +97,8 @@ index renames, the redo of a reverted migration: all equal to ActiveRecord on Po
 3. SQLite DDL: `loco_len_*` / `loco_range_*` CHECKs on every sized or integer column, `real` for `float`, `decimal(10, 2)`
    spacing, default literals `1` / `0` for `TRUE` / `0.0`, `bigint` for a reference column where Rails writes `integer`.
 Items 2 and 3 are design decisions older than this unit; item 1 is a plain divergence.
+
+## findcreate (D1893)
+
+findcreate: 16 steps, 0 differences (SQLite and PostgreSQL). One Loco divergence fixed: `create_or_find_by` / `find_or_create_by` read the row back
+after a failed `unique` validation, where Rails returns the invalid record (`xe_find_create.rs`, guide §520). `Select::exactly_one` added.
