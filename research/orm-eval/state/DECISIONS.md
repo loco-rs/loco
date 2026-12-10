@@ -4,6 +4,7 @@ Numbered decisions with rationale. Seeded from PLAN.md §0 and §0A; every API c
 
 | # | Decision | Reason |
 |---|---|---|
+| D1969 | coord | layers.py: `multiparameter` module ranked 6 (XC, D2214) | decisions/D1969.md |
 | D1968 | coord | mappings: ActiveRecord::MultiparameterAssignmentErrors = Error::MultiparameterAssignment (XC multiparameter rows) | decisions/D1968.md |
 | D1967 | coord | layers.py: `inspect` module ranked 6 (recorded after XM changed it in a merge commit) | decisions/D1967.md |
 | D2711 | XH | five database_selector resolver rows ported through `DatabaseSelector` + `Registry`; D2708's ConnectionNotDefined lines checked | decisions/D2711.md |
