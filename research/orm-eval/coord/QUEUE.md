@@ -36,7 +36,7 @@ free decision number (STATE.json next_decision) per new item. Keep all ten busy 
 24. [CLAIMED XA 14:59, D1862] Corpus app "advquery": with/with_recursive CTEs, subqueries in where/from, group/having/count by multiple columns, pluck/pick/ids, find_each/find_in_batches order + cursor, explain output shape.
 25. [CLAIMED XG 15:06, D1864] Corpus app "txn": nested transactions (requires_new, joinable: false), after_commit/after_rollback ordering across nesting, rollback via raise ActiveRecord::Rollback, isolation levels, transaction callbacks on touch.
 26. [CLAIMED XF 15:02, D1863] Corpus app "encrypt": encrypts (non-deterministic/deterministic, ignore_case, downcase), key rotation (previous keys), querying encrypted columns, unencrypted-data support; coordinate with XF EXPECTED_DIFF SC15.
-27. Corpus app "cpk": composite primary keys (query_constraints, find with array ids, associations over composite FKs, update/destroy by cpk, cpk in insert_all/upsert_all).
+27. [CLAIMED XA 15:14, D1866] Corpus app "cpk": composite primary keys (query_constraints, find with array ids, associations over composite FKs, update/destroy by cpk, cpk in insert_all/upsert_all).
 28. [CLAIMED XF 15:07, D1865] Corpus app "dirty": changes/changed?/attribute_was/saved_changes/previous_changes/will_save_change_to/saved_change_to after save/reload/rollback, restore_attributes, partial updates (only changed columns in UPDATE).
 29. Corpus app "shards": connected_to(shard:), horizontal sharding config, shard swapping with roles, prohibit_shard_swapping.
 30. Corpus app "tokens": has_secure_password (+ authenticate_by), has_secure_token, signed_id/find_signed, generates_token_for/find_by_token_for with expiry and invalidation on attribute change.
