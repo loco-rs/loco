@@ -412,3 +412,505 @@ async fn adapters__postgresql__schema__test_ignore_nil_schema_search_path() {
     let db = Db::connect_with(ConnectOptions::new(&url).schema_search_path(&[])).await;
     check_holds("L379", db.is_ok());
 }
+
+// ---- models on qualified tables --------------------------------------------------------
+
+async fn thing1(db: &Db) -> Result<()> {
+    Thing1::new()
+        .id(1)
+        .name(Some("thing1".to_owned()))
+        .email(Some("thing1@localhost".to_owned()))
+        .create(db)
+        .await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_where_with_qualified_schema_name() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    thing1(m.db()).await.unwrap_or_else(|e| panic!("create: {e}"));
+    let names: Vec<String> = Thing1::query()
+        .filter(Thing1::name.eq("thing1"))
+        .all(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("where: {e}"))
+        .into_iter()
+        .filter_map(|t| t.name)
+        .collect();
+    check("L329", &names);
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_pluck_with_qualified_schema_name() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    thing1(m.db()).await.unwrap_or_else(|e| panic!("create: {e}"));
+    let names: Vec<Option<String>> = Thing1::query()
+        .select(Thing1::name)
+        .all(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("pluck: {e}"));
+    check("L334", &names.into_iter().flatten().collect::<Vec<_>>());
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_classes_with_qualified_schema_name() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let db = m.db();
+    macro_rules! counts {
+        ($l:expr) => {{
+            let c = (
+                Thing1::query().count(db).await.unwrap_or(-1),
+                Thing2::query().count(db).await.unwrap_or(-1),
+                Thing3::query().count(db).await.unwrap_or(-1),
+                Thing4::query().count(db).await.unwrap_or(-1),
+            );
+            check(&format!("L{}", $l), &c.0);
+            check(&format!("L{}", $l + 1), &c.1);
+            check(&format!("L{}", $l + 2), &c.2);
+            check(&format!("L{}", $l + 3), &c.3);
+        }};
+    }
+    counts!(338);
+    thing1(db).await.unwrap_or_else(|e| panic!("create: {e}"));
+    counts!(344);
+    Thing2::new()
+        .id(1)
+        .name(Some("thing1".to_owned()))
+        .email(Some("thing1@localhost".to_owned()))
+        .create(db)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    counts!(350);
+    Thing3::new()
+        .id(1)
+        .name(Some("thing1".to_owned()))
+        .email(Some("thing1@localhost".to_owned()))
+        .create(db)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    counts!(356);
+    Thing4::new()
+        .id(1)
+        .name(Some("thing1".to_owned()))
+        .email(Some("thing1@localhost".to_owned()))
+        .create(db)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    counts!(362);
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_prepared_statements_with_multiple_schemas() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    for schema in ["test_schema", "test_schema2"] {
+        let db = with_path(&[schema]).await;
+        Thing5::new()
+            .id(1)
+            .name(Some(format!("thing inside {schema}")))
+            .email(Some("thing1@localhost".to_owned()))
+            .create(&db)
+            .await
+            .unwrap_or_else(|e| panic!("create: {e}"));
+    }
+    for schema in ["test_schema", "test_schema2"] {
+        let db = with_path(&[schema]).await;
+        check("L522", &Thing5::query().count(&db).await.unwrap_or(-1));
+    }
+    teardown(&m).await;
+}
+
+// ---- statements ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_raise_wrapped_exception_on_bad_prepare() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    // `exec_query "select * from developers where id = ?"`: `?` is not a PostgreSQL placeholder.
+    let r = raw::select_all("select * from developers where id = ?")
+        .bind(1_i64)
+        .run(m.db())
+        .await;
+    check_err("L237", &r);
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_schema_change_with_prepared_stmt() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| {
+        s.create_table("developers", |t| {
+            t.id();
+            t.string("name").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("developers: {e}"));
+    let db = m.db();
+    let first = raw::select_all("select * from developers where id = $1")
+        .bind(1_i64)
+        .run(db)
+        .await;
+    let alter = raw::execute("alter table developers add column zomg int")
+        .run(db)
+        .await;
+    let again = raw::select_all("select * from developers where id = $1")
+        .bind(1_i64)
+        .run(db)
+        .await;
+    check_holds("L245", first.is_ok() && alter.is_ok() && again.is_ok());
+    // `pass`: the test reached its end after the alter.
+    check("L251", &alter.is_ok());
+    teardown(&m).await;
+}
+
+// ---- indexes, keys, renames --------------------------------------------------------------
+
+/// `with_schema_search_path(SCHEMA_NAME)`: the schema, then the scratch schema that holds
+/// `schema_migrations`.
+fn on_path(s: &mut loco_orm::migrate::Schema) {
+    s.set_schema_search_path(&["test_schema", &format!("mig_p{}", std::process::id())]);
+}
+
+/// Back to the scratch schema alone: the session keeps a `SET search_path`, and the runner
+/// finds `schema_migrations` through it.
+fn off_path(s: &mut loco_orm::migrate::Schema) {
+    s.set_schema_search_path(&[&format!("mig_p{}", std::process::id())]);
+}
+
+async fn upper_index(m: &Mig) {
+    m.execute("CREATE INDEX \"things_Index\" ON test_schema.things (name)")
+        .await
+        .unwrap_or_else(|e| panic!("index: {e}"));
+}
+
+async fn make_measurements_index(m: &Mig) {
+    m.execute("CREATE INDEX \"measurements_Index\" ON test_schema.measurements (logdate, city_id)")
+        .await
+        .unwrap_or_else(|e| panic!("index: {e}"));
+}
+
+async fn partitioned(m: &Mig) {
+    m.execute(
+        "CREATE TABLE test_schema.\"measurements\" (city_id integer not null, logdate date not null) \
+         PARTITION BY LIST (city_id)",
+    )
+    .await
+    .unwrap_or_else(|e| panic!("partitioned: {e}"));
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_with_uppercase_index_name() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    upper_index(&m).await;
+    let first = m
+        .apply(|s| {
+            on_path(s);
+            s.remove_index("things", "name").name("things_Index");
+            off_path(s);
+        })
+        .await;
+    check_holds("L430", first.is_ok());
+    partitioned(&m).await;
+    m.execute("CREATE INDEX \"measurements_Index\" ON test_schema.measurements (logdate, city_id)")
+        .await
+        .unwrap_or_else(|e| panic!("index: {e}"));
+    let second = m
+        .apply(|s| {
+            on_path(s);
+            s.remove_index("measurements", ["logdate", "city_id"])
+                .name("measurements_Index");
+            off_path(s);
+        })
+        .await;
+    check_holds("L438", second.is_ok());
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_remove_index_when_schema_specified() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    upper_index(&m).await;
+    let r = m
+        .apply(|s| {
+            on_path(s);
+            s.remove_index("things", "name").name("test_schema.things_Index");
+            off_path(s);
+        })
+        .await;
+    check_holds("L445", r.is_ok());
+    upper_index(&m).await;
+    let r = m
+        .apply(|s| {
+            s.remove_index("test_schema.things", "name").name("things_Index");
+        })
+        .await;
+    check_holds("L448", r.is_ok());
+    upper_index(&m).await;
+    let r = m
+        .apply(|s| {
+            s.remove_index("test_schema.things", "name")
+                .name("test_schema.things_Index");
+        })
+        .await;
+    check_holds("L451", r.is_ok());
+    upper_index(&m).await;
+    let r = m
+        .apply(|s| {
+            s.remove_index("test_schema2.things", "name")
+                .name("test_schema.things_Index");
+        })
+        .await;
+    check_err("L454", &r);
+    // The partitioned table.
+    m.execute("DROP INDEX IF EXISTS test_schema.\"things_Index\"").await.ok();
+    partitioned(&m).await;
+    make_measurements_index(&m).await;
+    let cols = ["logdate", "city_id"];
+    let r = m
+        .apply(move |s| {
+            on_path(s);
+            s.remove_index("measurements", cols)
+                .name("test_schema.measurements_Index");
+            off_path(s);
+        })
+        .await;
+    check_holds("L460", r.is_ok());
+    make_measurements_index(&m).await;
+    let r = m
+        .apply(move |s| {
+            s.remove_index("test_schema.measurements", cols)
+                .name("measurements_Index");
+        })
+        .await;
+    check_holds("L463", r.is_ok());
+    make_measurements_index(&m).await;
+    let r = m
+        .apply(move |s| {
+            s.remove_index("test_schema.measurements", cols)
+                .name("test_schema.measurements_Index");
+        })
+        .await;
+    check_holds("L466", r.is_ok());
+    make_measurements_index(&m).await;
+    let r = m
+        .apply(move |s| {
+            s.remove_index("test_schema2.measurements", cols)
+                .name("test_schema.measurements_Index");
+        })
+        .await;
+    check_err("L469", &r);
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_rename_index() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = setup().await;
+    m.apply(|s| s.rename_index("test_schema.things", "a_index_things_on_name", "a_index_things_on_name_new"))
+        .await
+        .unwrap_or_else(|e| panic!("rename_index: {e}"));
+    let schema = m.db().schema();
+    check(
+        "L558",
+        &schema
+            .index_name_exists("test_schema.things", "a_index_things_on_name")
+            .await
+            .unwrap_or(true),
+    );
+    check(
+        "L559",
+        &schema
+            .index_name_exists("test_schema.things", "a_index_things_on_name_new")
+            .await
+            .unwrap_or(false),
+    );
+    teardown(&m).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_create_foreign_key_same_schema() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    drop_all(&m, &["my_schema"]).await;
+    m.apply(|s| {
+        s.create_schema("my_schema");
+        s.create_table("my_schema.trains", |t| {
+            t.id();
+        });
+        s.create_table("my_schema.wagons", |t| {
+            t.id();
+            t.integer("train_id").null();
+        });
+        s.add_foreign_key_to("my_schema.wagons", "my_schema.trains");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
+    check(
+        "L654",
+        &m.db()
+            .schema()
+            .foreign_key_exists("my_schema.wagons", "my_schema.trains")
+            .await
+            .unwrap_or(false),
+    );
+    drop_all(&m, &["my_schema"]).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_create_foreign_key_different_schemas() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    drop_all(&m, &["my_schema", "my_other_schema"]).await;
+    m.apply(|s| {
+        s.create_schema("my_schema");
+        s.create_schema("my_other_schema");
+        s.create_table("my_schema.trains", |t| {
+            t.id();
+        });
+        s.create_table("my_other_schema.wagons", |t| {
+            t.id();
+            t.integer("train_id").null();
+        });
+        s.add_foreign_key_to("my_other_schema.wagons", "my_schema.trains");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
+    check(
+        "L664",
+        &m.db()
+            .schema()
+            .foreign_key_exists("my_other_schema.wagons", "my_schema.trains")
+            .await
+            .unwrap_or(false),
+    );
+    drop_all(&m, &["my_schema", "my_other_schema"]).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_create_join_table() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    drop_all(&m, &["test_schema"]).await;
+    m.apply(|s| {
+        s.create_schema("test_schema");
+        s.create_join_table("test_schema.posts", "test_schema.comments", |_| {});
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_join_table: {e}"));
+    let schema = m.db().schema();
+    check("L861", &schema.table_exists("test_schema.comments_posts").await.unwrap_or(false));
+    let mut columns: Vec<String> = schema
+        .columns("test_schema.comments_posts")
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    columns.sort();
+    check("L863", &columns);
+    m.apply(|s| s.drop_join_table("test_schema.posts", "test_schema.comments", |_| {}))
+        .await
+        .unwrap_or_else(|e| panic!("drop_join_table: {e}"));
+    check(
+        "L866",
+        &m.db()
+            .schema()
+            .table_exists("test_schema.comments_posts")
+            .await
+            .unwrap_or(true),
+    );
+    drop_all(&m, &["test_schema"]).await;
+}
+
+// ---- a schema with a dot in its name ---------------------------------------------------
+
+#[model(table = "\"my.schema\".articles")]
+pub struct DotArticle {
+    pub id: i64,
+    pub title: Option<String>,
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_rename_table() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    drop_all(&m, &["\"my.schema\""]).await;
+    m.apply(|s| {
+        s.create_schema("my.schema");
+        s.create_table("\"my.schema\".posts", |t| {
+            t.id();
+        });
+        s.rename_table("\"my.schema\".posts", "\"my.schema\".articles");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("rename_table: {e}"));
+    // `with_schema_search_path('"my.schema"') { @connection.tables }`
+    let db = with_path(&["my.schema"]).await;
+    check("L829", &db.schema().tables().await.unwrap_or_default());
+    drop_all(&m, &["\"my.schema\""]).await;
+}
+
+#[tokio::test]
+async fn adapters__postgresql__schema__test_active_record_basics() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    drop_all(&m, &["\"my.schema\""]).await;
+    m.apply(|s| {
+        s.create_schema("my.schema");
+        s.create_table("\"my.schema\".articles", |t| {
+            t.id();
+            t.string("title").null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    DotArticle::new()
+        .title(Some("zOMG, welcome to my blorgh!".to_owned()))
+        .create(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("create!: {e}"));
+    let welcome = DotArticle::last(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("last: {e}"))
+        .and_then(|a| a.title);
+    check("L844", &welcome);
+    drop_all(&m, &["\"my.schema\""]).await;
+}

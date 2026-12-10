@@ -128,7 +128,7 @@ area = "adapters"
 ruby = "test_raise_wrapped_exception_on_bad_prepare"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_schema_change_with_prepared_stmt"
@@ -137,7 +137,7 @@ area = "adapters"
 ruby = "test_schema_change_with_prepared_stmt"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_data_source_exists"
@@ -236,7 +236,7 @@ area = "adapters"
 ruby = "test_where_with_qualified_schema_name"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_pluck_with_qualified_schema_name"
@@ -245,7 +245,7 @@ area = "adapters"
 ruby = "test_pluck_with_qualified_schema_name"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_classes_with_qualified_schema_name"
@@ -254,7 +254,7 @@ area = "adapters"
 ruby = "test_classes_with_qualified_schema_name"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_raise_on_unquoted_schema_name"
@@ -337,7 +337,7 @@ area = "adapters"
 ruby = "test_with_uppercase_index_name"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_remove_index_when_schema_specified"
@@ -346,7 +346,7 @@ area = "adapters"
 ruby = "test_remove_index_when_schema_specified"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_primary_key_with_schema_specified"
@@ -391,7 +391,7 @@ area = "adapters"
 ruby = "test_prepared_statements_with_multiple_schemas"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_schema_exists"
@@ -427,7 +427,7 @@ area = "adapters"
 ruby = "test_rename_index"
 class = "SchemaTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_dumping_schemas"
@@ -454,7 +454,7 @@ area = "adapters"
 ruby = "test_create_foreign_key_same_schema"
 class = "SchemaForeignKeyTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_create_foreign_key_different_schemas"
@@ -463,7 +463,7 @@ area = "adapters"
 ruby = "test_create_foreign_key_different_schemas"
 class = "SchemaForeignKeyTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_string_opclass_is_dumped"
@@ -580,7 +580,7 @@ area = "adapters"
 ruby = "test_rename_table"
 class = "SchemaWithDotsTest"
 kind = "test"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_active_record_basics"
@@ -589,7 +589,7 @@ area = "adapters"
 ruby = "test_Active_Record_basics"
 class = "SchemaWithDotsTest"
 kind = "test"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_create_join_table"
@@ -598,7 +598,7 @@ area = "adapters"
 ruby = "test_create_join_table"
 class = "SchemaJoinTablesTest"
 kind = "def"
-status = "deferred(pg-schema-qualified)"
+status = "port"
 
 [[test]]
 id = "adapters__postgresql__schema__test_schema_dumps_index_included_columns"
