@@ -2584,3 +2584,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D1943 | coord | rulings: nullrel NR03/NR06 Rails wins (no or-folding, parenthesised OR); insert_all stamps with ctx.clock (accepted divergence); SQLite DDL text Rails order (queue 125); throughx scope | decisions/D1943.md |
 | D2102 | XB | #[transient] rules run in a changeset validate (Draft::__effective), errors filed as `nickname`; rr_features and va_features green | decisions/D2102.md |
 | D2200 | XC | corpus app `validationsx2` (10 steps, 0 differences SQLite+PG): numericality order and `in_range`, `when`/`unless` on a field, length/format options | decisions/D2200.md |
+| D2103 | XB | dbdefaults corpus app (8 steps, 0 diffs): #[column(default_function)] leaves a nil out of the INSERT (Rails partial inserts) | decisions/D2103.md |

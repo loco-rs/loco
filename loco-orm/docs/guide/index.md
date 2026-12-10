@@ -376,3 +376,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 535 | [Numericality order, `in_range`, and `when` / `unless` on a field (XC, D2200)](callbacks-and-validations.md#535-numericality-order-in_range-and-when-unless-on-a-field-xc-d2200) | callbacks-and-validations |
 
 | 536 | [`default_timezone`: local wall time (XF, D2500)](connections-and-schema.md#536-default_timezone-local-wall-time-xf-d2500) | connections-and-schema |
+| 531 | [Function and sequence defaults: `default_function` (XB, D2103)](models-and-types.md#531-function-and-sequence-defaults-default_function-xb-d2103) | models-and-types |

@@ -508,3 +508,7 @@ path = "apps/multidb/src/main.rs"
 [[bin]]
 name = "arrayjson"
 path = "apps/arrayjson/src/main.rs"
+
+[[bin]]
+name = "dbdefaults"
+path = "apps/dbdefaults/src/main.rs"
