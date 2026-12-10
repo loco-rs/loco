@@ -195,3 +195,7 @@ path = "apps/encrypt/src/main.rs"
 [[bin]]
 name = "dirty"
 path = "apps/dirty/src/main.rs"
+
+[[bin]]
+name = "habtm"
+path = "apps/habtm/src/main.rs"

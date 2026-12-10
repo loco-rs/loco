@@ -81,3 +81,13 @@ Loco fix: uniqueness on a deterministic encrypted attribute runs one query per k
 `ExtendedDeterministicUniquenessValidator` does (details in `decisions/D1863.md`; test `xf_encrypt_unique.rs`). Ruby-oracle fixes: install the
 railtie's uniqueness-validator extension; read attributes inside `without_encryption`; `ciphertext_for` semantics. Rails finding: `key:` is ignored
 for a deterministic attribute, so the deterministic previous schemes in the corpus models use the current encryptor.
+
+## habtm (D1869)
+
+16 steps, SQLite 0 differences, PG 0 differences on the first run of the Loco side: no Loco fix was needed. Covers the Rails habtm join table (derived name,
+no key), `<<` with duplicates, `delete` removing every row of the pair, `clear`, `ids=`, replace, destroying either side, has_many through (source,
+polymorphic source_type, through of through with a record reached twice, `distinct`), a scope on a through association, creating through a join model,
+writing through a `source_type` association, ids readers, joins and grouping over habtm. HB09 (the writes Rails refuses,
+`HasManyThroughNestedAssociationsAreReadonly` and `HasManyThroughCantAssociateThroughHasOneOrManyReflection`): Loco does not define the writers for such a
+source (D220, tests/ui/au_through_*), so the call does not compile; the Loco step prints the same `true` the Ruby `rescue` does (Rust-forced, documented in
+the step). Script note: `DISTINCT` with `ORDER BY` on a column not selected is invalid on PG; both sides order by the selected name.
