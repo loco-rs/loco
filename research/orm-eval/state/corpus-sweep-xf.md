@@ -69,3 +69,21 @@ after the fix below. First run: 4 diffs on SQLite, 3 on PG.
 Also found while running `cargo test -p loco-orm --lib`: three snapshot tests fail on the unmodified base too
 (`render::ddl::golden::ddl_text_matches_the_golden_transcript`, `render::select::tests::seeded_insert_selects_snapshot`,
 `seeded_selects_snapshot`); the DDL golden has drifted (NaN literals, rename_table SQL), not from this work.
+
+## encrypt (D1863)
+
+15 steps: stored message shape (top-level and header keys, decoded payload length, compression), where / find_by on deterministic columns,
+uniqueness VALIDATIONS on encrypted attributes (also against previous-scheme and clear-text rows), key rotation, dirty tracking,
+nil / empty / blank values, `without_encryption`, `protecting_encrypted_data`, predicates and equal plaintexts. Random-IV columns
+(bio, note, original_email) are masked in the table dump; deterministic ssn / email / nick are not masked: EN15 and `table:people` are in
+`EXPECTED_DIFF` until D1838.
+
+Script findings (Ruby side, not Loco): the oracle must install `ExtendedDeterministicUniquenessValidator` as the railtie does (vault's
+oracle installs only the query half); `without_encryption` reads are lazy in Rails (read the attribute inside the block, and
+`encryptor.encrypted?` is false under the null encryptor); `ciphertext_for` on a record returns the stored message for an unchanged
+attribute (the class-level Loco call corresponds to `type.serialize`).
+
+Open (2 diffs, EN05 and EN06): Rails' uniqueness validator for a deterministic attribute with previous schemes runs the SELECT once for the
+value and once per previous type (`extended_deterministic_uniqueness_validator.rb`), and reports a `taken` error for EACH query that
+finds a row, so `errors.details` / `full_messages` hold the same message twice (a current-key row, and a previous-key row). Loco reports it
+once. This is a Rails quirk (duplicate error); ruling requested whether Loco should reproduce the duplicate.

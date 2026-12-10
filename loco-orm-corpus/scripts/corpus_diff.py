@@ -74,6 +74,9 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         # email are deterministic and NOT masked: until D1838 (HKDF -> PBKDF2, supersedes D1118) merges, SC15 and the accounts
         # table dump are expected to differ (EXPECTED_DIFF below). When D1838 is in: delete both EXPECTED_DIFF entries.
         "secrets": ({f"SC{i:02}" for i in range(1, 16)}, {"accounts": ["original_email", "pin", "recovery"]}),
+        # XF/D1863: encrypt. Random-IV columns (bio, note, original_email) are masked (D985); the deterministic ones (ssn, email, nick)
+        # are NOT masked: their stored ciphertext differs until D1838, so EN15 and the people table are in EXPECTED_DIFF.
+        "encrypt": ({f"EN{i:02}" for i in range(1, 16)}, {"people": ["bio", "note", "original_email"]}),
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id"]}),
         "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
@@ -256,6 +259,8 @@ def main_pg(a, app_dir, exe, steps, wd):
 # Steps known to differ until a named decision merges. A listed step that differs is printed as XDIFF and does not fail
 # the run; once it matches, the run fails (XPASS) so the entry is removed and the step becomes a normal gate.
 EXPECTED_DIFF = {("secrets", "SC15"): "D1838: deterministic ciphertext (HKDF vs PBKDF2 key derivation)",
+                 ("encrypt", "EN15"): "D1838: deterministic ciphertext (HKDF vs PBKDF2 key derivation)",
+                 ("encrypt", "table:people"): "D1838: deterministic ciphertext columns ssn, email, nick in the table dump",
                  ("secrets", "table:accounts"): "D1838: deterministic ciphertext columns token, tier, email in the table dump"}
 
 
