@@ -8167,3 +8167,23 @@ let heavy = nest.related(Nest::big_birds).all(db).await?;
 `test_has_many_through_with_scope_should_respect_table_alias`) writes the scope on both reads: the
 earlier read is the alias `<table>_1` and its scope names the alias. `tests/ea_through_alias.rs` runs
 `users[0].family_members` on SQLite and PostgreSQL.
+
+## 422. `hstore` columns: stores, arrays and store accessors (EA, D706)
+
+An `hstore` column is a typed `Hstore` (a map of text keys to optional text), an `hstore[]` column an
+`HstoreArray`. A migration declares them with `t.hstore("tags")` / `t.hstore_array("payload")` after
+`s.enable_extension("hstore")`. A column default is `.default_sql("''")` or a text store such as
+`'"users"=>"read"'`. A store is compared by its entries, so the same keys in another order is not a change.
+
+Rails' `store_accessor :settings, :language` over an `hstore` is a typed key projection, `Key::hstore`:
+
+```rust,ignore
+const LANGUAGE: Key<Row, Hstore, Option<String>> =
+    Key::hstore(Row::settings, |h| h.get("language").map(str::to_owned));
+let change = row.change().settings(doc);
+change.will_save_change_to_key(LANGUAGE);        // Rails will_save_change_to_language?
+change.attribute_change_key(LANGUAGE);           // Rails language_change
+```
+
+`tests/ea_pg_hstore.rs` runs the 40 ported `hstore_test.rb` rows on PostgreSQL (and the SQLite refusal);
+no oracle trace is recorded for hstore, so they are native tests like `py_pg_xml` (D669).
