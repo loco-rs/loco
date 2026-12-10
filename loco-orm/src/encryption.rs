@@ -168,7 +168,8 @@ impl Encryptor {
         mut self,
         compress: bool,
     ) -> Res<Self> {
-        if !compress && std::any::TypeId::of::<C>() != std::any::TypeId::of::<crate::crypto::Zlib>() {
+        if !compress && std::any::TypeId::of::<C>() != std::any::TypeId::of::<crate::crypto::Zlib>()
+        {
             return Err(EncryptionError::of(
                 ErrorKind::Configuration,
                 "compressor: can't be used with compress: false",
