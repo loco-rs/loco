@@ -8595,3 +8595,31 @@ re-runs them with the total conserved; `with_lock` and `update_counters` lose no
 `SERIALIZABLE` + retry prevents write skew; a transaction future dropped mid-block releases its row lock and leaves
 no `idle in transaction` session; a server-cancelled statement does not leak its timeout to the pool; a two-connection
 pool queues twelve transactions. No library bug was found.
+
+## 308. Roles and shards (ST, D1413)
+
+Rails' `connects_to` + `connected_to(role:, shard:)` as values. A `Registry` maps a `Base` (the family of models
+that share a `connects_to`) and a `ShardKey` to a `Db`; the `Db` already owns the writing pool and, with
+`replica_url`, the reading pool, so there is no extra pool layer. A `Scope` is an immutable stack of swaps; each
+call returns a new scope, so nesting is just building on an outer value and nothing needs restoring.
+
+```rust,ignore
+const PRIMARY: Base = Base("primary");
+const SECONDARY: Base = Base("secondary");
+let registry = Registry::new()
+    .connect(PRIMARY, ShardKey::DEFAULT, primary_db)
+    .connect(PRIMARY, ShardKey("one"), primary_one_db)
+    .connect(SECONDARY, ShardKey::DEFAULT, secondary_db);
+
+let scope = Scope::new().role(Role::Writing);                     // everything
+let scope = scope.on(&[PRIMARY]).connected_to(Role::Reading, ShardKey("one")); // one base
+let users = registry.route(PRIMARY, &scope)?;     // Routed: reads the shard-one replica
+User::query().all(&users).await?;                 // fine
+User::new().name("x").create(&users).await;       // Err(Error::ReadOnly): reading implies preventing_writes
+let audit = registry.route(SECONDARY, &scope)?;   // still writing on its default shard
+```
+
+`on(&[A, B])` is `connected_to_many`; `role_preventing(role, bool)` is `connected_to(prevent_writes:)`;
+`prohibit_shard_swapping()` makes a later shard swap on those bases `Error::Configuration("cannot swap ..")`.
+Per-model swapping is choosing which `Routed` you pass to a call. `tests/st_roles.rs` runs the
+`connection_swapping_nested_test` scenarios on SQLite and PostgreSQL.

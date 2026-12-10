@@ -104,6 +104,7 @@ pub use encryption::{
 pub use encryption_case::IgnoreCase;
 pub use error::{Error, Result};
 pub use exec::CreateDatabase;
+pub use exec::{Base, On, Registry, Role, Routed, Scope, ShardKey};
 pub use exec::{
     after_all_commit, is_read_statement, CacheHit, CacheStats, Cached, Clock, ConnectOptions,
     Connection, Db, DeprecatedAssociations, DeprecationMode, Dialect, Executor, Expiry,

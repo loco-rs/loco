@@ -20,6 +20,7 @@ use crate::types::{truncate_micros, Timestamp};
 mod cache;
 mod explain;
 mod guard;
+mod routing;
 pub use explain::{
     exec_explain, explainable, inspect_binds, pretty_plan, ExplainBind, ExplainPayload,
     ExplainRegistry, IGNORED_NAMES,
@@ -36,6 +37,7 @@ mod tx_options;
 pub use cache::Skipping;
 pub use cache::{CacheHit, CacheStats, Cached, DEFAULT_CAPACITY};
 pub use guard::{is_read_statement, NoTouch, PreventWrites, Suppressed};
+pub use routing::{Base, On, Registry, Role, Routed, Scope, ShardKey};
 pub(crate) use guard::{AsPrimary, AsyncLoad};
 pub use instrument::{
     DeprecatedAssociations, DeprecationMode, InstantiationEvent, Operation, StatementEvent,
