@@ -1693,9 +1693,9 @@ upsert with nothing left to update is `DO NOTHING`. `Single` runs on any executo
 `#[timestamp(updated)]` columns (`updated_at` and `updated_on`); each is a `Timestamp`,
 `NaiveDateTime` or `Date`, and the stamp is written in that type. On an upsert every
 `updated` column moves only when a written value changes, and `created` columns are never
-in `DO UPDATE`. `.no_touch()` on a changeset (`update`, `update_all`) leaves every
+in `DO UPDATE`. `.no_touch()` on a changeset (`update`) leaves every
 `updated` column and every `belongs_to(.., touch)` parent alone (Rails `save(touch:
-false)`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
+false)`); `update_all` never stamps (D1835, Rails `relation.rb:602`); there is no `no_touching` block (ambient state). `insert_many(..).returning_keys(tx)`
 
 **Bulk-write options (D186).** `#[model(record_timestamps = false)]` (`Model::RECORD_TIMESTAMPS`) leaves the managed stamps out of a create, a bulk write and the `updated_at` of an update; `.record_timestamps(bool)` on `insert_many`, `upsert` and `upsert_many` overrides it for that call and decides whether an upsert's conflict moves `updated_at`. `author.assoc(Author::books).insert_many(rows)` / `.upsert_many(rows)` carry the owner's key (it wins over a row's); `Query::create_with(..).insert_many(rows)` / `.upsert_many(rows)` start every row with the query's scope. `sql::greatest(x, v)` / `sql::least(x, v)` are scalar `GREATEST` / `LEAST` (SQLite `MAX(a, b)` / `MIN(a, b)`).
 is `INSERT … RETURNING "id"` and answers the keys in input order. A `before_create` hook may

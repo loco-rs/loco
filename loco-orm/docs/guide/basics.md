@@ -452,11 +452,10 @@ let book = book.change().views(Book::views + 1).update(db).await?;
 # Ok(()) }
 ```
 
-`update_all` also sets `updated_at` (and moves a `#[lock_version]`) on every row it
-writes. **This differs from Rails**: `Relation#update_all` is a bare `UPDATE` that never
-touches `updated_at`, and loco-orm keeps the stamp because a changeset is one write
-path whether it hits one row or many. The default is unchanged; to get Rails'
-behaviour ask for it with `.no_touch()` (and `.keep_version()` for the lock column):
+`update_all` is a bare `UPDATE`, as in Rails (`Relation#update_all`): it writes the columns it is given,
+never `updated_at`, and moves a `#[lock_version]` up by one (the hash form does in Rails;
+`.keep_version()` leaves the lock column, as Rails' string form does). `touch_all` is the
+explicit stamp.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -465,16 +464,15 @@ behaviour ask for it with `.no_touch()` (and `.keep_version()` for the lock colu
 let n: u64 = Book::filter(Book::views.lt(10))
     .change()
     .views(Book::views + 1)
-    .no_touch()
     .update_all(db)
     .await?;
 # let _ = n;
 # Ok(()) }
 ```
 
-The same `.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Both are
-checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (the default moves the stamp,
-`.no_touch()` leaves it).
+`.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Both are
+checked on SQLite and PostgreSQL in `tests/no_touch_expr.rs` (`update` moves the stamp unless
+`.no_touch()`, `update_all` never does).
 
 `change()` borrows the record (the changeset keeps its own copy), so the old values stay
 readable in the same expression, `book.change().year_published(book.year_published + 1)`, and

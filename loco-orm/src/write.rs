@@ -2568,7 +2568,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             settle_with::<M, E, K>(&record, Op::Update, db, pending, kids).await?;
             return Ok((record, Vec::new()));
         }
-        if !no_touch && M::RECORD_TIMESTAMPS {
+        // Rails `update_all` is a bare UPDATE (relation.rb:602-642): only `touch_all` stamps.
+        if touch_only && !no_touch && M::RECORD_TIMESTAMPS {
             for updated_at in M::UPDATED_AT.iter().copied() {
                 if !sets.iter().any(|(name, _)| *name == updated_at) {
                     sets.push((
@@ -2699,8 +2700,10 @@ impl<M: Writable> Changes<M, ManyRows> {
         }
     }
 
-    /// One `UPDATE … WHERE`; returns the number of rows written. `updated_at` is set
-    /// too. With no setter called no statement is sent.
+    /// One `UPDATE … WHERE`; returns the number of rows written. Like Rails'
+    /// `Relation#update_all` it is a bare `UPDATE`: `updated_at` is not stamped (use
+    /// [`touch_all`](Self::touch_all), or set the column), and a `#[lock_version]` moves up
+    /// by one. With no setter called no statement is sent.
     pub async fn update_all<E>(self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<M::Write>,
