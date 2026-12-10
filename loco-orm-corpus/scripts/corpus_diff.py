@@ -249,16 +249,26 @@ def main_pg(a, app_dir, exe, steps, wd):
             admin.execute(f'drop database if exists "{n}" with (force)')
 
 
+# A step (and the tables it writes) whose difference is a ruling, not a defect: reported, not counted.
+EXPECTED_DIFF = {"pgtypes": {"steps": {"T10": "D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them"},
+                             "tables": {"inet_masks"}}}
+
+
 def report(a, loco, ar, dl, da, rc1, rc2, e1, e2, steps):
     bad = 0
+    exp = EXPECTED_DIFF.get(a.app, {})
     for s in sorted(set(loco) | set(ar)):
-        if loco.get(s) != ar.get(s):
+        if loco.get(s) != ar.get(s) and s in exp.get("steps", {}):
+            print(f"EXPECTED_DIFF {s}: {exp['steps'][s]}\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
+        elif loco.get(s) != ar.get(s):
             bad += 1
             print(f"DIFF {s}\n  loco: {loco.get(s)}\n  ar:   {ar.get(s)}")
         else:
             print(f"ok   {s}" + (f"  {loco.get(s)}" if os.environ.get("CORPUS_DIFF_SHOW") else ""))
     for t in sorted(set(dl) | set(da)):
-        if dl.get(t) != da.get(t):
+        if dl.get(t) != da.get(t) and t in exp.get("tables", ()):
+            print(f"EXPECTED_DIFF table {t}")
+        elif dl.get(t) != da.get(t):
             bad += 1
             print(f"DIFF table {t}")
             a_rows, b_rows = json.loads(dl.get(t) or "[]"), json.loads(da.get(t) or "[]")

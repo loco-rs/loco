@@ -17,6 +17,7 @@ class Stay < ActiveRecord::Base; end
 class Timing < ActiveRecord::Base; end
 class Price < ActiveRecord::Base; end
 class Host < ActiveRecord::Base; end
+class InetMask < ActiveRecord::Base; end
 
 N_A = { n_a: "sqlite" }.freeze
 CONN = -> { ActiveRecord::Base.connection }
@@ -107,7 +108,7 @@ STEPS["T06"] = lambda do
     "hour" => 1.hour }.each { |l, d| Timing.create!(label: l, span: d) }
   back = Timing.order(:id).map { |t| [t.label, *parts(t.span)] }
   longer = Timing.where("span > interval '2 days'").order(:id).map(&:label)
-  { rows: back, over_2_days: longer, text: texts("SELECT extract(epoch FROM span)::text FROM timings ORDER BY id") }
+  { rows: back, over_2_days: longer, text: texts("SELECT span::text FROM timings ORDER BY id") }
 end
 
 STEPS["T07"] = lambda do
@@ -142,6 +143,13 @@ STEPS["T09"] = lambda do
     timings: texts("SELECT concat_ws('|', label, extract(epoch FROM span)::text) FROM timings ORDER BY id"),
     prices: texts("SELECT concat_ws('|', label, cost::numeric::text) FROM prices ORDER BY id"),
     hosts: texts("SELECT concat_ws('|', label, addr::text, net::text) FROM hosts ORDER BY id") }
+end
+
+STEPS["T10"] = lambda do
+  next N_A unless IS_PG
+
+  InetMask.create!(addr: "192.168.1.10/24")
+  texts("SELECT addr::text FROM inet_masks ORDER BY id")
 end
 
 STEPS.each do |id, f|

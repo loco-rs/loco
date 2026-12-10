@@ -97,3 +97,18 @@ async fn postgres_behaviour() -> Result<()> {
     raw::execute("DROP TABLE xd_arrays").run(&db).await?;
     Ok(())
 }
+
+/// Rails sets `intervalstyle = iso_8601` on every PostgreSQL connection (D1881): an interval cast
+/// to text is ISO 8601, and typed reads (binary) are unchanged.
+#[tokio::test]
+async fn postgres_intervalstyle_is_iso_8601() -> Result<()> {
+    let Ok(url) = std::env::var("ORM_PG_URL") else {
+        return Ok(());
+    };
+    let db = Db::connect(&url).await?;
+    let text: (String,) = raw::query("SELECT ('1 year 2 mons 3 days 04:05:06'::interval)::text")
+        .one(&db)
+        .await?;
+    assert_eq!(text.0, "P1Y2M3DT4H5M6S");
+    Ok(())
+}

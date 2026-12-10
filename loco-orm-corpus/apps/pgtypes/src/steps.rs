@@ -10,7 +10,7 @@ use loco_orm::prelude::*;
 use loco_orm::{raw, Array, ArrayFuncs};
 use serde_json::{json, Value};
 
-use crate::schema::{Entry, Host, Mood, Price, Stay, Timing};
+use crate::schema::{Entry, Host, InetMask, Mood, Price, Stay, Timing};
 
 pub static PG: AtomicBool = AtomicBool::new(false);
 pub type Step = for<'a> fn(&'a Db) -> Pin<Box<dyn Future<Output = Value> + 'a>>;
@@ -25,6 +25,7 @@ pub const ALL: &[(&str, Step)] = &[
     ("T07", |db| Box::pin(t07(db))),
     ("T08", |db| Box::pin(t08(db))),
     ("T09", |db| Box::pin(t09(db))),
+    ("T10", |db| Box::pin(t10(db))),
 ];
 
 fn pg() -> bool {
@@ -277,7 +278,7 @@ async fn t06(db: &Db) -> Value {
         .into_iter()
         .map(|t| t.label)
         .collect();
-    let text = texts(db, "SELECT extract(epoch FROM span)::text FROM timings ORDER BY id").await;
+    let text = texts(db, "SELECT span::text FROM timings ORDER BY id").await;
     json!({"rows": back, "over_2_days": longer, "text": text})
 }
 
@@ -369,4 +370,16 @@ async fn t09(db: &Db) -> Value {
         "prices": texts(db, "SELECT concat_ws('|', label, cost::numeric::text) FROM prices ORDER BY id").await,
         "hosts": texts(db, "SELECT concat_ws('|', label, addr::text, net::text) FROM hosts ORDER BY id").await,
     })
+}
+
+/// T10 an inet with host bits and a prefix. EXPECTED_DIFF (D1881): ActiveRecord casts the string through
+/// Ruby's `IPAddr`, which masks the host bits (`192.168.1.0/24`); the database stores, and loco-orm
+/// returns, what was written (`192.168.1.10/24`).
+async fn t10(db: &Db) -> Value {
+    if !pg() {
+        return n_a();
+    }
+    let addr: Inet = "192.168.1.10/24".parse().unwrap();
+    InetMask::new().addr(addr).create(db).await.unwrap();
+    json!(texts(db, "SELECT addr::text FROM inet_masks ORDER BY id").await)
 }

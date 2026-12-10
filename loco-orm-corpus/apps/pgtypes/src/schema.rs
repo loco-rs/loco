@@ -51,6 +51,10 @@ impl Change for CreatePgtypes {
                 t.string("label").limit(32);
                 t.money("cost");
             });
+            s.create_table("inet_masks", |t| {
+                t.id();
+                t.inet("addr");
+            });
             s.create_table("hosts", |t| {
                 t.id();
                 t.string("label").limit(32);
@@ -138,4 +142,10 @@ pub struct Host {
     pub label: String,
     pub addr: Inet,
     pub net: Cidr,
+}
+
+#[model]
+pub struct InetMask {
+    pub id: i64,
+    pub addr: Inet,
 }
