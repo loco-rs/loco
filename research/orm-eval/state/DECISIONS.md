@@ -2423,3 +2423,31 @@ D1973 (MG, KPI 9 trial 13). After D1972 (declarations imply columns), 12 new mul
 | D1983 | BE | trybuild compile-fail probes for remove_index unknown option, add_index algorithm :copy, set_constraints invalid mode; status change to compile-fail proposed | decisions/D1983.md |
 | D2014 | AR | structure dump/load audit (24 deferred(structure-dump) rows): schemas_from, flags_by_driver, typed CreateOptions | decisions/D2014.md |
 | D2015 | AR | deferred(database-url) audit (27 rows): IPv6 host without port, hyphenated scheme, sqlite authority form, typed param_as | decisions/D2015.md |
+| D718 | EA | corpus app observatory (time-series: tstzrange, numrange infinity, hstore/jsonb, geometry, window aggregates, BRIN); 13 steps, 0 diffs SQLite+PG | decisions/D718.md |
+| D719 | EA | split RangeType into RangeType/RangePoint; RangeOps now works on PgRange<Infinitable<_>>, point operators in RangePointOps | decisions/D719.md |
+| D979 | RF | Encryption deferred bucket ported as verbatim-id per-row tests (enc_rows_*.rs); protected mode, TextCodec/ContentCodec, stored_forms unique check; impossible-by-type rows listed not marked | decisions/D979.md |
+| D721 | EA | pg-range rows audited: all 61 have a native test (new ea_pg_range_schema for data_type_of_range_types); test_quote_range has no typed form; statuses unchanged (D960) | decisions/D721.md |
+| D722 | EA | small PG buckets audited (hstore 0, network 10, money 11, infinity 14, schema-ddl 11, foreign-table 10); new ea_pg_network_rows/money_rows/infinity_rows/schema_ddl_errors; no-typed-form rows listed for ruling; statuses unchanged (D960) | decisions/D722.md |
+| D1950 | EA | pool-config/pg-schema-qualified/change-table/generated-columns audited; new ea_pg_schema_qualified; fixed pre-quoted model table names in render::expr::table_ref; no-typed-form rulings listed; statuses unchanged (D960) | decisions/D1950.md |
+| D1951 | EA | ST deferred-audit PARTIAL rows reconciled: serial/citext/ltree built (ea_pg_partial_rows); most others already closed by D721/D722/D1807; hstore/tz-awareness/pool-jitter listed as no-typed-form; statuses unchanged | decisions/D1951.md |
+| D1952 | EA | habtm over a schema join table built (ea_pg_habtm_schema); change-table 18 rows verified in qr_pg_change_column (all pass); pg-range exclusive-begin has no typed form; statuses unchanged | decisions/D1952.md |
+| D1953 | EA | pool jitter range/spread unit test (exec::jitter_tests); per-connection jitter rows stay deferred(pool-config); statuses unchanged | decisions/D1953.md |
+| D1954 | EA | second-half PARTIAL rows: native enum reads (driver get_string), bytea/quoting rows, split_table_name lone-quote fix (in_quoting repaired); enum write + adapter_test retry rows stay deferred; statuses unchanged | decisions/D1954.md |
+| D1504 | CW | deferred(fixtures) 95 rows: dup-check clean, every group already built (D649-652, D1552) and tested on SQLite+PG; no new API, rows keep their status (D960); fixed stale Hop calls after cb merge | decisions/D1504.md |
+| D1505 | CW | oracle-trace PARTIAL batch 1: pg array/bytea, uuid/numbers, pg enum, bind-parameter native tests; fixed box[] array delimiter and NaN dirty-tracking; native enum API proposed, not built | decisions/D1505.md |
+| D780 | IN | nullable array elements Vec<Option<T>> | decisions/D780.md |
+| D781 | IN | two-dimensional arrays Vec<Vec<T>> via binary decode | decisions/D781.md |
+| D782 | IN | native PG enum column #[db_enum(native = "type")] | decisions/D782.md |
+| D783 | IN | native enum arrays Vec<Mood> / Vec<Option<Mood>> | decisions/D783.md |
+| D784 | IN | contains/overlaps/any on native enum arrays (test) | decisions/D784.md |
+| D785 | IN | columns_for_distinct helper | decisions/D785.md |
+| D786 | IN | typed Query::distinct_on (PG) | decisions/D786.md |
+| D787 | IN | StatementEvent::allow_retry | decisions/D787.md |
+| D788 | IN | text/binary limit check, table_alias_for, NaN dirty | decisions/D788.md |
+| D1506 | CW | 13 UNBUILT pg/array + pg/timestamp rows: 5 pinned on Vec<Vec<T>>/Vec<Option<T>> (cw_pg_array_rows), 8 already ST D1420 / coord D1806 | decisions/D1506.md |
+| D1507 | CW | First half of ST PARTIAL rows: 9 built in cw_pg_partials (pk reset, cursors under preventing_writes, cidr nil, citext+json, tsvector/ltree, infinity), rest already built or sent for ruling | decisions/D1507.md |
+| D1958 | EA | native-enum-write superseded by CW native db_enum (D782); EA driver/test duplicates dropped on merge; split_table_name fix kept | decisions/D1958.md |
+| D1957 | EA | adapter_test reconnect/retry rows: 5 pinned in ea_adapter_retry; retry-deadline row deferred (Retry has no time budget) | decisions/D1957.md |
+| D1959 | EA | Retry::deadline (Rails retry_deadline) built; ea_adapter_retry pins adapter_test.rb:886; D1955 native-enum record renumbered D1958 | decisions/D1959.md |
+| D2040 | EA | pool-config bucket (51 rows) mapped by behaviour; new ea_pool_keepalive; cmp_owned clippy fixed in macros; nothing to build | decisions/D2040.md |
+| D2041 | EA | prevent-writes bucket mapped by behaviour; new ea_prevent_writes_rows (comments, CTE, sqlite read_only); ambient/class-level rows stay deferred | decisions/D2041.md |

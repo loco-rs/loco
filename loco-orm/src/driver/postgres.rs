@@ -498,28 +498,12 @@ macro_rules! exact {
     };
 }
 
-/// A text value. A native enum column is read here too: its wire form is the label, so
-/// `#[db_enum]` (text) reads a PostgreSQL enum column without a cast.
-pub(super) fn get_string(row: &PgRow, index: usize) -> Result<Option<String>> {
-    use sqlx::ValueRef as _;
-    let is_enum = row
-        .try_get_raw(index)
-        .map(|v| matches!(v.type_info().kind(), sqlx::postgres::PgTypeKind::Enum(_)))
-        .unwrap_or(false);
-    if is_enum {
-        return row
-            .try_get_unchecked::<Option<String>, _>(index)
-            .map_err(|e| fail(index, e));
-    }
-    row.try_get::<Option<String>, _>(index)
-        .map_err(|e| fail(index, e))
-}
-
 exact! {
     get_bool -> bool;
     get_i16 -> i16;
     get_f32 -> f32;
     get_f64 -> f64;
+    get_string -> String;
     get_bytes -> Vec<u8>;
     get_timestamp -> Timestamp;
     get_naive_datetime -> NaiveDateTime;

@@ -1814,6 +1814,7 @@ impl Db {
         Er: From<Error> + AsDbError,
     {
         let mut attempt = 0u32;
+        let started = std::time::Instant::now();
         loop {
             let outcome: Result<T, Er> = async {
                 let tx = self.begin_planned(&options, true).await?;
@@ -1832,12 +1833,12 @@ impl Db {
             let Err(error) = &outcome else {
                 return outcome;
             };
-            let again = options
-                .retry_policy()
-                .is_some_and(|r| attempt < r.attempts_after_first())
-                && error
-                    .as_db_error()
-                    .is_some_and(|e| e.is_retryable() && !e.outcome_unknown());
+            let again = options.retry_policy().is_some_and(|r| {
+                attempt < r.attempts_after_first()
+                    && r.deadline_budget().is_none_or(|d| started.elapsed() <= d)
+            }) && error
+                .as_db_error()
+                .is_some_and(|e| e.is_retryable() && !e.outcome_unknown());
             let Some(policy) = options.retry_policy().filter(|_| again) else {
                 return outcome;
             };
