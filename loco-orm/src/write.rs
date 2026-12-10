@@ -2636,6 +2636,13 @@ pub(crate) fn same_value<M: Model>(name: &str, a: &Bind, b: &Bind) -> bool {
     {
         return x == y;
     }
+    // An `Attr<T>` column: the type decides what a change is (`changed?`).
+    if let Some(changed) = M::COLUMNS.iter().find(|c| c.name == name).and_then(|c| c.changed)
+        && !matches!(a, Bind::Null(_))
+        && !matches!(b, Bind::Null(_))
+    {
+        return !(changed.0)(b, a);
+    }
     same_bind(a, b)
 }
 

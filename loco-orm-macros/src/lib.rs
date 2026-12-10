@@ -3892,6 +3892,7 @@ impl<'a> Generator<'a> {
                             readonly: #readonly_col,
                             generated: #generated_col,
                             encryption: <#ty as #p::SqlType>::ENCRYPTION,
+                            changed: <#ty as #p::SqlType>::CHANGED,
                         }
                     });
                     let trimmed = field.char_len.is_some();
@@ -3967,6 +3968,7 @@ impl<'a> Generator<'a> {
                                 readonly: false,
                                 generated: false,
                                 encryption: ::core::option::Option::None,
+                                changed: ::core::option::Option::None,
                             }
                         });
                         let mask = morph.shared_mask();
@@ -3985,6 +3987,7 @@ impl<'a> Generator<'a> {
                                     readonly: false,
                                     generated: false,
                                     encryption: ::core::option::Option::None,
+                                changed: ::core::option::Option::None,
                                 }
                             });
                         }

@@ -2705,6 +2705,23 @@ pub fn cast<T: SqlType, X: IntoExpr>(expr: X) -> Expr<X::Scope, T, X::Null> {
     Expr::from_node(Node::Cast(Box::new(expr.into_node()), T::LOGICAL))
 }
 
+/// Read an expression through an attribute type, with no change to the SQL: Rails types a plucked
+/// column or a select alias by the attribute of the same name (`pluck("price * 2 AS price")` is read
+/// by `attribute :price, :cents`). `X` is what the column stores; the result is the attribute (D1909).
+pub fn typed_as<A: crate::types::AttributeType, X: IntoExpr<Type = A::Db>>(
+    expr: X,
+) -> Expr<X::Scope, crate::types::Attr<A>, X::Null> {
+    Expr::from_node(expr.into_node())
+}
+
+/// The stored value of an attribute column, for SQL that works on it (`price * 2`); the inverse of
+/// [`typed_as`].
+pub fn as_db<A: crate::types::AttributeType, X: IntoExpr<Type = crate::types::Attr<A>>>(
+    expr: X,
+) -> Expr<X::Scope, A::Db, X::Null> {
+    Expr::from_node(expr.into_node())
+}
+
 /// `length(expr)` in characters.
 pub fn length<X: IntoExpr<Type = String>>(expr: X) -> Expr<X::Scope, i64, X::Null> {
     Expr::from_node(Node::Cast(

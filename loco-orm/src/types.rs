@@ -328,6 +328,10 @@ pub trait SqlType: Clone + Send + Sync + 'static {
     /// Set by `Encrypted<S>`: how the column is encrypted (Rails `encrypts`).
     #[doc(hidden)]
     const ENCRYPTION: Option<EncryptedColumn> = None;
+    /// Set by `Attr<T>`: whether two binds of the column hold a different value, as the attribute
+    /// type's `changed?` decides (Rails `Type::Value#changed?`).
+    #[doc(hidden)]
+    const CHANGED: Option<ChangedFn> = None;
     /// The bind for this value.
     #[doc(hidden)]
     fn to_bind(&self) -> Bind;
@@ -1425,11 +1429,35 @@ pub trait AttributeType: 'static {
     fn deserialize(db: Self::Db) -> Self::Value;
     /// What the column stores for the model's value.
     fn serialize(value: &Self::Value) -> Self::Db;
+    /// Whether assigning `new` over `old` is a change (Rails `Type::Value#changed?(old, new, _)`,
+    /// which a type overrides to say, for instance, that two spellings are the same value). The default
+    /// is `old != new`.
+    fn changed(old: &Self::Value, new: &Self::Value) -> bool {
+        old != new
+    }
     /// [`serialize`](Self::serialize) for a type whose value may not fit the column. An `Err`
     /// does not fail the assignment: the model holds the value and the write fails (Rails'
     /// `serialize` raising at save, D531).
     fn try_serialize(value: &Self::Value) -> std::result::Result<Self::Db, String> {
         Ok(Self::serialize(value))
+    }
+}
+
+/// An attribute type's `changed?` over two binds of its column. Two of these compare equal: a column's
+/// metadata is compared for what it declares, not for where a function lives.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct ChangedFn(pub fn(&Bind, &Bind) -> bool);
+
+impl PartialEq for ChangedFn {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+impl Eq for ChangedFn {}
+impl std::fmt::Debug for ChangedFn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ChangedFn")
     }
 }
 
@@ -1480,6 +1508,12 @@ impl<T: AttributeType> PartialEq for Attr<T> {
 
 impl<T: AttributeType> SqlType for Attr<T> {
     const LOGICAL: LogicalType = <T::Db as SqlType>::LOGICAL;
+    const CHANGED: Option<ChangedFn> = Some(ChangedFn(|old, new| {
+        match (Self::from_bind(old), Self::from_bind(new)) {
+            (Some(old), Some(new)) => T::changed(&old.0, &new.0),
+            _ => old != new,
+        }
+    }));
     fn to_bind(&self) -> Bind {
         match T::try_serialize(&self.0) {
             Ok(db) => db.to_bind(),

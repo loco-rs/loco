@@ -41,6 +41,8 @@ pub struct ColumnInfo {
     pub generated: bool,
     /// Set when the column is `Encrypted<S>`: how it is encrypted (Rails `encrypts`).
     pub encryption: Option<EncryptedColumn>,
+    /// Set when the column is an `Attr<T>`: the type's `changed?` over two binds.
+    pub changed: Option<crate::types::ChangedFn>,
 }
 
 pub use crate::types::EncryptedColumn;

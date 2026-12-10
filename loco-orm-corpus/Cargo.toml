@@ -206,3 +206,7 @@ path = "apps/ordering/src/main.rs"
 [[bin]]
 name = "predicates"
 path = "apps/predicates/src/main.rs"
+
+[[bin]]
+name = "attrtypes"
+path = "apps/attrtypes/src/main.rs"
