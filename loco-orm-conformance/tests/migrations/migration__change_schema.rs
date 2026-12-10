@@ -5,8 +5,8 @@
 //! loco-orm columns are NOT NULL unless `.null()` (Rails' are nullable), and
 //! `create_table` adds no implicit `id` (§10.2): the ports spell out both.
 use crate::migration__column_attributes::declared_type;
-use loco_orm::migrate::PrimaryKeyPrefix;
 use loco_orm::migrate::DefaultValue;
+use loco_orm::migrate::PrimaryKeyPrefix;
 use loco_orm::raw;
 use loco_orm_conformance::catalog::Column;
 use loco_orm_conformance::mig::Mig;

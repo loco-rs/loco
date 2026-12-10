@@ -428,11 +428,7 @@ async fn migration__change_table__test_validate_constraint() {
     let mut mock = Mock::new();
     mock.expect("add_check", "delete_me", "price_check");
     // `validate_constraint` names the constraint as the database has it.
-    mock.expect(
-        "validate_constraint",
-        "delete_me",
-        "price_check",
-    );
+    mock.expect("validate_constraint", "delete_me", "price_check");
     let ops = mig::change_table("delete_me", |t| {
         t.check_not_valid("price_check", "price > discounted_price");
         t.validate_constraint("price_check");

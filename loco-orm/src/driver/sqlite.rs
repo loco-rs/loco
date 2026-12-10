@@ -234,9 +234,14 @@ fn prepare(mut statement: Statement) -> Result<Query> {
                 format!("2000-01-01 {}", v.format("%H:%M:%S"))
             }),
             Bind::Uuid(v) => query.bind(v.hyphenated().to_string()),
-            Bind::Decimal(v) => match decimal_as_real(&v) {
-                Some(real) => query.bind(real),
-                None => query.bind(v.to_string()),
+            // A whole decimal is an integer (Rails binds an Integer `BigDecimal` as one: `2**62` reads back exact).
+            Bind::Decimal(v) => match (
+                v.fract().is_zero().then(|| i64::try_from(v).ok()).flatten(),
+                decimal_as_real(&v),
+            ) {
+                (Some(whole), _) => query.bind(whole),
+                (None, Some(real)) => query.bind(real),
+                (None, None) => query.bind(v.to_string()),
             },
             Bind::Numeric(v) => query.bind(v),
             Bind::Json(v) => query.bind(v.to_string()),
@@ -616,10 +621,7 @@ pub(super) fn get_decimal(row: &SqliteRow, index: usize) -> Result<Option<Decima
         if real && let Some(f) = get_f64(row, index)? {
             // Ruby's `Float#to_d` keeps 16 significant digits (`Float::DIG + 1`), truncating:
             // a double whose shortest text has 17 (`AVG` of big integers) loses the last one.
-            // A whole number stays exact (`2**62` in a `decimal(20, 0)` column, Rails reads an Integer).
-            let whole = f.fract() == 0.0 && f.abs() < 9.2e18;
-            if !whole
-                && let Some(cut) = truncate_16_digits(f)
+            if let Some(cut) = truncate_16_digits(f)
                 && let Ok(d) = Decimal::from_scientific(&cut)
             {
                 return Ok(Some(d.normalize()));
