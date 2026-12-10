@@ -8453,3 +8453,178 @@ Shift::query().filter(Shift::hours.contains_value(11));
 Shift::query().filter(Shift::hours.overlaps(other)).filter(Shift::hours.is_empty().not());
 Shift::query().select((Shift::hours.union(a), Shift::hours.intersection(b), Shift::hours.range_count()));
 ```
+
+## 231. Ordering groups, and the model-level shortcuts
+
+A grouped query orders its groups by a grouped column or by an aggregate, with the same
+`order_by` a plain query has (Rails `group(..).order(Arel.sql("COUNT(*) DESC"))`). It comes
+before or after `having`, and its terms add to the ones already there:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+# async fn guide_order_groups(db: &Db) -> Result<()> {
+let busiest: Vec<(Id<Customer>, i64)> = Order::query()
+    .group_by(Order::customer_id)
+    .order_by((count().desc(), Order::customer_id.asc()))
+    .select((Order::customer_id, count()))
+    .limit(5)
+    .all(db)
+    .await?;
+# let _ = busiest;
+# Ok(()) }
+```
+
+`join`, `left_join`, `group_by` and the one-number calculations (`sum`, `minimum`, `maximum`,
+`average`) are methods of a query, and a model type has the same names as shortcuts for
+`Model::query().<name>(..)` (Rails `Order.joins(..)`, `Order.group(..)`, `Order.sum(..)`).
+A query narrowed by `filter(..)` is still a query, so everything chains after it:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::sql::*;
+# async fn guide_scoped(db: &Db) -> Result<()> {
+let revenue: Option<Decimal> = Order::sum(Order::total, db).await?;
+let shipped: Option<Decimal> = Order::filter(Order::status.eq(OrderStatus::Shipped))
+    .sum(Order::total, db)
+    .await?;
+let per_customer = Order::filter(Order::status.eq(OrderStatus::Shipped))
+    .group_by(Order::customer_id)
+    .select((Order::customer_id, sum(Order::total)))
+    .all(db)
+    .await?;
+# let _ = (revenue, shipped, per_customer);
+# Ok(()) }
+```
+
+## 232. Date arithmetic
+
+`Date` is `chrono::NaiveDate`: a calendar day with no time zone. Subtracting two dates gives a
+duration whose `num_days()` is the count of days between them, with the end excluded (a stay
+from the 1st to the 4th is three nights). Add days with `+ Duration::days(n)` (chrono's
+`Duration` is `chrono::TimeDelta`), and bucket by month with `format`, which needs no trait
+import:
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {
+let check_in = Date::from_ymd_opt(2025, 6, 28).unwrap();
+let check_out = Date::from_ymd_opt(2025, 7, 3).unwrap();
+let nights = (check_out - check_in).num_days();
+let month = check_in.format("%Y-%m").to_string();
+# assert_eq!((nights, month.as_str()), (5, "2025-06"));
+# }
+```
+
+Keep date ranges half-open (`check_in <= day AND day < check_out`), so the day one stay ends
+and the next begins belongs to one of them. A `Timestamp` is the same with a time of day;
+`.date()` takes the day out of it.
+
+## 233. Rounding a `Decimal`
+
+`Decimal::round_dp(n)` rounds half to even (banker's rounding): `2.345` is `2.34`. Rails'
+`round(2)` rounds half away from zero, `2.345` is `2.35`. To get Rails' answer, name the
+strategy:
+
+```rust
+# use loco_orm::prelude::*;
+# fn main() {
+use rust_decimal::RoundingStrategy::MidpointAwayFromZero;
+let amount = Decimal::new(2345, 3); // 2.345
+let bankers = amount.round_dp(2);
+let rails = amount.round_dp_with_strategy(2, MidpointAwayFromZero);
+# assert_eq!((bankers.to_string(), rails.to_string()), ("2.34".into(), "2.35".into()));
+# }
+```
+
+Round once, at the end: summing rounded values is not the rounded sum. A `decimal(10, 2)`
+column stores the value as the database rounds it on write (PostgreSQL rounds half away from
+zero), so round in Rust first when the stored number must match what was shown.
+
+## 234. Joining back to the table you started from
+
+`Author.joins(books: :author)` and `Employee.joins(:manager)` read a table twice. Rails names
+the second read for you; so does `join`: it is read under an alias (`<table>_1`), so the statement
+is valid and the join still narrows the rows.
+
+```rust
+# use loco_orm::guide::bookstore::*;
+# use loco_orm::prelude::*;
+# use loco_orm::Dialect;
+# fn main() -> Result<()> {
+let sql = Employee::join(Employee::manager).to_sql(Dialect::Sqlite)?;
+# assert!(sql.contains(r#"INNER JOIN "employees" AS "employees_1""#), "{sql}");
+let back = Author::join(Author::books).join(Book::author).to_sql(Dialect::Sqlite)?;
+# assert!(back.contains(r#"AS "authors_1""#), "{back}");
+# Ok(())
+# }
+```
+
+Typed columns name the table the query started from, so a condition on `Employee::name` reads the
+employee, not the manager. To filter on the aliased read, join it under an alias you choose with
+`join_alias` (§5.1).
+
+## 420. `unscope(:group)` on a grouped query, and a relation scope that groups (EA, D704)
+
+`unscope(Clause::Group)` takes the grouping off, as Rails' `unscope(:group)`; on a `Grouped` query it
+keeps the grouping and works on the rest, so `unscope(Clause::Having)` drops the `HAVING` only.
+`unscope_group()` (§95) still turns a grouped query back into plain rows.
+
+```rust
+# use loco_orm::guide::bookstore::*;
+# use loco_orm::prelude::*;
+# use loco_orm::{Clause, Dialect};
+# fn main() -> Result<()> {
+let plain = Supplier::query().group_by(Supplier::name).unscope(Clause::Group).records().to_sql(Dialect::Sqlite)?;
+# assert!(!plain.contains("GROUP BY"), "{plain}");
+# Ok(())
+# }
+```
+
+A relation scope may group: end it with `records()`, as Rails' `-> { group(:id).having("..") }`.
+`related` and a preload write the `GROUP BY` and `HAVING`; a `join`, `with` or `exists` refuses such a
+scope, because a join cannot hold a grouped read.
+
+```rust,ignore
+#[has_many(big_birds: Bird, foreign_key = nest_id,
+           scope = |q| q.group_by(Bird::id).having(Bird::weight.gt(1)).records())]
+let heavy = nest.related(Nest::big_birds).all(db).await?;
+```
+
+`tests/ea_scope_group.rs` and `tests/sc_features.rs` run this on SQLite and, with `ORM_PG_URL`, PostgreSQL.
+
+## 421. A scoped link read twice by a `through` chain (EA, D705)
+
+`related` of a `has_many … through` that reads a scoped table twice (Rails'
+`test_has_many_through_with_scope_should_respect_table_alias`) writes the scope on both reads: the
+earlier read is the alias `<table>_1` and its scope names the alias. `tests/ea_through_alias.rs` runs
+`users[0].family_members` on SQLite and PostgreSQL.
+
+## 422. `hstore` columns: stores, arrays and store accessors (EA, D706)
+
+An `hstore` column is a typed `Hstore` (a map of text keys to optional text), an `hstore[]` column an
+`HstoreArray`. A migration declares them with `t.hstore("tags")` / `t.hstore_array("payload")` after
+`s.enable_extension("hstore")`. A column default is `.default_sql("''")` or a text store such as
+`'"users"=>"read"'`. A store is compared by its entries, so the same keys in another order is not a change.
+
+Rails' `store_accessor :settings, :language` over an `hstore` is a typed key projection, `Key::hstore`:
+
+```rust,ignore
+const LANGUAGE: Key<Row, Hstore, Option<String>> =
+    Key::hstore(Row::settings, |h| h.get("language").map(str::to_owned));
+let change = row.change().settings(doc);
+change.will_save_change_to_key(LANGUAGE);        // Rails will_save_change_to_language?
+change.attribute_change_key(LANGUAGE);           // Rails language_change
+```
+
+`tests/ea_pg_hstore.rs` runs the 40 ported `hstore_test.rb` rows on PostgreSQL (and the SQLite refusal);
+no oracle trace is recorded for hstore, so they are native tests like `py_pg_xml` (D669).
+
+## 423. Geometric columns read as Rails reads them (EA, D707)
+
+`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon` and `Circle` parse every text form Rails accepts
+(`"(1, 2)"`, `"2.0, 3, 5.5, 7.0"`, `"<(5.3, 10.4), 2>"`, `"{2, 3, 5.5}"`) with `str::parse`, and
+`Point::from([x, y])` is the array form. A blank string is no value (`parse_blank_as_none`). PostgreSQL
+stores its own canonical text: a box is reordered to its upper-right corner first, a line given by two
+points becomes `{a,b,c}`. A column default is `.default_sql("'(12.2,13.3)'")` and the schema dump keeps
+the type and the default. `tests/ea_pg_geometric.rs` runs this on PostgreSQL.

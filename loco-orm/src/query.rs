@@ -449,6 +449,7 @@ impl Unscope for Clause {
             Self::Offset => ast.offset = None,
             Self::Distinct => ast.distinct = false,
             Self::Lock => ast.lock = None,
+            Self::Group => ast.group_by.clear(),
             Self::Having => ast.having = None,
             Self::Annotate => ast.annotations.clear(),
             Self::With => ast.ctes.clear(),
@@ -2690,6 +2691,15 @@ impl<S, M> Grouped<S, M> {
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
         self.ast.group_by = nodes;
+        self
+    }
+
+    /// Remove part of the grouped query (Rails `unscope(:having)`, `unscope(:order)`): a clause
+    /// (`Clause::Having`, `Clause::Order`, `Clause::Where`) or the conditions on one column. The
+    /// grouping stays; [`unscope_group`](Self::unscope_group) takes it off.
+    #[must_use]
+    pub fn unscope<U: Unscope>(mut self, what: U) -> Self {
+        what.apply(&mut self.ast);
         self
     }
 

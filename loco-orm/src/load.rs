@@ -417,7 +417,16 @@ pub struct HopScope {
     /// before the owner's key, as Rails merges the association's scope over the target's own
     /// (`target_scope.merge!(association_scope)`, D246).
     pub lead: Option<Node>,
+    /// `GROUP BY` of a scope that groups (`-> { group(:title) }`, via `Grouped::records`): read
+    /// through `related` and a preload only; a join refuses it (see [`GROUPED_SCOPE`]).
+    pub group_by: Vec<Node>,
+    /// `HAVING` of that grouped scope.
+    pub having: Option<Node>,
 }
+
+/// Why a join, `exists` or `with` refuses a relation scope that groups.
+pub(crate) const GROUPED_SCOPE: &str =
+    "a relation scope that groups (`group_by` / `having`) is read through `related` and preload only";
 
 /// What `with_deleted` / `only_deleted` ask of a relation's load or join (D215).
 #[doc(hidden)]
@@ -486,6 +495,8 @@ impl HopScope {
             && self.limit.is_none()
             && self.offset.is_none()
             && self.joins.is_empty()
+            && self.group_by.is_empty()
+            && self.having.is_none()
     }
 
     #[allow(dead_code)]
@@ -540,6 +551,11 @@ impl HopScope {
         self.limit = other.limit.or(self.limit);
         self.offset = other.offset.or(self.offset);
         self.joins.extend(other.joins);
+        self.group_by.extend(other.group_by);
+        self.having = match (self.having.take(), other.having) {
+            (Some(a), Some(b)) => Some(a.and(b)),
+            (a, b) => a.or(b),
+        };
         self.unorders |= other.unorders;
         for note in other.annotations {
             crate::ast::add_note(&mut self.annotations, note);
@@ -703,6 +719,8 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         soft: None,
         unscopable: Vec::new(),
         lead: None,
+        group_by: ast.group_by,
+        having: ast.having,
     }
 }
 
@@ -725,6 +743,13 @@ pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
         // scope) only; a link before it contributes where, order, joins and includes.
         if at + 1 == hops.len() {
             ast.distinct |= hop.scope.distinct;
+        }
+        ast.group_by.extend(hop.scope.group_by.iter().cloned());
+        if let Some(having) = &hop.scope.having {
+            ast.having = Some(match ast.having.take() {
+                Some(h) => h.and(having.clone()),
+                None => having.clone(),
+            });
         }
         for note in &hop.scope.annotations {
             ast.annotate(note);
@@ -1059,9 +1084,12 @@ pub(crate) fn push_forward_joins<R: Relation>(
     // The source table cannot be aliased (typed columns name it), nor can an eager load's.
     // A nested `eager_load` names its alias the way Rails' `alias_tracker` does
     // (`author_addresses_authors`, EP D248), the caller passes it in `target_alias`.
+    // A plain `join` back to the query's own table (`Post.joins(comments: :post)`) is aliased too
+    // (`posts_comments`): its columns are the root's, which is how Rails reads the name, and
+    // `join_alias` is the typed way to filter on the aliased read.
     if target_taken
         && (alias_target || target_alias.is_some())
-        && names.last().is_some_and(|last| *last != ast.table)
+        && (alias_target || names.last().is_some_and(|last| *last != ast.table))
     {
         if let Some(at) = names.len().checked_sub(1) {
             names[at] = target_alias.unwrap_or_else(|| fresh_alias(hops[at].to_table, &used));
@@ -1090,6 +1118,9 @@ pub(crate) fn push_forward_joins<R: Relation>(
         ast.pending = Some("a join to a table the query already reads needs an alias: `eager_load_as` or `join_alias`");
     }
     for (hop_at, (hop, name)) in hops.iter().zip(names).enumerate().skip(skip) {
+        if !hop.scope.group_by.is_empty() || hop.scope.having.is_some() {
+            ast.pending = Some(GROUPED_SCOPE);
+        }
         if let Some(why) = hop.scope.pending {
             ast.pending = Some(why);
         }

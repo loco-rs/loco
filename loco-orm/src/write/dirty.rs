@@ -129,14 +129,14 @@ impl<M: Model> AttributeChange<M> {
     }
 }
 
-/// A field of a `Json<T>` document column, as a typed projection (Rails `store_accessor :settings, :color`):
+/// A field of a `Json<T>` (or `hstore`, see [`Key::hstore`]) document column, as a typed projection (Rails `store_accessor :settings, :color`):
 /// `Key::new(User::settings, |s| s.color.clone())`. Declare it once as a const next to the model and ask a
 /// changeset, a create shape or a [`Saved`] about it (`will_save_change_to_key`, `attribute_change_key`,
 /// `attribute_was_key`, `saved_change_to_key`, `saved_key_change`, `key_before_last_save`). A NULL document
 /// reads as `T::default()` (Rails' empty store).
 pub struct Key<M, T, V> {
     column: &'static str,
-    decode: fn(&Bind) -> Option<crate::types::Json<T>>,
+    decode: fn(&Bind) -> Option<T>,
     read: fn(&T) -> V,
     _model: PhantomData<fn() -> M>,
 }
@@ -157,7 +157,31 @@ impl<M: Model, T, V> Key<M, T, V> {
     {
         Self {
             column: C::NAME,
-            decode: <crate::types::Json<T> as SqlType>::from_bind,
+            decode: decode_json::<T>,
+            read,
+            _model: PhantomData,
+        }
+    }
+}
+
+fn decode_json<T>(bind: &Bind) -> Option<T>
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + Clone + Send + Sync + 'static,
+{
+    <crate::types::Json<T> as SqlType>::from_bind(bind).map(|j| j.0)
+}
+
+impl<M: Model, V> Key<M, crate::pg_value::Hstore, V> {
+    /// The key `read` of the `hstore` column `column` (Rails `store_accessor :settings, :language` over
+    /// an `hstore`): `Key::hstore(Store::settings, |h| h.get("language").map(str::to_owned))`. A NULL store
+    /// reads as the empty store.
+    pub const fn hstore<C>(_column: C, read: fn(&crate::pg_value::Hstore) -> V) -> Self
+    where
+        C: Column<Model = M, Type = crate::pg_value::Hstore>,
+    {
+        Self {
+            column: C::NAME,
+            decode: <crate::pg_value::Hstore as SqlType>::from_bind,
             read,
             _model: PhantomData,
         }
@@ -167,10 +191,7 @@ impl<M: Model, T, V> Key<M, T, V> {
 impl<M: Model, T: Default, V: PartialEq> Key<M, T, V> {
     /// The key's value in a stored bind of the column; a NULL or absent document reads as the default.
     pub(crate) fn value_of(&self, bind: Option<&Bind>) -> V {
-        let doc = bind
-            .and_then(|b| (self.decode)(b))
-            .map(|j| j.0)
-            .unwrap_or_default();
+        let doc = bind.and_then(|b| (self.decode)(b)).unwrap_or_default();
         (self.read)(&doc)
     }
 

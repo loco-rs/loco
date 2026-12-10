@@ -454,12 +454,23 @@ impl<E: Executor> SchemaReader<'_, E> {
                 dialect,
             });
         };
+        // A pre-quoted name (`schema."t.u"`) reaches the catalog as `schema.t.u`: the
+        // statements split on the first `.`.
+        let first = binds.first().copied().flatten().filter(|b| b.contains('"'));
+        let normalized = first.map(|b| match crate::render::ddl::split_table_name(b) {
+            (Some(schema), table) => format!("{schema}.{table}"),
+            (None, table) => table,
+        });
         self.exec
             .__fetch(Statement {
                 sql: text_sql.into(),
                 binds: binds
                     .iter()
-                    .map(|b| b.map_or(Bind::Null(LogicalType::Text), text))
+                    .enumerate()
+                    .map(|(i, b)| match (i, &normalized) {
+                        (0, Some(n)) => text(n),
+                        _ => b.map_or(Bind::Null(LogicalType::Text), text),
+                    })
                     .collect(),
                 // The catalog is read live: a cached answer would hide a migration.
                 skip_cache: true,
@@ -683,7 +694,14 @@ impl<E: Executor> SchemaReader<'_, E> {
         if !self.postgres() {
             return Ok(false);
         }
-        Ok(name == "plpgsql" || self.extensions().await?.iter().any(|e| e == name))
+        // Rails asks `pg_extension` by name: `citext` is enabled however its schema is spelled, and
+        // `other.citext` names the one installed there (`extensions` writes that form).
+        Ok(name == "plpgsql"
+            || self
+                .extensions()
+                .await?
+                .iter()
+                .any(|e| e == name || (!name.contains('.') && e.rsplit('.').next() == Some(name))))
     }
 
     async fn assemble(&self, filter: Option<&str>) -> Result<Vec<DbTable>> {

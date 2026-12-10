@@ -677,6 +677,17 @@ impl DumpColumn {
             };
         }
         call.push_str(&tail);
+        if let Some(collation) = &self.collation {
+            // `BINARY` (SQLite) and `"C"` (PostgreSQL) are the one byte-order collation.
+            let named = if collation.eq_ignore_ascii_case("binary") || collation == "C" {
+                "Collation::Binary".to_owned()
+            } else if collation.eq_ignore_ascii_case("nocase") {
+                "Collation::NoCase".to_owned()
+            } else {
+                format!("Collation::Named({}.into())", rust_str(collation))
+            };
+            call.push_str(&format!(".collation({named})"));
+        }
         if self.primary_key {
             call.push_str(".primary_key()");
         } else if self.null {

@@ -1868,9 +1868,9 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D724 | CW | D575 R01/R02 remaining 50 rows: coordinator ruling applied (21 na(R09), 29 na(R17), 9 stay na(R01)) | decisions/D724.md |
 | D920 | CO | KPI 13 commerce corpus app: 43 steps agree on output; steps 21/23 table dump differs only by race-winner identity; 31/33 n/a on SQLite | decisions/D920.md |
 
-## D940
+## D703
 KPI 13 saas: corpus_diff.py normalises the schedule-dependent `Concurrent <k>` titles of saas.28 (and the saas.46 hash does the same). Which task takes which issue number is decided by the lock, so only the numbers are comparable. saas.42 uses raw SQL (see GAPS-PP `update-without-touch`).
-| D940 | EA | KPI 13 saas: schedule-dependent titles normalised in corpus_diff; saas.42 raw SQL gap | decisions/D940.md |
+| D703 | EA | KPI 13 saas: schedule-dependent titles normalised in corpus_diff; saas.42 raw SQL gap | decisions/D703.md |
 D869: ledger G20-G24 typed posting steps agree (23/24, G13 deferred); SPEC G20 USD leg 54.1250 -> 54.1200 (precision rule, spec ambiguity)
 D870: ledger G25-G29 typed close_period/holds agree (28/29, G13 deferred)
 | D691 | EA | na(R03) n–z re-triage: 7 relations_test rows ported with typed columns; raw-SQL-subject rows stay | decisions/D691.md |
@@ -2000,6 +2000,10 @@ D868: ledger write steps G16-G19 typed posting rule; fixed clock both sides; cor
 | D937 | CO | KPI16 round: new corpus app `lms` (courses, modules, enrollments, progress upserts, JSON quiz attempts, rank/dense_rank leaderboard, certificates in a transaction, prerequisite recursive CTE), 14 steps L01-L14, written from the guide alone; every loco step uses the typed API, no `raw::`; corpus_diff 14/14 on SQLite and PG |
 | D938 | CO | lms: `#[model]` infers the table from the struct name, so `Progress` and `Attempt` need `table = "module_progress"` / `"quiz_attempts"` (first run failed with "No unique index found" because the upsert checked a non-existent table); the AR side stores JSON by passing the Hash (a pre-encoded String is double-encoded on SQLite) and writes literals in sorted-key order to match serde_json |
 | D939 | CO | jobs corpus full shared-db run: J37 now seeds its own three claimed jobs and a batch (`j37:*` keys) on both sides instead of completing `anchor:claimed-*`, which J25/J26 already finish; same chaining class fixed for J38/J39 (`drain` queue is now `drain-<tasks>`, a second call hit ux_queues_name on PG) and J42 (loco side created the job with the unwrapping `enqueue` helper, so a lost race panicked instead of returning unique_violation; now `create(tx)?`); corpus_diff jobs 44/44, 0 diffs, full run on SQLite and PG |
+| D694 | EA | pg-schema-qualified: pre-quoted table parts, qualified rename_table/join tables/index+FK ops built and tested; manifest statuses stay deferred(pg-schema-qualified) per D960 | decisions/D694.md |
+| D695 | EA | PG conformance fixes: long-name rename_table skips colliding pkey/sequence renames; interval dump test matches t.interval | decisions/D695.md |
+| D696 | EA | KPI16 rentals round: property-rental corpus app written from the guide alone, 15 steps agree with ActiveRecord on SQLite and PG; 0 Loco defects, 6 guide gaps recorded | decisions/D696.md |
+| D697 | EA | Guide gaps closed: model-level join/left_join/group_by/sum/minimum/maximum/average, stale basics banner, Date and Decimal rounding notes | decisions/D697.md |
 | D953 | SA | PG extensions: `schema.name` in enable/disable_extension, `extensions()` names a non-current schema, `schema().extension_enabled(..)`; tests/pg_extensions.rs; statuses stay per D960 | decisions/D953.md |
 | D954 | SA | PG foreign tables: `schema().foreign_tables()` / `foreign_table_exists`, data sources include them, tables do not; model read/write over a foreign table; tests/pg_foreign_table.rs; statuses stay per D960 | decisions/D954.md |
 | D970 | RF | SQLite shared cache and read_uncommitted transactions | decisions/D970.md |
@@ -2095,3 +2099,10 @@ Attempted a typed `PgMultirange<T>` (PgKind, binary decoder, migration DSL, ops)
 
 ## D1612 (CO): multirange built; supersedes the D1611 deferral
 `PgMultirange<T>` (int4/int8/num/date/ts/tstz) is built without ever letting sqlx see a multirange OID (sqlx 0.9.1 rejects typtype `m`). Binds go out as text under `CAST(CAST($n AS text) AS int4multirange)` (render/sql.rs). Reads wrap the expression as `CASE WHEN x IS NULL THEN NULL ELSE ARRAY(SELECT unnest(x)) END` (`Func::MultirangeRead`, applied to model column lists, typed projections, eager-load aliases) and decode the builtin range-array in binary; `RETURNING` columns get the same expansion via a marked name. Typed `MultirangeOps` (contains, contains_range, contains_value, contained_by, overlaps, overlaps_range, strictly_left/right_of, adjacent_to, union, intersection, difference, is_empty, lower/upper_bound, merged, range_count); migration DSL `int4multirange` .. `tstzmultirange` and schema dump. PG only, `Unsupported` on SQLite. Guide §328.
+| D698 | EA | circular-join-alias: join/left_join back to the query's own table read it under an alias (table_n); eager_load unchanged | decisions/D698.md |
+| D699 | EA | clean-tree failures fixed at root: rebuild quotes schema-qualified tables, stale cte delete_all test, rr_features big stack, schema dump writes .collation(..) | decisions/D699.md |
+| D700 | EA | extension_enabled matches a bare name in any schema; x1_features dump ignores database-wide extensions; D940 renumbered D703 | decisions/D700.md |
+| D704 | EA | Clause::Group + Grouped::unscope; relation scope that groups (group_by/having via records()) read by related/preload, refused by join/with | decisions/D704.md |
+| D705 | EA | through-alias with a scoped link in related: already worked since D214; test + guide §421 | decisions/D705.md |
+| D706 | EA | pg-hstore: 40 hstore_test rows ported (ea_pg_hstore, native); Key::hstore = store_accessor over an hstore column; 5 rows stay deferred(pg-hstore) | decisions/D706.md |
+| D707 | EA | pg-geometric: 28 of 29 geometric_test rows ported (ea_pg_geometric, native); test_hash_assignment stays deferred | decisions/D707.md |
