@@ -793,11 +793,12 @@ pub(crate) fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
                 (prec::<D>(right), |o: &mut S| side(right, o)),
             )
         }
-        // An integer operand of arithmetic is written into the SQL, as Arel does (`year / 10`):
-        // a grouped select, `GROUP BY` and `ORDER BY` then carry the same expression, which a
-        // PostgreSQL grouped query needs (`$1` and `$2` are different expressions).
+        // In a grouped statement an integer operand of arithmetic is written into the SQL, as Arel
+        // does (`year / 10`): the select list, `GROUP BY` and `ORDER BY` then carry the same
+        // expression, which PostgreSQL needs (`$1` and `$2` are different expressions).
         Node::Binary(left, op, right)
-            if matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod)
+            if out.arith_inline()
+                && matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod)
                 && (arith_literal(left).is_some() || arith_literal(right).is_some()) =>
         {
             let side = |node: &Node, o: &mut S| match arith_literal(node) {

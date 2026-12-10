@@ -137,7 +137,7 @@
 68 Sqlite ERR unsupported Unsupported { feature: "jsonb containment", dialect: Sqlite }
 68 Postgres OK SELECT 1 FROM "t" LEFT OUTER JOIN "users" ON NOT (CASE WHEN ("posts"."title" @> CAST($1 AS text[])) THEN "t"."title" > "__k74" END) WHERE (left("posts"."title", length($2)) = $3) IS NOT NULL AND ((TRUE) BETWEEN (NOT $4) AND MAX("t"."c""d")) GROUP BY right(CAST($5 AS text[]) / $6, length($7)) = $8 ORDER BY $9 > ("s"."t"."c""d" <> $10) DESC OFFSET $11 | [Text("{\"a\\\"b\\\\c\",\"d\"}"), Text("ü🦀"), Text("ü🦀"), Decimal(191.39), Text("{\"a\\\"b\\\\c\",\"d\"}"), Decimal(-344.52), Text("it's"), Text("it's"), I64(1), Text("ü🦀"), I64(1)] | [] false
 69 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
-69 Postgres OK SELECT (CASE WHEN (NOT $1) THEN "a"."b.c"."n" WHEN ("s"."t"."c""d" IS NOT DISTINCT FROM $2) THEN right(TRUE, length($3)) = $4 END), FALSE AS "n" INNER JOIN "we""ird" ON (("s"."t"."c""d" BETWEEN (TRUE) AND "t"."id") >= 8 - 7) IS NOT NULL ORDER BY CAST($5 AS integer[]) ASC LIMIT $6 | [Date(2020-02-29), Null(Text), Text("ü🦀"), Text("ü🦀"), Null(Text), I64(1)] | [] false
+69 Postgres OK SELECT (CASE WHEN (NOT $1) THEN "a"."b.c"."n" WHEN ("s"."t"."c""d" IS NOT DISTINCT FROM $2) THEN right(TRUE, length($3)) = $4 END), FALSE AS "n" INNER JOIN "we""ird" ON (("s"."t"."c""d" BETWEEN (TRUE) AND "t"."id") >= $5 - $6) IS NOT NULL ORDER BY CAST($7 AS integer[]) ASC LIMIT $8 | [Date(2020-02-29), Null(Text), Text("ü🦀"), Text("ü🦀"), I64(8), I64(7), Null(Text), I64(1)] | [] false
 70 Sqlite ERR configuration Configuration("nope")
 70 Postgres ERR configuration Configuration("nope")
 71 Sqlite ERR configuration Configuration("function called without an argument")

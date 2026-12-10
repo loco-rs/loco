@@ -100,6 +100,16 @@ pub(crate) fn select_into<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) 
 
 /// A select; with `cleared` its own set operations are ignored (the first arm of a compound).
 pub(crate) fn statement<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
+    // A grouped statement writes integer arithmetic operands into the SQL, so the select list,
+    // `GROUP BY`, `HAVING` and `ORDER BY` carry the same expression (D2510).
+    let inline = !ast.group_by.is_empty();
+    let before = out.set_arith_inline(inline || out.arith_inline());
+    let result = statement_body::<D, S>(ast, cleared, out);
+    out.set_arith_inline(before);
+    result
+}
+
+fn statement_body<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &mut S) -> R {
     if let Some((model, association, target)) = ast.strict_violation {
         return Err(Error::StrictLoading {
             model,
